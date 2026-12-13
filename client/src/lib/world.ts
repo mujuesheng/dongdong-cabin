@@ -197,7 +197,7 @@ export const WORLD_ZONES: {
   { id: 'station', name: '森林车站', emoji: '🚉', group: 'outdoor', desc: 'K404 午夜怪谈列车发车站与跨地区观光专列站台' },
   { id: 'seaside', name: '潮汐灯塔海滨镇', emoji: '🌊', group: 'outdoor', desc: '森林车站普通列车随时直达：金色沙滩赶海拾贝、灯塔栈桥深海垂钓、观星灯塔与海獭小馆！' },
   { id: 'hotspring', name: '樱花温泉', emoji: '🌸', group: 'outdoor', desc: '露天竹林温泉泡澡、山顶观星台、篝火烤棉花糖' },
-  { id: 'market', name: '福瑞夜市', emoji: '🏮', group: 'outdoor', desc: '狐狸拉面奶茶摊、16款收藏扭蛋机与像素电玩街机厅' },
+  { id: 'market', name: '福瑞夜市', emoji: '🏮', group: 'outdoor', desc: '拉面蓝熊猫拉面馆、16款收藏扭蛋机与RF崔铭哲星弦魔法杂货铺' },
   { id: 'living', name: '一楼客厅', emoji: '🛋️', group: 'indoor', desc: '百变家具主题、书架、笔记与宝箱' },
   { id: 'loft', name: '二楼阁楼', emoji: '🎮', group: 'indoor', desc: '游戏机名片墙、像素街机、观星望远镜' },
   { id: 'sunroom', name: '星穹观星展馆', emoji: '🔭', group: 'indoor', desc: '黄铜天文望远镜、传奇奖杯展柜、水族标本柜与抹茶观星茶座' },

@@ -49,7 +49,14 @@ import {
   type WorldPlayerActionState,
 } from '../lib/worldInteractions';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
-import { RfMagicShopModal, playBardHealingMelody } from './RfMagicShopModal';
+import {
+  BARD_BGM_EVENT,
+  RfMagicShopModal,
+  getMagicShopBardStatus,
+  setMagicShopBardMuted,
+  startMagicShopBardBgm,
+  stopMagicShopBardBgm,
+} from './RfMagicShopModal';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 
@@ -107,6 +114,7 @@ export function PixelBuildingInterior({
   const [activeNpcDialog, setActiveNpcDialog] = useState<ActiveNpcDialogState | null>(null);
   const [logbookModalOpen, setLogbookModalOpen] = useState(false);
   const [magicShopModalTab, setMagicShopModalTab] = useState<'shop' | 'bard' | null>(null);
+  const [bardBgmStatus, setBardBgmStatus] = useState(() => getMagicShopBardStatus());
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Per-NPC cycling dialogue index
@@ -277,29 +285,44 @@ export function PixelBuildingInterior({
     vfxRef.current.clear();
     showToast(nextMeta.welcomeToast);
 
-    if (!worldBgmEngine.getStatus().muted) {
-      worldBgmEngine.playZone(nextMeta.bgmZone);
+    if (buildingId === 'magic_shop_interior') {
+      startMagicShopBardBgm();
+      setBardBgmStatus(getMagicShopBardStatus());
+    } else {
+      stopMagicShopBardBgm();
+      if (!worldBgmEngine.getStatus().muted) {
+        worldBgmEngine.playZone(nextMeta.bgmZone);
+      }
     }
 
     const el = stageScrollRef.current;
+    let raf: number | null = null;
     if (el) {
-      const raf = window.requestAnimationFrame(() => {
+      raf = window.requestAnimationFrame(() => {
         if (el.scrollWidth > el.clientWidth) {
           el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.5);
         }
       });
-      return () => window.cancelAnimationFrame(raf);
     }
+    return () => {
+      if (raf !== null) window.cancelAnimationFrame(raf);
+      if (buildingId === 'magic_shop_interior') {
+        stopMagicShopBardBgm();
+      }
+    };
   }, [buildingId, showToast, clearPendingDialogTimer]);
 
   // Sync unified Honey Coins & BGM state
   useEffect(() => {
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
+    const syncBard = () => setBardBgmStatus(getMagicShopBardStatus());
     const syncCoins = () => setCoins(getTownHoneyCoins());
+    window.addEventListener(BARD_BGM_EVENT, syncBard);
     window.addEventListener('dongdong:coins-changed', syncCoins);
     const timer = window.setInterval(syncCoins, 2500);
     return () => {
       unsubBgm();
+      window.removeEventListener(BARD_BGM_EVENT, syncBard);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.clearInterval(timer);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -798,7 +821,7 @@ export function PixelBuildingInterior({
         if (spot.id === 'magicCounter') {
           soundEngine.playSecretUnlock();
           setMagicShopModalTab('shop');
-          vfxRef.current.spawnSparkBurst(146, 196, '#60a5fa', 14, '🔮 翻开星弦魔法小物清单✨');
+          vfxRef.current.spawnSparkBurst(118, 184, '#60a5fa', 16, '🔮 翻开星弦魔法小物清单✨');
           return;
         }
         if (spot.id === 'fortuneOrb') {
@@ -809,24 +832,24 @@ export function PixelBuildingInterior({
             '🔮 球心浮现一朵翠绿幸运草：「今天适合逛夜市、泡温泉和交新朋友🍀」',
           ];
           const msg = fortunes[Math.floor(now / 137) % fortunes.length]!;
-          vfxRef.current.spawnSparkBurst(256, 204, '#c084fc', 18, msg);
-          koiRef.current?.burst(256 / INTERIOR_W, 204 / INTERIOR_H, '#a78bfa', { count: 18 });
+          vfxRef.current.spawnSparkBurst(518, 182, '#c084fc', 18, msg);
+          koiRef.current?.burst(518 / INTERIOR_W, 182 / INTERIOR_H, '#a78bfa', { count: 18 });
           return;
         }
         if (spot.id === 'bardStage') {
-          playBardHealingMelody();
+          startMagicShopBardBgm();
           startPlayerAction({
             kind: 'dance_groove',
-            x: 468,
-            y: 274,
+            x: 320,
+            y: 284,
             facing: 'right',
             startedAt: now,
-            label: '🎵 聆听 RF崔铭哲 吟游治愈弹唱',
+            label: '🎵 在聚光灯舞台前聆听 RF崔铭哲 治愈弹唱',
             propId: 'bardStage',
           });
           setMagicShopModalTab('bard');
-          vfxRef.current.spawnSparkBurst(532, 212, '#34d399', 18, '🎵 星弦竖琴响起，柔和治愈之光照亮全屋💚');
-          koiRef.current?.burst(532 / INTERIOR_W, 212 / INTERIOR_H, '#34d399', { count: 20 });
+          vfxRef.current.spawnSparkBurst(320, 212, '#34d399', 22, '🎵 聚光灯亮起，找 RF崔铭哲 切换吟唱曲吧💚');
+          koiRef.current?.burst(320 / INTERIOR_W, 212 / INTERIOR_H, '#34d399', { count: 24 });
           return;
         }
       }
@@ -1234,7 +1257,10 @@ export function PixelBuildingInterior({
     });
   };
 
-  const musicOn = !bgmStatus.muted && bgmStatus.playing;
+  const musicOn =
+    buildingId === 'magic_shop_interior'
+      ? !bardBgmStatus.muted
+      : !bgmStatus.muted && bgmStatus.playing;
   const pxTheme =
     buildingId === 'barn' || buildingId === 'windmill'
       ? 'cabin'
@@ -1538,14 +1564,40 @@ export function PixelBuildingInterior({
             <Smile className="h-3.5 w-3.5" />
           </button>
 
+          {buildingId === 'magic_shop_interior' && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setMagicShopModalTab('bard');
+              }}
+              title="点击找 RF崔铭哲 切换店铺吟唱背景音乐"
+              className="px-btn hidden max-w-[180px] truncate px-2 py-1 text-[10px] font-black text-emerald-200 sm:inline-flex"
+            >
+              🎵 {bardBgmStatus.title}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
-              worldBgmEngine.unlock();
-              worldBgmEngine.toggleMute();
+              if (buildingId === 'magic_shop_interior') {
+                setMagicShopBardMuted(!bardBgmStatus.muted);
+              } else {
+                worldBgmEngine.unlock();
+                worldBgmEngine.toggleMute();
+              }
             }}
             data-active={musicOn ? 'true' : undefined}
-            title={musicOn ? '静音背景音乐' : '开启背景音乐'}
+            title={
+              buildingId === 'magic_shop_interior'
+                ? musicOn
+                  ? '静音 RF 吟唱音乐'
+                  : '开启 RF 吟唱音乐'
+                : musicOn
+                  ? '静音背景音乐'
+                  : '开启背景音乐'
+            }
             aria-label={musicOn ? '静音背景音乐' : '开启背景音乐'}
             className="px-btn px-btn-icon"
           >

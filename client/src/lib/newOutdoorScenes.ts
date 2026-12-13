@@ -2,7 +2,7 @@
  * Museum-grade native 1280×720 hi-res pixel-art outdoor scene renderers
  * for 《东东的小屋》 (Stardew Valley / Eastward / Sea of Stars density):
  *   1. `drawHotSpringScene`   — 樱花温泉山谷 (Sakura Onsen, Observatory Deck & Campfire)
- *   2. `drawNightMarketScene` — 福瑞夜市一条街 (Fox Ramen & Boba, Gachapon Boutique & Retro Arcade)
+ *   2. `drawNightMarketScene` — 福瑞夜市一条街 (Fox Ramen & Boba, Gachapon Boutique & RF's Starstring Magic Shop)
  *
  * Called while `ctx` is scaled 2× for 640×360 world coordinates; each renderer wraps its
  * work in `ctx.save(); ctx.scale(0.5, 0.5);` to paint natively at full 1280×720 pixel crispness
@@ -4289,308 +4289,283 @@ export function drawNightMarketScene(
   }
 
   // =========================================================================
-  // STALL 3: 🕹️ 夜市像素电玩亭 (hitbox x: 832..1168, y: 236..476)
-  // Left Cabinet: 832..1000 (`🐾 地牢冒险`), Right Cabinet: 1000..1168 (`🌙 猛鬼宿舍`)
+  // STALL 3: 🔮 星弦魔法杂货铺 · RF崔铭哲 (hitbox x: 832..1168, y: 204..476)
+  // Full Studio-Craft Wizard-Bard Apothecary Building replacing old Arcade Booth!
   // =========================================================================
   {
     const ax = 832;
     const aw = 336;
+    const midX = ax + Math.floor(aw / 2); // 1000
 
-    // Dark cyberpunk indigo pavilion enclosure
-    bevelRect(ctx, ax + 8, 288, aw - 16, 188, '#1e1b4b', '#09090b');
-    rect(ctx, ax + 20, 300, aw - 40, 168, '#090d1f');
+    // 1. Stone Plinth Foundation & Timber-Framed Midnight Masonry Facade (y: 294..476)
+    bevelRect(ctx, ax + 10, 294, aw - 20, 182, '#1e2547', '#090b1a');
+    // Subtle ashlar stone & plaster masonry courses across facade wall
+    for (let by = 304; by < 464; by += 14) {
+      rect(ctx, ax + 16, by, aw - 32, 1, '#151b38');
+      const offset = ((by / 14) % 2) * 20;
+      for (let bx = ax + 20 + offset; bx < ax + aw - 24; bx += 40) {
+        rect(ctx, bx, by, 1, 14, '#151b38');
+      }
+    }
+    // Warm carved dark-oak wainscoting & stone curb foundation along base (y: 446..476)
+    bevelRect(ctx, ax + 6, 456, aw - 12, 20, '#334155', '#0f172a');
+    for (let sx = ax + 14; sx < ax + aw - 16; sx += 26) {
+      rect(ctx, sx, 459, 22, 14, '#475569');
+      rect(ctx, sx + 1, 459, 20, 2, '#64748b');
+    }
+    // Dressed stone corner quoins + heavy aged-oak half-timber side columns
+    bevelRect(ctx, ax + 8, 294, 18, 166, '#5c3317', '#1c0f08');
+    rect(ctx, ax + 12, 298, 4, 158, '#854d0e');
+    bevelRect(ctx, ax + aw - 26, 294, 18, 166, '#5c3317', '#1c0f08');
+    rect(ctx, ax + aw - 22, 298, 4, 158, '#854d0e');
+    // Inner structural timber posts framing doorway & bay windows
+    bevelRect(ctx, ax + 116, 294, 10, 166, '#5c3317', '#1c0f08');
+    rect(ctx, ax + 119, 298, 3, 158, '#92400e');
+    bevelRect(ctx, ax + aw - 126, 294, 10, 166, '#5c3317', '#1c0f08');
+    rect(ctx, ax + aw - 123, 298, 3, 158, '#92400e');
+    // Decorative brass studs along oak timbers
+    for (let py = 312; py < 452; py += 28) {
+      rect(ctx, ax + 14, py, 3, 3, '#facc15');
+      rect(ctx, ax + aw - 19, py, 3, 3, '#facc15');
+    }
 
-    // Luminous synthwave pixel grid backdrop inside pavilion
-    for (let gx0 = ax + 28; gx0 < ax + aw - 20; gx0 += 20) {
-      rect(ctx, gx0, 304, 1, 160, '#1e293b');
-    }
-    for (let gy0 = 314; gy0 < 464; gy0 += 20) {
-      rect(ctx, ax + 20, gy0, aw - 40, 1, '#1e293b');
-    }
-
-    // Cyberpunk Stepped Canopy Roof with Corrugated Ribbed Metal Panels + Blazing Cyan & Magenta Neon Edge Strips
-    bevelRect(ctx, ax - 8, 268, aw + 16, 24, '#312e81', '#09090b');
-    bevelRect(ctx, ax + 12, 248, aw - 24, 24, '#1e1b4b', '#09090b');
-    // Corrugated ribbed sheet-metal panel grooves across both stepped canopy tiers
-    for (let rx = ax - 2; rx < ax + aw + 4; rx += 10) {
-      rect(ctx, rx, 271, 2, 17, '#1e1b4b');
-      rect(ctx, rx + 2, 271, 2, 17, '#4338ca');
-    }
-    for (let rx = ax + 18; rx < ax + aw - 18; rx += 10) {
-      rect(ctx, rx, 251, 2, 17, '#0f172a');
-      rect(ctx, rx + 2, 251, 2, 17, '#312e81');
-    }
-    // Crisp canopy eaves cast shadow across upper arcade interior
+    // 2. Stepped Pointed Wizard-Turret Shingled Roof + Golden Astrological Spire!
+    // Lower eaves fascia & deep under-eave cast shadow
     ctx.save();
-    ctx.globalAlpha = 0.44;
-    rect(ctx, ax + 20, 292, aw - 40, 12, '#020617');
+    ctx.globalAlpha = 0.42;
+    rect(ctx, ax + 12, 294, aw - 24, 13, '#020617');
     ctx.restore();
-    // Glowing neon cyan lower strip + magenta upper strip
-    rect(ctx, ax - 6, 288, aw + 12, 4, '#22d3ee');
-    rect(ctx, ax - 4, 289, aw + 8, 2, '#ecfeff');
-    rect(ctx, ax + 14, 268, aw - 28, 4, '#f472b6');
-    rect(ctx, ax + 16, 269, aw - 32, 2, '#fdf2f8');
-    // Angled heavy steel support struts + bolt plates bracing canopy overhang to side pillars
-    for (let k = 0; k < 16; k++) {
-      const lx = ax + 8 - Math.floor(k * 0.75);
-      const ly = 310 - k;
-      rect(ctx, lx - 1, ly - 1, 5, 4, '#09090b');
-      rect(ctx, lx, ly, 3, 2, '#64748b');
-      px(ctx, lx, ly, '#cbd5e1');
-      const rx = ax + aw - 11 + Math.floor(k * 0.75);
-      rect(ctx, rx - 1, ly - 1, 5, 4, '#09090b');
-      rect(ctx, rx, ly, 3, 2, '#64748b');
-      px(ctx, rx + 2, ly, '#cbd5e1');
+    // Tiered indigo-sapphire roof slopes (y: 226..294)
+    const roofTiers: ReadonlyArray<{ inset: number; y: number; h: number; fill: string; hi: string }> = [
+      { inset: -12, y: 274, h: 22, fill: '#1e1b4b', hi: '#3730a3' },
+      { inset: 4,   y: 254, h: 22, fill: '#262262', hi: '#4338ca' },
+      { inset: 28,  y: 236, h: 20, fill: '#1e1b4b', hi: '#4f46e5' },
+      { inset: 64,  y: 220, h: 18, fill: '#312e81', hi: '#6366f1' },
+    ];
+    for (const rt of roofTiers) {
+      const rx = ax + rt.inset;
+      const rw = aw - rt.inset * 2;
+      bevelRect(ctx, rx, rt.y, rw, rt.h, rt.fill, '#090b1a');
+      // Crisp individual scalloped pixel roof shingles!
+      for (let sx = rx + 6; sx < rx + rw - 10; sx += 14) {
+        rect(ctx, sx, rt.y + 4, 10, rt.h - 9, rt.hi);
+        rect(ctx, sx + 1, rt.y + 4, 8, 2, '#60a5fa');
+        rect(ctx, sx, rt.y + rt.h - 6, 10, 2, '#0f172a');
+      }
+      // Golden brass ridge trim along tier bottom lip
+      rect(ctx, rx + 2, rt.y + rt.h - 3, rw - 4, 2, '#d97706');
+      rect(ctx, rx + 4, rt.y + rt.h - 4, rw - 8, 1, '#fde047');
     }
-    // Steel strut gusset bolt plates on pillar cheeks
-    rect(ctx, ax + 8, 308, 6, 8, '#475569');
-    px(ctx, ax + 10, 310, '#e2e8f0');
-    rect(ctx, ax + aw - 14, 308, 6, 8, '#475569');
-    px(ctx, ax + aw - 12, 310, '#e2e8f0');
+    // Central Pointed Wizard Spire & Glowing Golden Crescent-Moon Finial (x=966..1034, y=184..222)
+    for (let sy = 0; sy < 24; sy += 3) {
+      const half = Math.max(3, 30 - Math.floor(sy * 1.15));
+      rect(ctx, midX - half, 220 - sy, half * 2, 4, sy % 6 === 0 ? '#312e81' : '#1e1b4b');
+      rect(ctx, midX - half + 2, 220 - sy, Math.max(2, half - 3), 2, '#4338ca');
+    }
+    // Rotating/shimmering golden celestial crescent + floating star crystal at spire tip!
+    const spirePulse = 0.65 + 0.35 * Math.sin(timeMs / 420);
+    drawPixelGlow(ctx, midX, 186, 26, 24, '#facc15', 0.34 * glowMult * spirePulse);
+    rect(ctx, midX - 2, 188, 4, 12, '#f59e0b');
+    fillPixelEllipse(ctx, midX, 182, 9, 9, '#facc15');
+    fillPixelEllipse(ctx, midX + 3, 180, 7, 7, '#0f172a'); // crisp crescent moon cutout
+    rect(ctx, midX + 4, 179, 4, 4, '#fef08a'); // inner star spark
+    px(ctx, midX + 5, 180, '#ffffff');
 
-    // Crisp Illuminated Arcade Pavilion Header (`🕹️ 夜市像素电玩亭`)
-    bevelRect(ctx, ax + 44, 236, aw - 88, 36, '#09090b', '#22d3ee');
-    drawPixelGlow(ctx, ax + aw / 2, 254, 132, 24, '#22d3ee', 0.26 * glowMult);
-    ctx.fillStyle = '#67e8f9';
+    // Ornate Carved Walnut & Gold Fascia Signboard (`🔮 星弦魔法杂货铺`)
+    bevelRect(ctx, ax + 48, 258, aw - 96, 36, '#1e1b4b', '#facc15');
+    rect(ctx, ax + 52, 262, aw - 104, 28, '#17153b');
+    rect(ctx, ax + 52, 262, aw - 104, 2, '#fde047');
+    // Corner golden star rivets
+    for (const [rx, ry] of [
+      [ax + 56, 266],
+      [ax + aw - 60, 266],
+      [ax + 56, 284],
+      [ax + aw - 60, 284],
+    ]) {
+      rect(ctx, rx, ry, 4, 4, '#facc15');
+      px(ctx, rx + 1, ry + 1, '#ffffff');
+    }
+    drawPixelGlow(ctx, midX, 276, 128, 22, '#60a5fa', 0.24 * glowMult);
+    ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('🕹️ 夜市像素电玩亭', ax + aw / 2, 261);
+    ctx.fillText('🔮 星弦魔法杂货铺', midX, 283);
 
-    // Illuminated Neon Tube Side Pillars
-    bevelRect(ctx, ax + 8, 292, 16, 184, '#334155', '#09090b');
-    rect(ctx, ax + 14, 298, 4, 170, '#22d3ee');
-    rect(ctx, ax + 15, 298, 2, 170, '#ecfeff');
-    bevelRect(ctx, ax + aw - 24, 292, 16, 184, '#334155', '#09090b');
-    rect(ctx, ax + aw - 18, 298, 4, 170, '#f472b6');
-    rect(ctx, ax + aw - 17, 298, 2, 170, '#fdf2f8');
+    // Wrought-Iron Hanging Celestial Lanterns flanking both eaves!
+    for (const [lx, phase, glowCol] of [
+      [ax + 2, 0.4, '#38bdf8'],
+      [ax + aw - 2, 2.1, '#facc15'],
+    ] as const) {
+      const sw = Math.round(Math.sin(timeMs / 620 + phase) * 3);
+      // Curved wrought-iron bracket
+      rect(ctx, lx - 6, 294, 12, 3, '#334155');
+      rect(ctx, lx - 1, 296, 2, 16, '#94a3b8');
+      drawPixelGlow(ctx, lx + sw, 322, 30, 32, glowCol, 0.34 * glowMult);
+      bevelRect(ctx, lx - 8 + sw, 310, 16, 24, '#0f172a', '#d97706');
+      rect(ctx, lx - 5 + sw, 313, 10, 18, glowCol);
+      rect(ctx, lx - 3 + sw, 315, 6, 12, '#fefce8');
+      rect(ctx, lx - 1 + sw, 334, 2, 8, '#facc15'); // golden tassel
+    }
 
-    // -----------------------------------------------------------------------
-    // LEFT CABINET (x: 866..990, y: 300..470 — within 832..1000): `🐾 地牢冒险`
-    // -----------------------------------------------------------------------
-    const c1x = ax + 34;
-    const c1y = 300;
-    const cw = 124;
-    bevelRect(ctx, c1x, c1y, cw, 168, '#4c1d95', '#09090b');
-    // Cyan neon racing side trims
-    rect(ctx, c1x + 4, c1y + 4, 4, 160, '#22d3ee');
-    rect(ctx, c1x + cw - 8, c1y + 4, 4, 160, '#22d3ee');
-    // Glowing Marquee Header
-    bevelRect(ctx, c1x + 10, c1y + 8, cw - 20, 26, '#0e7490', '#09090b');
-    rect(ctx, c1x + 12, c1y + 10, cw - 24, 4, '#22d3ee');
-    ctx.fillStyle = '#ecfeff';
-    ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🐾 地牢冒险', c1x + cw / 2, c1y + 27);
-
-    // Curved Recessed CRT Bezel + High-Res Live Animated Dungeon Game Screen!
-    bevelRect(ctx, c1x + 10, c1y + 38, cw - 20, 68, '#020617', '#334155');
-    const s1x = c1x + 14;
-    const s1y = c1y + 42;
-    const sw1 = cw - 28; // 96px
-    const sh1 = 60;
-    rect(ctx, s1x, s1y, sw1, sh1, '#1e1b4b');
-    // Dungeon brick back wall & tiled stone floor
-    for (let by = s1y + 12; by < s1y + 44; by += 10) {
-      rect(ctx, s1x, by, sw1, 1, '#312e81');
+    // 3. LEFT BAY WINDOW: Candlelit Apothecary Potions & Pulsing Crystal Ball (x: 862..942, y: 314..424)
+    const lwX = ax + 30;
+    const lwY = 314;
+    const lwW = 82;
+    const lwH = 104;
+    bevelRect(ctx, lwX - 4, lwY - 4, lwW + 8, lwH + 8, '#78350f', '#1c0f08');
+    rect(ctx, lwX, lwY, lwW, lwH, '#17153b'); // warm dark interior backdrop
+    drawPixelGlow(ctx, lwX + 41, lwY + 56, 44, 48, '#a78bfa', 0.28 * glowMult);
+    // Two glowing interior apothecary display shelves visible through glass!
+    rect(ctx, lwX + 4, lwY + 34, lwW - 8, 4, '#92400e');
+    rect(ctx, lwX + 4, lwY + 68, lwW - 8, 4, '#92400e');
+    const winPotions = ['#38bdf8', '#fb7185', '#34d399', '#fbbf24', '#c084fc'];
+    for (let i = 0; i < 5; i++) {
+      const px0 = lwX + 9 + i * 14;
+      rect(ctx, px0 + 2, lwY + 18, 4, 3, '#d97706');
+      rect(ctx, px0, lwY + 21, 8, 13, winPotions[i]!);
+      rect(ctx, px0 + 1, lwY + 23, 2, 5, '#ffffff');
     }
-    rect(ctx, s1x, s1y + 45, sw1, 15, '#334155');
-    rect(ctx, s1x, s1y + 45, sw1, 2, '#64748b');
-    // Tiny retro HUD hearts & score bar
-    for (let h = 0; h < 3; h++) {
-      rect(ctx, s1x + 5 + h * 8, s1y + 4, 5, 4, '#ef4444');
-      px(ctx, s1x + 6 + h * 8, s1y + 5, '#fca5a5');
-    }
-    rect(ctx, s1x + 64, s1y + 5, 26, 3, '#facc15');
-    // Flickering dungeon wall torch
-    const tf = Math.floor(timeMs / 160) % 2;
-    rect(ctx, s1x + 14, s1y + 22, 4, 12, '#78350f');
-    rect(ctx, s1x + 12, s1y + 16 - tf * 2, 8, 7 + tf * 2, '#f97316');
-    rect(ctx, s1x + 14, s1y + 18 - tf, 4, 4, '#fef08a');
-    // Animated Pixel Hero with cape & glowing cyan sword swing!
-    const hStep = Math.round(Math.sin(timeMs / 310) * 9);
-    const hx = s1x + 26 + hStep;
-    const hy = s1y + 29;
-    rect(ctx, hx - 3, hy + 4, 4, 10, '#dc2626'); // red cape
-    rect(ctx, hx, hy + 4, 12, 12, '#f97316'); // hero tunic
-    rect(ctx, hx + 2, hy - 3, 8, 8, '#fef3c7'); // face
-    rect(ctx, hx + 1, hy - 5, 10, 4, '#38bdf8'); // helm/ears
-    px(ctx, hx + 8, hy, '#0f172a');
-    if (Math.floor(timeMs / 260) % 2 === 0) {
-      // Sweeping glowing cyan energy sword slash arc!
-      rect(ctx, hx + 12, hy + 5, 18, 3, '#22d3ee');
-      rect(ctx, hx + 14, hy + 4, 14, 2, '#ecfeff');
-      rect(ctx, hx + 24, hy + 1, 4, 10, '#67e8f9');
-    }
-    // Bouncing Glossy Emerald Pixel Slime!
-    const slJump = Math.abs(Math.round(Math.sin(timeMs / 270) * 9));
-    const slX = s1x + 74;
-    const slY = s1y + 40 - slJump;
-    fillPixelEllipse(ctx, slX, slY, 10, 7, '#16a34a');
-    fillPixelEllipse(ctx, slX - 1, slY - 1, 8, 5, '#4ade80');
-    rect(ctx, slX - 5, slY - 4, 3, 2, '#dcfce7'); // slime gloss
-    rect(ctx, slX - 4, slY - 1, 2, 3, '#052e16'); // eyes
-    rect(ctx, slX + 2, slY - 1, 2, 3, '#052e16');
-    // Subtle CRT scanlines & diagonal screen glare
+    // Glowing lavender crystal orb on velvet cushion in lower bay
+    rect(ctx, lwX + 24, lwY + 60, 34, 8, '#4c1d95');
+    rect(ctx, lwX + 26, lwY + 60, 30, 2, '#facc15');
+    const orbGlow = 0.65 + 0.35 * Math.sin(timeMs / 340);
+    drawPixelGlow(ctx, lwX + 41, lwY + 52, 18, 18, '#c084fc', 0.45 * orbGlow);
+    fillPixelEllipse(ctx, lwX + 41, lwY + 52, 10, 10, '#7c3aed');
+    fillPixelEllipse(ctx, lwX + 40, lwY + 50, 7, 7, '#c4b5fd');
+    rect(ctx, lwX + 36, lwY + 46, 4, 3, '#ffffff');
+    // Stacked spellbooks below orb
+    rect(ctx, lwX + 10, lwY + 84, 28, 8, '#1d4ed8');
+    rect(ctx, lwX + 12, lwY + 86, 24, 2, '#facc15');
+    rect(ctx, lwX + 44, lwY + 80, 26, 12, '#be123c');
+    rect(ctx, lwX + 46, lwY + 84, 22, 2, '#fde047');
+    // Leaded diamond mullions & glass specular sheen
+    rect(ctx, lwX + 40, lwY, 3, lwH, '#451a03');
+    rect(ctx, lwX, lwY + 36, lwW, 3, '#451a03');
+    rect(ctx, lwX, lwY + 70, lwW, 3, '#451a03');
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    for (let ly = s1y; ly < s1y + sh1; ly += 3) {
-      rect(ctx, s1x, ly, sw1, 1, '#000000');
-    }
-    rect(ctx, s1x + 4, s1y + 4, 14, 3, '#ffffff');
+    ctx.globalAlpha = 0.22;
+    rect(ctx, lwX + 6, lwY + 6, 14, 4, '#ffffff');
+    rect(ctx, lwX + 6, lwY + 12, 8, 3, '#e0f2fe');
     ctx.restore();
-
-    // Angled Control Deck: Sculpted Red Ball-Top Joystick + 6 Glowing Buttons
-    bevelRect(ctx, c1x + 6, c1y + 108, cw - 12, 20, '#1e293b', '#09090b');
-    // Joystick shaft & red ball-top
-    rect(ctx, c1x + 25, c1y + 102, 4, 12, '#cbd5e1');
-    drawOutlinedEllipse(ctx, c1x + 27, c1y + 100, 5, 5, '#ef4444', '#450a0a');
-    px(ctx, c1x + 25, c1y + 98, '#ffffff');
-    // 6 colorful lit arcade buttons (2 rows of 3)
-    const b1Cols = ['#22d3ee', '#f472b6', '#facc15', '#4ade80', '#fb923c', '#ffffff'];
-    for (let b = 0; b < 6; b++) {
-      const bx = c1x + 58 + (b % 3) * 16;
-      const by = c1y + 112 + Math.floor(b / 3) * 7;
-      rect(ctx, bx, by, 10, 5, '#09090b');
-      rect(ctx, bx + 1, by + 1, 8, 3, b1Cols[b]);
+    // Carved wooden window sill + moonflower planter box underneath!
+    bevelRect(ctx, lwX - 8, lwY + lwH + 2, lwW + 16, 14, '#78350f', '#1c0f08');
+    for (let fl = 0; fl < 4; fl++) {
+      const fx = lwX + 6 + fl * 19;
+      rect(ctx, fx, lwY + lwH - 6, 12, 8, '#15803d');
+      rect(ctx, fx + 2, lwY + lwH - 9, 8, 5, '#22c55e');
+      rect(ctx, fx + 4, lwY + lwH - 11, 4, 4, fl % 2 === 0 ? '#60a5fa' : '#fef08a');
     }
-    // Speaker grille & Glowing Cyan Coin Return Door
-    for (let sp = 0; sp < 4; sp++) {
-      rect(ctx, c1x + 14, c1y + 136 + sp * 5, 22, 2, '#1e1b4b');
-    }
-    bevelRect(ctx, c1x + 44, c1y + 134, 36, 24, '#0f172a', '#22d3ee');
-    rect(ctx, c1x + 51, c1y + 141, 8, 10, '#ef4444'); // glowing coin reject lamp
-    rect(ctx, c1x + 53, c1y + 143, 4, 4, '#fecaca');
-    rect(ctx, c1x + 65, c1y + 141, 8, 10, '#334155');
 
-    // -----------------------------------------------------------------------
-    // RIGHT CABINET (x: 1010..1134, y: 300..470 — within 1000..1168): `🌙 猛鬼宿舍`
-    // -----------------------------------------------------------------------
-    const c2x = ax + 178;
-    const c2y = 300;
-    bevelRect(ctx, c2x, c2y, cw, 168, '#3b0764', '#09090b');
-    // Amber neon racing side trims
-    rect(ctx, c2x + 4, c2y + 4, 4, 160, '#f59e0b');
-    rect(ctx, c2x + cw - 8, c2y + 4, 4, 160, '#f59e0b');
-    // Haunted Violet/Amber Marquee Header
-    bevelRect(ctx, c2x + 10, c2y + 8, cw - 20, 26, '#92400e', '#09090b');
-    rect(ctx, c2x + 12, c2y + 10, cw - 24, 4, '#fbbf24');
+    // 4. CENTER GRAND ARCHED OAK & BRASS MAGIC SHOP ENTRANCE DOOR (x: 960..1040, y: 314..468)
+    const dX = ax + 130;
+    const dW = 76;
+    const dY = 348;
+    const dH = 114;
+    // Carved stone gothic archway frame
+    bevelRect(ctx, dX - 6, 314, dW + 12, 148, '#475569', '#0f172a');
+    // Stained-glass Starry Fanlight Transom above door (y: 318..346)
+    rect(ctx, dX, 318, dW, 28, '#1e1b4b');
+    drawPixelGlow(ctx, midX, 332, 38, 16, '#fbbf24', 0.36 * glowMult);
+    rect(ctx, dX + 4, 322, dW - 8, 20, '#312e81');
+    rect(ctx, midX - 2, 322, 4, 20, '#facc15');
+    rect(ctx, dX + 4, 330, dW - 8, 4, '#facc15');
+    fillPixelEllipse(ctx, midX, 332, 7, 7, '#fef08a');
+    // Heavy Studded Oak Double Doors with Brass Star Knockers
+    bevelRect(ctx, dX, dY, dW, dH, '#5c2d12', '#1c0a04');
+    rect(ctx, dX + 4, dY + 4, dW / 2 - 6, dH - 8, '#78350f');
+    rect(ctx, dX + dW / 2 + 2, dY + 4, dW / 2 - 6, dH - 8, '#78350f');
+    rect(ctx, midX - 1, dY, 2, dH, '#1c0a04'); // center door seam
+    // Recessed gothic door panels + glowing brass star emblems
+    bevelRect(ctx, dX + 8, dY + 12, 22, 42, '#451a03', '#1c0a04');
+    bevelRect(ctx, dX + dW - 30, dY + 12, 22, 42, '#451a03', '#1c0a04');
+    bevelRect(ctx, dX + 8, dY + 62, 22, 38, '#451a03', '#1c0a04');
+    bevelRect(ctx, dX + dW - 30, dY + 62, 22, 38, '#451a03', '#1c0a04');
+    // Brass crescent handles
+    rect(ctx, midX - 7, dY + 56, 4, 12, '#facc15');
+    rect(ctx, midX + 3, dY + 56, 4, 12, '#facc15');
+    px(ctx, midX - 6, dY + 58, '#ffffff');
+    px(ctx, midX + 4, dY + 58, '#ffffff');
+    // Hanging warm "营业中" wooden door plaque
+    bevelRect(ctx, midX - 20, dY + 24, 40, 16, '#1e3a8a', '#facc15');
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🌙 猛鬼宿舍', c2x + cw / 2, c2y + 27);
+    ctx.fillText('营业中', midX, dY + 36);
+    // Warm golden doorway welcome light spilled onto stone threshold steps!
+    bevelRect(ctx, dX - 10, 462, dW + 20, 14, '#64748b', '#0f172a');
+    rect(ctx, dX - 6, 464, dW + 12, 4, '#94a3b8');
+    drawPixelGlow(ctx, midX, 472, 54, 14, '#facc15', 0.28 * glowMult);
 
-    // Curved Recessed CRT Bezel + Live Animated 404 Dorm Defense Attract Screen!
-    bevelRect(ctx, c2x + 10, c2y + 38, cw - 20, 68, '#020617', '#334155');
-    const s2x = c2x + 14;
-    const s2y = c2y + 42;
-    rect(ctx, s2x, s2y, sw1, sh1, '#140c26'); // haunted corridor right
-    rect(ctx, s2x, s2y, 48, sh1, '#26235c'); // cozy student dorm room left
-    // Floor tiles inside dorm room
-    rect(ctx, s2x + 2, s2y + 4, 44, 52, '#312e81');
-    // Reinforced Dorm Wall & Pulsing "404" Steel Door!
-    rect(ctx, s2x + 46, s2y, 7, sh1, '#475569');
-    const doorPulse = Math.sin(timeMs / 210) > 0;
-    rect(ctx, s2x + 46, s2y + 18, 7, 24, doorPulse ? '#facc15' : '#d97706');
-    rect(ctx, s2x + 48, s2y + 20, 3, 20, '#fef9c3');
-    // Tiny glowing "404" sign above door
-    ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('404', s2x + 49, s2y + 13);
-    // Cozy Pink Dorm Bed + Sleeping Character
-    bevelRect(ctx, s2x + 6, s2y + 10, 24, 16, '#f472b6', '#831843');
-    rect(ctx, s2x + 8, s2y + 12, 8, 12, '#ffffff'); // pillow
-    fillPixelEllipse(ctx, s2x + 14, s2y + 18, 4, 4, '#fed7aa');
-    // Automatic Plasma Turret firing bolts!
-    bevelRect(ctx, s2x + 12, s2y + 36, 18, 14, '#0284c7', '#0f172a');
-    rect(ctx, s2x + 28, s2y + 40, 10, 5, '#38bdf8');
-    const boltX = s2x + 38 + Math.floor((timeMs / 22) % 44);
-    rect(ctx, boltX, s2y + 40, 10, 4, '#fde047');
-    rect(ctx, boltX + 2, s2y + 41, 6, 2, '#ffffff');
-    // Floating Glowing-Eyed Purple Dream Hunter Ghost outside 404 door!
-    const gBob = Math.round(Math.sin(timeMs / 240) * 6);
-    const gx2 = s2x + 76;
-    const gy2 = s2y + 28 + gBob;
-    drawPixelGlow(ctx, gx2, gy2, 16, 18, '#a855f7', 0.35);
-    fillPixelEllipse(ctx, gx2, gy2 - 3, 10, 11, '#7e22ce');
-    fillPixelEllipse(ctx, gx2, gy2 - 4, 8, 9, '#a855f7');
-    // Tattered ghost hem
-    rect(ctx, gx2 - 9, gy2 + 5, 5, 6, '#7e22ce');
-    rect(ctx, gx2 - 2, gy2 + 6, 5, 7, '#9333ea');
-    rect(ctx, gx2 + 5, gy2 + 5, 5, 6, '#7e22ce');
-    // Blazing crimson ghost eyes!
-    rect(ctx, gx2 - 6, gy2 - 5, 4, 4, '#ef4444');
-    rect(ctx, gx2 + 2, gy2 - 5, 4, 4, '#ef4444');
-    px(ctx, gx2 - 5, gy2 - 4, '#fef08a');
-    px(ctx, gx2 + 3, gy2 - 4, '#fef08a');
-    // Subtle CRT scanlines
+    // 5. RIGHT BAY WINDOW: Bard Golden Lute, Floating Grimoire & Music Notes (x: 1054..1136, y: 314..424)
+    const rwX = ax + aw - 112;
+    const rwY = 314;
+    bevelRect(ctx, rwX - 4, rwY - 4, lwW + 8, lwH + 8, '#78350f', '#1c0f08');
+    rect(ctx, rwX, rwY, lwW, lwH, '#141b3d');
+    drawPixelGlow(ctx, rwX + 41, rwY + 56, 44, 48, '#34d399', 0.24 * glowMult);
+    // Warm crimson-gold velvet drape inside right window
+    rect(ctx, rwX + 2, rwY + 2, 16, lwH - 4, '#312e81');
+    rect(ctx, rwX + 16, rwY + 2, 2, lwH - 4, '#facc15');
+    // Carved Wooden Bard Lute displayed proudly in window!
+    fillPixelEllipse(ctx, rwX + 36, rwY + 66, 13, 16, '#92400e');
+    fillPixelEllipse(ctx, rwX + 36, rwY + 66, 10, 13, '#d97706');
+    fillPixelEllipse(ctx, rwX + 36, rwY + 64, 4, 4, '#451a03'); // rosette sound hole
+    rect(ctx, rwX + 34, rwY + 26, 4, 26, '#78350f'); // neck
+    rect(ctx, rwX + 32, rwY + 22, 8, 6, '#facc15'); // headstock
+    rect(ctx, rwX + 35, rwY + 28, 1, 38, '#fef3c7'); // gleaming lute string
+    // Floating open enchanted spellbook beside lute
+    const bFloat = Math.round(Math.sin(timeMs / 440) * 4);
+    drawPixelGlow(ctx, rwX + 64, rwY + 48 + bFloat, 16, 14, '#60a5fa', 0.38);
+    rect(ctx, rwX + 52, rwY + 44 + bFloat, 24, 12, '#1e3a8a');
+    rect(ctx, rwX + 54, rwY + 42 + bFloat, 9, 10, '#fef3c7');
+    rect(ctx, rwX + 65, rwY + 42 + bFloat, 9, 10, '#fef3c7');
+    // Leaded window frame & glass reflection
+    rect(ctx, rwX + 40, rwY, 3, lwH, '#451a03');
+    rect(ctx, rwX, rwY + 52, lwW, 3, '#451a03');
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    for (let ly = s2y; ly < s2y + sh1; ly += 3) {
-      rect(ctx, s2x, ly, sw1, 1, '#000000');
-    }
-    rect(ctx, s2x + 4, s2y + 4, 14, 3, '#ffffff');
+    ctx.globalAlpha = 0.22;
+    rect(ctx, rwX + 6, rwY + 6, 14, 4, '#ffffff');
     ctx.restore();
-
-    // Angled Control Deck: Sculpted Purple Ball-Top Joystick + 6 Lit Buttons
-    bevelRect(ctx, c2x + 6, c2y + 108, cw - 12, 20, '#1e293b', '#09090b');
-    rect(ctx, c2x + 25, c2y + 102, 4, 12, '#cbd5e1');
-    drawOutlinedEllipse(ctx, c2x + 27, c2y + 100, 5, 5, '#a855f7', '#3b0764');
-    px(ctx, c2x + 25, c2y + 98, '#ffffff');
-    const b2Cols = ['#a855f7', '#facc15', '#ef4444', '#38bdf8', '#f472b6', '#4ade80'];
-    for (let b = 0; b < 6; b++) {
-      const bx = c2x + 58 + (b % 3) * 16;
-      const by = c2y + 112 + Math.floor(b / 3) * 7;
-      rect(ctx, bx, by, 10, 5, '#09090b');
-      rect(ctx, bx + 1, by + 1, 8, 3, b2Cols[b]);
+    // Window sill + glowing emerald-gold music notes drifting out of the Bard Window!
+    bevelRect(ctx, rwX - 8, rwY + lwH + 2, lwW + 16, 14, '#78350f', '#1c0f08');
+    for (let ni = 0; ni < 3; ni++) {
+      const np = ((timeMs / 1600) + ni * 0.33) % 1;
+      const nx = Math.round(rwX + 20 + ni * 22 + Math.sin(timeMs / 420 + ni) * 5);
+      const ny = Math.round(rwY + 34 - np * 52);
+      ctx.save();
+      ctx.globalAlpha = Math.sin(np * Math.PI) * 0.92;
+      ctx.fillStyle = ni % 2 === 0 ? '#fde047' : '#34d399';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText(ni % 2 === 0 ? '♪' : '♫', nx, ny);
+      ctx.restore();
     }
-    // Speaker grille & Glowing Amber Coin Return Door
-    for (let sp = 0; sp < 4; sp++) {
-      rect(ctx, c2x + 14, c2y + 136 + sp * 5, 22, 2, '#2e1065');
-    }
-    bevelRect(ctx, c2x + 44, c2y + 134, 36, 24, '#0f172a', '#f59e0b');
-    rect(ctx, c2x + 51, c2y + 141, 8, 10, '#f59e0b');
-    rect(ctx, c2x + 53, c2y + 143, 4, 4, '#fef9c3');
-    rect(ctx, c2x + 65, c2y + 141, 8, 10, '#334155');
 
-    // Wet neon counter & plinth sheen reflecting cyan & magenta light across arcade control decks and pavilion floor lip
+    // 6. RF崔铭哲 (Wizard-Bard Wolf Shopkeeper) welcoming guests warmly on the front porch!
+    drawNb3Sprite(ctx, 'town_rf_cuimingzhe', ax + 82, 476, {
+      facing: 'right',
+      timeMs,
+      drawShadow: true,
+      scale: 2.0,
+      entityKey: 'night_market_rf_cui_porch',
+    });
+
+    // Subtle Wet Sapphire & Golden Lantern Reflection Sheen along curb plinth
     ctx.save();
-    ctx.globalAlpha = 0.42 * glowMult;
-    rect(ctx, c1x + 8, c1y + 109, cw - 16, 2, '#22d3ee');
-    rect(ctx, c1x + 14, c1y + 111, 36, 1, '#ecfeff');
-    rect(ctx, c2x + 8, c2y + 109, cw - 16, 2, '#f472b6');
-    rect(ctx, c2x + 14, c2y + 111, 36, 1, '#fdf2f8');
-    // Glossy wet neon reflection strip along arcade curb plinth
     ctx.globalAlpha = 0.34 * glowMult;
-    rect(ctx, ax + 14, 469, Math.round(aw * 0.46), 3, '#22d3ee');
-    rect(ctx, ax + 24, 472, Math.round(aw * 0.34), 2, '#67e8f9');
-    rect(ctx, ax + Math.round(aw * 0.5), 469, Math.round(aw * 0.44), 3, '#f472b6');
-    rect(ctx, ax + Math.round(aw * 0.56), 472, Math.round(aw * 0.32), 2, '#f9a8d4');
+    rect(ctx, ax + 18, 474, Math.round(aw * 0.36), 3, '#60a5fa');
+    rect(ctx, ax + 140, 474, 60, 3, '#facc15');
+    rect(ctx, ax + aw - 122, 474, 96, 3, '#34d399');
     ctx.restore();
 
-    // 2 Cushioned Crimson-Top Chrome Bar Stools in front of cabinets
-    for (const stX of [c1x + 44, c2x + 44]) {
-      // Chrome footrest ring & pedestal
-      rect(ctx, stX + 14, 470, 8, 16, '#94a3b8');
-      rect(ctx, stX + 16, 470, 2, 16, '#f8fafc');
-      rect(ctx, stX + 4, 482, 28, 4, '#64748b');
-      rect(ctx, stX + 6, 483, 24, 2, '#e2e8f0');
-      // Plump crimson vinyl cushion seat with glossy white highlight
-      bevelRect(ctx, stX, 460, 36, 12, '#be123c', '#09090b');
-      rect(ctx, stX + 3, 462, 30, 5, '#f43f5e');
-      rect(ctx, stX + 6, 463, 12, 2, '#fda4af');
-    }
-
-    // Seasonal Stall 3 Canopy Dressing: Winter Snow Blanket + Icicles / Summer Festival Wind-Chimes!
+    // Seasonal Stall 3 Roof Dressing: Winter Snow Blanket + Icicles / Summer Star Wind-Chimes!
     if (season === 'winter') {
-      drawSnowCap(ctx, ax + 42, 231, aw - 84, 7, skyMode, 221);
-      drawSnowCap(ctx, ax + 10, 245, aw - 20, 8, skyMode, 222);
-      drawSnowCap(ctx, ax - 10, 265, aw + 20, 9, skyMode, 223);
-      drawIcicleRow(ctx, ax - 2, 292, aw + 4, 22, skyMode, 224);
+      drawSnowCap(ctx, ax + 60, 217, aw - 120, 7, skyMode, 221);
+      drawSnowCap(ctx, ax + 24, 233, aw - 48, 8, skyMode, 222);
+      drawSnowCap(ctx, ax - 14, 271, aw + 28, 9, skyMode, 223);
+      drawIcicleRow(ctx, ax - 6, 294, aw + 12, 20, skyMode, 224);
     } else if (season === 'summer') {
-      drawSummerWindChime(ctx, ax + 24, 292, timeMs, 1.1, 'aqua');
-      drawSummerWindChime(ctx, ax + aw - 24, 292, timeMs, 2.6, 'cyan');
+      drawSummerWindChime(ctx, ax + 24, 294, timeMs, 1.1, 'aqua');
+      drawSummerWindChime(ctx, ax + aw - 24, 294, timeMs, 2.6, 'cyan');
     }
   }
 

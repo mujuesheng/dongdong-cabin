@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Music, Sparkles, ShoppingBag, Heart, X, Check } from 'lucide-react';
+import { Music, Sparkles, ShoppingBag, Heart, X, Check, Volume2, Square } from 'lucide-react';
 import {
   addTownHoneyCoins,
   claimDailyActivityReward,
@@ -7,6 +7,7 @@ import {
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { worldBgmEngine } from '../lib/worldBgm';
 
 export interface RfMagicTrinket {
   id: string;
@@ -102,28 +103,168 @@ export const RF_MAGIC_TRINKETS: readonly RfMagicTrinket[] = [
   },
 ];
 
-const BARD_HEAL_SONGS = [
+export const BARD_HEAL_SONGS = [
   {
+    id: 'starstring',
     title: '《星弦晚风治愈曲》',
+    sourceCredit: '鲁特琴独奏 · Suonatore di Liuto (CC-BY)',
+    audioSrc: './audio/bard/bard_starstring.mp3',
     lyric: '♪ 星光落满旅人肩，疲惫随风化作烟～ 闭上眼听我弹一曲，明天又是晴朗天！',
     notes: [523.25, 659.25, 783.99, 987.77, 1046.5, 783.99, 659.25, 523.25],
   },
   {
+    id: 'lullaby',
     title: '《蓝莓星露摇篮谣》',
+    sourceCredit: '吟游竖琴与长笛 · Teller of the Tales (CC-BY)',
+    audioSrc: './audio/bard/bard_lullaby.mp3',
     lyric: '♫ 竖琴轻拨翡翠光，烦恼通通进梦乡～ 魔法商店亮着灯，随时欢迎你来逛！',
     notes: [440.0, 523.25, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25],
   },
   {
+    id: 'waltz',
     title: '《白狼与星尘圆舞曲》',
+    sourceCredit: '吟游公会弦乐 · Minstrel Guild (CC-BY)',
+    audioSrc: './audio/bard/bard_waltz.mp3',
     lyric: '♪ 镜片映出满屋星，一曲清歌抚心灵～ 愿你眼里总有光，一路冒险皆顺心！',
     notes: [587.33, 739.99, 880.0, 1174.66, 987.77, 880.0, 739.99, 587.33],
   },
   {
+    id: 'encore',
     title: '《致挚友的星辰安可》',
+    sourceCredit: '酒馆合奏曲 · Village Consort (CC-BY)',
+    audioSrc: './audio/bard/bard_encore.mp3',
     lyric: '♫ 魔法小玩意藏心意，吟游歌声送给你～ 不管走多远，小镇的星弦永远为你响起！',
     notes: [523.25, 587.33, 659.25, 783.99, 1046.5, 987.77, 783.99, 1046.5],
   },
-];
+] as const;
+
+const BARD_SONG_PREF_KEY = 'dongdong_rf_bard_song_v1';
+export const BARD_BGM_EVENT = 'dongdong:rf-bard-bgm-changed';
+
+let activeBardAudio: HTMLAudioElement | null = null;
+let activeBardSongIdx = 0;
+let activeBardMuted = false;
+let bgmWasUnmutedBeforeBard = false;
+
+export function getSavedMagicShopSongIdx(): number {
+  try {
+    const raw = localStorage.getItem(BARD_SONG_PREF_KEY);
+    const n = raw ? Number.parseInt(raw, 10) : 0;
+    if (Number.isFinite(n) && n >= 0 && n < BARD_HEAL_SONGS.length) return n;
+  } catch {
+    // ignore
+  }
+  return 0;
+}
+
+export function getMagicShopBardStatus(): { songIdx: number; title: string; playing: boolean; muted: boolean } {
+  const song = BARD_HEAL_SONGS[activeBardSongIdx % BARD_HEAL_SONGS.length] ?? BARD_HEAL_SONGS[0];
+  return {
+    songIdx: activeBardSongIdx,
+    title: song.title,
+    playing: Boolean(activeBardAudio && !activeBardAudio.paused && !activeBardMuted),
+    muted: activeBardMuted,
+  };
+}
+
+function broadcastBardStatus(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(BARD_BGM_EVENT, { detail: getMagicShopBardStatus() }));
+  }
+}
+
+export function stopMagicShopBardBgm(): void {
+  if (activeBardAudio) {
+    try {
+      activeBardAudio.pause();
+      activeBardAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeBardAudio = null;
+  }
+  if (bgmWasUnmutedBeforeBard) {
+    bgmWasUnmutedBeforeBard = false;
+    worldBgmEngine.setMuted(false);
+  }
+  broadcastBardStatus();
+}
+
+export function setMagicShopBardMuted(muted: boolean): void {
+  activeBardMuted = muted;
+  if (activeBardAudio) {
+    activeBardAudio.muted = muted;
+    if (!muted && activeBardAudio.paused) {
+      activeBardAudio.play().catch(() => {});
+    }
+  }
+  broadcastBardStatus();
+}
+
+/**
+ * Starts (or switches) RF Cui Mingzhe's looping medieval bard track as the Magic Shop's live room BGM!
+ * Persists the player's chosen bard song so it keeps playing even after closing the modal.
+ */
+export function startMagicShopBardBgm(songIdx?: number): void {
+  const targetIdx =
+    typeof songIdx === 'number'
+      ? ((songIdx % BARD_HEAL_SONGS.length) + BARD_HEAL_SONGS.length) % BARD_HEAL_SONGS.length
+      : getSavedMagicShopSongIdx();
+  const song = BARD_HEAL_SONGS[targetIdx] ?? BARD_HEAL_SONGS[0];
+  activeBardSongIdx = targetIdx;
+  try {
+    localStorage.setItem(BARD_SONG_PREF_KEY, String(targetIdx));
+  } catch {
+    // ignore
+  }
+
+  // Stop previous track cleanly without restoring worldBgm yet
+  if (activeBardAudio) {
+    try {
+      activeBardAudio.pause();
+      activeBardAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeBardAudio = null;
+  }
+
+  try {
+    const bgmStat = worldBgmEngine.getStatus();
+    if (!bgmStat.muted) {
+      bgmWasUnmutedBeforeBard = true;
+      worldBgmEngine.setMuted(true);
+    }
+    activeBardMuted = false;
+    const audio = new Audio(song.audioSrc);
+    audio.loop = true;
+    audio.volume = 0.56;
+    audio.muted = false;
+    activeBardAudio = audio;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Browser autoplay policy until user gesture: unlock gently on first pointer/key
+        const retryOnGesture = () => {
+          window.removeEventListener('pointerdown', retryOnGesture);
+          window.removeEventListener('keydown', retryOnGesture);
+          if (activeBardAudio === audio && !activeBardMuted) {
+            audio.play().catch(() => playBardHealingMelody(song.notes));
+            broadcastBardStatus();
+          }
+        };
+        window.addEventListener('pointerdown', retryOnGesture, { once: true });
+        window.addEventListener('keydown', retryOnGesture, { once: true });
+      });
+    }
+  } catch {
+    playBardHealingMelody(song.notes);
+  }
+  broadcastBardStatus();
+}
+
+export const stopBardPerformance = stopMagicShopBardBgm;
+export const playBardSongTrack = (songIdx: number) => startMagicShopBardBgm(songIdx);
 
 const STORAGE_KEY = 'dongdong_rf_magic_shop_v1';
 
@@ -217,13 +358,18 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const [feedback, setFeedback] = useState<string>(
     '🔮 欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
   );
-  const [activeSongIdx, setActiveSongIdx] = useState<number>(0);
+  const [activeSongIdx, setActiveSongIdx] = useState<number>(() => getSavedMagicShopSongIdx());
+  const [playingSongIdx, setPlayingSongIdx] = useState<number | null>(() => {
+    const st = getMagicShopBardStatus();
+    return st.playing ? st.songIdx : getSavedMagicShopSongIdx();
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
+    // Notice: closing the modal intentionally KEEPS RF's chosen bard BGM playing in the Magic Shop!
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
@@ -258,7 +404,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const handleSingHealSong = (songIdx: number) => {
     const song = BARD_HEAL_SONGS[songIdx % BARD_HEAL_SONGS.length];
     setActiveSongIdx(songIdx);
-    playBardHealingMelody(song.notes);
+    setPlayingSongIdx(songIdx);
+    startMagicShopBardBgm(songIdx);
     const res = claimDailyActivityReward('rf_bard_heal' as DailyCozyActivityId, 10, 2);
     setCoins(res.coinsTotal);
     onCoinsChange(res.coinsTotal);
@@ -267,10 +414,10 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     setSave(nextSave);
     const rewardSuffix = res.granted
       ? `（💚 每日吟游治愈礼 +${res.coinsEarned}🍯 · ${res.usedToday}/${res.dailyLimit}）`
-      : '（💚 精力与心情已完全治愈！）';
+      : '（💚 已切换为当前星弦魔法铺背景吟唱曲！）';
     const msg = `${song.title}：${song.lyric} ${rewardSuffix}`;
     setFeedback(msg);
-    onCastVfx(`🎵 ${song.title} · 💚 治愈祝福生效！`, '#34d399', true);
+    onCastVfx(`🎵 已点播 ${song.title} · 💚 治愈祝福生效！`, '#34d399', true);
   };
 
   const unlockedSongCount = save.ownedIds.includes('wolf_bard_songbook') ? BARD_HEAL_SONGS.length : 3;
@@ -419,11 +566,19 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                       } ${locked ? 'opacity-65' : ''}`}
                     >
                       <div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-black text-amber-200">
-                            {locked ? '🔒 ' : '🎵 '}
+                            {locked ? '🔒 ' : playingSongIdx === idx ? '🔊 ' : '🎵 '}
                             {song.title}
                           </span>
+                          {playingSongIdx === idx && (
+                            <span className="animate-pulse rounded-[2px] bg-emerald-500/25 px-1.5 py-0.5 text-[9px] font-black text-emerald-200">
+                              演奏中
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[9px] font-bold text-sky-300/80">
+                          {song.sourceCredit}
                         </div>
                         <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
                           {locked
@@ -435,10 +590,20 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                         type="button"
                         disabled={locked}
                         onClick={() => handleSingHealSong(idx)}
-                        className="px-btn px-btn-accent w-full justify-center text-xs disabled:opacity-45"
+                        className={`px-btn w-full justify-center text-xs disabled:opacity-45 ${
+                          playingSongIdx === idx ? '' : 'px-btn-accent'
+                        }`}
                       >
-                        <Music className="h-3.5 w-3.5" />
-                        {locked ? '待解锁歌集' : '请 RF崔铭哲 弹唱治疗'}
+                        {playingSongIdx === idx ? (
+                          <>
+                            <Volume2 className="h-3.5 w-3.5 text-emerald-300" /> 当前店铺演奏中（点击重播治愈）
+                          </>
+                        ) : (
+                          <>
+                            <Music className="h-3.5 w-3.5" />
+                            {locked ? '待解锁歌集' : '切换为当前店铺吟唱曲'}
+                          </>
+                        )}
                       </button>
                     </div>
                   );

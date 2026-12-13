@@ -191,7 +191,7 @@ export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
 // =========================================================================
 // Native NB3 Accessory & Human 5-Hairstyle Sprite Sheet Loaders
 // =========================================================================
-const NB3_ASSET_VER = '20261213m';
+const NB3_ASSET_VER = '20261214hd';
 
 interface LoadedSheet {
   img: HTMLImageElement;
@@ -357,63 +357,65 @@ function blitNativeNb3CharAccessory(
   accImg: HTMLImageElement,
   acc: AccessoryType,
   anchor: Nb3SpeciesAnchor,
-  frameIdx: number
+  frameIdx: number,
+  sc = 1
 ): void {
   const slot = CHAR_ACC_SLOT[acc];
   if (slot === undefined) return;
 
-  const cx = anchor.cx;
-  const topY = anchor.headTopY;
-  const eyeY = anchor.eyeY;
-  const neckY = anchor.neckY;
-  const flap = frameIdx % 4 === 1 || frameIdx % 4 === 2 ? -1 : 0;
+  const cx = anchor.cx * sc;
+  const topY = anchor.headTopY * sc;
+  const eyeY = anchor.eyeY * sc;
+  const neckY = anchor.neckY * sc;
+  const flap = (frameIdx % 4 === 1 || frameIdx % 4 === 2 ? -1 : 0) * sc;
 
   let targetCenterX = cx;
   let targetCenterY = topY;
 
   switch (acc) {
     case 'glasses':
-      targetCenterX = cx + 1;
+      targetCenterX = cx + 1 * sc;
       targetCenterY = eyeY;
       break;
     case 'goggles':
-      targetCenterX = cx + 1;
-      targetCenterY = Math.max(5, eyeY - 4);
+      targetCenterX = cx + 1 * sc;
+      targetCenterY = Math.max(5 * sc, eyeY - 4 * sc);
       break;
     case 'crown':
       targetCenterX = cx;
-      targetCenterY = Math.max(4, topY - 1);
+      targetCenterY = Math.max(4 * sc, topY - 1 * sc);
       break;
     case 'bow':
-      targetCenterX = cx - 4;
-      targetCenterY = Math.max(5, topY + 2);
+      targetCenterX = cx - 4 * sc;
+      targetCenterY = Math.max(5 * sc, topY + 2 * sc);
       break;
     case 'flower':
-      targetCenterX = cx + 5;
-      targetCenterY = Math.max(5, topY + 2);
+      targetCenterX = cx + 5 * sc;
+      targetCenterY = Math.max(5 * sc, topY + 2 * sc);
       break;
     case 'wizardHat':
       targetCenterX = cx;
-      targetCenterY = Math.max(6, topY - 1);
+      targetCenterY = Math.max(6 * sc, topY - 1 * sc);
       break;
     case 'headphones':
       targetCenterX = cx;
-      targetCenterY = Math.max(9, eyeY - 3);
+      targetCenterY = Math.max(9 * sc, eyeY - 3 * sc);
       break;
     case 'catphones':
       targetCenterX = cx;
-      targetCenterY = Math.max(9, eyeY - 4);
+      targetCenterY = Math.max(9 * sc, eyeY - 4 * sc);
       break;
     case 'scarf':
-      targetCenterX = cx + 1;
-      targetCenterY = neckY + 4;
+      targetCenterX = cx + 1 * sc;
+      targetCenterY = neckY + 4 * sc;
       break;
     case 'wings':
-      targetCenterX = cx - 1;
-      targetCenterY = neckY + 12 + flap;
+      targetCenterX = cx - 1 * sc;
+      targetCenterY = neckY + 12 * sc + flap;
       break;
   }
 
+  const accDraw = Math.round(48 * sc);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
     accImg,
@@ -421,10 +423,10 @@ function blitNativeNb3CharAccessory(
     0,
     48,
     48,
-    Math.round(targetCenterX - 24),
-    Math.round(targetCenterY - 24),
-    48,
-    48
+    Math.round(targetCenterX - accDraw / 2),
+    Math.round(targetCenterY - accDraw / 2),
+    accDraw,
+    accDraw
   );
 }
 
@@ -525,25 +527,27 @@ function measureSpriteGeometry(
     }
   }
 
+  const sc = cell / 64;
   // 3. Torso horizontal center X
   const cxs: number[] = [];
-  for (let y = neckY; y <= Math.min(yBot, neckY + 14); y++) {
+  for (let y = neckY; y <= Math.min(yBot, neckY + Math.round(14 * sc)); y++) {
     if (rowWidth[y] > 0) cxs.push(0.5 * (rowLeft[y] + rowRight[y]));
   }
   cxs.sort((a, b) => a - b);
-  const torsoCx = cxs.length > 0 ? Math.round(cxs[Math.floor(cxs.length / 2)]) : 32;
+  const torsoCx = cxs.length > 0 ? Math.round(cxs[Math.floor(cxs.length / 2)]) : Math.round(32 * sc);
 
-  const shoeY = Math.max(neckY + 8, yBot - 4);
+  const shoeY = Math.max(neckY + Math.round(8 * sc), yBot - Math.round(4 * sc));
 
-  // 4. Auto-detect exact shirt-to-pants seam Y between yBot-20 and yBot-12!
+  // 4. Auto-detect exact shirt-to-pants seam Y between yBot-20*sc and yBot-12*sc!
   let waistY = yBot - Math.round(H * 0.28);
   if (style !== 'overalls' && style !== 'none') {
-    const seamMin = Math.max(neckY + 8, yBot - 20);
-    const seamMax = Math.min(shoeY - 3, yBot - 12);
+    const seamMin = Math.max(neckY + Math.round(8 * sc), yBot - Math.round(20 * sc));
+    const seamMax = Math.min(shoeY - Math.round(3 * sc), yBot - Math.round(12 * sc));
     const rowMean = new Map<number, [number, number, number]>();
     for (let y = seamMin - 2; y <= seamMax + 2; y++) {
       let sr = 0, sg = 0, sb = 0, cnt = 0;
-      for (let x = Math.max(0, torsoCx - 6); x <= Math.min(cell - 1, torsoCx + 6); x++) {
+      const halfSpan = Math.round(6 * sc);
+      for (let x = Math.max(0, torsoCx - halfSpan); x <= Math.min(cell - 1, torsoCx + halfSpan); x++) {
         const idx = (y * sheetW + fx0 + x) * 4;
         if (data[idx + 3] >= 128) {
           const l = rgbLum(data[idx], data[idx + 1], data[idx + 2]);
@@ -557,10 +561,10 @@ function measureSpriteGeometry(
       }
       if (cnt >= 3) rowMean.set(y, [sr / cnt, sg / cnt, sb / cnt]);
     }
-    let bestDiff = 28; // Require real color seam; otherwise keep clean anatomical default
+    let bestDiff = 28;
     for (let y = seamMin; y <= seamMax; y++) {
-      const above = rowMean.get(y - 1);
-      const below = rowMean.get(y + 2);
+      const above = rowMean.get(y - Math.max(1, Math.round(sc)));
+      const below = rowMean.get(y + Math.round(2 * sc));
       if (!above || !below) continue;
       const diff = Math.hypot(above[0] - below[0], above[1] - below[1], above[2] - below[2]);
       if (diff > bestDiff) {
@@ -570,10 +574,11 @@ function measureSpriteGeometry(
     }
   }
 
-  // 5. Sample head fur/skin RGBs (yTop+3 .. neckY-1) to protect hands/paws/tails from outfit dye
+  // 5. Sample head fur/skin RGBs (yTop+3*sc .. neckY-1) to protect hands/paws/tails from outfit dye
   const headRgbs: Array<[number, number, number]> = [];
-  for (let y = yTop + 3; y < neckY; y++) {
-    for (let x = Math.max(0, torsoCx - 11); x <= Math.min(cell - 1, torsoCx + 11); x++) {
+  const headHalf = Math.round(11 * sc);
+  for (let y = yTop + Math.round(3 * sc); y < neckY; y++) {
+    for (let x = Math.max(0, torsoCx - headHalf); x <= Math.min(cell - 1, torsoCx + headHalf); x++) {
       const idx = (y * sheetW + fx0 + x) * 4;
       if (data[idx + 3] >= 128) {
         const l = rgbLum(data[idx], data[idx + 1], data[idx + 2]);
@@ -584,8 +589,9 @@ function measureSpriteGeometry(
 
   // 6. Median luminance of torso & pants for luminance-preserving shading
   const torsoLums: number[] = [];
-  for (let y = neckY + 2; y <= waistY; y++) {
-    for (let x = Math.max(0, torsoCx - 7); x <= Math.min(cell - 1, torsoCx + 7); x++) {
+  const torsoHalf = Math.round(7 * sc);
+  for (let y = neckY + Math.round(2 * sc); y <= waistY; y++) {
+    for (let x = Math.max(0, torsoCx - torsoHalf); x <= Math.min(cell - 1, torsoCx + torsoHalf); x++) {
       const idx = (y * sheetW + fx0 + x) * 4;
       if (data[idx + 3] >= 128) {
         const l = rgbLum(data[idx], data[idx + 1], data[idx + 2]);
@@ -595,7 +601,7 @@ function measureSpriteGeometry(
   }
   const pantsLums: number[] = [];
   for (let y = waistY + 1; y <= shoeY; y++) {
-    for (let x = Math.max(0, torsoCx - 7); x <= Math.min(cell - 1, torsoCx + 7); x++) {
+    for (let x = Math.max(0, torsoCx - torsoHalf); x <= Math.min(cell - 1, torsoCx + torsoHalf); x++) {
       const idx = (y * sheetW + fx0 + x) * 4;
       if (data[idx + 3] >= 128) {
         const l = rgbLum(data[idx], data[idx + 1], data[idx + 2]);
@@ -706,7 +712,8 @@ export function getCustomizedNb3CharacterCanvas(
 
   const w = baseImg.naturalWidth;
   const h = baseImg.naturalHeight;
-  const cell = 64;
+  const cell = h >= 96 ? 128 : 64;
+  const sc = cell / 64;
   const nFrames = Math.max(1, Math.floor(w / cell));
 
   const recolorCanvas = document.createElement('canvas');
@@ -717,38 +724,39 @@ export function getCustomizedNb3CharacterCanvas(
   rctx.imageSmoothingEnabled = false;
   rctx.drawImage(baseImg, 0, 0);
 
-  // Step 0: Native NB3 Studio-64 Human Hairstyle Swap BEFORE recoloring
-  // (so hairColor & skinColor dye the swapped NB3 hairstyle identically!)
+  // Step 0: Native NB3 Human Hairstyle Swap BEFORE recoloring
   if (needsHumanHairSwap && hairReady && hairSheet) {
     const hairSlot = HUMAN_HAIR_SLOT[config.hairStyle] ?? 0;
+    const hairCell = hairSheet.img.naturalHeight || cell;
     for (let f = 0; f < nFrames; f++) {
       const fx = f * cell;
-      // Match v3 walk cycle bob: F0,F4=+1; F2,F6=-1; F9,F10=+1 (inhale)
       const bobY =
-        variant === 'walk'
-          ? f === 0 || f === 4 || f === 9 || f === 10
-            ? 1
-            : f === 2 || f === 6
-              ? -1
-              : 0
-          : f === 0
-            ? 2
-            : f === 1
-              ? 3
-              : f === 2
-                ? 4
-                : f === 3
-                  ? -1
-                  : f === 5
-                    ? -3
-                    : 0;
-      const clearBot = Math.max(0, Math.min(cell, 25 + bobY));
+        Math.round(
+          (variant === 'walk'
+            ? f === 0 || f === 4 || f === 9 || f === 10
+              ? 1
+              : f === 2 || f === 6
+                ? -1
+                : 0
+            : f === 0
+              ? 2
+              : f === 1
+                ? 3
+                : f === 2
+                  ? 4
+                  : f === 3
+                    ? -1
+                    : f === 5
+                      ? -3
+                      : 0) * sc
+        );
+      const clearBot = Math.max(0, Math.min(cell, Math.round(25 * sc) + bobY));
       rctx.clearRect(fx, 0, cell, clearBot);
       rctx.save();
       rctx.beginPath();
       rctx.rect(fx, 0, cell, cell);
       rctx.clip();
-      rctx.drawImage(hairSheet.img, hairSlot * cell, 0, cell, cell, fx, bobY, cell, cell);
+      rctx.drawImage(hairSheet.img, hairSlot * hairCell, 0, hairCell, hairCell, fx, bobY, cell, cell);
       rctx.restore();
     }
   }
@@ -773,13 +781,15 @@ export function getCustomizedNb3CharacterCanvas(
     for (let f = 0; f < nFrames; f++) {
       const fx0 = f * cell;
       const bobY =
-        variant === 'walk'
-          ? f === 0 || f === 4 || f === 9 || f === 10
-            ? 1
-            : f === 2 || f === 6
-              ? -1
-              : 0
-          : 0;
+        Math.round(
+          (variant === 'walk'
+            ? f === 0 || f === 4 || f === 9 || f === 10
+              ? 1
+              : f === 2 || f === 6
+                ? -1
+                : 0
+            : 0) * sc
+        );
       const fNeckY = geom.neckY + bobY;
       const fWaistY = geom.waistY + bobY;
       const fShoeY = Math.min(cell - 1, geom.shoeY + (f >= 8 ? 0 : 0));
@@ -796,15 +806,17 @@ export function getCustomizedNb3CharacterCanvas(
           } else if (curL >= 0) {
             const curR = x - 1;
             if (y > fWaistY) {
-              const span = config.outfitStyle === 'cloak' ? 16 : 11;
+              const span = Math.round((config.outfitStyle === 'cloak' ? 16 : 11) * sc);
               if (curR >= geom.torsoCx - span && curL <= geom.torsoCx + span) {
                 if (curL < rowMainMin[y]) rowMainMin[y] = curL;
                 if (curR > rowMainMax[y]) rowMainMax[y] = curR;
               }
             } else {
-              if (curL <= geom.torsoCx + 4 && curR >= geom.torsoCx - 4) {
-                const lx0 = config.outfitStyle === 'cloak' ? curL : Math.max(curL, geom.torsoCx - 12);
-                const rx1 = config.outfitStyle === 'cloak' ? curR : Math.min(curR, geom.torsoCx + 12);
+              const midTol = Math.round(4 * sc);
+              const armSpan = Math.round(12 * sc);
+              if (curL <= geom.torsoCx + midTol && curR >= geom.torsoCx - midTol) {
+                const lx0 = config.outfitStyle === 'cloak' ? curL : Math.max(curL, geom.torsoCx - armSpan);
+                const rx1 = config.outfitStyle === 'cloak' ? curR : Math.min(curR, geom.torsoCx + armSpan);
                 if (lx0 <= rx1) {
                   if (lx0 < rowMainMin[y]) rowMainMin[y] = lx0;
                   if (rx1 > rowMainMax[y]) rowMainMax[y] = rx1;
@@ -886,12 +898,12 @@ export function getCustomizedNb3CharacterCanvas(
 
             const isFaceMuzzleBand =
               !isDetachedTail &&
-              y >= anchor.eyeY - 1 + bobY &&
+              y >= Math.round((anchor.eyeY - 1) * sc) + bobY &&
               y <= fNeckY &&
-              x >= geom.torsoCx - 7 &&
-              x <= geom.torsoCx + 8;
+              x >= geom.torsoCx - Math.round(7 * sc) &&
+              x <= geom.torsoCx + Math.round(8 * sc);
 
-            if (hairChanged && (matchesHair || isDetachedTail || y < anchor.eyeY - 2 + bobY)) {
+            if (hairChanged && (matchesHair || isDetachedTail || y < Math.round((anchor.eyeY - 2) * sc) + bobY)) {
               const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.hairColor, 152);
               data[idx] = nr;
               data[idx + 1] = ng;
@@ -910,7 +922,7 @@ export function getCustomizedNb3CharacterCanvas(
             if (outfitChanged) {
               // Protect exposed outer hands/paws matching head fur/skin
               const dHead = minRgbDist(r, g, b, geom.headRgbs);
-              if (dHead < 24 && y >= fNeckY + 9 && Math.abs(x - geom.torsoCx) >= 7) {
+              if (dHead < 24 && y >= fNeckY + Math.round(9 * sc) && Math.abs(x - geom.torsoCx) >= Math.round(7 * sc)) {
                 continue;
               }
               // Keep crisp pure-white inner collar/buttons when torso garment isn't white/cream
@@ -927,7 +939,7 @@ export function getCustomizedNb3CharacterCanvas(
 
           // 3) LOWER GARMENT / PANTS BAND (cloak outer drapes follow outfitColor; legs follow pantsColor!)
           if (y > fWaistY && y <= fShoeY) {
-            if (config.outfitStyle === 'cloak' && Math.abs(x - geom.torsoCx) >= 7) {
+            if (config.outfitStyle === 'cloak' && Math.abs(x - geom.torsoCx) >= Math.round(7 * sc)) {
               if (outfitChanged) {
                 const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.outfitColor, Math.max(72, geom.torsoMidLum));
                 data[idx] = nr;
@@ -936,7 +948,7 @@ export function getCustomizedNb3CharacterCanvas(
               }
             } else if (pantsChanged) {
               // Protect far-left furry tail tip if touching leg outline
-              if (x < geom.torsoCx - 8 && minRgbDist(r, g, b, geom.headRgbs) < 24) {
+              if (x < geom.torsoCx - Math.round(8 * sc) && minRgbDist(r, g, b, geom.headRgbs) < 24) {
                 continue;
               }
               const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.pantsColor, Math.max(68, geom.pantsMidLum));
@@ -987,15 +999,15 @@ export function getCustomizedNb3CharacterCanvas(
 
     // Layer A: Native NB3 Back Angel Wings (behind body!)
     if (drawAcc && config.accessory === 'wings') {
-      blitNativeNb3CharAccessory(ctx, accSheet.img, 'wings', frameAnchor, f);
+      blitNativeNb3CharAccessory(ctx, accSheet.img, 'wings', frameAnchor, f, sc);
     }
 
-    // Layer B: Recolored Native NB3 Studio-64 frame (with swapped NB3 human hair already baked in!)
+    // Layer B: Recolored Native NB3 HD frame (with swapped NB3 human hair already baked in!)
     ctx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
 
-    // Layer C: Native NB3 Front Accessories (same 1px outline & 4-stop shading layer!)
+    // Layer C: Native NB3 Front Accessories (scaled crisply to match 64px / 128px HD!)
     if (drawAcc && config.accessory !== 'wings') {
-      blitNativeNb3CharAccessory(ctx, accSheet.img, config.accessory, frameAnchor, f);
+      blitNativeNb3CharAccessory(ctx, accSheet.img, config.accessory, frameAnchor, f, sc);
     }
 
     ctx.restore();

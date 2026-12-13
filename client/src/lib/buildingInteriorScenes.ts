@@ -319,10 +319,10 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
     accentHex: '#60a5fa',
     bgmZone: 'market',
     spawnX: 320,
-    spawnY: 300,
-    petSpawnX: 286,
-    petSpawnY: 306,
-    walkFloorMinY: 224,
+    spawnY: 312,
+    petSpawnX: 284,
+    petSpawnY: 314,
+    walkFloorMinY: 228,
     petLines: [
       '货架上的蓝莓星露药水一闪一闪的，闻起来甜甜的🧪',
       '蓝白狼店长 RF崔铭哲 穿着星辰魔法袍好帅气呀🐺✨',
@@ -586,18 +586,18 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       name: '魔导吟游狼「RF崔铭哲」',
       shortName: 'RF崔铭哲',
       emoji: '🔮',
-      title: '蓝白金瞳魔导狼 · 星弦魔法杂货铺店主 & 治愈吟游诗人',
-      x: 356,
+      title: '蓝白金瞳魔导狼 · 星弦魔法杂货铺店主 & 舞台治愈吟游诗人',
+      x: 320,
       y: 252,
-      facing: 'left',
+      facing: 'right',
       accent: '#60a5fa',
       dailyGiftCoins: 10,
-      greeting: '欢迎光临我的星弦魔法杂货铺！挑件喜欢的魔法小玩意，或者累了就坐下来，我拨动星弦为你唱一首治愈小曲吧🔮🎵',
+      greeting: '欢迎来到星弦魔法杂货铺！聚光灯下正适合拨动星弦，先坐下听我唱一曲治愈吟游曲，再去两边魔药架和魔法书架挑挑奇趣小玩意吧🔮🎵',
       lines: [
-        '别看我戴着眼镜穿着魔法袍，调配蓝莓星露和弹鲁特琴治疗旅人可都是我的拿手好戏✨🐺',
-        '架子上摆着星尘精灵瓶、月光占卜球、吟游魔杖和星图卷轴——每件小玩意买完都能在店里直接施放把玩喔🔮',
-        '不管刚从地牢肉鸽还是怪谈副本回来，只要听我弹完一曲星弦治愈歌，疲惫都会跟着音符散掉的🎵💚',
-        '对了！去魔法穿衣镜里选「蓝白狼·RF崔铭哲」，你也能换上我的星辰魔法袍、蓝夹克还有温泉浴巾满世界玩喔🐾',
+        '你看天花板上那盏星辰水晶吊灯，还有绕着书架乱飞的魔法书——它们一听见我的鲁特琴声就会跟着打节拍飞舞✨📖',
+        '左手边魔药架摆满蓝莓星露、精灵瓶与占卜水晶球，右手边魔法书架藏着星图卷轴和吟游手绘歌集，买完都能现场施放把玩喔🔮',
+        '不管刚从地牢肉鸽还是怪谈副本回来，站在中央聚光灯舞台前听我弹完一曲治愈歌，所有疲惫都会跟着星辉散掉🎵💚',
+        '对了！去魔法穿衣镜里选「蓝白狼·RF崔铭哲」，你也能换上我的星辰魔法袍、招牌蓝夹克还有温泉浴巾满世界逛喔🐾',
       ],
       specialAction: {
         label: '🔮 打开魔法小玩意铺 & 吟游治愈台',
@@ -697,12 +697,14 @@ export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, Z
     ],
   },
   magic_shop_interior: {
-    bounds: { x: 38, y: 224, w: 564, h: 120 },
+    bounds: { x: 34, y: 228, w: 572, h: 116 },
     blocked: [
-      // Left magic apothecary counter & crystal orb display
-      { x: 52, y: 220, w: 184, h: 42 },
-      // Right bard lute stage & lantern stand + seals right top trap
-      { x: 492, y: 222, w: 110, h: 52 },
+      // Left wall-to-wall potion & magic relic counter
+      { x: 34, y: 224, w: 184, h: 42 },
+      // Center raised spotlight bard stage (walk right up to front edge y=276!)
+      { x: 252, y: 224, w: 136, h: 44 },
+      // Right wall-to-wall enchanted grimoire shelves & magic scroll desk
+      { x: 424, y: 224, w: 182, h: 42 },
     ],
   },
 };
@@ -1470,51 +1472,51 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'magicCounter',
       emoji: '🔮',
-      label: '星弦魔法小玩意货柜',
+      label: '左侧魔药奇物满格货架',
       shortLabel: '逛魔法小物',
       subLabel: '8款魔法奇物选购与施放',
-      x: 62,
+      x: 34,
       y: 162,
-      w: 168,
-      h: 96,
-      tagX: 146,
+      w: 174,
+      h: 98,
+      tagX: 118,
       tagY: 148,
-      walkX: 148,
-      walkY: 278,
+      walkX: 128,
+      walkY: 282,
       accent: '#60a5fa',
       kind: 'prop',
     },
     {
       id: 'fortuneOrb',
-      emoji: '✨',
-      label: '月光占卜水晶球台',
+      emoji: '📖',
+      label: '右侧魔法书架 & 占卜水晶球',
       shortLabel: '水晶球占卜',
-      subLabel: '测测今日魔法好运',
-      x: 226,
-      y: 186,
-      w: 62,
-      h: 64,
-      tagX: 256,
-      tagY: 172,
-      walkX: 256,
-      walkY: 266,
+      subLabel: '翻阅魔法书 · 测今日好运',
+      x: 430,
+      y: 162,
+      w: 174,
+      h: 98,
+      tagX: 518,
+      tagY: 148,
+      walkX: 508,
+      walkY: 282,
       accent: '#c084fc',
       kind: 'prop',
     },
     {
       id: 'bardStage',
       emoji: '🎵',
-      label: '吟游诗人治愈弹唱角',
+      label: '中央聚光灯吟游治愈舞台',
       shortLabel: '听治愈吟游曲+10🍯',
-      subLabel: 'RF崔铭哲现场弹唱治疗',
-      x: 486,
-      y: 182,
-      w: 108,
-      h: 92,
-      tagX: 540,
-      tagY: 168,
-      walkX: 468,
-      walkY: 274,
+      subLabel: 'RF崔铭哲聚光灯弹唱治疗',
+      x: 248,
+      y: 196,
+      w: 144,
+      h: 76,
+      tagX: 320,
+      tagY: 180,
+      walkX: 320,
+      walkY: 284,
       accent: '#34d399',
       kind: 'prop',
     },
@@ -1523,15 +1525,15 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       emoji: '🐺',
       label: '魔导吟游狼「RF崔铭哲」',
       shortLabel: 'RF崔铭哲',
-      subLabel: '魔法商店 / 治愈弹唱',
-      x: 332,
-      y: 198,
+      subLabel: '舞台弹唱 / 魔法杂货铺',
+      x: 296,
+      y: 204,
       w: 48,
-      h: 60,
-      tagX: 356,
-      tagY: 184,
+      h: 58,
+      tagX: 320,
+      tagY: 194,
       walkX: 320,
-      walkY: 266,
+      walkY: 284,
       accent: '#60a5fa',
       kind: 'npc',
       npcId: 'npc_rf_cui',
@@ -5317,197 +5319,590 @@ export interface BuildingInteriorRenderParams {
 function drawMagicShopInteriorScene(
   ctx: CanvasRenderingContext2D,
   tSec: number,
-  _skyMode: SkyMode,
+  skyMode: SkyMode,
   hoveredId: string | null
 ): void {
   const W = INTERIOR_W;
   const H = INTERIOR_H;
+  const flk = Math.floor(tSec * 7.5) % 2;
 
-  // 1. Starry midnight-indigo upper walls & timber ceiling beams
-  rect(ctx, 0, 0, W, 224, '#0c1330');
-  rect(ctx, 0, 0, W, 38, '#141b40');
-  for (let bx = 24; bx < W; bx += 112) {
-    rect(ctx, bx, 0, 12, 224, '#1b2248');
-    rect(ctx, bx + 2, 0, 3, 224, '#293264');
+  // =========================================================================
+  // 1. OPULENT CELESTIAL ARCHED VAULT WALLS, GILDED CORNICE & REAL SKY ARCH
+  // =========================================================================
+  rect(ctx, 0, 0, W, 226, '#0e1333');
+  // Rich damask royal-indigo vertical wallpaper pattern
+  for (let x = 0; x < W; x += 14) {
+    rect(ctx, x, 24, 7, 132, '#141c47');
   }
-  // Golden constellation stars twinkling across upper wallpaper
-  for (let i = 0; i < 28; i++) {
-    const sx = ((i * 89 + 29) % (W - 40)) + 20;
-    const sy = 44 + ((i * 37) % 104);
-    const tw = Math.sin(tSec * 2.6 + i * 1.3);
-    if (tw > -0.25) {
-      rect(ctx, sx, sy, 2, 2, tw > 0.55 ? '#fef08a' : '#93c5fd');
-      if (tw > 0.72) {
-        rect(ctx, sx - 1, sy, 4, 1, '#fef9c3');
-        rect(ctx, sx, sy - 1, 1, 4, '#fef9c3');
+  // Ornate gilded ceiling vault & scalloped golden filigree frieze
+  framedRect(ctx, 0, 0, W, 22, '#241008', '#0d0502');
+  rect(ctx, 0, 17, W, 3, '#b45309');
+  rect(ctx, 0, 19, W, 1, '#fef08a');
+  for (let sx = 12; sx < W; sx += 24) {
+    rect(ctx, sx, 22, 12, 4, '#3b180c');
+    rect(ctx, sx + 4, 24, 4, 3, '#facc15'); // hanging golden scalloped finial
+  }
+  rect(ctx, 0, 26, W, 5, 'rgba(6, 4, 18, 0.38)');
+  // Lower walnut wainscoting & gold molding behind counters
+  rect(ctx, 0, 154, W, 72, '#3b180c');
+  for (let x = 0; x < W; x += 12) {
+    rect(ctx, x, 156, 11, 70, x % 24 === 0 ? '#4d200c' : '#3b180c');
+  }
+  framedRect(ctx, 0, 150, W, 6, '#92400e', '#1c0a04');
+  rect(ctx, 0, 152, W, 2, '#facc15');
+
+  // Center Backdrop behind Spotlight Stage: Gothic Starlight Arched Window + Velvet Theater Drapes!
+  const wx = 256;
+  const wy = 44;
+  const ww = 128;
+  const wh = 104;
+  // Grand gilded stone & mahogany proscenium arch framing center stage backdrop
+  framedRect(ctx, wx - 16, 26, ww + 32, 198, '#2b1309', '#0d0502');
+  rect(ctx, wx - 13, 29, ww + 26, 2, '#facc15');
+  rect(ctx, wx - 12, 32, ww + 24, 190, '#17133a');
+  // Real-time starry night/dusk sky through tall Gothic stained-glass arch
+  framedRect(ctx, wx - 4, wy - 4, ww + 8, wh + 8, '#78350f', '#120703');
+  drawSkyWindowBackdrop(ctx, wx, wy, ww, wh, skyMode, tSec);
+  // Stained-glass jewel corners (sapphire, amethyst, emerald, amber)
+  rect(ctx, wx, wy, 22, 18, 'rgba(99, 102, 241, 0.72)');
+  rect(ctx, wx + ww - 22, wy, 22, 18, 'rgba(168, 85, 247, 0.72)');
+  rect(ctx, wx + 4, wy + 4, 12, 10, 'rgba(250, 204, 21, 0.65)');
+  rect(ctx, wx + ww - 16, wy + 4, 12, 10, 'rgba(52, 211, 153, 0.65)');
+  // Gothic rose window tracery & mullions
+  rect(ctx, wx + 42, wy, 3, wh, '#3b180c');
+  rect(ctx, wx + 83, wy, 3, wh, '#3b180c');
+  rect(ctx, wx, wy + 34, ww, 3, '#3b180c');
+  rect(ctx, wx, wy + 70, ww, 3, '#3b180c');
+  fillPixelEllipse(ctx, 320, wy + 18, 12, 12, '#d97706');
+  fillPixelEllipse(ctx, 320, wy + 18, 9, 9, '#312e81');
+  fillPixelEllipse(ctx, 320, wy + 18, 5, 5, '#fef08a');
+  // Plush Royal-Crimson & Deep-Indigo Theater Stage Curtains framing the central arch!
+  for (const [cx0, side] of [[wx - 14, -1], [wx + ww - 8, 1]] as const) {
+    framedRect(ctx, cx0, 34, 22, 188, '#3b0764', '#140524');
+    rect(ctx, cx0 + 4, 36, 4, 184, '#581c87');
+    rect(ctx, cx0 + 12, 36, 4, 184, '#6b21a8');
+    rect(ctx, cx0 + (side < 0 ? 19 : 1), 36, 2, 184, '#facc15'); // golden brocade trim
+    // Golden curtain tie-back sash & tassel
+    rect(ctx, cx0 - 1, 126, 24, 5, '#d97706');
+    rect(ctx, cx0, 127, 22, 2, '#fef08a');
+    rect(ctx, cx0 + (side < 0 ? 17 : 3), 131, 3, 10, '#facc15');
+  }
+  // Ornate Gilded Stage Archway Sign (`🔮 星弦魔法杂货铺 · 吟游舞台 🎵`)
+  framedRect(ctx, 238, 152, 164, 22, '#1e1b4b', '#facc15');
+  rect(ctx, 240, 154, 160, 18, '#312e81');
+  rect(ctx, 240, 154, 160, 2, '#fef08a');
+  ctx.save();
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 10.5px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🔮 星弦魔法杂货铺 · 吟游舞台 🎵', 320, 163);
+  ctx.restore();
+
+  // =========================================================================
+  // 2. POLISHED DARK-OAK FLOORBOARDS + CELESTIAL MOSAIC BORDER + VELVET RUNNER
+  // =========================================================================
+  rect(ctx, 0, 226, W, H - 226, '#2b1810');
+  for (let fy = 226; fy < H; fy += 14) {
+    rect(ctx, 0, fy, W, 13, fy % 28 === 0 ? '#362015' : '#2e1a11');
+    rect(ctx, 0, fy + 13, W, 1, '#1a0e09');
+    const shift = ((fy / 14) % 2) * 34;
+    for (let fx = shift; fx < W; fx += 68) {
+      rect(ctx, fx, fy, 1, 14, '#21120b');
+    }
+  }
+  // Checkered Celestial Star-Tile Floor Border around edges
+  const drawStarTile = (tx: number, ty: number, tw: number, th: number, alt: boolean) => {
+    framedRect(ctx, tx, ty, tw, th, alt ? '#1e2547' : '#2e256b', '#0d1024');
+    rect(ctx, tx + 2, ty + 2, tw - 4, 1, alt ? '#334155' : '#4f46e5');
+    if (alt) {
+      const cx = tx + Math.floor(tw / 2);
+      const cy = ty + Math.floor(th / 2);
+      rect(ctx, cx - 2, cy, 5, 1, '#facc15');
+      rect(ctx, cx, cy - 2, 1, 5, '#facc15');
+    }
+  };
+  for (let i = 0; i < 20; i++) {
+    const tx = i * 32;
+    if (tx >= 264 && tx < 368) continue;
+    drawStarTile(tx, 332, 32, 28, i % 2 === 0);
+  }
+  for (let j = 0; j < 4; j++) {
+    drawStarTile(0, 226 + j * 28, 26, 28, j % 2 === 0);
+    drawStarTile(614, 226 + j * 28, 26, 28, j % 2 === 1);
+  }
+  // Plush Indigo & Gold Audience Carpet Runner leading from Doorway right up to Center Stage!
+  framedRect(ctx, 268, 270, 104, 58, '#1e1b4b', '#090b1a');
+  rect(ctx, 272, 272, 96, 54, '#312e81');
+  rect(ctx, 274, 272, 2, 54, '#facc15');
+  rect(ctx, 364, 272, 2, 54, '#facc15');
+  for (let ry = 282; ry <= 316; ry += 16) {
+    rect(ctx, 316, ry, 8, 2, '#fde047');
+    rect(ctx, 319, ry - 3, 2, 8, '#fde047');
+  }
+
+  // =========================================================================
+  // 3. LEFT WING (x: 16..226): PACKED FLOOR-TO-CEILING MAGIC POTION & RELIC SHELVES!
+  // =========================================================================
+  {
+    const lx = 18;
+    const lw = 206;
+    // Tall double-bay mahogany apothecary shelving unit (y: 28..198)
+    framedRect(ctx, lx - 3, 26, lw + 6, 8, '#78350f', '#120703');
+    rect(ctx, lx - 1, 28, lw + 2, 2, '#facc15');
+    framedRect(ctx, lx, 32, lw, 166, '#451a03', '#120703');
+    rect(ctx, lx + 5, 36, lw - 10, 158, '#170d09');
+    // Center vertical mahogany divider column
+    framedRect(ctx, lx + 100, 34, 8, 162, '#5c2810', '#1c0a04');
+    // Hanging dried lavender, golden starflower & glowing crystal charms under cornice!
+    for (let hi = 0; hi < 6; hi++) {
+      const hx = lx + 16 + hi * 34;
+      if (Math.abs(hx - (lx + 104)) < 10) continue;
+      rect(ctx, hx, 36, 2, 5, '#d97706');
+      rect(ctx, hx - 3, 41, 8, 9, hi % 2 === 0 ? '#7c3aed' : '#15803d');
+      rect(ctx, hx - 2, 42, 6, 6, hi % 2 === 0 ? '#c084fc' : '#4ade80');
+      px(ctx, hx, 50, '#fef08a');
+    }
+
+    // 4 Densely Packed Shelves of Potions, Geodes, Wizard Hats, Astrolabe & Magic Curios!
+    const pPalette = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#60a5fa', '#f472b6', '#2dd4bf', '#facc15'];
+    for (let row = 0; row < 4; row++) {
+      const sy = 68 + row * 34;
+      framedRect(ctx, lx + 5, sy, lw - 10, 5, '#78350f', '#1c0a04');
+      rect(ctx, lx + 6, sy + 1, lw - 12, 1, '#b45309');
+
+      if (row === 0) {
+        // Row 0: Glowing amethyst/sapphire crystal clusters + wizard hat + brass astrolabe!
+        // Amethyst geode cluster
+        rect(ctx, lx + 14, sy - 14, 5, 14, '#7c3aed');
+        rect(ctx, lx + 19, sy - 19, 6, 19, '#a855f7');
+        rect(ctx, lx + 25, sy - 11, 5, 11, '#c084fc');
+        px(ctx, lx + 21, sy - 17, '#ffffff');
+        // Starry miniature wizard hat on stand
+        rect(ctx, lx + 42, sy - 3, 22, 3, '#1e1b4b');
+        rect(ctx, lx + 46, sy - 10, 14, 7, '#312e81');
+        rect(ctx, lx + 49, sy - 16, 8, 6, '#4338ca');
+        rect(ctx, lx + 46, sy - 5, 14, 2, '#facc15');
+        // Glowing bottled nebula & golden chalice
+        fillPixelEllipse(ctx, lx + 82, sy - 9, 8, 8, '#1e3a8a');
+        fillPixelEllipse(ctx, lx + 82, sy - 9, 6, 6, '#38bdf8');
+        px(ctx, lx + 80, sy - 11, '#fef08a');
+        // Right bay top: Brass astrolabe + glowing dragon-egg lamp + tiny potion trio
+        const asX = lx + 128;
+        rect(ctx, asX - 8, sy - 3, 16, 3, '#b45309');
+        fillPixelEllipse(ctx, asX, sy - 13, 9, 9, '#facc15');
+        fillPixelEllipse(ctx, asX, sy - 13, 6, 6, '#170d09');
+        rect(ctx, asX - 6, sy - 14, 12, 2, '#fef08a');
+        fillPixelEllipse(ctx, lx + 160, sy - 10, 7, 9, '#059669');
+        fillPixelEllipse(ctx, lx + 160, sy - 10, 5, 7, '#34d399');
+        px(ctx, lx + 158, sy - 13, '#fef9c3');
+        for (let k = 0; k < 2; k++) {
+          const px0 = lx + 174 + k * 12;
+          framedRect(ctx, px0, sy - 13, 9, 13, pPalette[(k + 3) % pPalette.length]!, '#0f172a');
+        }
+      } else if (row === 1 || row === 2) {
+        // Rows 1 & 2: Wall-to-wall colorful glowing apothecary potion bottles of varied shapes!
+        for (let col = 0; col < 10; col++) {
+          const bx = lx + 10 + col * 19;
+          if (bx >= lx + 95 && bx <= lx + 108) continue;
+          const pCol = pPalette[(row * 5 + col) % pPalette.length]!;
+          const gl = 0.55 + 0.45 * Math.sin(tSec * 3.2 + row * 1.9 + col);
+          rect(ctx, bx + 4, sy - 19, 4, 3, '#d97706');
+          rect(ctx, bx + 3, sy - 16, 6, 3, '#e2e8f0');
+          if ((col + row) % 2 === 0) {
+            fillPixelEllipse(ctx, bx + 6, sy - 7, 6, 7, '#0f172a');
+            fillPixelEllipse(ctx, bx + 6, sy - 7, 5, 6, pCol);
+          } else {
+            framedRect(ctx, bx + 1, sy - 13, 10, 13, pCol, '#0f172a');
+          }
+          rect(ctx, bx + 3, sy - 10, 2, 4, gl > 0.72 ? '#ffffff' : '#e0f2fe');
+          rect(ctx, bx + 3, sy - 4, 6, 2, '#fef3c7');
+        }
+      } else {
+        // Row 3: Thick leather grimoires, glowing firefly jar, wax-sealed scrolls & wand box!
+        const bCols = ['#1d4ed8', '#7e22ce', '#b91c1c', '#047857', '#b45309', '#312e81', '#0f766e'];
+        for (let b = 0; b < 7; b++) {
+          const bx = lx + 10 + b * 12;
+          const bh = 18 + (b % 3) * 3;
+          framedRect(ctx, bx, sy - bh, 10, bh, bCols[b]!, '#0f172a');
+          rect(ctx, bx + 1, sy - bh + 4, 8, 2, '#facc15');
+        }
+        // Firefly lantern jar + velvet wand tray on right half of row 3
+        const jx = lx + 116;
+        framedRect(ctx, jx, sy - 18, 18, 18, '#0f172a', '#64748b');
+        drawSoftGlow(ctx, jx + 9, sy - 9, 14, 14, '96,165,250', 0.36, 2);
+        const ffY = Math.round(Math.sin(tSec * 4.4) * 3);
+        rect(ctx, jx + 5, sy - 11 + ffY, 3, 3, '#fef08a');
+        rect(ctx, jx + 11, sy - 7 - ffY, 2, 2, '#67e8f9');
+        for (let sc = 0; sc < 4; sc++) {
+          const sx = lx + 140 + sc * 14;
+          framedRect(ctx, sx, sy - 15, 11, 15, '#fef3c7', '#78350f');
+          rect(ctx, sx + 4, sy - 9, 3, 3, '#dc2626');
+        }
       }
     }
-  }
-  // Warm walnut wainscoting lower wall + gold molding
-  rect(ctx, 0, 152, W, 72, '#2d1c16');
-  rect(ctx, 0, 152, W, 4, '#b45309');
-  rect(ctx, 0, 156, W, 2, '#facc15');
-  for (let px = 16; px < W; px += 32) {
-    rect(ctx, px, 162, 26, 54, '#3b241c');
-    rect(ctx, px + 2, 164, 22, 50, '#271712');
-  }
 
-  // 2. Polished dark-oak floorboards (y=224..360)
-  rect(ctx, 0, 224, W, H - 224, '#261812');
-  for (let fy = 224; fy < H; fy += 16) {
-    rect(ctx, 0, fy, W, 1, '#180f0b');
-    const shift = ((fy / 16) % 2) * 38;
-    for (let fx = shift; fx < W; fx += 76) {
-      rect(ctx, fx, fy + 1, 74, 14, (fx + fy) % 32 === 0 ? '#301f17' : '#2b1b14');
-      rect(ctx, fx + 74, fy, 1, 16, '#1a100c');
+    // Left Front Magic Display Counter packed with Balance Scale, Bubbling Mini Cauldron, Candles & Hovering Spellbook!
+    framedRect(ctx, 22, 198, 194, 54, '#5c2810', '#120703');
+    for (let cx0 = 28; cx0 < 210; cx0 += 16) {
+      rect(ctx, cx0, 212, 12, 36, '#78350f');
+      rect(ctx, cx0 + 12, 212, 4, 36, '#3b180c');
+    }
+    framedRect(ctx, 94, 200, 50, 38, '#1e1b4b', '#facc15');
+    rect(ctx, 98, 204, 42, 30, '#312e81');
+    rect(ctx, 116, 214, 6, 6, '#facc15');
+    framedRect(ctx, 18, 194, 202, 9, '#92400e', '#120703');
+    rect(ctx, 20, 195, 198, 2, '#facc15');
+    // Mini bubbling emerald potion cauldron on left counter edge
+    fillPixelEllipse(ctx, 50, 188, 12, 9, '#1e293b');
+    rect(ctx, 39, 181, 22, 3, '#475569');
+    rect(ctx, 42, 180, 16, 3, '#34d399');
+    drawSoftGlow(ctx, 50, 178, 18, 14, '52,211,153', 0.3, 2);
+    const bub = Math.round(Math.sin(tSec * 5) * 3);
+    rect(ctx, 46, 173 - Math.abs(bub), 3, 3, '#a7f3d0');
+    rect(ctx, 53, 175 - Math.abs(Math.round(Math.cos(tSec * 4) * 3)), 2, 2, '#6ee7b7');
+    // Brass apothecary scale + flickering triple candelabra on right counter edge
+    rect(ctx, 178, 180, 14, 14, '#78350f');
+    rect(ctx, 184, 169, 2, 14, '#facc15');
+    rect(ctx, 173, 171, 24, 2, '#facc15');
+    rect(ctx, 172, 178, 7, 3, '#d97706');
+    rect(ctx, 191, 178, 7, 3, '#d97706');
+    drawSoftGlow(ctx, 208, 176, 20, 18, '251,191,36', 0.3, 2);
+    rect(ctx, 205, 182, 5, 12, '#fef3c7');
+    rect(ctx, 206, 176 - flk, 3, 5 + flk, '#f97316');
+    // Floating open enchanted catalog book above left counter
+    const lBob = Math.round(Math.sin(tSec * 3.0) * 3);
+    drawSoftGlow(ctx, 118, 174 + lBob, 28, 18, '96,165,250', hoveredId === 'magicCounter' ? 0.48 : 0.3, 2);
+    framedRect(ctx, 102, 170 + lBob, 32, 13, '#1e3a8a', '#0f172a');
+    rect(ctx, 104, 167 + lBob, 13, 12, '#fef3c7');
+    rect(ctx, 119, 167 + lBob, 13, 12, '#fef3c7');
+    rect(ctx, 117, 168 + lBob, 2, 12, '#f59e0b');
+    if (hoveredId === 'magicCounter') {
+      drawSoftGlow(ctx, 118, 206, 94, 42, '96,165,250', 0.25, 2);
     }
   }
 
-  // 3. Central Midnight-Blue & Gold Starlight Magic Circle Rug
-  const rugX = 226;
-  const rugY = 244;
-  const rugW = 210;
-  const rugH = 74;
-  rect(ctx, rugX - 2, rugY - 2, rugW + 4, rugH + 4, '#0f172a');
-  rect(ctx, rugX, rugY, rugW, rugH, '#1e1b4b');
-  rect(ctx, rugX + 4, rugY + 4, rugW - 8, rugH - 8, '#312e81');
-  rect(ctx, rugX + 6, rugY + 6, rugW - 12, rugH - 12, '#1e1b4b');
-  // Gold border trim + central compass star
-  rect(ctx, rugX + 4, rugY + 4, rugW - 8, 2, '#facc15');
-  rect(ctx, rugX + 4, rugY + rugH - 6, rugW - 8, 2, '#facc15');
-  rect(ctx, rugX + 4, rugY + 4, 2, rugH - 8, '#facc15');
-  rect(ctx, rugX + rugW - 6, rugY + 4, 2, rugH - 8, '#facc15');
-  const rcx = rugX + Math.floor(rugW / 2);
-  const rcy = rugY + Math.floor(rugH / 2);
-  const starPulse = 0.55 + 0.35 * Math.sin(tSec * 2.2);
-  drawSoftGlow(ctx, rcx, rcy, 58, 22, '96,165,250', 0.14 * starPulse, 2);
-  rect(ctx, rcx - 24, rcy - 1, 48, 2, '#fde047');
-  rect(ctx, rcx - 1, rcy - 14, 2, 28, '#fde047');
-  rect(ctx, rcx - 10, rcy - 7, 20, 2, '#60a5fa');
-  rect(ctx, rcx - 10, rcy + 5, 20, 2, '#60a5fa');
-  rect(ctx, rcx - 4, rcy - 4, 8, 8, '#facc15');
-  rect(ctx, rcx - 2, rcy - 2, 4, 4, '#fef9c3');
+  // =========================================================================
+  // 4. RIGHT WING (x: 416..624): PACKED FLOOR-TO-CEILING ENCHANTED GRIMOIRE BOOKSHELVES & DIVINATION DESK!
+  // =========================================================================
+  {
+    const rx = 416;
+    const rw = 206;
+    framedRect(ctx, rx - 3, 26, rw + 6, 8, '#78350f', '#120703');
+    rect(ctx, rx - 1, 28, rw + 2, 2, '#facc15');
+    framedRect(ctx, rx, 32, rw, 166, '#451a03', '#120703');
+    rect(ctx, rx + 5, 36, rw - 10, 158, '#170d09');
+    framedRect(ctx, rx + 98, 34, 8, 162, '#5c2810', '#1c0a04');
 
-  // 4. Center Arched Starlight Window + Hanging Shop Sign ("星弦魔法铺")
-  const winX = 280;
-  const winY = 44;
-  rect(ctx, winX - 4, winY - 4, 108, 96, '#451a03');
-  rect(ctx, winX, winY, 100, 88, '#09102b');
-  rect(ctx, winX + 4, winY + 4, 92, 80, '#172554');
-  // Glowing crescent moon outside window
-  rect(ctx, winX + 66, winY + 14, 14, 14, '#fef08a');
-  rect(ctx, winX + 70, winY + 12, 12, 12, '#172554');
-  // Window mullions
-  rect(ctx, winX + 48, winY, 4, 88, '#78350f');
-  rect(ctx, winX, winY + 42, 100, 4, '#78350f');
-  // Hanging indigo-gold shop banner above window
-  rect(ctx, 260, 12, 148, 24, '#1e1b4b');
-  rect(ctx, 262, 14, 144, 20, '#312e81');
-  rect(ctx, 260, 12, 148, 2, '#facc15');
-  rect(ctx, 260, 34, 148, 2, '#facc15');
-  ctx.fillStyle = '#fef08a';
-  ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('🔮 星弦魔法杂货铺 🎵', 334, 28);
+    // 4 Overflowing Shelves of Gilded Spellbooks, Musical Scores, Glowing Wands, Hourglasses & Globes!
+    const tomeCols = ['#1d4ed8', '#6d28d9', '#be123c', '#047857', '#b45309', '#312e81', '#0369a1', '#9333ea', '#0f766e'];
+    for (let row = 0; row < 4; row++) {
+      const sy = 68 + row * 34;
+      framedRect(ctx, rx + 5, sy, rw - 10, 5, '#78350f', '#1c0a04');
+      rect(ctx, rx + 6, sy + 1, rw - 12, 1, '#b45309');
 
-  // 5. Left Apothecary Potion Shelf & Magic Trinket Counter (hoveredId === 'magicCounter')
-  const shelfX = 52;
-  const shelfY = 58;
-  rect(ctx, shelfX, shelfY, 162, 134, '#3b2419');
-  rect(ctx, shelfX + 4, shelfY + 4, 154, 126, '#1f130e');
-  const potionCols = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#60a5fa', '#f472b6', '#2dd4bf'];
-  for (let row = 0; row < 3; row++) {
-    const sy = shelfY + 34 + row * 38;
-    rect(ctx, shelfX + 4, sy, 154, 5, '#6b3e26');
-    rect(ctx, shelfX + 4, sy, 154, 2, '#925432');
-    for (let col = 0; col < 7; col++) {
-      const bx = shelfX + 12 + col * 20;
-      const pCol = potionCols[(row * 7 + col) % potionCols.length]!;
-      const glow = 0.55 + 0.45 * Math.sin(tSec * 3.1 + row * 1.7 + col);
-      // Little glass flask + cork + glowing liquid
-      rect(ctx, bx + 3, sy - 16, 4, 3, '#d97706');
-      rect(ctx, bx + 2, sy - 13, 6, 3, '#cbd5e1');
-      rect(ctx, bx, sy - 10, 10, 10, '#0f172a');
-      rect(ctx, bx + 1, sy - 9, 8, 8, pCol);
-      rect(ctx, bx + 2, sy - 8, 2, 4, glow > 0.7 ? '#ffffff' : '#e0f2fe');
+      // Left bookshelf bay (rx+10..rx+96): packed colorful spellbooks + tilted tomes
+      for (let b = 0; b < 8; b++) {
+        const bx = rx + 10 + b * 10;
+        const col = tomeCols[(row * 3 + b) % tomeCols.length]!;
+        const bh = 18 + ((b + row) % 4) * 3;
+        framedRect(ctx, bx, sy - bh, 9, bh, col, '#0f172a');
+        rect(ctx, bx + 1, sy - bh + 3, 7, 2, '#facc15');
+        if (b % 3 === 0) rect(ctx, bx + 1, sy - 6, 7, 2, '#fef08a');
+      }
+      // Right bookshelf bay (rx+110..rx+196): mix of books + magical curios on each row!
+      if (row === 0) {
+        // Antique starry celestial globe + golden hourglass + glowing wand display
+        fillPixelEllipse(ctx, rx + 128, sy - 13, 9, 9, '#1e3a8a');
+        fillPixelEllipse(ctx, rx + 128, sy - 13, 7, 7, '#3b82f6');
+        rect(ctx, rx + 125, sy - 16, 4, 3, '#34d399');
+        rect(ctx, rx + 123, sy - 4, 10, 4, '#d97706');
+        // Golden hourglass
+        rect(ctx, rx + 148, sy - 20, 12, 3, '#facc15');
+        rect(ctx, rx + 148, sy - 3, 12, 3, '#facc15');
+        rect(ctx, rx + 150, sy - 17, 8, 14, '#e0f2fe');
+        rect(ctx, rx + 151, sy - 8, 6, 5, '#fbbf24');
+        // Glowing blue crystal wand rack
+        rect(ctx, rx + 168, sy - 14, 24, 3, '#92400e');
+        rect(ctx, rx + 170, sy - 18, 18, 2, '#38bdf8');
+        px(ctx, rx + 188, sy - 18, '#fef08a');
+        rect(ctx, rx + 170, sy - 9, 18, 2, '#c084fc');
+        px(ctx, rx + 188, sy - 9, '#ffffff');
+      } else if (row === 1 || row === 3) {
+        for (let b = 0; b < 8; b++) {
+          const bx = rx + 110 + b * 10;
+          const col = tomeCols[(row * 5 + b + 2) % tomeCols.length]!;
+          const bh = 17 + ((b * 2 + row) % 4) * 3;
+          framedRect(ctx, bx, sy - bh, 9, bh, col, '#0f172a');
+          rect(ctx, bx + 1, sy - bh + 4, 7, 2, '#facc15');
+        }
+      } else {
+        // Row 2 right: stacked horizontal magic tomes + glowing emerald crystal + spare golden lute!
+        framedRect(ctx, rx + 112, sy - 8, 30, 8, '#7e22ce', '#0f172a');
+        rect(ctx, rx + 114, sy - 5, 26, 2, '#facc15');
+        framedRect(ctx, rx + 115, sy - 15, 24, 7, '#1d4ed8', '#0f172a');
+        rect(ctx, rx + 117, sy - 12, 20, 2, '#fef08a');
+        // Glowing sapphire & emerald crystals
+        rect(ctx, rx + 150, sy - 16, 5, 16, '#10b981');
+        rect(ctx, rx + 155, sy - 22, 6, 22, '#34d399');
+        px(ctx, rx + 157, sy - 20, '#ffffff');
+        // Wax-sealed bard songbooks
+        for (let sb = 0; sb < 3; sb++) {
+          const sx = rx + 168 + sb * 9;
+          framedRect(ctx, sx, sy - 19, 8, 19, sb === 1 ? '#be123c' : '#312e81', '#0f172a');
+          rect(ctx, sx + 1, sy - 15, 6, 2, '#fde047');
+        }
+      }
+    }
+
+    // Right Front Magic Desk: Swirling Divination Crystal Orb, Tarot Cards, Stacked Grimoires & Spare Lute!
+    framedRect(ctx, 424, 198, 194, 54, '#5c2810', '#120703');
+    for (let cx0 = 430; cx0 < 612; cx0 += 16) {
+      rect(ctx, cx0, 212, 12, 36, '#78350f');
+      rect(ctx, cx0 + 12, 212, 4, 36, '#3b180c');
+    }
+    framedRect(ctx, 492, 200, 52, 38, '#4c1d95', '#facc15');
+    rect(ctx, 496, 204, 44, 30, '#5b21b6');
+    framedRect(ctx, 420, 194, 202, 9, '#92400e', '#120703');
+    rect(ctx, 422, 195, 198, 2, '#facc15');
+
+    // Swirling Moonlight Divination Crystal Orb in center of right desk (`fortuneOrb`)!
+    const orbX = 518;
+    const orbY = 180;
+    rect(ctx, orbX - 11, orbY + 10, 22, 4, '#d97706');
+    rect(ctx, orbX - 8, orbY + 8, 16, 2, '#fef08a');
+    const orbPulse = 0.68 + 0.32 * Math.sin(tSec * 3.4);
+    drawSoftGlow(ctx, orbX, orbY, 32, 28, '192,132,252', (hoveredId === 'fortuneOrb' ? 0.52 : 0.32) * orbPulse, 3);
+    fillPixelEllipse(ctx, orbX, orbY, 12, 12, '#312e81');
+    fillPixelEllipse(ctx, orbX, orbY, 10, 10, '#7c3aed');
+    fillPixelEllipse(ctx, orbX - 1, orbY - 1, 7, 7, '#a78bfa');
+    rect(ctx, orbX - 6, orbY - 6, 4, 3, '#ffffff');
+    rect(ctx, Math.round(orbX + Math.cos(tSec * 2.5) * 4), Math.round(orbY + Math.sin(tSec * 2.5) * 3), 2, 2, '#fef08a');
+    // Fanned tarot cards + stacked spell tomes + flickering candle on right desk
+    framedRect(ctx, 476, 184, 8, 10, '#fef3c7', '#451a03');
+    rect(ctx, 478, 187, 4, 3, '#3b82f6');
+    framedRect(ctx, 486, 185, 8, 10, '#fef3c7', '#451a03');
+    rect(ctx, 488, 188, 4, 3, '#facc15');
+    framedRect(ctx, 434, 184, 32, 10, '#1e3a8a', '#0f172a');
+    rect(ctx, 436, 188, 28, 2, '#facc15');
+    framedRect(ctx, 438, 176, 24, 8, '#be123c', '#0f172a');
+    // Spare acoustic wooden lute propped neatly at far right of desk
+    fillPixelEllipse(ctx, 586, 186, 10, 12, '#78350f');
+    fillPixelEllipse(ctx, 586, 186, 8, 10, '#d97706');
+    fillPixelEllipse(ctx, 586, 185, 3, 3, '#451a03');
+    rect(ctx, 584, 158, 4, 20, '#78350f');
+    rect(ctx, 583, 154, 6, 5, '#facc15');
+    if (hoveredId === 'fortuneOrb') {
+      drawSoftGlow(ctx, 518, 206, 94, 42, '192,132,252', 0.24, 2);
     }
   }
-  // Wooden front magic shop counter
-  rect(ctx, 52, 200, 174, 48, '#451a03');
-  rect(ctx, 54, 202, 170, 8, '#92400e');
-  rect(ctx, 54, 202, 170, 2, '#fbbf24');
-  rect(ctx, 58, 214, 162, 30, '#2e160d');
-  // Floating open glowing spellbook bobbing above counter!
-  const bookBob = Math.round(Math.sin(tSec * 2.8) * 3);
-  drawSoftGlow(ctx, 138, 186 + bookBob, 24, 16, '96,165,250', 0.28, 2);
-  rect(ctx, 124, 182 + bookBob, 28, 12, '#1e3a8a');
-  rect(ctx, 126, 180 + bookBob, 11, 11, '#fef3c7');
-  rect(ctx, 139, 180 + bookBob, 11, 11, '#fef3c7');
-  rect(ctx, 137, 181 + bookBob, 2, 11, '#f59e0b');
-  if (hoveredId === 'magicCounter') {
-    drawSoftGlow(ctx, 140, 202, 74, 36, '96,165,250', 0.25, 2);
-  }
 
-  // 6. Moonlight Divination Crystal Orb Pedestal (hoveredId === 'fortuneOrb')
-  const orbX = 256;
-  const orbY = 204;
-  rect(ctx, orbX - 14, orbY + 12, 28, 30, '#3b2419');
-  rect(ctx, orbX - 16, orbY + 10, 32, 6, '#78350f');
-  rect(ctx, orbX - 10, orbY + 6, 20, 4, '#facc15');
-  const orbPulse = 0.65 + 0.35 * Math.sin(tSec * 3.4);
-  drawSoftGlow(ctx, orbX, orbY - 4, 26, 24, '192,132,252', (hoveredId === 'fortuneOrb' ? 0.42 : 0.26) * orbPulse, 2);
-  rect(ctx, orbX - 9, orbY - 12, 18, 18, '#312e81');
-  rect(ctx, orbX - 8, orbY - 11, 16, 16, '#7c3aed');
-  rect(ctx, orbX - 6, orbY - 9, 12, 12, '#a78bfa');
-  rect(ctx, orbX - 4, orbY - 8, 5, 4, '#f5f3ff');
+  // =========================================================================
+  // 5. CENTER GRAND RAISED SPOTLIGHT BARD STAGE (RF崔铭哲常驻正中央抚琴吟唱!)
+  // =========================================================================
+  {
+    const stX = 248;
+    const stW = 144;
+    const stY = 220;
+    // Mahogany & Royal-Violet Velvet Raised Concert Dais with Curved Golden Trim & Steps
+    framedRect(ctx, stX - 4, stY + 40, stW + 8, 14, '#451a03', '#120703'); // front mahogany step
+    rect(ctx, stX - 2, stY + 41, stW + 4, 2, '#b45309');
+    framedRect(ctx, stX, stY, stW, 44, '#3b0764', '#0d0502');
+    rect(ctx, stX + 4, stY + 3, stW - 8, 36, '#4c1d95');
+    // Golden scalloped velvet stage skirt tassels
+    rect(ctx, stX + 2, stY + 36, stW - 4, 3, '#facc15');
+    for (let tx = stX + 8; tx < stX + stW - 8; tx += 12) {
+      rect(ctx, tx, stY + 39, 4, 5, '#d97706');
+      rect(ctx, tx + 1, stY + 42, 2, 2, '#fef08a');
+    }
+    // Glowing Starlight Magic-Circle Floor Seal right beneath RF崔铭哲's feet!
+    const pulse = 0.65 + 0.35 * Math.sin(tSec * 2.4);
+    drawSoftGlow(ctx, 320, 244, 62, 20, '96,165,250', (hoveredId === 'bardStage' ? 0.36 : 0.24) * pulse, 3);
+    fillPixelEllipse(ctx, 320, 244, 48, 14, '#1e1b4b');
+    fillPixelEllipse(ctx, 320, 244, 45, 12, '#312e81');
+    fillPixelEllipse(ctx, 320, 244, 41, 10, '#1e1b4b');
+    rect(ctx, 286, 243, 68, 2, '#fde047');
+    rect(ctx, 319, 234, 2, 20, '#fde047');
+    // Ornate Wooden Sheet-Music Stand right beside RF崔铭哲 on the stage!
+    rect(ctx, 355, 224, 3, 24, '#78350f');
+    rect(ctx, 349, 246, 15, 3, '#451a03');
+    framedRect(ctx, 344, 210, 25, 15, '#78350f', '#1c0a04');
+    rect(ctx, 346, 212, 10, 11, '#fef9c3');
+    rect(ctx, 357, 212, 10, 11, '#fef9c3');
+    rect(ctx, 348, 215, 6, 1, '#1e3a8a');
+    rect(ctx, 348, 219, 6, 1, '#1e3a8a');
+    rect(ctx, 359, 215, 6, 1, '#1e3a8a');
+    // Brass Stage Footlight Globes glowing warmly along front rim of stage!
+    for (const fx of [stX + 16, stX + 46, stX + stW - 46, stX + stW - 16]) {
+      drawSoftGlow(ctx, fx, stY + 38, 14, 10, '253,224,71', 0.28, 2);
+      rect(ctx, fx - 3, stY + 36, 6, 4, '#b45309');
+      rect(ctx, fx - 2, stY + 34, 4, 3, '#fef08a');
+      px(ctx, fx, stY + 34, '#ffffff');
+    }
 
-  // 7. Right Corner: Bard Healing Performance Alcove (Lute Stand, Lantern & Floating Musical Notes!)
-  const stageX = 488;
-  const stageY = 186;
-  // Cozy purple-gold velvet carpet dais
-  rect(ctx, stageX, 224, 110, 44, '#1e1b4b');
-  rect(ctx, stageX + 3, 226, 104, 40, '#4c1d95');
-  rect(ctx, stageX + 3, 226, 104, 2, '#facc15');
-  // Hanging crescent-moon golden lantern
-  rect(ctx, 540, 38, 2, 56, '#94a3b8');
-  drawSoftGlow(ctx, 541, 104, 44, 44, '253,224,71', 0.24, 2);
-  rect(ctx, 533, 94, 16, 20, '#92400e');
-  rect(ctx, 535, 96, 12, 16, '#fef08a');
-  rect(ctx, 537, 98, 8, 10, '#ffffff');
-  // Wooden lute on stand + plush bard stool
-  rect(ctx, 514, stageY + 18, 16, 26, '#78350f');
-  rect(ctx, 516, stageY + 20, 12, 20, '#d97706');
-  rect(ctx, 519, stageY + 24, 6, 6, '#451a03'); // sound hole
-  rect(ctx, 520, stageY + 2, 4, 18, '#92400e'); // lute neck
-  rect(ctx, 519, stageY, 6, 4, '#facc15'); // headstock
-  // Velvet stool
-  rect(ctx, 556, 228, 24, 8, '#7e22ce');
-  rect(ctx, 558, 226, 20, 4, '#c084fc');
-  rect(ctx, 560, 236, 4, 16, '#78350f');
-  rect(ctx, 572, 236, 4, 16, '#78350f');
-  // Animated floating golden/emerald healing music notes!
-  for (let ni = 0; ni < 4; ni++) {
-    const phase = (tSec * 0.55 + ni * 0.25) % 1;
-    const nx = Math.round(512 + ni * 20 + Math.sin(tSec * 2 + ni) * 5);
-    const ny = Math.round(218 - phase * 62);
+    // THREE CRISSCROSSING VOLUMETRIC THEATER SPOTLIGHT CONES BEAMING ONTO CENTER STAGE!
     ctx.save();
-    ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.92;
-    ctx.fillStyle = ni % 2 === 0 ? '#fde047' : '#34d399';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText(ni % 2 === 0 ? '♪' : '♫', nx, ny);
+    // Main central warm-gold & sapphire spotlight cone straight down from the chandelier!
+    const mainSway = Math.sin(tSec * 0.9) * 8;
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.11)';
+    ctx.beginPath();
+    ctx.moveTo(298, 92);
+    ctx.lineTo(342, 92);
+    ctx.lineTo(382 + mainSway, 258);
+    ctx.lineTo(258 + mainSway, 258);
+    ctx.closePath();
+    ctx.fill();
+    // Left sapphire stage spotlight beam
+    ctx.fillStyle = 'rgba(96, 165, 250, 0.085)';
+    ctx.beginPath();
+    ctx.moveTo(222, 24);
+    ctx.lineTo(246, 24);
+    ctx.lineTo(364, 256);
+    ctx.lineTo(276, 256);
+    ctx.closePath();
+    ctx.fill();
+    // Right emerald healing stage spotlight beam
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.085)';
+    ctx.beginPath();
+    ctx.moveTo(394, 24);
+    ctx.lineTo(418, 24);
+    ctx.lineTo(364, 256);
+    ctx.lineTo(276, 256);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
-  }
-  if (hoveredId === 'bardStage') {
-    drawSoftGlow(ctx, 542, 228, 56, 40, '52,211,153', 0.26, 2);
+
+    // Animated Golden & Emerald Healing Musical Notes rising gracefully from RF's center stage!
+    for (let ni = 0; ni < 6; ni++) {
+      const phase = (tSec * 0.48 + ni * 0.167) % 1;
+      const nx = Math.round(274 + ni * 18 + Math.sin(tSec * 2.2 + ni * 1.1) * 7);
+      const ny = Math.round(234 - phase * 96);
+      ctx.save();
+      ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.92;
+      ctx.fillStyle = ni % 3 === 0 ? '#fde047' : ni % 3 === 1 ? '#34d399' : '#93c5fd';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(ni % 2 === 0 ? '♪' : '♫', nx, ny);
+      ctx.restore();
+    }
   }
 
-  // 8. Front Welcome Exit Mat (y=328..354)
-  rect(ctx, 276, 326, 88, 26, '#1e1b4b');
-  rect(ctx, 280, 330, 80, 18, '#312e81');
-  rect(ctx, 280, 330, 80, 2, '#facc15');
-  rect(ctx, 280, 346, 80, 2, '#facc15');
+  // =========================================================================
+  // 6. GRAND CEILING CRYSTAL & GOLDEN STAR CHANDELIER (超华丽奇幻吊顶灯!)
+  // =========================================================================
+  {
+    const chX = 320;
+    const chY = 58;
+    // Ornate golden suspension chain & ceiling rose medallion
+    framedRect(ctx, chX - 18, 12, 36, 10, '#b45309', '#451a03');
+    rect(ctx, chX - 12, 15, 24, 4, '#facc15');
+    for (let cy = 22; cy < 42; cy += 4) {
+      rect(ctx, chX - 2, cy, 4, 3, cy % 8 === 0 ? '#facc15' : '#d97706');
+    }
+    // Rich layered golden-sapphire ambient chandelier radiance (ZERO shadowBlur!)
+    const chGlow = 0.85 + 0.15 * Math.sin(tSec * 3.1);
+    drawSoftGlow(ctx, chX, chY + 6, 98, 52, '253,224,71', 0.22 * chGlow, 3);
+    drawSoftGlow(ctx, chX, chY + 12, 54, 36, '96,165,250', 0.24 * chGlow, 3);
+    drawSoftGlow(ctx, chX, chY + 8, 28, 22, '255,255,255', 0.26 * chGlow, 2);
+
+    // Upper brass crown hoop (w=72)
+    rect(ctx, chX - 36, chY - 12, 72, 4, '#b45309');
+    rect(ctx, chX - 34, chY - 12, 68, 2, '#fef08a');
+    // Wide main ornate golden ring (w=128) with curved sweeping brass arms
+    rect(ctx, chX - 64, chY + 4, 128, 6, '#92400e');
+    rect(ctx, chX - 62, chY + 4, 124, 3, '#facc15');
+    rect(ctx, chX - 58, chY + 5, 116, 1, '#fef9c3');
+    // Lower crystal-basket tier (w=66)
+    rect(ctx, chX - 33, chY + 20, 66, 4, '#b45309');
+    rect(ctx, chX - 31, chY + 20, 62, 2, '#facc15');
+    // Golden filigree diagonal struts linking tiers
+    for (const off of [-48, -22, 22, 48]) {
+      rect(ctx, chX + off - 1, chY - 10, 2, 16, '#d97706');
+    }
+    // 8 Flickering Enchanted Golden Candles perched across both hoops!
+    const candleOffsets: ReadonlyArray<[number, number]> = [
+      [-60, 4], [-38, 4], [-18, -12], [0, -14], [18, -12], [38, 4], [60, 4],
+    ];
+    for (let ci = 0; ci < candleOffsets.length; ci++) {
+      const [ox, oy] = candleOffsets[ci]!;
+      const cx = chX + ox;
+      const cy = chY + oy;
+      const cf = (flk + ci) % 2;
+      rect(ctx, cx - 3, cy - 2, 6, 3, '#d97706'); // brass bobeche saucer
+      rect(ctx, cx - 2, cy - 11, 4, 9, '#fef9c3'); // wax pillar
+      rect(ctx, cx - 1, cy - 16 - cf, 3, 5 + cf, '#f97316'); // flame outer
+      px(ctx, cx, cy - 14, '#ffffff'); // flame bright core
+    }
+    // Hanging Sparkling Diamond & Sapphire Crystal Prisms beneath rings!
+    for (let px0 = -54; px0 <= 54; px0 += 12) {
+      const pLen = Math.abs(px0) < 28 ? 14 : 9;
+      const sh = Math.sin(tSec * 4.0 + px0) > 0.35;
+      rect(ctx, chX + px0, chY + 10, 2, pLen, sh ? '#e0f2fe' : '#60a5fa');
+      rect(ctx, chX + px0 - 1, chY + 10 + pLen - 3, 4, 4, sh ? '#ffffff' : '#93c5fd');
+    }
+    // Central Luminous Starlight Mana Crystal Finial hanging at very bottom!
+    fillPixelEllipse(ctx, chX, chY + 32, 8, 11, '#38bdf8');
+    fillPixelEllipse(ctx, chX, chY + 32, 5, 8, '#e0f2fe');
+    rect(ctx, chX - 1, chY + 26, 2, 12, '#ffffff');
+    rect(ctx, chX - 5, chY + 31, 10, 2, '#fef08a');
+  }
+
+  // =========================================================================
+  // 7. SIX ANIMATED FLYING ENCHANTED SPELLBOOKS FLUTTERING ALL ACROSS THE SHOP!
+  // =========================================================================
+  const flyingBooks: ReadonlyArray<{
+    cx: number;
+    cy: number;
+    rx: number;
+    ry: number;
+    spd: number;
+    ph: number;
+    cover: string;
+    glow: string;
+  }> = [
+    { cx: 148, cy: 102, rx: 44, ry: 18, spd: 0.72, ph: 0.2, cover: '#2563eb', glow: '96,165,250' },
+    { cx: 492, cy: 96,  rx: 46, ry: 20, spd: 0.65, ph: 1.8, cover: '#9333ea', glow: '192,132,252' },
+    { cx: 238, cy: 62,  rx: 34, ry: 14, spd: 0.85, ph: 3.1, cover: '#dc2626', glow: '251,113,133' },
+    { cx: 404, cy: 66,  rx: 36, ry: 15, spd: 0.78, ph: 4.5, cover: '#059669', glow: '52,211,153' },
+    { cx: 320, cy: 132, rx: 82, ry: 14, spd: 0.54, ph: 2.4, cover: '#d97706', glow: '253,224,71' },
+    { cx: 184, cy: 148, rx: 28, ry: 12, spd: 0.92, ph: 5.3, cover: '#4f46e5', glow: '129,140,248' },
+  ];
+  for (let bi = 0; bi < flyingBooks.length; bi++) {
+    const fb = flyingBooks[bi]!;
+    const ang = tSec * fb.spd + fb.ph;
+    const bx = Math.round(fb.cx + Math.cos(ang) * fb.rx);
+    const by = Math.round(fb.cy + Math.sin(ang * 2) * fb.ry); // graceful figure-8 glide!
+    const flap = Math.round(Math.sin(tSec * 6.4 + bi * 1.7) * 3.2);
+
+    // Trailing glittering stardust sparkles behind each flying spellbook
+    for (let tr = 1; tr <= 2; tr++) {
+      const tx = Math.round(fb.cx + Math.cos(ang - tr * 0.24) * fb.rx);
+      const ty = Math.round(fb.cy + Math.sin((ang - tr * 0.24) * 2) * fb.ry);
+      rect(ctx, tx, ty, tr === 1 ? 2 : 1, tr === 1 ? 2 : 1, tr === 1 ? '#fef08a' : '#93c5fd');
+    }
+    drawSoftGlow(ctx, bx, by, 16, 12, fb.glow, 0.26, 2);
+    // Spine
+    rect(ctx, bx - 1, by - 2, 3, 7, fb.cover);
+    rect(ctx, bx, by - 1, 1, 5, '#facc15');
+    // Left fluttering wing-page + cover
+    rect(ctx, bx - 11, by - 3 - flap, 10, 5, fb.cover);
+    rect(ctx, bx - 10, by - 4 - flap, 9, 4, '#fef3c7');
+    rect(ctx, bx - 8, by - 2 - flap, 5, 1, '#3b82f6');
+    // Right fluttering wing-page + cover
+    rect(ctx, bx + 2, by - 3 - flap, 10, 5, fb.cover);
+    rect(ctx, bx + 2, by - 4 - flap, 9, 4, '#fef3c7');
+    rect(ctx, bx + 4, by - 2 - flap, 5, 1, '#3b82f6');
+  }
+
+  // =========================================================================
+  // 8. FRONT MOONLIT WELCOME EXIT MAT (`exitDoor`)
+  // =========================================================================
+  framedRect(ctx, 274, 326, 92, 26, '#1e1b4b', '#090b1a');
+  rect(ctx, 278, 330, 84, 18, '#312e81');
+  rect(ctx, 278, 330, 84, 2, '#facc15');
+  rect(ctx, 278, 346, 84, 2, '#facc15');
+  rect(ctx, 316, 336, 8, 6, '#fef08a');
   if (hoveredId === 'exitDoor') {
-    drawSoftGlow(ctx, 320, 338, 52, 20, '74,222,128', 0.3, 2);
+    drawSoftGlow(ctx, 320, 338, 56, 22, '74,222,128', 0.32, 2);
   }
 }
 

@@ -49,10 +49,10 @@ function studio64(
     frontFile: extra?.frontFile,
     backFile: extra?.backFile,
     actionsFile: extra?.actionsFile,
-    cell: 64,
+    cell: 128,
     frames,
     nativeFacing: 'right',
-    footY: 59,
+    footY: 118,
     worldSize,
   };
 }
@@ -294,7 +294,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261213m`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214hd`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -477,8 +477,8 @@ export function drawNb3SleepingHead(
   // Frame 11 is our dedicated closed-eye blink frame in every 12-frame Studio-64 sheet!
   const frameIdx = totalCols >= 12 ? 11 : 0;
   const srcX = frameIdx * meta.cell;
-  // Crop strictly to head + ears + chin (top 26px of 64px cell) so torso stays tucked under blanket!
-  const srcCropH = Math.min(meta.cell, 26);
+  // Crop strictly to head + ears + chin (top 26/64 of cell = 52px on 128px HD!) so torso stays tucked under blanket!
+  const srcCropH = Math.min(meta.cell, Math.round(meta.cell * (26 / 64)));
 
   const scale = opts.scale ?? 1.0;
   const drawW = Math.round(meta.worldSize * scale);

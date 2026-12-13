@@ -3727,64 +3727,34 @@ export function PixelOutdoorWorld({
                 fill: '#fef08a',
                 onClick: handleMarketGacha,
               })}
-              {/* Left Arcade Cabinet -> Dungeon */}
+              {/* Enterable RF Cui Mingzhe Star-String Magic Shop Building (replaced old Arcade Booth on right lot!) */}
               <rect
                 x="416"
-                y="118"
-                width="84"
-                height="120"
+                y="102"
+                width="164"
+                height="138"
                 fill="transparent"
                 className="cursor-pointer"
-                onMouseEnter={() => setHovered('marketDungeon')}
+                onMouseEnter={() => setHovered('marketMagicShopDoor')}
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => {
                   clearActiveAction(true);
                   soundEngine.playDoorOpen();
-                  onChangeZone('dungeon');
+                  onChangeZone('magic_shop_interior');
                 }}
               />
               {renderOutdoorTag({
-                id: 'marketDungeon',
-                cx: 456,
-                y: 102,
-                text: '🐾 地牢街机',
-                fill: '#e0f2fe',
-                stroke: '#1e3a8a',
-                textColor: '#1e3a8a',
+                id: 'marketMagicShopDoor',
+                cx: 500,
+                y: 94,
+                text: '🔮 进星弦魔法铺',
+                fill: '#e0e7ff',
+                stroke: '#3730a3',
+                textColor: '#1e1b4b',
                 onClick: () => {
                   clearActiveAction(true);
                   soundEngine.playDoorOpen();
-                  onChangeZone('dungeon');
-                },
-              })}
-              {/* Right Arcade Cabinet -> Lying Flat Dorm */}
-              <rect
-                x="500"
-                y="118"
-                width="84"
-                height="120"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('marketDorm')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('dorm');
-                }}
-              />
-              {renderOutdoorTag({
-                id: 'marketDorm',
-                cx: 544,
-                y: 102,
-                text: '🌙 猛鬼宿舍',
-                fill: '#fae8ff',
-                stroke: '#581c87',
-                textColor: '#581c87',
-                onClick: () => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('dorm');
+                  onChangeZone('magic_shop_interior');
                 },
               })}
               {/* Koi-Density Wishing Fountain (✨ 星愿喷泉, drawn cx=378, groundY=300) */}
@@ -3889,36 +3859,6 @@ export function PixelOutdoorWorld({
                   clearActiveAction(true);
                   soundEngine.playDoorOpen();
                   onChangeZone('ramen_interior');
-                },
-              })}
-              {/* Enterable RF Cui Mingzhe Star-String Magic Shop Doorway in Night Market */}
-              <rect
-                x="418"
-                y="186"
-                width="52"
-                height="48"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('marketMagicShopDoor')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('magic_shop_interior');
-                }}
-              />
-              {renderOutdoorTag({
-                id: 'marketMagicShopDoor',
-                cx: 444,
-                y: 236,
-                text: '🔮 星弦魔法铺',
-                fill: '#e0e7ff',
-                stroke: '#3730a3',
-                textColor: '#1e1b4b',
-                onClick: () => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('magic_shop_interior');
                 },
               })}
             </>
