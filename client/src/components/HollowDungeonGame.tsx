@@ -11838,6 +11838,7 @@ export function HollowDungeonGame({
             drawNb3ActionPose(ctx, `player_${charRef.current.species}`, sitPose, sitX, Math.round(sim.benchY - 3), {
               facing: 'right',
               drawShadow: false,
+              characterConfig: charRef.current,
             });
 
           if (!drewNb3Sit) {

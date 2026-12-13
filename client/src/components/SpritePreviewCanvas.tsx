@@ -1,11 +1,17 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { HIRES_CHAR_H, HIRES_CHAR_W } from '../lib/hiResCharacterSprites';
 import { HIRES_PET_H, HIRES_PET_W } from '../lib/hiResPetSprites';
+import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
 
 export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const [previewMode, setPreviewMode] = useState<'idle' | 'walk'>('idle');
+
+  useEffect(() => {
+    preloadNb3Sprites([`player_${config.species}`]);
+  }, [config.species]);
 
   useEffect(() => {
     let raf = 0;
@@ -15,40 +21,80 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         const ctx = el.getContext('2d')!;
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, el.width, el.height);
-        const phase = Math.floor(t / 210) % 4;
-        const sprite = getCharacterSpriteCanvas(config, phase, false);
-        const shadowHalfW =
-          config.species === 'bear' || config.species === 'panda'
-            ? 20
-            : config.species === 'wolf'
-            ? 18
-            : config.species === 'bunny' || config.species === 'deer'
-            ? 15
-            : 17;
-        ctx.fillStyle = 'rgba(24, 14, 8, 0.25)';
-        ctx.fillRect(36 - shadowHalfW, 88, shadowHalfW * 2, 5);
-        ctx.fillRect(36 - (shadowHalfW - 4), 86, (shadowHalfW - 4) * 2, 8);
-        ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H);
+
+        const isMoving = previewMode === 'walk';
+        const drewNb3 =
+          config.mode !== 'imageSprite' &&
+          drawNb3Sprite(ctx, `player_${config.species}`, 32, 64, {
+            facing: 'right',
+            moving: isMoving,
+            timeMs: t,
+            walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
+            scale: 1.15,
+            drawShadow: true,
+            shadowHalfW: 11,
+            entityKey: `studio_char_${config.species}_${previewMode}`,
+            characterConfig: config,
+          });
+
+        if (!drewNb3) {
+          const phase = isMoving ? Math.floor(t / 210) % 4 : 0;
+          const sprite = getCharacterSpriteCanvas(config, phase, false);
+          ctx.fillStyle = 'rgba(24, 14, 8, 0.25)';
+          ctx.fillRect(18, 62, 28, 4);
+          ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
+        }
       }
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [config]);
+  }, [config, previewMode]);
 
   return (
-    <canvas
-      ref={ref}
-      width={HIRES_CHAR_W}
-      height={HIRES_CHAR_H}
-      className="pixel-art h-48 w-36"
-      style={{ imageRendering: 'pixelated' }}
-    />
+    <div className="flex flex-col items-center">
+      <canvas
+        ref={ref}
+        width={64}
+        height={72}
+        className="pixel-art h-48 w-44"
+        style={{ imageRendering: 'pixelated' }}
+      />
+      <div className="mt-1 inline-flex items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
+        <button
+          type="button"
+          onClick={() => setPreviewMode('idle')}
+          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
+            previewMode === 'idle'
+              ? 'bg-[#fde08d] text-[#3d2210]'
+              : 'text-[#754822] hover:bg-[#f7ebd2]'
+          }`}
+        >
+          🧍 正面待机
+        </button>
+        <button
+          type="button"
+          onClick={() => setPreviewMode('walk')}
+          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
+            previewMode === 'walk'
+              ? 'bg-[#fde08d] text-[#3d2210]'
+              : 'text-[#754822] hover:bg-[#f7ebd2]'
+          }`}
+        >
+          🚶 迈步预览
+        </button>
+      </div>
+    </div>
   );
 }
 
 export function PetPreviewCanvas({ config }: { config: PetConfig }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const [previewMode, setPreviewMode] = useState<'idle' | 'walk'>('walk');
+
+  useEffect(() => {
+    preloadNb3Sprites([`pet_${config.species}`]);
+  }, [config.species]);
 
   useEffect(() => {
     let raf = 0;
@@ -58,27 +104,66 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         const ctx = el.getContext('2d')!;
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, el.width, el.height);
-        const phase = Math.floor(t / 200) % 4;
-        const sprite = getPetSpriteCanvas(config, 'walking', phase);
-        const shadowHalfW = config.species === 'penguin' ? 14 : config.species === 'panda' ? 21 : 19;
-        ctx.fillStyle = 'rgba(24, 14, 8, 0.24)';
-        ctx.fillRect(34 - shadowHalfW, 45, shadowHalfW * 2, 4);
-        ctx.fillRect(34 - (shadowHalfW - 4), 44, (shadowHalfW - 4) * 2, 6);
-        ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H);
+
+        const isMoving = previewMode === 'walk';
+        const drewNb3 = drawNb3Sprite(ctx, `pet_${config.species}`, 28, 44, {
+          facing: 'right',
+          moving: isMoving,
+          timeMs: t,
+          scale: 1.18,
+          drawShadow: true,
+          shadowHalfW: 10,
+          entityKey: `studio_pet_${config.species}_${previewMode}`,
+          petConfig: config,
+        });
+
+        if (!drewNb3) {
+          const phase = isMoving ? Math.floor(t / 200) % 4 : 0;
+          const sprite = getPetSpriteCanvas(config, isMoving ? 'walking' : 'idle', phase);
+          ctx.fillStyle = 'rgba(24, 14, 8, 0.24)';
+          ctx.fillRect(14, 42, 28, 4);
+          ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 4, 8, 48, 36);
+        }
       }
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [config]);
+  }, [config, previewMode]);
 
   return (
-    <canvas
-      ref={ref}
-      width={HIRES_PET_W}
-      height={HIRES_PET_H}
-      className="pixel-art h-36 w-48"
-      style={{ imageRendering: 'pixelated' }}
-    />
+    <div className="flex flex-col items-center">
+      <canvas
+        ref={ref}
+        width={56}
+        height={52}
+        className="pixel-art h-36 w-40"
+        style={{ imageRendering: 'pixelated' }}
+      />
+      <div className="mt-1 inline-flex items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
+        <button
+          type="button"
+          onClick={() => setPreviewMode('idle')}
+          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
+            previewMode === 'idle'
+              ? 'bg-[#fde08d] text-[#3d2210]'
+              : 'text-[#754822] hover:bg-[#f7ebd2]'
+          }`}
+        >
+          🐾 乖巧待机
+        </button>
+        <button
+          type="button"
+          onClick={() => setPreviewMode('walk')}
+          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
+            previewMode === 'walk'
+              ? 'bg-[#fde08d] text-[#3d2210]'
+              : 'text-[#754822] hover:bg-[#f7ebd2]'
+          }`}
+        >
+          🚶 撒欢小跑
+        </button>
+      </div>
+    </div>
   );
 }

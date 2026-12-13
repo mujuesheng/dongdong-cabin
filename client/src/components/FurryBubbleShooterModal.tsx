@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { getCharacterSpriteCanvas } from '../lib/pixelRenderer';
+import { drawNb3ActionPose, drawNb3Sprite } from '../lib/nb3SpriteEngine';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -2256,15 +2257,37 @@ export function FurryBubbleShooterModal({
 
       // 10. Player Furry Mascot Cameo standing beside Cannon (cheers on combos/cascades!)
       const walkPhase = s.mascotCheer > 0 ? Math.floor(now / 120) % 4 : 0;
-      const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
       const cheerJump = s.mascotCheer > 0 ? Math.abs(Math.sin(tSec * 18)) * 9 : 0;
-      ctx.drawImage(
-        sprite,
-        Math.round(CANNON_X + 68),
-        Math.round(CANNON_Y - 12 - cheerJump),
-        46,
-        62
-      );
+      const mascotFootX = Math.round(CANNON_X + 91);
+      const mascotFootY = Math.round(CANNON_Y + 46 - cheerJump);
+      const drewNb3Mascot =
+        character.mode !== 'imageSprite' &&
+        (s.mascotCheer > 0
+          ? drawNb3ActionPose(ctx, `player_${character.species}`, 'cheer_joy', mascotFootX, mascotFootY, {
+              facing: 'left',
+              scale: 1.25,
+              drawShadow: false,
+              characterConfig: character,
+            })
+          : drawNb3Sprite(ctx, `player_${character.species}`, mascotFootX, mascotFootY, {
+              facing: 'left',
+              moving: false,
+              timeMs: now,
+              scale: 1.25,
+              drawShadow: false,
+              entityKey: 'bubble_shooter_mascot',
+              characterConfig: character,
+            }));
+      if (!drewNb3Mascot) {
+        const sprite = getCharacterSpriteCanvas(character, walkPhase, false);
+        ctx.drawImage(
+          sprite,
+          Math.round(CANNON_X + 68),
+          Math.round(CANNON_Y - 12 - cheerJump),
+          46,
+          62
+        );
+      }
       if (s.mascotCheer > 0.25) {
         ctx.fillStyle = '#fef08a';
         ctx.font = 'bold 11px monospace';

@@ -892,6 +892,7 @@ export function drawInteractiveWorldCharacter(
       drawNb3ActionPose(ctx, playerNb3Id, sitPose, seatX, seatY + 1, {
         facing: action.facing,
         drawShadow: false,
+        characterConfig: config,
       });
 
     if (!drewSeatedNb3) {
@@ -970,6 +971,7 @@ export function drawInteractiveWorldCharacter(
         drawShadow: false,
         speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
         entityKey: `${playerNb3Id}_bath`,
+        characterConfig: config,
       });
     if (!drewFrontSoak) {
       drawWorldCharacter(ctx, bx, by + 11 + bob, config, action.facing, false, timeMs, false);
@@ -1014,6 +1016,7 @@ export function drawInteractiveWorldCharacter(
       drawNb3ActionPose(ctx, playerNb3Id, 'crouch_interact', wx, wy, {
         facing: action.facing,
         offsetY: sway,
+        characterConfig: config,
       });
     if (!drewCrouch) {
       drawWorldCharacter(ctx, wx, wy + sway, config, action.facing, false, timeMs, false);
@@ -1032,6 +1035,7 @@ export function drawInteractiveWorldCharacter(
       drawNb3ActionPose(ctx, playerNb3Id, pose, action.x, action.y, {
         facing: grooveFacing,
         offsetY: hop,
+        characterConfig: config,
       });
     if (!drewDance) {
       drawWorldCharacter(ctx, action.x, action.y + hop, config, grooveFacing, false, timeMs, false);
@@ -1048,6 +1052,7 @@ export function drawInteractiveWorldCharacter(
       canUseNb3Pose &&
       drawNb3ActionPose(ctx, playerNb3Id, 'hold_item', tx + dir, ty, {
         facing: action.facing,
+        characterConfig: config,
       });
     if (!drewHold) {
       drawWorldCharacter(ctx, tx + dir, ty, config, action.facing, false, timeMs, false);
@@ -1086,6 +1091,7 @@ export function drawInteractiveWorldCharacter(
     drawNb3ActionPose(ctx, playerNb3Id, actionPose, action.x + nudgeX, action.y, {
       facing: action.facing,
       offsetY,
+      characterConfig: config,
     });
 
   if (!drewAction) {

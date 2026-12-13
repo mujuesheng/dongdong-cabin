@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { getCharacterSpriteCanvas, rect } from '../lib/pixelRenderer';
+import { drawNb3ActionPose, drawNb3Sprite } from '../lib/nb3SpriteEngine';
 import { drawPixelfxEffect, type PixelfxEffectEntity } from '../lib/pixelfxKineticVfx';
 import {
   emitKoiBurst,
@@ -1542,18 +1543,50 @@ function drawMascotPanel(
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  if (flipDir) {
-    ctx.translate(Math.round(stageCenterX + drawW / 2 + missWobble), Math.round(stageFloorY - drawH + 8 - hopY));
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, drawW, drawH);
-  } else {
-    ctx.drawImage(
-      sprite,
-      Math.round(stageCenterX - drawW / 2 + missWobble),
-      Math.round(stageFloorY - drawH + 8 - hopY),
-      drawW,
-      drawH
-    );
+  const rhythmFootX = Math.round(stageCenterX + missWobble);
+  const rhythmFootY = Math.round(stageFloorY + 4 - hopY);
+  const rhythmFacing: 'left' | 'right' = flipDir ? 'left' : 'right';
+  const drewNb3Dancer =
+    character.mode !== 'imageSprite' &&
+    (rt.phase === 'playing' && (isFever || beatPulse > 0.45)
+      ? drawNb3ActionPose(
+          ctx,
+          `player_${character.species}`,
+          beatIndex % 2 === 0 ? 'cheer_joy' : 'reach_high',
+          rhythmFootX,
+          rhythmFootY,
+          {
+            facing: rhythmFacing,
+            scale: 2.35,
+            drawShadow: false,
+            characterConfig: character,
+          }
+        )
+      : drawNb3Sprite(ctx, `player_${character.species}`, rhythmFootX, rhythmFootY, {
+          facing: rhythmFacing,
+          moving: rt.phase === 'playing',
+          timeMs: nowMs,
+          walkFrame: rt.phase === 'playing' ? Math.floor(nowMs / 105) % 8 : undefined,
+          scale: 2.35,
+          drawShadow: false,
+          entityKey: 'rhythm_stage_dancer',
+          characterConfig: character,
+        }));
+
+  if (!drewNb3Dancer) {
+    if (flipDir) {
+      ctx.translate(Math.round(stageCenterX + drawW / 2 + missWobble), Math.round(stageFloorY - drawH + 8 - hopY));
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, drawW, drawH);
+    } else {
+      ctx.drawImage(
+        sprite,
+        Math.round(stageCenterX - drawW / 2 + missWobble),
+        Math.round(stageFloorY - drawH + 8 - hopY),
+        drawW,
+        drawH
+      );
+    }
   }
   ctx.restore();
 

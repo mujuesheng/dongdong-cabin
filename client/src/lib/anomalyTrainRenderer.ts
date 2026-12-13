@@ -14,6 +14,7 @@ import {
   rect,
   shadeHex,
 } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import { getCarriageByIndex } from './anomalyTrainData';
 import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
 import type { StoryRenderActor } from './storyTheaterTypes';
@@ -1466,12 +1467,27 @@ function drawWashroomCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     }
     // Mirror reflection faces opposite or eerily stares back during flicker
     const mirrorFlip = state.facing === 'right';
-    if (mirrorFlip) {
-      ctx.translate(Math.round(reflX + drawW / 2), Math.round(reflY - drawH));
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 0, 0, drawW, drawH);
-    } else {
-      ctx.drawImage(sprite, Math.round(reflX - drawW / 2), Math.round(reflY - drawH), drawW, drawH);
+    const drewNb3Refl =
+      state.character.mode !== 'imageSprite' &&
+      drawNb3Sprite(ctx, `player_${state.character.species}`, reflX, reflY - 2, {
+        facing: mirrorFlip ? 'left' : 'right',
+        moving: state.walking,
+        timeMs: t * 1000,
+        scale: 1.0,
+        drawShadow: false,
+        alpha: 0.72,
+        entityKey: 'train_mirror_refl',
+        characterConfig: state.character,
+      });
+
+    if (!drewNb3Refl) {
+      if (mirrorFlip) {
+        ctx.translate(Math.round(reflX + drawW / 2), Math.round(reflY - drawH));
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprite, 0, 0, drawW, drawH);
+      } else {
+        ctx.drawImage(sprite, Math.round(reflX - drawW / 2), Math.round(reflY - drawH), drawW, drawH);
+      }
     }
     ctx.restore();
   }

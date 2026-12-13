@@ -11,6 +11,8 @@ import {
 import { drawKoiHorrorFurryWraith } from '../lib/horrorChaseEngine';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import type { CharacterConfig } from '../lib/character';
+import { SPECIES_NB3_ANCHORS } from '../lib/nb3Customization';
+import { drawNb3ActionPose, drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 
 export interface HorrorDeathSequenceModalProps {
   deathId: HorrorDeathId | null;
@@ -204,8 +206,158 @@ function drawPixelVictimSprite(
   pal: VictimPalette,
   pose: 'tremble' | 'snapped' | 'collapsed' | 'dragged' | 'dissolving',
   t: number,
-  extra = 0
+  extra = 0,
+  character?: CharacterConfig
 ): void {
+  const species = character?.species ?? 'fox';
+  const nb3Id = `player_${species}`;
+  const anchor = SPECIES_NB3_ANCHORS[species] ?? SPECIES_NB3_ANCHORS.fox;
+  const nb3Scale = 1.42;
+  const nb3PxScale = (52 * nb3Scale) / 64;
+  const canUseNb3 = !character || character.mode !== 'imageSprite';
+
+  if (canUseNb3) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    if (pose === 'collapsed') {
+      // Fallen lifeless NB3 protagonist slumped flat across the floorboards!
+      const fy = Math.round(footY - 11);
+      ctx.save();
+      ctx.translate(Math.round(cx - 2), fy);
+      ctx.rotate(-1.5);
+      const ok = drawNb3Sprite(ctx, nb3Id, 0, 28, {
+        facing: 'right',
+        moving: false,
+        timeMs: 0,
+        scale: 1.38,
+        drawShadow: false,
+        entityKey: `horror_dead_${species}`,
+        characterConfig: character,
+      });
+      if (ok) {
+        // Crisp lifeless dark X_X eye overlay & subtle crimson collar stain on slumped NB3 sprite
+        const headEyeY = Math.round(28 - (59 - anchor.eyeY) * ((52 * 1.38) / 64));
+        px(ctx, -6, headEyeY - 2, 4, 4, '#09090b');
+        px(ctx, 2, headEyeY - 2, 4, 4, '#09090b');
+        px(ctx, -5, headEyeY - 1, 2, 2, '#991b1b');
+        px(ctx, 3, headEyeY - 1, 2, 2, '#991b1b');
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+      ctx.restore();
+    } else {
+      const jitterX = pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
+      const x = Math.round(cx) + jitterX;
+      const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
+
+      if (pose === 'dragged') {
+        ctx.beginPath();
+        ctx.rect(x - 56, footY - 118, 112, 118);
+        ctx.clip();
+      }
+      const dissolveAlpha = pose === 'dissolving' ? clamp(1 - extra, 0, 1) : 1;
+
+      if (pose === 'snapped') {
+        // Bespoke 2-piece NB3 neck-snap execution: lower torso frozen upright while head twists sharply +48deg!
+        const neckWorldY = Math.round(y - (59 - anchor.neckY) * nb3PxScale);
+        // 1) Upright lower body & torso
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - 56, neckWorldY - 1, 112, 120);
+        ctx.clip();
+        const okBody = drawNb3Sprite(ctx, nb3Id, x, y, {
+          facing: 'right',
+          moving: false,
+          timeMs: 0,
+          scale: nb3Scale,
+          drawShadow: true,
+          shadowHalfW: 15,
+          entityKey: `horror_snap_b_${species}`,
+          characterConfig: character,
+        });
+        ctx.restore();
+
+        if (okBody) {
+          // 2) Violently twisted head pivoted right at the NB3 neck joint!
+          const spasm = Math.sin(t * 62) * 0.05;
+          ctx.save();
+          ctx.translate(x, neckWorldY);
+          ctx.rotate(0.84 + spasm);
+          ctx.beginPath();
+          ctx.rect(-56, -84, 112, 86);
+          ctx.clip();
+          drawNb3Sprite(ctx, nb3Id, 0, y - neckWorldY, {
+            facing: 'right',
+            moving: false,
+            timeMs: 0,
+            scale: nb3Scale,
+            drawShadow: false,
+            entityKey: `horror_snap_h_${species}`,
+            characterConfig: character,
+          });
+          // Crimson slash & terrified pale eyes on snapped NB3 head
+          const relEyeY = Math.round((anchor.eyeY - anchor.neckY) * nb3PxScale);
+          px(ctx, -6, relEyeY - 2, 5, 4, '#f8fafc');
+          px(ctx, 2, relEyeY - 2, 5, 4, '#f8fafc');
+          px(ctx, -4, relEyeY - 1, 2, 2, '#b91c1c');
+          px(ctx, 4, relEyeY - 1, 2, 2, '#b91c1c');
+          ctx.restore();
+          // Crimson streak at snapped neck seam
+          px(ctx, x - 9, neckWorldY - 2, 18, 4, '#991b1b');
+          px(ctx, x - 6, neckWorldY - 1, 12, 2, '#ef4444');
+          ctx.restore();
+          return;
+        }
+      } else {
+        // Panicked flailing pose when dragged; trembling / dissolving NB3 front pose otherwise!
+        let ok = false;
+        if (pose === 'dragged') {
+          const flailPose = Math.floor(t * 9) % 2 === 0 ? 'cheer_joy' : 'reach_high';
+          ok = drawNb3ActionPose(ctx, nb3Id, flailPose, x, y, {
+            facing: 'right',
+            scale: nb3Scale,
+            drawShadow: false,
+            alpha: dissolveAlpha,
+            characterConfig: character,
+          });
+        }
+        if (!ok) {
+          ok = drawNb3Sprite(ctx, nb3Id, x, y, {
+            facing: 'right',
+            moving: false,
+            timeMs: Math.round(t * 1000),
+            scale: nb3Scale,
+            drawShadow: pose !== 'dragged',
+            shadowHalfW: 15,
+            alpha: dissolveAlpha,
+            entityKey: `horror_v_${species}`,
+            characterConfig: character,
+          });
+        }
+        if (ok) {
+          if (pose === 'tremble' || pose === 'dragged') {
+            // Panicked cold-blue pixel sweat drop flying off temple
+            const swY = Math.round(y - (59 - anchor.eyeY) * nb3PxScale - 8 + (Math.floor(t * 14) % 4));
+            px(ctx, x + 15, swY, 3, 5, '#38bdf8');
+            px(ctx, x + 16, swY + 1, 1, 2, '#e0f2fe');
+          } else if (pose === 'dissolving' && extra > 0.05) {
+            // Spirit-fire cyan ash streaks peeling upward from NB3 silhouette
+            for (let i = 0; i < 8; i++) {
+              const ax = x - 16 + ((i * 7 + Math.floor(t * 32)) % 32);
+              const ay = y - 14 - ((i * 9 + Math.floor(t * 48)) % 56);
+              px(ctx, ax, ay, 3, 2, i % 2 === 0 ? '#e0f2fe' : '#38bdf8');
+            }
+          }
+          ctx.restore();
+          return;
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   ctx.save();
   if (pose === 'collapsed') {
     // Koi-grade fallen Furry protagonist on the floorboards (pointed fox ears, cheek ruffs, fluffy tail!)
@@ -711,7 +863,8 @@ function renderInScenePixelExecution(
   def: HorrorDeathDef,
   pal: VictimPalette,
   t: number,
-  fxMgr: PixelFxManager
+  fxMgr: PixelFxManager,
+  character?: CharacterConfig
 ): void {
   // Keep canvas TRANSPARENT so the LIVE room stays visible right behind the execution!
   ctx.clearRect(0, 0, STAGE_W, STAGE_H);
@@ -749,7 +902,7 @@ function renderInScenePixelExecution(
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 44);
       const stalkerOffset = executed ? 0 : (1 - prepP) * 44;
       drawPixelStalkerExecutioner(ctx, cx - stalkerOffset, floorY - 4, prepP, executed, t);
-      drawPixelVictimSprite(ctx, cx + (collapsed ? 8 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx + (collapsed ? 8 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
       break;
     }
 
@@ -770,14 +923,14 @@ function renderInScenePixelExecution(
         const pxPos = cx - 12 + i * 5 + Math.round(Math.sin(t * 6 + i) * 3);
         px(ctx, pxPos, py, 3, 3, 'rgba(192, 132, 252, 0.72)');
       }
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t, 0, character);
       break;
     }
 
     // 3. 暴风雪山庄 — 烟道钢刃断头台斩落
     case 'chimney_blade': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 88);
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
       const bladeDrop = executed ? 1 : easeInExpo(prepP) * 0.3;
       const bladeY = Math.round(-44 + bladeDrop * (floorY - 6));
       px(ctx, cx - 2, -40, 4, Math.max(0, bladeY + 40), '#64748b');
@@ -806,7 +959,7 @@ function renderInScenePixelExecution(
         px(ctx, cx + i * 13 - 3, floorY - 66 - jawGap * 0.5, 6, 14, '#e0f2fe');
       }
       if (!collapsed) {
-        drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'snapped' : 'tremble', t);
+        drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'snapped' : 'tremble', t, 0, character);
       }
       // Flying shattered blue glass shards
       for (let s = 0; s < 16; s++) {
@@ -820,7 +973,7 @@ function renderInScenePixelExecution(
     // 5. 404动物园 — 七名无瞳黑衣清道夫左右合围吞噬
     case 'cloak_gaze': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 33, '#881337', '#ef4444');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t, 0, character);
       // Four tall faceless black-cloaked cleaners marching inward from left & right!
       const closeIn = executed ? 1 : prepP * 0.7;
       const slots = [
@@ -860,7 +1013,7 @@ function renderInScenePixelExecution(
       px(ctx, clampX, floorY - 46, 28, 7, '#94a3b8');
       px(ctx, clampX + 18, floorY - 52, 10, 18, '#e2e8f0');
       if (executed) px(ctx, cx - 2, floorY - 48, 8, 8, '#ef4444');
-      drawPixelVictimSprite(ctx, cx + (collapsed ? 10 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx + (collapsed ? 10 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
       break;
     }
 
@@ -870,7 +1023,7 @@ function renderInScenePixelExecution(
       // Expanding black-mist grate fissure right under the protagonist's boots
       drawPixDisc(ctx, cx, floorY + 2, 30 + clamp(t / 0.8, 0, 1) * 58, 9 + clamp(t / 0.8, 0, 1) * 15, 3, '#050208');
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP * 0.72, 63);
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink, character);
       // Four pale mist hands erupting upward from the carriage floor vent to yank victim down!
       drawPixelHand(ctx, cx - 26, floorY - 16 + dragSink * 0.35, 0.78, 0.42, '#cbd5e1', '#475569', '#dc2626');
       drawPixelHand(ctx, cx + 26, floorY - 14 + dragSink * 0.35, 0.78, -0.42, '#cbd5e1', '#475569', '#dc2626');
@@ -889,7 +1042,7 @@ function renderInScenePixelExecution(
       const geyserH = 20 + surge * 130;
       px(ctx, cx - 34, floorY - geyserH, 68, geyserH + 8, 'rgba(14, 116, 144, 0.55)');
       px(ctx, cx - 22, floorY - geyserH - 12, 44, geyserH + 16, 'rgba(8, 47, 73, 0.78)');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, surge * 54);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, surge * 54, character);
       // Swirling white foam + ghostly cyan drowned-sailor wisps
       for (let f = 0; f < 14; f++) {
         const fx = cx - 44 + ((f * 19 + Math.floor(t * 40)) % 88);
@@ -903,7 +1056,7 @@ function renderInScenePixelExecution(
     case 'gear_teeth': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 77);
       const gearOffset = executed ? 28 : 96 - prepP * 58;
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
       drawPixelClockGear(ctx, cx - gearOffset - 32, floorY - 36, 44, t * 2.8, '#92400e', '#f59e0b');
       drawPixelClockGear(ctx, cx + gearOffset + 32, floorY - 36, 44, -t * 2.8, '#78350f', '#fbbf24');
       // Flying brass friction sparks on crush!
@@ -920,7 +1073,7 @@ function renderInScenePixelExecution(
     // 10. 枫夜百鬼行 — 裂纹狐面强扣噬魂 + 血枫旋风
     case 'cracked_fox_mask': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 55, '#be123c', '#fb7185');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
       // Cursed white-and-vermilion fox mask descending onto protagonist's face & cracking!
       const maskY = executed ? floorY - 56 : floorY - 122 + prepP * 62;
       px(ctx, cx - 18, maskY - 14, 36, 26, '#f8fafc');
@@ -962,7 +1115,7 @@ function renderInScenePixelExecution(
           px(ctx, ax, ay, 3, 3, a % 2 === 0 ? '#f8fafc' : '#7dd3fc');
         }
       }
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dissolving' : 'tremble', t, executed ? clamp(burstP * 1.1, 0, 0.92) : 0);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dissolving' : 'tremble', t, executed ? clamp(burstP * 1.1, 0, 0.92) : 0, character);
       break;
     }
 
@@ -982,7 +1135,7 @@ function renderInScenePixelExecution(
           drawPixLine(ctx, bx + 16, floorY - 24 + k * 4, cx + 10, floorY - 46 + k * 12, 4, k % 2 === 0 ? '#0d9488' : '#134e4a');
         }
       }
-      drawPixelVictimSprite(ctx, cx + 12, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t);
+      drawPixelVictimSprite(ctx, cx + 12, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
       break;
     }
 
@@ -992,7 +1145,7 @@ function renderInScenePixelExecution(
       // Splintered deck hole beneath protagonist
       drawPixDisc(ctx, cx, floorY + 2, 42, 12, 3, '#020617');
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP * 0.78, 73, '#0e7490', '#ef4444');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink, character);
       // Heavy rusted pixel iron anchor chains wrapping & yanking straight down!
       for (const side of [-1, 1]) {
         for (let link = 0; link < 7; link++) {
@@ -1091,6 +1244,7 @@ export function HorrorDeathSequenceModal({
 
   useEffect(() => {
     if (!deathId || !def) return;
+    preloadNb3Sprites([`player_${character?.species ?? 'fox'}`]);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -1143,7 +1297,7 @@ export function HorrorDeathSequenceModal({
         }
       }
 
-      renderInScenePixelExecution(ctx, def, victimPal, t, fxMgr);
+      renderInScenePixelExecution(ctx, def, victimPal, t, fxMgr, character);
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
@@ -1152,7 +1306,7 @@ export function HorrorDeathSequenceModal({
       window.cancelAnimationFrame(rafId);
       fxMgr.clear();
     };
-  }, [deathId, def, victimPal.coat, victimPal.fur]);
+  }, [deathId, def, victimPal.coat, victimPal.fur, character]);
 
   useEffect(() => {
     if (!deathId || !showDeathCard) return;

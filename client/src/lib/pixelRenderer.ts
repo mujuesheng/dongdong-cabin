@@ -171,6 +171,7 @@ export function drawWorldCharacter(
       drawShadow: false,
       scale: 1.0,
       entityKey: `player_${config.species}`,
+      characterConfig: config,
     });
 
   if (!drewNb3) {
@@ -223,6 +224,7 @@ export function drawWorldPet(
     scale: 1.0,
     entityKey: `pet_${config.species}`,
     offsetY: state === 'happy' ? -Math.round(Math.abs(Math.sin(timeMs / 160)) * 5) : 0,
+    petConfig: config,
   });
 
   if (!drewNb3Pet) {

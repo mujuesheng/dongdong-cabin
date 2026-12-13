@@ -1,3 +1,5 @@
+import { drawNb3Sprite } from './nb3SpriteEngine';
+
 // ============================================================================
 // Koi-Fish-Density Bespoke Death Gag Artist (Gaokao + Zhenjia — 27 Pixel Gags)
 // 640×360 logical canvas space rendered crisp at 2× native resolution.
@@ -1573,14 +1575,30 @@ function drawZhenjiaPushBunny(
   drawPixelTextOutlined(ctx, '★ 豪门八卦特刊 · BREAKING ★', 0, -86, '#fef08a', 12, 'center', '#450a0a');
   // Giant headline
   drawPixelTextOutlined(ctx, '《头条：真千金推人!》', 0, -54, '#b91c1c', 18, 'center', '#fef2f2');
-  // Halftone pixel photo box of dramatic bunny tumble
+  // Halftone pixel photo box of dramatic NB3 bunny (沈蔓) tumble
   outlinedRect(ctx, -132, -34, 142, 118, '#cbd5e1', OUTLINE, '#e2e8f0');
-  // Cute pixel bunny silhouette falling backward + exclamation marks inside photo
-  outlinedRect(ctx, -78, 12, 26, 28, '#ffffff', OUTLINE);
-  outlinedRect(ctx, -84, -12, 8, 22, '#ffffff', OUTLINE);
-  outlinedRect(ctx, -64, -12, 8, 22, '#ffffff', OUTLINE);
-  rect(ctx, -72, 20, 4, 4, '#f43f5e');
-  drawPixelTextOutlined(ctx, '摔!!', -30, -8, '#dc2626', 14, 'center', '#ffffff');
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-131, -33, 140, 116);
+  ctx.clip();
+  ctx.translate(-68, 34);
+  ctx.rotate(-0.48);
+  const drewNb3Bunny = drawNb3Sprite(ctx, 'story_angora_bunny', 0, 30, {
+    facing: 'left',
+    moving: false,
+    timeMs: time * 1000,
+    scale: 1.55,
+    drawShadow: false,
+    entityKey: 'tabloid_shenman_fall',
+  });
+  ctx.restore();
+  if (!drewNb3Bunny) {
+    outlinedRect(ctx, -78, 12, 26, 28, '#ffffff', OUTLINE);
+    outlinedRect(ctx, -84, -12, 8, 22, '#ffffff', OUTLINE);
+    outlinedRect(ctx, -64, -12, 8, 22, '#ffffff', OUTLINE);
+    rect(ctx, -72, 20, 4, 4, '#f43f5e');
+  }
+  drawPixelTextOutlined(ctx, '摔!!', -22, -8, '#dc2626', 14, 'center', '#ffffff');
   // Fake newspaper column lines on right
   for (let row = 0; row < 8; row++) {
     rect(ctx, 20, -28 + row * 14, 110 - (row % 3) * 14, 5, row === 0 ? '#1e293b' : '#64748b');

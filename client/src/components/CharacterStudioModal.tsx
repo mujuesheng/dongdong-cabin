@@ -20,6 +20,8 @@ import {
   type PetConfig,
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import { SPECIES_NB3_ANCHORS } from '../lib/nb3Customization';
+import { isNb3SpriteReady, preloadAllStudioNb3Sprites } from '../lib/nb3SpriteEngine';
 import { SPECIES_PROFILES } from '../lib/hiResCharacterSprites';
 import { CharacterPreviewCanvas, PetPreviewCanvas } from './SpritePreviewCanvas';
 import { soundEngine } from '../lib/sound';
@@ -756,7 +758,10 @@ export function CharacterStudioModal({
   const exportResetTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (open) setTab(initialTab);
+    if (open) {
+      setTab(initialTab);
+      preloadAllStudioNb3Sprites();
+    }
   }, [open, initialTab]);
 
   // Clean Escape key dismissal (blurs focused inputs first so typing is never interrupted)
@@ -792,12 +797,39 @@ export function CharacterStudioModal({
     };
   }, []);
 
-  // Keep live miniature avatar export preview in sync
+  // Keep live miniature avatar export preview in sync (re-renders once NB3 sheets finish loading)
   useEffect(() => {
     if (!open || tab !== 'character') return;
     const thumb = avatarThumbRef.current;
     if (!thumb) return;
     renderPixelAvatar256(thumb, character, pet, avatarBackdrop, includePetInAvatar);
+
+    let pollTimer: number | null = null;
+    if (
+      character.mode !== 'imageSprite' &&
+      (!isNb3SpriteReady(`player_${character.species}`) ||
+        (includePetInAvatar && !isNb3SpriteReady(`pet_${pet.species}`)))
+    ) {
+      pollTimer = window.setInterval(() => {
+        if (
+          avatarThumbRef.current &&
+          isNb3SpriteReady(`player_${character.species}`) &&
+          (!includePetInAvatar || isNb3SpriteReady(`pet_${pet.species}`))
+        ) {
+          renderPixelAvatar256(
+            avatarThumbRef.current,
+            character,
+            pet,
+            avatarBackdrop,
+            includePetInAvatar
+          );
+          if (pollTimer !== null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+        }
+      }, 120);
+    }
 
     if (character.mode === 'imageSprite' && character.customSpriteDataUrl) {
       let cancelled = false;
@@ -816,8 +848,13 @@ export function CharacterStudioModal({
       img.src = character.customSpriteDataUrl;
       return () => {
         cancelled = true;
+        if (pollTimer !== null) window.clearInterval(pollTimer);
       };
     }
+
+    return () => {
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+    };
   }, [open, tab, character, pet, avatarBackdrop, includePetInAvatar]);
 
   const handleBlindBoxRandomize = useCallback(() => {
@@ -1240,7 +1277,7 @@ export function CharacterStudioModal({
                       种族 / 形态
                     </div>
                     <span className="px-plate text-[10px]">
-                      72×96 独立体型
+                      Studio-64 精绘像素
                     </span>
                   </div>
                   <div className="mt-2 grid grid-cols-3 gap-2">
@@ -1253,7 +1290,18 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => {
                             soundEngine.playClick();
-                            onChangeCharacter({ ...character, mode: 'procedural', species: sp.id });
+                            const native = SPECIES_NB3_ANCHORS[sp.id];
+                            onChangeCharacter({
+                              ...character,
+                              mode: 'procedural',
+                              species: sp.id,
+                              hairColor: native.nativeHair,
+                              skinColor: native.nativeSkin,
+                              outfitStyle: native.nativeOutfitStyle,
+                              outfitColor: native.nativeOutfit,
+                              pantsColor: native.nativePants,
+                              accessory: native.nativeAccessory,
+                            });
                           }}
                           className={`flex min-w-0 flex-col items-center rounded-[2px] border-2 px-2 py-2 text-xs font-bold transition-all ${
                             active

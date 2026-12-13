@@ -1,3 +1,6 @@
+import type { CharacterConfig, PetConfig } from './character';
+import { getCustomizedNb3CharacterCanvas, getCustomizedNb3PetCanvas } from './nb3Customization';
+
 /**
  * Unified Nano Banana 3 (`nb3-pixel-character-craft`) Studio-Grade True-Pixel Sprite Engine
  *
@@ -237,6 +240,29 @@ export function preloadNb3Sprites(ids: readonly string[]): void {
   }
 }
 
+/** Pre-warm all 9 playable species (+ action sheets) and all 8 companion pets for instant Character Studio switching */
+export function preloadAllStudioNb3Sprites(): void {
+  preloadNb3Sprites([
+    'player_human',
+    'player_fox',
+    'player_cat',
+    'player_bunny',
+    'player_wolf',
+    'player_bear',
+    'player_panda',
+    'player_dragon',
+    'player_deer',
+    'pet_cat',
+    'pet_shiba',
+    'pet_bunny',
+    'pet_fox',
+    'pet_duck',
+    'pet_dragon',
+    'pet_panda',
+    'pet_penguin',
+  ]);
+}
+
 export type Nb3ActionPose =
   | 'sit_a'
   | 'sit_b'
@@ -271,12 +297,17 @@ export function drawNb3ActionPose(
     drawShadow?: boolean;
     offsetY?: number;
     alpha?: number;
+    characterConfig?: CharacterConfig;
   }
 ): boolean {
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta || !meta.actionsFile) return false;
   const cached = getOrLoadSprite(meta.actionsFile);
   if (!cached || cached.status !== 'ready') return false;
+
+  const sourceImg: CanvasImageSource = opts.characterConfig
+    ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'actions') ?? cached.img)
+    : cached.img;
 
   const scale = opts.scale ?? 1;
   const drawSize = Math.round(meta.worldSize * scale);
@@ -303,9 +334,9 @@ export function drawNb3ActionPose(
   if (needFlip) {
     ctx.translate(drawX, topY);
     ctx.scale(-1, 1);
-    ctx.drawImage(cached.img, srcX, 0, meta.cell, meta.cell, -Math.round(drawSize / 2), 0, drawSize, drawSize);
+    ctx.drawImage(sourceImg, srcX, 0, meta.cell, meta.cell, -Math.round(drawSize / 2), 0, drawSize, drawSize);
   } else {
-    ctx.drawImage(cached.img, srcX, 0, meta.cell, meta.cell, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
+    ctx.drawImage(sourceImg, srcX, 0, meta.cell, meta.cell, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
   }
   ctx.restore();
   return true;
@@ -342,6 +373,10 @@ export interface Nb3DrawOpts {
   entityKey?: string;
   /** Optional opacity (default 1) */
   alpha?: number;
+  /** Optional player customization config for live NB3 palette recoloring & pixel accessories */
+  characterConfig?: CharacterConfig;
+  /** Optional companion pet customization config for live NB3 fur tint & pet outfits */
+  petConfig?: PetConfig;
 }
 
 /**
@@ -525,11 +560,17 @@ export function drawNb3Sprite(
     }
   }
 
+  const sourceImg: CanvasImageSource = opts.characterConfig
+    ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'walk') ?? cached.img)
+    : opts.petConfig
+      ? (getCustomizedNb3PetCanvas(cached.img, opts.petConfig) ?? cached.img)
+      : cached.img;
+
   if (needFlip || turnScaleX < 0.995) {
     ctx.translate(drawX, topY);
     ctx.scale(needFlip ? -turnScaleX : turnScaleX, 1);
     ctx.drawImage(
-      cached.img,
+      sourceImg,
       srcX,
       0,
       meta.cell,
@@ -541,7 +582,7 @@ export function drawNb3Sprite(
     );
   } else {
     ctx.drawImage(
-      cached.img,
+      sourceImg,
       srcX,
       0,
       meta.cell,
