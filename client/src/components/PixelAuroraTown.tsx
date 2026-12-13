@@ -302,14 +302,14 @@ export function PixelAuroraTown({
         startPlayerAction({
           kind: 'sit',
           x: 318,
-          y: 294,
+          y: 310,
           facing: 'right',
           startedAt: now,
           label: '🪑 冰湖畔赏极光',
           secondaryLabel: '❄️ 堆小雪人',
           propId: 'iceBench',
         });
-        vfxRef.current.spawnFeedbackPill(318, 254, '🌌 静坐冰湖畔，仰望翡翠极光～', '#67e8f9');
+        vfxRef.current.spawnFeedbackPill(318, 270, '🌌 静坐冰湖畔，仰望翡翠极光～', '#67e8f9');
         return;
       }
 
@@ -352,16 +352,16 @@ export function PixelAuroraTown({
         startPlayerAction({
           kind: 'pet_cuddle',
           x: 254,
-          y: 314,
+          y: 330,
           facing: 'right',
           startedAt: now,
           durationMs: 880,
           label: '⛄ 轻拍红围巾小雪人',
           propId: 'snowman',
         });
-        vfxRef.current.spawnHeartBurst(254, 286, 8, '⛄ 红围巾随风扬起，雪人超开心！');
-        vfxRef.current.spawnSparkBurst(254, 282, '#e0f2fe', 14);
-        koiRef.current?.burst(0.4, 0.8, '#f472b6', { count: 18, withPaw: true });
+        vfxRef.current.spawnHeartBurst(254, 302, 8, '⛄ 红围巾随风扬起，雪人超开心！');
+        vfxRef.current.spawnSparkBurst(254, 298, '#e0f2fe', 14);
+        koiRef.current?.burst(0.4, 0.84, '#f472b6', { count: 18, withPaw: true });
         showToast('⛄ 你轻轻拂去小雪人帽檐的新雪，它的红围巾欢快地飘了起来！');
         return;
       }
@@ -394,9 +394,9 @@ export function PixelAuroraTown({
       setActivePanel('cocoa_menu');
     } else if (act.propId === 'iceBench') {
       soundEngine.playSecretUnlock();
-      vfxRef.current.spawnSparkBurst(336, 294, '#e0f2fe', 18, '⛄ 堆出了一只迷你极光小雪人！✨');
-      vfxRef.current.spawnHeartBurst(324, 284, 6);
-      koiRef.current?.burst(0.52, 0.8, '#67e8f9', { count: 24, withPaw: true });
+      vfxRef.current.spawnSparkBurst(336, 310, '#e0f2fe', 18, '⛄ 堆出了一只迷你极光小雪人！✨');
+      vfxRef.current.spawnHeartBurst(324, 300, 6);
+      koiRef.current?.burst(0.52, 0.84, '#67e8f9', { count: 24, withPaw: true });
       showToast('❄️ 你顺手在湖畔长椅边堆了一只圆滚滚的迷你小雪人，还给它戴上了松果帽！');
     }
   }, [showToast]);
@@ -624,19 +624,52 @@ export function PixelAuroraTown({
         av.moving = false;
       }
 
-      // Companion pet gentle snowy follow
-      const desiredPetX = av.x + (av.facing === 'right' ? -26 : 26);
-      const desiredPetY = av.y + 4;
-      const pdx = desiredPetX - pt.x;
-      const pdy = desiredPetY - pt.y;
+      // Collision-aware companion pet snowy follow (never walks into frozen lake, bench, or snowman!)
+      const rawPetX = av.x + (av.facing === 'right' ? -26 : 26);
+      const rawPetY = av.y + 4;
+      const petGoal = isPositionWalkable(rawPetX, rawPetY, AURORA_COLLISION)
+        ? { x: rawPetX, y: rawPetY }
+        : findNearestWalkable(rawPetX, rawPetY, AURORA_COLLISION, 64) ??
+          findNearestWalkable(av.x, av.y, AURORA_COLLISION, 80) ?? { x: pt.x, y: pt.y };
+      const pdx = petGoal.x - pt.x;
+      const pdy = petGoal.y - pt.y;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 10) {
         const pStep = Math.min(pdist, 92 * dt);
-        pt.x = Math.max(18, Math.min(AURORA_W - 18, pt.x + (pdx / pdist) * pStep));
-        pt.y = Math.max(258, Math.min(AURORA_H - 12, pt.y + (pdy / pdist) * pStep));
+        let pMoved = moveWithCollision(
+          pt.x,
+          pt.y,
+          (pdx / pdist) * pStep,
+          (pdy / pdist) * pStep,
+          AURORA_COLLISION
+        );
+        if (!pMoved.moved && pdist > 16) {
+          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, AURORA_COLLISION, 10);
+          if (petPath.length > 0) {
+            const wdx = petPath[0].x - pt.x;
+            const wdy = petPath[0].y - pt.y;
+            const wdist = Math.hypot(wdx, wdy) || 1;
+            pMoved = moveWithCollision(
+              pt.x,
+              pt.y,
+              (wdx / wdist) * Math.min(wdist, pStep),
+              (wdy / wdist) * Math.min(wdist, pStep),
+              AURORA_COLLISION
+            );
+          }
+        }
+        pt.x = pMoved.x;
+        pt.y = pMoved.y;
         pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = 'walking';
+        pt.state = pMoved.moved ? 'walking' : 'idle';
       } else {
+        if (!isPositionWalkable(pt.x, pt.y, AURORA_COLLISION)) {
+          const safe = findNearestWalkable(pt.x, pt.y, AURORA_COLLISION, 60);
+          if (safe) {
+            pt.x = safe.x;
+            pt.y = safe.y;
+          }
+        }
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 
@@ -710,7 +743,7 @@ export function PixelAuroraTown({
             },
             // Starlight Lakeside Wooden Bench
             {
-              y: 294,
+              y: 310,
               draw: () =>
                 drawAuroraLakesideBench(
                   ctx,
@@ -719,7 +752,7 @@ export function PixelAuroraTown({
             },
             // Cute fluttering red-scarf Snowman
             {
-              y: 298,
+              y: 314,
               draw: () =>
                 drawAuroraSnowman(
                   ctx,

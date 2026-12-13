@@ -145,21 +145,32 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
 export const CORAL_COLLISION: ZoneCollisionMap = {
   bounds: { x: 14, y: 254, w: 612, h: 94 },
   blocked: [
-    // Striped palm beach lounge bench backrest footprint (approach comfortably from south y=326)
-    { x: 246, y: 304, w: 42, h: 12 },
-    // Giant Iridescent Pearl Clam Arch coral plinth
-    { x: 356, y: 248, w: 56, h: 12 },
-    // Old Sea-Turtle Shipwright 「青壳」 workbench plinth beside pier
-    { x: 464, y: 254, w: 18, h: 14 },
+    // Left Coral Sailboat Dock pier edge
+    { x: 14, y: 252, w: 99, h: 10 },
+    // Far-left shoreline & foreground corner reef rocks
+    { x: 14, y: 256, w: 21, h: 19 },
+    { x: 14, y: 334, w: 42, h: 16 },
+    // Rope Segment 1 + Palm #1 + Tiki Torch #1
+    { x: 110, y: 254, w: 23, h: 21 },
+    // Bamboo barstool beside Coconut Tiki Bar
+    { x: 206, y: 266, w: 16, h: 11 },
+    // Tiki woven bamboo side cocktail table (sealed to barstool & Rope Segment 2)
+    { x: 220, y: 252, w: 16, h: 14 },
+    // Rope Segment 2 + Palms #2/#3 + mid-lagoon reef rock + Tiki Torch #2
+    { x: 234, y: 252, w: 102, h: 23 },
+    // Full-width striped palm beach lounge bench
+    { x: 242, y: 303, w: 48, h: 16 },
+    // Giant Iridescent Pearl Clam Arch full limestone & rose-marble steps
+    { x: 348, y: 248, w: 72, h: 15 },
+    // Rope Segment 3 + Palms #4/#5 + Tiki Torch #3 + Turtle Shipwright「青壳」
+    { x: 428, y: 252, w: 56, h: 23 },
+    // Ghost Ship Pier timber deck
+    { x: 480, y: 248, w: 146, h: 19 },
+    // Far-right shoreline & foreground corner reef rocks
+    { x: 610, y: 262, w: 18, h: 18 },
+    { x: 589, y: 333, w: 39, h: 17 },
   ],
-  walkableOverrides: [
-    // Left Coral Sailboat Dock timber walkway
-    { x: 18, y: 258, w: 96, h: 42 },
-    // Main Coral Sand Beach promenade
-    { x: 110, y: 262, w: 356, h: 78 },
-    // Right Moonlit Clipper Pier boardwalk
-    { x: 480, y: 262, w: 142, h: 46 },
-  ],
+  walkableOverrides: [],
 };
 
 export interface CoralCoconutDrink {

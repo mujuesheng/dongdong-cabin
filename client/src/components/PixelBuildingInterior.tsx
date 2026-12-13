@@ -14,6 +14,7 @@ import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
   findNearestWalkable,
+  hasLineOfSight,
   isPositionWalkable,
   moveWithCollision,
   type WalkPoint,
@@ -110,20 +111,32 @@ export function PixelBuildingInterior({
   const npcLineCursorRef = useRef<Record<string, number>>({});
   const chalkFoxDrawnRef = useRef<boolean>(false);
 
-  // 60fps animation refs
+  // 60fps animation refs (always verified walkable on mount)
+  const initialAvatarPos =
+    findNearestWalkable(meta.spawnX, meta.spawnY, collisionMap, 120) ?? {
+      x: meta.spawnX,
+      y: meta.spawnY,
+    };
+  const initialPetPos =
+    findNearestWalkable(meta.petSpawnX, meta.petSpawnY, collisionMap, 120) ?? {
+      x: meta.petSpawnX,
+      y: meta.petSpawnY,
+    };
   const avatarRef = useRef({
-    x: meta.spawnX,
-    y: meta.spawnY,
+    x: initialAvatarPos.x,
+    y: initialAvatarPos.y,
     facing: 'right' as 'left' | 'right',
     moving: false,
   });
   const petRef = useRef({
-    x: meta.petSpawnX,
-    y: meta.petSpawnY,
+    x: initialPetPos.x,
+    y: initialPetPos.y,
     facing: 'right' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);
+  const petPathQueueRef = useRef<WalkPoint[]>([]);
+  const petRepathAtRef = useRef<number>(0);
   const pendingHotspotRef = useRef<InteriorHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
@@ -189,6 +202,14 @@ export function PixelBuildingInterior({
         }
       }
     }
+    const pt = petRef.current;
+    if (!isPositionWalkable(pt.x, pt.y, col)) {
+      const safePet = findNearestWalkable(pt.x, pt.y, col, 120);
+      if (safePet) {
+        pt.x = safePet.x;
+        pt.y = safePet.y;
+      }
+    }
     preActionSafePosRef.current = null;
   }, [clearPendingDialogTimer]);
 
@@ -213,19 +234,33 @@ export function PixelBuildingInterior({
   // Reset spawn & atmosphere when entering a building
   useEffect(() => {
     const nextMeta = BUILDING_INTERIOR_META[buildingId];
+    const nextCol = BUILDING_INTERIOR_COLLISIONS[buildingId];
+    const safeAvSpawn =
+      findNearestWalkable(nextMeta.spawnX, nextMeta.spawnY, nextCol, 120) ?? {
+        x: nextMeta.spawnX,
+        y: nextMeta.spawnY,
+      };
+    const safePetSpawn =
+      findNearestWalkable(nextMeta.petSpawnX, nextMeta.petSpawnY, nextCol, 120) ?? {
+        x: nextMeta.petSpawnX,
+        y: nextMeta.petSpawnY,
+      };
     avatarRef.current = {
-      x: nextMeta.spawnX,
-      y: nextMeta.spawnY,
+      x: safeAvSpawn.x,
+      y: safeAvSpawn.y,
       facing: buildingId === 'school_interior' ? 'left' : 'right',
       moving: false,
     };
     petRef.current = {
-      x: nextMeta.petSpawnX,
-      y: nextMeta.petSpawnY,
+      x: safePetSpawn.x,
+      y: safePetSpawn.y,
       facing: buildingId === 'school_interior' ? 'left' : 'right',
       state: 'idle',
     };
     pathQueueRef.current = [];
+    petPathQueueRef.current = [];
+    petRepathAtRef.current = 0;
+    preActionSafePosRef.current = null;
     pendingHotspotRef.current = null;
     keysRef.current.clear();
     petBubbleRef.current = null;
@@ -955,19 +990,87 @@ export function PixelBuildingInterior({
         av.moving = false;
       }
 
-      // Smooth companion pet follow
+      // Smooth collision-aware companion pet follow (never clips through furniture or walls)
+      if (!isPositionWalkable(pt.x, pt.y, curCol)) {
+        const escapedPet = findNearestWalkable(pt.x, pt.y, curCol, 120);
+        if (escapedPet) {
+          pt.x = escapedPet.x;
+          pt.y = escapedPet.y;
+        }
+      }
       const targetPetX = av.x + (av.facing === 'right' ? -26 : 26);
       const targetPetY = av.y + 4;
-      const pdx = targetPetX - pt.x;
-      const pdy = targetPetY - pt.y;
-      const pdist = Math.hypot(pdx, pdy);
-      if (pdist > 10) {
-        const pStep = Math.min(pdist, 92 * dt);
-        pt.x = Math.max(36, Math.min(INTERIOR_W - 36, pt.x + (pdx / pdist) * pStep));
-        pt.y = Math.max(curMeta.walkFloorMinY, Math.min(INTERIOR_H - 16, pt.y + (pdy / pdist) * pStep));
-        pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = 'walking';
+      const safePetTarget =
+        findNearestWalkable(targetPetX, targetPetY, curCol, 120) ??
+        findNearestWalkable(av.x, av.y, curCol, 120) ?? {
+          x: curMeta.petSpawnX,
+          y: curMeta.petSpawnY,
+        };
+      const goalDist = Math.hypot(safePetTarget.x - pt.x, safePetTarget.y - pt.y);
+      if (goalDist > 10) {
+        const petQueue = petPathQueueRef.current;
+        if (petQueue.length > 0) {
+          const tail = petQueue[petQueue.length - 1]!;
+          if (Math.hypot(tail.x - safePetTarget.x, tail.y - safePetTarget.y) > 28 && now >= petRepathAtRef.current) {
+            petPathQueueRef.current = hasLineOfSight(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 6)
+              ? []
+              : computeWalkPath(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 8);
+            petRepathAtRef.current = now + 260;
+          }
+        } else if (
+          goalDist > 36 &&
+          now >= petRepathAtRef.current &&
+          !hasLineOfSight(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 6)
+        ) {
+          petPathQueueRef.current = computeWalkPath(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 8);
+          petRepathAtRef.current = now + 260;
+        }
+
+        const activeTarget = petPathQueueRef.current.length > 0 ? petPathQueueRef.current[0]! : safePetTarget;
+        const pdx = activeTarget.x - pt.x;
+        const pdy = activeTarget.y - pt.y;
+        const pdist = Math.hypot(pdx, pdy);
+
+        if (petPathQueueRef.current.length > 0 && pdist < 5) {
+          pt.x = activeTarget.x;
+          pt.y = activeTarget.y;
+          petPathQueueRef.current.shift();
+          pt.state = 'walking';
+        } else if (pdist > 0.5) {
+          const pStep = Math.min(pdist, 92 * dt);
+          const pmoved = moveWithCollision(
+            pt.x,
+            pt.y,
+            (pdx / pdist) * pStep,
+            (pdy / pdist) * pStep,
+            curCol
+          );
+          pt.x = pmoved.x;
+          pt.y = pmoved.y;
+          if (Math.abs(pdx) > 0.5) pt.facing = pdx < 0 ? 'left' : 'right';
+          if (pmoved.moved) {
+            pt.state = 'walking';
+          } else {
+            if (now >= petRepathAtRef.current) {
+              petPathQueueRef.current = computeWalkPath(
+                pt.x,
+                pt.y,
+                safePetTarget.x,
+                safePetTarget.y,
+                curCol,
+                8
+              );
+              petRepathAtRef.current = now + 280;
+            } else if (petPathQueueRef.current.length > 0) {
+              petPathQueueRef.current.shift();
+            }
+            pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
+          }
+        } else {
+          pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
+        }
       } else {
+        petPathQueueRef.current = [];
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 

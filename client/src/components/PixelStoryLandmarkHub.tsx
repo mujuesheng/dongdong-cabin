@@ -509,13 +509,13 @@ export function PixelStoryLandmarkHub({
           startPlayerAction({
             kind: 'sit',
             x: 88,
-            y: 277,
+            y: 285,
             facing: 'right',
             startedAt: now,
             label: '🪑 广场大理石长椅小坐',
             propId: 'plazaBench',
           });
-          vfxRef.current.spawnFeedbackPill(88, 240, '🪑 欣赏金融港星光夜景～', '#e2e8f0');
+          vfxRef.current.spawnFeedbackPill(88, 248, '🪑 欣赏金融港星光夜景～', '#e2e8f0');
           return;
         }
         if (spot.id === 'luxury_car') {
@@ -559,7 +559,7 @@ export function PixelStoryLandmarkHub({
           soundEngine.playSecretUnlock();
           startPlayerAction({
             kind: 'pet_cuddle',
-            x: 398,
+            x: 390,
             y: 274,
             facing: 'right',
             startedAt: now,
@@ -567,7 +567,7 @@ export function PixelStoryLandmarkHub({
             label: '🐆 与沈昭宁酷飒致意',
             propId: 'npc_shenzhaoning',
           });
-          vfxRef.current.spawnSparkBurst(424, 248, '#fde047', 14, '🐆 沈昭宁：气场不错✨');
+          vfxRef.current.spawnSparkBurst(408, 248, '#fde047', 14, '🐆 沈昭宁：气场不错✨');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('story_npc');
@@ -582,7 +582,7 @@ export function PixelStoryLandmarkHub({
           soundEngine.playHeal();
           startPlayerAction({
             kind: 'warm_hands',
-            x: 516,
+            x: 510,
             y: 294,
             facing: 'right',
             startedAt: now,
@@ -597,8 +597,8 @@ export function PixelStoryLandmarkHub({
           soundEngine.playSecretUnlock();
           startPlayerAction({
             kind: 'bell_ring',
-            x: 244,
-            y: 262,
+            x: 248,
+            y: 268,
             facing: 'left',
             startedAt: now,
             durationMs: 650,
@@ -794,7 +794,6 @@ export function PixelStoryLandmarkHub({
       const curZone = landmarkRef.current;
       const curCollision = STORY_LANDMARK_COLLISIONS[curZone];
       const curSpots = STORY_LANDMARK_HOTSPOTS[curZone];
-      const curMeta = STORY_LANDMARK_META[curZone];
       const av = avatarRef.current;
       const pt = petRef.current;
 
@@ -914,19 +913,52 @@ export function PixelStoryLandmarkHub({
         av.moving = false;
       }
 
-      // Smooth companion pet follow
-      const desiredPetX = av.x + (av.facing === 'right' ? -26 : 26);
-      const desiredPetY = av.y + 4;
-      const pdx = desiredPetX - pt.x;
-      const pdy = desiredPetY - pt.y;
+      // Collision-aware companion pet follow (never clips through fountains, sedans, crates, or campfires!)
+      const rawPetX = av.x + (av.facing === 'right' ? -26 : 26);
+      const rawPetY = av.y + 4;
+      const petGoal = isPositionWalkable(rawPetX, rawPetY, curCollision)
+        ? { x: rawPetX, y: rawPetY }
+        : findNearestWalkable(rawPetX, rawPetY, curCollision, 64) ??
+          findNearestWalkable(av.x, av.y, curCollision, 80) ?? { x: pt.x, y: pt.y };
+      const pdx = petGoal.x - pt.x;
+      const pdy = petGoal.y - pt.y;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 10) {
         const pStep = Math.min(pdist, 94 * dt);
-        pt.x = Math.max(20, Math.min(LANDMARK_W - 20, pt.x + (pdx / pdist) * pStep));
-        pt.y = Math.max(curMeta.walkFloorMinY, Math.min(LANDMARK_H - 12, pt.y + (pdy / pdist) * pStep));
+        let pMoved = moveWithCollision(
+          pt.x,
+          pt.y,
+          (pdx / pdist) * pStep,
+          (pdy / pdist) * pStep,
+          curCollision
+        );
+        if (!pMoved.moved && pdist > 16) {
+          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, curCollision, 10);
+          if (petPath.length > 0) {
+            const wdx = petPath[0].x - pt.x;
+            const wdy = petPath[0].y - pt.y;
+            const wdist = Math.hypot(wdx, wdy) || 1;
+            pMoved = moveWithCollision(
+              pt.x,
+              pt.y,
+              (wdx / wdist) * Math.min(wdist, pStep),
+              (wdy / wdist) * Math.min(wdist, pStep),
+              curCollision
+            );
+          }
+        }
+        pt.x = pMoved.x;
+        pt.y = pMoved.y;
         pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = 'walking';
+        pt.state = pMoved.moved ? 'walking' : 'idle';
       } else {
+        if (!isPositionWalkable(pt.x, pt.y, curCollision)) {
+          const safe = findNearestWalkable(pt.x, pt.y, curCollision, 60);
+          if (safe) {
+            pt.x = safe.x;
+            pt.y = safe.y;
+          }
+        }
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 

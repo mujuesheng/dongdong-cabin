@@ -132,12 +132,12 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
 
 const SEASIDE_DIRECT_DOORS = [
   { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 264 },
-  { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 568, walkY: 264 },
+  { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 578, walkY: 274 },
 ] as const;
 
-/** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=556, y=264). */
+/** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=552, y=264). */
 function drawBoardwalkCafeChair(ctx: CanvasRenderingContext2D, highlighted: boolean) {
-  const x = 556;
+  const x = 552;
   const y = 264;
   // Subtle patio shadow
   ctx.fillStyle = 'rgba(20, 14, 10, 0.28)';
@@ -332,10 +332,17 @@ export function PixelSeasideTown({
     spawnFromZone === 'seaside_cafe'
       ? { x: 526, y: 268, facing: 'left' as const }
       : spawnFromZone === 'lighthouse_interior' || spawnFromZone === 'lighthouse_mystery'
-        ? { x: 570, y: 274, facing: 'left' as const }
+        ? { x: 578, y: 276, facing: 'left' as const }
         : spawnFromZone === 'coral_island'
           ? { x: 408, y: 244, facing: 'right' as const }
           : { x: 102, y: 282, facing: 'right' as const };
+  const initialPetSpawn =
+    findNearestWalkable(
+      Math.max(36, initialSpawn.x - 24),
+      initialSpawn.y + 6,
+      SEASIDE_COLLISION,
+      64
+    ) ?? { x: initialSpawn.x, y: initialSpawn.y };
 
   // Mutable animation refs for 60fps canvas loop
   const avatarRef = useRef({
@@ -345,8 +352,8 @@ export function PixelSeasideTown({
     moving: false,
   });
   const petRef = useRef({
-    x: Math.max(36, initialSpawn.x - 24),
-    y: initialSpawn.y + 6,
+    x: initialPetSpawn.x,
+    y: initialPetSpawn.y,
     facing: initialSpawn.facing as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
@@ -631,7 +638,7 @@ export function PixelSeasideTown({
         soundEngine.playHeal();
         startPlayerAction({
           kind: 'sip_tea',
-          x: 556,
+          x: 552,
           y: 266,
           facing: 'right',
           startedAt: now,
@@ -640,7 +647,7 @@ export function PixelSeasideTown({
           secondaryLabel: '🍰 点单对话',
           propId: 'otter_cafe',
         });
-        vfxRef.current.spawnFeedbackPill(556, 224, '☕ 海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
+        vfxRef.current.spawnFeedbackPill(552, 224, '☕ 海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
       }
     },
     [clearPendingPanelTimer, startPlayerAction, triggerPoolDig]
@@ -877,21 +884,52 @@ export function PixelSeasideTown({
         av.moving = false;
       }
 
-      // Smooth companion pet follow
-      const desiredPetX = av.x + (av.facing === 'right' ? -26 : 26);
-      const desiredPetY = av.y + 4;
-      const pdx = desiredPetX - pt.x;
-      const pdy = desiredPetY - pt.y;
+      // Smooth collision-aware companion pet follow (never walks through waves, umbrella, or café tables!)
+      const rawPetX = av.x + (av.facing === 'right' ? -26 : 26);
+      const rawPetY = av.y + 4;
+      const petGoal = isPositionWalkable(rawPetX, rawPetY, SEASIDE_COLLISION)
+        ? { x: rawPetX, y: rawPetY }
+        : findNearestWalkable(rawPetX, rawPetY, SEASIDE_COLLISION, 64) ??
+          findNearestWalkable(av.x, av.y, SEASIDE_COLLISION, 80) ?? { x: pt.x, y: pt.y };
+      const pdx = petGoal.x - pt.x;
+      const pdy = petGoal.y - pt.y;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 10) {
         const pStep = Math.min(pdist, 92 * dt);
-        const nx = pt.x + (pdx / pdist) * pStep;
-        const ny = pt.y + (pdy / pdist) * pStep;
-        pt.x = Math.max(18, Math.min(SEASIDE_W - 18, nx));
-        pt.y = Math.max(232, Math.min(SEASIDE_H - 12, ny));
+        let pMoved = moveWithCollision(
+          pt.x,
+          pt.y,
+          (pdx / pdist) * pStep,
+          (pdy / pdist) * pStep,
+          SEASIDE_COLLISION
+        );
+        if (!pMoved.moved && pdist > 16) {
+          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, SEASIDE_COLLISION, 10);
+          if (petPath.length > 0) {
+            const wdx = petPath[0].x - pt.x;
+            const wdy = petPath[0].y - pt.y;
+            const wdist = Math.hypot(wdx, wdy) || 1;
+            pMoved = moveWithCollision(
+              pt.x,
+              pt.y,
+              (wdx / wdist) * Math.min(wdist, pStep),
+              (wdy / wdist) * Math.min(wdist, pStep),
+              SEASIDE_COLLISION
+            );
+          }
+        }
+        pt.x = pMoved.x;
+        pt.y = pMoved.y;
         pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = 'walking';
+        pt.state = pMoved.moved ? 'walking' : 'idle';
       } else {
+        if (!isPositionWalkable(pt.x, pt.y, SEASIDE_COLLISION)) {
+          const safe = findNearestWalkable(pt.x, pt.y, SEASIDE_COLLISION, 60);
+          if (safe) {
+            pt.x = safe.x;
+            pt.y = safe.y;
+          }
+        }
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 
@@ -1329,12 +1367,12 @@ export function PixelSeasideTown({
               );
             })}
 
-            {/* Outdoor boardwalk café chair & barrel table quick-sit hitbox (cleanly separated from Café doorway!) */}
+            {/* Outdoor boardwalk café chair & barrel table quick-sit hitbox (cleanly separated from Café doorway & brass bell!) */}
             <rect
-              x="549"
+              x="547"
               y="250"
-              width="30"
-              height="26"
+              width="20"
+              height="22"
               rx="4"
               fill="transparent"
               className="cursor-pointer"

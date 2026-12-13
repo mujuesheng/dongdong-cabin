@@ -94,13 +94,13 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
     subLabel: '轻拍雪人飘落雪花',
     accent: '#f472b6',
     x: 238,
-    y: 266,
+    y: 282,
     w: 32,
     h: 42,
     walkX: 254,
-    walkY: 316,
+    walkY: 332,
     tagX: 254,
-    tagY: 252,
+    tagY: 268,
   },
   {
     id: 'frozenLake',
@@ -126,13 +126,13 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
     subLabel: '落座赏极光 · 堆小雪人',
     accent: '#67e8f9',
     x: 294,
-    y: 280,
+    y: 296,
     w: 48,
     h: 26,
     walkX: 318,
-    walkY: 310,
+    walkY: 326,
     tagX: 318,
-    tagY: 268,
+    tagY: 284,
   },
   {
     id: 'auroraBell',
@@ -171,23 +171,32 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
 export const AURORA_COLLISION: ZoneCollisionMap = {
   bounds: { x: 16, y: 256, w: 608, h: 92 },
   blocked: [
-    // Starlight Frozen Lake water/ice interior (walk safely around the snowbank shore!)
-    { x: 258, y: 214, w: 146, h: 66 },
-    // Snowman compact snow-mound footprint
-    { x: 245, y: 286, w: 18, h: 16 },
-    // Lakeside bench backrest footprint (approach comfortably from south side y=310)
-    { x: 300, y: 286, w: 36, h: 12 },
-    // Polar Bear Ranger lantern plinth
-    { x: 478, y: 254, w: 20, h: 14 },
+    // Alpine station platform & stone entrance steps lip
+    { x: 16, y: 254, w: 108, h: 6 },
+    // Street Lamp #1 (station east edge)
+    { x: 122, y: 256, w: 10, h: 13 },
+    // Street Lamp #2 (cocoa promenade south)
+    { x: 191, y: 302, w: 10, h: 10 },
+    // Cocoa wooden stool
+    { x: 208, y: 262, w: 16, h: 12 },
+    // Cocoa barrel table seamlessly sealed to lake notch
+    { x: 224, y: 254, w: 30, h: 15 },
+    // Starlight Frozen Lake & twin timber lakeside lantern posts (trimmed bottom to y=276)
+    { x: 254, y: 214, w: 156, h: 62 },
+    // Snowman snow-mound footprint (+16px south)
+    { x: 244, y: 302, w: 20, h: 16 },
+    // Full-width lakeside cedar bench (+16px south)
+    { x: 296, y: 302, w: 44, h: 14 },
+    // Street Lamp #3 (belltower west)
+    { x: 437, y: 256, w: 10, h: 9 },
+    // Polar Bear Ranger「冰岩」plinth
+    { x: 478, y: 254, w: 22, h: 14 },
+    // Manor cliff boulders & entrance steps lip
+    { x: 500, y: 254, w: 124, h: 7 },
+    // Street Lamp #4 (manor west approach)
+    { x: 528, y: 256, w: 10, h: 9 },
   ],
-  walkableOverrides: [
-    // South snow promenade along lake, bench & snowman
-    { x: 236, y: 302, w: 176, h: 44 },
-    // Cocoa stall front patio & stool approach
-    { x: 130, y: 266, w: 112, h: 42 },
-    // Bell tower & manor archway snow plaza
-    { x: 420, y: 268, w: 196, h: 60 },
-  ],
+  walkableOverrides: [],
 };
 
 export interface AuroraCocoaTreat {
@@ -3481,11 +3490,11 @@ export function drawAuroraCocoaStool(ctx: CanvasRenderingContext2D, highlighted:
   endHiRes(ctx);
 }
 
-/** Beveled cedar alpine lakeside bench with wrought-iron legs & snow tufts (logical x=318, y=294) */
+/** Beveled cedar alpine lakeside bench with wrought-iron legs & snow tufts (logical x=318, y=310) */
 export function drawAuroraLakesideBench(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
   beginHiRes(ctx);
   const cx = 318 * 2;
-  const y = 294 * 2;
+  const y = 310 * 2;
   const out = highlighted ? '#fde047' : '#23140e';
 
   // Soft snow contact shadow
@@ -3522,7 +3531,7 @@ export function drawAuroraLakesideBench(ctx: CanvasRenderingContext2D, highlight
   endHiRes(ctx);
 }
 
-/** Sculpted 3-Tier Shaded Pixel Snowman with Top Hat, Holly Sprig & Fluttering Knit Scarf (logical x=254, y=298) */
+/** Sculpted 3-Tier Shaded Pixel Snowman with Top Hat, Holly Sprig & Fluttering Knit Scarf (logical x=254, y=314) */
 export function drawAuroraSnowman(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -3530,7 +3539,7 @@ export function drawAuroraSnowman(
 ): void {
   beginHiRes(ctx);
   const cx = 254 * 2;
-  const y = 298 * 2;
+  const y = 314 * 2;
   const wind1 = Math.round(Math.sin(t * 4.8) * 3.2);
   const wind2 = Math.round(Math.sin(t * 4.8 - 0.9) * 4.2);
   const outlineCol = highlighted ? '#f472b6' : '#4a6b8a';
@@ -3754,9 +3763,9 @@ export function renderAuroraTownScene(
   // 8. Ornate Alpine Street Lanterns casting warm light pools onto the cobblestone promenade
   const lampSpots: readonly [number, number][] = [
     [254, 534],
-    [554, 588],
-    [834, 544],
-    [1036, 552],
+    [392, 616],
+    [884, 526],
+    [1066, 524],
   ];
   lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, t, skyMode, i));
 
@@ -3838,9 +3847,9 @@ export function renderAuroraTownScene(
       { x: 66, y: 212, radius: 56, rgb: '255, 200, 112', intensity: 0.24 * poolScale, aspect: 0.74, flicker: 0.03, seed: 409 },
       // Four alpine cobblestone promenade street lamps (1280x720 ÷ 2)
       { x: 127, y: 258, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 410 },
-      { x: 277, y: 286, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 411 },
-      { x: 417, y: 264, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 412 },
-      { x: 518, y: 268, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 413 },
+      { x: 196, y: 299, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 411 },
+      { x: 442, y: 254, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 412 },
+      { x: 533, y: 253, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 413 },
     ],
     speculars: [
       // Starlight frozen ice-rink specular shimmer reflecting aurora & sky

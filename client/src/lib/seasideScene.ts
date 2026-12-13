@@ -648,8 +648,8 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     y: 258,
     w: 52,
     h: 32,
-    walkX: 196,
-    walkY: 294,
+    walkX: 202,
+    walkY: 296,
     tagX: 196,
     tagY: 244,
   },
@@ -745,26 +745,40 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
 export const SEASIDE_COLLISION: ZoneCollisionMap = {
   bounds: { x: 18, y: 230, w: 604, h: 118 },
   blocked: [
-    // Station canopy & railway embankment
-    { x: 0, y: 180, w: 148, h: 72 },
+    // Station canopy, railway embankment & wooden platform lip
+    { x: 0, y: 180, w: 148, h: 76 },
     // Shallow surf water above beach
     { x: 148, y: 180, w: 186, h: 58 },
     // Deep bay around pier & fishing boat
     { x: 334, y: 180, w: 150, h: 108 },
     // Café & lighthouse rocky cliff
     { x: 484, y: 180, w: 156, h: 78 },
-    // Beach umbrella trunk base
-    { x: 162, y: 240, w: 22, h: 16 },
+    // Beach umbrella trunk & sand bucket base
+    { x: 158, y: 238, w: 28, h: 18 },
+    // Surf Shiba「阿浪」& planted surfboard
+    { x: 164, y: 286, w: 30, h: 12 },
+    // Baby Seal「贝贝」& shell bucket
+    { x: 222, y: 284, w: 30, h: 11 },
+    // Promenade Lamp / Festive Post / Pinwheel #1 (station boardwalk)
+    { x: 118, y: 288, w: 18, h: 10 },
+    // Promenade Lamp / Festive Post / Pinwheel #2 & left ramp bollard
+    { x: 324, y: 284, w: 19, h: 14 },
+    // Right pier approach ramp bollard
+    { x: 374, y: 284, w: 7, h: 12 },
+    // Promenade Lamp / Festive Post / Pinwheel #3 (patio west)
+    { x: 474, y: 286, w: 17, h: 10 },
+    // Promenade Lamp / Festive Post / Pinwheel #4 (patio east)
+    { x: 604, y: 289, w: 18, h: 8 },
+    // Café Barrel #1 & boardwalk café chair (clean 29px corridor west of Barrel #2)
+    { x: 545, y: 256, w: 21, h: 13 },
+    // Café Barrel #2 (east of brass bell)
+    { x: 595, y: 256, w: 18, h: 7 },
   ],
   walkableOverrides: [
     // Walkable weathered timber pier deck over deep ocean
     { x: 340, y: 232, w: 126, h: 20 },
-    // Timber approach ramp connecting boardwalk to pier
-    { x: 342, y: 248, w: 36, h: 46 },
-    // Open sandy beach zone & promenade
-    { x: 150, y: 238, w: 184, h: 110 },
-    // Café patio & cliff stairs plaza
-    { x: 484, y: 260, w: 134, h: 88 },
+    // Narrowed timber approach ramp connecting boardwalk to pier
+    { x: 344, y: 248, w: 30, h: 46 },
   ],
 };
 
@@ -1901,18 +1915,17 @@ function drawFishingPierAndBoat(
     drawPixelCatenaryRope(ctx, x1, 228.5, x2, 228.5, 4.5, '#d6b47c', '#4a3219', '#f5deb3');
   }
 
-  // Pixel-stepped coiled hemp mooring rope beside pier end (x: 444..456, y: 239..247)
-  fillR(ctx, 444, 241, 12, 5, '#4a3219');
-  fillR(ctx, 445, 240, 10, 7, '#4a3219');
-  fillR(ctx, 445, 241, 10, 5, '#b48a52');
-  fillR(ctx, 446, 240.5, 8, 5, '#d6b47c');
-  fillR(ctx, 447, 241.5, 6, 3, '#8c6638');
-  fillR(ctx, 448, 242, 4, 2, '#e6c68a');
-  fillR(ctx, 449, 242.5, 2, 1, '#5c3c1e');
+  // Pixel-stepped coiled hemp mooring rope tucked beside north pier rail (x: 454..464, y: 231..237)
+  fillR(ctx, 454, 232, 10, 4, '#4a3219');
+  fillR(ctx, 455, 231, 8, 6, '#4a3219');
+  fillR(ctx, 455, 232, 8, 4, '#b48a52');
+  fillR(ctx, 456, 231.5, 6, 4, '#d6b47c');
+  fillR(ctx, 457, 232.5, 4, 2, '#8c6638');
+  fillR(ctx, 458, 233, 2, 1, '#e6c68a');
 
-  // Wooden fish crate & tackle bucket on pier
-  drawBevelPanel(ctx, 354, 232, 13, 10, '#925d33', '#c48956', '#613a1c', '#24140a');
-  fillR(ctx, 356, 236, 9, 1, '#5c361a');
+  // Wooden fish crate & tackle bucket tucked onto north pier rail lip (y: 224..232)
+  drawBevelPanel(ctx, 354, 224, 13, 8, '#925d33', '#c48956', '#613a1c', '#24140a');
+  fillR(ctx, 356, 227.5, 9, 1, '#5c361a');
   // Brass Pier Lantern Post at tip of pier (x: 462, y: 204..234) with lively warm shimmer!
   const pierFlicker = 0.86 + 0.14 * Math.sin(t * 6.4) + 0.06 * Math.sin(t * 11.2);
   fillR(ctx, 462, 206, 2.5, 22, '#334155');
@@ -3075,8 +3088,8 @@ function drawLighthouseAndCafe(
   fillR(ctx, ox + 6.5, pawY - 3, 1.2, 4, '#cbd5e1');
   fillR(ctx, ox + 5.5, pawY - 4.5, 3, 2, '#94a3b8');
 
-  // Outdoor Wooden Barrel Tables & Stools beside Café (x: 554..616, y: 248..264)
-  for (const tx of [564, 598]) {
+  // Outdoor Wooden Barrel Tables & Stools beside Café (x: 547..613, y: 248..264)
+  for (const tx of [556, 604]) {
     // Barrel base
     drawBevelPanel(ctx, tx - 6, 250, 12, 13, '#854d0e', '#ca8a04', '#422006', '#24140a');
     fillR(ctx, tx - 5, 254, 10, 1.5, '#475569'); // iron hoop
@@ -3150,7 +3163,7 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
   }
 
   // Warm brass promenade lanterns along boardwalk with lively gentle flame shimmer
-  const lampXs = [138, 336, 478, 616];
+  const lampXs = [131, 336, 478, 616];
   for (let li = 0; li < lampXs.length; li++) {
     const lx = lampXs[li];
     const shimmer = 0.86 + 0.14 * Math.sin(t * 5.2 + li * 1.8);
@@ -3195,7 +3208,7 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
 
   // Tall overhead wooden festive bunting posts lifting coastal flags well above walkable beach/patio (y≈206..220)!
   const festivePosts: readonly { x: number; topY: number; baseY: number }[] = [
-    { x: 139, topY: 206, baseY: 294 },
+    { x: 132, topY: 206, baseY: 294 },
     { x: 337, topY: 208, baseY: 294 },
     { x: 477, topY: 206, baseY: 294 },
     { x: 617, topY: 208, baseY: 294 },
@@ -3216,7 +3229,7 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
   // Overhead fluttering turquoise & coral coastal bunting flags (crisp pixel-snapped cord + pixel pennants!)
   const buntingRuns = [
     { x0: 478, y0: 209, x1: 617, y1: 211, sag: 7, count: 11, phase: 0.4 },
-    { x0: 140, y0: 209, x1: 337, y1: 211, sag: 9, count: 14, phase: 2.1 },
+    { x0: 133, y0: 209, x1: 337, y1: 211, sag: 9, count: 14, phase: 2.1 },
   ] as const;
   const coastalFlagCols = ['#2dd4bf', '#fb7185', '#fde047', '#38bdf8', '#ffffff', '#f97316'] as const;
   for (let r = 0; r < buntingRuns.length; r++) {
@@ -3240,7 +3253,7 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
 
   // Colorful spinning pixel pinwheels planted along the boardwalk & café terrace!
   const pinwheels = [
-    { x: 148, y: 295, spd: 4.2, ph: 0.0 },
+    { x: 122, y: 295, spd: 4.2, ph: 0.0 },
     { x: 328, y: 295, spd: 3.6, ph: 1.7 },
     { x: 486, y: 292, spd: 4.5, ph: 3.2 },
     { x: 608, y: 292, spd: 3.9, ph: 4.8 },
@@ -3836,8 +3849,8 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   // 8. Y-Sorted Player Character, Companion Pet & Exclusive Seaside Outdoor NPCs
   const actors: Array<{ y: number; draw: () => void }> = [
     {
-      y: 288,
-      draw: () => drawNPC_SurfShiba(ctx, 160, 288, t),
+      y: 294,
+      draw: () => drawNPC_SurfShiba(ctx, 174, 294, t),
     },
     {
       y: 290,

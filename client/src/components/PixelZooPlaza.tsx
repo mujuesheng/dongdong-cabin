@@ -4,6 +4,14 @@ import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import {
+  computeWalkPath,
+  findNearestWalkable,
+  isPositionWalkable,
+  moveWithCollision,
+  type WalkPoint,
+  type ZoneCollisionMap,
+} from '../lib/collision';
 import { drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
 import {
   applyPixelcoreSceneLighting,
@@ -40,6 +48,18 @@ export interface PixelZooPlazaProps {
 
 const W = 640;
 const H = 360;
+
+const ZOO_PLAZA_COLLISION: ZoneCollisionMap = {
+  bounds: { x: 24, y: 246, w: 592, h: 100 },
+  blocked: [
+    // Left perimeter wall, ticket booth, vintage streetlamp & left stone lion statue
+    { x: 24, y: 246, w: 214, h: 8 },
+    // Right stone lion statue, right archway tower & vintage streetlamp
+    { x: 402, y: 246, w: 116, h: 8 },
+    // Right forecourt notice board & post
+    { x: 544, y: 246, w: 38, h: 18 },
+  ],
+};
 
 function p(
   ctx: CanvasRenderingContext2D,
@@ -220,8 +240,13 @@ function drawMonumentalZooPlaza(
   t: number,
   skyMode: SkyMode,
   playerX: number,
+  playerY: number,
   playerFacing: 'left' | 'right',
   walking: boolean,
+  petX: number,
+  petY: number,
+  petFacing: 'left' | 'right',
+  petState: 'idle' | 'walking' | 'sleeping' | 'happy',
   character: CharacterConfig,
   pet: PetConfig,
   hovered: string | null,
@@ -974,19 +999,22 @@ function drawMonumentalZooPlaza(
   }
   p(ctx, 560, 248, 4, 14, zooCleared ? '#78350f' : '#271206');
 
-  // 9. Player & Pet walking on the grand plaza (properly Y-ordered: player at walkY, pet in front at walkY+8!)
-  const walkY = 294;
+  // 9. Y-sorted Player & Companion Pet walking freely across the 2D collision-aware plaza!
   const timeMs = t * 1000;
-  drawWorldCharacter(ctx, playerX, walkY, character, playerFacing, walking, timeMs);
-  drawWorldPet(
-    ctx,
-    playerX + (playerFacing === 'right' ? -30 : 30),
-    walkY + 8,
-    pet,
-    playerFacing,
-    walking ? 'walking' : 'idle',
-    timeMs
-  );
+  const actors: Array<{ y: number; draw: () => void }> = [
+    {
+      y: playerY,
+      draw: () => drawWorldCharacter(ctx, playerX, playerY, character, playerFacing, walking, timeMs),
+    },
+    {
+      y: petY,
+      draw: () => drawWorldPet(ctx, petX, petY, pet, petFacing, petState, timeMs),
+    },
+  ];
+  actors.sort((a, b) => a.y - b.y);
+  for (const actor of actors) {
+    actor.draw();
+  }
 
   // 10. Pixelcore 2D Lighting — Deep Oppressive Indigo Curse vs Bright Restored Park!
   const zooLighting: PixelcoreLightingPreset = !zooCleared
@@ -1205,11 +1233,15 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   }, []);
   const liveRef = useRef({
     playerX: 118,
-    walkTargetX: null as number | null,
+    playerY: 294,
+    petX: 88,
+    petY: 298,
     facing: 'right' as 'left' | 'right',
+    petFacing: 'right' as 'left' | 'right',
     walking: false,
-    keyLeft: false,
-    keyRight: false,
+    petState: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
+    pathQueue: [] as WalkPoint[],
+    keys: new Set<string>(),
     pendingEnterZoo: false,
   });
 
@@ -1226,24 +1258,24 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
-        liveRef.current.keyLeft = true;
-        liveRef.current.walkTargetX = null;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+        liveRef.current.keys.add(k);
+        liveRef.current.pathQueue = [];
         liveRef.current.pendingEnterZoo = false;
-      } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
-        liveRef.current.keyRight = true;
-        liveRef.current.walkTargetX = null;
-        liveRef.current.pendingEnterZoo = false;
-      } else if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
-        if (Math.abs(liveRef.current.playerX - 320) < 95) {
+      } else if (k === 'e' || k === 'enter') {
+        const s = liveRef.current;
+        if (Math.hypot(s.playerX - 320, s.playerY - 266) < 105) {
+          e.preventDefault();
           soundEngine.playDoorOpen();
           onChangeZone('midnight_zoo');
         }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') liveRef.current.keyLeft = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') liveRef.current.keyRight = false;
+      liveRef.current.keys.delete(e.key.toLowerCase());
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1261,31 +1293,138 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       last = now;
       const s = liveRef.current;
 
-      let dir = 0;
-      if (s.keyLeft) dir -= 1;
-      if (s.keyRight) dir += 1;
-      if (dir !== 0) {
-        s.playerX = Math.max(40, Math.min(600, s.playerX + dir * 180 * dt));
-        s.facing = dir < 0 ? 'left' : 'right';
-        s.walking = true;
-      } else if (s.walkTargetX !== null) {
-        const diff = s.walkTargetX - s.playerX;
-        if (Math.abs(diff) <= 6) {
-          s.playerX = s.walkTargetX;
-          s.walkTargetX = null;
-          s.walking = false;
-          if (s.pendingEnterZoo) {
+      // 1. 2D WASD / Arrow or A* Click-to-Walk player movement with collision sliding
+      let vx = 0;
+      let vy = 0;
+      if (s.keys.has('a') || s.keys.has('arrowleft')) vx -= 1;
+      if (s.keys.has('d') || s.keys.has('arrowright')) vx += 1;
+      if (s.keys.has('w') || s.keys.has('arrowup')) vy -= 1;
+      if (s.keys.has('s') || s.keys.has('arrowdown')) vy += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy) || 1;
+        const speed = 136 * dt;
+        const moved = moveWithCollision(
+          s.playerX,
+          s.playerY,
+          (vx / len) * speed,
+          (vy / len) * speed,
+          ZOO_PLAZA_COLLISION
+        );
+        s.playerX = moved.x;
+        s.playerY = moved.y;
+        s.walking = moved.moved;
+        if (vx < 0) s.facing = 'left';
+        if (vx > 0) s.facing = 'right';
+      } else if (s.pathQueue.length > 0) {
+        const wp = s.pathQueue[0]!;
+        const dx = wp.x - s.playerX;
+        const dy = wp.y - s.playerY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4) {
+          s.playerX = wp.x;
+          s.playerY = wp.y;
+          s.pathQueue.shift();
+          s.walking = s.pathQueue.length > 0;
+          if (s.pathQueue.length === 0 && s.pendingEnterZoo) {
             s.pendingEnterZoo = false;
             soundEngine.playDoorOpen();
             onChangeZone('midnight_zoo');
           }
         } else {
-          s.playerX += Math.sign(diff) * Math.min(Math.abs(diff), 195 * dt);
-          s.facing = diff < 0 ? 'left' : 'right';
-          s.walking = true;
+          const speed = Math.min(dist, 148 * dt);
+          const moved = moveWithCollision(
+            s.playerX,
+            s.playerY,
+            (dx / dist) * speed,
+            (dy / dist) * speed,
+            ZOO_PLAZA_COLLISION
+          );
+          s.playerX = moved.x;
+          s.playerY = moved.y;
+          s.walking = moved.moved;
+          if (dx < -0.5) s.facing = 'left';
+          if (dx > 0.5) s.facing = 'right';
+          if (!moved.moved) {
+            const finalGoal = s.pathQueue[s.pathQueue.length - 1];
+            const reroute = finalGoal
+              ? computeWalkPath(s.playerX, s.playerY, finalGoal.x, finalGoal.y, ZOO_PLAZA_COLLISION, 8)
+              : [];
+            if (reroute.length > 0 && Math.hypot(reroute[0]!.x - wp.x, reroute[0]!.y - wp.y) > 2) {
+              s.pathQueue = reroute;
+            } else {
+              s.pathQueue.shift();
+              if (s.pathQueue.length === 0 && s.pendingEnterZoo) {
+                s.pendingEnterZoo = false;
+                if (Math.hypot(s.playerX - 320, s.playerY - 266) < 110) {
+                  soundEngine.playDoorOpen();
+                  onChangeZone('midnight_zoo');
+                }
+              }
+            }
+          }
         }
       } else {
         s.walking = false;
+      }
+
+      // 2. Smooth 2D collision-safe companion pet follow
+      const rawPetX = s.playerX + (s.facing === 'right' ? -28 : 28);
+      const rawPetY = s.playerY + 5;
+      const petGoal = isPositionWalkable(rawPetX, rawPetY, ZOO_PLAZA_COLLISION)
+        ? { x: rawPetX, y: rawPetY }
+        : findNearestWalkable(rawPetX, rawPetY, ZOO_PLAZA_COLLISION, 64) ??
+          findNearestWalkable(s.playerX, s.playerY, ZOO_PLAZA_COLLISION, 80) ?? {
+            x: s.petX,
+            y: s.petY,
+          };
+      const pdx = petGoal.x - s.petX;
+      const pdy = petGoal.y - s.petY;
+      const pdist = Math.hypot(pdx, pdy);
+      if (pdist > 10) {
+        const pStep = Math.min(pdist, 108 * dt);
+        let pMoved = moveWithCollision(
+          s.petX,
+          s.petY,
+          (pdx / pdist) * pStep,
+          (pdy / pdist) * pStep,
+          ZOO_PLAZA_COLLISION
+        );
+        if (!pMoved.moved && pdist > 16) {
+          const petPath = computeWalkPath(
+            s.petX,
+            s.petY,
+            petGoal.x,
+            petGoal.y,
+            ZOO_PLAZA_COLLISION,
+            10
+          );
+          if (petPath.length > 0) {
+            const wdx = petPath[0]!.x - s.petX;
+            const wdy = petPath[0]!.y - s.petY;
+            const wdist = Math.hypot(wdx, wdy) || 1;
+            pMoved = moveWithCollision(
+              s.petX,
+              s.petY,
+              (wdx / wdist) * Math.min(wdist, pStep),
+              (wdy / wdist) * Math.min(wdist, pStep),
+              ZOO_PLAZA_COLLISION
+            );
+          }
+        }
+        s.petX = pMoved.x;
+        s.petY = pMoved.y;
+        s.petFacing = pdx < 0 ? 'left' : 'right';
+        s.petState = pMoved.moved ? 'walking' : 'idle';
+      } else {
+        if (!isPositionWalkable(s.petX, s.petY, ZOO_PLAZA_COLLISION)) {
+          const safe = findNearestWalkable(s.petX, s.petY, ZOO_PLAZA_COLLISION, 60);
+          if (safe) {
+            s.petX = safe.x;
+            s.petY = safe.y;
+          }
+        }
+        s.petState = 'idle';
       }
 
       const canvas = canvasRef.current;
@@ -1300,8 +1439,13 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             now / 1000,
             skyMode,
             s.playerX,
+            s.playerY,
             s.facing,
             s.walking,
+            s.petX,
+            s.petY,
+            s.petFacing,
+            s.petState,
             character,
             pet,
             hoveredRef.current,
@@ -1320,15 +1464,18 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
+    const s = liveRef.current;
 
     // Grand 404 Zoo Archway Gate
     if (x >= 200 && x <= 440 && y >= 72 && y <= 255) {
-      if (Math.abs(liveRef.current.playerX - 320) <= 95) {
+      if (Math.hypot(s.playerX - 320, s.playerY - 266) <= 95) {
         soundEngine.playDoorOpen();
         onChangeZone('midnight_zoo');
       } else {
-        liveRef.current.walkTargetX = 320;
-        liveRef.current.pendingEnterZoo = true;
+        const path = computeWalkPath(s.playerX, s.playerY, 320, 260, ZOO_PLAZA_COLLISION, 8);
+        s.pathQueue = path.length > 0 ? path : [{ x: 320, y: 260 }];
+        s.pendingEnterZoo = true;
+        soundEngine.playClick();
       }
       return;
     }
@@ -1352,9 +1499,14 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       );
       return;
     }
-    // Walk anywhere on plaza
-    liveRef.current.walkTargetX = Math.max(42, Math.min(598, x));
-    liveRef.current.pendingEnterZoo = false;
+    // Walk anywhere on 2D collision-aware plaza
+    const tx = Math.max(26, Math.min(614, x));
+    const ty = Math.max(248, Math.min(344, y));
+    const path = computeWalkPath(s.playerX, s.playerY, tx, ty, ZOO_PLAZA_COLLISION, 8);
+    if (path.length > 0) {
+      s.pathQueue = path;
+    }
+    s.pendingEnterZoo = false;
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {

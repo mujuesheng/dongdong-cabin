@@ -202,7 +202,7 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       id: 'snowleopard_gamer',
       homeX: 476,
       y: 306,
-      minX: 392,
+      minX: 426,
       maxX: 558,
       initialDir: -1,
     },

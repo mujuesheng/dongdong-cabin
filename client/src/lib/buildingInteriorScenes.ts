@@ -538,79 +538,89 @@ export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, Z
   barn: {
     bounds: { x: 36, y: 222, w: 568, h: 122 },
     blocked: [
-      // Hay bale stack on lower-left (sit spot is right on top/front)
-      { x: 54, y: 258, w: 84, h: 48 },
-      // Milk churn & bucket station on back-right
-      { x: 518, y: 224, w: 68, h: 42 },
+      // Hay bales + seals narrow 18px left / 20px top dead-end traps
+      { x: 36, y: 222, w: 108, h: 80 },
+      // Milk churn & bucket + seals right/top dead-end traps
+      { x: 518, y: 222, w: 86, h: 38 },
     ],
   },
   windmill: {
     bounds: { x: 48, y: 224, w: 544, h: 120 },
     blocked: [
-      // Central stone gristmill base
-      { x: 184, y: 224, w: 88, h: 44 },
-      // Blueprint desk on far right
-      { x: 526, y: 236, w: 66, h: 48 },
-      // Flour sack bench footprint on lower-left
-      { x: 64, y: 266, w: 72, h: 36 },
+      // Central stone gristmill + flour mound
+      { x: 184, y: 224, w: 108, h: 42 },
+      // Blueprint desk + seals 12px top trap
+      { x: 524, y: 224, w: 68, h: 58 },
+      // Wheat sheaves + 2 flour sacks + oak bench + seals 16px left trap
+      { x: 48, y: 224, w: 88, h: 78 },
     ],
   },
   school_interior: {
     bounds: { x: 36, y: 222, w: 568, h: 122 },
     blocked: [
-      // Front-left desk row
-      { x: 84, y: 266, w: 76, h: 38 },
-      // Center student desk (interactive seat)
-      { x: 248, y: 268, w: 82, h: 38 },
-      // Rear-right lockers & water dispenser edge
-      { x: 524, y: 218, w: 46, h: 32 },
+      // Front-left desk + chair + satchel
+      { x: 82, y: 256, w: 82, h: 52 },
+      // Center desk + chair + satchel
+      { x: 246, y: 256, w: 84, h: 52 },
+      // Water dispenser base edge
+      { x: 474, y: 222, w: 36, h: 6 },
+      // Sliding exit door frame
+      { x: 560, y: 222, w: 44, h: 12 },
     ],
   },
   zhaosheng_interior: {
     bounds: { x: 38, y: 224, w: 564, h: 120 },
     blocked: [
-      // Center holographic emblem pedestal
-      { x: 288, y: 236, w: 64, h: 36 },
-      // Left velvet waiting sofa
-      { x: 56, y: 260, w: 86, h: 42 },
-      // Right executive espresso bar counter
-      { x: 500, y: 246, w: 90, h: 46 },
+      // Holo pedestal + seals 12px behind-holo trap
+      { x: 292, y: 224, w: 56, h: 46 },
+      // Velvet sofa + seals 18px left trap
+      { x: 38, y: 256, w: 106, h: 48 },
+      // Espresso bar + machine + seals top & right traps
+      { x: 500, y: 224, w: 102, h: 68 },
     ],
   },
   seaside_cafe: {
     bounds: { x: 38, y: 224, w: 564, h: 120 },
     blocked: [
-      // Left-center espresso & pastry counter
-      { x: 66, y: 218, w: 298, h: 34 },
-      // Right vintage vinyl shelf
-      { x: 522, y: 240, w: 70, h: 44 },
+      // Espresso & pastry counter
+      { x: 64, y: 220, w: 302, h: 32 },
+      // 3 ocean-view bar stools
+      { x: 92, y: 250, w: 104, h: 32 },
+      // Vinyl shelf + turntable + seals top & right traps
+      { x: 520, y: 224, w: 82, h: 60 },
     ],
   },
   lighthouse_interior: {
     bounds: { x: 52, y: 224, w: 536, h: 120 },
     blocked: [
-      // Left keeper velvet armchair & lantern table
-      { x: 66, y: 262, w: 74, h: 42 },
-      // Right-center antique nautical chart table
-      { x: 292, y: 238, w: 94, h: 44 },
+      // Spiral stair plinth + winged armchair + side lantern table
+      { x: 52, y: 224, w: 98, h: 78 },
+      // Brass telescope tripod feet
+      { x: 190, y: 224, w: 40, h: 6 },
+      // Upright oak map-scroll basket + nautical chart table
+      { x: 264, y: 224, w: 124, h: 54 },
+      // Rolled parchment scrolls right of table
+      { x: 388, y: 260, w: 22, h: 16 },
     ],
   },
   fortress_interior: {
     bounds: { x: 38, y: 224, w: 564, h: 120 },
     blocked: [
-      // Lower-left cozy survival cot / bench with plaid blanket
-      { x: 58, y: 260, w: 92, h: 42 },
-      // Lower-right cast-iron woodstove & firewood rack
-      { x: 500, y: 244, w: 82, h: 46 },
+      // Survival cot/bench + seals 20px left trap
+      { x: 38, y: 260, w: 114, h: 46 },
+      // Cast-iron woodstove + firewood + hearth + seals top & right traps
+      { x: 496, y: 224, w: 106, h: 72 },
     ],
   },
   ramen_interior: {
     bounds: { x: 38, y: 224, w: 564, h: 120 },
     blocked: [
-      // Open kitchen ramen broth & boba counter
-      { x: 64, y: 218, w: 334, h: 34 },
-      // Lower-right night-market lantern & music shelf
-      { x: 516, y: 238, w: 76, h: 46 },
+      // Ramen & boba counter
+      { x: 64, y: 220, w: 336, h: 32 },
+      // 3 crimson counter stools
+      { x: 94, y: 250, w: 116, h: 32 },
+      // Music & lantern shelf + seals top & right traps
+      { x: 516, y: 224, w: 86, h: 60 },
     ],
   },
 };
@@ -1018,7 +1028,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       tagX: 138,
       tagY: 218,
       walkX: 144,
-      walkY: 278,
+      walkY: 288,
       accent: '#38bdf8',
       kind: 'prop',
     },
@@ -1105,7 +1115,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       h: 64,
       tagX: 102,
       tagY: 228,
-      walkX: 154,
+      walkX: 160,
       walkY: 288,
       accent: '#fb7185',
       kind: 'prop',
@@ -1282,7 +1292,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       tagX: 150,
       tagY: 216,
       walkX: 152,
-      walkY: 278,
+      walkY: 288,
       accent: '#fb923c',
       kind: 'prop',
     },

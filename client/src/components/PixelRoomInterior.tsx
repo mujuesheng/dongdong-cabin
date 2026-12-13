@@ -63,6 +63,7 @@ import {
 } from '../lib/pixelcoreLighting2D';
 import {
   computeWalkPath,
+  findNearestWalkable,
   INDOOR_COLLISIONS,
   isPositionWalkable,
   moveWithCollision,
@@ -197,12 +198,12 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'board', label: '📋 布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 24, walkX: 384, walkY: 224 },
   { id: 'fireplace', label: '🔥 暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
   { id: 'toLoft', label: '🪜 上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
-  { id: 'lamp', label: '💡 台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 54, walkX: 524, walkY: 236 },
-  { id: 'mural', label: '🎨 像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 569, ty: 18, walkX: 548, walkY: 236 },
-  { id: 'bed', label: '🛏️ 躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 548, walkY: 258 },
+  { id: 'lamp', label: '💡 台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 54, walkX: 508, walkY: 236 },
+  { id: 'mural', label: '🎨 像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 569, ty: 18, walkX: 512, walkY: 256 },
+  { id: 'bed', label: '🛏️ 躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
   { id: 'vinyl', label: '🎵 唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '🐾 福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
-  { id: 'chest', label: '🧰 神秘木箱', x: 442, y: 278, w: 46, h: 34, tx: 465, ty: 258, walkX: 436, walkY: 296 },
+  { id: 'chest', label: '🧰 神秘木箱', x: 442, y: 278, w: 46, h: 34, tx: 465, ty: 258, walkX: 432, walkY: 296 },
   { id: 'toSunroom', label: '🔭 去星穹展馆', x: 546, y: 294, w: 58, h: 42, tx: 565, ty: 274, walkX: 546, walkY: 304 },
 ];
 
@@ -221,7 +222,7 @@ const SUNROOM_BOXES: HotspotBox[] = [
   { id: 'specimenCase', label: '🐚 海洋贝壳与水族柜', x: 198, y: 88, w: 88, h: 114, tx: 242, ty: 70, walkX: 236, walkY: 234 },
   { id: 'telescope', label: '🔭 穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 282, walkY: 236 },
   { id: 'archiveWall', label: '🗂️ K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
-  { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 266 },
+  { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 272 },
 ];
 
 function buildIndoorPixelcoreLighting(
@@ -682,7 +683,17 @@ export function PixelRoomInterior({
     setActiveAction(null);
     interactionVfxRef.current.clear();
     pathQueueRef.current = [];
-    avatarRef.current = { x: 300, y: 298, facing: 'right', moving: false };
+    const colMap = INDOOR_COLLISIONS[room];
+    const safeAv = findNearestWalkable(300, 298, colMap, 120) ?? { x: 300, y: 298 };
+    avatarRef.current = { x: safeAv.x, y: safeAv.y, facing: 'right', moving: false };
+    petTargetRef.current = null;
+    if (!isPositionWalkable(petRef.current.x, petRef.current.y, colMap)) {
+      const safePet =
+        findNearestWalkable(petRef.current.x, petRef.current.y, colMap, 120) ??
+        findNearestWalkable(356, 292, colMap, 120) ?? { x: 356, y: 292 };
+      petRef.current.x = safePet.x;
+      petRef.current.y = safePet.y;
+    }
   }, [room]);
 
   const setPlayerAction = (action: WorldPlayerActionState | null) => {
@@ -695,6 +706,14 @@ export function PixelRoomInterior({
     if (activeActionRef.current) {
       activeActionRef.current = null;
       setActiveAction(null);
+      const colMap = INDOOR_COLLISIONS[stateRef.current.room];
+      if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, colMap)) {
+        const safe = findNearestWalkable(avatarRef.current.x, avatarRef.current.y, colMap, 120);
+        if (safe) {
+          avatarRef.current.x = safe.x;
+          avatarRef.current.y = safe.y;
+        }
+      }
     }
   };
 
@@ -1212,7 +1231,7 @@ export function PixelRoomInterior({
         break;
       }
       case 'starTea': {
-        walkAndPerform(564, 266, walkFirst, () => {
+        walkAndPerform(564, 272, walkFirst, () => {
           soundEngine.playHeal();
           setDialogue(null);
           const nowTs = Date.now();
@@ -1487,15 +1506,23 @@ export function PixelRoomInterior({
       interactionVfxRef.current.update(dt, activeActionRef.current);
 
       // 2. Update Autonomous Roaming Pet AI with collision blocking
+      if (!isPositionWalkable(pt.x, pt.y, colMap)) {
+        const safePet = findNearestWalkable(pt.x, pt.y, colMap, 120);
+        if (safePet) {
+          pt.x = safePet.x;
+          pt.y = safePet.y;
+        }
+      }
       const now = Date.now();
       const petCheering = performance.now() < petHeartUntilRef.current;
       if (petCheering) {
         pt.state = 'happy';
       } else if (now < petFollowUntilRef.current) {
-        const goalX = av.x + (pt.x < av.x ? -34 : 34);
-        const goalY = Math.max(232, Math.min(326, av.y + 4));
-        const pdx = goalX - pt.x;
-        const pdy = goalY - pt.y;
+        const rawGoalX = av.x + (pt.x < av.x ? -34 : 34);
+        const rawGoalY = Math.max(232, Math.min(326, av.y + 4));
+        const safeGoal = findNearestWalkable(rawGoalX, rawGoalY, colMap, 60) ?? { x: rawGoalX, y: rawGoalY };
+        const pdx = safeGoal.x - pt.x;
+        const pdy = safeGoal.y - pt.y;
         const dist = Math.hypot(pdx, pdy);
         if (dist > 8) {
           const pres = moveWithCollision(pt.x, pt.y, (pdx / dist) * 1.8, (pdy / dist) * 1.8, colMap);

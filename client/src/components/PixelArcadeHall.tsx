@@ -19,8 +19,11 @@ import {
   type ArcadeStationDef,
 } from '../lib/arcadeRoomScene';
 import {
+  computeWalkPath,
+  findNearestWalkable,
   isPositionWalkable,
   moveWithCollision,
+  type WalkPoint,
   type ZoneCollisionMap,
 } from '../lib/collision';
 import type { CharacterConfig, PetConfig } from '../lib/character';
@@ -60,16 +63,16 @@ export interface PixelArcadeHallProps {
 const ARCADE_HALL_COLLISION: ZoneCollisionMap = {
   bounds: { x: 40, y: 274, w: 1200, h: 406 },
   blocked: [
-    // Tier B central floor islands
-    { x: 84, y: 392, w: 184, h: 92 }, // racer
-    { x: 342, y: 386, w: 148, h: 98 }, // skyrunner3d
-    { x: 568, y: 390, w: 162, h: 94 }, // pinball
-    { x: 798, y: 394, w: 172, h: 90 }, // cards_table
-    { x: 1026, y: 394, w: 184, h: 90 }, // board_table
-    // Tier C lower scholar & geek study desks
-    { x: 118, y: 584, w: 268, h: 96 }, // demidovich
-    { x: 498, y: 584, w: 288, h: 96 }, // leetcode100
-    { x: 898, y: 584, w: 256, h: 96 }, // csquiz
+    // Tier B central floor islands (1280×720 space)
+    { x: 80, y: 392, w: 188, h: 92 }, // racer (x:80..268, y:392..484)
+    { x: 342, y: 386, w: 148, h: 112 }, // skyrunner3d (x:342..490, y:386..498 — fixes 12px deck overhang!)
+    { x: 568, y: 390, w: 162, h: 98 }, // pinball (x:568..730, y:390..488)
+    { x: 790, y: 394, w: 188, h: 92 }, // cards_table + both flanking stools (x:790..978, y:394..486)
+    { x: 1018, y: 394, w: 222, h: 90 }, // board_table + stools + seals 22px far-right wall trap (x:1018..1240)
+    // Tier C lower study desks
+    { x: 114, y: 584, w: 276, h: 96 }, // demidovich (x:114..390, y:584..680)
+    { x: 494, y: 584, w: 296, h: 96 }, // leetcode100 (x:494..790, y:584..680)
+    { x: 898, y: 584, w: 256, h: 96 }, // csquiz (x:898..1154, y:584..680)
   ],
 };
 
@@ -125,7 +128,7 @@ export function PixelArcadeHall({
     facing: 'right' as 'left' | 'right',
     moving: false,
   });
-  const targetRef = useRef<{ x: number; y: number } | null>(null);
+  const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingStationRef = useRef<ArcadeStationDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
 
@@ -228,13 +231,21 @@ export function PixelArcadeHall({
   const executeStationRef = useRef(executeStation);
   executeStationRef.current = executeStation;
 
+  const navigateToPoint = (tx: number, ty: number) => {
+    const av = avatarRef.current;
+    const safeGoal = findNearestWalkable(tx, ty, ARCADE_HALL_COLLISION, 140);
+    if (!safeGoal) return;
+    const path = computeWalkPath(av.x, av.y, safeGoal.x, safeGoal.y, ARCADE_HALL_COLLISION, 16);
+    pathQueueRef.current = path.length > 0 ? path : [safeGoal];
+  };
+
   const handleStationClick = (station: ArcadeStationDef, immediate = false) => {
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - station.walkX, av.y - station.walkY);
 
     // Picker stations open immediately while walking over for tactile feedback
     if (station.pickerOptions && station.pickerOptions.length > 0) {
-      targetRef.current = { x: station.walkX, y: station.walkY };
+      navigateToPoint(station.walkX, station.walkY);
       pendingStationRef.current = null;
       executeStation(station);
       return;
@@ -247,14 +258,14 @@ export function PixelArcadeHall({
       pendingStationRef.current?.id === station.id
     ) {
       pendingStationRef.current = null;
-      targetRef.current = { x: station.walkX, y: station.walkY };
+      navigateToPoint(station.walkX, station.walkY);
       executeStation(station);
       return;
     }
 
     soundEngine.playClick();
     setPickerStation(null);
-    targetRef.current = { x: station.walkX, y: station.walkY };
+    navigateToPoint(station.walkX, station.walkY);
     pendingStationRef.current = station;
   };
 
@@ -316,7 +327,7 @@ export function PixelArcadeHall({
       if (ui.moreMenuOpen) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        targetRef.current = null;
+        pathQueueRef.current = [];
         pendingStationRef.current = null;
         if (ui.pickerStation) setPickerStation(null);
         keysRef.current.add(k);
@@ -373,13 +384,16 @@ export function PixelArcadeHall({
         if (vx < 0) av.facing = 'left';
         if (vx > 0) av.facing = 'right';
         av.moving = res.moved;
-      } else if (targetRef.current) {
-        const tx = targetRef.current.x - av.x;
-        const ty = targetRef.current.y - av.y;
+      } else if (pathQueueRef.current.length > 0) {
+        const wp = pathQueueRef.current[0]!;
+        const tx = wp.x - av.x;
+        const ty = wp.y - av.y;
         const dist = Math.hypot(tx, ty);
         if (dist <= 7) {
-          targetRef.current = null;
-          av.moving = false;
+          av.x = wp.x;
+          av.y = wp.y;
+          pathQueueRef.current.shift();
+          av.moving = pathQueueRef.current.length > 0;
         } else {
           const step = Math.min(dist, 6.4 * frameScale);
           const res = moveWithCollision(
@@ -391,9 +405,19 @@ export function PixelArcadeHall({
           );
           av.x = res.x;
           av.y = res.y;
-          av.facing = tx < 0 ? 'left' : 'right';
+          if (Math.abs(tx) > 0.5) av.facing = tx < 0 ? 'left' : 'right';
           av.moving = res.moved;
-          if (!res.moved) targetRef.current = null;
+          if (!res.moved) {
+            const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+            const reroute = finalGoal
+              ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, ARCADE_HALL_COLLISION, 16)
+              : [];
+            if (reroute.length > 0 && Math.hypot(reroute[0]!.x - wp.x, reroute[0]!.y - wp.y) > 4) {
+              pathQueueRef.current = reroute;
+            } else {
+              pathQueueRef.current.shift();
+            }
+          }
         }
       } else {
         av.moving = false;
@@ -405,9 +429,9 @@ export function PixelArcadeHall({
         const dist = Math.hypot(av.x - station.walkX, av.y - station.walkY);
         if (dist <= 56) {
           pendingStationRef.current = null;
-          targetRef.current = null;
+          pathQueueRef.current = [];
           executeStationRef.current(station);
-        } else if (!targetRef.current) {
+        } else if (pathQueueRef.current.length === 0) {
           pendingStationRef.current = null;
           if (dist <= 112) {
             executeStationRef.current(station);
@@ -622,10 +646,9 @@ export function PixelArcadeHall({
       return;
     }
 
-    targetRef.current = {
-      x: Math.max(54, Math.min(1226, loc.x)),
-      y: Math.max(280, Math.min(672, loc.y)),
-    };
+    const tx = Math.max(44, Math.min(1236, loc.x));
+    const ty = Math.max(278, Math.min(676, loc.y));
+    navigateToPoint(tx, ty);
   };
 
   // Canonical left-to-right index for back-wall stations so alternating stagger rows NEVER shift when focused!

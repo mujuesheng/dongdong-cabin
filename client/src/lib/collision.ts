@@ -351,24 +351,24 @@ export const OUTDOOR_COLLISIONS: Record<
   farm: {
     bounds: { x: 10, y: 236, w: 620, h: 112 },
     blocked: [
-      // Red barn
-      { x: 44, y: 148, w: 134, h: 98 },
-      // Windmill base
-      { x: 478, y: 126, w: 64, h: 120 },
-      // Raised tilled crop bed perimeter (keep player on outer dirt paths)
-      { x: 196, y: 204, w: 252, h: 68 },
+      { x: 14, y: 224, w: 32, h: 18 }, // Left hay bales
+      { x: 44, y: 148, w: 134, h: 98 }, // Red barn
+      { x: 174, y: 226, w: 22, h: 20 }, // Watering trough (seals 18px narrow gap between barn & crop bed)
+      { x: 196, y: 204, w: 252, h: 68 }, // Raised tilled crop bed
+      { x: 478, y: 126, w: 64, h: 120 }, // Windmill tower
+      { x: 564, y: 236, w: 56, h: 18 }, // Farm bench
     ],
   },
   yard: {
     bounds: { x: 10, y: 236, w: 620, h: 112 },
     blocked: [
-      // Main cabin footprint (leave front porch door step open!)
-      { x: 212, y: 152, w: 216, h: 96 },
-      // Left pine & right apple tree trunks
-      { x: 74, y: 206, w: 28, h: 26 },
-      { x: 530, y: 214, w: 28, h: 26 },
-      // Red mailbox post
-      { x: 386, y: 242, w: 26, h: 30 },
+      { x: 212, y: 152, w: 216, h: 96 }, // Cabin
+      { x: 74, y: 206, w: 28, h: 26 }, // Left pine
+      { x: 530, y: 214, w: 28, h: 26 }, // Right sakura/apple tree
+      { x: 258, y: 248, w: 26, h: 25 }, // Left path bush (anchored to cabin)
+      { x: 352, y: 248, w: 24, h: 25 }, // Right path bush (anchored to cabin)
+      { x: 386, y: 242, w: 26, h: 30 }, // Red mailbox
+      { x: 500, y: 250, w: 56, h: 18 }, // Yard park bench
     ],
   },
   station: {
@@ -376,17 +376,17 @@ export const OUTDOOR_COLLISIONS: Record<
     blocked: [
       // Railway tracks (top half) are impassable!
       { x: 0, y: 180, w: 640, h: 74 },
-      // Vending machine footprint
-      { x: 390, y: 234, w: 54, h: 24 },
+      // Vending machine + recycling bin margin
+      { x: 390, y: 234, w: 68, h: 22 },
     ],
   },
   hotspring: {
     bounds: { x: 10, y: 236, w: 620, h: 112 },
     blocked: [
-      // Steaming bamboo stone onsen pool (walk up to right hinoki deck or click to soak!)
-      { x: 86, y: 182, w: 266, h: 112 },
-      // Campfire flames center
-      { x: 526, y: 248, w: 42, h: 36 },
+      { x: 86, y: 182, w: 266, h: 112 }, // Onsen pool & boulders
+      { x: 416, y: 262, w: 56, h: 14 }, // Onsen rest bench (shifted +6px down for 26px top corridor)
+      { x: 500, y: 236, w: 48, h: 20 }, // Campfire rustic log bench
+      { x: 524, y: 248, w: 72, h: 36 }, // Campfire stone ring + merged right tree-stump seat
     ],
     walkableOverrides: [
       // Right wooden hinoki step deck beside pool
@@ -396,8 +396,12 @@ export const OUTDOOR_COLLISIONS: Record<
   market: {
     bounds: { x: 10, y: 240, w: 620, h: 108 },
     blocked: [
-      // Market stalls along upper street edge
-      { x: 36, y: 112, w: 560, h: 128 },
+      { x: 36, y: 112, w: 560, h: 128 }, // Upper market stalls
+      { x: 74, y: 236, w: 122, h: 9 }, // Ramen counter stools
+      { x: 452, y: 236, w: 96, h: 8 }, // Arcade bar stools
+      { x: 342, y: 280, w: 72, h: 30 }, // Wishing fountain basin
+      { x: 582, y: 240, w: 14, h: 64 }, // 404 Zoo archway left gatepost
+      { x: 624, y: 240, w: 16, h: 64 }, // 404 Zoo archway right gatepost (28px portal throat open)
     ],
   },
 };
@@ -409,23 +413,27 @@ export const INDOOR_COLLISIONS: Record<'living' | 'loft' | 'sunroom', ZoneCollis
   living: {
     bounds: { x: 40, y: 210, w: 560, h: 132 },
     blocked: [
-      // Bed footprint on far right
-      { x: 544, y: 190, w: 92, h: 78 },
-      // Vinyl turntable stand on bottom-left
-      { x: 32, y: 264, w: 72, h: 58 },
-      // Mystery treasure chest
-      { x: 440, y: 280, w: 50, h: 34 },
+      { x: 196, y: 204, w: 30, h: 10 }, // Desk chair legs (y=204..214)
+      { x: 516, y: 210, w: 30, h: 38 }, // Bedside nightstand (x=516..546, y=210..248)
+      { x: 544, y: 190, w: 92, h: 78 }, // Bed (x=544..636, y=190..268)
+      { x: 32, y: 256, w: 72, h: 66 }, // Vinyl turntable cabinet (x=32..104, y=256..322)
+      { x: 440, y: 278, w: 50, h: 36 }, // Mystery treasure chest (x=440..490, y=278..314)
     ],
   },
   loft: {
     bounds: { x: 44, y: 210, w: 552, h: 132 },
-    blocked: [],
+    blocked: [
+      { x: 124, y: 252, w: 58, h: 36 }, // Left lounge floor cushions & magazine
+      { x: 456, y: 254, w: 56, h: 36 }, // Right stargazing floor cushions & atlas
+    ],
   },
   sunroom: {
     bounds: { x: 44, y: 210, w: 552, h: 132 },
     blocked: [
-      // Observatory central telescope & rotating brass orrery pedestal
-      { x: 292, y: 214, w: 88, h: 46 },
+      { x: 292, y: 210, w: 94, h: 50 }, // Central telescope tripod + brass orrery column
+      { x: 504, y: 210, w: 100, h: 48 }, // Star-map tea desk + winged velvet armchair
+      { x: 44, y: 302, w: 118, h: 40 }, // Bottom-left velvet bench + guestbook lectern
+      { x: 484, y: 302, w: 112, h: 40 }, // Bottom-right floor cushions + brass eyepiece trunk
     ],
   },
 };

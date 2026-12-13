@@ -446,7 +446,7 @@ export function PixelCoralIsland({
   const handleNpcClick = (npc: 'turtle' | 'dolphin') => {
     const av = avatarRef.current;
     const tx = npc === 'turtle' ? 472 : 318;
-    const ty = npc === 'turtle' ? 282 : 266;
+    const ty = npc === 'turtle' ? 282 : 280;
     if (Math.hypot(av.x - tx, av.y - ty) < 58) {
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
@@ -506,7 +506,7 @@ export function PixelCoralIsland({
           closest = null;
           closestNpc = 'turtle';
         }
-        const dDolphin = Math.hypot(av.x - 318, av.y - 266);
+        const dDolphin = Math.hypot(av.x - 318, av.y - 280);
         if (dDolphin < best) {
           best = dDolphin;
           closest = null;
@@ -658,19 +658,52 @@ export function PixelCoralIsland({
         av.moving = false;
       }
 
-      // Companion pet gentle beach follow
-      const desiredPetX = av.x + (av.facing === 'right' ? -24 : 24);
-      const desiredPetY = av.y + 3;
-      const pdx = desiredPetX - pt.x;
-      const pdy = desiredPetY - pt.y;
+      // Collision-aware companion pet beach follow (never clips through rope rails, benches, or piers!)
+      const rawPetX = av.x + (av.facing === 'right' ? -24 : 24);
+      const rawPetY = av.y + 3;
+      const petGoal = isPositionWalkable(rawPetX, rawPetY, CORAL_COLLISION)
+        ? { x: rawPetX, y: rawPetY }
+        : findNearestWalkable(rawPetX, rawPetY, CORAL_COLLISION, 64) ??
+          findNearestWalkable(av.x, av.y, CORAL_COLLISION, 80) ?? { x: pt.x, y: pt.y };
+      const pdx = petGoal.x - pt.x;
+      const pdy = petGoal.y - pt.y;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 10) {
         const pStep = Math.min(pdist, 96 * dt);
-        pt.x = Math.max(18, Math.min(CORAL_W - 18, pt.x + (pdx / pdist) * pStep));
-        pt.y = Math.max(258, Math.min(CORAL_H - 12, pt.y + (pdy / pdist) * pStep));
+        let pMoved = moveWithCollision(
+          pt.x,
+          pt.y,
+          (pdx / pdist) * pStep,
+          (pdy / pdist) * pStep,
+          CORAL_COLLISION
+        );
+        if (!pMoved.moved && pdist > 16) {
+          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, CORAL_COLLISION, 10);
+          if (petPath.length > 0) {
+            const wdx = petPath[0].x - pt.x;
+            const wdy = petPath[0].y - pt.y;
+            const wdist = Math.hypot(wdx, wdy) || 1;
+            pMoved = moveWithCollision(
+              pt.x,
+              pt.y,
+              (wdx / wdist) * Math.min(wdist, pStep),
+              (wdy / wdist) * Math.min(wdist, pStep),
+              CORAL_COLLISION
+            );
+          }
+        }
+        pt.x = pMoved.x;
+        pt.y = pMoved.y;
         pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = 'walking';
+        pt.state = pMoved.moved ? 'walking' : 'idle';
       } else {
+        if (!isPositionWalkable(pt.x, pt.y, CORAL_COLLISION)) {
+          const safe = findNearestWalkable(pt.x, pt.y, CORAL_COLLISION, 60);
+          if (safe) {
+            pt.x = safe.x;
+            pt.y = safe.y;
+          }
+        }
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 

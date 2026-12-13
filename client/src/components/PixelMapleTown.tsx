@@ -332,7 +332,7 @@ export function PixelMapleTown({
         soundEngine.playClick();
         startPlayerAction({
           kind: 'sit',
-          x: 244,
+          x: 222,
           y: 316,
           facing: 'right',
           startedAt: now,
@@ -340,7 +340,7 @@ export function PixelMapleTown({
           secondaryLabel: '🍁 轻摇红枫树',
           propId: 'mapleBench',
         });
-        vfxRef.current.spawnFeedbackPill(244, 276, '🍁 桥畔小坐，静观锦鲤戏溪～', '#fbbf24');
+        vfxRef.current.spawnFeedbackPill(222, 276, '🍁 桥畔小坐，静观锦鲤戏溪～', '#fbbf24');
         return;
       }
 
@@ -405,9 +405,9 @@ export function PixelMapleTown({
       setActivePanel('taiyaki_menu');
     } else if (act.propId === 'mapleBench') {
       soundEngine.playSecretUnlock();
-      spawnMapleLeafShower(248, 258, 24);
-      vfxRef.current.spawnFeedbackPill(248, 254, '🍁 24片赤金红枫纷纷飘落！✨', '#fb923c');
-      koiRef.current?.burst(0.39, 0.72, '#ef4444', { count: 24, withPaw: true });
+      spawnMapleLeafShower(226, 258, 24);
+      vfxRef.current.spawnFeedbackPill(226, 254, '🍁 24片赤金红枫纷纷飘落！✨', '#fb923c');
+      koiRef.current?.burst(0.35, 0.72, '#ef4444', { count: 24, withPaw: true });
       showToast('🍁 你轻摇桥畔红枫枝，漫天赤红与金黄的枫叶旋舞着洒满拱桥与溪面！');
     }
   }, [showToast, spawnMapleLeafShower]);
@@ -642,19 +642,52 @@ export function PixelMapleTown({
         av.moving = false;
       }
 
-      // Companion pet gentle autumn follow (crosses bridge smoothly with player!)
-      const desiredPetX = av.x + (av.facing === 'right' ? -24 : 24);
-      const desiredPetY = av.y + 3;
-      const pdx = desiredPetX - pt.x;
-      const pdy = desiredPetY - pt.y;
+      // Collision-aware companion pet autumn follow (crosses drum bridge over koi stream cleanly!)
+      const rawPetX = av.x + (av.facing === 'right' ? -24 : 24);
+      const rawPetY = av.y + 3;
+      const petGoal = isPositionWalkable(rawPetX, rawPetY, MAPLE_COLLISION)
+        ? { x: rawPetX, y: rawPetY }
+        : findNearestWalkable(rawPetX, rawPetY, MAPLE_COLLISION, 64) ??
+          findNearestWalkable(av.x, av.y, MAPLE_COLLISION, 80) ?? { x: pt.x, y: pt.y };
+      const pdx = petGoal.x - pt.x;
+      const pdy = petGoal.y - pt.y;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 10) {
         const pStep = Math.min(pdist, 96 * dt);
-        pt.x = Math.max(18, Math.min(MAPLE_W - 18, pt.x + (pdx / pdist) * pStep));
-        pt.y = Math.max(260, Math.min(MAPLE_H - 12, pt.y + (pdy / pdist) * pStep));
+        let pMoved = moveWithCollision(
+          pt.x,
+          pt.y,
+          (pdx / pdist) * pStep,
+          (pdy / pdist) * pStep,
+          MAPLE_COLLISION
+        );
+        if (!pMoved.moved && pdist > 16) {
+          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, MAPLE_COLLISION, 10);
+          if (petPath.length > 0) {
+            const wdx = petPath[0].x - pt.x;
+            const wdy = petPath[0].y - pt.y;
+            const wdist = Math.hypot(wdx, wdy) || 1;
+            pMoved = moveWithCollision(
+              pt.x,
+              pt.y,
+              (wdx / wdist) * Math.min(wdist, pStep),
+              (wdy / wdist) * Math.min(wdist, pStep),
+              MAPLE_COLLISION
+            );
+          }
+        }
+        pt.x = pMoved.x;
+        pt.y = pMoved.y;
         pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = 'walking';
+        pt.state = pMoved.moved ? 'walking' : 'idle';
       } else {
+        if (!isPositionWalkable(pt.x, pt.y, MAPLE_COLLISION)) {
+          const safe = findNearestWalkable(pt.x, pt.y, MAPLE_COLLISION, 60);
+          if (safe) {
+            pt.x = safe.x;
+            pt.y = safe.y;
+          }
+        }
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 

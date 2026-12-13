@@ -1321,12 +1321,22 @@ export function PixelOutdoorWorld({
     // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)
     const colMap = OUTDOOR_COLLISIONS[zone];
     if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, colMap)) {
-      avatarRef.current.x = zone === 'pond' ? 548 : 320;
-      avatarRef.current.y = 304;
+      const fallbackX = zone === 'pond' ? 548 : 320;
+      const fallbackY = 304;
+      const safeAv =
+        findNearestWalkable(fallbackX, fallbackY, colMap, 120) ??
+        findNearestWalkable(avatarRef.current.x, avatarRef.current.y, colMap, 120);
+      avatarRef.current.x = safeAv ? safeAv.x : fallbackX;
+      avatarRef.current.y = safeAv ? safeAv.y : fallbackY;
     }
     if (!isPositionWalkable(petRef.current.x, petRef.current.y, colMap)) {
-      petRef.current.x = zone === 'pond' ? 580 : 284;
-      petRef.current.y = 308;
+      const fallbackPetX = zone === 'pond' ? 580 : 284;
+      const fallbackPetY = 308;
+      const safePet =
+        findNearestWalkable(fallbackPetX, fallbackPetY, colMap, 120) ??
+        findNearestWalkable(petRef.current.x, petRef.current.y, colMap, 120);
+      petRef.current.x = safePet ? safePet.x : fallbackPetX;
+      petRef.current.y = safePet ? safePet.y : fallbackPetY;
     }
   }, [zone]);
 
@@ -1541,6 +1551,13 @@ export function PixelOutdoorWorld({
       }
 
       // Pet trails playfully behind character outdoors while respecting pond & obstacle collisions!
+      if (!isPositionWalkable(pt.x, pt.y, colMap)) {
+        const safePet = findNearestWalkable(pt.x, pt.y, colMap, 120);
+        if (safePet) {
+          pt.x = safePet.x;
+          pt.y = safePet.y;
+        }
+      }
       const desiredX = av.x + (pt.x <= av.x ? -38 : 38);
       const desiredY = Math.max(262, Math.min(344, av.y + 4));
       const pdx = desiredX - pt.x;
@@ -1634,8 +1651,8 @@ export function PixelOutdoorWorld({
           });
         } else if (s.zone === 'hotspring') {
           entities.push({
-            y: 258,
-            draw: () => drawKoiWoodBench(ctx, 444, 266, 'onsen'),
+            y: 264,
+            draw: () => drawKoiWoodBench(ctx, 444, 272, 'onsen'),
           });
         } else if (s.zone === 'market') {
           entities.push({
@@ -2039,13 +2056,13 @@ export function PixelOutdoorWorld({
   // ---- ZONE 1: YARD (小屋庭院) PHYSICAL INTERACTIONS ----
   const handleShakeYardTree = () => {
     setDialogue(null);
-    walkThenTrigger(516, 246, () => {
+    walkThenTrigger(490, 246, () => {
       const curSeason = stateRef.current.season;
       const meta = YARD_TREE_SEASON_META[curSeason];
       soundEngine.playHeal();
       startPhysicalAction({
         kind: 'shake_tree',
-        x: 516,
+        x: 490,
         y: 246,
         facing: 'right',
         startedAt: performance.now(),
@@ -2134,7 +2151,7 @@ export function PixelOutdoorWorld({
 
   const handleSitYardBench = () => {
     setDialogue(null);
-    walkThenTrigger(528, 266, () => {
+    walkThenTrigger(528, 274, () => {
       const meta = YARD_TREE_SEASON_META[stateRef.current.season];
       soundEngine.playClick();
       startPhysicalAction(
@@ -2156,14 +2173,14 @@ export function PixelOutdoorWorld({
 
   const handleTapMailbox = (openQuestsDirect = false) => {
     walkThenTrigger(
-      376,
-      270,
+      398,
+      278,
       () => {
         soundEngine.playSecretUnlock();
         startPhysicalAction({
           kind: 'pet_cuddle',
-          x: 376,
-          y: 270,
+          x: 398,
+          y: 278,
           facing: 'right',
           startedAt: performance.now(),
           durationMs: 700,
@@ -2243,7 +2260,7 @@ export function PixelOutdoorWorld({
   // ---- ZONE 3: FARM (像素农场) PHYSICAL INTERACTIONS ----
   const handleSitFarmBench = () => {
     setDialogue(null);
-    walkThenTrigger(592, 252, () => {
+    walkThenTrigger(592, 262, () => {
       soundEngine.playClick();
       startPhysicalAction({
         kind: 'sit',
@@ -2338,13 +2355,13 @@ export function PixelOutdoorWorld({
   // ---- ZONE 5: HOTSPRING (樱花温泉) PHYSICAL INTERACTIONS ----
   const handleSitSpringBench = () => {
     setDialogue(null);
-    walkThenTrigger(444, 266, () => {
+    walkThenTrigger(444, 282, () => {
       soundEngine.playHeal();
       startPhysicalAction(
         {
           kind: 'sip_tea',
           x: 444,
-          y: 263,
+          y: 269,
           facing: 'left',
           startedAt: performance.now(),
           label: '🥛 泡完汤喝冰牛奶',
@@ -2354,7 +2371,7 @@ export function PixelOutdoorWorld({
         },
         handleToggleSoak
       );
-      interactionVfxRef.current.spawnFeedbackPill(444, 232, '🥛 冰镇果味牛奶好爽口！', '#fef08a');
+      interactionVfxRef.current.spawnFeedbackPill(444, 238, '🥛 冰镇果味牛奶好爽口！', '#fef08a');
     });
   };
 
@@ -2635,7 +2652,7 @@ export function PixelOutdoorWorld({
     setDialogue(null);
     walkThenTrigger(
       135,
-      248,
+      252,
       () => {
         soundEngine.playHeal();
         const clueRes = discoverTreasureClue('market_riddle');
@@ -2643,7 +2660,7 @@ export function PixelOutdoorWorld({
           {
             kind: 'sip_tea',
             x: 135,
-            y: 246,
+            y: 252,
             facing: 'right',
             startedAt: performance.now(),
             label: '🧋 逛夜市嗦珍珠奶茶中',
@@ -3575,10 +3592,10 @@ export function PixelOutdoorWorld({
                 text: soaking ? '🧖 上岸擦干' : '♨️ 樱花泡汤(+12🍯)',
                 onClick: handleToggleSoak,
               })}
-              {/* Koi-Density Hinoki Onsen Rest Bench (drawn cx=444, groundY=266) */}
+              {/* Koi-Density Hinoki Onsen Rest Bench (drawn cx=444, groundY=272) */}
               <rect
                 x="416"
-                y="244"
+                y="250"
                 width="56"
                 height="28"
                 fill="transparent"
@@ -3590,7 +3607,7 @@ export function PixelOutdoorWorld({
               {renderOutdoorTag({
                 id: 'springBench',
                 cx: 444,
-                y: 234,
+                y: 240,
                 text: '🥛 休憩喝牛奶',
                 fill: '#fff7ed',
                 stroke: '#9a3412',

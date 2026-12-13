@@ -90,7 +90,7 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     spawnY: 306,
     petSpawnX: 84,
     petSpawnY: 312,
-    walkFloorMinY: 234,
+    walkFloorMinY: 244,
     petLines: [
       '狐狸姐姐旁边的蓝光书页好神奇！📘',
       '距高考还有30天，主人也要加油呀～',
@@ -113,7 +113,7 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     spawnY: 308,
     petSpawnX: 74,
     petSpawnY: 314,
-    walkFloorMinY: 238,
+    walkFloorMinY: 248,
     petLines: [
       '黑豹姐姐穿风衣也太飒了吧！🐆✨',
       '星光喷泉的水花亮晶晶的～⛲',
@@ -136,7 +136,7 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     spawnY: 312,
     petSpawnX: 90,
     petSpawnY: 316,
-    walkFloorMinY: 242,
+    walkFloorMinY: 252,
     petLines: [
       '柴犬哥哥和老柴爷爷好有安全感！🐕',
       '物资箱里是不是藏着肉罐头呀🍖',
@@ -255,13 +255,13 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       shortLabel: '广场长椅',
       subLabel: '悠闲落座 · 欣赏金融港',
       x: 54,
-      y: 258,
+      y: 266,
       w: 64,
       h: 32,
       tagX: 86,
-      tagY: 244,
+      tagY: 252,
       walkX: 88,
-      walkY: 294,
+      walkY: 300,
       accent: '#e2e8f0',
     },
     {
@@ -302,13 +302,13 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       label: '沈昭宁 · 剧情副本',
       shortLabel: '沈昭宁 👑',
       subLabel: '《真假千金》预告档案',
-      x: 386,
+      x: 374,
       y: 202,
       w: 106,
       h: 82,
-      tagX: 438,
+      tagX: 426,
       tagY: 190,
-      walkX: 392,
+      walkX: 384,
       walkY: 286,
       accent: '#c084fc',
     },
@@ -374,8 +374,8 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       h: 62,
       tagX: 282,
       tagY: 102,
-      walkX: 244,
-      walkY: 262,
+      walkX: 248,
+      walkY: 268,
       accent: '#4ade80',
     },
     {
@@ -406,7 +406,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       h: 46,
       tagX: 542,
       tagY: 252,
-      walkX: 516,
+      walkX: 510,
       walkY: 294,
       accent: '#fb923c',
     },
@@ -417,31 +417,33 @@ export const STORY_LANDMARK_COLLISIONS: Readonly<Record<StoryLandmarkZone, ZoneC
   school: {
     bounds: { x: 18, y: 244, w: 604, h: 102 },
     blocked: [
-      // Bus stop post on far left
-      { x: 24, y: 242, w: 30, h: 30 },
-      // Countdown board wooden base
-      { x: 112, y: 242, w: 58, h: 16 },
+      // Bus stop post & waiting bench on far left (flush to left bound)
+      { x: 18, y: 242, w: 56, h: 30 },
+      // Countdown board wooden base (trimmed to 56px for 28px corridor)
+      { x: 112, y: 242, w: 56, h: 16 },
+      // School Bunny「棉棉」& Squirrel「栗子」study duo
+      { x: 196, y: 244, w: 36, h: 12 },
       // Honor roll showcase base
       { x: 256, y: 240, w: 72, h: 12 },
       // Campus brass bell pavilion base
       { x: 364, y: 240, w: 24, h: 12 },
-      // Su Qing + Sapphire Storybook Rift footprint
-      { x: 422, y: 252, w: 68, h: 24 },
-      // Right maple planter + sakura bench
-      { x: 544, y: 244, w: 68, h: 34 },
+      // Su Qing + Sapphire Storybook Rift footprint (sealed flush to top)
+      { x: 422, y: 244, w: 68, h: 32 },
+      // Right maple planter + sakura bench (sealed flush to right bound)
+      { x: 544, y: 244, w: 78, h: 36 },
     ],
   },
   zhaosheng: {
     bounds: { x: 18, y: 248, w: 604, h: 98 },
     blocked: [
-      // Left marble plaza bench
-      { x: 60, y: 266, w: 54, h: 16 },
-      // Tiered Starlight Crystal Fountain basin (walk all the way around!)
-      { x: 224, y: 250, w: 96, h: 34 },
-      // Shen Zhaoning + Violet-Gold Rift footprint
-      { x: 406, y: 252, w: 78, h: 24 },
-      // Parked Executive Starlight Sedan
-      { x: 506, y: 274, w: 114, h: 36 },
+      // Left marble plaza bench (+8px south for 26px top passage)
+      { x: 60, y: 274, w: 54, h: 16 },
+      // Tiered Starlight Crystal Fountain basin (expanded full coping rim)
+      { x: 222, y: 248, w: 100, h: 41 },
+      // Shen Zhaoning + Violet-Gold Rift footprint (shifted west & flush to top)
+      { x: 398, y: 248, w: 78, h: 28 },
+      // Parked Executive Starlight Sedan (sealed flush to right bound)
+      { x: 506, y: 274, w: 116, h: 36 },
     ],
   },
   fortress: {
@@ -449,10 +451,14 @@ export const STORY_LANDMARK_COLLISIONS: Readonly<Record<StoryLandmarkZone, ZoneC
     blocked: [
       // Steel barricade gate & sandbags on far left
       { x: 18, y: 248, w: 52, h: 34 },
-      // Stacked 72-hour supply crates
-      { x: 114, y: 256, w: 74, h: 36 },
-      // Lin Yue, Grandpa Shiba & Amber Rift footprint
-      { x: 386, y: 254, w: 104, h: 24 },
+      // Stacked 72-hour supply crates (sealed flush to top)
+      { x: 114, y: 252, w: 74, h: 40 },
+      // Ferret Technician「阿扳」solar control workbench
+      { x: 236, y: 252, w: 24, h: 9 },
+      // Lin Yue, Grandpa Shiba & Amber Rift footprint (sealed flush to top)
+      { x: 382, y: 252, w: 104, h: 26 },
+      // Cut pine log stool beside outdoor campfire
+      { x: 516, y: 286, w: 12, h: 10 },
       // Outdoor steel drum campfire
       { x: 528, y: 280, w: 26, h: 18 },
       // Right firewood & snowdrift pile
@@ -2014,11 +2020,11 @@ function renderSchoolPlaza(
     { y: 250, draw: drawCampusBell },
     {
       y: 251,
-      draw: () => drawNPC_SchoolBunny(ctx, 196, 251, timeMs),
+      draw: () => drawNPC_SchoolBunny(ctx, 206, 251, timeMs),
     },
     {
       y: 252,
-      draw: () => drawNPC_SchoolSquirrel(ctx, 218, 252, timeMs),
+      draw: () => drawNPC_SchoolSquirrel(ctx, 224, 252, timeMs),
     },
     { y: 276, draw: drawCampusBench },
     {
@@ -2824,20 +2830,20 @@ function renderZhaoshengPlaza(
     }
   };
 
-  // === NEW PHYSICAL PROP: 🪑 大理石广场长椅 (Polished Marble & Burnished Gold Bench, x=62..114, y=264..282) ===
+  // === NEW PHYSICAL PROP: 🪑 大理石广场长椅 (Polished Marble & Burnished Gold Bench, x=62..114, y=272..290) ===
   const drawPlazaBench = () => {
     const bHl = hoveredId === 'plazaBench';
     // Subtle ground shadow
     ctx.fillStyle = 'rgba(15, 18, 40, 0.28)';
-    ctx.fillRect(61, 278, 54, 4);
+    ctx.fillRect(61, 286, 54, 4);
     // Sculpted white marble pedestals
-    drawBevelPanel(ctx, 66, 272, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
-    drawBevelPanel(ctx, 102, 272, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
+    drawBevelPanel(ctx, 66, 280, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
+    drawBevelPanel(ctx, 102, 280, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
     // Polished marble backrest with gold trim
     drawBevelPanel(
       ctx,
       62,
-      260,
+      268,
       52,
       7,
       '#e2e8f0',
@@ -2845,12 +2851,12 @@ function renderZhaoshengPlaza(
       '#94a3b8',
       bHl ? '#fef08a' : '#334155'
     );
-    fillR(ctx, 64, 261, 48, 1.5, '#fbbf24');
+    fillR(ctx, 64, 269, 48, 1.5, '#fbbf24');
     // Polished marble seat slab with burnished gold edge
     drawBevelPanel(
       ctx,
       60,
-      268,
+      276,
       56,
       6,
       '#f1f5f9',
@@ -2858,7 +2864,7 @@ function renderZhaoshengPlaza(
       '#94a3b8',
       bHl ? '#fef08a' : '#1e293b'
     );
-    fillR(ctx, 62, 272, 52, 1.2, '#f59e0b');
+    fillR(ctx, 62, 280, 52, 1.2, '#f59e0b');
   };
 
   // === HOTSPOT PROP 3: 🚗 Sleek Purple-Gold Executive Starlight Sedan (x=510..616, y=274..308) ===
@@ -2939,14 +2945,14 @@ function renderZhaoshengPlaza(
 
   const drawables: { y: number; draw: () => void }[] = [
     { y: 274, draw: drawFountain },
-    { y: 275, draw: drawPlazaBench },
+    { y: 283, draw: drawPlazaBench },
     {
       y: 266,
-      draw: () => drawStorybookRift(ctx, 468, 266, timeMs, 'violet', hoveredId === 'story_npc'),
+      draw: () => drawStorybookRift(ctx, 452, 266, timeMs, 'violet', hoveredId === 'story_npc'),
     },
     {
       y: 270,
-      draw: () => drawNPC_ShenZhaoning(ctx, 424, 270, timeMs, hoveredId === 'story_npc'),
+      draw: () => drawNPC_ShenZhaoning(ctx, 404, 270, timeMs, hoveredId === 'story_npc'),
     },
     { y: 304, draw: drawLuxurySedan },
     {
@@ -3029,7 +3035,7 @@ function renderZhaoshengPlaza(
           { x: 272, y: 218, radius: 34, rgb: '254, 232, 128', intensity: 0.22, aspect: 0.85, flicker: 0.04, seed: 25 },
           // Ticker billboard cyan glow & violet rift accent & sedan headlights
           { x: 127, y: 205, radius: 56, rgb: '56, 189, 248', intensity: 0.18, aspect: 0.65, seed: 26 },
-          { x: 468, y: 260, radius: 46, rgb: '192, 132, 252', intensity: 0.20, aspect: 0.65, flicker: 0.05, seed: 27 },
+          { x: 452, y: 260, radius: 46, rgb: '192, 132, 252', intensity: 0.20, aspect: 0.65, flicker: 0.05, seed: 27 },
           { x: 486, y: 294, radius: 44, rgb: '255, 242, 178', intensity: 0.18, aspect: 0.36, seed: 28 },
         ],
         speculars: [
@@ -3065,7 +3071,7 @@ function renderZhaoshengPlaza(
           pools: [
             { x: 320, y: 208, radius: 74, rgb: '255, 212, 114', intensity: 0.22, aspect: 0.64, seed: 21 },
             { x: 272, y: 244, radius: 64, rgb: '103, 232, 249', intensity: 0.20, aspect: 0.52, seed: 24 },
-            { x: 468, y: 260, radius: 38, rgb: '192, 132, 252', intensity: 0.15, aspect: 0.65, seed: 27 },
+            { x: 452, y: 260, radius: 38, rgb: '192, 132, 252', intensity: 0.15, aspect: 0.65, seed: 27 },
           ],
           speculars: [
             { x: 320, y: 260, width: 96, height: 16, rgb: '255, 216, 136', alpha: 0.16, seed: 31 },

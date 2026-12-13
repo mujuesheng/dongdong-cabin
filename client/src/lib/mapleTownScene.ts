@@ -97,13 +97,13 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
     shortLabel: '红叶长椅',
     subLabel: '桥畔赏枫听溪 · 轻摇红枫',
     accent: '#fbbf24',
-    x: 222,
+    x: 200,
     y: 298,
     w: 46,
     h: 30,
-    walkX: 244,
-    walkY: 326,
-    tagX: 244,
+    walkX: 222,
+    walkY: 328,
+    tagX: 222,
     tagY: 286,
   },
   {
@@ -159,22 +159,32 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
 export const MAPLE_COLLISION: ZoneCollisionMap = {
   bounds: { x: 16, y: 258, w: 608, h: 90 },
   blocked: [
-    // Sparkling Autumn Koi Reflection Stream (crossed via the Vermilion Drum Bridge!)
-    { x: 284, y: 250, w: 66, h: 110 },
-    // Maple Tea Bench backrest footprint (approach comfortably from south side y=326)
-    { x: 226, y: 306, w: 36, h: 12 },
-    // Umbrella Artisan Rack small base
-    { x: 374, y: 254, w: 46, h: 10 },
-    // Shrine Maiden Fox 「绯樱」 plinth
-    { x: 512, y: 256, w: 16, h: 12 },
+    // Stone Tōrō Garden Lantern #1 (station east edge)
+    { x: 118, y: 258, w: 12, h: 12 },
+    // Stone Tōrō Garden Lantern #2 (left promenade south)
+    { x: 150, y: 302, w: 12, h: 11 },
+    // Taiyaki wooden stool
+    { x: 202, y: 266, w: 16, h: 11 },
+    // Taiyaki side cedar tea table (sealed flush against stool & top wall)
+    { x: 218, y: 256, w: 22, h: 10 },
+    // Full-width Maple Chaya Viewing Bench (shifted 22px west to cx=222)
+    { x: 200, y: 306, w: 44, h: 15 },
+    // Sparkling Autumn Koi Stream & mossy river boulders (crossed via Vermilion Drum Bridge!)
+    { x: 274, y: 250, w: 84, h: 110 },
+    // Umbrella Artisan Stall & Raccoon Artisan「油纸君」
+    { x: 366, y: 254, w: 64, h: 14 },
+    // Stone Tōrō Garden Lantern #3 (right plaza south)
+    { x: 432, y: 302, w: 12, h: 11 },
+    // Shrine Maiden Fox「绯樱」plinth
+    { x: 511, y: 256, w: 18, h: 14 },
+    // Grand Torii left granite guardian plinth
+    { x: 539, y: 256, w: 13, h: 10 },
+    // Grand Torii right granite guardian plinth
+    { x: 593, y: 256, w: 13, h: 10 },
   ],
   walkableOverrides: [
-    // Arched Vermilion Wooden Drum Bridge over the Koi Stream (tightened bottom Y=291 to stay strictly on the wooden deck above fascia!)
-    { x: 274, y: 271, w: 86, h: 20 },
-    // Left bank stone promenade (Station -> Taiyaki Stall -> Bridge)
-    { x: 20, y: 266, w: 256, h: 38 },
-    // Right bank stone plaza (Bridge -> Umbrella Stall -> Ema Rack -> Grand Torii)
-    { x: 356, y: 268, w: 260, h: 66 },
+    // Arched Vermilion Wooden Drum Bridge over the Koi Stream (sole walkable override!)
+    { x: 268, y: 271, w: 96, h: 20 },
   ],
 };
 
@@ -3904,10 +3914,10 @@ export function drawMapleTaiyakiStool(ctx: CanvasRenderingContext2D, highlighted
   endHiRes(ctx);
 }
 
-/** Traditional red-cloth Chaya viewing bench overlooking the Koi Stream & Bridge (x=244, y=316) */
+/** Traditional red-cloth Chaya viewing bench overlooking the Koi Stream & Bridge (x=222, y=316) */
 export function drawMapleViewingBench(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
   beginHiRes(ctx);
-  const cx = 488;
+  const cx = 444;
   const y = 632;
 
   // Ground shadow
@@ -4089,8 +4099,8 @@ export function renderMapleTownScene(
   // 8. Warm Glowing Carved Stone Tōrō Garden Lanterns Lining the Flagstone Street!
   const toroSpots: readonly [number, number, number][] = [
     [248, 536, 0.88],
-    [526, 586, 0.94],
-    [880, 540, 0.88],
+    [312, 620, 0.94],
+    [876, 618, 0.88],
   ];
   for (let i = 0; i < toroSpots.length; i++) {
     const [lx, ly, sc] = toroSpots[i]!;
@@ -4144,8 +4154,8 @@ export function renderMapleTownScene(
       : []),
     // Carved stone tōrō lanterns along flagstone street (1280x720 ÷ 2)
     { x: 124, y: 258, radius: 38, rgb: '255, 194, 102', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 509 },
-    { x: 263, y: 284, radius: 40, rgb: '255, 188, 96', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 510 },
-    { x: 440, y: 260, radius: 38, rgb: '255, 194, 102', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 511 },
+    { x: 156, y: 300, radius: 40, rgb: '255, 188, 96', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 510 },
+    { x: 438, y: 299, radius: 38, rgb: '255, 194, 102', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 511 },
   ];
 
   if (!isDay) {
