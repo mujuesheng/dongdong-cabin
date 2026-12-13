@@ -12,6 +12,7 @@ import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import { getEquippedTrainSkin } from './anomalyTrainData';
@@ -3448,8 +3449,9 @@ function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.fillRect(rx + 8, ry - 1, 12, 3);
   ctx.fillRect(rx + 10, ry - 2, 8, 5);
 
-  // Unified 72×96 hi-res protagonist-style Golden Shiba surfer
-  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SURF_SHIBA, 'right', false, timeMs, false);
+  if (!drawNb3Sprite(ctx, 'outer_surf_shiba', x, y, { facing: 'right', moving: false, timeMs, scale: 1.0 })) {
+    drawWorldCharacter(ctx, x, y, NPC_CONFIG_SURF_SHIBA, 'right', false, timeMs, false);
+  }
 
   // Crisp hi-res striped pixel surfboard held/planted beside 阿浪 (28×76 -> 14×38 world units)
   const board = getHiResSurfboardCanvas();
@@ -3711,11 +3713,17 @@ function drawNPC_BabySeal(ctx: CanvasRenderingContext2D, x: number, y: number, t
   ctx.stroke();
 
   // Offscreen-cached 56×56 2× native hi-res sculpted harbor seal pup (28×28 world units)
-  const sprite = getHiResBabySealCanvas(clapUp, blink);
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sprite, rx - 14, ry - 26 + bob, 28, 28);
-  ctx.restore();
+  if (!drawNb3Sprite(ctx, 'outer_baby_seal', rx, ry + 1, {
+    facing: 'right',
+    timeMs: t * 1000,
+    drawShadow: false,
+  })) {
+    const sprite = getHiResBabySealCanvas(clapUp, blink);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, rx - 14, ry - 26 + bob, 28, 28);
+    ctx.restore();
+  }
 
   // Tiny happy heart/shell sparkle occasionally popping above 贝贝's hat
   if (Math.sin(t * 2.2) > 0.72) {

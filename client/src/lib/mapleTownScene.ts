@@ -11,6 +11,7 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   drawCachedFoliageCanopy,
   drawDistantNotchedTreeCrown,
@@ -3799,6 +3800,14 @@ function drawCachedShibaChefHiRes(
   t: number
 ): void {
   if (typeof document === 'undefined') return;
+  if (drawNb3Sprite(ctx, 'outer_shiba_chef', cx, footY + 22, {
+    facing: 'right',
+    timeMs: t * 1000,
+    scale: 1.5,
+    drawShadow: false,
+  })) {
+    return;
+  }
   const frame: 0 | 1 = Math.floor(t * 2.1) % 2 === 0 ? 0 : 1;
   const blink = ((t * 1000 + 800) % 3700) > 3540;
   const sprite = buildShibaChefSprite(frame, blink);
@@ -3831,17 +3840,19 @@ export function drawNPC_FoxMiko(
   ctx.fillRect(drawX - 10, drawY - 2, 20, 4);
   ctx.fillRect(drawX - 8, drawY - 3, 16, 6);
 
-  // Draw native 72×96 sprite into exact 36×48 world footprint!
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    sprite,
-    Math.round(drawX - NPC_WORLD_W / 2),
-    Math.round(drawY - NPC_WORLD_H + 3),
-    NPC_WORLD_W,
-    NPC_WORLD_H
-  );
-  ctx.restore();
+  if (!drawNb3Sprite(ctx, 'mystery_fox_miko', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
+    // Draw native 72×96 sprite into exact 36×48 world footprint!
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      Math.round(drawX - NPC_WORLD_W / 2),
+      Math.round(drawY - NPC_WORLD_H + 3),
+      NPC_WORLD_W,
+      NPC_WORLD_H
+    );
+    ctx.restore();
+  }
 
   // Warm shimmering pixel aura around her Golden Kagura Bell Wand!
   beginHiRes(ctx);
@@ -3877,13 +3888,15 @@ export function drawNPC_RaccoonArtisan(
   ctx.fillRect(drawX - 10, drawY - 2, 20, 4);
   ctx.fillRect(drawX - 8, drawY - 3, 16, 6);
 
-  // Flip left so his crimson paintbrush reaches naturally toward the umbrella booth!
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(drawX + NPC_WORLD_W / 2), Math.round(drawY - NPC_WORLD_H + 3));
-  ctx.scale(-1, 1);
-  ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
-  ctx.restore();
+  if (!drawNb3Sprite(ctx, 'outer_raccoon_artisan', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
+    // Flip left so his crimson paintbrush reaches naturally toward the umbrella booth!
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(drawX + NPC_WORLD_W / 2), Math.round(drawY - NPC_WORLD_H + 3));
+    ctx.scale(-1, 1);
+    ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
+    ctx.restore();
+  }
 }
 
 // ============================================================================

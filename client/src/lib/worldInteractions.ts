@@ -25,6 +25,7 @@
 
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, px, rect } from './pixelRenderer';
+import { drawNb3ActionPose, drawNb3Sprite, type Nb3ActionPose } from './nb3SpriteEngine';
 
 export type WorldPlayerActionKind =
   | 'sit'
@@ -38,7 +39,9 @@ export type WorldPlayerActionKind =
   | 'telescope_peek'
   | 'skip_stone'
   | 'splash_tide'
-  | 'shake_tree';
+  | 'shake_tree'
+  | 'open_chest'
+  | 'pull_lever';
 
 export interface WorldPlayerActionState {
   kind: WorldPlayerActionKind;
@@ -870,115 +873,129 @@ export function drawInteractiveWorldCharacter(
   const tSec = timeMs / 1000;
   const elapsedSec = Math.max(0, (timeMs - action.startedAt) / 1000);
   const dir = action.facing === 'right' ? 1 : -1;
+  const playerNb3Id = `player_${config.species}`;
+  const canUseNb3Pose = config.mode !== 'imageSprite';
 
   // ---- 1. SEATED & SIPPING TEA / LATTE / FRUIT MILK ----
   if (action.kind === 'sit' || action.kind === 'sip_tea') {
-    const breathBob = Math.sin(tSec * 2.4) * 0.6;
-    const legSwingL = Math.sin(tSec * 2.8) * 1.3;
-    const legSwingR = Math.sin(tSec * 2.8 + Math.PI) * 1.3;
     const seatX = Math.round(action.x);
     const seatY = Math.round(action.y);
 
     // Subtle seated contact shadow right on chair/bench cushion
     ctx.fillStyle = 'rgba(20, 12, 8, 0.24)';
-    ctx.fillRect(seatX - 8, seatY - 6, 16, 3);
+    ctx.fillRect(seatX - 9, seatY - 6, 18, 3);
 
-    // Clip standing legs cleanly AT THE HIP/WAIST LINE (seatY - 9) so ZERO standing
-    // leg or cloak-hem pixels ever poke through the seat or overlap seated paws!
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(seatX - 24, seatY - 56, 48, 47);
-    ctx.clip();
-    drawWorldCharacter(ctx, seatX, seatY + 4 + breathBob, config, action.facing, false, timeMs, false);
-    ctx.restore();
+    // Genuine Studio-64 NB3 seated pose (character's own folded knees & gently swinging boots!)
+    const sitPose: Nb3ActionPose = Math.floor(tSec * 2.1) % 2 === 0 ? 'sit_a' : 'sit_b';
+    const drewSeatedNb3 =
+      canUseNb3Pose &&
+      drawNb3ActionPose(ctx, playerNb3Id, sitPose, seatX, seatY + 1, {
+        facing: action.facing,
+        drawShadow: false,
+      });
 
-    // Draw clean, proportionate tucked seated thighs + short swinging shoes/paws
-    // starting right below the clipped hip line (seatY - 9) with 0 double-leg overlap!
-    const pantsFill = config.pantsColor || '#334155';
-    const shoeColor =
-      config.species === 'fox' || config.species === 'panda'
-        ? '#1e293b'
-        : config.species === 'deer'
-          ? '#451a03'
-          : '#3f2718';
-    const hipY = seatY - 9;
-    const swL = Math.round(legSwingL);
-    const swR = Math.round(legSwingR);
+    if (!drewSeatedNb3) {
+      const breathBob = Math.sin(tSec * 2.4) * 0.6;
+      const legSwingL = Math.sin(tSec * 2.8) * 1.3;
+      const legSwingR = Math.sin(tSec * 2.8 + Math.PI) * 1.3;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(seatX - 24, seatY - 56, 48, 47);
+      ctx.clip();
+      drawWorldCharacter(ctx, seatX, seatY + 4 + breathBob, config, action.facing, false, timeMs, false);
+      ctx.restore();
 
-    // Seated thigh bridge tucked forward along the cushion edge
-    rect(ctx, seatX - 6 + dir, hipY, 12, 3, '#21130d');
-    rect(ctx, seatX - 5 + dir, hipY, 10, 2, pantsFill);
+      const pantsFill = config.pantsColor || '#334155';
+      const shoeColor =
+        config.species === 'fox' || config.species === 'panda'
+          ? '#1e293b'
+          : config.species === 'deer'
+            ? '#451a03'
+            : '#3f2718';
+      const hipY = seatY - 9;
+      const swL = Math.round(legSwingL);
+      const swR = Math.round(legSwingR);
 
-    // Left dangling lower leg & neat shoe/paw
-    const lx = seatX - 5 + dir * 2;
-    const ly = hipY + 2 + swL;
-    rect(ctx, lx, ly, 4, 5, '#21130d');
-    rect(ctx, lx + 1, ly, 2, 2, pantsFill);
-    rect(ctx, lx + (dir > 0 ? 1 : 0), ly + 2, 3, 2, shoeColor);
-
-    // Right dangling lower leg & neat shoe/paw
-    const rx = seatX + 1 + dir * 2;
-    const ry = hipY + 2 + swR;
-    rect(ctx, rx, ry, 4, 5, '#21130d');
-    rect(ctx, rx + 1, ry, 2, 2, pantsFill);
-    rect(ctx, rx + (dir > 0 ? 1 : 0), ry + 2, 3, 2, shoeColor);
+      rect(ctx, seatX - 6 + dir, hipY, 12, 3, '#21130d');
+      rect(ctx, seatX - 5 + dir, hipY, 10, 2, pantsFill);
+      const lx = seatX - 5 + dir * 2;
+      const ly = hipY + 2 + swL;
+      rect(ctx, lx, ly, 4, 5, '#21130d');
+      rect(ctx, lx + 1, ly, 2, 2, pantsFill);
+      rect(ctx, lx + (dir > 0 ? 1 : 0), ly + 2, 3, 2, shoeColor);
+      const rx = seatX + 1 + dir * 2;
+      const ry = hipY + 2 + swR;
+      rect(ctx, rx, ry, 4, 5, '#21130d');
+      rect(ctx, rx + 1, ry, 2, 2, pantsFill);
+      rect(ctx, rx + (dir > 0 ? 1 : 0), ry + 2, 3, 2, shoeColor);
+    }
 
     // Holding steaming teacup / latte / fruit milk (lifts periodically for a cozy sip!)
     if (action.kind === 'sip_tea') {
       const sipPhase = Math.max(0, Math.sin(tSec * 1.9));
       const liftY = Math.round(sipPhase * 4);
-      const cupX = seatX + dir * 9;
-      const cupY = seatY - 16 - liftY;
+      const cupX = seatX + dir * 10;
+      const cupY = seatY - 18 - liftY;
       const cupFill = action.cupColor || '#f8fafc';
-      // Pixel cup with dark outline & handle
       rect(ctx, cupX - 3, cupY - 3, 6, 6, '#3d2210');
       rect(ctx, cupX - 2, cupY - 2, 4, 4, cupFill);
-      rect(ctx, cupX - 2, cupY - 2, 4, 1, '#fbbf24'); // warm tea surface
+      rect(ctx, cupX - 2, cupY - 2, 4, 1, '#fbbf24');
       px(ctx, cupX + dir * 3, cupY - 1, '#3d2210');
-      // Rosy happy cheeks while sipping!
       if (sipPhase > 0.55) {
         ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
-        ctx.fillRect(seatX - 6, seatY - 26, 3, 2);
-        ctx.fillRect(seatX + 3, seatY - 26, 3, 2);
+        ctx.fillRect(seatX - 6, seatY - 28, 3, 2);
+        ctx.fillRect(seatX + 3, seatY - 28, 3, 2);
       }
     }
     return;
   }
 
-  // ---- 2. HOT SPRING SOAK (Submerged Waist-Down + Folded Towel on Head + Yuzu!) ----
+  // ---- 2. HOT SPRING SOAK (Submerged Waist-Down + Folded Towel Balanced on Head + Yuzu!) ----
   if (action.kind === 'soak_bath') {
-    const bob = Math.sin(tSec * 2.1) * 1.2;
+    const bob = Math.round(Math.sin(tSec * 2.1));
     const bx = Math.round(action.x);
     const by = Math.round(action.y);
 
-    // Clip below shoulder/chest waterline so character is genuinely soaking inside the spring!
+    // Clip cleanly at chest waterline so NB3 sprite soaks naturally inside steaming spring!
     ctx.save();
     ctx.beginPath();
-    ctx.rect(bx - 24, by - 46, 48, 38);
+    ctx.rect(bx - 28, by - 54, 56, 45);
     ctx.clip();
-    drawWorldCharacter(ctx, bx, by + 11 + bob, config, action.facing, false, timeMs, false);
+    const drewFrontSoak =
+      canUseNb3Pose &&
+      drawNb3Sprite(ctx, playerNb3Id, bx, by + 13 + bob, {
+        facing: action.facing,
+        moving: false,
+        timeMs,
+        drawShadow: false,
+        speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
+        entityKey: `${playerNb3Id}_bath`,
+      });
+    if (!drewFrontSoak) {
+      drawWorldCharacter(ctx, bx, by + 11 + bob, config, action.facing, false, timeMs, false);
+    }
     ctx.restore();
 
-    // Cute folded white spa towel balanced on top of head!
-    const towelY = Math.round(by - 33 + bob);
+    // Cute folded white spa towel balanced neatly atop the NB3 head!
+    const towelY = Math.round(by - 35 + bob);
     rect(ctx, bx - 6, towelY - 3, 12, 4, '#64748b');
     rect(ctx, bx - 5, towelY - 2, 10, 3, '#f8fafc');
     rect(ctx, bx - 4, towelY - 2, 8, 1, '#ffffff');
     // Warm rosy spa blush
-    ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
-    ctx.fillRect(bx - 6, Math.round(by - 17 + bob), 3, 2);
-    ctx.fillRect(bx + 3, Math.round(by - 17 + bob), 3, 2);
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.50)';
+    ctx.fillRect(bx - 5, Math.round(by - 20 + bob), 3, 2);
+    ctx.fillRect(bx + 3, Math.round(by - 20 + bob), 3, 2);
 
     // Shimmering hot-spring water ripples right across chest waterline!
     const ripW = 16 + Math.round(Math.sin(tSec * 3.2) * 2.5);
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.76)';
     ctx.fillRect(bx - ripW, by - 9, ripW * 2, 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.fillRect(bx - ripW + 4, by - 8, 8, 1);
     ctx.fillRect(bx + 3, by - 7, 7, 1);
 
     // Bobbing golden yuzu citrus floating beside the player!
-    const yuzuX = bx + dir * 16;
+    const yuzuX = bx + dir * 17;
     const yuzuY = by - 9 + Math.round(Math.sin(tSec * 2.8 + 1) * 1.5);
     rect(ctx, yuzuX - 2, yuzuY - 2, 5, 4, '#b45309');
     rect(ctx, yuzuX - 1, yuzuY - 1, 3, 2, '#facc15');
@@ -986,69 +1003,101 @@ export function drawInteractiveWorldCharacter(
     return;
   }
 
-  // ---- 3. WARMING HANDS BY FIREPLACE / CAMPFIRE ----
+  // ---- 3. WARMING HANDS BY FIREPLACE / CAMPFIRE (Studio-64 Crouch Pose!) ----
   if (action.kind === 'warm_hands') {
-    const sway = Math.sin(tSec * 3.5) * 0.8;
+    const sway = Math.floor(tSec * 3.2) % 2 === 0 ? 0 : 1;
     const wx = Math.round(action.x);
     const wy = Math.round(action.y);
-    drawLayeredAlphaGlow(ctx, wx + dir * 10, wy - 16, 20, 14, '251,146,60', 0.24, 3);
-    ctx.save();
-    ctx.translate(wx, wy);
-    ctx.scale(1.03, 0.94); // cozy gentle crouch
-    drawWorldCharacter(ctx, 0, Math.round(sway), config, action.facing, false, timeMs, false);
-    ctx.restore();
-    // Outstretched warming paws rubbing gently toward the hearth
-    const rub = Math.round(Math.sin(tSec * 8) * 1.2);
-    rect(ctx, wx + dir * 9, wy - 19 + rub, 5, 4, '#3d2210');
-    rect(ctx, wx + dir * 10, wy - 18 + rub, 3, 2, config.skinColor || '#fed7aa');
+    drawLayeredAlphaGlow(ctx, wx + dir * 10, wy - 16, 22, 15, '251,146,60', 0.25, 3);
+    const drewCrouch =
+      canUseNb3Pose &&
+      drawNb3ActionPose(ctx, playerNb3Id, 'crouch_interact', wx, wy, {
+        facing: action.facing,
+        offsetY: sway,
+      });
+    if (!drewCrouch) {
+      drawWorldCharacter(ctx, wx, wy + sway, config, action.facing, false, timeMs, false);
+    }
     return;
   }
 
-  // ---- 4. GROOVING TO MUSIC / VINYL ----
+  // ---- 4. GROOVING TO MUSIC / VINYL (Alternating Cheer & Reach Poses — Zero Blur!) ----
   if (action.kind === 'dance_groove') {
-    const beat = Math.abs(Math.sin(tSec * 6.4));
-    const sx = 1 + (1 - beat) * 0.08;
-    const sy = 1 - (1 - beat) * 0.08;
-    const hop = Math.round(beat * 4.5);
-    const grooveFacing: 'left' | 'right' = Math.floor(tSec * 1.6) % 2 === 0 ? 'right' : 'left';
-    ctx.save();
-    ctx.translate(Math.round(action.x), Math.round(action.y - hop));
-    ctx.scale(sx, sy);
-    drawWorldCharacter(ctx, 0, 0, config, grooveFacing, false, timeMs, false);
-    ctx.restore();
+    const beatIdx = Math.floor(tSec * 4.2) % 4;
+    const grooveFacing: 'left' | 'right' = Math.floor(tSec * 1.4) % 2 === 0 ? 'right' : 'left';
+    const pose: Nb3ActionPose = beatIdx === 0 || beatIdx === 2 ? 'cheer_joy' : 'reach_high';
+    const hop = beatIdx === 0 || beatIdx === 2 ? -2 : 0;
+    const drewDance =
+      canUseNb3Pose &&
+      drawNb3ActionPose(ctx, playerNb3Id, pose, action.x, action.y, {
+        facing: grooveFacing,
+        offsetY: hop,
+      });
+    if (!drewDance) {
+      drawWorldCharacter(ctx, action.x, action.y + hop, config, grooveFacing, false, timeMs, false);
+    }
     return;
   }
 
-  // ---- 5. TELESCOPE PEEK / READING BOOK ----
+  // ---- 5. TELESCOPE PEEK / READING BOOK (Studio-64 Hold-Item Pose!) ----
   if (action.kind === 'telescope_peek') {
-    const lean = Math.sin(tSec * 2.2) * 0.6;
     const tx = Math.round(action.x);
     const ty = Math.round(action.y);
     drawLayeredAlphaGlow(ctx, tx, ty - 28, 18, 18, '125,211,252', 0.2, 2);
-    drawWorldCharacter(ctx, tx + dir * 1, ty + Math.round(lean), config, action.facing, false, timeMs, false);
-    // Tiny glowing starlight book / brass eyepiece shimmer near hands
-    rect(ctx, tx + dir * 9, ty - 21, 6, 5, '#1e3a8a');
-    rect(ctx, tx + dir * 10, ty - 20, 4, 3, '#fef9c3');
+    const drewHold =
+      canUseNb3Pose &&
+      drawNb3ActionPose(ctx, playerNb3Id, 'hold_item', tx + dir, ty, {
+        facing: action.facing,
+      });
+    if (!drewHold) {
+      drawWorldCharacter(ctx, tx + dir, ty, config, action.facing, false, timeMs, false);
+    }
+    // Crisp gleaming notebook/eyepiece held cleanly at outstretched paw
+    rect(ctx, tx + dir * 11, ty - 23, 6, 5, '#1e3a8a');
+    rect(ctx, tx + dir * 12, ty - 22, 4, 3, '#fef9c3');
     return;
   }
 
-  // ---- 6. SHORT EXPRESSIVE ACTION HOPS (coin_toss, bell_ring, pet_cuddle, skip_stone, splash_tide, shake_tree) ----
+  // ---- 6. EXPRESSIVE INTERACTIVE POSES (Chests, Levers, Bells, Pets, Trees, Coins, Tide Pools) ----
   const dur = Math.max(0.45, (action.durationMs ?? 900) / 1000);
   const p = Math.min(1, elapsedSec / dur);
-  const hopArc =
-    action.kind === 'splash_tide'
-      ? Math.abs(Math.sin(p * Math.PI * 2)) * 5
-      : Math.sin(Math.min(1, p * 1.8) * Math.PI) * 9;
-  const nudgeX = action.kind === 'shake_tree' ? Math.sin(p * Math.PI * 4) * dir * 3 : 0;
 
-  drawWorldCharacter(
-    ctx,
-    action.x + nudgeX,
-    action.y - hopArc,
-    config,
-    action.facing,
-    false,
-    timeMs,
-    false
-  );
+  // Pick genuine Studio-64 interactive pose matched to the physical prop interaction!
+  let actionPose: Nb3ActionPose = 'reach_high';
+  let nudgeX = 0;
+  let offsetY = 0;
+
+  if (action.kind === 'open_chest' || action.kind === 'pet_cuddle' || action.kind === 'splash_tide') {
+    // Kneel / crouch down to open treasure chest, cuddle pet, or splash tide pool, then cheer on completion!
+    actionPose = p < 0.74 ? 'crouch_interact' : 'cheer_joy';
+    nudgeX = p < 0.74 ? dir * 1 : 0;
+  } else if (action.kind === 'pull_lever' || action.kind === 'bell_ring' || action.kind === 'shake_tree') {
+    // Dynamic forward arm reach + tug/shake follow-through!
+    actionPose = p < 0.78 ? 'reach_high' : 'hold_item';
+    nudgeX = action.kind === 'shake_tree' ? Math.round(Math.sin(p * Math.PI * 4) * dir * 2) : dir * (p < 0.5 ? 2 : -1);
+  } else if (action.kind === 'coin_toss' || action.kind === 'skip_stone') {
+    // Wind-up hold -> athletic forward toss reach -> happy cheer!
+    actionPose = p < 0.25 ? 'hold_item' : p < 0.72 ? 'reach_high' : 'cheer_joy';
+    nudgeX = p >= 0.25 && p < 0.72 ? dir * 2 : 0;
+  }
+
+  const drewAction =
+    canUseNb3Pose &&
+    drawNb3ActionPose(ctx, playerNb3Id, actionPose, action.x + nudgeX, action.y, {
+      facing: action.facing,
+      offsetY,
+    });
+
+  if (!drewAction) {
+    drawWorldCharacter(
+      ctx,
+      action.x + nudgeX,
+      action.y + offsetY,
+      config,
+      action.facing,
+      false,
+      timeMs,
+      false
+    );
+  }
 }

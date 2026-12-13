@@ -1449,13 +1449,18 @@ export function PixelOutdoorWorld({
       const pt = petRef.current;
       updateZoneNpcs(npcsRef.current, dtMs / 1000);
 
+      const dtSec = dtMs / 1000;
       let dx = 0;
       let dy = 0;
-      const speed = 2.8;
+      const speed = 152 * dtSec;
       if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
       if (keys.has('d') || keys.has('arrowright')) dx += speed;
       if (keys.has('w') || keys.has('arrowup')) dy -= speed;
       if (keys.has('s') || keys.has('arrowdown')) dy += speed;
+      if (dx !== 0 && dy !== 0) {
+        dx *= Math.SQRT1_2;
+        dy *= Math.SQRT1_2;
+      }
 
       const colMap = OUTDOOR_COLLISIONS[s.zone];
 
@@ -1493,7 +1498,7 @@ export function PixelOutdoorWorld({
             nextTrigger();
           }
         } else {
-          const step = Math.min(dist, 3.15);
+          const step = Math.min(dist, 160 * dtSec);
           const stepX = (tx / dist) * step;
           const stepY = (ty / dist) * step;
           const res = moveWithCollision(av.x, av.y, stepX, stepY, colMap);

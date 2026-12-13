@@ -30,6 +30,7 @@ import {
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 
 export type BuildingInteriorId =
   | 'barn'
@@ -2131,19 +2132,26 @@ function drawInteriorNpc(
     drawSoftGlow(ctx, npc.x, npc.y - 20, 20, 24, '253,224,71', 0.24, 2);
   }
 
-  const sprite = buildInteriorNpcSprite(npc.id, waveCycle, blinkCycle);
-  const drawW = 36;
-  const drawH = 48;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (npc.facing === 'left') {
-    ctx.translate(Math.round(npc.x + drawW / 2), Math.round(npc.y - drawH + 3 + breathY));
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, drawW, drawH);
-  } else {
-    ctx.drawImage(sprite, Math.round(npc.x - drawW / 2), Math.round(npc.y - drawH + 3 + breathY), drawW, drawH);
+  const nb3InteriorKey = npc.id === 'npc_baifan' ? 'mystery_seagull_captain' : `interior_${npc.id}`;
+  if (!drawNb3Sprite(ctx, nb3InteriorKey, npc.x, npc.y + 1, {
+    facing: npc.facing,
+    timeMs,
+    drawShadow: false,
+  })) {
+    const sprite = buildInteriorNpcSprite(npc.id, waveCycle, blinkCycle);
+    const drawW = 36;
+    const drawH = 48;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (npc.facing === 'left') {
+      ctx.translate(Math.round(npc.x + drawW / 2), Math.round(npc.y - drawH + 3 + breathY));
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, drawW, drawH);
+    } else {
+      ctx.drawImage(sprite, Math.round(npc.x - drawW / 2), Math.round(npc.y - drawH + 3 + breathY), drawW, drawH);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   // Warm floating pixel nameplate right below feet
   const label = `${npc.emoji} ${npc.shortName}`;
@@ -2369,47 +2377,61 @@ function drawBarnScene(
   const chewY = Math.sin(tSec * 4.4) * 1.4;
   const earTwitch = Math.sin(tSec * 2.1) > 0.85 ? -2 : 0;
   const tailSwish = Math.sin(tSec * 3.0) * 5;
-  // Tail
-  rect(ctx, cowX - 30, cowY - 12, 4, 14 + Math.round(tailSwish * 0.4), '#f8fafc');
-  rect(ctx, cowX - 31 + Math.round(tailSwish * 0.5), cowY + 2, 5, 5, '#1e293b');
-  // Plump cow body
-  fillPixelEllipse(ctx, cowX - 8, cowY - 6, 22, 14, '#f8fafc');
-  fillPixelEllipse(ctx, cowX - 15, cowY - 10, 8, 7, '#1e293b');
-  fillPixelEllipse(ctx, cowX + 2, cowY - 3, 7, 5, '#1e293b');
-  // Cow head bobbing & chewing!
-  fillPixelEllipse(ctx, cowX + 14, cowY - 14 + chewY, 10, 9, '#f8fafc');
-  fillPixelEllipse(ctx, cowX + 10, cowY - 18 + chewY, 4, 4, '#1e293b');
-  rect(ctx, cowX + 8, cowY - 26 + chewY, 3, 5, '#fde68a'); // horn
-  rect(ctx, cowX + 18, cowY - 26 + chewY, 3, 5, '#fde68a');
-  rect(ctx, cowX + 2, cowY - 18 + chewY + earTwitch, 6, 3, '#1e293b');
-  rect(ctx, cowX + 21, cowY - 18 + chewY - earTwitch, 6, 3, '#f8fafc');
-  // Rosy chewing snout + golden hay sprig!
-  fillPixelEllipse(ctx, cowX + 16, cowY - 7 + chewY, 8, 4, '#fbcfe8');
-  rect(ctx, cowX + 12, cowY - 14 + chewY, 2, 2, '#0f172a');
-  rect(ctx, cowX + 19, cowY - 14 + chewY, 2, 2, '#0f172a');
-  rect(ctx, cowX + 22, cowY - 6 + chewY, 6, 1, '#facc15'); // chewing straw!
-  // Golden cowbell!
-  rect(ctx, cowX + 11, cowY - 1, 6, 6, '#facc15');
-  px(ctx, cowX + 14, cowY + 5, '#92400e');
+  if (!drawNb3Sprite(ctx, 'animal_cow', cowX, cowY + 12, {
+    facing: 'right',
+    timeMs: tSec * 1000,
+    scale: 1.45,
+    drawShadow: false,
+  })) {
+    // Tail
+    rect(ctx, cowX - 30, cowY - 12, 4, 14 + Math.round(tailSwish * 0.4), '#f8fafc');
+    rect(ctx, cowX - 31 + Math.round(tailSwish * 0.5), cowY + 2, 5, 5, '#1e293b');
+    // Plump cow body
+    fillPixelEllipse(ctx, cowX - 8, cowY - 6, 22, 14, '#f8fafc');
+    fillPixelEllipse(ctx, cowX - 15, cowY - 10, 8, 7, '#1e293b');
+    fillPixelEllipse(ctx, cowX + 2, cowY - 3, 7, 5, '#1e293b');
+    // Cow head bobbing & chewing!
+    fillPixelEllipse(ctx, cowX + 14, cowY - 14 + chewY, 10, 9, '#f8fafc');
+    fillPixelEllipse(ctx, cowX + 10, cowY - 18 + chewY, 4, 4, '#1e293b');
+    rect(ctx, cowX + 8, cowY - 26 + chewY, 3, 5, '#fde68a'); // horn
+    rect(ctx, cowX + 18, cowY - 26 + chewY, 3, 5, '#fde68a');
+    rect(ctx, cowX + 2, cowY - 18 + chewY + earTwitch, 6, 3, '#1e293b');
+    rect(ctx, cowX + 21, cowY - 18 + chewY - earTwitch, 6, 3, '#f8fafc');
+    // Rosy chewing snout + golden hay sprig!
+    fillPixelEllipse(ctx, cowX + 16, cowY - 7 + chewY, 8, 4, '#fbcfe8');
+    rect(ctx, cowX + 12, cowY - 14 + chewY, 2, 2, '#0f172a');
+    rect(ctx, cowX + 19, cowY - 14 + chewY, 2, 2, '#0f172a');
+    rect(ctx, cowX + 22, cowY - 6 + chewY, 6, 1, '#facc15'); // chewing straw!
+    // Golden cowbell!
+    rect(ctx, cowX + 11, cowY - 1, 6, 6, '#facc15');
+    px(ctx, cowX + 14, cowY + 5, '#92400e');
+  }
 
   // --- Animated Fluffy Bouncing Wool Sheep (right stall) ---
   const sheepX = 304;
   const sheepBounce = Math.abs(Math.sin(tSec * 2.8)) * 3.5;
   const sheepY = 186 - sheepBounce;
   const sheepTail = Math.sin(tSec * 5.2) * 2;
-  // Bouncy cloud-wool puffs
-  fillPixelEllipse(ctx, sheepX - 14 + sheepTail * 0.4, sheepY - 6, 5, 4, '#fef9c3');
-  fillPixelEllipse(ctx, sheepX, sheepY - 6, 16, 11, '#f8fafc');
-  fillPixelEllipse(ctx, sheepX - 8, sheepY - 11, 8, 7, '#ffffff');
-  fillPixelEllipse(ctx, sheepX + 5, sheepY - 12, 8, 6, '#ffffff');
-  fillPixelEllipse(ctx, sheepX, sheepY - 2, 13, 6, '#e2e8f0');
-  // Sheep face + twitching ears
-  fillPixelEllipse(cOr(ctx), sheepX + 13, sheepY - 8, 7, 6, '#334155');
-  rect(ctx, sheepX + 8, sheepY - 14, 7, 4, '#ffffff'); // wool tuft on crown!
-  rect(ctx, sheepX + 17, sheepY - 11 + earTwitch, 5, 3, '#475569');
-  px(ctx, sheepX + 14, sheepY - 9, '#ffffff');
-  px(ctx, sheepX + 15, sheepY - 9, '#0f172a');
-  rect(ctx, sheepX + 12, sheepY - 5, 2, 1, '#fda4af');
+  if (!drawNb3Sprite(ctx, 'animal_sheep', sheepX, sheepY + 8, {
+    facing: 'right',
+    timeMs: tSec * 1000,
+    scale: 1.15,
+    drawShadow: false,
+  })) {
+    // Bouncy cloud-wool puffs
+    fillPixelEllipse(ctx, sheepX - 14 + sheepTail * 0.4, sheepY - 6, 5, 4, '#fef9c3');
+    fillPixelEllipse(ctx, sheepX, sheepY - 6, 16, 11, '#f8fafc');
+    fillPixelEllipse(ctx, sheepX - 8, sheepY - 11, 8, 7, '#ffffff');
+    fillPixelEllipse(ctx, sheepX + 5, sheepY - 12, 8, 6, '#ffffff');
+    fillPixelEllipse(ctx, sheepX, sheepY - 2, 13, 6, '#e2e8f0');
+    // Sheep face + twitching ears
+    fillPixelEllipse(cOr(ctx), sheepX + 13, sheepY - 8, 7, 6, '#334155');
+    rect(ctx, sheepX + 8, sheepY - 14, 7, 4, '#ffffff'); // wool tuft on crown!
+    rect(ctx, sheepX + 17, sheepY - 11 + earTwitch, 5, 3, '#475569');
+    px(ctx, sheepX + 14, sheepY - 9, '#ffffff');
+    px(ctx, sheepX + 15, sheepY - 9, '#0f172a');
+    rect(ctx, sheepX + 12, sheepY - 5, 2, 1, '#fda4af');
+  }
 
   // Wooden livestock stall rail fence in front of cow & sheep
   for (let px0 = 148; px0 <= 348; px0 += 50) {
@@ -2436,11 +2458,18 @@ function drawBarnScene(
   const henBob = Math.sin(tSec * 3.8) * 1.4;
   const hx = 475;
   const hy = 148 + henBob;
-  fillPixelEllipse(ctx, hx, hy, 10, 7, '#b45309');
-  fillPixelEllipse(ctx, hx + 7, hy - 5, 5, 5, '#d97706');
-  rect(ctx, hx + 6, hy - 12, 4, 3, '#ef4444'); // red comb!
-  rect(ctx, hx + 11, hy - 6, 4, 2, '#facc15'); // beak
-  px(ctx, hx + 8, hy - 6, '#0f172a');
+  if (!drawNb3Sprite(ctx, 'animal_hen', hx + 2, hy + 8, {
+    facing: 'right',
+    timeMs: tSec * 1000,
+    scale: 0.78,
+    drawShadow: false,
+  })) {
+    fillPixelEllipse(ctx, hx, hy, 10, 7, '#b45309');
+    fillPixelEllipse(ctx, hx + 7, hy - 5, 5, 5, '#d97706');
+    rect(ctx, hx + 6, hy - 12, 4, 3, '#ef4444'); // red comb!
+    rect(ctx, hx + 11, hy - 6, 4, 2, '#facc15'); // beak
+    px(ctx, hx + 8, hy - 6, '#0f172a');
+  }
 
   // 6. Rustic Butter Churn & Fresh Milk Bucket on right floor
   const bx = 524;

@@ -13,6 +13,7 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
@@ -3551,14 +3552,21 @@ function drawNPC_ParrotBartenderHiRes(
   ctx.beginPath();
   ctx.rect(hiX - 48, hiY - 102, 96, 86);
   ctx.clip();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    sprite,
-    Math.round(hiX - NPC_SPRITE_W / 2),
-    Math.round(hiY - NPC_SPRITE_H + 14),
-    NPC_SPRITE_W,
-    NPC_SPRITE_H
-  );
+  if (!drawNb3Sprite(ctx, 'outer_parrot_bartender', hiX, hiY + 12, {
+    facing: 'right',
+    timeMs: t * 1000,
+    scale: 1.9,
+    drawShadow: false,
+  })) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      Math.round(hiX - NPC_SPRITE_W / 2),
+      Math.round(hiY - NPC_SPRITE_H + 14),
+      NPC_SPRITE_W,
+      NPC_SPRITE_H
+    );
+  }
   ctx.restore();
 }
 
@@ -3797,17 +3805,19 @@ export function drawNPC_TurtleShipwright(
   ctx.fillRect(drawX - 11, drawY - 2, 22, 4);
   ctx.fillRect(drawX - 9, drawY - 3, 18, 6);
 
-  // Draw native 72×96 crisp sprite into exact 36×48 world footprint (1:1 density on 1280×720!)
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    sprite,
-    Math.round(drawX - NPC_WORLD_W / 2),
-    Math.round(drawY - NPC_WORLD_H + 3),
-    NPC_WORLD_W,
-    NPC_WORLD_H
-  );
-  ctx.restore();
+  if (!drawNb3Sprite(ctx, 'outer_turtle_shipwright', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
+    // Draw native 72×96 crisp sprite into exact 36×48 world footprint (1:1 density on 1280×720!)
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      Math.round(drawX - NPC_WORLD_W / 2),
+      Math.round(drawY - NPC_WORLD_H + 3),
+      NPC_WORLD_W,
+      NPC_WORLD_H
+    );
+    ctx.restore();
+  }
 
   // Subtle moonlight glint on spectacles at night
   if (skyMode === 'night') {

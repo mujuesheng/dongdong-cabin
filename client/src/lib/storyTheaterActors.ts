@@ -17,6 +17,7 @@
 // ============================================================================
 
 import type { CharacterConfig, CharacterSpecies } from './character';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   getHiResCharacterSpriteCanvas,
   HIRES_CHAR_H,
@@ -2310,12 +2311,23 @@ export function drawKoiActorBody(
     ctx.scale(kin.sx, kin.sy);
   }
 
-  ctx.save();
-  if (actor.facing === 'left') {
-    ctx.scale(-1, 1);
+  const drewNb3 = drawNb3Sprite(ctx, `story_${actor.species}`, 0, 0, {
+    facing: actor.facing,
+    moving: Boolean(actor.walking || kin.speed > 12),
+    timeMs: time * 1000,
+    scale: STAGE_SCALE * kin.scaleMul,
+    drawShadow: false,
+    speaking: actor.isSpeaking,
+  });
+
+  if (!drewNb3) {
+    ctx.save();
+    if (actor.facing === 'left') {
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(sprite, Math.round(-drawW / 2), Math.round(-drawH + footOff), drawW, drawH);
+    ctx.restore();
   }
-  ctx.drawImage(sprite, Math.round(-drawW / 2), Math.round(-drawH + footOff), drawW, drawH);
-  ctx.restore();
 
   // Subtle cheek sweatdrop when emote === 'sweat'
   if (actor.emote === 'sweat') {

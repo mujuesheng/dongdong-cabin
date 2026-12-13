@@ -16,6 +16,7 @@ import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
 import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   drawCachedFoliageCanopy,
   type FoliagePalette,
@@ -1161,8 +1162,9 @@ function drawNPC_SuQing(
     ctx.stroke();
   }
 
-  // Unified 72×96 hi-res protagonist-style snow-fox sprite
-  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SUQING, 'left', false, timeMs, false);
+  if (!drawNb3Sprite(ctx, 'story_snow_fox', x, y, { facing: 'left', moving: false, timeMs, scale: 1.0 })) {
+    drawWorldCharacter(ctx, x, y, NPC_CONFIG_SUQING, 'left', false, timeMs, false);
+  }
 
   // Held glowing sapphire notebook / mock exam prop beside her front paw
   drawBevelPanel(ctx, rx - 14, ry - 21 + floatOff, 7, 8, '#2563eb', '#93c5fd', '#1e3a8a', '#21130d');
@@ -1275,7 +1277,9 @@ function drawNPC_ShenZhaoning(
     ctx.stroke();
   }
 
-  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SHEN_ZHAONING, 'left', false, timeMs, false);
+  if (!drawNb3Sprite(ctx, 'story_black_panther', x, y, { facing: 'left', moving: false, timeMs, scale: 1.0 })) {
+    drawWorldCharacter(ctx, x, y, NPC_CONFIG_SHEN_ZHAONING, 'left', false, timeMs, false);
+  }
 
   // Glowing Equity Tablet held beside her left paw
   drawBevelPanel(ctx, rx - 15, ry - 22 + floatOff, 8, 9, '#0f172a', '#67e8f9', '#020617', '#38bdf8');
@@ -1317,7 +1321,9 @@ function drawNPC_LinYue(
     ctx.stroke();
   }
 
-  drawWorldCharacter(ctx, x, y, NPC_CONFIG_LIN_YUE, 'left', false, timeMs, false);
+  if (!drawNb3Sprite(ctx, 'story_shiba_hero', x, y, { facing: 'left', moving: false, timeMs, scale: 1.0 })) {
+    drawWorldCharacter(ctx, x, y, NPC_CONFIG_LIN_YUE, 'left', false, timeMs, false);
+  }
 
   // Rolled fortress blueprint tucked neatly at his side
   drawBevelPanel(ctx, rx - 14, ry - 21 + floatOff, 5, 9, '#38bdf8', '#e0f2fe', '#0369a1', '#21130d');
@@ -1336,7 +1342,9 @@ function drawNPC_GrandpaShiba(ctx: CanvasRenderingContext2D, x: number, y: numbe
   const rx = Math.round(x);
   const ry = Math.round(y);
 
-  drawWorldCharacter(ctx, x, y, NPC_CONFIG_GRANDPA_SHIBA, 'left', false, timeMs, false);
+  if (!drawNb3Sprite(ctx, 'story_elder_shiba', x, y, { facing: 'left', moving: false, timeMs, scale: 1.0 })) {
+    drawWorldCharacter(ctx, x, y, NPC_CONFIG_GRANDPA_SHIBA, 'left', false, timeMs, false);
+  }
 
   // Carved wooden walking cane planted beside his right paw
   fillR(ctx, rx + 12, ry - 19, 2.5, 19, '#5c341a');

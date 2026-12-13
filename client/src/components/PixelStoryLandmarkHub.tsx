@@ -851,7 +851,7 @@ export function PixelStoryLandmarkHub({
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 118 * dt;
+          const speed = 150 * dt;
           const moved = moveWithCollision(av.x, av.y, (vx / len) * speed, (vy / len) * speed, curCollision);
           av.x = moved.x;
           av.y = moved.y;
@@ -874,7 +874,7 @@ export function PixelStoryLandmarkHub({
               activateHotspotRef.current(spot);
             }
           } else {
-            const speed = Math.min(dist, 130 * dt);
+            const speed = Math.min(dist, 158 * dt);
             const moved = moveWithCollision(
               av.x,
               av.y,

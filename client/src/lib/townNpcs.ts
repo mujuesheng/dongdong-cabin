@@ -10,6 +10,7 @@
  */
 
 import { isPositionWalkable, OUTDOOR_COLLISIONS } from './collision';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 
 export type TownNpcId =
   // yard (小屋庭院)
@@ -3526,27 +3527,39 @@ export function drawTownNpc(
     ctx.fillRect(drawX + rx, drawY - 2, 1, 4);
   }
 
-  // 3. Draw native 72×96 crisp hi-res pixel sprite into exact 36×48 world footprint
-  const gentleIdleBounce = isPaused && Math.floor(timeMs / 560) % 2 === 1 ? -1 : 0;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (npc.facing === 'left') {
-    ctx.translate(
-      Math.round(drawX + NPC_WORLD_W / 2),
-      Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce)
-    );
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
-  } else {
-    ctx.drawImage(
-      sprite,
-      Math.round(drawX - NPC_WORLD_W / 2),
-      Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce),
-      NPC_WORLD_W,
-      NPC_WORLD_H
-    );
+  // 3. Prefer NB3 studio_64 true-pixel sprite when registered & loaded; fallback seamlessly to procedural 72×96 sprite
+  const drewNb3 = drawNb3Sprite(ctx, `town_${npc.id}`, drawX, drawY, {
+    facing: npc.facing,
+    moving: !isPaused,
+    timeMs,
+    scale: 1.0,
+    drawShadow: false,
+    isHovered: false,
+    entityKey: `town_${npc.id}`,
+  });
+
+  if (!drewNb3) {
+    const gentleIdleBounce = isPaused && Math.floor(timeMs / 560) % 2 === 1 ? -1 : 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (npc.facing === 'left') {
+      ctx.translate(
+        Math.round(drawX + NPC_WORLD_W / 2),
+        Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce)
+      );
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
+    } else {
+      ctx.drawImage(
+        sprite,
+        Math.round(drawX - NPC_WORLD_W / 2),
+        Math.round(drawY - NPC_WORLD_H + 3 + gentleIdleBounce),
+        NPC_WORLD_W,
+        NPC_WORLD_H
+      );
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   // 4. Crisp floating wood/parchment nameplate badge (clamped inside [38, 602], 16:10-safe!)
   ctx.save();

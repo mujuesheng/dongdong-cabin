@@ -574,7 +574,7 @@ export function PixelCoralIsland({
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 116 * dt;
+          const speed = 150 * dt;
           const moved = moveWithCollision(
             av.x,
             av.y,
@@ -611,7 +611,7 @@ export function PixelCoralIsland({
               }
             }
           } else {
-            const speed = Math.min(dist, 128 * dt);
+            const speed = Math.min(dist, 158 * dt);
             const moved = moveWithCollision(
               av.x,
               av.y,

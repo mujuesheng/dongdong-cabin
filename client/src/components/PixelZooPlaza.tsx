@@ -1303,7 +1303,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       if (vx !== 0 || vy !== 0) {
         const len = Math.hypot(vx, vy) || 1;
-        const speed = 136 * dt;
+        const speed = 152 * dt;
         const moved = moveWithCollision(
           s.playerX,
           s.playerY,
@@ -1332,7 +1332,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             onChangeZone('midnight_zoo');
           }
         } else {
-          const speed = Math.min(dist, 148 * dt);
+          const speed = Math.min(dist, 160 * dt);
           const moved = moveWithCollision(
             s.playerX,
             s.playerY,

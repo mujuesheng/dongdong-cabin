@@ -1,0 +1,506 @@
+/**
+ * Unified Nano Banana 3 (`nb3-pixel-character-craft`) Studio-Grade True-Pixel Sprite Engine
+ *
+ * Loads extracted, `--lock-head` stabilized transparent PNG sprite sheets from
+ * `./sprites/nb3/<id>.png` (100% relative URL — works identically on local Express,
+ * GitHub Pages, and Offline Android APK Capacitor WebView).
+ *
+ * Strictly pure integer pixel rendering (`imageSmoothingEnabled = false`, ZERO `shadowBlur`).
+ * Automatically mirrors East-facing (`right`) sprites cleanly for West-facing (`left`),
+ * and gracefully falls back to procedural rendering only while an asset is loading.
+ */
+
+export interface Nb3SpriteEntry {
+  /** Filename inside `client/public/sprites/nb3/` without `.png` */
+  readonly file: string;
+  /** Optional 3/4 Front / South view strip filename (without `.png`) for pseudo-3D turning & South travel */
+  readonly frontFile?: string;
+  /** Optional Back / North view strip filename (without `.png`) for walking away toward doors/buildings */
+  readonly backFile?: string;
+  /** Optional 6-frame interactive pose sheet filename (without `.png`): sit_a, sit_b, crouch, reach, hold, cheer */
+  readonly actionsFile?: string;
+  /** Native square cell size in pixels (`64` for studio_64, `48` for cozy_48 pets/animals) */
+  readonly cell: number;
+  /** Number of horizontal frames (`8` for humanoid walk cycles, `4` for pet paw-trot cycles, `1` for stationary sprites) */
+  readonly frames: 1 | 4 | 8;
+  /** Native facing direction baked into the PNG (`'right'` for E-facing strips & 3/4 SE ref1 cards) */
+  readonly nativeFacing: 'right' | 'left';
+  /** Ground foot baseline Y inside the cell (58 for studio_64, 42 for cozy_48) */
+  readonly footY: number;
+  /** Logical world draw size in 640×360 coordinates (rendered at 2× HiDPI on 1280×720 canvas!) */
+  readonly worldSize: number;
+}
+
+function studio64(
+  file: string,
+  frames: 1 | 8 = 8,
+  worldSize = 52,
+  extra?: { frontFile?: string; backFile?: string; actionsFile?: string }
+): Nb3SpriteEntry {
+  return {
+    file,
+    frontFile: extra?.frontFile,
+    backFile: extra?.backFile,
+    actionsFile: extra?.actionsFile,
+    cell: 64,
+    frames,
+    nativeFacing: 'right',
+    footY: 59,
+    worldSize,
+  };
+}
+
+function cozy48(file: string, worldSize = 30, footY = 43, frames: 1 | 4 = 4): Nb3SpriteEntry {
+  return { file, cell: 48, frames, nativeFacing: 'right', footY, worldSize };
+}
+
+/**
+ * Registry of all 77 verified, extracted NB3 studio-grade sprites bundled in `client/public/sprites/nb3/`.
+ * Keys follow clear namespaced IDs:
+ *  - `player_<species>` (9/9 playable species — `player_fox` 8-frame `--lock-head` walk strip)
+ *  - `pet_<species>` (8/8 companion pets)
+ *  - `town_<TownNpcId>` (12/12 Home Valley town residents — `town_fox_shopkeeper` 8-frame walk strip)
+ *  - `story_<StoryActorSpecies>` (17/17 Story Theater & Landmark cast — `story_black_panther` 8-frame walk strip)
+ *  - `mystery_<MysteryCastSpriteId>` (24/24 Mystery Instance cast; `mystery_fox_miko` shared with Maple Town, `mystery_seagull_captain` shared with Lighthouse Interior)
+ *  - `outer_<npcId>` (7 Outer Town exclusive NPCs across Seaside, Aurora Snow Town, Maple Town & Coral Island)
+ */
+export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
+  // === 1. Playable Protagonists (9/9 — all with 8-frame running strips + 6-pose interactive action sheets!) ===
+  player_fox: studio64('player_fox', 8, 52, { actionsFile: 'player_fox_actions' }),
+  player_cat: studio64('player_cat', 8, 52, { actionsFile: 'player_cat_actions' }),
+  player_bunny: studio64('player_bunny', 8, 52, { actionsFile: 'player_bunny_actions' }),
+  player_wolf: studio64('player_wolf', 8, 52, { actionsFile: 'player_wolf_actions' }),
+  player_bear: studio64('player_bear', 8, 52, { actionsFile: 'player_bear_actions' }),
+  player_panda: studio64('player_panda', 8, 52, { actionsFile: 'player_panda_actions' }),
+  player_dragon: studio64('player_dragon', 8, 52, { actionsFile: 'player_dragon_actions' }),
+  player_deer: studio64('player_deer', 8, 52, { actionsFile: 'player_deer_actions' }),
+  player_human: studio64('player_human', 8, 52, { actionsFile: 'player_human_actions' }),
+
+  // === 2. Companion Pets (8/8) ===
+  pet_bunny: cozy48('pet_bunny', 38, 43),
+  pet_cat: cozy48('pet_cat', 38, 43),
+  pet_penguin: cozy48('pet_penguin', 38, 43),
+  pet_shiba: cozy48('pet_shiba', 38, 43),
+  pet_fox: cozy48('pet_fox', 29, 43),
+  pet_panda: cozy48('pet_panda', 29, 43),
+  pet_duck: cozy48('pet_duck', 29, 44),
+  pet_dragon: cozy48('pet_dragon', 30, 44),
+
+  // === 3. Home Valley Town NPCs (12/12) ===
+  town_fox_shopkeeper: studio64('town_fox_shopkeeper', 8, 52),
+  town_calico_gardener: studio64('town_calico_gardener'),
+  town_beaver_angler: studio64('town_beaver_angler'),
+  town_otter_painter: studio64('town_otter_painter'),
+  town_corgi_farmer: studio64('town_corgi_farmer'),
+  town_collie_herder: studio64('town_collie_herder'),
+  town_corgi_instructor: studio64('town_corgi_instructor'),
+  town_bunny_newsie: studio64('town_bunny_newsie'),
+  town_bear_scrub_master: studio64('town_bear_scrub_master'),
+  town_redfox_okami: studio64('town_redfox_okami'),
+  town_raccoon_gacha: studio64('town_raccoon_gacha'),
+  town_snowleopard_gamer: studio64('town_snowleopard_gamer'),
+
+  // === 4. Story Theater & Landmark Cast (17/17) ===
+  story_black_panther: studio64('story_black_panther', 8, 54),
+  story_angora_bunny: studio64('story_angora_bunny'),
+  story_snow_fox: studio64('story_snow_fox'),
+  story_fox_mom: studio64('story_fox_mom'),
+  story_fold_cat: studio64('story_fold_cat'),
+  story_persian_cat: studio64('story_persian_cat'),
+  story_shiba_friend: studio64('story_shiba_friend'),
+  story_leopard_boss: studio64('story_leopard_boss'),
+  story_wolf_officer: studio64('story_wolf_officer'),
+  story_golden_lion: studio64('story_golden_lion'),
+  story_shiba_hero: studio64('story_shiba_hero'),
+  story_elder_shiba: studio64('story_elder_shiba'),
+  story_hyena_raider: studio64('story_hyena_raider'),
+  story_zombie_hound: studio64('story_zombie_hound'),
+  story_owl_teacher: studio64('story_owl_teacher'),
+  story_courier_owl: studio64('story_courier_owl'),
+  story_peacock_fiance: studio64('story_peacock_fiance'),
+
+  // === 5. Mystery Instance Cast (24/24) ===
+  // 404 Zoo (5)
+  mystery_sloth_clerk: studio64('mystery_sloth_clerk'),
+  mystery_sika_deer: studio64('mystery_sika_deer'),
+  mystery_dolphin_keeper: studio64('mystery_dolphin_keeper'),
+  mystery_white_lion: studio64('mystery_white_lion'),
+  mystery_owl_director: studio64('mystery_owl_director'),
+  // Mist Lighthouse (3)
+  mystery_seagull_captain: studio64('mystery_seagull_captain'),
+  mystery_otter_postman: studio64('mystery_otter_postman'),
+  mystery_beluga_officer: studio64('mystery_beluga_officer'),
+  // Maple Parade (5 — `mystery_fox_miko` shared with Maple Town)
+  mystery_fox_miko: studio64('mystery_fox_miko'),
+  mystery_tanuki_teller: studio64('mystery_tanuki_teller'),
+  mystery_blackcat_craft: studio64('mystery_blackcat_craft'),
+  mystery_crane_flutist: studio64('mystery_crane_flutist'),
+  mystery_ninetails_elder: studio64('mystery_ninetails_elder'),
+  // Ghost Ship (5)
+  mystery_orca_captain: studio64('mystery_orca_captain'),
+  mystery_redfox_mate: studio64('mystery_redfox_mate'),
+  mystery_snowowl_nav: studio64('mystery_snowowl_nav'),
+  mystery_bear_bosun: studio64('mystery_bear_bosun'),
+  mystery_seal_spirit: studio64('mystery_seal_spirit'),
+  // Snowstorm Manor (6)
+  mystery_wolf_butler: studio64('mystery_wolf_butler'),
+  mystery_owl_doctor: studio64('mystery_owl_doctor'),
+  mystery_cat_heiress: studio64('mystery_cat_heiress'),
+  mystery_bear_dealer: studio64('mystery_bear_dealer'),
+  mystery_silverfox_pianist: studio64('mystery_silverfox_pianist'),
+  mystery_shiba_lord: studio64('mystery_shiba_lord'),
+
+  // === 6. Outer Town Exclusive NPCs (7) ===
+  outer_surf_shiba: studio64('outer_surf_shiba'),
+  outer_baby_seal: cozy48('outer_baby_seal', 30, 48, 1),
+  outer_polar_ranger: studio64('outer_polar_ranger'),
+  outer_penguin_coach: studio64('outer_penguin_coach'),
+  outer_shiba_chef: studio64('outer_shiba_chef'),
+  outer_raccoon_artisan: studio64('outer_raccoon_artisan'),
+  outer_turtle_shipwright: studio64('outer_turtle_shipwright'),
+};
+
+// Warm up core player, yard & flagship sprites automatically in browser environments
+if (typeof window !== 'undefined') {
+  queueMicrotask(() => {
+    preloadNb3Sprites([
+      'player_fox',
+      'pet_fox',
+      'pet_cat',
+      'pet_shiba',
+      'pet_bunny',
+      'pet_penguin',
+      'town_fox_shopkeeper',
+      'town_calico_gardener',
+      'story_black_panther',
+      'story_snow_fox',
+      'mystery_fox_miko',
+    ]);
+  });
+}
+
+interface CachedSprite {
+  img: HTMLImageElement;
+  status: 'loading' | 'ready' | 'error';
+}
+
+const spriteCache = new Map<string, CachedSprite>();
+
+interface GaitState {
+  lastX: number;
+  lastY: number;
+  lastMs: number;
+  lastMovedMs: number;
+  dist: number;
+  /** Smooth horizontal turn factor (-1 = left, +1 = right) for crisp ~95ms pseudo-3D turn pivot */
+  turnX: number;
+}
+
+const gaitTracker = new Map<string, GaitState>();
+
+function getOrLoadSprite(file: string): CachedSprite | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  let entry = spriteCache.get(file);
+  if (!entry) {
+    const img = new Image();
+    img.decoding = 'async';
+    entry = { img, status: 'loading' };
+    img.onload = () => {
+      if (entry) entry.status = img.naturalWidth > 0 ? 'ready' : 'error';
+    };
+    img.onerror = () => {
+      if (entry) entry.status = 'error';
+    };
+    img.src = `./sprites/nb3/${file}.png`;
+    spriteCache.set(file, entry);
+  }
+  return entry;
+}
+
+/** Pre-warm a list of NB3 sprite IDs (including Front/Back & Action Pose strips) so they appear immediately */
+export function preloadNb3Sprites(ids: readonly string[]): void {
+  for (const id of ids) {
+    const meta = NB3_SPRITE_MANIFEST[id];
+    if (meta) {
+      getOrLoadSprite(meta.file);
+      if (meta.frontFile) getOrLoadSprite(meta.frontFile);
+      if (meta.backFile) getOrLoadSprite(meta.backFile);
+      if (meta.actionsFile) getOrLoadSprite(meta.actionsFile);
+    }
+  }
+}
+
+export type Nb3ActionPose =
+  | 'sit_a'
+  | 'sit_b'
+  | 'crouch_interact'
+  | 'reach_high'
+  | 'hold_item'
+  | 'cheer_joy';
+
+const ACTION_POSE_INDEX: Readonly<Record<Nb3ActionPose, number>> = {
+  sit_a: 0,
+  sit_b: 1,
+  crouch_interact: 2,
+  reach_high: 3,
+  hold_item: 4,
+  cheer_joy: 5,
+};
+
+/**
+ * Draws one of the 6 bespoke Studio-64 interactive action poses (`sit_a`, `sit_b`,
+ * `crouch_interact`, `reach_high`, `hold_item`, `cheer_joy`) anchored cleanly at `(x, y)`.
+ * Returns `true` if rendered, or `false` if not registered / still loading.
+ */
+export function drawNb3ActionPose(
+  ctx: CanvasRenderingContext2D,
+  id: string,
+  pose: Nb3ActionPose,
+  x: number,
+  y: number,
+  opts: {
+    facing: 'left' | 'right';
+    scale?: number;
+    drawShadow?: boolean;
+    offsetY?: number;
+    alpha?: number;
+  }
+): boolean {
+  const meta = NB3_SPRITE_MANIFEST[id];
+  if (!meta || !meta.actionsFile) return false;
+  const cached = getOrLoadSprite(meta.actionsFile);
+  if (!cached || cached.status !== 'ready') return false;
+
+  const scale = opts.scale ?? 1;
+  const drawSize = Math.round(meta.worldSize * scale);
+  const footRatio = meta.footY / meta.cell;
+  const footOffset = Math.round(drawSize * footRatio);
+  const drawX = Math.round(x);
+  const drawY = Math.round(y + (opts.offsetY ?? 0));
+  const frameIdx = ACTION_POSE_INDEX[pose];
+  const srcX = frameIdx * meta.cell;
+  const needFlip = opts.facing !== meta.nativeFacing;
+  const topY = Math.round(drawY - footOffset);
+
+  ctx.save();
+  if (opts.alpha !== undefined && opts.alpha < 1) {
+    ctx.globalAlpha = opts.alpha;
+  }
+  if (opts.drawShadow !== false) {
+    const shW = Math.round(Math.max(8, drawSize * 0.22));
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
+    ctx.fillRect(drawX - shW, drawY - 2, shW * 2, 4);
+    ctx.fillRect(drawX - shW + 2, drawY - 3, (shW - 2) * 2, 6);
+  }
+  ctx.imageSmoothingEnabled = false;
+  if (needFlip) {
+    ctx.translate(drawX, topY);
+    ctx.scale(-1, 1);
+    ctx.drawImage(cached.img, srcX, 0, meta.cell, meta.cell, -Math.round(drawSize / 2), 0, drawSize, drawSize);
+  } else {
+    ctx.drawImage(cached.img, srcX, 0, meta.cell, meta.cell, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
+  }
+  ctx.restore();
+  return true;
+}
+
+/** Returns true if an NB3 sprite is registered AND loaded ready for zero-flicker drawing */
+export function isNb3SpriteReady(id: string): boolean {
+  const meta = NB3_SPRITE_MANIFEST[id];
+  if (!meta) return false;
+  const cached = getOrLoadSprite(meta.file);
+  return cached !== null && cached.status === 'ready';
+}
+
+export interface Nb3DrawOpts {
+  facing: 'left' | 'right';
+  moving?: boolean;
+  /** Walk animation time in ms */
+  timeMs?: number;
+  /** Optional explicit 0..7 walk frame index (overrides timeMs walk computation) */
+  walkFrame?: number;
+  /** Extra scale multiplier (e.g. 1.52 in Story Theater or 1.0 in Outdoor Towns) */
+  scale?: number;
+  /** Draw crisp pixel ground contact shadow under feet (default true) */
+  drawShadow?: boolean;
+  /** Shadow half-width in logical px (default auto from worldSize) */
+  shadowHalfW?: number;
+  /** Draw pulsing golden hover selection brackets under feet */
+  isHovered?: boolean;
+  /** Subtle speaking bounce when NPC is talking */
+  speaking?: boolean;
+  /** Optional vertical pixel offset (e.g. jump or sit lift) */
+  offsetY?: number;
+  /** Optional unique tracking key for distance-locked gait kinematics (defaults to sprite id) */
+  entityKey?: string;
+  /** Optional opacity (default 1) */
+  alpha?: number;
+}
+
+/**
+ * Draws a registered NB3 true-pixel character/pet/animal sprite anchored at ground-foot `(x, y)`.
+ * Returns `true` if drawn, or `false` if not registered / still loading (caller uses fallback).
+ */
+export function drawNb3Sprite(
+  ctx: CanvasRenderingContext2D,
+  id: string,
+  x: number,
+  y: number,
+  opts: Nb3DrawOpts
+): boolean {
+  const meta = NB3_SPRITE_MANIFEST[id];
+  if (!meta) return false;
+  const cached = getOrLoadSprite(meta.file);
+  if (!cached || cached.status !== 'ready') return false;
+
+  const timeMs = opts.timeMs ?? 0;
+  const scale = opts.scale ?? 1;
+  const drawSize = Math.round(meta.worldSize * scale);
+  const footRatio = meta.footY / meta.cell;
+  const footOffset = Math.round(drawSize * footRatio);
+  const drawX = Math.round(x);
+  const drawY = Math.round(y + (opts.offsetY ?? 0));
+
+  // Unified Left/Right 8-frame running kinematics — locked directly to exact Euclidean ground travel (dx, dy)!
+  // Works identically for Up, Down, Left, Right & Diagonal movement with ZERO drifting!
+  const trackKey = opts.entityKey ?? id;
+  const nowMs = timeMs > 0 ? timeMs : (typeof performance !== 'undefined' ? performance.now() : 0);
+  const targetTurnX = opts.facing === 'right' ? 1 : -1;
+  let gait = gaitTracker.get(trackKey);
+  if (!gait) {
+    gait = {
+      lastX: x,
+      lastY: y,
+      lastMs: nowMs,
+      lastMovedMs: 0,
+      dist: 0,
+      turnX: targetTurnX,
+    };
+    gaitTracker.set(trackKey, gait);
+  }
+  const dtMs = nowMs - gait.lastMs;
+  const dtSec = dtMs > 0 && dtMs < 280 ? dtMs / 1000 : 1 / 60;
+  const vx = x - gait.lastX;
+  const vy = y - gait.lastY;
+  const stepDist = Math.hypot(vx, vy);
+  if (dtMs > 0 && dtMs < 280 && stepDist > 0.005 && stepDist < 48) {
+    gait.dist += stepDist;
+    gait.lastMovedMs = nowMs;
+  } else if (stepDist >= 48 || dtMs >= 800) {
+    gait.dist = 0;
+    gait.turnX = targetTurnX;
+  }
+  gait.lastX = x;
+  gait.lastY = y;
+  gait.lastMs = nowMs;
+
+  // Snappy ~95ms pseudo-3D horizontal turn pivot between Left (-1) and Right (+1)
+  const turnDiff = targetTurnX - gait.turnX;
+  const maxTurnStep = 21 * dtSec;
+  if (Math.abs(turnDiff) <= maxTurnStep) {
+    gait.turnX = targetTurnX;
+  } else {
+    gait.turnX += Math.sign(turnDiff) * maxTurnStep;
+  }
+
+  let frameIdx = 0;
+  let bobY = 0;
+  if (meta.frames === 8) {
+    if (opts.moving) {
+      if (opts.walkFrame !== undefined) {
+        frameIdx = ((Math.floor(opts.walkFrame) % 8) + 8) % 8;
+      } else if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
+        // Snappy running cadence locked 1:1 to exact ground distance (34 logical px per 2-step 8-frame cycle)
+        const cycleStridePx = Math.max(12, 34 * (drawSize / 52));
+        frameIdx = Math.floor((gait.dist / cycleStridePx) * 8) % 8;
+      } else {
+        frameIdx = Math.floor(nowMs / 78) % 8;
+      }
+    } else {
+      // Crisp grounded standing pose on F2
+      frameIdx = 2;
+    }
+  } else if (meta.frames === 4) {
+    if (opts.moving) {
+      if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
+        const petStridePx = Math.max(10, 20 * (drawSize / 32));
+        frameIdx = Math.floor((gait.dist / petStridePx) * 4) % 4;
+      } else {
+        frameIdx = Math.floor(nowMs / 90) % 4;
+      }
+    } else {
+      frameIdx = 0;
+    }
+  }
+  if (opts.speaking) {
+    bobY += Math.floor(nowMs / 190) % 2 === 0 ? -1 : 0;
+  }
+
+  ctx.save();
+  if (opts.alpha !== undefined && opts.alpha < 1) {
+    ctx.globalAlpha = opts.alpha;
+  }
+
+  // 1. Crisp grounded pixel contact shadow (zero blur!)
+  if (opts.drawShadow !== false) {
+    const shW = Math.round(opts.shadowHalfW ?? Math.max(8, drawSize * 0.22));
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.30)';
+    ctx.fillRect(drawX - shW, drawY - 2, shW * 2, 4);
+    ctx.fillRect(drawX - shW + 2, drawY - 3, (shW - 2) * 2, 6);
+  }
+
+  // 2. Pulsing pixel hover brackets under feet (matching townNpcs.ts!)
+  if (opts.isHovered) {
+    const pulse = Math.floor(timeMs / 240) % 2;
+    const rx = Math.round((opts.shadowHalfW ?? Math.max(10, drawSize * 0.24)) + 3);
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+    ctx.fillRect(drawX - rx, drawY - 3, 4, 1);
+    ctx.fillRect(drawX + rx - 4, drawY - 3, 4, 1);
+    ctx.fillRect(drawX - rx, drawY + 2, 4, 1);
+    ctx.fillRect(drawX + rx - 4, drawY + 2, 4, 1);
+    ctx.fillRect(drawX - rx - 1, drawY - 2, 1, 4);
+    ctx.fillRect(drawX + rx, drawY - 2, 1, 4);
+  }
+
+  // 3. Pure integer nearest-neighbor sprite blit with snappy Left/Right turn pivot!
+  ctx.imageSmoothingEnabled = false;
+  const srcX = frameIdx * meta.cell;
+  const facingDir: 'left' | 'right' = gait.turnX < 0 ? 'left' : 'right';
+  const needFlip = facingDir !== meta.nativeFacing;
+  const topY = Math.round(drawY - footOffset + bobY);
+
+  // Smooth horizontal turn compression only during active ~95ms Left<->Right pivot (stays crisp 1.0 otherwise!)
+  const absTurn = Math.abs(gait.turnX);
+  const turnScaleX = absTurn < 0.99 ? Math.max(0.42, absTurn) : 1;
+
+  if (needFlip || turnScaleX < 0.995) {
+    ctx.translate(drawX, topY);
+    ctx.scale(needFlip ? -turnScaleX : turnScaleX, 1);
+    ctx.drawImage(
+      cached.img,
+      srcX,
+      0,
+      meta.cell,
+      meta.cell,
+      -Math.round(drawSize / 2),
+      0,
+      drawSize,
+      drawSize
+    );
+  } else {
+    ctx.drawImage(
+      cached.img,
+      srcX,
+      0,
+      meta.cell,
+      meta.cell,
+      Math.round(drawX - drawSize / 2),
+      topY,
+      drawSize,
+      drawSize
+    );
+  }
+
+  ctx.restore();
+  return true;
+}

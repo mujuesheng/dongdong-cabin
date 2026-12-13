@@ -928,7 +928,7 @@ export function PixelBuildingInterior({
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 116 * dt;
+          const speed = 142 * dt;
           const moved = moveWithCollision(av.x, av.y, (vx / len) * speed, (vy / len) * speed, curCol);
           av.x = moved.x;
           av.y = moved.y;
@@ -951,7 +951,7 @@ export function PixelBuildingInterior({
               activateHotspotRef.current(spot);
             }
           } else {
-            const speed = Math.min(dist, 128 * dt);
+            const speed = Math.min(dist, 150 * dt);
             const moved = moveWithCollision(
               av.x,
               av.y,

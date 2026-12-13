@@ -13,6 +13,8 @@
  *  - Strictly zero blur filters; cached in a Map for silky 60fps
  */
 
+import { drawNb3Sprite } from './nb3SpriteEngine';
+
 export type MysteryCastSpriteId =
   // 404 Midnight Zoo (5)
   | 'sloth_clerk'
@@ -3284,15 +3286,27 @@ export function drawMysteryCastSprite(
   const idleBounce = !speaking && frame === 1 ? -1 : 0;
   const topY = Math.round(drawY - drawH + footPad + speakBounce + idleBounce);
 
-  // 5. Render native 72×96 Koi-density pixel sprite cleanly (nearest-neighbor, zero smoothing)
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (facing === 'left') {
-    ctx.translate(Math.round(drawX + drawW / 2), topY);
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, drawW, drawH);
-  } else {
-    ctx.drawImage(sprite, Math.round(drawX - drawW / 2), topY, drawW, drawH);
+  // 5. Prefer NB3 studio_64 true-pixel sprite when registered & loaded; fallback cleanly to procedural 72×96 sprite
+  const drewNb3 = drawNb3Sprite(ctx, `mystery_${id}`, drawX, drawY, {
+    facing,
+    moving: false,
+    timeMs,
+    scale,
+    drawShadow: false,
+    speaking,
+    offsetY: speakBounce,
+  });
+
+  if (!drewNb3) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (facing === 'left') {
+      ctx.translate(Math.round(drawX + drawW / 2), topY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, drawW, drawH);
+    } else {
+      ctx.drawImage(sprite, Math.round(drawX - drawW / 2), topY, drawW, drawH);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 }

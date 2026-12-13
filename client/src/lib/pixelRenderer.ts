@@ -1,4 +1,5 @@
 import type { CharacterConfig, PetConfig } from './character';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import { getHiResCharacterSpriteCanvas } from './hiResCharacterSprites';
 import { getHiResPetSpriteCanvas } from './hiResPetSprites';
 
@@ -159,19 +160,34 @@ export function drawWorldCharacter(
     drawTaperedPixelShadow(ctx, x, y, shadowHalfW, 0.32);
   }
 
-  // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness
-  const drawW = 36;
-  const drawH = 48;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (facing === 'left') {
-    ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 3));
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, drawW, drawH);
-  } else {
-    ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 3), drawW, drawH);
+  // Prefer NB3 studio_64 true-pixel sprite when registered & loaded (keeping custom imageSprite & sleepingHeadOnly intact)
+  const drewNb3 =
+    !sleepingHeadOnly &&
+    config.mode !== 'imageSprite' &&
+    drawNb3Sprite(ctx, `player_${config.species}`, x, y, {
+      facing,
+      moving,
+      timeMs,
+      drawShadow: false,
+      scale: 1.0,
+      entityKey: `player_${config.species}`,
+    });
+
+  if (!drewNb3) {
+    // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness
+    const drawW = 36;
+    const drawH = 48;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (facing === 'left') {
+      ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 3));
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, drawW, drawH);
+    } else {
+      ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 3), drawW, drawH);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /**
@@ -199,19 +215,31 @@ export function drawWorldPet(
       : 11;
   drawTaperedPixelShadow(ctx, x, y, shadowHalfW, 0.28);
 
-  // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness
-  const drawW = 34;
-  const drawH = 26;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (facing === 'right') {
-    ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 2));
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, drawW, drawH);
-  } else {
-    ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 2), drawW, drawH);
+  const drewNb3Pet = drawNb3Sprite(ctx, `pet_${config.species}`, x, y, {
+    facing,
+    moving: state === 'walking' || state === 'happy',
+    timeMs,
+    drawShadow: false,
+    scale: 1.0,
+    entityKey: `pet_${config.species}`,
+    offsetY: state === 'happy' ? -Math.round(Math.abs(Math.sin(timeMs / 160)) * 5) : 0,
+  });
+
+  if (!drewNb3Pet) {
+    // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness
+    const drawW = 34;
+    const drawH = 26;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (facing === 'right') {
+      ctx.translate(Math.round(x + drawW / 2), Math.round(y - drawH + 2));
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, drawW, drawH);
+    } else {
+      ctx.drawImage(sprite, Math.round(x - drawW / 2), Math.round(y - drawH + 2), drawW, drawH);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   if (state === 'sleeping') {
     const floatY = (timeMs / 45) % 14;

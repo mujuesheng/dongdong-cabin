@@ -822,7 +822,7 @@ export function PixelSeasideTown({
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 116 * dt;
+          const speed = 150 * dt;
           const moved = moveWithCollision(av.x, av.y, (vx / len) * speed, (vy / len) * speed, SEASIDE_COLLISION);
           av.x = moved.x;
           av.y = moved.y;
@@ -845,7 +845,7 @@ export function PixelSeasideTown({
               activateHotspotRef.current(spot);
             }
           } else {
-            const speed = Math.min(dist, 128 * dt);
+            const speed = Math.min(dist, 158 * dt);
             const moved = moveWithCollision(
               av.x,
               av.y,

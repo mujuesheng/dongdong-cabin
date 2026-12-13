@@ -11,6 +11,7 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
@@ -3372,17 +3373,19 @@ export function drawNPC_PolarRanger(
   ctx.fillRect(drawX - 11, drawY - 2, 22, 4);
   ctx.fillRect(drawX - 9, drawY - 3, 18, 6);
 
-  // Blit native 72×96 crisp hi-res sprite into exact 36×48 world footprint
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    sprite,
-    Math.round(drawX - NPC_WORLD_W / 2),
-    Math.round(drawY - NPC_WORLD_H + 4),
-    NPC_WORLD_W,
-    NPC_WORLD_H
-  );
-  ctx.restore();
+  if (!drawNb3Sprite(ctx, 'outer_polar_ranger', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
+    // Blit native 72×96 crisp hi-res sprite into exact 36×48 world footprint
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      Math.round(drawX - NPC_WORLD_W / 2),
+      Math.round(drawY - NPC_WORLD_H + 4),
+      NPC_WORLD_W,
+      NPC_WORLD_H
+    );
+    ctx.restore();
+  }
 
   // Dynamic live warm glow halo emanating from his held brass lantern!
   beginHiRes(ctx);
@@ -3445,6 +3448,14 @@ export function drawNPC_PenguinCoach(
   endHiRes(ctx);
 
   // Blit native 72×96 crisp hi-res sprite (flipping smoothly with skate glide direction!)
+  if (drawNb3Sprite(ctx, 'outer_penguin_coach', drawX, drawY + 2, {
+    facing: facingLeft ? 'left' : 'right',
+    moving: true,
+    timeMs: t * 1000,
+    drawShadow: false,
+  })) {
+    return;
+  }
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (facingLeft) {

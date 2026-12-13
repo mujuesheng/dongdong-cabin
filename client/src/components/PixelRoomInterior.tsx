@@ -1326,11 +1326,25 @@ export function PixelRoomInterior({
         });
         break;
       }
-      case 'chest':
+      case 'chest': {
         soundEngine.playClick();
+        const av = avatarRef.current;
+        av.facing = 'right';
+        setPlayerAction({
+          kind: 'open_chest',
+          x: av.x,
+          y: av.y,
+          facing: 'right',
+          startedAt: performance.now(),
+          durationMs: 900,
+          label: '🧰 蹲身检视神秘木箱',
+          propId: 'chest',
+        });
+        interactionVfxRef.current.spawnSparkBurst(465, 274, '#fde047', 10, '✨ 检查箱锁机关');
         setDialogue(null);
         setChestModalOpen(true);
         break;
+      }
     }
   };
 
@@ -1430,11 +1444,15 @@ export function PixelRoomInterior({
       const colMap = INDOOR_COLLISIONS[s.room];
       let dx = 0;
       let dy = 0;
-      const speed = 2.7;
+      const speed = 142 * dt;
       if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
       if (keys.has('d') || keys.has('arrowright')) dx += speed;
       if (keys.has('w') || keys.has('arrowup')) dy -= speed;
       if (keys.has('s') || keys.has('arrowdown')) dy += speed;
+      if (dx !== 0 && dy !== 0) {
+        dx *= Math.SQRT1_2;
+        dy *= Math.SQRT1_2;
+      }
 
       if (dx !== 0 || dy !== 0) {
         pathQueueRef.current = [];
@@ -1460,7 +1478,7 @@ export function PixelRoomInterior({
           pathQueueRef.current.shift();
           av.moving = pathQueueRef.current.length > 0;
         } else {
-          const step = Math.min(dist, 3.15);
+          const step = Math.min(dist, 150 * dt);
           const res = moveWithCollision(av.x, av.y, (tx / dist) * step, (ty / dist) * step, colMap);
           av.x = res.x;
           av.y = res.y;
