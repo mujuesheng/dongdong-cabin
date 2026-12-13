@@ -28,6 +28,12 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, el.width, el.height);
 
+        // Render at true 4x native HD backing resolution (256x288) so native 256x256 NB3 sprites
+        // display at full crystal-clear in-game detail instead of being crushed to 64x72!
+        ctx.save();
+        ctx.scale(4, 4);
+        ctx.imageSmoothingEnabled = false;
+
         const isMoving = previewMode === 'walk';
         const outfitSpriteId = resolvePlayerNb3SpriteId(config);
         const baseSpriteId = `player_${config.species}`;
@@ -64,6 +70,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
           ctx.fillRect(18, 62, 28, 4);
           ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
         }
+        ctx.restore();
       }
       raf = requestAnimationFrame(render);
     };
@@ -75,8 +82,8 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
     <div className="flex flex-col items-center">
       <canvas
         ref={ref}
-        width={64}
-        height={72}
+        width={256}
+        height={288}
         className="pixel-art h-48 w-44"
         style={{ imageRendering: 'pixelated' }}
       />
@@ -125,6 +132,10 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, el.width, el.height);
 
+        ctx.save();
+        ctx.scale(4, 4);
+        ctx.imageSmoothingEnabled = false;
+
         const isMoving = previewMode === 'walk';
         const petSpriteId = resolvePetNb3SpriteId(config);
         const petFallbackId = `pet_${config.species}`;
@@ -149,6 +160,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
           ctx.fillRect(14, 42, 28, 4);
           ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 4, 8, 48, 36);
         }
+        ctx.restore();
       }
       raf = requestAnimationFrame(render);
     };
@@ -160,8 +172,8 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
     <div className="flex flex-col items-center">
       <canvas
         ref={ref}
-        width={56}
-        height={52}
+        width={224}
+        height={208}
         className="pixel-art h-36 w-40"
         style={{ imageRendering: 'pixelated' }}
       />
