@@ -191,7 +191,7 @@ export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
 // =========================================================================
 // Native NB3 Accessory & Human 5-Hairstyle Sprite Sheet Loaders
 // =========================================================================
-const NB3_ASSET_VER = '20261214native256clean';
+const NB3_ASSET_VER = '20261214pantherramian';
 
 interface LoadedSheet {
   img: HTMLImageElement;
