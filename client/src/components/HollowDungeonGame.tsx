@@ -25,6 +25,7 @@ import {
   drawWorldPet,
   rect,
 } from '../lib/pixelRenderer';
+import { drawNb3ActionPose } from '../lib/nb3SpriteEngine';
 import { soundEngine } from '../lib/sound';
 import { weaponSfx } from '../lib/weaponSfx';
 import { dungeonBgmEngine, type ActiveBgmStatus } from '../lib/dungeonBgm';
@@ -11830,38 +11831,46 @@ export function HollowDungeonGame({
           // Weapon leaned peacefully against the right armrest of the bench!
           drawEquippedFurryWeapon(ctx, sim.benchX + 12, sim.benchY - 3, -1.26, curWeapon, now, 0, 0);
 
-          // Upper torso + furry head clipped cleanly at waist so legs fold forward onto the seat!
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(sitX - 24, seatTopY - 48, 48, 46);
-          ctx.clip();
-          drawWorldCharacter(
-            ctx,
-            sitX,
-            seatTopY + 12 + breathY,
-            charRef.current,
-            'right',
-            false,
-            now
-          );
-          ctx.restore();
+          // Prefer bespoke NB3 Studio-64 folded-knee seated pose (character's own armor/trousers/boots — zero procedural stick-legs!)
+          const sitPose = Math.floor(now / 480) % 2 === 0 ? 'sit_a' : 'sit_b';
+          const drewNb3Sit =
+            charRef.current.mode !== 'imageSprite' &&
+            drawNb3ActionPose(ctx, `player_${charRef.current.species}`, sitPose, sitX, Math.round(sim.benchY - 3), {
+              facing: 'right',
+              drawShadow: false,
+            });
 
-          // Seated folded thighs, knees & dangling boots perched neatly over the front edge of the bench
-          const swingFoot = Math.sin(now * 0.0028) * 1.1;
-          // Back leg (slightly recessed)
-          rect(ctx, sitX - 4, seatTopY - 3, 10, 4, '#0f172a');
-          rect(ctx, sitX - 3, seatTopY - 2, 8, 2, pantsCol);
-          rect(ctx, sitX + 3, seatTopY, 5, 8, '#0f172a');
-          rect(ctx, sitX + 4, seatTopY + 1, 3, 6, pantsCol);
-          rect(ctx, sitX + 4, Math.round(seatTopY + 7 + swingFoot * 0.4), 6, 4, '#0f172a');
-          rect(ctx, sitX + 5, Math.round(seatTopY + 8 + swingFoot * 0.4), 4, 2, furCol);
-          // Front leg (crisp layered knee & boot)
-          rect(ctx, sitX - 6, seatTopY - 4, 13, 5, '#0f172a');
-          rect(ctx, sitX - 5, seatTopY - 3, 11, 3, pantsCol);
-          rect(ctx, sitX + 4, seatTopY - 1, 5, 9, '#0f172a');
-          rect(ctx, sitX + 5, seatTopY, 3, 7, pantsCol);
-          rect(ctx, sitX + 5, Math.round(seatTopY + 8 - swingFoot * 0.5), 7, 4, '#0f172a');
-          rect(ctx, sitX + 6, Math.round(seatTopY + 9 - swingFoot * 0.5), 5, 2, '#f8fafc');
+          if (!drewNb3Sit) {
+            // Fallback for custom imageSprite / loading: clipped torso + seated thighs
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(sitX - 24, seatTopY - 48, 48, 46);
+            ctx.clip();
+            drawWorldCharacter(
+              ctx,
+              sitX,
+              seatTopY + 12 + breathY,
+              charRef.current,
+              'right',
+              false,
+              now
+            );
+            ctx.restore();
+
+            const swingFoot = Math.sin(now * 0.0028) * 1.1;
+            rect(ctx, sitX - 4, seatTopY - 3, 10, 4, '#0f172a');
+            rect(ctx, sitX - 3, seatTopY - 2, 8, 2, pantsCol);
+            rect(ctx, sitX + 3, seatTopY, 5, 8, '#0f172a');
+            rect(ctx, sitX + 4, seatTopY + 1, 3, 6, pantsCol);
+            rect(ctx, sitX + 4, Math.round(seatTopY + 7 + swingFoot * 0.4), 6, 4, '#0f172a');
+            rect(ctx, sitX + 5, Math.round(seatTopY + 8 + swingFoot * 0.4), 4, 2, furCol);
+            rect(ctx, sitX - 6, seatTopY - 4, 13, 5, '#0f172a');
+            rect(ctx, sitX - 5, seatTopY - 3, 11, 3, pantsCol);
+            rect(ctx, sitX + 4, seatTopY - 1, 5, 9, '#0f172a');
+            rect(ctx, sitX + 5, seatTopY, 3, 7, pantsCol);
+            rect(ctx, sitX + 5, Math.round(seatTopY + 8 - swingFoot * 0.5), 7, 4, '#0f172a');
+            rect(ctx, sitX + 6, Math.round(seatTopY + 9 - swingFoot * 0.5), 5, 2, '#f8fafc');
+          }
           // Cozy bench seat edge rim shadow under thighs
           ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
           ctx.fillRect(sitX - 7, seatTopY + 1, 14, 2);
