@@ -97,7 +97,6 @@ const PET_STORAGE_KEY = 'dongdong_cabin_pet_v1';
 const EXPLORE_STORAGE_KEY = 'dongdong_cabin_explore_v1';
 
 export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: string; isFurry: boolean }[] = [
-  { id: 'human', label: '人类旅人', emoji: '🧑', isFurry: false },
   { id: 'fox', label: '小狐狸(福瑞)', emoji: '🦊', isFurry: true },
   { id: 'cat', label: '小猫(福瑞)', emoji: '🐱', isFurry: true },
   { id: 'bunny', label: '小兔(福瑞)', emoji: '🐰', isFurry: true },
@@ -341,7 +340,6 @@ const RANDOM_NAMES = [
 
 export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): CharacterConfig {
   const speciesPool: CharacterSpecies[] = [
-    'human',
     'fox',
     'cat',
     'bunny',
@@ -481,7 +479,15 @@ export function loadOrCreateCharacter(): CharacterConfig {
     const raw = localStorage.getItem(CHAR_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.species) return parsed as CharacterConfig;
+      if (parsed && parsed.species) {
+        if (parsed.species === 'human') {
+          parsed.species = 'fox';
+          parsed.hairColor = '#ea580c';
+          parsed.skinColor = '#fff7ed';
+          saveCharacter(parsed as CharacterConfig);
+        }
+        return parsed as CharacterConfig;
+      }
     }
   } catch {
     // ignore storage errors

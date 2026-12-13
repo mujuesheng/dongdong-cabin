@@ -402,46 +402,6 @@ const BLIND_BOX_RECIPES: readonly BlindBoxRecipe[] = [
     pantsColor: '#334155',
     accessory: 'scarf',
   },
-  // Human
-  {
-    nickname: '绒谷旅人',
-    vibe: '暖木田园风',
-    emoji: '🧑',
-    species: 'human',
-    hairStyle: 'ahoge',
-    hairColor: '#3b2214',
-    skinColor: '#fed7aa',
-    outfitStyle: 'overalls',
-    outfitColor: '#3b82f6',
-    pantsColor: '#334155',
-    accessory: 'flower',
-  },
-  {
-    nickname: '糖霜魔法师',
-    vibe: '星夜秘术风',
-    emoji: '🧙',
-    species: 'human',
-    hairStyle: 'twintails',
-    hairColor: '#8b5cf6',
-    skinColor: '#f5c7a9',
-    outfitStyle: 'cloak',
-    outfitColor: '#8b5cf6',
-    pantsColor: '#334155',
-    accessory: 'wizardHat',
-  },
-  {
-    nickname: '像素电音手',
-    vibe: '赛博街机风',
-    emoji: '🎧',
-    species: 'human',
-    hairStyle: 'short',
-    hairColor: '#0ea5e9',
-    skinColor: '#fed7aa',
-    outfitStyle: 'cyber',
-    outfitColor: '#0ea5e9',
-    pantsColor: '#334155',
-    accessory: 'catphones',
-  },
 ];
 
 function drawPixelStar(
@@ -1286,7 +1246,7 @@ export function CharacterStudioModal({
                       种族 / 形态
                     </div>
                     <span className="px-plate text-[10px]">
-                      {SPECIES_OPTIONS.length} 物种 · Studio-64 × 6 独立服装
+                      {SPECIES_OPTIONS.length} 福瑞物种 · HD-256 × 7 独立服装
                     </span>
                   </div>
                   <div className="mt-2 grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">

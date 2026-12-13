@@ -81,7 +81,6 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   player_panda: studio64('player_panda', 8, 52, { actionsFile: 'player_panda_actions' }),
   player_dragon: studio64('player_dragon', 8, 52, { actionsFile: 'player_dragon_actions' }),
   player_deer: studio64('player_deer', 8, 52, { actionsFile: 'player_deer_actions' }),
-  player_human: studio64('player_human', 8, 52, { actionsFile: 'player_human_actions' }),
   player_snowleopard: studio64('player_snowleopard', 8, 52, { actionsFile: 'player_snowleopard_actions' }),
   player_dragonwolf: studio64('player_dragonwolf', 8, 52, { actionsFile: 'player_dragonwolf_actions' }),
   player_tiger: studio64('player_tiger', 8, 52, { actionsFile: 'player_tiger_actions' }),
@@ -196,7 +195,7 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
 
 // Register all 20 playable species × 7 native single-layer NB3 outfits (none/onsen + 6 outfits = 140 sheets!)
 const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
-  'human', 'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
+  'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
   'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui',
 ];
 const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
@@ -294,7 +293,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214hd256`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214rigid256`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -317,7 +316,6 @@ export function preloadNb3Sprites(ids: readonly string[]): void {
 export function preloadAllStudioNb3Sprites(): void {
   preloadNb3AccessorySheets();
   preloadNb3Sprites([
-    'player_human',
     'player_fox',
     'player_cat',
     'player_bunny',
