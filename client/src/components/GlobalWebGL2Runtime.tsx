@@ -18,12 +18,18 @@ import {
 import {
   WEBGL2_PREFS_EVENT,
   loadWebGL2Prefs,
+  resolveCrtStrength,
   resolveModeParams,
   saveWebGL2Prefs,
+  type WebGL2CrtLevel,
   type WebGL2QualityMode,
   type WebGL2SceneProfileId,
   type WebGL2UserPrefs,
 } from '../lib/webgl2/webgl2Config';
+import {
+  resolveWebGL2Lut,
+  resolveWebGL2Transition,
+} from '../lib/webgl2/webgl2EffectsState';
 
 interface SurfaceGeometryCache {
   l: number;
@@ -356,11 +362,18 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       if (prefsRef.current.enabled && surfaces.size > 0) {
         const tSec = nowMs * 0.001;
         const mode = prefsRef.current.mode;
+        const crtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
           const { w, h } = syncOutputGeometry(s);
           const params = resolveModeParams(s.profile, mode);
-          s.engine.renderFromSource(s.source, tSec, params, w, h);
+          const lut = resolveWebGL2Lut(s.source);
+          const transition = resolveWebGL2Transition(s.source, nowMs);
+          s.engine.renderFromSource(s.source, tSec, params, w, h, {
+            lut,
+            crtStrength,
+            transition,
+          });
         }
       }
       rafId = window.requestAnimationFrame(renderLoop);
@@ -430,6 +443,31 @@ export const GlobalWebGL2Runtime: React.FC = () => {
                 {MODE_LABELS[m].title}
               </button>
             ))}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold opacity-85">📺 复古CRT</span>
+            <div className="grid grid-cols-3 gap-1">
+              {([
+                { id: 'off', label: '关' },
+                { id: 'subtle', label: '轻' },
+                { id: 'classic', label: '强' },
+              ] as const).map((c) => {
+                const active = (prefs.crtLevel ?? 'off') === c.id && prefs.enabled;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={!prefs.enabled}
+                    onClick={() => updatePrefs({ ...prefs, crtLevel: c.id as WebGL2CrtLevel })}
+                    data-active={active}
+                    className="px-btn px-1.5 py-0.5 text-[9px] disabled:opacity-45"
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="px-card mt-2 px-2 py-1 text-[10px] leading-snug opacity-90">

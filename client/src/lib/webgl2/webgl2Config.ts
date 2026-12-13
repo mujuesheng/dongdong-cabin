@@ -7,6 +7,8 @@
 
 export type WebGL2QualityMode = 'hd2d' | 'cinematic' | 'crisp';
 
+export type WebGL2CrtLevel = 'off' | 'subtle' | 'classic';
+
 export type WebGL2SceneProfileId =
   | 'cozy_indoor'
   | 'vivid_outdoor'
@@ -18,6 +20,7 @@ export type WebGL2SceneProfileId =
 export interface WebGL2UserPrefs {
   enabled: boolean;
   mode: WebGL2QualityMode;
+  crtLevel?: WebGL2CrtLevel;
 }
 
 export interface WebGL2SceneShaderParams {
@@ -59,7 +62,14 @@ export const WEBGL2_PREFS_EVENT = 'dongdong:webgl2-prefs-changed';
 export const DEFAULT_WEBGL2_PREFS: WebGL2UserPrefs = {
   enabled: true,
   mode: 'hd2d',
+  crtLevel: 'off',
 };
+
+export function resolveCrtStrength(level?: WebGL2CrtLevel): number {
+  if (level === 'classic') return 0.85;
+  if (level === 'subtle') return 0.42;
+  return 0.0;
+}
 
 export function loadWebGL2Prefs(): WebGL2UserPrefs {
   if (typeof window === 'undefined') return DEFAULT_WEBGL2_PREFS;
@@ -71,9 +81,14 @@ export function loadWebGL2Prefs(): WebGL2UserPrefs {
       parsed.mode === 'cinematic' || parsed.mode === 'crisp' || parsed.mode === 'hd2d'
         ? parsed.mode
         : 'hd2d';
+    const crtLevel: WebGL2CrtLevel =
+      parsed.crtLevel === 'subtle' || parsed.crtLevel === 'classic' || parsed.crtLevel === 'off'
+        ? parsed.crtLevel
+        : 'off';
     return {
       enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
       mode,
+      crtLevel,
     };
   } catch {
     return DEFAULT_WEBGL2_PREFS;

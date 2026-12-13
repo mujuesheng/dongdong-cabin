@@ -81,6 +81,20 @@ import {
   type SecretWallEntity,
 } from '../lib/dungeonSecretWalls';
 import {
+  WEBGL2_PREFS_EVENT,
+  loadWebGL2Prefs,
+  saveWebGL2Prefs,
+  type WebGL2CrtLevel,
+  type WebGL2UserPrefs,
+} from '../lib/webgl2/webgl2Config';
+import {
+  buildDungeonBiomeLut,
+  setWebGL2LutOverride,
+  setWebGL2ManualTransition,
+  triggerWebGL2Reveal,
+  type WebGL2TransitionStyle,
+} from '../lib/webgl2/webgl2EffectsState';
+import {
   drawCastSigilVfx,
   drawShapedParticle,
   drawWarriorSlashMotif,
@@ -481,6 +495,11 @@ interface Afterimage {
   x: number;
   y: number;
   color: string;
+  coreColor?: string;
+  facing?: -1 | 1;
+  scaleX?: number;
+  scaleY?: number;
+  nowSnap?: number;
   life: number;
   maxLife: number;
 }
@@ -517,6 +536,7 @@ interface FloorTransitionState {
   expiredNote?: string;
   originScreenX: number;
   originScreenY: number;
+  shaderStyle: WebGL2TransitionStyle;
   onSwap: () => void;
 }
 
@@ -1269,6 +1289,86 @@ function drawInteractionAnim(
   ctx.restore();
 }
 
+// Cached 64x64 offscreen scratch canvas for crisp SpriteTrail character silhouette echoes!
+let spriteTrailScratchCanvas: HTMLCanvasElement | null = null;
+let spriteTrailScratchCtx: CanvasRenderingContext2D | null = null;
+
+function drawSilhouetteAfterimage(
+  ctx: CanvasRenderingContext2D,
+  af: Afterimage,
+  charCfg: CharacterConfig
+): void {
+  const frac = Math.max(0, Math.min(1, af.life / Math.max(1, af.maxLife)));
+  if (frac <= 0.01) return;
+
+  if (!spriteTrailScratchCanvas && typeof document !== 'undefined') {
+    spriteTrailScratchCanvas = document.createElement('canvas');
+    spriteTrailScratchCanvas.width = 64;
+    spriteTrailScratchCanvas.height = 64;
+    spriteTrailScratchCtx = spriteTrailScratchCanvas.getContext('2d');
+  }
+  const sCtx = spriteTrailScratchCtx;
+  if (!spriteTrailScratchCanvas || !sCtx) {
+    ctx.save();
+    ctx.globalAlpha = frac * 0.45;
+    rect(ctx, af.x - 9, af.y - 34, 18, 34, af.color);
+    ctx.restore();
+    return;
+  }
+
+  sCtx.save();
+  sCtx.globalCompositeOperation = 'source-over';
+  sCtx.clearRect(0, 0, 64, 64);
+  sCtx.imageSmoothingEnabled = false;
+  drawWorldCharacter(
+    sCtx,
+    32,
+    58,
+    charCfg,
+    (af.facing ?? 1) === 1 ? 'right' : 'left',
+    false,
+    af.nowSnap ?? 0
+  );
+  // Recolor exact NB3 character silhouette with a 3-stop SpriteTrail gradient ramp!
+  sCtx.globalCompositeOperation = 'source-in';
+  const grad = sCtx.createLinearGradient(0, 14, 0, 60);
+  grad.addColorStop(0, af.coreColor || '#f8fafc');
+  grad.addColorStop(0.45, af.color);
+  grad.addColorStop(1, '#312e81');
+  sCtx.fillStyle = grad;
+  sCtx.fillRect(0, 0, 64, 64);
+  sCtx.restore();
+
+  const sx = af.scaleX ?? 1;
+  const sy = af.scaleY ?? 1;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = Math.pow(frac, 1.3) * 0.72;
+  ctx.translate(Math.round(af.x), Math.round(af.y));
+  if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
+  ctx.drawImage(spriteTrailScratchCanvas, -32, -58);
+  ctx.restore();
+}
+
+function pickRoomTransitionPreset(
+  roomKind: string,
+  biomeAccent: string
+): { style: WebGL2TransitionStyle; durationMs: number; accentHex: string } {
+  if (roomKind === 'boss') {
+    return { style: 'pixelClock', durationMs: 360, accentHex: '#f43f5e' };
+  }
+  if (roomKind === 'treasure') {
+    return { style: 'pixelStar', durationMs: 320, accentHex: '#facc15' };
+  }
+  if (roomKind === 'secret') {
+    return { style: 'pixelDissolve', durationMs: 310, accentHex: '#c084fc' };
+  }
+  if (roomKind === 'shop' || roomKind === 'sanctuary' || roomKind === 'event') {
+    return { style: 'pixelBlinds', durationMs: 280, accentHex: '#34d399' };
+  }
+  return { style: 'diamondGrid', durationMs: 260, accentHex: biomeAccent || '#38bdf8' };
+}
+
 function createInitialSim() {
   const cam: CameraState = createCameraState({
     deadzoneW: 72,
@@ -1303,6 +1403,7 @@ function createInitialSim() {
     scaleStartX: 1,
     scaleStartY: 1,
     grazeCdMs: 0,
+    dashTrailCdMs: 0,
     enemyHitPopMap: new Map<string, number>(),
     jumpsLeft: 1, // Native Double Jump unlocked by default!
     uppercutsUsedInAir: 0,
@@ -1502,6 +1603,36 @@ export function HollowDungeonGame({
   const [reduceFlash, setReduceFlash] = useState<boolean>(initialFeelPrefs.reduceFlash);
   const reduceFlashRef = useRef<boolean>(initialFeelPrefs.reduceFlash);
   reduceFlashRef.current = reduceFlash;
+  const [crtLevel, setCrtLevel] = useState<WebGL2CrtLevel>(() => loadWebGL2Prefs().crtLevel ?? 'off');
+  const webgl2EnabledRef = useRef<boolean>(loadWebGL2Prefs().enabled);
+  useEffect(() => {
+    const syncWebglPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<WebGL2UserPrefs>).detail;
+      if (detail) {
+        webgl2EnabledRef.current = detail.enabled;
+        setCrtLevel(detail.crtLevel ?? 'off');
+      }
+    };
+    window.addEventListener(WEBGL2_PREFS_EVENT, syncWebglPrefs);
+    return () => {
+      window.removeEventListener(WEBGL2_PREFS_EVENT, syncWebglPrefs);
+      setWebGL2LutOverride(canvasRef.current, null);
+      setWebGL2ManualTransition(canvasRef.current, null);
+    };
+  }, []);
+  const cycleDungeonCrtLevel = () => {
+    const cur = loadWebGL2Prefs();
+    const nextCrt: WebGL2CrtLevel =
+      (cur.crtLevel ?? 'off') === 'off'
+        ? 'subtle'
+        : cur.crtLevel === 'subtle'
+          ? 'classic'
+          : 'off';
+    const nextPrefs: WebGL2UserPrefs = { ...cur, enabled: nextCrt !== 'off' ? true : cur.enabled, crtLevel: nextCrt };
+    webgl2EnabledRef.current = nextPrefs.enabled;
+    setCrtLevel(nextCrt);
+    saveWebGL2Prefs(nextPrefs);
+  };
   useEffect(() => {
     setCameraShakeStrength(simRef.current.cam, shakeStrength);
     try {
@@ -2708,6 +2839,20 @@ export function HollowDungeonGame({
     }
 
     setRoomId(nextId);
+    // Sync LutLight2D biome palette ramp + trigger crisp Universal-Transition-Shader reveal on room entry!
+    setWebGL2LutOverride(canvasRef.current, buildDungeonBiomeLut(map.biome.palette, def.kind));
+    if (!sim.floorTransition && webgl2EnabledRef.current) {
+      const trPreset = pickRoomTransitionPreset(def.kind, map.biome.palette.midAccent);
+      triggerWebGL2Reveal(canvasRef.current, {
+        style: trPreset.style,
+        durationMs: trPreset.durationMs,
+        accentHex: trPreset.accentHex,
+        originUv: [
+          Math.max(0.12, Math.min(0.88, (safe.x - sim.cam.x) / VIEW_W)),
+          Math.max(0.15, Math.min(0.85, (safe.y - 18 - sim.cam.y) / VIEW_H)),
+        ],
+      });
+    }
     showBannerMsg(`${map.floorCode} · ${def.name}`, def.subtitle);
     persistRunFnRef.current(false);
   };
@@ -2762,6 +2907,13 @@ export function HollowDungeonGame({
     soundEngine.playSecretUnlock();
     spawnRing(sim.px, sim.py - 18, 68, opts.accentHex, 280);
     spawnParticles(sim.px, sim.py - 18, '#ffffff', 16, 3.6, -0.04);
+    const shaderStyle: WebGL2TransitionStyle = opts.headline.includes('试炼') || opts.headline.includes('BOSS')
+      ? 'pixelZigzag'
+      : opts.headline.includes('主题大层')
+        ? 'pixelStar'
+        : opts.headline.includes('隐藏')
+          ? 'pixelDissolve'
+          : 'diamondGrid';
     sim.floorTransition = {
       elapsedMs: 0,
       closeMs: 480,
@@ -2777,6 +2929,7 @@ export function HollowDungeonGame({
       expiredNote: opts.expiredNote,
       originScreenX: ox,
       originScreenY: oy,
+      shaderStyle,
       onSwap: opts.onSwap,
     };
   };
@@ -6249,6 +6402,7 @@ export function HollowDungeonGame({
         const totalMs = ft.closeMs + ft.holdMs + ft.openMs;
         if (ft.elapsedMs >= totalMs) {
           sim.floorTransition = null;
+          setWebGL2ManualTransition(canvasRef.current, null);
         }
         // Freeze controls only during Close + Hold (660ms); player regains instant control during Open!
         if (ft.elapsedMs < ft.closeMs + ft.holdMs) {
@@ -6624,6 +6778,7 @@ export function HollowDungeonGame({
         (sim.musicBoostMs > 0 ? 1.16 : 1) *
         (sim.isUmbrellaGliding ? 1.1 : 1);
       const maxMoveSp = 3.9 * (1 + agiLv * 0.08) * quirkSpeedMult * moveRelic.speedMult;
+      if (sim.dashTrailCdMs > 0) sim.dashTrailCdMs = Math.max(0, sim.dashTrailCdMs - dt);
       if (sim.dashMs <= 0) {
         if (moveLeft && !moveRight) {
           // Snappy directional reversal acceleration (1.45x braking boost when turning around!)
@@ -6638,13 +6793,19 @@ export function HollowDungeonGame({
           sim.vx *= Math.pow(sim.grounded ? 0.68 : 0.84, step);
           if (Math.abs(sim.vx) < 0.1) sim.vx = 0;
         }
-      } else {
+      } else if (sim.dashTrailCdMs <= 0) {
+        sim.dashTrailCdMs = 24;
         sim.afterimages.push({
           x: sim.px,
           y: sim.py,
           color: curWeapon.colorOuter,
-          life: 185,
-          maxLife: 185,
+          coreColor: curWeapon.colorCore,
+          facing: sim.facing,
+          scaleX: sim.playerScaleX,
+          scaleY: sim.playerScaleY,
+          nowSnap: now,
+          life: 215,
+          maxLife: 215,
         });
       }
 
@@ -7135,6 +7296,11 @@ export function HollowDungeonGame({
                 x: sim.px - dCos * ai * 14,
                 y: sim.py - dSin * ai * 6,
                 color: colorOuter,
+                coreColor: colorCore,
+                facing: sim.facing,
+                scaleX: 1.18,
+                scaleY: 0.86,
+                nowSnap: now,
                 life: 210 - ai * 30,
                 maxLife: 210,
               });
@@ -7257,6 +7423,21 @@ export function HollowDungeonGame({
             sim.vy = curQuirk.kind === 'skateboardBoost' ? -8.65 : -7.7;
             sim.jumpCutEligible = false;
             triggerPlayerSquash(0.74, 1.32, 185);
+            // SpriteTrail upward silhouette burst on Rising Dragon Uppercut!
+            for (let ui = 0; ui < 3; ui++) {
+              sim.afterimages.push({
+                x: sim.px,
+                y: sim.py + ui * 9,
+                color: colorOuter,
+                coreColor: colorCore,
+                facing: sim.facing,
+                scaleX: 0.78,
+                scaleY: 1.26,
+                nowSnap: now,
+                life: 230 - ui * 40,
+                maxLife: 230,
+              });
+            }
             const upRange = Math.round(
               Math.max(76, curWeapon.range * 1.25) * rarityRangeMult * masteryRangeMult
             );
@@ -7350,13 +7531,16 @@ export function HollowDungeonGame({
               sim.vx = Math.cos(slashAngle) * 6.4;
               if (!sim.grounded) sim.vy = Math.min(sim.vy, Math.sin(slashAngle) * 2.4);
               sim.afterimages.push(
-                { x: sim.px, y: sim.py, color: colorOuter, life: 150, maxLife: 150 },
+                { x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 },
                 {
                   x: sim.px - Math.cos(slashAngle) * 10,
                   y: sim.py - Math.sin(slashAngle) * 6,
                   color: colorCore,
-                  life: 120,
-                  maxLife: 120,
+                  coreColor: '#ffffff',
+                  facing: sim.facing,
+                  nowSnap: now,
+                  life: 135,
+                  maxLife: 165,
                 }
               );
             } else {
@@ -7388,7 +7572,7 @@ export function HollowDungeonGame({
             }
           } else if (style === 'spear' && comboStep === 2) {
             sim.vx = Math.cos(slashAngle) * 5.8;
-            sim.afterimages.push({ x: sim.px, y: sim.py, color: colorCore, life: 150, maxLife: 150 });
+            sim.afterimages.push({ x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 });
           }
 
           sim.swingAnimMs = isSpinMove
@@ -9335,13 +9519,19 @@ export function HollowDungeonGame({
           sim.vy = Math.min(9.5, sim.vy + 0.36 * step);
         }
       }
-      if (sim.diveSlamActive) {
+      if (sim.diveSlamActive && sim.dashTrailCdMs <= 0) {
+        sim.dashTrailCdMs = 26;
         sim.afterimages.push({
           x: sim.px,
           y: sim.py,
           color: sim.diveSlamColor,
-          life: 160,
-          maxLife: 160,
+          coreColor: sim.diveSlamCore,
+          facing: sim.facing,
+          scaleX: 0.82,
+          scaleY: 1.22,
+          nowSnap: now,
+          life: 185,
+          maxLife: 185,
         });
       }
 
@@ -10953,7 +11143,10 @@ export function HollowDungeonGame({
           sim.vx = (pdx / pd) * 12.5;
           sim.vy = (pdy / pd) * 11.0;
           sim.grounded = false;
-          sim.afterimages.push({ x: sim.px, y: sim.py, color: hk.colorOuter, life: 130, maxLife: 130 });
+          if (sim.dashTrailCdMs <= 0) {
+            sim.dashTrailCdMs = 24;
+            sim.afterimages.push({ x: sim.px, y: sim.py, color: hk.colorOuter, coreColor: hk.colorCore, facing: sim.facing, nowSnap: now, life: 155, maxLife: 155 });
+          }
           if (pd < 34 || hk.lifeMs <= 0) {
             if (targetEn) {
               damageEnemy(targetEn, Math.max(3.5, Math.round(effDmg * 1.35 * 10) / 10), hk.colorOuter, pdx >= 0 ? 1 : -1, false, {
@@ -11942,10 +12135,7 @@ export function HollowDungeonGame({
       }
 
       for (const af of sim.afterimages) {
-        ctx.save();
-        ctx.globalAlpha = (af.life / af.maxLife) * 0.45;
-        rect(ctx, af.x - 9, af.y - 34, 18, 34, af.color);
-        ctx.restore();
+        drawSilhouetteAfterimage(ctx, af, charRef.current);
       }
 
       // Render Hired Wolf-Blade Mercenary Companion!
@@ -12740,36 +12930,46 @@ export function HollowDungeonGame({
         ctx.restore();
       }
 
-      // ---- FAST & CINEMATIC 940ms PORTAL-WARP FLOOR TRANSITION OVERLAY ----
+      // ---- FAST & CINEMATIC PORTAL-WARP FLOOR TRANSITION OVERLAY (WebGL2 Universal-Transition-Shader + 2D Fallback) ----
       if (sim.floorTransition) {
         const ft = sim.floorTransition;
         const maxR = Math.hypot(VIEW_W, VIEW_H);
         const cxPlayer = Math.max(40, Math.min(VIEW_W - 40, sim.px - camX));
         const cyPlayer = Math.max(40, Math.min(VIEW_H - 40, sim.py - 18 - camY));
+        const useWebglShader = webgl2EnabledRef.current;
 
         ctx.save();
         if (ft.elapsedMs < ft.closeMs) {
-          // Phase 1: Radial Iris Collapse + Swirling Portal Suction Ring!
+          // Phase 1: Retro Pixel Shader Close (diamondGrid / pixelZigzag / pixelStar / pixelDissolve)!
           const p = Math.min(1, ft.elapsedMs / ft.closeMs);
           const ease = p * p;
-          const rOpen = Math.max(0, maxR * (1 - ease));
-          ctx.fillStyle = '#050814';
-          ctx.beginPath();
-          ctx.rect(0, 0, VIEW_W, VIEW_H);
-          if (rOpen > 1) ctx.arc(ft.originScreenX, ft.originScreenY, rOpen, 0, Math.PI * 2, true);
-          ctx.fill('evenodd');
-
-          // Glowing iris edge ring
-          if (rOpen > 2) {
-            ctx.strokeStyle = ft.accentHex;
-            ctx.lineWidth = 4;
-            ctx.globalAlpha = 0.85;
+          if (useWebglShader) {
+            setWebGL2ManualTransition(canvasRef.current, {
+              style: ft.shaderStyle,
+              progress: ease,
+              accentHex: ft.accentHex,
+              originUv: [ft.originScreenX / VIEW_W, ft.originScreenY / VIEW_H],
+            });
+          } else {
+            const rOpen = Math.max(0, maxR * (1 - ease));
+            ctx.fillStyle = '#050814';
             ctx.beginPath();
-            ctx.arc(ft.originScreenX, ft.originScreenY, rOpen, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.rect(0, 0, VIEW_W, VIEW_H);
+            if (rOpen > 1) ctx.arc(ft.originScreenX, ft.originScreenY, rOpen, 0, Math.PI * 2, true);
+            ctx.fill('evenodd');
+
+            if (rOpen > 2) {
+              ctx.strokeStyle = ft.accentHex;
+              ctx.lineWidth = 4;
+              ctx.globalAlpha = 0.85;
+              ctx.beginPath();
+              ctx.arc(ft.originScreenX, ft.originScreenY, rOpen, 0, Math.PI * 2);
+              ctx.stroke();
+            }
           }
         } else if (ft.elapsedMs < ft.closeMs + ft.holdMs) {
-          // Phase 2: Crisp 380ms Hyperspace Floor Descent Card (1-5 -> 2-1)!
+          // Phase 2: Crisp Hyperspace Floor Descent Card (clear shader mask so card renders razor-sharp!)
+          if (useWebglShader) setWebGL2ManualTransition(canvasRef.current, null);
           const hp = (ft.elapsedMs - ft.closeMs) / ft.holdMs;
           ctx.fillStyle = '#050814';
           ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -12825,22 +13025,31 @@ export function HollowDungeonGame({
           rect(ctx, pBarX, pBarY, Math.max(4, Math.round(pBarW * Math.min(1, hp))), 4, ft.accentHex);
           rect(ctx, pBarX, pBarY, Math.max(4, Math.round(pBarW * Math.min(1, hp))), 1, '#ffffff');
         } else {
-          // Phase 3: Radial Iris Burst Open centered on new spawn!
+          // Phase 3: Retro Pixel Shader Reveal Burst centered on new spawn!
           const op = Math.min(1, (ft.elapsedMs - ft.closeMs - ft.holdMs) / ft.openMs);
           const ease = 1 - Math.pow(1 - op, 2.2);
-          const rOpen = maxR * ease;
-          ctx.fillStyle = '#050814';
-          ctx.beginPath();
-          ctx.rect(0, 0, VIEW_W, VIEW_H);
-          if (rOpen > 1) ctx.arc(cxPlayer, cyPlayer, rOpen, 0, Math.PI * 2, true);
-          ctx.fill('evenodd');
+          if (useWebglShader) {
+            setWebGL2ManualTransition(canvasRef.current, {
+              style: ft.shaderStyle,
+              progress: Math.max(0, 1 - ease),
+              accentHex: ft.accentHex,
+              originUv: [cxPlayer / VIEW_W, cyPlayer / VIEW_H],
+            });
+          } else {
+            const rOpen = maxR * ease;
+            ctx.fillStyle = '#050814';
+            ctx.beginPath();
+            ctx.rect(0, 0, VIEW_W, VIEW_H);
+            if (rOpen > 1) ctx.arc(cxPlayer, cyPlayer, rOpen, 0, Math.PI * 2, true);
+            ctx.fill('evenodd');
 
-          ctx.strokeStyle = ft.accentHex;
-          ctx.lineWidth = 4 * (1 - op * 0.5);
-          ctx.globalAlpha = 0.9 * (1 - op);
-          ctx.beginPath();
-          ctx.arc(cxPlayer, cyPlayer, rOpen, 0, Math.PI * 2);
-          ctx.stroke();
+            ctx.strokeStyle = ft.accentHex;
+            ctx.lineWidth = 4 * (1 - op * 0.5);
+            ctx.globalAlpha = 0.9 * (1 - op);
+            ctx.beginPath();
+            ctx.arc(cxPlayer, cyPlayer, rOpen, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
@@ -13642,6 +13851,28 @@ export function HollowDungeonGame({
                       }`}
                     >
                       {reduceFlash ? '开启' : '关闭'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-active={crtLevel !== 'off' ? 'true' : undefined}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      cycleDungeonCrtLevel();
+                    }}
+                    title="开启复古像素 CRT 扫描线与磷光微栅（WebGL2 零模糊滤镜）"
+                    className="px-btn justify-between"
+                  >
+                    <span>📺 复古CRT</span>
+                    <span
+                      className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-black ${
+                        crtLevel !== 'off'
+                          ? 'bg-sky-500/25 text-sky-200'
+                          : 'bg-black/35 text-[var(--px-muted)]'
+                      }`}
+                    >
+                      {crtLevel === 'classic' ? '经典' : crtLevel === 'subtle' ? '轻度' : '关闭'}
                     </span>
                   </button>
 

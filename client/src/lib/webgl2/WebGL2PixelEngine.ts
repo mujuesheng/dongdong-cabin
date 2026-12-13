@@ -17,6 +17,12 @@
  */
 
 import type { WebGL2SceneShaderParams } from './webgl2Config';
+import {
+  EMPTY_LUT,
+  EMPTY_TRANSITION,
+  type WebGL2LutRamp,
+  type WebGL2TransitionUniforms,
+} from './webgl2EffectsState';
 
 const FULLSCREEN_VERT = `#version 300 es
 precision highp float;
@@ -99,6 +105,22 @@ uniform vec3 uWaterBand;      // x=minY, y=maxY, z=strength (in top-down UV)
 uniform float uGodRayStrength;
 uniform vec3 uGodRayColor;
 uniform float uBayerDither;
+
+// LutLight2D 3-stop palette-preserving ramp
+uniform vec3 uLutShadow;
+uniform vec3 uLutMid;
+uniform vec3 uLutHighlight;
+uniform float uLutStrength;
+
+// Optional retro pixel CRT scanline/phosphor filter (0 = off, 0.42 = subtle, 0.85 = classic)
+uniform float uCrtStrength;
+
+// Universal-Transition-Shader (8 true-pixel retro recipes, CC0-inspired)
+uniform int uTransType;
+uniform float uTransProgress;
+uniform vec2 uTransOrigin;
+uniform vec3 uTransFill;
+uniform vec3 uTransEdge;
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -189,6 +211,21 @@ void main() {
   graded = (graded - 0.5) * uContrast + 0.5;
   graded = clamp(graded, 0.0, 1.0);
 
+  // 4B. LutLight2D Palette-Preserving 3-Stop Biome Color Ramp
+  if (uLutStrength > 0.001) {
+    float lutLuma = clamp(lumaOf(graded), 0.0, 1.0);
+    // Stepped 10-band luminance lookup with micro Bayer dither keeps pixel ramps clean
+    float qLuma = clamp((floor(lutLuma * 10.0 + bayer4(gridPx) * 0.4 + 0.5)) / 10.0, 0.0, 1.0);
+    vec3 rampCol = qLuma < 0.5
+      ? mix(uLutShadow, uLutMid, qLuma * 2.0)
+      : mix(uLutMid, uLutHighlight, (qLuma - 0.5) * 2.0);
+    // Blend while preserving original luminance & high-chroma emissives
+    float satKeep = max(graded.r, max(graded.g, graded.b)) - min(graded.r, min(graded.g, graded.b));
+    float lutWeight = uLutStrength * (1.0 - satKeep * 0.35);
+    vec3 tinted = mix(graded, graded * (0.62 + rampCol * 0.72) + rampCol * 0.14, lutWeight);
+    graded = clamp(tinted, 0.0, 1.0);
+  }
+
   // 5. Pixelcore Quantized GPU Bloom (separable FBO bloom + Bayer stepped levels!)
   vec3 bloom = texture(uBloom, vUv).rgb;
   float bDith = bayer4(gridPx);
@@ -224,6 +261,91 @@ void main() {
   // 8. Final subtle 4x4 Bayer micro-dither for crisp 16-bit Pixelcore cohesion
   if (uBayerDither > 0.0001) {
     graded = clamp(graded + bDith * uBayerDither, 0.0, 1.0);
+  }
+
+  // 8B. Optional Crisp Pixel-Row CRT Filter (Godot-3-2D-CRT-Shader inspired, zero blur!)
+  if (uCrtStrength > 0.001) {
+    float scanWave = 0.5 + 0.5 * sin(uv.y * uSrcSize.y * 3.14159265 * 2.0);
+    float scanMask = 1.0 - (1.0 - scanWave) * (0.22 * uCrtStrength);
+    // Subtle RGB phosphor aperture grille aligned to output pixels
+    float subX = mod(floor(gl_FragCoord.x), 3.0);
+    vec3 grille = vec3(
+      subX < 0.5 ? 1.04 : 0.97,
+      (subX >= 0.5 && subX < 1.5) ? 1.04 : 0.97,
+      subX >= 1.5 ? 1.04 : 0.97
+    );
+    graded *= mix(vec3(1.0), grille, 0.55 * uCrtStrength);
+    graded *= scanMask;
+    // Gentle arcade bezel vignette around outer corners
+    vec2 crtC = (uv - 0.5) * 2.0;
+    float corner = dot(crtC * crtC, crtC * crtC);
+    graded *= (1.0 - smoothstep(0.55, 1.45, corner) * 0.24 * uCrtStrength);
+    graded = clamp(graded, 0.0, 1.0);
+  }
+
+  // 9. Universal-Transition-Shader (8 True-Pixel Retro Wipes, quantized to logical pixel blocks!)
+  if (uTransType > 0 && uTransProgress > 0.001) {
+    float p = clamp(uTransProgress, 0.0, 1.0);
+    // Quantize transition sampling to crisp 4x4 logical pixel blocks for authentic 16-bit edges
+    vec2 qPx = floor(gridPx / 4.0) * 4.0 + 2.0;
+    vec2 qUv = qPx / max(uSrcSize, vec2(1.0));
+    float aspect = uSrcSize.x / max(uSrcSize.y, 1.0);
+    float threshold = 1.0;
+
+    if (uTransType == 1) {
+      // 1: Diamond Grid (classic GBA/SNES staggered diamond checkerboard sweep)
+      float cellSize = 24.0;
+      vec2 cellUv = fract(qPx / cellSize) - 0.5;
+      float diamond = abs(cellUv.x) + abs(cellUv.y); // 0 at center, 1 at corners
+      float sweep = (qUv.x * 0.65 + qUv.y * 0.35);
+      threshold = diamond * 0.55 + sweep * 0.45;
+    } else if (uTransType == 2) {
+      // 2: Pixel Iris (pixelated circular aperture centered on uTransOrigin)
+      vec2 d = (qUv - uTransOrigin) * vec2(aspect, 1.0);
+      float maxDist = length(vec2(max(uTransOrigin.x, 1.0 - uTransOrigin.x) * aspect, max(uTransOrigin.y, 1.0 - uTransOrigin.y)));
+      threshold = 1.0 - clamp(length(d) / max(0.001, maxDist), 0.0, 1.0);
+    } else if (uTransType == 3) {
+      // 3: Pixel Dissolve (4x4 ordered Bayer matrix sand/stardust dissolve)
+      float bVal = bayer4(floor(gridPx / 3.0)) + 0.5;
+      threshold = clamp(bVal * 0.82 + qUv.y * 0.18, 0.0, 1.0);
+    } else if (uTransType == 4) {
+      // 4: Pixel Blinds (stepped horizontal venetian shutter)
+      float band = fract(qUv.y * 12.0);
+      threshold = clamp(band * 0.72 + qUv.x * 0.28, 0.0, 1.0);
+    } else if (uTransType == 5) {
+      // 5: Pixel Clock (radial radar sweep from 12 o'clock)
+      vec2 d = qUv - uTransOrigin;
+      float ang = atan(d.x, -d.y); // -PI..PI, 0 at top
+      float normAng = fract(ang / 6.2831853 + 1.0);
+      threshold = normAng;
+    } else if (uTransType == 6) {
+      // 6: Pixel Curtain (symmetrical twin stage curtains)
+      float edgeDist = min(qUv.x, 1.0 - qUv.x) * 2.0; // 0 at sides, 1 at center
+      threshold = clamp(edgeDist * 0.88 + abs(qUv.y - 0.5) * 0.24, 0.0, 1.0);
+    } else if (uTransType == 7) {
+      // 7: Pixel Zigzag (arcade sawtooth battle wipe)
+      float tooth = abs(fract(qUv.y * 10.0) - 0.5) * 0.22;
+      threshold = clamp(qUv.x * 0.82 + tooth, 0.0, 1.0);
+    } else {
+      // 8: Pixel Star (8-point star iris burst)
+      vec2 d = (qUv - uTransOrigin) * vec2(aspect, 1.0);
+      float r = length(d);
+      float a = atan(d.y, d.x);
+      float starWave = 0.78 + 0.22 * cos(a * 5.0 - p * 2.6);
+      float maxDist = length(vec2(aspect * 0.72, 0.72));
+      threshold = 1.0 - clamp(r / max(0.001, maxDist * starWave), 0.0, 1.0);
+    }
+
+    // Map p smoothly across [0, 1] with a bright 1-band accent frontier!
+    float cutoff = p * 1.08;
+    float edgeBand = 0.055;
+    if (threshold <= cutoff) {
+      if (p < 0.992 && threshold > cutoff - edgeBand) {
+        graded = mix(uTransEdge, vec3(1.0), 0.25);
+      } else {
+        graded = uTransFill;
+      }
+    }
   }
 
   fragColor = vec4(graded, 1.0);
@@ -328,6 +450,16 @@ export class WebGL2PixelEngine {
   private uCompGodRayStrength: WebGLUniformLocation | null = null;
   private uCompGodRayColor: WebGLUniformLocation | null = null;
   private uCompBayerDither: WebGLUniformLocation | null = null;
+  private uCompLutShadow: WebGLUniformLocation | null = null;
+  private uCompLutMid: WebGLUniformLocation | null = null;
+  private uCompLutHighlight: WebGLUniformLocation | null = null;
+  private uCompLutStrength: WebGLUniformLocation | null = null;
+  private uCompCrtStrength: WebGLUniformLocation | null = null;
+  private uCompTransType: WebGLUniformLocation | null = null;
+  private uCompTransProgress: WebGLUniformLocation | null = null;
+  private uCompTransOrigin: WebGLUniformLocation | null = null;
+  private uCompTransFill: WebGLUniformLocation | null = null;
+  private uCompTransEdge: WebGLUniformLocation | null = null;
 
   private contextLost = false;
   private disposed = false;
@@ -417,6 +549,16 @@ export class WebGL2PixelEngine {
       this.uCompGodRayStrength = gl.getUniformLocation(this.compositeProg, 'uGodRayStrength');
       this.uCompGodRayColor = gl.getUniformLocation(this.compositeProg, 'uGodRayColor');
       this.uCompBayerDither = gl.getUniformLocation(this.compositeProg, 'uBayerDither');
+      this.uCompLutShadow = gl.getUniformLocation(this.compositeProg, 'uLutShadow');
+      this.uCompLutMid = gl.getUniformLocation(this.compositeProg, 'uLutMid');
+      this.uCompLutHighlight = gl.getUniformLocation(this.compositeProg, 'uLutHighlight');
+      this.uCompLutStrength = gl.getUniformLocation(this.compositeProg, 'uLutStrength');
+      this.uCompCrtStrength = gl.getUniformLocation(this.compositeProg, 'uCrtStrength');
+      this.uCompTransType = gl.getUniformLocation(this.compositeProg, 'uTransType');
+      this.uCompTransProgress = gl.getUniformLocation(this.compositeProg, 'uTransProgress');
+      this.uCompTransOrigin = gl.getUniformLocation(this.compositeProg, 'uTransOrigin');
+      this.uCompTransFill = gl.getUniformLocation(this.compositeProg, 'uTransFill');
+      this.uCompTransEdge = gl.getUniformLocation(this.compositeProg, 'uTransEdge');
 
       this.srcW = 0;
       this.srcH = 0;
@@ -445,7 +587,12 @@ export class WebGL2PixelEngine {
     timeSec: number,
     params: WebGL2SceneShaderParams,
     displayWidth?: number,
-    displayHeight?: number
+    displayHeight?: number,
+    extras?: {
+      lut?: WebGL2LutRamp;
+      crtStrength?: number;
+      transition?: WebGL2TransitionUniforms;
+    }
   ): boolean {
     if (!this.isReady) return false;
     const gl = this.gl!;
@@ -538,6 +685,20 @@ export class WebGL2PixelEngine {
     gl.uniform1f(this.uCompGodRayStrength, params.godRayStrength);
     gl.uniform3f(this.uCompGodRayColor, params.godRayColor[0], params.godRayColor[1], params.godRayColor[2]);
     gl.uniform1f(this.uCompBayerDither, params.bayerDither);
+
+    const lut = extras?.lut ?? EMPTY_LUT;
+    gl.uniform3f(this.uCompLutShadow, lut.shadow[0], lut.shadow[1], lut.shadow[2]);
+    gl.uniform3f(this.uCompLutMid, lut.mid[0], lut.mid[1], lut.mid[2]);
+    gl.uniform3f(this.uCompLutHighlight, lut.highlight[0], lut.highlight[1], lut.highlight[2]);
+    gl.uniform1f(this.uCompLutStrength, lut.strength);
+    gl.uniform1f(this.uCompCrtStrength, extras?.crtStrength ?? 0);
+
+    const tr = extras?.transition ?? EMPTY_TRANSITION;
+    gl.uniform1i(this.uCompTransType, tr.typeId);
+    gl.uniform1f(this.uCompTransProgress, tr.progress);
+    gl.uniform2f(this.uCompTransOrigin, tr.origin[0], tr.origin[1]);
+    gl.uniform3f(this.uCompTransFill, tr.fillColor[0], tr.fillColor[1], tr.fillColor[2]);
+    gl.uniform3f(this.uCompTransEdge, tr.edgeColor[0], tr.edgeColor[1], tr.edgeColor[2]);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
