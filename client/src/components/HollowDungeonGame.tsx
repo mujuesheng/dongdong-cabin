@@ -1293,6 +1293,7 @@ function createInitialSim() {
     grounded: false,
     coyoteMs: 0,
     jumpBufferMs: 0,
+    jumpCutEligible: false,
     dashBufferMs: 0,
     attackBufferMs: 0,
     playerScaleX: 1,
@@ -2572,6 +2573,7 @@ export function HollowDungeonGame({
     sim.summonTargetId = null;
     sim.summonTargetTimerMs = 0;
     sim.uppercutsUsedInAir = 0;
+    sim.jumpCutEligible = false;
     sim.cameraPeekDir = 0;
     sim.cameraPeekHoldMs = 0;
     sim.cameraPeekOffsetY = 0;
@@ -4946,6 +4948,7 @@ export function HollowDungeonGame({
     const triggerPogoBounce = (impactX: number, impactY: number, color: string, label?: string) => {
       const sim = simRef.current;
       sim.vy = -8.2;
+      sim.jumpCutEligible = false;
       sim.jumpsLeft = 1; // Native Double Jump restored on pogo!
       sim.dashCooldownMs = 0; // Native Shadow Dash restored on pogo!
       sim.pogoGraceMs = 175;
@@ -6670,6 +6673,7 @@ export function HollowDungeonGame({
         } else if (sim.grounded || sim.coyoteMs > 0) {
           sim.jumpBufferMs = 0;
           sim.vy = curQuirk.kind === 'skateboardBoost' ? -8.65 : -7.7;
+          sim.jumpCutEligible = true;
           sim.grounded = false;
           sim.coyoteMs = 0;
           sim.jumpsLeft = 1;
@@ -6686,6 +6690,7 @@ export function HollowDungeonGame({
           // Mid-air double jump requires a fresh press (never auto-consumed by landing jump buffer!)
           sim.jumpBufferMs = 0;
           sim.vy = curQuirk.kind === 'skateboardBoost' ? -8.15 : -7.35;
+          sim.jumpCutEligible = true;
           sim.jumpsLeft -= 1;
           triggerPlayerSquash(0.74, 1.30, 170);
           if (curQuirk.kind === 'skateboardBoost') sim.skateKickflipMs = 320;
@@ -6705,8 +6710,10 @@ export function HollowDungeonGame({
         }
       }
 
-      // Variable jump height cut: releasing Jump early while ascending gives crisp short-hops!
-      if (!sim.grounded && sim.vy < -2.6 && !holdJump && sim.dashMs <= 0 && !sim.diveSlamActive) {
+      // Variable jump height cut: ONLY applies to normal/double jumps — never damps Uppercut, Bounce Pads, or Pogo!
+      if (sim.grounded || sim.vy >= 0) {
+        sim.jumpCutEligible = false;
+      } else if (sim.jumpCutEligible && sim.vy < -2.6 && !holdJump && sim.dashMs <= 0 && !sim.diveSlamActive) {
         sim.vy *= Math.pow(0.84, step);
       }
 
@@ -7247,7 +7254,9 @@ export function HollowDungeonGame({
             sim.uppercutsUsedInAir += 1;
             sim.swingAnimMs = 195;
             sim.meleeAnimKind = 'overhead';
-            sim.vy = -6.6;
+            sim.vy = curQuirk.kind === 'skateboardBoost' ? -8.65 : -7.7;
+            sim.jumpCutEligible = false;
+            triggerPlayerSquash(0.74, 1.32, 185);
             const upRange = Math.round(
               Math.max(76, curWeapon.range * 1.25) * rarityRangeMult * masteryRangeMult
             );
@@ -9373,6 +9382,7 @@ export function HollowDungeonGame({
             sim.py = plat.y;
             if (plat.bounce) {
               sim.vy = -10.2;
+              sim.jumpCutEligible = false;
               sim.jumpsLeft = 1;
               sim.uppercutsUsedInAir = 0;
               sim.dashCooldownMs = 0;
