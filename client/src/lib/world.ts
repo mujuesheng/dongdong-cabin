@@ -2,6 +2,7 @@ export type WorldZone =
   | 'pond'
   | 'farm'
   | 'yard'
+  | 'valley_iso'
   | 'station'
   | 'hotspring'
   | 'market'
@@ -193,6 +194,7 @@ export const WORLD_ZONES: {
   { id: 'pond', name: '绒溪鱼塘', emoji: '🎣', group: 'outdoor', desc: '木栈桥垂钓、捞漂流瓶' },
   { id: 'farm', name: '像素农场', emoji: '🌾', group: 'outdoor', desc: '种菜浇水、风车与小鸡' },
   { id: 'yard', name: '小屋庭院', emoji: '🏡', group: 'outdoor', desc: '东东的小木屋正门与信箱' },
+  { id: 'valley_iso', name: '东东绒谷·2.5D全景', emoji: '🏞️', group: 'outdoor', desc: '2.5D 斜俯视无缝全景大镇，一步漫游小屋、农场、鱼塘、飞瀑温泉、车站与夜市！' },
   { id: 'station', name: '森林车站', emoji: '🚉', group: 'outdoor', desc: 'K404 午夜怪谈列车发车站与跨地区观光专列站台' },
   { id: 'seaside', name: '潮汐灯塔海滨镇', emoji: '🌊', group: 'outdoor', desc: '森林车站普通列车随时直达：金色沙滩赶海拾贝、灯塔栈桥深海垂钓、观星灯塔与海獭小馆！' },
   { id: 'hotspring', name: '樱花温泉', emoji: '🌸', group: 'outdoor', desc: '露天竹林温泉泡澡、山顶观星台、篝火烤棉花糖' },

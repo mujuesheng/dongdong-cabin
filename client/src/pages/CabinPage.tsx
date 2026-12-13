@@ -11,6 +11,7 @@ import { CommandPaletteModal, type CommandActionId } from '../components/Command
 import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
 import { tickAutoFarm } from '../lib/farmState';
+import { loadTownSeason, type TownSeason } from '../lib/townSeason';
 import { worldBgmEngine, type WorldBgmZone } from '../lib/worldBgm';
 import {
   loadExplorationProgress,
@@ -59,6 +60,15 @@ const LighthouseMysteryGame = lazy(() =>
 );
 const PixelMapleTown = lazy(() =>
   import('../components/PixelMapleTown').then((m) => ({ default: m.PixelMapleTown })),
+);
+const PixelValleyIsoMap = lazy(() =>
+  import('../components/PixelValleyIsoMap').then((m) => ({ default: m.PixelValleyIsoMap })),
+);
+const FishingMiniGameModal = lazy(() =>
+  import('../components/FishingMiniGameModal').then((m) => ({ default: m.FishingMiniGameModal })),
+);
+const GachaponModal = lazy(() =>
+  import('../components/GachaponModal').then((m) => ({ default: m.GachaponModal })),
 );
 const PixelZooPlaza = lazy(() =>
   import('../components/PixelZooPlaza').then((m) => ({ default: m.PixelZooPlaza })),
@@ -305,7 +315,26 @@ export function CabinPage() {
   const [muralOpen, setMuralOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [dailyNewsOpen, setDailyNewsOpen] = useState(false);
+  const [valleyFishingOpen, setValleyFishingOpen] = useState(false);
+  const [valleyGachaOpen, setValleyGachaOpen] = useState(false);
+  const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => !worldBgmEngine.getStatus().muted);
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
+
+  useEffect(() => {
+    const syncSeason = () => setSeason(loadTownSeason());
+    window.addEventListener('dongdong:season-changed', syncSeason);
+    const unsubBgm = worldBgmEngine.subscribe((st) => setBgmEnabled(!st.muted));
+    return () => {
+      window.removeEventListener('dongdong:season-changed', syncSeason);
+      unsubBgm();
+    };
+  }, []);
+
+  const handleToggleBgm = () => {
+    worldBgmEngine.unlock();
+    worldBgmEngine.toggleMute();
+  };
 
   // Global background Auto-Farm Manager idle earnings ticker (earns coins even indoors or in mini-games!)
   useEffect(() => {
@@ -468,7 +497,7 @@ export function CabinPage() {
       arcadeOpen
     ) {
       worldBgmEngine.stop(0.35);
-    } else if (zone === 'school' || zone === 'school_interior') {
+    } else if (zone === 'school' || zone === 'school_interior' || zone === 'valley_iso') {
       worldBgmEngine.playZone('yard', skyMode);
     } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior' || zone === 'ramen_interior' || zone === 'zoo_plaza') {
       worldBgmEngine.playZone('market', skyMode);
@@ -857,6 +886,29 @@ export function CabinPage() {
               onOpenGuide={() => setGuideOpen(true)}
               onTakePhoto={openPhotoStudio}
               equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'valley_iso' ? (
+        <ErrorBoundary
+          label="东东绒谷·2.5D全景"
+          resetKey={zone}
+          onReset={() => navigateToZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="展开东东绒谷 2.5D 全景大镇中..." />}>
+            <PixelValleyIsoMap
+              onChangeZone={navigateToZone}
+              onOpenMap={() => setMapOpen(true)}
+              onOpenFishing={() => setValleyFishingOpen(true)}
+              onOpenGacha={() => setValleyGachaOpen(true)}
+              onOpenMenu={() => setPaletteOpen(true)}
+              onCycleSky={handleCycleSky}
+              skyMode={skyMode}
+              season={season}
+              character={character}
+              pet={pet}
+              bgmEnabled={bgmEnabled}
+              onToggleBgm={handleToggleBgm}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1291,6 +1343,38 @@ export function CabinPage() {
           />
         </Suspense>
       )}
+      {valleyFishingOpen && (
+        <Suspense fallback={<LazyModalFallback label="展开绒溪垂钓钓具中..." />}>
+          <FishingMiniGameModal
+            open={valleyFishingOpen}
+            onClose={() => {
+              setValleyFishingOpen(false);
+              refreshAchievements();
+            }}
+            onOpenAquarium={() => {
+              setValleyFishingOpen(false);
+              setAquariumOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {valleyGachaOpen && (
+        <Suspense fallback={<LazyModalFallback label="启动星光扭蛋机中..." />}>
+          <GachaponModal
+            open={valleyGachaOpen}
+            onClose={() => {
+              setValleyGachaOpen(false);
+              refreshAchievements();
+            }}
+            onOpen3DViewer={(itemId) => {
+              setValleyGachaOpen(false);
+              open3DViewer(itemId);
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* Smooth Cinema Fade-to-Black Scene Transition Curtain */}
       <div
         aria-hidden="true"

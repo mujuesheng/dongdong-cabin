@@ -4127,6 +4127,17 @@ export function PixelOutdoorWorld({
             <button
               type="button"
               onClick={() => {
+                soundEngine.playDoorOpen();
+                onChangeZone('valley_iso');
+              }}
+              className="px-btn"
+              title="切换至 2.5D 全景无缝东东绒谷"
+            >
+              <span>🏞️ 全景</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 if (zone === 'yard') {
                   handleEnterCabin();
                 } else {
@@ -4553,6 +4564,18 @@ export function PixelOutdoorWorld({
         >
           <MapIcon className="h-3.5 w-3.5 shrink-0" />
           <span>地图</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playDoorOpen();
+            onChangeZone('valley_iso');
+          }}
+          className="px-btn"
+          title="切换至 2.5D 全景无缝东东绒谷"
+        >
+          <span>🏞️ 全景</span>
         </button>
 
         {zone !== 'yard' && (

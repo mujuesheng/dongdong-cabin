@@ -16,6 +16,10 @@ import {
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
 import { drawGraniteBoulder } from './newOutdoorScenes';
+import {
+  drawIsoCastShadow,
+  drawIsoFernTuft,
+} from './isoPixelAtlas';
 
 export const AURORA_W = 640;
 export const AURORA_H = 360;
@@ -1783,6 +1787,7 @@ function getTerrainCache(skyMode: SkyMode): HTMLCanvasElement | null {
   ];
   for (let i = 0; i < hollySpots.length; i++) {
     const [bx, by] = hollySpots[i];
+    drawIsoCastShadow(ctx, bx + 3, by + 6, 16, 5, 0.24);
     fillPixelEllipse(ctx, bx, by + 5, 15, 5, snowDeep);
     fillPixelEllipse(ctx, bx, by, 14, 10, '#0d2621');
     fillPixelEllipse(ctx, bx, by - 1, 12, 8, '#17473e');
@@ -1796,6 +1801,57 @@ function getTerrainCache(skyMode: SkyMode): HTMLCanvasElement | null {
     rect(ctx, bx + 2, by + 1, 3, 3, '#e11d48');
     px(ctx, bx + 2, by + 1, '#fecdd3');
     rect(ctx, bx + 6, by - 2, 2, 2, '#dc2626');
+  }
+
+  // Snowy mossy granite outcrop rocks flanking the frozen lake & cobblestone promenade verges
+  const outcropRocks: ReadonlyArray<readonly [number, number, number, number]> = [
+    [478, 466, 26, 17],
+    [486, 514, 22, 15],
+    [814, 468, 25, 16],
+    [820, 518, 21, 14],
+    [74, 594, 22, 14],
+    [224, 608, 20, 13],
+    [932, 602, 22, 14],
+    [1168, 594, 24, 15],
+    [340, 684, 24, 15],
+    [912, 686, 22, 14],
+  ];
+  for (let i = 0; i < outcropRocks.length; i++) {
+    const [rx0, ry0, rw, rh] = outcropRocks[i];
+    drawIsoCastShadow(ctx, rx0 + Math.round(rw * 0.56), ry0 + rh + 1, Math.round(rw * 0.6), 5, 0.24);
+    drawGraniteBoulder(
+      ctx,
+      rx0,
+      ry0,
+      rw,
+      rh,
+      skyMode === 'night' ? '#58697f' : '#7b8b9e',
+      true,
+      false,
+      2400 + i * 11,
+      'winter',
+      skyMode
+    );
+  }
+
+  // Frosted evergreen fern & holly berry micro-tufts tucked beside rocks, lake shore & path borders
+  const frostFernSpots: ReadonlyArray<readonly [number, number]> = [
+    [474, 486], [492, 534], [834, 488], [838, 536],
+    [98, 608], [248, 616], [434, 646], [568, 672],
+    [762, 668], [954, 614], [1148, 608], [1228, 636],
+    [142, 684], [462, 696], [858, 694], [1166, 688],
+  ];
+  for (let i = 0; i < frostFernSpots.length; i++) {
+    const [fx, fy] = frostFernSpots[i];
+    drawIsoFernTuft(ctx, fx, fy, 2450 + i, skyMode);
+    // Crisp frost tip dusting & twin crimson winter holly berries
+    rect(ctx, fx - 4, fy - 4, 3, 1, snowHi);
+    rect(ctx, fx + 2, fy - 5, 3, 1, snowHi);
+    if (i % 2 === 0) {
+      rect(ctx, fx - 1, fy - 2, 2, 2, '#dc2626');
+      px(ctx, fx - 1, fy - 2, '#fecdd3');
+      rect(ctx, fx + 2, fy - 1, 2, 2, '#e11d48');
+    }
   }
 
   terrainBackdropCache.set(skyMode, canvas);
@@ -2043,11 +2099,8 @@ function drawHiResSprucePine(
   const y = Math.round(groundY);
   const sway = Math.round(Math.sin(t * 1.25 + seed) * 1.4 * scale);
 
-  // Cast snow shadow
-  ctx.save();
-  ctx.globalAlpha = 0.26;
-  fillPixelEllipse(ctx, x + 3, y + 3, Math.round(31 * scale), Math.round(8 * scale), '#1b3452');
-  ctx.restore();
+  // Grounded directional cast shadow beneath snow-laden spruce pine
+  drawIsoCastShadow(ctx, x + Math.round(9 * scale), y + Math.round(4 * scale), Math.round(34 * scale), Math.round(9 * scale), 0.28);
 
   // Gnarled textured bark trunk + stepped irregular snow drifts banked around roots
   const trunkH = Math.round(30 * scale);
@@ -3308,20 +3361,39 @@ function drawHiResAlpineStreetLamp(
 ): void {
   const shimmer = 0.88 + 0.12 * Math.sin(t * 4.6 + idx * 1.9);
 
-  // Cast warm golden lantern light pool onto the cobblestone promenade & snow!
+  // Cast warm golden lantern light pool reflected softly on the snow & cobblestone promenade!
+  const poolRx = skyMode === 'night' ? 62 : skyMode === 'sunset' ? 48 : 34;
+  const poolRy = skyMode === 'night' ? 19 : skyMode === 'sunset' ? 15 : 11;
+  drawPixelGlow(
+    ctx,
+    lx,
+    ly + 5,
+    poolRx,
+    '#fbbf24',
+    (skyMode === 'night' ? 0.28 : skyMode === 'sunset' ? 0.2 : 0.12) * shimmer,
+    poolRy,
+    4
+  );
   drawPixelGlow(
     ctx,
     lx,
     ly + 4,
-    skyMode === 'night' ? 48 : 28,
+    Math.round(poolRx * 0.56),
     '#fef08a',
-    (skyMode === 'night' ? 0.22 : 0.1) * shimmer,
-    14,
+    (skyMode === 'night' ? 0.34 : skyMode === 'sunset' ? 0.24 : 0.14) * shimmer,
+    Math.round(poolRy * 0.56),
     3
   );
+  // Crisp sparkling warm-gold snow reflection glints beneath lamp
+  ctx.save();
+  ctx.globalAlpha = (skyMode === 'night' ? 0.55 : skyMode === 'sunset' ? 0.4 : 0.22) * shimmer;
+  rect(ctx, lx - 14, ly + 4, 5, 2, '#fef9c3');
+  rect(ctx, lx + 8, ly + 6, 4, 2, '#fde047');
+  rect(ctx, lx - 4, ly + 9, 8, 2, '#fef08a');
+  ctx.restore();
 
-  // Contact shadow & wrought-iron plinth base
-  fillPixelEllipse(ctx, lx, ly + 2, 9, 3, 'rgba(15, 29, 54, 0.3)');
+  // Grounded cast shadow & wrought-iron plinth base
+  drawIsoCastShadow(ctx, lx + 4, ly + 3, 12, 4, 0.3);
   drawBevelPanel(ctx, lx - 6, ly - 8, 12, 10, '#334155', '#0f172a', 2);
   // Tall wrought-iron lamppost shaft + curved bracket
   rect(ctx, lx - 3, ly - 48, 6, 42, '#0f172a');
@@ -3497,8 +3569,8 @@ export function drawAuroraLakesideBench(ctx: CanvasRenderingContext2D, highlight
   const y = 310 * 2;
   const out = highlighted ? '#fde047' : '#23140e';
 
-  // Soft snow contact shadow
-  fillPixelEllipse(ctx, cx, y + 9, 44, 7, 'rgba(15, 29, 54, 0.28)');
+  // Grounded directional cast shadow beneath lakeside cedar bench
+  drawIsoCastShadow(ctx, cx + 6, y + 10, 48, 8, 0.28);
 
   // Ornate wrought-iron scrolled legs & armrests
   for (const lx of [cx - 38, cx + 32]) {
@@ -3544,11 +3616,8 @@ export function drawAuroraSnowman(
   const wind2 = Math.round(Math.sin(t * 4.8 - 0.9) * 4.2);
   const outlineCol = highlighted ? '#f472b6' : '#4a6b8a';
 
-  // Soft snow shadow
-  ctx.save();
-  ctx.globalAlpha = 0.26;
-  fillPixelEllipse(ctx, cx + 2, y + 3, 22, 6, '#274261');
-  ctx.restore();
+  // Grounded directional cast shadow beneath alpine snowman
+  drawIsoCastShadow(ctx, cx + 6, y + 4, 26, 7, 0.28);
 
   // Tier 1: Plump base snowball (3-tone shaded snow)
   fillPixelEllipse(ctx, cx, y - 12, 20, 15, outlineCol);

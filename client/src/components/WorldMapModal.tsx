@@ -3899,8 +3899,23 @@ export function WorldMapModal({
             </div>
           </div>
 
-          {/* Right Action Controls (Close) */}
+          {/* Right Action Controls (2.5D Seamless Valley Pill + Close) */}
           <div className="flex shrink-0 items-center gap-1.5">
+            {mapLevel === 'town_interior' && selectedTown === 'dongdong' && (
+              <button
+                type="button"
+                onClick={() => handleGo('valley_iso')}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-black tracking-wide transition shadow-xs ${
+                  currentZone === 'valley_iso'
+                    ? 'border-[#fff7d6] bg-gradient-to-b from-amber-300 to-amber-500 text-[#3b200e]'
+                    : 'border-[#f5cd6e] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#3b200e] hover:brightness-105'
+                }`}
+                title="一步进入 2.5D 斜俯视无缝全景东东绒谷"
+              >
+                <span>🏞️</span>
+                <span>2.5D 全景无缝漫游</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleClose}
