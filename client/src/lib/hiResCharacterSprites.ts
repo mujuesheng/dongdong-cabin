@@ -593,7 +593,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     eyeSep: 6,
     noseY: 41,
     mouthY: 44,
-    traitBadge: '异色瞳蓝熊猫 · 护目镜+绿圈耳机',
+    traitBadge: '异色瞳蓝熊猫 · 护目镜+闪电纹',
     buildTag: '专属限定',
     detailNote: '舍友限定 · 冰蓝宝石熊猫 · 颊边金色闪电⚡',
   },
