@@ -115,7 +115,7 @@ export function computeWalkPath(
   if (!safeStart) return [safeGoal];
 
   // Fast O(1) direct path when obstacle-free!
-  if (hasLineOfSight(safeStart.x, safeStart.y, safeGoal.x, safeGoal.y, map, 4)) {
+  if (hasLineOfSight(safeStart.x, safeStart.y, safeGoal.x, safeGoal.y, map, 2)) {
     return [safeGoal];
   }
 
@@ -245,6 +245,11 @@ export function computeWalkPath(
       if (dc !== 0 && dr !== 0) {
         if (!walkable[cr * cols + nc] || !walkable[nr * cols + cc]) continue;
       }
+      // Verify the actual 2px-sampled segment between adjacent cell centers is obstacle-free,
+      // preventing A* from hopping over thin (< cellSize) bollards, lamp posts, or narrow walls!
+      if (!hasLineOfSight(cellCenterX(cc), cellCenterY(cr), cellCenterX(nc), cellCenterY(nr), map, 2)) {
+        continue;
+      }
       const tentativeG = gScore[cur] + cost;
       if (tentativeG < gScore[nIdx]) {
         cameFrom[nIdx] = cur;
@@ -275,13 +280,36 @@ export function computeWalkPath(
   }
 
   // Greedy line-of-sight string-pulling smoothing for crisp natural movement
+  // (2px step + 1px clearance padding prevents cutting razor-tight across obstacle corners)
+  const hasClearSegment = (x1: number, y1: number, x2: number, y2: number): boolean => {
+    if (!hasLineOfSight(x1, y1, x2, y2, map, 2)) return false;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    if (dist <= 3) return true;
+    const nx = -(y2 - y1) / dist;
+    const ny = (x2 - x1) / dist;
+    // Check tiny 1.5px perpendicular shoulder clearance along the interior of long pulled segments
+    // so diagonal motion doesn't graze a blocked corner pixel and stall moveWithCollision!
+    const n = Math.ceil(dist / 3);
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t;
+      if (
+        !isPositionWalkable(px + nx * 1.5, py + ny * 1.5, map) ||
+        !isPositionWalkable(px - nx * 1.5, py - ny * 1.5, map)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
   const smoothed: WalkPoint[] = [];
   let anchor: WalkPoint = safeStart;
   let i = 0;
   while (i < raw.length) {
     let farthest = i;
     for (let j = raw.length - 1; j > i; j--) {
-      if (hasLineOfSight(anchor.x, anchor.y, raw[j].x, raw[j].y, map, 4)) {
+      if (hasClearSegment(anchor.x, anchor.y, raw[j].x, raw[j].y)) {
         farthest = j;
         break;
       }
@@ -317,12 +345,63 @@ export function moveWithCollision(
 
   let nx = curX;
   let ny = curY;
+  let xBlocked = false;
+  let yBlocked = false;
 
-  if (dx !== 0 && isPositionWalkable(curX + dx, curY, map)) {
-    nx = curX + dx;
+  if (dx !== 0) {
+    if (isPositionWalkable(curX + dx, curY, map)) {
+      nx = curX + dx;
+    } else if (isPositionWalkable(curX + dx * 0.5, curY, map)) {
+      nx = curX + dx * 0.5;
+    } else {
+      xBlocked = true;
+    }
   }
-  if (dy !== 0 && isPositionWalkable(nx, curY + dy, map)) {
-    ny = curY + dy;
+  if (dy !== 0) {
+    if (isPositionWalkable(nx, curY + dy, map)) {
+      ny = curY + dy;
+    } else if (isPositionWalkable(nx, curY + dy * 0.5, map)) {
+      ny = curY + dy * 0.5;
+    } else {
+      yBlocked = true;
+    }
+  }
+
+  // Corner-assist glide (classic 2D RPG funneling): if one axis is blocked by a stair/bridge/prop corner
+  // within a small 2..10px margin, smoothly nudge along the perpendicular axis toward the open opening
+  // so characters never snag on stair/bridge corners!
+  if (yBlocked && nx === curX) {
+    const nudgeMag = Math.min(Math.abs(dy) * 0.85, 2.2);
+    for (const off of [2, 4, 6, 8, 10]) {
+      const leftOpen = isPositionWalkable(curX - off, curY + dy, map);
+      const rightOpen = isPositionWalkable(curX + off, curY + dy, map);
+      if (leftOpen !== rightOpen) {
+        const dir = leftOpen ? -1 : 1;
+        if (isPositionWalkable(curX + dir * nudgeMag, curY, map)) {
+          nx = curX + dir * nudgeMag;
+          if (isPositionWalkable(nx, curY + dy * 0.5, map)) {
+            ny = curY + dy * 0.5;
+          }
+        }
+        break;
+      }
+    }
+  } else if (xBlocked && ny === curY) {
+    const nudgeMag = Math.min(Math.abs(dx) * 0.85, 2.2);
+    for (const off of [2, 4, 6, 8, 10]) {
+      const upOpen = isPositionWalkable(curX + dx, curY - off, map);
+      const downOpen = isPositionWalkable(curX + dx, curY + off, map);
+      if (upOpen !== downOpen) {
+        const dir = upOpen ? -1 : 1;
+        if (isPositionWalkable(curX, curY + dir * nudgeMag, map)) {
+          ny = curY + dir * nudgeMag;
+          if (isPositionWalkable(curX + dx * 0.5, ny, map)) {
+            nx = curX + dx * 0.5;
+          }
+        }
+        break;
+      }
+    }
   }
 
   return { x: nx, y: ny, moved: nx !== curX || ny !== curY };

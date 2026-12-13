@@ -761,10 +761,10 @@ export const SEASIDE_COLLISION: ZoneCollisionMap = {
     { x: 222, y: 284, w: 30, h: 11 },
     // Promenade Lamp / Festive Post / Pinwheel #1 (station boardwalk)
     { x: 118, y: 288, w: 18, h: 10 },
-    // Promenade Lamp / Festive Post / Pinwheel #2 & left ramp bollard
-    { x: 324, y: 284, w: 19, h: 14 },
-    // Right pier approach ramp bollard
-    { x: 374, y: 284, w: 7, h: 12 },
+    // Promenade Lamp / Festive Post / Pinwheel #2 & left ramp bollard (strictly x <= 343, y <= 295)
+    { x: 324, y: 284, w: 19, h: 11 },
+    // Right pier approach ramp bollard (strictly x >= 375, y <= 295 — zero shared-edge pocket with ramp!)
+    { x: 375, y: 284, w: 6, h: 11 },
     // Promenade Lamp / Festive Post / Pinwheel #3 (patio west)
     { x: 474, y: 286, w: 17, h: 10 },
     // Promenade Lamp / Festive Post / Pinwheel #4 (patio east)
@@ -777,8 +777,8 @@ export const SEASIDE_COLLISION: ZoneCollisionMap = {
   walkableOverrides: [
     // Walkable weathered timber pier deck over deep ocean
     { x: 340, y: 232, w: 126, h: 20 },
-    // Narrowed timber approach ramp connecting boardwalk to pier
-    { x: 344, y: 248, w: 30, h: 46 },
+    // Timber approach ramp extending cleanly past both bollards (y=248..298, x=344..374) onto open boardwalk
+    { x: 344, y: 248, w: 30, h: 50 },
   ],
 };
 
