@@ -49,10 +49,10 @@ function studio64(
     frontFile: extra?.frontFile,
     backFile: extra?.backFile,
     actionsFile: extra?.actionsFile,
-    cell: 128,
+    cell: 256,
     frames,
     nativeFacing: 'right',
-    footY: 118,
+    footY: 236,
     worldSize,
   };
 }
@@ -294,7 +294,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214v9`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214hd256`;
     spriteCache.set(file, entry);
   }
   return entry;
