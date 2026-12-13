@@ -218,7 +218,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png`;
+    img.src = `./sprites/nb3/${file}.png?v=20261213d`;
     spriteCache.set(file, entry);
   }
   return entry;
