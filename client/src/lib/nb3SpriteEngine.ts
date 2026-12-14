@@ -429,6 +429,10 @@ export function drawNb3ActionPose(
     scale?: number;
     drawShadow?: boolean;
     offsetY?: number;
+    /** Optional animation clock (ms); enables subtle 1px idle-style vertical breathing bob */
+    timeMs?: number;
+    /** Set false to disable automatic breathing bob even when `timeMs` is provided */
+    breathe?: boolean;
     alpha?: number;
     characterConfig?: CharacterConfig;
   }
@@ -458,8 +462,13 @@ export function drawNb3ActionPose(
   const drawSize = Math.round(meta.worldSize * scale);
   const footRatio = meta.footY / meta.cell;
   const footOffset = Math.round(drawSize * footRatio);
+  const breathBob =
+    opts.timeMs !== undefined && opts.breathe !== false
+      ? (Math.floor(opts.timeMs / 460) % 2 === 1 ? -1 : 0)
+      : 0;
   const drawX = Math.round(x);
-  const drawY = Math.round(y + (opts.offsetY ?? 0));
+  const shadowY = Math.round(y);
+  const drawY = Math.round(y + (opts.offsetY ?? 0) + breathBob);
   const srcX = frameIdx * meta.cell;
   const needFlip = opts.facing !== meta.nativeFacing;
   const topY = Math.round(drawY - footOffset);
@@ -471,8 +480,8 @@ export function drawNb3ActionPose(
   if (opts.drawShadow !== false) {
     const shW = Math.round(Math.max(8, drawSize * 0.22));
     ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
-    ctx.fillRect(drawX - shW, drawY - 2, shW * 2, 4);
-    ctx.fillRect(drawX - shW + 2, drawY - 3, (shW - 2) * 2, 6);
+    ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
+    ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
   }
   ctx.imageSmoothingEnabled = false;
   if (needFlip) {

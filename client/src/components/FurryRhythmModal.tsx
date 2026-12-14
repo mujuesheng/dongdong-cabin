@@ -1549,11 +1549,11 @@ function drawMascotPanel(
   const rhythmFacing: 'left' | 'right' = flipDir ? 'left' : 'right';
   const drewNb3Dancer =
     character.mode !== 'imageSprite' &&
-    (rt.phase === 'playing' && (isFever || beatPulse > 0.45)
+    (rt.phase === 'playing'
       ? drawNb3ActionPose(
           ctx,
           resolvePlayerNb3ActionId(character),
-          beatIndex % 2 === 0 ? 'cheer_joy' : 'dance_b',
+          'dance_b',
           rhythmFootX,
           rhythmFootY,
           {
@@ -1565,9 +1565,8 @@ function drawMascotPanel(
         )
       : drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(character), rhythmFootX, rhythmFootY, {
           facing: rhythmFacing,
-          moving: rt.phase === 'playing',
+          moving: false,
           timeMs: nowMs,
-          walkFrame: rt.phase === 'playing' ? Math.floor(nowMs / 105) % 8 : undefined,
           scale: 2.35,
           drawShadow: false,
           entityKey: 'rhythm_stage_dancer',

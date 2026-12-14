@@ -12350,13 +12350,14 @@ export function HollowDungeonGame({
           // Weapon leaned peacefully against the right armrest of the bench!
           drawEquippedFurryWeapon(ctx, sim.benchX + 12, sim.benchY - 3, -1.26, curWeapon, now, 0, 0);
 
-          // Calm seated bench rest (`sit_a` only — peacefully resting on bench without waving!)
+          // Calm seated bench rest (`sit_a` only — gentle idle-style breathing bob, no waving!)
           const sitPose = 'sit_a' as const;
           const drewNb3Sit =
             charRef.current.mode !== 'imageSprite' &&
             drawNb3ActionPose(ctx, resolvePlayerNb3ActionId(charRef.current), sitPose, sitX, Math.round(sim.benchY - 3), {
               facing: 'right',
               drawShadow: false,
+              timeMs: now,
               characterConfig: charRef.current,
             });
 

@@ -14,16 +14,37 @@ import {
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
 
-type CharPreviewMode = 'idle' | 'walk' | 'sit' | 'interact' | 'dance' | 'sleep';
+type CharPreviewMode =
+  | 'idle'
+  | 'walk'
+  | 'sit'
+  | 'greet'
+  | 'crouch'
+  | 'hold'
+  | 'cheer'
+  | 'dance'
+  | 'sleep';
 
 const CHAR_PREVIEW_TABS: readonly { id: CharPreviewMode; label: string }[] = [
   { id: 'idle', label: '🧍 站立' },
   { id: 'walk', label: '🚶 走路' },
   { id: 'sit', label: '🪑 坐姿' },
-  { id: 'interact', label: '🤝 互动' },
+  { id: 'greet', label: '👋 打招呼' },
+  { id: 'crouch', label: '🙇 蹲身' },
+  { id: 'hold', label: '☕ 手持' },
+  { id: 'cheer', label: '🎉 欢呼' },
   { id: 'dance', label: '💃 跳舞' },
   { id: 'sleep', label: '😴 睡觉' },
 ];
+
+const SINGLE_ACTION_POSE_MAP: Partial<Record<CharPreviewMode, Nb3ActionPose>> = {
+  sit: 'sit_a',
+  greet: 'reach_high',
+  crouch: 'crouch_interact',
+  hold: 'hold_item',
+  cheer: 'cheer_joy',
+  dance: 'dance_b',
+};
 
 export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -113,7 +134,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             ctx.fillStyle = '#bae6fd';
             ctx.font = 'bold 5px monospace';
             ctx.fillText('z', 49, Math.round(19 - ((zf + 5) % 10)));
-          } else if (previewMode === 'sit' || previewMode === 'interact' || previewMode === 'dance') {
+          } else if (SINGLE_ACTION_POSE_MAP[previewMode]) {
             if (previewMode === 'sit') {
               // Subtle wooden pixel bench/stool behind character so seated posture reads naturally
               ctx.fillStyle = 'rgba(24, 14, 8, 0.22)';
@@ -127,24 +148,17 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
               ctx.fillRect(37, 54, 3, 9);
             }
 
-            let pose: Nb3ActionPose = 'sit_a';
-            let bobY = 0;
-            if (previewMode === 'sit') {
-              pose = 'sit_a';
-            } else if (previewMode === 'interact') {
-              const seq: Nb3ActionPose[] = ['crouch_interact', 'reach_high', 'hold_item'];
-              pose = seq[Math.floor(t / 900) % seq.length];
-            } else if (previewMode === 'dance') {
-              const beat = Math.floor(t / 340) % 2;
-              pose = beat === 0 ? 'cheer_joy' : 'dance_b';
-              bobY = beat === 0 ? -1.5 : 0;
-            }
+            // Every action strictly displays its ONE dedicated sprite with gentle idle-style vertical bob (no splicing!)
+            const pose = SINGLE_ACTION_POSE_MAP[previewMode]!;
+            const danceBobY = previewMode === 'dance' ? (Math.floor(t / 340) % 2 === 0 ? -1 : 0) : 0;
 
             const actOpts = {
               facing: 'right' as const,
               scale: 1.15,
               drawShadow: previewMode !== 'sit',
-              offsetY: bobY,
+              offsetY: danceBobY,
+              timeMs: t,
+              breathe: previewMode !== 'dance',
               characterConfig: config,
             };
             drewNb3 =

@@ -316,11 +316,10 @@ function drawPixelVictimSprite(
           return;
         }
       } else {
-        // Panicked flailing pose when dragged; trembling / dissolving NB3 front pose otherwise!
+        // Single panicked pose when dragged; trembling / dissolving NB3 front pose otherwise!
         let ok = false;
         if (pose === 'dragged') {
-          const flailPose = Math.floor(t * 9) % 2 === 0 ? 'cheer_joy' : 'reach_high';
-          ok = drawNb3ActionPose(ctx, nb3ActionId, flailPose, x, y, {
+          ok = drawNb3ActionPose(ctx, nb3ActionId, 'cheer_joy', x, y, {
             facing: 'right',
             scale: nb3Scale,
             drawShadow: false,

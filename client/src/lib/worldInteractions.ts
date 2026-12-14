@@ -887,13 +887,14 @@ export function drawInteractiveWorldCharacter(
     ctx.fillStyle = 'rgba(20, 12, 8, 0.24)';
     ctx.fillRect(seatX - 9, seatY - 6, 18, 3);
 
-    // Calm seated pose (`sit_a` only — hands resting naturally, no waving while sitting!)
+    // Calm seated pose (`sit_a` only — gentle breathing bob, no waving!)
     const sitPose: Nb3ActionPose = 'sit_a';
     const drewSeatedNb3 =
       canUseNb3Pose &&
       drawNb3ActionPose(ctx, playerNb3Id, sitPose, seatX, seatY + 1, {
         facing: action.facing,
         drawShadow: false,
+        timeMs,
         characterConfig: config,
       });
 
@@ -1009,9 +1010,8 @@ export function drawInteractiveWorldCharacter(
     return;
   }
 
-  // ---- 3. WARMING HANDS BY FIREPLACE / CAMPFIRE (Studio-64 Crouch Pose!) ----
+  // ---- 3. WARMING HANDS BY FIREPLACE / CAMPFIRE (Single Crouch Pose + Gentle Breath Bob) ----
   if (action.kind === 'warm_hands') {
-    const sway = Math.floor(tSec * 3.2) % 2 === 0 ? 0 : 1;
     const wx = Math.round(action.x);
     const wy = Math.round(action.y);
     drawLayeredAlphaGlow(ctx, wx + dir * 10, wy - 16, 22, 15, '251,146,60', 0.25, 3);
@@ -1019,35 +1019,34 @@ export function drawInteractiveWorldCharacter(
       canUseNb3Pose &&
       drawNb3ActionPose(ctx, playerNb3Id, 'crouch_interact', wx, wy, {
         facing: action.facing,
-        offsetY: sway,
+        timeMs,
         characterConfig: config,
       });
     if (!drewCrouch) {
+      const sway = Math.floor(tSec * 2.2) % 2 === 1 ? -1 : 0;
       drawWorldCharacter(ctx, wx, wy + sway, config, action.facing, false, timeMs, false);
     }
     return;
   }
 
-  // ---- 4. GROOVING TO MUSIC / VINYL (Alternating Cheer & Reach Poses — Zero Blur!) ----
+  // ---- 4. GROOVING TO MUSIC / VINYL (Single Dedicated Dance Pose + Gentle Rhythmic Bob) ----
   if (action.kind === 'dance_groove') {
-    const beatIdx = Math.floor(tSec * 4.2) % 4;
-    const grooveFacing: 'left' | 'right' = Math.floor(tSec * 1.4) % 2 === 0 ? 'right' : 'left';
-    const pose: Nb3ActionPose = beatIdx === 0 || beatIdx === 2 ? 'cheer_joy' : 'dance_b';
-    const hop = beatIdx === 0 || beatIdx === 2 ? -2 : 0;
+    const hop = Math.floor(tSec * 3.2) % 2 === 0 ? -1 : 0;
     const drewDance =
       canUseNb3Pose &&
-      drawNb3ActionPose(ctx, playerNb3Id, pose, action.x, action.y, {
-        facing: grooveFacing,
+      drawNb3ActionPose(ctx, playerNb3Id, 'dance_b', action.x, action.y, {
+        facing: action.facing,
         offsetY: hop,
+        breathe: false,
         characterConfig: config,
       });
     if (!drewDance) {
-      drawWorldCharacter(ctx, action.x, action.y + hop, config, grooveFacing, false, timeMs, false);
+      drawWorldCharacter(ctx, action.x, action.y + hop, config, action.facing, false, timeMs, false);
     }
     return;
   }
 
-  // ---- 5. TELESCOPE PEEK / READING BOOK (Studio-64 Hold-Item Pose!) ----
+  // ---- 5. TELESCOPE PEEK / READING BOOK (Single Hold-Item Pose + Gentle Breath Bob) ----
   if (action.kind === 'telescope_peek') {
     const tx = Math.round(action.x);
     const ty = Math.round(action.y);
@@ -1056,6 +1055,7 @@ export function drawInteractiveWorldCharacter(
       canUseNb3Pose &&
       drawNb3ActionPose(ctx, playerNb3Id, 'hold_item', tx + dir, ty, {
         facing: action.facing,
+        timeMs,
         characterConfig: config,
       });
     if (!drewHold) {
@@ -1067,34 +1067,31 @@ export function drawInteractiveWorldCharacter(
     return;
   }
 
-  // ---- 6. EXPRESSIVE INTERACTIVE POSES (Chests, Levers, Bells, Pets, Trees, Coins, Tide Pools) ----
+  // ---- 6. SINGLE-POSE INTERACTIVE ACTIONS (Zero Multi-Pose Splicing — Gentle Breath Bob Only!) ----
   const dur = Math.max(0.45, (action.durationMs ?? 900) / 1000);
   const p = Math.min(1, elapsedSec / dur);
 
-  // Pick genuine Studio-64 interactive pose matched to the physical prop interaction!
+  // Each interaction locks cleanly to its ONE dedicated semantic pose (just like standing idle!)
   let actionPose: Nb3ActionPose = 'reach_high';
   let nudgeX = 0;
-  let offsetY = 0;
 
   if (action.kind === 'open_chest' || action.kind === 'pet_cuddle' || action.kind === 'splash_tide') {
-    // Kneel / crouch down to open treasure chest, cuddle pet, or splash tide pool, then cheer on completion!
-    actionPose = p < 0.74 ? 'crouch_interact' : 'cheer_joy';
-    nudgeX = p < 0.74 ? dir * 1 : 0;
+    // Dedicated crouch pose only (kneeling to open chest, pet companion, or splash tide pool)
+    actionPose = 'crouch_interact';
   } else if (action.kind === 'pull_lever' || action.kind === 'bell_ring' || action.kind === 'shake_tree') {
-    // Dynamic forward arm reach + tug/shake follow-through!
-    actionPose = p < 0.78 ? 'reach_high' : 'hold_item';
-    nudgeX = action.kind === 'shake_tree' ? Math.round(Math.sin(p * Math.PI * 4) * dir * 2) : dir * (p < 0.5 ? 2 : -1);
+    // Dedicated greet / reach pose only
+    actionPose = 'reach_high';
+    nudgeX = action.kind === 'shake_tree' ? Math.round(Math.sin(p * Math.PI * 4) * dir * 1) : 0;
   } else if (action.kind === 'coin_toss' || action.kind === 'skip_stone') {
-    // Wind-up hold -> athletic forward toss reach -> happy cheer!
-    actionPose = p < 0.25 ? 'hold_item' : p < 0.72 ? 'reach_high' : 'cheer_joy';
-    nudgeX = p >= 0.25 && p < 0.72 ? dir * 2 : 0;
+    // Dedicated hold-item pose only
+    actionPose = 'hold_item';
   }
 
   const drewAction =
     canUseNb3Pose &&
     drawNb3ActionPose(ctx, playerNb3Id, actionPose, action.x + nudgeX, action.y, {
       facing: action.facing,
-      offsetY,
+      timeMs,
       characterConfig: config,
     });
 
@@ -1102,7 +1099,7 @@ export function drawInteractiveWorldCharacter(
     drawWorldCharacter(
       ctx,
       action.x + nudgeX,
-      action.y + offsetY,
+      action.y,
       config,
       action.facing,
       false,
