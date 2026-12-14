@@ -1781,17 +1781,13 @@ function drawCurvedCoconutPalmHiRes(
 ): void {
   const sway = Math.sin(t * 1.65 + seed) * 5.2 * scale;
 
-  // Soft cast ground shadow on golden sand
+  // Dappled swaying palm-frond cast shadow on golden sand
   ctx.save();
-  ctx.globalAlpha = 0.24;
-  fillPixelEllipse(
-    ctx,
-    baseX + lean * 0.28,
-    baseY + 4,
-    Math.round(32 * scale),
-    Math.round(8 * scale),
-    '#1e120a'
-  );
+  ctx.globalAlpha = 0.23;
+  const shX = Math.round(baseX + lean * 0.34 + sway * 0.35);
+  fillPixelEllipse(ctx, shX, baseY + 4, Math.round(35 * scale), Math.round(9 * scale), '#1e120a');
+  fillPixelEllipse(ctx, shX - Math.round(18 * scale), baseY + 3, Math.round(14 * scale), Math.round(4 * scale), '#1e120a');
+  fillPixelEllipse(ctx, shX + Math.round(19 * scale), baseY + 5, Math.round(15 * scale), Math.round(4 * scale), '#1e120a');
   ctx.restore();
 
   // 1. Smooth curved, tapered, ringed coconut palm trunk (2px vertical precision — zero blocky stair-steps!)
@@ -1942,6 +1938,14 @@ function drawCurvedCoconutPalmHiRes(
   drawFrond(1);
   drawFrond(2);
   drawFrond(3);
+
+  // Woven fibrous palm crown-husk collar anchoring fronds & coconuts naturally
+  const colW = Math.max(8, Math.round(13 * scale));
+  const colH = Math.max(6, Math.round(9 * scale));
+  rect(ctx, Math.round(tipX - colW / 2) - 1, Math.round(tipY - 2), colW + 2, colH + 2, barkOut);
+  rect(ctx, Math.round(tipX - colW / 2), Math.round(tipY - 1), colW, colH, barkDeep);
+  rect(ctx, Math.round(tipX - colW / 2) + 1, Math.round(tipY), Math.max(3, Math.round(colW * 0.45)), Math.max(2, colH - 2), barkMid);
+  rect(ctx, Math.round(tipX - colW / 2) + 2, Math.round(tipY + 1), Math.max(2, Math.round(colW * 0.22)), 2, barkHi);
 
   // Cluster of 4 shaded ripe brown & emerald coconuts nestled beneath the crown!
   const cocoOut = '#23140e';

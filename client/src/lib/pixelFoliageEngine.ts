@@ -65,6 +65,8 @@ export interface BotanicalCanopyOptions {
   edgeLeaves?: boolean;
   /** Horizontal sway offset applied at blit time (does NOT bust cache!) */
   swayX?: number;
+  /** Optional continuous wind phase in seconds (enables multi-tier phase-lagged wind ripple!) */
+  windPhase?: number;
   /** Optional blossom / accent specks embedded inside sunlit leaf pockets */
   accentDots?: { color: string; hiColor: string; count: number };
   /** Optional snow crest patches draped along upper scalloped leaf ridges */
@@ -529,11 +531,13 @@ type RGB = readonly [number, number, number];
 
 interface CachedSpriteEntry {
   canvas: HTMLCanvasElement;
+  /** Optional 3-tier depth stack [back+branches, midBoughs, frontCrown] for parallax wind ripple */
+  layers?: readonly HTMLCanvasElement[];
   originX: number;
   originY: number;
 }
 
-const MAX_FOLIAGE_CACHE = 180;
+const MAX_FOLIAGE_CACHE = 220;
 const foliageCache = new Map<string, CachedSpriteEntry>();
 
 function getCachedEntry(key: string): CachedSpriteEntry | undefined {
@@ -955,8 +959,10 @@ interface ParsedPalette {
 }
 
 /**
- * Paints a single dense, sculptural 16-bit botanical sub-pad into our PixelBuffer
- * using ONLY hand-pixeled notched leaf stamps (ZERO smooth ellipses!).
+ * Paints a single dense, sculptural 3D-lit botanical sub-dome into our PixelBuffer
+ * inspired by `riverfjs/stylized-tree` (Dylearn 3-step cel-shaded flattened spheres +
+ * radial botanical leaf cards) and `pixelcore` (computed 3D normal lighting & cluster bands).
+ * ZERO smooth ellipses and ZERO noisy random pixel speckle!
  */
 function paintBotanicalSubPad(
   buf: PixelBuffer,
@@ -965,13 +971,14 @@ function paintBotanicalSubPad(
   oy: number,
   style: FoliageStyle,
   pal: ParsedPalette,
-  density: number
+  density: number,
+  crownBounds: { cx: number; cy: number; rx: number; ry: number }
 ): void {
   const set = STAMP_SETS[style];
   const cx = ox + pad.x;
   const cy = oy + pad.y;
-  const prx = pad.rx;
-  const pry = pad.ry;
+  const prx = Math.max(6, pad.rx);
+  const pry = Math.max(5, pad.ry);
   const area = prx * pry;
   const isLarge = prx >= 16;
 
@@ -979,90 +986,127 @@ function paintBotanicalSubPad(
   const midPool = isLarge ? set.md : set.sm;
   const tipPool = isLarge ? set.sm : set.xs;
 
-  // Jagged multi-harmonic scalloped botanical contour (never a smooth oval!)
+  // Multi-harmonic organic scalloped silhouette (never a smooth oval!)
   const radMod = (ang: number, s: number) =>
-    0.8 +
-    0.15 * Math.sin(ang * 3 + s) +
-    0.11 * Math.cos(ang * 5 - s * 1.7) +
-    0.07 * Math.sin(ang * 7 + s * 0.9);
+    0.84 +
+    0.13 * Math.sin(ang * 3 + s) +
+    0.09 * Math.cos(ang * 5 - s * 1.6) +
+    0.06 * Math.sin(ang * 7 + s * 0.9);
 
-  // Dense coverage guarantees cohesive sculptural foliage clouds with crisp jagged rims
-  const baseCount = Math.max(10, Math.min(40, Math.round((area / 14) * density)));
-  const midCount = Math.max(8, Math.min(34, Math.round((area / 18) * density)));
-  const litCount =
-    pad.tier === 0
-      ? Math.max(3, Math.round(midCount * 0.24))
-      : pad.tier === 1
-        ? Math.max(5, Math.round(midCount * 0.56))
-        : Math.max(7, Math.round(midCount * 0.82));
+  // Key sunlight direction from upper-left front (matches HD-256 characters & buildings!)
+  const lx = -0.52;
+  const ly = -0.74;
+  const lz = 0.42;
 
-  // --- Pass 1: Deep Shadow Underbelly & Overhang Crevice (cDeep) ---
-  // Anchored inner rosettes so sub-pad core is 100% cohesive
+  // Ambient occlusion bias by canopy depth tier (back overhangs stay rich & dark)
+  const tierBias = pad.tier === 0 ? -0.24 : pad.tier === 1 ? -0.02 : 0.16;
+
+  // Evaluate true 3D blended dome normal (54% local sub-dome + 46% macro crown sphere)
+  const evalLightBand = (px: number, py: number, jitter: number): number => {
+    const ux = Math.max(-0.98, Math.min(0.98, (px - cx) / Math.max(1, prx)));
+    const uy = Math.max(-0.98, Math.min(0.98, (py - cy) / Math.max(1, pry)));
+    const uz = Math.sqrt(Math.max(0.04, 1 - ux * ux * 0.72 - uy * uy * 0.72));
+    const nLen = Math.hypot(ux * 0.88, uy * 0.96 - 0.1, uz * 0.85);
+    const lnx = (ux * 0.88) / nLen;
+    const lny = (uy * 0.96 - 0.1) / nLen;
+    const lnz = (uz * 0.85) / nLen;
+
+    const gux = Math.max(-0.98, Math.min(0.98, (px - crownBounds.cx) / Math.max(1, crownBounds.rx)));
+    const guy = Math.max(-0.98, Math.min(0.98, (py - crownBounds.cy) / Math.max(1, crownBounds.ry)));
+    const guz = Math.sqrt(Math.max(0.04, 1 - gux * gux * 0.65 - guy * guy * 0.65));
+    const gLen = Math.hypot(gux * 0.82, guy * 0.9 - 0.08, guz * 0.82);
+    const gnx = (gux * 0.82) / gLen;
+    const gny = (guy * 0.9 - 0.08) / gLen;
+    const gnz = (guz * 0.82) / gLen;
+
+    const nx = lnx * 0.54 + gnx * 0.46;
+    const ny = lny * 0.54 + gny * 0.46;
+    const nz = lnz * 0.54 + gnz * 0.46;
+    return nx * lx + ny * ly + nz * lz + tierBias + jitter;
+  };
+
+  // --- Pass 1: Solid Volumetric Dome Underbelly & Overhang Crevice Foundation ---
+  // Guarantees 100% cohesive sculpted dome mass with crisp notched leaf contour!
+  const shellCount = Math.max(12, Math.min(38, Math.round((area / 14) * density)));
   buf.stamp(basePool[0]!, cx + 1, cy + 2, pal.deep);
   buf.stamp(basePool[1 % basePool.length]!, cx - prx * 0.34, cy + 2, pal.deep);
   buf.stamp(basePool[2 % basePool.length]!, cx + prx * 0.34, cy + 2, pal.deep);
-  buf.stamp(basePool[0]!, cx, cy - pry * 0.22, pal.deep);
-  buf.stamp(basePool[1 % basePool.length]!, cx, cy + pry * 0.3, pal.deep);
+  buf.stamp(basePool[0]!, cx, cy - pry * 0.2, pal.deep);
+  buf.stamp(basePool[1 % basePool.length]!, cx, cy + pry * 0.28, pal.deep);
 
-  for (let i = 0; i < baseCount; i++) {
-    const a = (i / baseCount) * Math.PI * 2 + (hash2d(pad.seed + i, 5) - 0.5) * 0.38;
-    const rFrac = (0.16 + Math.sqrt(hash2d(pad.seed + i, 11)) * 0.8) * radMod(a, pad.seed);
+  for (let i = 0; i < shellCount; i++) {
+    const a = (i / shellCount) * Math.PI * 2 + (hash2d(pad.seed + i, 5) - 0.5) * 0.32;
+    const rFrac = (0.2 + Math.sqrt(hash2d(pad.seed + i, 11)) * 0.78) * radMod(a, pad.seed);
     const sx = cx + Math.cos(a) * prx * rFrac + 1;
     const sy = cy + Math.sin(a) * pry * rFrac + 2;
     const st = basePool[Math.floor(hash2d(pad.seed + i, 17) * basePool.length) % basePool.length]!;
     buf.stamp(st, sx, sy, pal.deep);
   }
 
-  // --- Pass 2: Rich Shadow Core Leaf Clusters (cShadow) ---
-  buf.stamp(basePool[0]!, cx, cy, pal.shadow);
-  buf.stamp(midPool[0]!, cx - prx * 0.26, cy - 1, pal.shadow);
-  buf.stamp(midPool[1 % midPool.length]!, cx + prx * 0.24, cy, pal.shadow);
-  for (let i = 0; i < baseCount; i++) {
-    const a = (i / baseCount) * Math.PI * 2 + (hash2d(pad.seed + i, 23) - 0.5) * 0.36;
-    const rFrac = (0.12 + Math.sqrt(hash2d(pad.seed + i, 29)) * 0.74) * radMod(a, pad.seed + 1.3);
-    // Keep lower-right overhang tips dark cDeep for volumetric overhang shadow!
-    if (Math.sin(a) > 0.52 && rFrac > 0.56) continue;
+  // --- Pass 2: 3D Normal-Lit Overlapping Leaf-Card Clusters (Sorted Bottom-to-Top!) ---
+  // Placing upper sunlit clusters ON TOP of lower shaded clusters with a 2px cast under-shadow
+  // produces crisp cel-shaded Dylearn/Eastward leaf-cluster pillowing!
+  interface LeafCard {
+    sx: number;
+    sy: number;
+    band: number; // 0=deep, 1=shadow, 2=mid, 3=light, 4=spec
+    st: CompiledStamp;
+  }
+  const cards: LeafCard[] = [];
+  const cardCount = Math.max(18, Math.min(54, Math.round((area / 10.5) * density)));
+
+  // Golden-angle Vogel spiral distribution across the dome for lush, evenly packed clusters
+  const golden = 2.39996323;
+  for (let i = 0; i < cardCount; i++) {
+    const t = (i + 0.5) / cardCount;
+    const a = i * golden + pad.seed * 0.73;
+    const rFrac = Math.sqrt(t) * 0.88 * radMod(a, pad.seed + 1.1);
     const sx = cx + Math.cos(a) * prx * rFrac;
     const sy = cy + Math.sin(a) * pry * rFrac - 0.5;
-    const st = basePool[Math.floor(hash2d(pad.seed + i, 31) * basePool.length) % basePool.length]!;
-    buf.stamp(st, sx, sy, pal.shadow);
+    const jitter = (hash2d(pad.seed + i, 41) - 0.5) * 0.14;
+    const lum = evalLightBand(sx, sy, jitter);
+
+    // 5 discrete cel-shaded lighting bands (zero muddy noise!)
+    let band: number;
+    if (lum < -0.18) band = 0;
+    else if (lum < 0.08) band = 1;
+    else if (lum < 0.34) band = 2;
+    else if (lum < 0.58) band = 3;
+    else band = pad.tier >= 1 ? 4 : 3;
+
+    const pool = band >= 4 ? set.xs : band === 3 ? tipPool : band === 2 ? midPool : basePool;
+    const st = pool[Math.floor(hash2d(pad.seed + i, 53) * pool.length) % pool.length]!;
+    cards.push({ sx, sy, band, st });
   }
 
-  // --- Pass 3: Mid-Tone Serrated Leaf Rosettes (cMid) ---
-  // Concentrated in upper-left 74%, leaving dark cShadow/cDeep notches between rosettes!
-  const midBiasCount = pad.tier === 0 ? Math.round(midCount * 0.58) : midCount;
-  for (let i = 0; i < midBiasCount; i++) {
-    const a = (i / midBiasCount) * Math.PI * 2 + hash2d(pad.seed + i, 43) * 0.52;
-    const rFrac = (0.08 + Math.sqrt(hash2d(pad.seed + i, 47)) * 0.68) * radMod(a, pad.seed + 2.1);
-    const sx = cx + Math.cos(a) * prx * rFrac - prx * 0.08;
-    const sy = cy + Math.sin(a) * pry * rFrac - pry * 0.14;
-    if ((sy - cy) / Math.max(1, pry) > 0.38) continue;
-    const st = midPool[Math.floor(hash2d(pad.seed + i, 53) * midPool.length) % midPool.length]!;
-    buf.stamp(st, sx, sy, pal.mid);
+  // Sort back-to-front: darker/lower leaf cards first, upper sunlit hero clusters last!
+  cards.sort((a, b) => a.band - b.band || b.sy - a.sy);
+
+  const bandColors: readonly RGB[] = [pal.deep, pal.shadow, pal.mid, pal.light, pal.spec];
+  for (const c of cards) {
+    // Crisp 1-2px overhang shadow crescent tucked underneath sunlit leaf clusters
+    if (c.band >= 2) {
+      const shRgb = c.band >= 3 ? pal.shadow : pal.deep;
+      buf.stamp(c.st, c.sx + 1, c.sy + 2, shRgb);
+    }
+    buf.stamp(c.st, c.sx, c.sy, bandColors[c.band]!);
   }
 
-  // --- Pass 4: Sunlit / Moonlit Upper-Rim Leaf Sprigs (cLight) ---
-  for (let i = 0; i < litCount; i++) {
-    const u = litCount === 1 ? 0.5 : i / (litCount - 1);
-    const a = -Math.PI * (0.98 - u * 0.88) + (hash2d(pad.seed + i, 61) - 0.5) * 0.24;
-    const rFrac = 0.2 + hash2d(pad.seed + i, 67) * 0.62;
-    const sx = cx + Math.cos(a) * prx * rFrac - prx * 0.08;
-    const sy = cy + Math.sin(a) * pry * rFrac - pry * 0.14;
-    const st = tipPool[Math.floor(hash2d(pad.seed + i, 71) * tipPool.length) % tipPool.length]!;
-    buf.stamp(st, sx, sy, pal.light);
-  }
-
-  // --- Pass 5: Crisp Specular Top-Tip Hero Leaves (cSpec) ---
+  // --- Pass 3: Sunlit Upper-Left Rim Crest Hero Leaf-Tufts ---
   if (pad.tier >= 1) {
-    const specCount = Math.max(3, Math.round(litCount * (pad.tier === 2 ? 0.54 : 0.3)));
-    for (let i = 0; i < specCount; i++) {
-      const u = specCount === 1 ? 0.4 : i / (specCount - 1);
-      const a = -Math.PI * (0.9 - u * 0.66) + (hash2d(pad.seed + i, 79) - 0.5) * 0.2;
-      const rFrac = 0.34 + hash2d(pad.seed + i, 83) * 0.5;
-      const sx = cx + Math.cos(a) * prx * rFrac - prx * 0.06;
-      const sy = cy + Math.sin(a) * pry * rFrac - pry * 0.18;
-      const st = set.xs[Math.floor(hash2d(pad.seed + i, 89) * set.xs.length) % set.xs.length]!;
-      buf.stamp(st, sx, sy, pal.spec);
+    const rimTufts = Math.max(3, Math.min(9, Math.round(prx / 3.4)));
+    for (let i = 0; i < rimTufts; i++) {
+      const u = rimTufts === 1 ? 0.45 : i / (rimTufts - 1);
+      const a = -Math.PI * (0.94 - u * 0.68) + (hash2d(pad.seed + i, 79) - 0.5) * 0.16;
+      const rFrac = 0.44 + hash2d(pad.seed + i, 83) * 0.38;
+      const sx = cx + Math.cos(a) * prx * rFrac - 1;
+      const sy = cy + Math.sin(a) * pry * rFrac - 1.5;
+      const lum = evalLightBand(sx, sy, 0.14);
+      if (lum > 0.42) {
+        const st = set.xs[Math.floor(hash2d(pad.seed + i, 89) * set.xs.length) % set.xs.length]!;
+        buf.stamp(st, sx, sy + 1, pal.mid);
+        buf.stamp(st, sx, sy, pad.tier === 2 && lum > 0.56 ? pal.spec : pal.light);
+      }
     }
   }
 }
@@ -1087,20 +1131,27 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
     maxY = Math.max(maxY, p.y + p.ry);
   }
 
-  const margin = 16;
+  const margin = 18;
   const w = Math.max(24, Math.ceil(maxX - minX + margin * 2));
   const h = Math.max(24, Math.ceil(maxY - minY + margin * 2));
   const ox = Math.round(-minX + margin);
   const oy = Math.round(-minY + margin);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const sctx = canvas.getContext('2d');
-  if (!sctx) return null;
-  sctx.imageSmoothingEnabled = false;
+  const makeLayer = (): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; buf: PixelBuffer } | null => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const sctx = canvas.getContext('2d');
+    if (!sctx) return null;
+    sctx.imageSmoothingEnabled = false;
+    return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, w, h) };
+  };
 
-  const buf = new PixelBuffer(sctx, w, h);
+  const backL = makeLayer();
+  const midL = makeLayer();
+  const frontL = makeLayer();
+  if (!backL || !midL || !frontL) return null;
+
   const pal: ParsedPalette = {
     deep: hexToRgb(opts.palette.deep),
     shadow: hexToRgb(opts.palette.shadow),
@@ -1110,8 +1161,15 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
     outline: hexToRgb(opts.palette.outline),
   };
 
-  const envW = maxX - minX;
-  const envH = maxY - minY;
+  const envW = Math.max(16, maxX - minX);
+  const envH = Math.max(16, maxY - minY);
+  const crownBounds = {
+    cx: ox + (minX + maxX) * 0.5,
+    cy: oy + (minY + maxY) * 0.5,
+    rx: Math.max(14, envW * 0.52),
+    ry: Math.max(12, envH * 0.52),
+  };
+
   const showBranches = opts.showBranches ?? envW >= 62;
   const skyPeepholes = opts.skyPeepholes ?? envW >= 72;
   const edgeLeaves = opts.edgeLeaves ?? true;
@@ -1122,12 +1180,10 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
   const midPads = pads.filter((p) => p.tier === 1);
   const frontPads = pads.filter((p) => p.tier >= 2);
 
-  // 1. Back-tier deep foliage pads
+  // --- LAYER 0 (Back Foliage + Gnarled Supporting Limbs) ---
   for (const p of backPads) {
-    paintBotanicalSubPad(buf, p, ox, oy, opts.style, pal, density);
+    paintBotanicalSubPad(backL.buf, p, ox, oy, opts.style, pal, density, crownBounds);
   }
-
-  // 2. Peeking gnarled wood limbs weaving BETWEEN back foliage & mid/front tiers!
   if (showBranches) {
     const bOx = ox + (opts.branchOrigin?.ox ?? 0);
     const bOy = oy + (opts.branchOrigin?.oy ?? Math.round(maxY * 0.72));
@@ -1138,7 +1194,7 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
       const tx = ox + tgt.x * 0.86;
       const ty = oy + tgt.y + tgt.ry * 0.25;
       const startTh = Math.max(3, Math.min(7, Math.round(envW / 34)));
-      buf.drawGnarledBranch(
+      backL.buf.drawGnarledBranch(
         bOx,
         bOy,
         tx,
@@ -1153,7 +1209,7 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
       const forkX = bOx + (tx - bOx) * 0.58;
       const forkY = bOy + (ty - bOy) * 0.58;
       const sideDir = tx >= bOx ? 1 : -1;
-      buf.drawGnarledBranch(
+      backL.buf.drawGnarledBranch(
         forkX,
         forkY,
         forkX + sideDir * Math.round(14 + hash2d(opts.seed + bi, 73) * 16),
@@ -1168,12 +1224,10 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
     }
   }
 
-  // 3. Mid-tier overlapping foliage pads
+  // --- LAYER 1 (Mid-Tier Overlapping Volumetric Bough Domes + Elbow Twigs) ---
   for (const p of midPads) {
-    paintBotanicalSubPad(buf, p, ox, oy, opts.style, pal, density);
+    paintBotanicalSubPad(midL.buf, p, ox, oy, opts.style, pal, density, crownBounds);
   }
-
-  // 4. Peeking gnarled branch elbows & twigs visible between mid and front foliage tiers!
   if (showBranches && envW >= 88 && frontPads.length >= 2) {
     const bOx = ox + (opts.branchOrigin?.ox ?? 0);
     const bOy = oy + (opts.branchOrigin?.oy ?? Math.round(maxY * 0.5));
@@ -1182,7 +1236,7 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
       const fp = frontPads[Math.floor((i * frontPads.length) / elbowCount)]!;
       const startX = bOx + (ox + fp.x - bOx) * 0.32;
       const startY = bOy + (oy + fp.y - bOy) * 0.32;
-      buf.drawGnarledBranch(
+      midL.buf.drawGnarledBranch(
         startX,
         startY,
         ox + fp.x * 0.78,
@@ -1197,26 +1251,27 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
     }
   }
 
-  // 5. Front / sunlit crown hero foliage pads
+  // --- LAYER 2 (Sunlit Top Crown Hero Domes + Blossoms/Snow + Outer Edge Leaves) ---
   for (const p of frontPads) {
-    paintBotanicalSubPad(buf, p, ox, oy, opts.style, pal, density);
+    paintBotanicalSubPad(frontL.buf, p, ox, oy, opts.style, pal, density, crownBounds);
   }
 
-  // 6. Optional embedded blossoms / sprouts nestled inside leaf pockets
+  // Embedded blossoms / sprouts nestled inside sunlit pockets
   if (opts.accentDots && opts.accentDots.count > 0) {
     const colRgb = hexToRgb(opts.accentDots.color);
     const hiRgb = hexToRgb(opts.accentDots.hiColor);
+    const targetPads = frontPads.length > 0 ? frontPads : pads;
     for (let i = 0; i < opts.accentDots.count; i++) {
-      const pad = pads[(i * 2) % pads.length]!;
+      const pad = targetPads[(i * 2) % targetPads.length]!;
       const ax = Math.round(ox + pad.x + (hash2d(opts.seed + i, 131) - 0.5) * pad.rx * 1.05);
       const ay = Math.round(oy + pad.y + (hash2d(opts.seed + i, 137) - 0.5) * pad.ry * 0.85);
-      buf.fillRect(ax - 1, ay, 3, 2, colRgb);
-      buf.fillRect(ax, ay - 1, 2, 3, colRgb);
-      buf.fillRect(ax, ay - 1, 1, 1, hiRgb);
+      frontL.buf.fillRect(ax - 1, ay, 3, 2, colRgb);
+      frontL.buf.fillRect(ax, ay - 1, 2, 3, colRgb);
+      frontL.buf.fillRect(ax, ay - 1, 1, 1, hiRgb);
     }
   }
 
-  // 7. Optional winter snow dusting cushions along jagged upper ridges
+  // Optional winter snow dusting cushions along jagged upper ridges
   if (opts.snowDusting) {
     const snowSh = hexToRgb('#cbd5e1');
     const snowHi = hexToRgb('#ffffff');
@@ -1226,28 +1281,30 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
         const u = (i / 4) * 2 - 1;
         const sx = ox + tp.x + u * tp.rx * 0.65;
         const sy = oy + tp.y - tp.ry * (0.45 - Math.abs(u) * 0.22);
-        buf.stamp(OAK_STAMPS_SM[i % OAK_STAMPS_SM.length]!, sx, sy + 1, snowSh);
-        buf.stamp(OAK_STAMPS_XS[i % OAK_STAMPS_XS.length]!, sx, sy - 1, snowHi);
+        frontL.buf.stamp(OAK_STAMPS_SM[i % OAK_STAMPS_SM.length]!, sx, sy + 1, snowSh);
+        frontL.buf.stamp(OAK_STAMPS_XS[i % OAK_STAMPS_XS.length]!, sx, sy - 1, snowHi);
       }
     }
   }
 
-  // 8. Carve authentic irregular dappled sky peepholes near dark sub-pad junctions!
+  // Carve authentic irregular dappled sky peepholes near back/mid junctions
   if (skyPeepholes) {
-    const holeCount = Math.min(10, Math.max(3, Math.floor((envW * envH) / 3200)));
+    const holeCount = Math.min(8, Math.max(3, Math.floor((envW * envH) / 3600)));
     for (let i = 0; i < holeCount; i++) {
       const ang = (i / holeCount) * Math.PI * 2 + hash2d(opts.seed + i, 149) * 0.65;
-      const dist = 0.26 + hash2d(opts.seed + i, 151) * 0.38;
-      const hx = Math.round(ox + Math.cos(ang) * (envW * 0.42) * dist);
-      const hy = Math.round(oy + (minY + maxY) * 0.5 + Math.sin(ang) * (envH * 0.36) * dist + 4);
+      const dist = 0.28 + hash2d(opts.seed + i, 151) * 0.36;
+      const hx = Math.round(ox + Math.cos(ang) * (envW * 0.4) * dist);
+      const hy = Math.round(oy + (minY + maxY) * 0.5 + Math.sin(ang) * (envH * 0.34) * dist + 4);
       const hw = 3 + (i % 2);
       const hh = 2 + (i % 2);
-      buf.clearRect(hx, hy, hw, hh);
-      buf.clearRect(hx + 1, hy - 1, Math.max(1, hw - 2), hh + 2);
+      for (const l of [backL, midL, frontL]) {
+        l.buf.clearRect(hx, hy, hw, hh);
+        l.buf.clearRect(hx + 1, hy - 1, Math.max(1, hw - 2), hh + 2);
+      }
     }
   }
 
-  // 9. Crisp scalloped medium edge leaves protruding outward BEFORE 1px outline pass
+  // Crisp scalloped outer rim leaves protruding naturally on each tier BEFORE outline
   const edgeSet = STAMP_SETS[opts.style].xs;
   if (edgeLeaves) {
     const rimCount = Math.min(28, Math.max(8, Math.round((envW + envH) / 14)));
@@ -1256,16 +1313,20 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
       const ang = hash2d(opts.seed + i * 7, 163) * Math.PI * 2;
       const sx = ox + pad.x + Math.cos(ang) * (pad.rx * (0.86 + hash2d(opts.seed + i, 167) * 0.2));
       const sy = oy + pad.y + Math.sin(ang) * (pad.ry * (0.86 + hash2d(opts.seed + i, 173) * 0.2));
-      const upBias = -(sy - (oy + (minY + maxY) * 0.5)) / Math.max(1, envH * 0.5);
-      const col = upBias > 0.35 ? pal.light : upBias > -0.15 ? pal.mid : pal.shadow;
-      buf.stamp(edgeSet[i % edgeSet.length]!, sx, sy, col);
+      const upBias = -(sy - crownBounds.cy) / Math.max(1, envH * 0.5);
+      const col = upBias > 0.32 ? pal.light : upBias > -0.15 ? pal.mid : pal.shadow;
+      const targetBuf = pad.tier === 0 ? backL.buf : pad.tier === 1 ? midL.buf : frontL.buf;
+      targetBuf.stamp(edgeSet[i % edgeSet.length]!, sx, sy, col);
     }
   }
 
-  // 10. Exact 1px Pixel-Art Notched Outer Silhouette Outline Pass!
-  buf.applyOutline(pal.outline);
+  // Exact 1px notched pixel-art contour outline on each depth layer (crisp dark outer silhouette,
+  // rich deep-shadow inner overlap separation so tiers pop in 3D when swaying!)
+  backL.buf.applyOutline(pal.outline);
+  midL.buf.applyOutline(pal.outline);
+  frontL.buf.applyOutline(pal.outline);
 
-  // 11. Delicate detached 3×3 micro leaves fluttering 2–5px outside the scalloped edge
+  // Delicate detached 3×3 micro leaves fluttering 2–5px outside the crown silhouette
   if (edgeLeaves) {
     const floatCount = Math.min(18, Math.max(4, Math.round((envW + envH) / 22)));
     for (let i = 0; i < floatCount; i++) {
@@ -1274,20 +1335,29 @@ function buildCanopySprite(opts: BotanicalCanopyOptions): CachedSpriteEntry | nu
       const sx = ox + pad.x + Math.cos(ang) * (pad.rx + 3 + hash2d(opts.seed + i, 191) * 5);
       const sy = oy + pad.y + Math.sin(ang) * (pad.ry + 2 + hash2d(opts.seed + i, 193) * 4);
       if (sx < 2 || sx > w - 3 || sy < 2 || sy > h - 3) continue;
-      const upBias = -(sy - (oy + (minY + maxY) * 0.5)) / Math.max(1, envH * 0.5);
+      const upBias = -(sy - crownBounds.cy) / Math.max(1, envH * 0.5);
       const col =
         upBias > 0.35 ? pal.spec : upBias > 0.0 ? pal.light : upBias > -0.4 ? pal.mid : pal.shadow;
-      buf.stamp(MICRO_LEAF_STAMPS[i % MICRO_LEAF_STAMPS.length]!, sx, sy, col);
+      frontL.buf.stamp(MICRO_LEAF_STAMPS[i % MICRO_LEAF_STAMPS.length]!, sx, sy, col);
     }
   }
 
-  sctx.putImageData(buf.img, 0, 0);
-  return { canvas, originX: ox, originY: oy };
+  backL.ctx.putImageData(backL.buf.img, 0, 0);
+  midL.ctx.putImageData(midL.buf.img, 0, 0);
+  frontL.ctx.putImageData(frontL.buf.img, 0, 0);
+
+  return {
+    canvas: frontL.canvas,
+    layers: [backL.canvas, midL.canvas, frontL.canvas],
+    originX: ox,
+    originY: oy,
+  };
 }
 
 /**
- * Draws a cached museum-grade pixel-art botanical canopy or full tree crown!
- * Every frame after first build is a single O(1) ctx.drawImage (< 0.05ms).
+ * Draws a cached 3D-lit volumetric pixel-art botanical canopy or full tree crown
+ * with differential 3-tier wind-parallax ripple!
+ * Every frame after first build is just 3 O(1) ctx.drawImage calls (< 0.08ms).
  */
 export function drawCachedFoliageCanopy(
   ctx: CanvasRenderingContext2D,
@@ -1298,7 +1368,7 @@ export function drawCachedFoliageCanopy(
     ? opts.lobes.map((l) => `${Math.round(l.ox)},${Math.round(l.oy)},${Math.round(l.rx)},${Math.round(l.ry)}`).join(';')
     : `${Math.round(opts.rx)}x${Math.round(opts.ry)}`;
   const key = [
-    'canopy2',
+    'canopy3d',
     opts.style,
     lobeSig,
     pal.deep,
@@ -1323,9 +1393,24 @@ export function drawCachedFoliageCanopy(
     entry = built;
   }
 
-  const drawX = Math.round(opts.cx + (opts.swayX ?? 0) - entry.originX);
-  const drawY = Math.round(opts.cy - entry.originY);
-  ctx.drawImage(entry.canvas, drawX, drawY);
+  const baseX = opts.cx - entry.originX;
+  const baseY = opts.cy - entry.originY;
+  const sway = opts.swayX ?? 0;
+
+  if (entry.layers && entry.layers.length === 3) {
+    const wp = opts.windPhase;
+    // Differential 3-tier whole-pixel wind sway (back anchors near trunk, crown ripples freely!)
+    const dx0 = wp !== undefined ? Math.round(Math.sin(wp * 1.15 + opts.seed * 0.7) * 0.8) : Math.round(sway * 0.35);
+    const dx1 = wp !== undefined ? Math.round(Math.sin(wp * 1.15 + opts.seed * 0.7 + 0.55) * 1.6) : Math.round(sway * 0.82);
+    const dx2 = wp !== undefined ? Math.round(Math.sin(wp * 1.15 + opts.seed * 0.7 + 1.15) * 2.5) : Math.round(sway * 1.28);
+    const dy2 = wp !== undefined ? Math.round(Math.cos(wp * 2.1 + opts.seed) * 0.55) : 0;
+
+    ctx.drawImage(entry.layers[0]!, Math.round(baseX + dx0), Math.round(baseY));
+    ctx.drawImage(entry.layers[1]!, Math.round(baseX + dx1), Math.round(baseY));
+    ctx.drawImage(entry.layers[2]!, Math.round(baseX + dx2), Math.round(baseY + dy2));
+  } else {
+    ctx.drawImage(entry.canvas, Math.round(baseX + sway), Math.round(baseY));
+  }
 }
 
 // ============================================================================
@@ -1431,6 +1516,309 @@ export function drawCachedCypressTree(
 }
 
 // ============================================================================
+// Cached 3D-Lit Stylized Conifer / Pine / Alpine Spruce Engine
+// (Inspired by `riverfjs/stylized-tree` Stone Pine / Cedar & Dylearn 3-step cel)
+// ============================================================================
+
+export interface StylizedConiferOptions {
+  cx: number;
+  groundY: number;
+  scale: number;
+  seed: number;
+  palette: FoliagePalette;
+  /** Optional 3-tone contoured pixel snow pillows resting along upper boughs */
+  snow?: { shadow: string; mid: string; hi: string };
+  /** Horizontal sway offset (used when windPhase is omitted) */
+  swayX?: number;
+  /** Continuous wind phase in seconds for 3-tier spire wind ripple */
+  windPhase?: number;
+  /** Skip trunk drawing if caller renders custom root snowbanks / mossy trunk */
+  skipTrunk?: boolean;
+  /** Optional bark palette override */
+  barkColor?: string;
+}
+
+function paintConiferBoughDome(
+  buf: PixelBuffer,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  tierFrac: number, // 0 = bottom, 1 = top spire
+  pal: ParsedPalette,
+  seed: number,
+  snow?: { shadow: RGB; mid: RGB; hi: RGB }
+): void {
+  const lx = -0.54;
+  const ly = -0.74;
+  const lz = 0.4;
+  const prx = Math.max(5, rx);
+  const pry = Math.max(4, ry);
+
+  // Drooping asymmetric conifer bough silhouette: wider & lower toward tips, jagged serrations
+  const count = Math.max(10, Math.min(34, Math.round((prx * pry) / 11)));
+  interface NeedleCard {
+    sx: number;
+    sy: number;
+    band: number;
+    st: CompiledStamp;
+  }
+  const cards: NeedleCard[] = [];
+
+  // Pass 1: Solid dark-needle underbelly core for deep overhang shadow
+  buf.stamp(CONIFER_FAN_STAMPS[0]!, cx + 1, cy + 2, pal.deep);
+  buf.stamp(CONIFER_FAN_STAMPS[1]!, cx - prx * 0.42, cy + 3, pal.deep);
+  buf.stamp(CONIFER_FAN_STAMPS[1]!, cx + prx * 0.42, cy + 3, pal.deep);
+
+  const golden = 2.39996323;
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const a = i * golden + seed * 0.81;
+    const r = Math.sqrt(t) * 0.92;
+    const ox = Math.cos(a) * prx * r;
+    // Droop outer bough tips downward slightly like real spruce/pine limbs
+    const droop = Math.pow(Math.abs(ox) / Math.max(1, prx), 1.45) * (pry * 0.48);
+    const oy = Math.sin(a) * pry * r * 0.78 + droop;
+    const sx = cx + ox;
+    const sy = cy + oy;
+
+    // 3D hemisphere normal + tier height sun exposure
+    const ux = Math.max(-0.98, Math.min(0.98, ox / prx));
+    const uy = Math.max(-0.98, Math.min(0.98, (oy - droop * 0.5) / pry));
+    const uz = Math.sqrt(Math.max(0.05, 1 - ux * ux * 0.68 - uy * uy * 0.68));
+    const nLen = Math.hypot(ux * 0.9, uy * 0.95 - 0.12, uz * 0.85);
+    const lum = ((ux * 0.9) / nLen) * lx + ((uy * 0.95 - 0.12) / nLen) * ly + ((uz * 0.85) / nLen) * lz
+      + (tierFrac - 0.35) * 0.24
+      + (hash2d(seed + i, 29) - 0.5) * 0.14;
+
+    let band: number;
+    if (lum < -0.16) band = 0;
+    else if (lum < 0.08) band = 1;
+    else if (lum < 0.32) band = 2;
+    else if (lum < 0.56) band = 3;
+    else band = 4;
+
+    const st =
+      band >= 4
+        ? CONIFER_FAN_STAMPS[2]!
+        : CONIFER_FAN_STAMPS[Math.floor(hash2d(seed + i, 37) * CONIFER_FAN_STAMPS.length) % CONIFER_FAN_STAMPS.length]!;
+    cards.push({ sx, sy, band, st });
+  }
+
+  cards.sort((a, b) => a.band - b.band || b.sy - a.sy);
+  const cols: readonly RGB[] = [pal.deep, pal.shadow, pal.mid, pal.light, pal.spec];
+  for (const c of cards) {
+    if (c.band >= 2) {
+      buf.stamp(c.st, c.sx + 1, c.sy + 2, c.band >= 3 ? pal.shadow : pal.deep);
+    }
+    buf.stamp(c.st, c.sx, c.sy, cols[c.band]!);
+  }
+
+  // Optional 3-tone sculptural snow cushion draped organically across upper bough ridge
+  if (snow) {
+    const snowClusters = Math.max(3, Math.min(8, Math.round(prx / 5.5)));
+    for (let si = 0; si < snowClusters; si++) {
+      const u = snowClusters === 1 ? 0 : (si / (snowClusters - 1)) * 2 - 1;
+      const sx = cx + u * prx * 0.72 + (hash2d(seed + si * 11, 51) - 0.5) * 2.4;
+      const droop = Math.pow(Math.abs(u), 1.45) * (pry * 0.45);
+      const sy = cy - pry * 0.34 + droop + (hash2d(seed + si * 13, 57) - 0.5) * 1.8;
+      buf.stamp(OAK_STAMPS_SM[si % OAK_STAMPS_SM.length]!, sx, sy + 2, snow.shadow);
+      buf.stamp(OAK_STAMPS_SM[(si + 1) % OAK_STAMPS_SM.length]!, sx, sy, snow.mid);
+      if (u < 0.35) {
+        buf.stamp(OAK_STAMPS_XS[si % OAK_STAMPS_XS.length]!, sx - 1, sy - 2, snow.hi);
+      }
+    }
+  }
+}
+
+export function drawCachedStylizedConifer(
+  ctx: CanvasRenderingContext2D,
+  opts: StylizedConiferOptions
+): void {
+  const sKey = Math.max(8, Math.round(opts.scale * 20));
+  const pal = opts.palette;
+  const snowSig = opts.snow ? `${opts.snow.shadow}:${opts.snow.mid}:${opts.snow.hi}` : 'nosnow';
+  const key = [
+    'conifer3d',
+    sKey,
+    Math.round(opts.seed),
+    pal.deep,
+    pal.shadow,
+    pal.mid,
+    pal.light,
+    pal.spec,
+    pal.outline,
+    snowSig,
+    opts.skipTrunk ? 'notrunk' : (opts.barkColor ?? '#54301b'),
+  ].join('|');
+
+  let entry = getCachedEntry(key);
+  if (!entry && typeof document !== 'undefined') {
+    const s = sKey / 20;
+    const cw = Math.max(84, Math.ceil(176 * s));
+    const ch = Math.max(104, Math.ceil(196 * s));
+    const ox = Math.floor(cw / 2);
+    const oy = ch - 14;
+
+    const makeLayer = (): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; buf: PixelBuffer } | null => {
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      const sctx = canvas.getContext('2d');
+      if (!sctx) return null;
+      sctx.imageSmoothingEnabled = false;
+      return { canvas, ctx: sctx, buf: new PixelBuffer(sctx, cw, ch) };
+    };
+
+    const l0 = makeLayer(); // Trunk + lower/back boughs
+    const l1 = makeLayer(); // Mid sweeping boughs
+    const l2 = makeLayer(); // Upper sunlit crown & needle spire
+    if (!l0 || !l1 || !l2) return;
+
+    const parsedPal: ParsedPalette = {
+      deep: hexToRgb(pal.deep),
+      shadow: hexToRgb(pal.shadow),
+      mid: hexToRgb(pal.mid),
+      light: hexToRgb(pal.light),
+      spec: hexToRgb(pal.spec),
+      outline: hexToRgb(pal.outline),
+    };
+    const parsedSnow = opts.snow
+      ? { shadow: hexToRgb(opts.snow.shadow), mid: hexToRgb(opts.snow.mid), hi: hexToRgb(opts.snow.hi) }
+      : undefined;
+
+    // 1. Gnarled tapered pine trunk with bark fissures + flared roots (on base Layer 0)
+    if (!opts.skipTrunk) {
+      const barkBaseHex = opts.barkColor ?? '#56331c';
+      const barkBase = hexToRgb(barkBaseHex);
+      const barkHi = hexToRgb(shadeHex(barkBaseHex, 0.36));
+      const barkSh = hexToRgb(shadeHex(barkBaseHex, -0.34));
+      const barkCrease = hexToRgb(shadeHex(barkBaseHex, -0.52));
+      const trunkH = Math.round(58 * s);
+      for (let dy = 0; dy <= trunkH; dy++) {
+        const u = dy / Math.max(1, trunkH); // 0 = top, 1 = root ground
+        const curve = Math.round(Math.sin(u * 2.3 + opts.seed) * 1.6 * s);
+        const flare = u > 0.74 ? Math.pow((u - 0.74) / 0.26, 1.8) * 10 * s : 0;
+        const hw = Math.max(3, Math.round((6.5 + u * 4.2) * s + flare));
+        const ty = oy - trunkH + dy;
+        l0.buf.fillRect(ox + curve - hw, ty, hw * 2, 1, barkBase);
+        l0.buf.fillRect(ox + curve - hw, ty, Math.max(2, Math.round(hw * 0.42)), 1, barkHi);
+        l0.buf.fillRect(ox + curve + Math.round(hw * 0.35), ty, Math.max(2, Math.round(hw * 0.65)), 1, barkSh);
+        if (dy % 5 === 0) {
+          l0.buf.fillRect(ox + curve - 1, ty, 2, 2, barkCrease);
+        }
+      }
+      // Grasping flared root spurs
+      l0.buf.drawGnarledBranch(ox - Math.round(6 * s), oy - Math.round(6 * s), ox - Math.round(20 * s), oy + 1, Math.max(2, Math.round(4 * s)), 2, barkBaseHex, '#1c100a', opts.seed + 71, -2);
+      l0.buf.drawGnarledBranch(ox + Math.round(6 * s), oy - Math.round(5 * s), ox + Math.round(19 * s), oy + 1, Math.max(2, Math.round(4 * s)), 2, barkBaseHex, '#1c100a', opts.seed + 77, -2);
+    }
+
+    // 2. Five Asymmetric Organic 3D Bough-Dome Tiers (ZERO flat geometric triangles!)
+    const tierSpecs = [
+      { yOff: 44, span: 54, rx: 24, ry: 15, layer: 0, domes: [-0.82, 0.0, 0.85] },
+      { yOff: 70, span: 45, rx: 22, ry: 14, layer: 0, domes: [-0.88, -0.1, 0.8] },
+      { yOff: 96, span: 36, rx: 20, ry: 13, layer: 1, domes: [-0.82, 0.12, 0.84] },
+      { yOff: 120, span: 26, rx: 17, ry: 12, layer: 1, domes: [-0.74, 0.72] },
+      { yOff: 140, span: 15, rx: 14, ry: 11, layer: 2, domes: [-0.45, 0.48] },
+    ];
+    const layerBufs = [l0.buf, l1.buf, l2.buf];
+
+    for (let ti = 0; ti < tierSpecs.length; ti++) {
+      const tier = tierSpecs[ti]!;
+      const tierFrac = ti / (tierSpecs.length - 1);
+      const targetBuf = layerBufs[tier.layer]!;
+      const baseTy = oy - Math.round(tier.yOff * s);
+
+      for (let di = 0; di < tier.domes.length; di++) {
+        const u = tier.domes[di]!;
+        const jx = (hash2d(opts.seed + ti * 31 + di * 13, 17) - 0.5) * 6 * s;
+        const jy = (hash2d(opts.seed + ti * 37 + di * 19, 23) - 0.5) * 5 * s;
+        const droop = Math.abs(u) * 5 * s;
+        const dx = ox + u * tier.span * s + jx;
+        const dy = baseTy + droop + jy;
+        const drx = tier.rx * s * (0.9 + hash2d(opts.seed + ti * 7 + di, 41) * 0.22);
+        const dry = tier.ry * s * (0.9 + hash2d(opts.seed + ti * 11 + di, 47) * 0.2);
+
+        // Subtle dark wood limb peeking under lower/mid outer boughs
+        if (!opts.skipTrunk && ti <= 2 && Math.abs(u) > 0.4) {
+          targetBuf.drawGnarledBranch(
+            ox,
+            baseTy + Math.round(7 * s),
+            dx,
+            dy + Math.round(4 * s),
+            Math.max(2, Math.round(3.5 * s)),
+            1,
+            opts.barkColor ?? '#56331c',
+            '#1c100a',
+            opts.seed + ti * 19 + di,
+            2
+          );
+        }
+
+        paintConiferBoughDome(
+          targetBuf,
+          dx,
+          dy,
+          drx,
+          dry,
+          tierFrac,
+          parsedPal,
+          opts.seed + ti * 61 + di * 23,
+          parsedSnow
+        );
+      }
+    }
+
+    // 3. Sculpted Pointed Conifer Leader Spire Crown on Top Layer (l2)
+    const spireY = oy - Math.round(156 * s);
+    paintConiferBoughDome(l2.buf, ox, spireY + Math.round(4 * s), 10 * s, 10 * s, 1.0, parsedPal, opts.seed + 501, parsedSnow);
+    l2.buf.stamp(CYPRESS_TUFT_UP[0]!, ox, spireY - Math.round(5 * s), parsedPal.mid);
+    l2.buf.stamp(CYPRESS_TUFT_UP[1]!, ox - 1, spireY - Math.round(7 * s), parsedPal.light);
+    if (parsedSnow) {
+      l2.buf.stamp(OAK_STAMPS_XS[0]!, ox - 1, spireY - Math.round(8 * s), parsedSnow.hi);
+    } else {
+      l2.buf.stamp(MICRO_LEAF_STAMPS[0]!, ox - 1, spireY - Math.round(9 * s), parsedPal.spec);
+    }
+
+    // Crisp notched 1px pixel-art silhouette outlines on each depth tier
+    l0.buf.applyOutline(parsedPal.outline);
+    l1.buf.applyOutline(parsedPal.outline);
+    l2.buf.applyOutline(parsedPal.outline);
+
+    l0.ctx.putImageData(l0.buf.img, 0, 0);
+    l1.ctx.putImageData(l1.buf.img, 0, 0);
+    l2.ctx.putImageData(l2.buf.img, 0, 0);
+
+    entry = {
+      canvas: l2.canvas,
+      layers: [l0.canvas, l1.canvas, l2.canvas],
+      originX: ox,
+      originY: oy,
+    };
+    setCachedEntry(key, entry);
+  }
+
+  if (entry) {
+    const baseX = opts.cx - entry.originX;
+    const baseY = opts.groundY - entry.originY;
+    const sway = opts.swayX ?? 0;
+    if (entry.layers && entry.layers.length === 3) {
+      const wp = opts.windPhase;
+      const dx0 = opts.skipTrunk
+        ? (wp !== undefined ? Math.round(Math.sin(wp * 1.05 + opts.seed * 0.6) * 0.5) : Math.round(sway * 0.25))
+        : 0;
+      const dx1 = wp !== undefined ? Math.round(Math.sin(wp * 1.05 + opts.seed * 0.6 + 0.55) * 1.35) : Math.round(sway * 0.78);
+      const dx2 = wp !== undefined ? Math.round(Math.sin(wp * 1.05 + opts.seed * 0.6 + 1.1) * 2.15) : Math.round(sway * 1.25);
+      ctx.drawImage(entry.layers[0]!, Math.round(baseX + dx0), Math.round(baseY));
+      ctx.drawImage(entry.layers[1]!, Math.round(baseX + dx1), Math.round(baseY));
+      ctx.drawImage(entry.layers[2]!, Math.round(baseX + dx2), Math.round(baseY));
+    } else {
+      ctx.drawImage(entry.canvas, Math.round(baseX + sway), Math.round(baseY));
+    }
+  }
+}
+
+// ============================================================================
 // Cached Snow-Laden Winter Conifer / Spruce (Dongdong Town Winter Trees)
 // ============================================================================
 
@@ -1440,105 +1828,26 @@ export function drawCachedWinterConifer(
   groundY: number,
   scale: number,
   seed: number,
-  swayX = 0
+  swayX = 0,
+  windPhase?: number
 ): void {
-  const sKey = Math.round(scale * 20);
-  const key = `wconifer2|${sKey}|${Math.round(seed)}`;
-  let entry = getCachedEntry(key);
-
-  if (!entry && typeof document !== 'undefined') {
-    const s = sKey / 20;
-    const cw = Math.max(64, Math.ceil(118 * s));
-    const ch = Math.max(88, Math.ceil(146 * s));
-    const ox = Math.floor(cw / 2);
-    const oy = ch - 8;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = cw;
-    canvas.height = ch;
-    const sctx = canvas.getContext('2d');
-    if (!sctx) return;
-    sctx.imageSmoothingEnabled = false;
-
-    const buf = new PixelBuffer(sctx, cw, ch);
-
-    // Gnarled frosted cedar trunk
-    const trunkH = Math.round(42 * s);
-    const trunkW = Math.max(6, Math.round(12 * s));
-    buf.fillRect(ox - Math.floor(trunkW / 2), oy - trunkH, trunkW, trunkH + 1, hexToRgb('#54301b'));
-    buf.fillRect(ox - Math.floor(trunkW / 2) + 1, oy - trunkH, Math.max(2, Math.floor(trunkW * 0.35)), trunkH, hexToRgb('#7c4c2f'));
-
-    const cDeep = hexToRgb('#10262e');
-    const cSh = hexToRgb('#183740');
-    const cMid = hexToRgb('#255059');
-    const cLit = hexToRgb('#356d73');
-    const snowSh = hexToRgb('#9ec0de');
-    const snowMid = hexToRgb('#dbeafe');
-    const snowHi = hexToRgb('#ffffff');
-
-    const tiers = [
-      { oy: 34, w: 88, fans: 10 },
-      { oy: 54, w: 74, fans: 9 },
-      { oy: 74, w: 58, fans: 8 },
-      { oy: 92, w: 42, fans: 6 },
-      { oy: 108, w: 26, fans: 4 },
-    ];
-
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const tier = tiers[ti]!;
-      const ty = oy - Math.round(tier.oy * s);
-      const halfW = Math.round(tier.w * 0.5 * s);
-      const boughH = Math.round(24 * s);
-
-      // Serrated drooping evergreen bough fans (ZERO flat triangles/trapezoids!)
-      for (let row = 0; row < 3; row++) {
-        const rf = row / 2;
-        const rowHalfW = Math.max(3, Math.round(halfW * (0.34 + rf * 0.68)));
-        const rowY = ty - Math.round((1 - rf) * boughH * 0.72);
-        const count = Math.max(3, Math.round(tier.fans * (0.6 + rf * 0.55)));
-        for (let fi = 0; fi < count; fi++) {
-          const u = count === 1 ? 0 : (fi / (count - 1)) * 2 - 1;
-          const droop = Math.round(Math.abs(u) * 5 * s);
-          const jx = (hash2d(seed + ti * 29 + row * 7 + fi, 13) - 0.5) * 3.5;
-          const jy = (hash2d(seed + ti * 31 + row * 11 + fi, 17) - 0.5) * 2.8;
-          const fx = ox + u * rowHalfW + jx;
-          const fy = rowY + droop + jy;
-          const st = CONIFER_FAN_STAMPS[(fi + ti) % CONIFER_FAN_STAMPS.length]!;
-          buf.stamp(st, fx, fy + 2, cDeep);
-          buf.stamp(st, fx, fy, u > 0.3 ? cSh : cMid);
-          if (rf > 0.45 && u < 0.22) {
-            buf.stamp(CONIFER_FAN_STAMPS[2]!, fx - 1, fy - 1, cLit);
-          }
-        }
-      }
-
-      // Irregular scalloped pixel snow cushions resting along upper bough ridges
-      const snowCount = Math.max(3, Math.round(tier.fans * 0.8));
-      for (let si = 0; si < snowCount; si++) {
-        const u = snowCount === 1 ? 0 : (si / (snowCount - 1)) * 2 - 1;
-        const droop = Math.round(Math.abs(u) * 4 * s);
-        const sx = ox + u * halfW * 0.78 + (hash2d(seed + ti * 17 + si, 41) - 0.5) * 3;
-        const sy = ty - Math.round(boughH * 0.42) + droop;
-        buf.stamp(OAK_STAMPS_SM[si % OAK_STAMPS_SM.length]!, sx, sy + 2, snowSh);
-        buf.stamp(OAK_STAMPS_SM[(si + 1) % OAK_STAMPS_SM.length]!, sx, sy, snowMid);
-        buf.stamp(OAK_STAMPS_XS[si % OAK_STAMPS_XS.length]!, sx - 1, sy - 2, snowHi);
-      }
-    }
-
-    // Frosted spruce crown needle spire
-    buf.stamp(CYPRESS_TUFT_UP[0]!, ox, oy - Math.round(122 * s), cMid);
-    buf.stamp(OAK_STAMPS_XS[0]!, ox - 1, oy - Math.round(125 * s), snowHi);
-
-    buf.applyOutline(hexToRgb('#0c1f24'));
-    sctx.putImageData(buf.img, 0, 0);
-
-    entry = { canvas, originX: ox, originY: oy };
-    setCachedEntry(key, entry);
-  }
-
-  if (entry) {
-    ctx.drawImage(entry.canvas, Math.round(cx + swayX - entry.originX), Math.round(groundY - entry.originY));
-  }
+  drawCachedStylizedConifer(ctx, {
+    cx,
+    groundY,
+    scale: scale * 0.82,
+    seed,
+    palette: {
+      deep: '#0c2028',
+      shadow: '#153440',
+      mid: '#23525e',
+      light: '#35737d',
+      spec: '#6da5ab',
+      outline: '#09181f',
+    },
+    snow: { shadow: '#9ec0de', mid: '#dbeafe', hi: '#ffffff' },
+    swayX,
+    windPhase,
+  });
 }
 
 // ============================================================================

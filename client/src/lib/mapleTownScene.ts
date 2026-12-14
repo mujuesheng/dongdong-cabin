@@ -1367,6 +1367,7 @@ function drawAutumnMapleTreeHiRes(
     skyPeepholes: s >= 0.72,
     edgeLeaves: true,
     swayX: sway,
+    windPhase: t,
   });
 
   // Crisp fallen maple leaf drift gathered at roots

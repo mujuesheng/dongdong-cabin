@@ -17,6 +17,7 @@ import {
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
 import { drawGraniteBoulder } from './newOutdoorScenes';
+import { drawCachedStylizedConifer } from './pixelFoliageEngine';
 
 export const AURORA_W = 640;
 export const AURORA_H = 360;
@@ -2075,157 +2076,47 @@ function drawHiResSprucePine(
   rect(ctx, x + 2, y - 2, Math.round(10 * scale), 3, snowMid);
   rect(ctx, x + 3, y - 3, Math.round(6 * scale), 1, snowHi);
 
-  // 4-tone deep alpine spruce palette
-  const out = '#07141a';
-  const pocket = '#0a1e24';
-  const deep = skyMode === 'night' ? '#0d262e' : skyMode === 'sunset' ? '#17303b' : '#123836';
-  const mid = skyMode === 'night' ? '#163d47' : skyMode === 'sunset' ? '#224854' : '#1d544f';
-  const lit = skyMode === 'night' ? '#235963' : skyMode === 'sunset' ? '#316570' : '#2c756c';
-
-  // Helper: draw one ragged, drooping asymmetric spruce needle-bough cluster + contoured pixel snow cushion
-  const drawDroopingBoughCluster = (
-    bx: number,
-    by: number,
-    bw: number,
-    bh: number,
-    leanDir: number,
-    isLeftLit: boolean,
-    snowHeavy: boolean,
-    bSeed: number
-  ) => {
-    const ibx = Math.round(bx);
-    const iby = Math.round(by);
-    const w = Math.max(8, Math.round(bw));
-    const h = Math.max(7, Math.round(bh));
-    const hw = Math.floor(w / 2);
-
-    // 1. Deep underside overhang shadow pocket & jagged dark outline silhouette
-    for (let dy = 0; dy < h; dy++) {
-      const f = dy / Math.max(1, h - 1);
-      // Drooping flared bough profile with irregular serrated needle teeth along outer edges
-      const flare = Math.pow(f, 0.72);
-      const toothL = Math.round((hash2d(bSeed + dy * 3, 19) - 0.35) * 4 * scale);
-      const toothR = Math.round((hash2d(bSeed + dy * 5, 23) - 0.35) * 4 * scale);
-      const rowLeft = ibx - Math.max(2, Math.round(hw * (0.22 + flare * 0.82))) + toothL + Math.round(leanDir * f * 2);
-      const rowRight = ibx + Math.max(2, Math.round(hw * (0.22 + flare * 0.82))) + toothR + Math.round(leanDir * f * 2);
-      const rowW = Math.max(4, rowRight - rowLeft);
-      const py = iby + dy;
-
-      // Crisp 1-2px outer silhouette outline
-      rect(ctx, rowLeft - 2, py, rowW + 4, 1, out);
-      if (dy === 0) rect(ctx, rowLeft, py - 1, rowW, 1, out);
-
-      // Base foliage fill: deep shadow underside on lower fringe & right flank, sunlit spruce on left
-      const baseCol = dy >= h - 3 ? pocket : dy >= h - 5 ? deep : mid;
-      rect(ctx, rowLeft, py, rowW, 1, baseCol);
-      if (isLeftLit && dy < h - 2) {
-        const litW = Math.max(2, Math.round(rowW * (0.42 + hash2d(dy, bSeed + 7) * 0.16)));
-        rect(ctx, rowLeft + 1, py, litW, 1, lit);
-      }
-      // Interior deep-spruce needle crevice pocket
-      if (dy > Math.floor(h * 0.42) && dy < h - 2 && rowW > 10) {
-        const pOff = Math.round((hash2d(bSeed + dy, 31) - 0.4) * rowW * 0.35);
-        rect(ctx, ibx + pOff - 2, py, Math.max(3, Math.round(rowW * 0.22)), 1, pocket);
-      }
-    }
-
-    // Serrated hanging needle tip spears poking below the bottom fringe of the bough!
-    const spearCount = Math.max(2, Math.floor(w / Math.max(5, Math.round(6.5 * scale))));
-    for (let s = 0; s < spearCount; s++) {
-      const su = spearCount === 1 ? 0 : (s / (spearCount - 1)) * 2 - 1;
-      const sx0 = ibx + Math.round(su * (hw - 2)) + Math.round(leanDir * 2);
-      const drop = Math.max(2, Math.round((2 + hash2d(bSeed + s, 43) * 3.5) * scale));
-      rect(ctx, sx0 - 1, iby + h - 1, 3, drop + 1, out);
-      rect(ctx, sx0, iby + h - 1, 1, drop, s === 0 && isLeftLit ? mid : deep);
-    }
-
-    // 2. Contoured irregular pixel snow cushion draped along upper sloping curve of the bough!
-    if (snowHeavy) {
-      const snowRows = Math.max(3, Math.round(h * (0.46 + hash2d(bSeed, 59) * 0.14)));
-      for (let dy = 0; dy < snowRows; dy++) {
-        const f = dy / Math.max(1, h - 1);
-        const flare = Math.pow(f, 0.72);
-        const droopShift = Math.round(leanDir * f * 2);
-        const sLeft = ibx - Math.max(2, Math.round(hw * (0.2 + flare * 0.78))) + droopShift + 1;
-        // Asymmetric snow coverage: slightly deeper on sunlit windward left, scalloped edge on bottom
-        const rightCut = Math.round(hash2d(bSeed + dy * 7, 61) * 3 * scale);
-        const sRight = ibx + Math.max(2, Math.round(hw * (0.18 + flare * 0.72))) + droopShift - rightCut;
-        const sW = Math.max(3, sRight - sLeft);
-        const py = iby + dy;
-        const isBottomLip = dy >= snowRows - 2;
-        rect(ctx, sLeft, py, sW, 1, isBottomLip ? snowSh : snowMid);
-        if (dy < Math.max(2, snowRows - 2)) {
-          const hiW = Math.max(2, Math.round(sW * (isLeftLit ? 0.72 : 0.48)));
-          rect(ctx, sLeft + 1, py, hiW, 1, snowHi);
+  // 3D-Lit Volumetric Alpine Spruce with Contoured 3-Tone Snow Pillows & 3-Layer Wind Sway!
+  const sprucePalette =
+    skyMode === 'night'
+      ? {
+          deep: '#0a1e25',
+          shadow: '#0f2c36',
+          mid: '#18424d',
+          light: '#245e69',
+          spec: '#4a8b94',
+          outline: '#07141a',
         }
-        // Dark crisp contact shadow right under snow lip
-        if (dy === snowRows - 1 && py + 1 < iby + h) {
-          rect(ctx, sLeft + 1, py + 1, Math.max(2, sW - 2), 1, pocket);
-        }
-      }
-    }
-  };
+      : skyMode === 'sunset'
+        ? {
+            deep: '#122630',
+            shadow: '#1a3642',
+            mid: '#254d59',
+            light: '#376c78',
+            spec: '#689ea6',
+            outline: '#0b1821',
+          }
+        : {
+            deep: '#0c2828',
+            shadow: '#133d3a',
+            mid: '#1e5852',
+            light: '#2f7a70',
+            spec: '#5ea89a',
+            outline: '#071618',
+          };
 
-  // 5 Overlapping Asymmetric Bough Tiers (from widest base up to ragged alpine crown)
-  const tiers = [
-    { oy: 20, span: 68, bh: 21, count: 4, swMul: 0.22 },
-    { oy: 37, span: 58, bh: 20, count: 4, swMul: 0.42 },
-    { oy: 53, span: 46, bh: 18, count: 3, swMul: 0.62 },
-    { oy: 68, span: 34, bh: 16, count: 3, swMul: 0.82 },
-    { oy: 82, span: 20, bh: 15, count: 2, swMul: 1.0 },
-  ];
-
-  const treeLean = (hash2d(seed, 101) - 0.5) * 6 * scale;
-  for (let ti = 0; ti < tiers.length; ti++) {
-    const tr = tiers[ti]!;
-    const tierY = y - Math.round(tr.oy * scale);
-    const halfSpan = Math.round(tr.span * 0.5 * scale);
-    const tierX = x + Math.round(sway * tr.swMul + treeLean * tr.swMul);
-    const boughH = Math.max(8, Math.round(tr.bh * scale));
-
-    // Deep interior dark-spruce core pocket tying bough clusters together cleanly
-    const coreW = Math.max(8, Math.round(halfSpan * 1.35));
-    rect(ctx, tierX - Math.floor(coreW / 2) - 1, tierY - boughH + 3, coreW + 2, boughH - 2, out);
-    rect(ctx, tierX - Math.floor(coreW / 2), tierY - boughH + 4, coreW, boughH - 4, pocket);
-
-    // Individual ragged drooping outer & inner bough clusters (outer first, center front overlapping!)
-    for (let bi = 0; bi < tr.count; bi++) {
-      const u = tr.count === 1 ? 0 : (bi / (tr.count - 1)) * 2 - 1;
-      const bSeed = seed * 37 + ti * 19 + bi * 11;
-      const asymX = Math.round((hash2d(bSeed, 13) - 0.5) * 7 * scale);
-      const asymY = Math.round((hash2d(bSeed, 17) - 0.35) * 4 * scale);
-      const droopY = Math.round(Math.abs(u) * 5 * scale);
-      const bx0 = tierX + Math.round(u * halfSpan * 0.72) + asymX;
-      const by0 = tierY - boughH + droopY + asymY;
-      const bW = Math.round((20 - ti * 1.4 + hash2d(bSeed, 29) * 8) * scale);
-      const bH = Math.round((tr.bh - 2 + hash2d(bSeed, 31) * 4) * scale);
-      drawDroopingBoughCluster(
-        bx0,
-        by0,
-        bW,
-        bH,
-        u < -0.15 ? -1 : u > 0.15 ? 1 : 0,
-        u <= 0.25,
-        true,
-        bSeed
-      );
-    }
-  }
-
-  // Ragged wind-sculpted frosted crown spire at tree apex
-  const topX = x + Math.round(sway * 1.1 + treeLean);
-  const topY = y - Math.round(97 * scale);
-  const spireH = Math.max(10, Math.round(16 * scale));
-  for (let dy = 0; dy < spireH; dy++) {
-    const f = dy / Math.max(1, spireH - 1);
-    const hw = Math.max(1, Math.round((1 + f * 6.5) * scale));
-    const jag = Math.round((hash2d(seed + dy, 83) - 0.5) * 2);
-    rect(ctx, topX - hw - 1 + jag, topY + dy, hw * 2 + 2, 1, out);
-    rect(ctx, topX - hw + jag, topY + dy, hw * 2, 1, dy < spireH * 0.65 ? snowMid : mid);
-    if (dy < spireH * 0.55) {
-      rect(ctx, topX - hw + jag, topY + dy, Math.max(1, hw), 1, snowHi);
-    }
-  }
+  drawCachedStylizedConifer(ctx, {
+    cx: x,
+    groundY: y + Math.round(6 * scale),
+    scale: scale * 0.65,
+    seed: Math.round(seed * 19),
+    palette: sprucePalette,
+    snow: { shadow: snowSh, mid: snowMid, hi: snowHi },
+    skipTrunk: true,
+    barkColor: '#5c361e',
+    swayX: sway,
+    windPhase: t,
+  });
 }
 
 // ============================================================================

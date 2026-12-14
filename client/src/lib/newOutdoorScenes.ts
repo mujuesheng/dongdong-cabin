@@ -1205,6 +1205,7 @@ function drawHiResSakuraTree(
     skyPeepholes: true,
     edgeLeaves: true,
     swayX: sway,
+    windPhase: timeMs / 1000,
     accentDots:
       season === 'spring'
         ? { color: pal.t4, hiColor: pal.t5, count: 16 }

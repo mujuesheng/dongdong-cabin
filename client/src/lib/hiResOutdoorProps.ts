@@ -4,6 +4,7 @@ import type { TownSeason } from './townSeason';
 import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
 import {
   drawCachedFoliageCanopy,
+  drawCachedStylizedConifer,
   drawCachedWinterConifer,
   drawDistantNotchedTreeCrown,
   drawGnarledBranch,
@@ -596,8 +597,8 @@ function drawSeasonalWoodlandTree(
   ctx.restore();
 
   if (season === 'winter') {
-    // Cached snow-laden serrated evergreen conifer (ZERO smooth ellipses or flat triangles!)
-    drawCachedWinterConifer(ctx, x, y, scale, seed, sway);
+    // Cached 3D-lit snow-laden evergreen conifer with 3-layer wind parallax
+    drawCachedWinterConifer(ctx, x, y, scale, seed, sway, timeMs / 1000);
     return;
   }
 
@@ -670,6 +671,7 @@ function drawSeasonalWoodlandTree(
     skyPeepholes: scale >= 0.72,
     edgeLeaves: true,
     swayX: sway,
+    windPhase: timeMs / 1000,
     accentDots:
       season === 'spring' && seed % 2 === 1
         ? { color: '#f9a8d4', hiColor: '#ffffff', count: 7 }
@@ -1298,180 +1300,77 @@ function drawHiResPineTree(
     rect(ctx, cx - 9, groundY - 13, 2, 4, season === 'autumn' ? '#ca8a04' : '#65a34e');
   }
 
-  // 5 Ragged, Asymmetrically Drooping Serrated Pixel Needle-Bough Tiers (ZERO smooth ovals or flat triangles!)
-  const tiers = [
-    { y: groundY - 52, w: 126, h: 36, leanL: -5, leanR: 3, plumes: 11 },
-    { y: groundY - 78, w: 106, h: 34, leanL: -2, leanR: 5, plumes: 9 },
-    { y: groundY - 103, w: 86, h: 32, leanL: -4, leanR: 2, plumes: 8 },
-    { y: groundY - 126, w: 62, h: 29, leanL: -2, leanR: 4, plumes: 6 },
-    { y: groundY - 147, w: 38, h: 26, leanL: -2, leanR: 1, plumes: 5 },
-  ];
-
-  const palette = {
-    spring: { out: '#0c2214', deep: '#143d22', sh: '#1f5e32', mid: '#328744', lit: '#54b55b', tip: '#9be682' },
-    summer: { out: '#081b11', deep: '#0e301f', sh: '#184a2f', mid: '#246b42', lit: '#399157', tip: '#6ec478' },
-    autumn: { out: '#241608', deep: '#3d2a10', sh: '#614417', mid: '#8a631f', lit: '#bd8928', tip: '#eab308' },
-    winter: { out: '#09191f', deep: '#11272e', sh: '#1b3c45', mid: '#29545e', lit: '#3e727d', tip: '#74a1ab' },
+  // 3D-Lit Volumetric Stylized Pixel Conifer (inspired by riverfjs/stylized-tree + pixelcore)
+  // 5 asymmetric drooping 3D needle-bough dome tiers with normal lighting, winter snow pillows & 3-layer wind sway!
+  const coniferPalette = {
+    spring: {
+      deep: '#10341d',
+      shadow: '#1b542d',
+      mid: '#2f8241',
+      light: '#52b259',
+      spec: '#9be682',
+      outline: '#0c2214',
+    },
+    summer: {
+      deep: '#0d2e1d',
+      shadow: '#17472e',
+      mid: '#246b42',
+      light: '#399157',
+      spec: '#6ec478',
+      outline: '#081b11',
+    },
+    autumn: {
+      deep: '#3d2a10',
+      shadow: '#614417',
+      mid: '#8a631f',
+      light: '#bd8928',
+      spec: '#eab308',
+      outline: '#241608',
+    },
+    winter: {
+      deep: '#10262d',
+      shadow: '#1a3b44',
+      mid: '#29545e',
+      light: '#3e727d',
+      spec: '#74a1ab',
+      outline: '#09191f',
+    },
   }[season];
 
-  // Hand-pixeled serrated drooping conifer needle-plume stamp (integer fillRect only!)
-  const drawNeedlePlume = (
-    px0: number,
-    py0: number,
-    pw: number,
-    ph: number,
-    sideBias: number,
-    litCol: string,
-    midCol: string,
-    shCol: string,
-    deepCol: string,
-    outCol: string,
-    seedVal: number
-  ) => {
-    const ix = Math.round(px0);
-    const iy = Math.round(py0);
-    const hw = Math.max(4, Math.round(pw * 0.5));
-    const ih = Math.max(6, Math.round(ph));
-    // Outline pass
-    for (let dy = 0; dy < ih; dy++) {
-      const f = dy / Math.max(1, ih - 1);
-      const jag = (dy % 3 === 0 ? 1 : 0) + (hash2d(seedVal + dy, 3) > 0.65 ? 1 : 0);
-      const span = Math.max(2, Math.round(hw * (0.35 + Math.sin(f * Math.PI * 0.78) * 0.72)) + jag);
-      const shift = Math.round(sideBias * f * 3.5);
-      rect(ctx, ix + shift - span - 1, iy + dy - 1, span * 2 + 2, 2, outCol);
-    }
-    // Layered shaded needle body + serrated drooping needle teeth at bottom
-    for (let dy = 0; dy < ih; dy++) {
-      const f = dy / Math.max(1, ih - 1);
-      const jag = (dy % 3 === 0 ? 1 : 0) + (hash2d(seedVal + dy, 3) > 0.65 ? 1 : 0);
-      const span = Math.max(1, Math.round(hw * (0.35 + Math.sin(f * Math.PI * 0.78) * 0.72)) + jag);
-      const shift = Math.round(sideBias * f * 3.5);
-      const col = dy >= ih - 3 ? deepCol : dy >= ih - 6 ? shCol : midCol;
-      rect(ctx, ix + shift - span, iy + dy, span * 2, 1, col);
-      // Directional sunlit upper-left needle spray highlight
-      if (dy < ih - 4 && sideBias <= 0.45) {
-        const litSpan = Math.max(2, Math.round(span * (sideBias < 0 ? 1.15 : 0.75)));
-        rect(ctx, ix + shift - span, iy + dy, litSpan, 1, dy < 4 ? litCol : midCol);
-      }
-    }
-    // Crisp hanging needle teeth along jagged bottom rim
-    for (let tx = -hw + 1; tx <= hw - 1; tx += 3) {
-      const toothLen = 2 + Math.floor(hash2d(seedVal + tx, 11) * 3);
-      const tipX = ix + Math.round(sideBias * 3) + tx;
-      rect(ctx, tipX, iy + ih - 1, 2, toothLen, outCol);
-      rect(ctx, tipX, iy + ih - 1, 1, Math.max(1, toothLen - 1), deepCol);
-    }
-  };
-
-  tiers.forEach((tier, ti) => {
-    const sway = Math.round(Math.sin(timeMs / 1250 + ti * 0.45) * (0.4 + ti * 0.35));
-    const halfBase = Math.round(tier.w / 2);
-
-    // 1. Dark inner bough crevice & woody under-shadow between tiers
-    const coreTop = tier.y - tier.h + 4;
-    for (let dy = 0; dy < tier.h - 4; dy += 2) {
-      const frac = dy / Math.max(1, tier.h - 5);
-      const hw = Math.max(3, Math.round(halfBase * (0.24 + frac * 0.72)));
-      const asym = Math.round((tier.leanL + tier.leanR) * 0.5 * frac);
-      rect(ctx, cx + sway + asym - hw - 1, coreTop + dy, hw * 2 + 2, 2, palette.out);
-      rect(ctx, cx + sway + asym - hw, coreTop + dy, hw * 2, 2, palette.deep);
-    }
-
-    // 2. Back row of drooping asymmetric needle-bough plumes (wider & darker at flanks)
-    for (let p = 0; p < tier.plumes; p++) {
-      const u = tier.plumes === 1 ? 0 : (p / (tier.plumes - 1)) * 2 - 1; // -1..1
-      const asymOffset = u < 0 ? tier.leanL * Math.abs(u) : tier.leanR * Math.abs(u);
-      const px0 = cx + sway + u * (halfBase - 6) + asymOffset;
-      // Outer boughs sag lower naturally under foliage/snow weight!
-      const droop = Math.round(Math.pow(Math.abs(u), 1.45) * 9 + (hash2d(ti * 19 + p, 5) - 0.5) * 4);
-      const py0 = tier.y - Math.round(tier.h * 0.48) + droop;
-      const pw = Math.round(16 + (1 - Math.abs(u) * 0.3) * 8);
-      const ph = Math.round(15 + (hash2d(ti * 23 + p, 7) * 5));
-      drawNeedlePlume(
-        px0,
-        py0,
-        pw,
-        ph,
-        u,
-        u > 0.3 ? palette.mid : palette.lit,
-        u > 0.35 ? palette.sh : palette.mid,
-        palette.sh,
-        palette.deep,
-        palette.out,
-        ti * 71 + p * 13
-      );
-    }
-
-    // 3. Upper-mid sunlit staggered bough fans overhanging the dark inner crevices
-    const upperCount = Math.max(3, tier.plumes - 2);
-    for (let p = 0; p < upperCount; p++) {
-      const u = upperCount === 1 ? 0 : (p / (upperCount - 1)) * 2 - 1;
-      const px0 = cx + sway + u * (halfBase * 0.68) + (hash2d(ti * 17 + p, 19) - 0.5) * 4;
-      const droop = Math.round(Math.pow(Math.abs(u), 1.35) * 6);
-      const py0 = tier.y - tier.h + 4 + droop;
-      const pw = Math.round(15 + (1 - Math.abs(u) * 0.25) * 7);
-      const ph = Math.round(14 + (hash2d(ti * 29 + p, 21) * 4));
-      drawNeedlePlume(
-        px0,
-        py0,
-        pw,
-        ph,
-        u * 0.85,
-        u > 0.35 ? palette.lit : palette.tip,
-        u > 0.3 ? palette.mid : palette.lit,
-        palette.mid,
-        palette.sh,
-        palette.out,
-        ti * 97 + p * 17 + 3
-      );
-    }
-
-    // 4. Crisp dark shadowed needle crevice pockets carved into tier interior
-    for (let c = 0; c < Math.max(2, Math.floor(tier.plumes * 0.45)); c++) {
-      const cx0 = Math.round(cx + sway + (hash2d(ti * 37 + c, 41) - 0.45) * (tier.w * 0.58));
-      const cy0 = Math.round(tier.y - tier.h * 0.38 + (hash2d(ti * 37 + c, 42) - 0.5) * 8);
-      rect(ctx, cx0, cy0, 5, 3, palette.out);
-      rect(ctx, cx0 + 1, cy0 + 1, 3, 2, palette.deep);
-    }
-
-    // 5. Winter: Sculpted irregular stepped snow pillows clinging along upper ragged bough ledges
-    if (season === 'winter') {
-      const snowCount = Math.max(3, tier.plumes - 1);
-      for (let s = 0; s < snowCount; s++) {
-        const u = snowCount === 1 ? 0 : (s / (snowCount - 1)) * 2 - 1;
-        const droop = Math.round(Math.pow(Math.abs(u), 1.4) * 7);
-        const sx = Math.round(cx + sway + u * (halfBase * 0.8));
-        const sy = tier.y - Math.round(tier.h * 0.58) + droop;
-        const sw = Math.max(8, Math.round(13 + hash2d(ti * 43 + s, 51) * 6));
-        const sh = Math.max(4, Math.round(6 + hash2d(ti * 43 + s, 52) * 3));
-        rect(ctx, sx - Math.floor(sw / 2) - 1, sy, sw + 2, sh + 1, '#33526e');
-        rect(ctx, sx - Math.floor(sw / 2), sy, sw, sh, '#bfdbfe');
-        rect(ctx, sx - Math.floor(sw / 2), sy, Math.max(4, sw - 2), Math.max(2, sh - 2), '#e0f2fe');
-        rect(ctx, sx - Math.floor(sw / 2) + 1, sy - 1, Math.max(3, sw - 4), 2, '#ffffff');
-      }
-    }
-
-    // 6. Tiny hanging pinecones tucked under lower 3 tiers
-    if (ti < 3) {
-      for (const side of [-1, 1]) {
-        const px0 = Math.round(cx + sway + side * (halfBase * 0.48));
-        const py0 = tier.y + 4;
-        rect(ctx, px0 - 1, py0 - 1, 6, 8, '#23140e');
-        rect(ctx, px0, py0, 4, 6, '#7c4521');
-        px(ctx, px0 + 1, py0 + 1, '#b56e3a');
-        px(ctx, px0 + 2, py0 + 3, '#b56e3a');
-        px(ctx, px0 + 1, py0 + 4, '#4a2611');
-      }
-    }
+  const sway = Math.round(Math.sin(timeMs / 1250) * 1.6);
+  drawCachedStylizedConifer(ctx, {
+    cx,
+    groundY,
+    scale: 1.05,
+    seed: 109 + Math.round(cx),
+    palette: coniferPalette,
+    snow: season === 'winter' ? { shadow: '#9ec0de', mid: '#dbeafe', hi: '#ffffff' } : undefined,
+    skipTrunk: true,
+    barkColor: '#56331c',
+    swayX: sway,
+    windPhase: timeMs / 1000,
   });
 
-  // Crisp feathered apical leader spire tip
-  const topSway = Math.round(Math.sin(timeMs / 1250 + 2.2) * 1.8);
-  rect(ctx, cx + topSway - 3, groundY - 178, 6, 10, palette.out);
-  rect(ctx, cx + topSway - 2, groundY - 177, 4, 8, palette.mid);
-  rect(ctx, cx + topSway - 1, groundY - 181, 2, 10, season === 'winter' ? '#ffffff' : palette.tip);
-  px(ctx, cx + topSway - 4, groundY - 172, palette.lit);
-  px(ctx, cx + topSway + 3, groundY - 171, palette.sh);
+  // Tiny hanging pinecones tucked under lower bough domes
+  const conePositions: readonly [number, number][] = [
+    [-34, -46],
+    [32, -48],
+    [-25, -72],
+    [24, -74],
+    [-16, -98],
+    [16, -96],
+  ];
+  for (let ci = 0; ci < conePositions.length; ci++) {
+    const [ox, oy] = conePositions[ci]!;
+    const coneSway = Math.round(Math.sin(timeMs / 1250 + ci * 0.35) * (ci < 2 ? 0.5 : 1.1));
+    const px0 = Math.round(cx + ox + coneSway);
+    const py0 = Math.round(groundY + oy);
+    rect(ctx, px0 - 1, py0 - 1, 6, 8, '#23140e');
+    rect(ctx, px0, py0, 4, 6, '#7c4521');
+    px(ctx, px0 + 1, py0 + 1, '#b56e3a');
+    px(ctx, px0 + 2, py0 + 3, '#b56e3a');
+    px(ctx, px0 + 1, py0 + 4, '#4a2611');
+  }
 
   // Crisp seasonal crown accents on pine boughs (winter snow frost glints / sunlit dew flecks)
   for (let i = 0; i < 6; i++) {
@@ -1662,6 +1561,7 @@ function drawHiResAppleTree(
     skyPeepholes: true,
     edgeLeaves: true,
     swayX: sway,
+    windPhase: timeMs / 1000,
     accentDots:
       season === 'spring'
         ? { color: '#ffffff', hiColor: '#fef9c3', count: 14 }
