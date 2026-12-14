@@ -130,7 +130,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             let pose: Nb3ActionPose = 'sit_a';
             let bobY = 0;
             if (previewMode === 'sit') {
-              pose = Math.floor(t / 700) % 2 === 0 ? 'sit_a' : 'sit_b';
+              pose = 'sit_a';
             } else if (previewMode === 'interact') {
               const seq: Nb3ActionPose[] = ['crouch_interact', 'reach_high', 'hold_item'];
               pose = seq[Math.floor(t / 900) % seq.length];

@@ -887,8 +887,8 @@ export function drawInteractiveWorldCharacter(
     ctx.fillStyle = 'rgba(20, 12, 8, 0.24)';
     ctx.fillRect(seatX - 9, seatY - 6, 18, 3);
 
-    // Genuine Studio-64 NB3 seated pose (character's own folded knees & gently swinging boots!)
-    const sitPose: Nb3ActionPose = Math.floor(tSec * 2.1) % 2 === 0 ? 'sit_a' : 'sit_b';
+    // Calm seated pose (`sit_a` only — hands resting naturally, no waving while sitting!)
+    const sitPose: Nb3ActionPose = 'sit_a';
     const drewSeatedNb3 =
       canUseNb3Pose &&
       drawNb3ActionPose(ctx, playerNb3Id, sitPose, seatX, seatY + 1, {
