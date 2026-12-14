@@ -3,17 +3,31 @@ import type { CharacterConfig, PetConfig } from '../lib/character';
 import { HIRES_CHAR_H, HIRES_CHAR_W } from '../lib/hiResCharacterSprites';
 import { HIRES_PET_H, HIRES_PET_W } from '../lib/hiResPetSprites';
 import {
+  drawNb3ActionPose,
+  drawNb3SleepingHead,
   drawNb3Sprite,
   preloadPetWardrobeNb3,
   preloadSpeciesWardrobeNb3,
   resolvePetNb3SpriteId,
+  type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
-import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
+
+type CharPreviewMode = 'idle' | 'walk' | 'sit' | 'interact' | 'dance' | 'sleep';
+
+const CHAR_PREVIEW_TABS: readonly { id: CharPreviewMode; label: string }[] = [
+  { id: 'idle', label: '🧍 站立' },
+  { id: 'walk', label: '🚶 走路' },
+  { id: 'sit', label: '🪑 坐姿' },
+  { id: 'interact', label: '🤝 互动' },
+  { id: 'dance', label: '💃 跳舞' },
+  { id: 'sleep', label: '😴 睡觉' },
+];
 
 export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const [previewMode, setPreviewMode] = useState<'idle' | 'walk'>('idle');
+  const [previewMode, setPreviewMode] = useState<CharPreviewMode>('idle');
 
   useEffect(() => {
     preloadSpeciesWardrobeNb3(config.species);
@@ -36,22 +50,122 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
         const isMoving = previewMode === 'walk';
         const outfitSpriteId = resolvePlayerNb3SpriteId(config);
-        const baseSpriteId = `player_${config.species}`;
-        const drewNb3 =
-          config.mode !== 'imageSprite' &&
-          (drawNb3Sprite(ctx, outfitSpriteId, 32, 64, {
-            facing: 'right',
-            moving: isMoving,
-            timeMs: t,
-            walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
-            scale: 1.15,
-            drawShadow: true,
-            shadowHalfW: 11,
-            entityKey: `studio_char_${config.species}_${previewMode}`,
-            characterConfig: config,
-          }) ||
-            (outfitSpriteId !== baseSpriteId &&
-              drawNb3Sprite(ctx, baseSpriteId, 32, 64, {
+        const actionSpriteId = resolvePlayerNb3ActionId(config);
+        const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
+        const baseActionId = `player_${config.species}`;
+        let drewNb3 = false;
+
+        if (config.mode !== 'imageSprite') {
+          if (previewMode === 'sleep') {
+            // Cozy vertical mini pixel bed: headboard + plump pillow BEHIND sleeper, patchwork quilt ON TOP!
+            ctx.fillStyle = '#3b1e0a';
+            ctx.fillRect(11, 16, 42, 46);
+            ctx.fillStyle = '#6b3e22';
+            ctx.fillRect(12, 17, 40, 12);
+            ctx.fillStyle = '#fefce8';
+            ctx.fillRect(13, 25, 38, 35);
+            // Plump pixel pillow
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(16, 25, 32, 11);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(17, 26, 30, 9);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(17, 33, 30, 2);
+
+            // Sleeping head & clothed upper shoulders tucked onto pillow
+            drewNb3 =
+              drawNb3SleepingHead(ctx, outfitSpriteId, 32, 34, {
+                facing: 'right',
+                timeMs: t,
+                scale: 0.92,
+                tiltRad: 0.04,
+                characterConfig: config,
+              }) ||
+              (outfitSpriteId !== baseSpriteId &&
+                drawNb3SleepingHead(ctx, baseSpriteId, 32, 34, {
+                  facing: 'right',
+                  timeMs: t,
+                  scale: 0.92,
+                  tiltRad: 0.04,
+                  characterConfig: config,
+                }));
+
+            // Cozy folded quilt collar + blue patchwork blanket drawn OVER lower chest!
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillRect(12, 39, 40, 22);
+            ctx.fillStyle = '#fefce8';
+            ctx.fillRect(13, 39, 38, 4);
+            ctx.fillStyle = '#bfdbfe';
+            ctx.fillRect(13, 42, 38, 1);
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect(13, 43, 38, 17);
+            // Subtle patchwork grid on quilt
+            ctx.fillStyle = '#60a5fa';
+            ctx.fillRect(15, 45, 8, 6);
+            ctx.fillRect(31, 45, 8, 6);
+            ctx.fillRect(23, 51, 8, 6);
+            ctx.fillRect(39, 51, 8, 6);
+            // Floating Zzz
+            const zf = (t / 70) % 10;
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 6px monospace';
+            ctx.fillText('Z', 44, Math.round(24 - zf));
+            ctx.fillStyle = '#bae6fd';
+            ctx.font = 'bold 5px monospace';
+            ctx.fillText('z', 49, Math.round(19 - ((zf + 5) % 10)));
+          } else if (previewMode === 'sit' || previewMode === 'interact' || previewMode === 'dance') {
+            if (previewMode === 'sit') {
+              // Subtle wooden pixel bench/stool behind character so seated posture reads naturally
+              ctx.fillStyle = 'rgba(24, 14, 8, 0.22)';
+              ctx.fillRect(17, 62, 30, 3);
+              ctx.fillStyle = '#3b1e0a';
+              ctx.fillRect(20, 50, 22, 4);
+              ctx.fillStyle = '#9a6338';
+              ctx.fillRect(21, 51, 20, 2);
+              ctx.fillStyle = '#5c341d';
+              ctx.fillRect(22, 54, 3, 9);
+              ctx.fillRect(37, 54, 3, 9);
+            }
+
+            let pose: Nb3ActionPose = 'sit_a';
+            let bobY = 0;
+            if (previewMode === 'sit') {
+              pose = Math.floor(t / 700) % 2 === 0 ? 'sit_a' : 'sit_b';
+            } else if (previewMode === 'interact') {
+              const seq: Nb3ActionPose[] = ['crouch_interact', 'reach_high', 'hold_item'];
+              pose = seq[Math.floor(t / 900) % seq.length];
+            } else if (previewMode === 'dance') {
+              const beat = Math.floor(t / 340) % 2;
+              pose = beat === 0 ? 'cheer_joy' : 'dance_b';
+              bobY = beat === 0 ? -1.5 : 0;
+            }
+
+            const actOpts = {
+              facing: 'right' as const,
+              scale: 1.15,
+              drawShadow: previewMode !== 'sit',
+              offsetY: bobY,
+              characterConfig: config,
+            };
+            drewNb3 =
+              drawNb3ActionPose(ctx, actionSpriteId, pose, 32, 64, actOpts) ||
+              (actionSpriteId !== baseActionId &&
+                drawNb3ActionPose(ctx, baseActionId, pose, 32, 64, actOpts));
+
+            if (previewMode === 'dance') {
+              // Playful pixel musical notes bouncing during dance preview
+              const ny = Math.round(16 - ((t / 65) % 8));
+              ctx.fillStyle = '#f472b6';
+              ctx.font = 'bold 6px monospace';
+              ctx.fillText('♪', 48, ny);
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillText('♫', 11, Math.round(20 - (((t / 65) + 4) % 8)));
+            }
+          }
+
+          if (!drewNb3 && previewMode !== 'sleep') {
+            drewNb3 =
+              drawNb3Sprite(ctx, outfitSpriteId, 32, 64, {
                 facing: 'right',
                 moving: isMoving,
                 timeMs: t,
@@ -61,11 +175,25 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
                 shadowHalfW: 11,
                 entityKey: `studio_char_${config.species}_${previewMode}`,
                 characterConfig: config,
-              })));
+              }) ||
+              (outfitSpriteId !== baseSpriteId &&
+                drawNb3Sprite(ctx, baseSpriteId, 32, 64, {
+                  facing: 'right',
+                  moving: isMoving,
+                  timeMs: t,
+                  walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
+                  scale: 1.15,
+                  drawShadow: true,
+                  shadowHalfW: 11,
+                  entityKey: `studio_char_${config.species}_${previewMode}`,
+                  characterConfig: config,
+                }));
+          }
+        }
 
         if (!drewNb3) {
           const phase = isMoving ? Math.floor(t / 210) % 4 : 0;
-          const sprite = getCharacterSpriteCanvas(config, phase, false);
+          const sprite = getCharacterSpriteCanvas(config, phase, previewMode === 'sleep');
           ctx.fillStyle = 'rgba(24, 14, 8, 0.25)';
           ctx.fillRect(18, 62, 28, 4);
           ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
@@ -87,29 +215,21 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         className="pixel-art h-48 w-44"
         style={{ imageRendering: 'pixelated' }}
       />
-      <div className="mt-1 inline-flex items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
-        <button
-          type="button"
-          onClick={() => setPreviewMode('idle')}
-          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
-            previewMode === 'idle'
-              ? 'bg-[#fde08d] text-[#3d2210]'
-              : 'text-[#754822] hover:bg-[#f7ebd2]'
-          }`}
-        >
-          🧍 正面待机
-        </button>
-        <button
-          type="button"
-          onClick={() => setPreviewMode('walk')}
-          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
-            previewMode === 'walk'
-              ? 'bg-[#fde08d] text-[#3d2210]'
-              : 'text-[#754822] hover:bg-[#f7ebd2]'
-          }`}
-        >
-          🚶 迈步预览
-        </button>
+      <div className="mt-1 grid grid-cols-3 gap-0.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
+        {CHAR_PREVIEW_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setPreviewMode(tab.id)}
+            className={`px-1.5 py-0.5 text-[10px] font-black transition-colors ${
+              previewMode === tab.id
+                ? 'bg-[#fde08d] text-[#3d2210]'
+                : 'text-[#754822] hover:bg-[#f7ebd2]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
     </div>
   );
