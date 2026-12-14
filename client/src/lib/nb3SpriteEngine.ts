@@ -198,7 +198,9 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
 // `player_<species>_<outfit>_actions.png`; skins not yet generated gracefully fall back to `player_<species>_actions.png`
 // with ZERO 404s!
 export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
-  'rf_cui_cloak',
+  'rf_cui_none', 'rf_cui_hoodie', 'rf_cui_overalls', 'rf_cui_cloak', 'rf_cui_plaid', 'rf_cui_sweater', 'rf_cui_cyber',
+  'ramian_none', 'ramian_hoodie', 'ramian_overalls', 'ramian_cloak', 'ramian_plaid', 'ramian_sweater', 'ramian_cyber',
+  'fox_none', 'fox_hoodie', 'fox_overalls', 'fox_cloak', 'fox_plaid', 'fox_sweater', 'fox_cyber',
 ]);
 
 // Register all 19 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 133 sheets!)
@@ -310,7 +312,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_100walk`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_s3`;
     spriteCache.set(file, entry);
   }
   return entry;
