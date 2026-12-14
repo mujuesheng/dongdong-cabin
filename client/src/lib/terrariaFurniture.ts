@@ -5431,8 +5431,18 @@ export function drawThemedLamp(
 export function drawThemedBed(
   ctx: CanvasRenderingContext2D,
   style: FurnitureStyleId,
-  timeMs: number
+  timeMs: number,
+  onDrawSleeper?: (ctx: CanvasRenderingContext2D) => void
 ) {
+  const drawSleeperUnderQuilt = (hiResOffsetY = 0) => {
+    if (!onDrawSleeper) return;
+    ctx.save();
+    ctx.scale(2, 2);
+    if (hiResOffsetY !== 0) ctx.translate(0, hiResOffsetY * 0.5);
+    ctx.imageSmoothingEnabled = false;
+    onDrawSleeper(ctx);
+    ctx.restore();
+  };
   withHiRes(ctx, () => {
     if (style === 'candy') {
       // --- CANDY: SCALLOPED TWIN-ARCH MACARON & CREAM-WAFER BED ---
@@ -5493,6 +5503,9 @@ export function drawThemedBed(
       hPlumpPillow(ctx, 1158, 348, 44, 24, '#6ee7b7', '#065f46', '#10b981');
       hRect(ctx, 1166, 359, 28, 3, '#ffffff', 0.8);
       hTinyPlushie(ctx, 1114, 344, 'candy');
+
+      // 3B. Sleeper upper body & head resting on pillow (tucked UNDER the quilt!)
+      drawSleeperUnderQuilt();
 
       // 4. Organic Multi-Layered Strawberry-Cream Duvet + Scalloped Whipped Cream Collar + Buttercream Throw Runner!
       hOrganicQuilt(ctx, 1106, 368, 148, 134, {
@@ -5572,6 +5585,9 @@ export function drawThemedBed(
       hRect(ctx, 1144, 341 + bob, 72, 3, '#38bdf8', 0.75);
       hPlumpPillow(ctx, 1152, 348 + bob, 42, 20, '#38bdf8', '#0c4a6e', '#0284c7');
       hTinyPlushie(ctx, 1214, 336 + bob, 'space');
+
+      // 3B. Sleeper upper body & head hovering gently with the cryo pod (tucked UNDER the thermal blanket!)
+      drawSleeperUnderQuilt(bob);
 
       // 4. Organic Layered Quilted Thermal Sleep-Blanket + Deep-Indigo Cryo Runner!
       hOrganicQuilt(ctx, 1116, 368 + bob, 128, 120, {
@@ -5671,6 +5687,9 @@ export function drawThemedBed(
       hSparkle(ctx, 1180, 358, 4, '#facc15', '#ffffff');
       hTinyPlushie(ctx, 1126, 344, 'magic');
 
+      // 6B. Sleeper upper body & head resting on silk pillows (tucked UNDER the velvet quilt!)
+      drawSleeperUnderQuilt();
+
       // 7. Organic Multi-Layered Royal Amethyst Star-Embroidered Quilt + Gold-Brocade Throw Runner!
       hOrganicQuilt(ctx, 1108, 368, 144, 134, {
         quiltBase: '#4c1d95',
@@ -5763,6 +5782,9 @@ export function drawThemedBed(
       hPlumpPillow(ctx, 1196, 350, 38, 20, '#fbcfe8', '#9f1239', '#f472b6');
       hTinyPlushie(ctx, 1118, 344, 'sakura');
 
+      // 5B. Sleeper upper body & head resting on makura pillow (tucked UNDER the sakura futon!)
+      drawSleeperUnderQuilt();
+
       // 6. Thick Billowy Quilted Sakura-Pink Futon + Layered Folded Crimson Silk Obi Throw!
       hOrganicQuilt(ctx, 1106, 368, 148, 134, {
         quiltBase: '#f472b6',
@@ -5840,6 +5862,9 @@ export function drawThemedBed(
       hPlumpPillow(ctx, 1152, 350, 48, 20, '#3b0764', '#ff2a85', '#701a75');
       hTinyPlushie(ctx, 1220, 340, 'cyber');
 
+      // 4B. Sleeper upper body & head resting on memory-foam pillows (tucked UNDER the tech-weave quilt!)
+      drawSleeperUnderQuilt();
+
       // 5. Organic Matte-Obsidian Tech-Weave Quilt + PCB Trace Embroidery + Iridescent Throw!
       hOrganicQuilt(ctx, 1108, 368, 144, 132, {
         quiltBase: '#0f172a',
@@ -5904,6 +5929,9 @@ export function drawThemedBed(
     hPlumpPillow(ctx, 1158, 348, 44, 24, '#f59e0b', '#78350f', '#b45309');
     hRect(ctx, 1170, 358, 20, 2, '#fef3c7', 0.8);
     hTinyPlushie(ctx, 1114, 344, 'stardew');
+
+    // 3B. Sleeper upper body & head resting on pillows (tucked UNDER the patchwork quilt!)
+    drawSleeperUnderQuilt();
 
     // 4. Organic Multi-Layered Patchwork Quilt + Wavy Linen Collar + Woven Terracotta Foot Throw Runner!
     hOrganicQuilt(ctx, 1106, 368, 148, 134, {

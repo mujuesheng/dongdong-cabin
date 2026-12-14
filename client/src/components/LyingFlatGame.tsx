@@ -76,6 +76,7 @@ import {
   type DormMapId,
 } from '../lib/lyingFlatMap';
 import { drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
+import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
@@ -3699,6 +3700,7 @@ export function LyingFlatGame({
               spectateOccupantId:
                 sim.cameraTarget.kind === 'occupant' ? sim.cameraTarget.id : null,
               honeyPuddles: sim.honeyPuddles,
+              playerNb3SpriteId: resolvePlayerNb3SpriteId(character),
             },
             VIEW_W,
             VIEW_H,

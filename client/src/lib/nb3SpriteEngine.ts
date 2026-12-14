@@ -504,17 +504,16 @@ export function drawNb3SleepingHead(
   const facing = opts.facing ?? 'right';
   const needFlip = facing !== meta.nativeFacing;
 
-  // Prefer the skin's own bespoke V6 VERTICAL closed-eye supine sleeping pose (Frame 6 in 2048×256 action sheet)!
-  // Crops cleanly to upper head + clothed shoulders & folded chest paws tucked cozily above the vertical bed quilt.
+  // Prefer the skin's own bespoke V6 VERTICAL closed-eye sleeping upper-body bust (Frame 6 in 2048×256 action sheet)!
+  // Contains head (closed eyes) + clothed collar/shoulders + cozy chest paws, so the bed's REAL quilt covers the lower edge!
   if (meta.actionsFile) {
     const actCached = getOrLoadSprite(meta.actionsFile);
     if (actCached && actCached.status === 'ready') {
       const actCols = Math.floor(actCached.img.naturalWidth / meta.cell);
       if (actCols >= 7) {
         const srcX = ACTION_POSE_INDEX.sleep_lie * meta.cell;
-        const srcCropH = Math.min(meta.cell, Math.round(meta.cell * 0.56));
         const drawW = Math.round(meta.worldSize * scale);
-        const drawH = Math.round((srcCropH / meta.cell) * drawW);
+        const drawH = drawW;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(Math.round(x), Math.round(y + breathe));
@@ -524,9 +523,9 @@ export function drawNb3SleepingHead(
           srcX,
           0,
           meta.cell,
-          srcCropH,
+          meta.cell,
           -Math.round(drawW / 2),
-          -Math.round(drawH * 0.56),
+          -Math.round(drawH * 0.44),
           drawW,
           drawH
         );
@@ -547,12 +546,12 @@ export function drawNb3SleepingHead(
   // Frame 11 is our dedicated closed-eye blink frame in every 12-frame Studio-64 sheet!
   const frameIdx = totalCols >= 12 ? 11 : 0;
   const srcX = frameIdx * meta.cell;
-  // Crop strictly to head + ears + chin (top 26/64 of cell = 52px on 128px HD!) so torso stays tucked under blanket!
-  const srcCropH = Math.min(meta.cell, Math.round(meta.cell * (26 / 64)));
+  // Crop to head + ears + clothed collar/shoulders (top 36/64 of cell) — lower body is naturally covered by the bed's real quilt!
+  const srcCropH = Math.min(meta.cell, Math.round(meta.cell * (36 / 64)));
 
   const drawW = Math.round(meta.worldSize * scale);
   const drawH = Math.round((srcCropH / meta.cell) * drawW);
-  const tilt = opts.tiltRad ?? 0.14;
+  const tilt = opts.tiltRad ?? 0.08;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -567,7 +566,7 @@ export function drawNb3SleepingHead(
     meta.cell,
     srcCropH,
     -Math.round(drawW / 2),
-    -Math.round(drawH * 0.72),
+    -Math.round(drawH * 0.54),
     drawW,
     drawH
   );

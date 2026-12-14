@@ -77,6 +77,8 @@ export interface LyingFlatRenderState {
   spectateKind?: 'self' | 'occupant' | 'hunter' | 'free';
   spectateOccupantId?: string | null;
   honeyPuddles?: HoneyPuddle[];
+  /** Exact equipped per-skin NB3 sprite ID for the player occupant */
+  playerNb3SpriteId?: string;
 }
 
 interface DormSkinPalette {
@@ -1302,7 +1304,8 @@ function drawRoomBed(
   sleeper: DormOccupant | undefined,
   isPlayerRoom: boolean,
   now: number,
-  skin?: DormSkinId
+  skin?: DormSkinId,
+  playerNb3SpriteId?: string
 ) {
   const x = room.bedTx * TILE_SIZE;
   const y = room.bedTy * TILE_SIZE;
@@ -1366,7 +1369,14 @@ function drawRoomBed(
   const breathe = isSleepingHere ? (Math.sin(now * 0.004 + room.bedTx) > 0.25 ? 1 : 0) : 0;
 
   if (isSleepingHere && sleeper) {
-    drawSleepingFurryHead(ctx, x + 16, y + 12 + breathe, sleeper, now);
+    drawSleepingFurryHead(
+      ctx,
+      x + 16,
+      y + 12 + breathe,
+      sleeper,
+      now,
+      sleeper.isPlayer ? playerNb3SpriteId : undefined
+    );
   }
 
   // Blanket covering lower 2/3 of bed (moves subtly with breathing!)
@@ -1495,9 +1505,10 @@ function drawSleepingFurryHead(
   cx: number,
   cy: number,
   occ: DormOccupant,
-  now = 0
+  now = 0,
+  overrideNb3Id?: string
 ) {
-  // Prefer authentic NB3 Studio-64 closed-eye sleeping head tucked neatly onto the pillow!
+  // Prefer authentic NB3 HD-256 closed-eye sleeping upper body/head tucked neatly onto the pillow under the quilt!
   const nb3Map: Record<string, string> = {
     fox: 'player_fox',
     cat: 'player_cat',
@@ -1507,6 +1518,11 @@ function drawSleepingFurryHead(
     panda: 'player_panda',
     dragon: 'player_dragon',
     deer: 'player_deer',
+    snowleopard: 'player_snowleopard',
+    dragonwolf: 'player_dragonwolf',
+    panther: 'player_panther',
+    ramian: 'town_ramian_bluepanda',
+    rf_cui: 'player_rf_cui',
     shiba: 'player_shiba',
     corgi: 'player_corgi',
     tiger: 'player_tiger',
@@ -1514,14 +1530,22 @@ function drawSleepingFurryHead(
     raccoon: 'player_raccoon',
     otter: 'player_otter',
   };
-  const nb3Id = nb3Map[occ.species] || 'player_fox';
+  const fallbackId = nb3Map[occ.species] || 'player_fox';
+  const nb3Id = overrideNb3Id || fallbackId;
   if (
     drawNb3SleepingHead(ctx, nb3Id, cx, cy + 3, {
       facing: 'right',
       timeMs: now,
       scale: 0.62,
-      tiltRad: 0.08,
-    })
+      tiltRad: 0.06,
+    }) ||
+    (nb3Id !== fallbackId &&
+      drawNb3SleepingHead(ctx, fallbackId, cx, cy + 3, {
+        facing: 'right',
+        timeMs: now,
+        scale: 0.62,
+        tiltRad: 0.06,
+      }))
   ) {
     return;
   }
@@ -2455,7 +2479,7 @@ export function drawLyingFlatWorld(
   for (const room of state.rooms) {
     const isPlayerRoom = room.id === state.playerRoomId;
     const sleeper = lookups.occupantByRoom.get(room.id);
-    drawRoomBed(ctx, room, sleeper, isPlayerRoom, now, state.playerSkin);
+    drawRoomBed(ctx, room, sleeper, isPlayerRoom, now, state.playerSkin, state.playerNb3SpriteId);
     drawRoomDoor(ctx, room, isPlayerRoom, now, state.playerSkin);
 
     for (const b of room.buildings) {

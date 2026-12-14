@@ -1618,6 +1618,12 @@ export function PixelRoomInterior({
           chestUnlocked: s.chestUnlocked,
           flowerBloom: s.flowerBloom,
           timeMs,
+          onDrawSleeper:
+            s.resting && s.room === 'living'
+              ? (bedCtx) => {
+                  drawWorldCharacter(bedCtx, 590, 198, s.character, 'right', false, timeMs, true);
+                }
+              : undefined,
         });
 
         // Room-specific interactive pixel details (pure crisp layered pixel rects)
@@ -1707,16 +1713,16 @@ export function PixelRoomInterior({
           }
         }
 
-        // Draw sleeping head tucked into bed if resting in living room
+        // Draw floating Zzz above the tucked-in sleeper if resting in living room
+        // (The sleeper head + clothed upper body itself renders directly UNDER the themed bed quilt inside renderIndoorScene!)
         if (s.resting && s.room === 'living') {
-          drawWorldCharacter(ctx, 575, 198, s.character, 'right', false, timeMs, true);
           const zFloat = (timeMs / 45) % 24;
           ctx.fillStyle = '#fef08a';
           ctx.font = 'bold 14px monospace';
-          ctx.fillText('Z', 588, Math.round(154 - zFloat));
+          ctx.fillText('Z', 604, Math.round(154 - zFloat));
           ctx.fillStyle = '#bae6fd';
           ctx.font = 'bold 11px monospace';
-          ctx.fillText('z', 602, Math.round(142 - ((zFloat + 12) % 24)));
+          ctx.fillText('z', 618, Math.round(142 - ((zFloat + 12) % 24)));
         }
 
         // Depth-sort character (with physical action poses!) & roaming pet

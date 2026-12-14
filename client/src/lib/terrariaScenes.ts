@@ -508,6 +508,8 @@ export interface IndoorRenderState {
   chestUnlocked: boolean;
   flowerBloom: number;
   timeMs: number;
+  /** Optional callback to render the sleeping character on the pillow directly UNDER the themed quilt */
+  onDrawSleeper?: (ctx: CanvasRenderingContext2D) => void;
 }
 
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
@@ -537,7 +539,7 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
     drawThemedWindow(ctx, s.decor.curtains, s.skyMode, s.timeMs);
     drawThemedFireplace(ctx, s.decor.fireplace, s.fireOn, s.timeMs);
     drawThemedLamp(ctx, s.decor.lamp, s.lampOn, s.resting, s.timeMs);
-    drawThemedBed(ctx, s.decor.bed, s.timeMs);
+    drawThemedBed(ctx, s.decor.bed, s.timeMs, s.onDrawSleeper);
     drawHiResLivingForegroundProps(ctx, {
       musicOn: s.musicOn,
       chestUnlocked: s.chestUnlocked,
