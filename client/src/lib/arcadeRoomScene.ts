@@ -1,4 +1,5 @@
 import { bevelRect, hash2d, shadeHex } from './pixelRenderer';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 
 export const ARCADE_W = 1280;
 export const ARCADE_H = 720;
@@ -2235,10 +2236,12 @@ export function renderArcadeHallScene(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
-  if (!cachedStaticBackdrop) {
-    cachedStaticBackdrop = buildStaticArcadeBackdrop();
+  if (!drawHdSceneBackdrop(ctx, 'outer_arcade', ARCADE_W, ARCADE_H, 'night', { isIndoor: true })) {
+    if (!cachedStaticBackdrop) {
+      cachedStaticBackdrop = buildStaticArcadeBackdrop();
+    }
+    ctx.drawImage(cachedStaticBackdrop, 0, 0);
   }
-  ctx.drawImage(cachedStaticBackdrop, 0, 0);
 
   // Animated neon wall molding, marquee banner & hanging starlight lanterns
   drawNeonWallMolding(ctx, timeSec);

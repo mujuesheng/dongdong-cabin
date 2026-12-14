@@ -1,4 +1,5 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
+import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
 import type { RoomDecorConfig } from './world';
@@ -379,6 +380,9 @@ const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>
 
 export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
   ctx.imageSmoothingEnabled = false;
+  if (drawHdSceneBackdrop(ctx, (`outdoor_${s.zone}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode)) {
+    return;
+  }
   const season: TownSeason = s.season ?? 'spring';
 
   if (s.zone === 'hotspring') {
@@ -514,6 +518,12 @@ export interface IndoorRenderState {
 
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
+  if (drawHdSceneBackdrop(ctx, (`indoor_${s.room}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true })) {
+    if (s.room === 'living' && s.resting && s.onDrawSleeper) {
+      s.onDrawSleeper(ctx);
+    }
+    return;
+  }
 
   const winSky = {
     day: { s1: '#3b82f6', s2: '#bae6fd' },

@@ -11,6 +11,7 @@
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -4388,6 +4389,9 @@ export function renderCoralIslandScene(
   params: RenderCoralSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
+  if (drawHdSceneBackdrop(ctx, 'outer_coral', CORAL_W, CORAL_H, skyMode)) {
+    return;
+  }
   const ghostShipCleared = Boolean(params.ghostShipCleared);
   const t = timeMs / 1000;
 

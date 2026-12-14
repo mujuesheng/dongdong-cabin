@@ -9,6 +9,7 @@
 import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
@@ -3829,28 +3830,30 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
-  drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);
-
-  // 2. Multi-Layer Ocean, Specular Glints & Leaping Fish
-  drawOceanAndWaves(ctx, t, state.skyMode, pal);
-
   const lighthouseCleared = Boolean(state.lighthouseCleared);
 
-  // 3. Far-Right Cliff, Lighthouse (Cursed Slate Ghost-Fog vs Purified Red-White) + Rotating Beam & Sea-Breeze Café (阿浪)
-  drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId, lighthouseCleared);
+  if (!drawHdSceneBackdrop(ctx, 'outer_seaside', SEASIDE_W, SEASIDE_H, state.skyMode)) {
+    // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
+    drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);
 
-  // 4. Left Coastal Station & Parked Vintage Express Train
-  drawCoastalStationAndTrain(ctx, t, state.skyMode, state.season, state.hoveredId);
+    // 2. Multi-Layer Ocean, Specular Glints & Leaping Fish
+    drawOceanAndWaves(ctx, t, state.skyMode, pal);
 
-  // 5. Center-Left Golden Beach, Animated Surf Foam, Umbrella & 3 Sparkling Tide Pools
-  drawBeachAndTidePools(ctx, t, state.skyMode, pal, state.hoveredId, state.diggingPoolIndex);
+    // 3. Far-Right Cliff, Lighthouse (Cursed Slate Ghost-Fog vs Purified Red-White) + Rotating Beam & Sea-Breeze Café (阿浪)
+    drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId, lighthouseCleared);
 
-  // 6. Walkable Promenade & Café Stone Patio
-  drawPromenadeBoardwalk(ctx, t, state.skyMode, state.season);
+    // 4. Left Coastal Station & Parked Vintage Express Train
+    drawCoastalStationAndTrain(ctx, t, state.skyMode, state.season, state.hoveredId);
 
-  // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
-  drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);
+    // 5. Center-Left Golden Beach, Animated Surf Foam, Umbrella & 3 Sparkling Tide Pools
+    drawBeachAndTidePools(ctx, t, state.skyMode, pal, state.hoveredId, state.diggingPoolIndex);
+
+    // 6. Walkable Promenade & Café Stone Patio
+    drawPromenadeBoardwalk(ctx, t, state.skyMode, state.season);
+
+    // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
+    drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);
+  }
 
   // 8. Y-Sorted Player Character, Companion Pet & Exclusive Seaside Outdoor NPCs
   const actors: Array<{ y: number; draw: () => void }> = [

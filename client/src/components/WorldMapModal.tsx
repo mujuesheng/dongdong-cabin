@@ -1056,6 +1056,15 @@ export function WorldMapModal({
         className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <image
+          href="./ui/hd/ui_world_map_bg.webp"
+          x="0"
+          y="0"
+          width="900"
+          height="470"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ imageRendering: 'pixelated' }}
+        />
         <defs>
           <radialGradient id="cmOcean" cx="50%" cy="48%" r="65%">
             <stop offset="0%" stopColor="#2a9d8f" />
@@ -1569,6 +1578,15 @@ export function WorldMapModal({
         className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <image
+          href="./ui/hd/ui_world_map_bg.webp"
+          x="0"
+          y="0"
+          width="900"
+          height="470"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ imageRendering: 'pixelated' }}
+        />
         <defs>
           <linearGradient id="ctBaySea" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#38bdf8" />
@@ -1896,6 +1914,15 @@ export function WorldMapModal({
         className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <image
+          href="./ui/hd/ui_world_map_bg.webp"
+          x="0"
+          y="0"
+          width="900"
+          height="470"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ imageRendering: 'pixelated' }}
+        />
         <defs>
           <linearGradient id="tmValleyBg" x1="0" y1="0" x2="1" y2="0.6">
             <stop offset="0%" stopColor="#d7eea4" />
@@ -1914,8 +1941,8 @@ export function WorldMapModal({
           </radialGradient>
         </defs>
 
-        {/* Left & Center Lush Green Valley */}
-        <rect x="0" y="0" width="900" height="470" fill="url(#tmValleyBg)" />
+        {/* Left & Center Lush Green Valley — gently tinted over HD pixel archipelago map */}
+        <rect x="0" y="0" width="900" height="470" fill="url(#tmValleyBg)" fillOpacity="0.22" />
 
         {/* Top-Left Snowy Spruce Ridge */}
         <path
@@ -2648,6 +2675,15 @@ export function WorldMapModal({
         className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <image
+          href="./ui/hd/ui_world_map_bg.webp"
+          x="0"
+          y="0"
+          width="900"
+          height="470"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ imageRendering: 'pixelated' }}
+        />
         <defs>
           <linearGradient id="ssSky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#7dd3fc" />

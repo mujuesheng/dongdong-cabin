@@ -1223,3 +1223,29 @@
 :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) ::-webkit-scrollbar-thumb:hover {
   background: var(--px-frame-hi, #b57742);
 }
+
+/* 9. Handcrafted GPT 6.3 Astra HD 9-Slice Pixel Art Frames (Wood & Arcane RPG Borders!) */
+.px-hd-wood-frame,
+[data-px-theme='cabin'] .px-modal,
+[data-px-theme='tavern'] .px-modal,
+[data-px-theme='farm'] .px-modal {
+  border-style: solid;
+  border-width: 16px;
+  border-image-source: url('../assets/ui/ui_panel_frame_wood.png');
+  border-image-slice: 92 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.px-hd-arcane-frame,
+[data-px-theme='magic'] .px-modal,
+[data-px-theme='dungeon'] .px-modal,
+[data-px-theme='aurora'] .px-modal,
+[data-px-theme='mystery'] .px-modal {
+  border-style: solid;
+  border-width: 16px;
+  border-image-source: url('../assets/ui/ui_panel_frame_arcane.png');
+  border-image-slice: 92 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}

@@ -9,6 +9,7 @@
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -4068,6 +4069,9 @@ export function renderMapleTownScene(
   params: RenderMapleSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
+  if (drawHdSceneBackdrop(ctx, 'outer_maple', MAPLE_W, MAPLE_H, skyMode)) {
+    return;
+  }
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const t = timeMs / 1000;
 

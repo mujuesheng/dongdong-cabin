@@ -21,6 +21,7 @@
 import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
+import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
 import type { WorldBgmZone } from './worldBgm';
 import { drawWorldPet, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import {
@@ -6478,38 +6479,49 @@ export function renderBuildingInteriorScene(
   ctx.imageSmoothingEnabled = false;
   const tSec = timeMs / 1000;
 
-  // 1. Draw bespoke interior architecture & animated props
-  switch (buildingId) {
-    case 'barn':
-      drawBarnScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'windmill':
-      drawWindmillScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'school_interior':
-      drawSchoolInteriorScene(ctx, tSec, skyMode, hoveredId, chalkFoxDrawn);
-      break;
-    case 'zhaosheng_interior':
-      drawZhaoshengInteriorScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'seaside_cafe':
-      drawSeasideCafeScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'lighthouse_interior':
-      drawLighthouseInteriorScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'fortress_interior':
-      drawFortressInteriorScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'ramen_interior':
-      drawRamenInteriorScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'magic_shop_interior':
-      drawMagicShopInteriorScene(ctx, tSec, skyMode, hoveredId);
-      break;
-    case 'tavern_interior':
-      drawTavernInteriorScene(ctx, tSec, skyMode, hoveredId);
-      break;
+  // 1. Draw HD remastered backdrop if installed, otherwise bespoke procedural interior architecture
+  if (
+    !drawHdSceneBackdrop(
+      ctx,
+      (`building_${buildingId}`) as HdSceneId,
+      INTERIOR_W,
+      INTERIOR_H,
+      skyMode,
+      { isIndoor: true }
+    )
+  ) {
+    switch (buildingId) {
+      case 'barn':
+        drawBarnScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'windmill':
+        drawWindmillScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'school_interior':
+        drawSchoolInteriorScene(ctx, tSec, skyMode, hoveredId, chalkFoxDrawn);
+        break;
+      case 'zhaosheng_interior':
+        drawZhaoshengInteriorScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'seaside_cafe':
+        drawSeasideCafeScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'lighthouse_interior':
+        drawLighthouseInteriorScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'fortress_interior':
+        drawFortressInteriorScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'ramen_interior':
+        drawRamenInteriorScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'magic_shop_interior':
+        drawMagicShopInteriorScene(ctx, tSec, skyMode, hoveredId);
+        break;
+      case 'tavern_interior':
+        drawTavernInteriorScene(ctx, tSec, skyMode, hoveredId);
+        break;
+    }
   }
 
   // 2. Depth-sort player, companion pet, interior-exclusive NPCs, and living tavern patrons by foot Y!

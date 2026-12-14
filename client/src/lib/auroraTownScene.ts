@@ -9,6 +9,7 @@
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -3616,6 +3617,9 @@ export function renderAuroraTownScene(
   params: RenderAuroraSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
+  if (drawHdSceneBackdrop(ctx, 'outer_aurora', AURORA_W, AURORA_H, skyMode)) {
+    return;
+  }
   const t = timeMs / 1000;
 
   beginHiRes(ctx);

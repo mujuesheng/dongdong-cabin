@@ -7,6 +7,13 @@ import { initAndroidBridge } from './lib/androidBridge';
 
 initAndroidBridge();
 
+const exportPort = new URLSearchParams(window.location.search).get('export_scenes_port');
+if (exportPort) {
+  import('./lib/devSceneExporter').then(({ runDevSceneSourceExport }) => {
+    void runDevSceneSourceExport(Number(exportPort));
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
