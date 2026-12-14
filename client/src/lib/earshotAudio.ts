@@ -52,7 +52,7 @@ export type EarshotSfxId =
   | 'bell_chime';
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
-const EARSHOT_VER = '20261214es1';
+const EARSHOT_VER = '20261214es2';
 
 const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?: number }> = {
   ui_click: { gain: 0.34, cooldownMs: 45, detune: 0.05 },
