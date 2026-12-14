@@ -61,41 +61,7 @@ export type HdSceneId =
  */
 export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-START
-  'indoor_living',
-  'indoor_loft',
-  'indoor_sunroom',
-  'outdoor_yard',
-  'outdoor_pond',
-  'outdoor_farm',
-  'outdoor_station',
-  'outdoor_hotspring',
-  'outdoor_market',
-  'building_barn',
-  'building_windmill',
-  'building_school_interior',
-  'building_zhaosheng_interior',
-  'building_seaside_cafe',
-  'building_lighthouse_interior',
-  'building_fortress_interior',
-  'building_ramen_interior',
-  'building_magic_shop_interior',
-  'building_tavern_interior',
-  'outer_seaside',
-  'outer_aurora',
-  'outer_maple',
-  'outer_coral',
-  'outer_arcade',
-  'landmark_school',
-  'landmark_zhaosheng',
-  'landmark_fortress',
-  'game_dungeon_cavern',
-  'game_lyingflat_dorm',
-  'mystery_lighthouse',
-  'mystery_ghostship',
-  'mystery_snowstorm',
-  'mystery_midnight_zoo',
-  'mystery_maple_parade',
-  'mystery_midnight_train',
+  // Disabled whole-scene flat overrides: upgrading via modular HD buildings, props, and cursed/purified state variants instead!
   // AUTO-READY-SCENES-END
 ]);
 
