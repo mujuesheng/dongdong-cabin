@@ -15,6 +15,7 @@ import {
   type PixelFxModule,
 } from './pixelfx/core/index.js';
 import { pixelfxAudio, type PixelFxSfxId } from './pixelfxAudio';
+import { earshotAudio, type EarshotSfxId } from './earshotAudio';
 
 // Melee
 import * as fxSwordSlash from './pixelfx/fx/melee/sword-slash.js';
@@ -172,6 +173,14 @@ const FX_REGISTRY: Record<PixelFxId, PixelFxModule> = {
   status_burning: fxStatusBurning as PixelFxModule,
   status_stunned: fxStatusStunned as PixelFxModule,
   status_haste: fxStatusHaste as PixelFxModule,
+};
+
+const FX_EARSHOT_SFX: Partial<Record<PixelFxId, EarshotSfxId>> = {
+  acid_splash: 'acid_splash',
+  quake: 'quake_slam',
+  status_burning: 'status_burn',
+  status_stunned: 'status_stun',
+  status_haste: 'status_haste',
 };
 
 const FX_DEFAULT_SFX: Partial<Record<PixelFxId, PixelFxSfxId | false>> = {
@@ -371,15 +380,19 @@ export class PixelFxManager {
         this.active.shift();
       }
       if (opts.sfx !== false) {
-        const defaultSfx = FX_DEFAULT_SFX[id];
-        const sfxId: PixelFxSfxId | false =
-          typeof opts.sfx === 'string'
-            ? opts.sfx
-            : defaultSfx !== undefined
-            ? defaultSfx
-            : (id as PixelFxSfxId);
-        if (sfxId !== false) {
-          pixelfxAudio.play(sfxId, opts.sfxVolume ?? 0.92);
+        const earshotId = typeof opts.sfx !== 'string' ? FX_EARSHOT_SFX[id] : undefined;
+        const playedEarshot = earshotId ? earshotAudio.play(earshotId, opts.sfxVolume ?? 0.92) : false;
+        if (!playedEarshot) {
+          const defaultSfx = FX_DEFAULT_SFX[id];
+          const sfxId: PixelFxSfxId | false =
+            typeof opts.sfx === 'string'
+              ? opts.sfx
+              : defaultSfx !== undefined
+              ? defaultSfx
+              : (id as PixelFxSfxId);
+          if (sfxId !== false) {
+            pixelfxAudio.play(sfxId, opts.sfxVolume ?? 0.92);
+          }
         }
       }
       const naturalDur = Math.max(0.45, Math.min(4.2, (mod.meta?.duration ?? 1.4) + 0.15));

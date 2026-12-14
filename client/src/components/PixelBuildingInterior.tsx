@@ -915,13 +915,13 @@ export function PixelBuildingInterior({
 
       if (curBuilding === 'magic_shop_interior') {
         if (spot.id === 'magicCounter') {
-          soundEngine.playSecretUnlock();
+          soundEngine.playMagicSparkle();
           setMagicShopModalTab('shop');
           vfxRef.current.spawnSparkBurst(118, 184, '#60a5fa', 16, '🔮 翻开星弦魔法小物清单✨');
           return;
         }
         if (spot.id === 'fortuneOrb') {
-          soundEngine.playSecretUnlock();
+          soundEngine.playMagicSparkle();
           const fortunes = [
             '🔮 水晶球闪耀蓝金星芒：「今日大吉！冒险爆率与心情双丰收✨」',
             '🔮 星尘缓缓聚成狼耳轮廓：「温柔的旋律会为你挡去所有小烦恼🎵」',
@@ -952,7 +952,7 @@ export function PixelBuildingInterior({
 
       if (curBuilding === 'tavern_interior') {
         if (spot.id === 'tavernBar') {
-          soundEngine.playHeal();
+          soundEngine.playTavernClink();
           startPlayerAction({
             kind: 'sip_tea',
             x: 224,
@@ -967,7 +967,7 @@ export function PixelBuildingInterior({
           return;
         }
         if (spot.id === 'tavernHearth') {
-          soundEngine.playHeal();
+          soundEngine.playHearthWarm();
           startPlayerAction({
             kind: 'warm_hands',
             x: 92,
@@ -995,7 +995,7 @@ export function PixelBuildingInterior({
           return;
         }
         if (spot.id === 'tavernBoard') {
-          soundEngine.playSecretUnlock();
+          soundEngine.playBountyStamp();
           setTavernBoardOpen(true);
           vfxRef.current.spawnSparkBurst(548, 166, '#2dd4bf', 14, '📜 展开凌巽的冒险者委托板 & 活态客簿！');
           return;
@@ -1996,7 +1996,7 @@ export function PixelBuildingInterior({
                           disabled={done}
                           onClick={() => {
                             if (done) return;
-                            soundEngine.playSecretUnlock();
+                            soundEngine.playBountyStamp();
                             const nextCoins = addTownHoneyCoins(c.reward);
                             setCoins(nextCoins);
                             const nextMap = { ...claimedCommissions, [c.id]: true };

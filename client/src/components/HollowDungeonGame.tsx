@@ -5653,7 +5653,7 @@ export function HollowDungeonGame({
       if (en.hp <= 0 && en.kind === 'boss') {
         const map = floorMapRef.current;
         const prog = floorProgressRef.current;
-        soundEngine.playSecretUnlock();
+        soundEngine.playBossDefeat();
         addShake(sim.cam, 9, 450);
         pixelFxRef.current.spawn('dark_explosion', hitX, hitY, {
           scale: 0.72,
@@ -6079,7 +6079,7 @@ export function HollowDungeonGame({
       floorProgressRef.current = updatedProg;
       sim.totalChestsOpened += 1;
 
-      soundEngine.playSecretUnlock();
+      soundEngine.playChestOpen();
       addShake(sim.cam, chest.tier === 'legendary' ? 6.5 : 3.6, 220);
       pixelFxRef.current.spawn('collect_burst', chest.x, chest.y - 16, {
         scale: chest.tier === 'legendary' ? 0.78 : 0.66,
@@ -6104,7 +6104,7 @@ export function HollowDungeonGame({
 
       const { chest, isElite } = entry;
       const depth = floorMapRef.current.floorDepth;
-      soundEngine.playSecretUnlock();
+      soundEngine.playChestOpen();
       addShake(sim.cam, isElite ? 5.2 : 3.4, 200);
       pixelFxRef.current.spawn('collect_burst', chest.x, chest.y - 16, {
         scale: isElite ? 0.74 : 0.64,
