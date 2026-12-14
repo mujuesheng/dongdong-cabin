@@ -666,11 +666,11 @@ export function LighthouseMysteryGame({
       }
 
       if (beat.speakerId === 'player') {
-        setBubbleAnchor({ x: s.playerX, y: LIGHTHOUSE_FLOOR_Y - 68 });
+        setBubbleAnchor({ x: s.playerX, y: LIGHTHOUSE_FLOOR_Y - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 58 });
+          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -2722,7 +2722,7 @@ export function LighthouseMysteryGame({
     ? Math.max(24, Math.min(76, (bubbleAnchor.x / LIGHTHOUSE_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.min(48, Math.max(18, ((LIGHTHOUSE_H - bubbleAnchor.y) / LIGHTHOUSE_H) * 100 + 2))
+    ? Math.min(64, Math.max(22, ((LIGHTHOUSE_H - bubbleAnchor.y) / LIGHTHOUSE_H) * 100 + 4))
     : 42;
 
   return (

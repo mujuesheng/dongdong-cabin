@@ -3133,10 +3133,11 @@ function drawGhostShipActorOverlay(
 ): void {
   const lift = computeActorLift(actor, time);
 
-  // 1. Crisp Emote Bubble positioned cleanly above the 72×96 sprite's head/hat
+  // 1. Crisp Emote Bubble positioned cleanly above the HD-256 sprite's head/hat
   if (actor.emote && actor.emote !== 'none') {
-    const headClear = actor.species === 'orca_captain' ? 76 : 72;
-    drawPixelEmoteBubble(ctx, actor.x, actor.y - lift - headClear, actor.emote, time);
+    const headClear = actor.species === 'orca_captain' ? 96 : 92;
+    const ex = actor.isSpeaking ? actor.x + 18 : actor.x;
+    drawPixelEmoteBubble(ctx, ex, Math.max(16, actor.y - lift - headClear), actor.emote, time);
   }
 
   // 2. Compact Stepped-Pill Nameplate positioned neatly under feet (clamped inside canvas)

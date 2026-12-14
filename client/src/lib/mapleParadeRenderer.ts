@@ -4386,8 +4386,9 @@ export function renderMapleParadeScene(
   // 8. Top Unobstructed Emote Bubbles & Compact Non-Overlapping Nameplates
   for (const actor of state.actors) {
     if (actor.emote && actor.emote !== 'none') {
-      const headTopY = Math.round(actor.y - actor.hopOffset) - 74;
-      drawFolkloreEmoteBubble(ctx, Math.round(actor.x), headTopY, actor.emote, state.time);
+      const headTopY = Math.max(16, Math.round(actor.y - actor.hopOffset) - 94);
+      const ex = Math.round(actor.x + (actor.isSpeaking ? 18 : 0));
+      drawFolkloreEmoteBubble(ctx, ex, headTopY, actor.emote, state.time);
     }
   }
   drawCastAndPlayerNameplates(ctx, state);

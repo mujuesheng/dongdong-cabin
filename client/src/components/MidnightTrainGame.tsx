@@ -628,11 +628,11 @@ export function MidnightTrainGame({
 
       // Compute immediate anchor snapshot for the floating speech bubble
       if (beat.speakerId === 'player') {
-        setBubbleAnchor({ x: s.playerX, y: TRAIN_FLOOR_Y - 66 });
+        setBubbleAnchor({ x: s.playerX, y: TRAIN_FLOOR_Y - 88 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 54 });
+          setBubbleAnchor({ x: sp.targetX, y: sp.y - 84 });
         } else {
           setBubbleAnchor(null);
         }
@@ -2514,8 +2514,8 @@ export function MidnightTrainGame({
     ? Math.max(24, Math.min(76, (bubbleAnchor.x / TRAIN_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(18, Math.min(44, ((TRAIN_H - bubbleAnchor.y) / TRAIN_H) * 100))
-    : 32;
+    ? Math.max(22, Math.min(64, ((TRAIN_H - bubbleAnchor.y) / TRAIN_H) * 100 + 2))
+    : 36;
 
   return (
     <div

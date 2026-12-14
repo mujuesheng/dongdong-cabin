@@ -874,11 +874,11 @@ export function GhostShipMysteryGame({
 
       if (beat.speakerId === 'player') {
         const pxTarget = s.walkTargetX ?? s.playerX;
-        setBubbleAnchor({ x: pxTarget, y: SHIP_FLOOR_Y - 68 });
+        setBubbleAnchor({ x: pxTarget, y: SHIP_FLOOR_Y - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 58 });
+          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -2792,8 +2792,8 @@ export function GhostShipMysteryGame({
     ? Math.max(24, Math.min(76, (bubbleAnchor.x / SHIP_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(18, Math.min(44, ((SHIP_H - bubbleAnchor.y) / SHIP_H) * 100))
-    : 32;
+    ? Math.max(22, Math.min(64, ((SHIP_H - bubbleAnchor.y) / SHIP_H) * 100 + 2))
+    : 36;
 
   const leftExit = currentDeck.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentDeck.exits.find((e) => e.side === 'right') ?? null;

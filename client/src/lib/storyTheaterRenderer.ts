@@ -3241,7 +3241,7 @@ function drawActorChibi(
 
   // ---- Animated Pixel Emote Bubble ----
   if (actor.emote && actor.emote !== 'none') {
-    drawEmoteBubble(ctx, 0, headY - 22, actor.emote, time);
+    drawEmoteBubble(ctx, actor.isSpeaking ? 18 : 0, headY - 40, actor.emote, time);
   }
 
   ctx.restore();

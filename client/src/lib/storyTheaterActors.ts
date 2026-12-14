@@ -2125,10 +2125,11 @@ function computeActorKinematics(actor: StoryRenderActor, time: number): ActorKin
   }
 
   const scaleMul = meta.scaleMul ?? 1.0;
-  // Convert 72x96 headTop into logical px above feet (y)
+  // Account for taller HD-256 NB3 sprites so emotes/Zzz always float cleanly above ear tips!
   const drawH = DRAW_H * scaleMul;
   const footOff = FOOT_OFFSET_Y * scaleMul;
-  const headTopOffset = -(drawH - footOff - (meta.headTop / HIRES_CHAR_H) * drawH);
+  const legacyHeadTop = -(drawH - footOff - (meta.headTop / HIRES_CHAR_H) * drawH);
+  const headTopOffset = Math.min(legacyHeadTop, -76 * scaleMul);
 
   return {
     x: Math.round(actor.x),
@@ -2362,9 +2363,12 @@ function drawEmoteBubble(
   const topHi = isPact ? '#7e22ce' : '#ffffff';
   const botSh = isPact ? '#1e0b42' : '#f1e7d5';
 
-  roundedPixelRect(ctx, bx - 12, by - 11, 24, 19, bg, border, topHi, botSh);
-  rect(ctx, bx - 2, by + 8, 4, 3, border);
-  rect(ctx, bx - 1, by + 8, 2, 2, bg);
+  // Crisp compact 0px pixel emote box (20x16) so it never overwhelms character faces
+  rect(ctx, bx - 9, by - 8, 20, 16, 'rgba(18, 11, 30, 0.45)');
+  outlinedRect(ctx, bx - 10, by - 9, 20, 16, bg, border, topHi);
+  rect(ctx, bx - 9, by + 5, 18, 1, botSh);
+  rect(ctx, bx - 2, by + 7, 4, 2, border);
+  rect(ctx, bx - 1, by + 7, 2, 1, bg);
 
   switch (emote) {
     case 'shock': {
@@ -2481,10 +2485,13 @@ export function drawKoiActorOverlay(
     }
   }
 
-  // 2. Animated Emote Bubble (clears tall ears, peacock crest & owl tufts cleanly!)
+  // 2. Animated Emote Bubble (clears tall HD-256 ears & never collides with speaker speech bubble!)
   if (actor.emote && actor.emote !== 'none') {
-    const bubbleY = Math.max(16, headWorldY - 16 - meta.emoteClearance);
-    drawEmoteBubble(ctx, kin.x, bubbleY, actor.emote, time);
+    const emoteX = actor.isSpeaking ? kin.x + 19 : kin.x;
+    const bubbleY = actor.isSpeaking
+      ? Math.max(14, headWorldY - 4)
+      : Math.max(14, headWorldY - 14 - meta.emoteClearance);
+    drawEmoteBubble(ctx, emoteX, bubbleY, actor.emote, time);
   }
 
   // 3. Crisp Stepped Rounded Nameplate Pill below feet

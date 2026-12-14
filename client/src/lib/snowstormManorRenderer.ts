@@ -4190,7 +4190,8 @@ export function renderSnowstormManorRoom(
   // 8. Top Unobstructed Emote Bubbles & Compact Anti-Overlap Nameplates
   for (const actor of state.storyActors) {
     if (actor.emote && actor.emote !== 'none') {
-      drawActorEmoteBubble(ctx, actor.x, actor.y - actor.hopOffset - 78, actor.emote, state.time);
+      const ex = actor.x + (actor.isSpeaking ? 18 : 0);
+      drawActorEmoteBubble(ctx, ex, Math.max(16, actor.y - actor.hopOffset - 96), actor.emote, state.time);
     }
   }
   drawCompactNameTags(ctx, state);

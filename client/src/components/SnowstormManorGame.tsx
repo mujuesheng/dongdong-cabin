@@ -636,11 +636,11 @@ export function SnowstormManorGame({
 
       if (beat.speakerId === 'player') {
         const pxTarget = s.walkTargetX ?? s.playerX;
-        setBubbleAnchor({ x: pxTarget, y: MANOR_FLOOR_Y - 68 });
+        setBubbleAnchor({ x: pxTarget, y: MANOR_FLOOR_Y - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 56 });
+          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -2589,7 +2589,7 @@ export function SnowstormManorGame({
   const rawBubbleBottomPct = bubbleAnchor
     ? ((MANOR_H - bubbleAnchor.y) / MANOR_H) * 100 + 6
     : 36;
-  const bubbleBottomPct = Math.min(48, Math.max(18, rawBubbleBottomPct));
+  const bubbleBottomPct = Math.min(64, Math.max(22, rawBubbleBottomPct));
 
   const leftExit = currentRoom.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentRoom.exits.find((e) => e.side === 'right') ?? null;

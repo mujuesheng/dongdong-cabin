@@ -2050,9 +2050,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               if (speakerAnchor) {
                 const leftPct = clamp((speakerAnchor.x / STAGE_W) * 100, 24, 76);
                 const bottomPct = clamp(
-                  ((STAGE_H - (speakerAnchor.y - 72)) / STAGE_H) * 100,
-                  18,
-                  44
+                  ((STAGE_H - (speakerAnchor.y - 96)) / STAGE_H) * 100,
+                  22,
+                  66
                 );
                 const bubbleStyle: React.CSSProperties = {
                   left: `${leftPct}%`,
@@ -2076,11 +2076,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     aria-label="点击继续对话"
                   >
                     <div
-                      className="relative max-h-[64cqh] overflow-y-auto rounded-xl border-2 border-[#22132e] bg-[#fffdf4]/96 px-3 py-2 text-[#22132e] shadow-[2px_2px_0_rgba(18,11,30,0.88)] ring-1 ring-amber-300/75 ring-inset transition hover:bg-white"
+                      className="relative overflow-y-auto border-2 border-[#22132e] bg-[#fffdf4]/96 px-3 py-2 text-[#22132e] shadow-[3px_3px_0_rgba(18,11,30,0.88)] ring-1 ring-amber-300/75 ring-inset transition hover:bg-white"
                       style={{
                         fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
                         lineHeight: 1.4,
-                        maxHeight: `min(64cqh, ${Math.max(46, 94 - bottomPct)}cqh)`,
+                        maxHeight: `min(46cqh, ${Math.max(24, 95 - bottomPct)}cqh)`,
                       }}
                     >
                       {/* Compact Speaker Nameplate Header */}

@@ -2928,10 +2928,10 @@ function drawMarineActorEmote(
   time: number
 ): void {
   if (!actor.emote || actor.emote === 'none') return;
-  const cx = Math.round(actor.x);
+  const cx = Math.round(actor.x + (actor.isSpeaking ? 18 : 0));
   const cy = Math.round(actor.y);
   const bob = Math.round(Math.sin(time * 5.2 + actor.x) * 2.5);
-  const ey = Math.max(24, cy - 76 - Math.round(actor.hopOffset) + bob);
+  const ey = Math.max(18, cy - 94 - Math.round(actor.hopOffset) + bob);
   const emoteMap: Record<Exclude<LighthouseEmoteId, 'none'>, { icon: string; col: string }> = {
     idea: { icon: '💡', col: '#fde047' },
     sparkle: { icon: '✨', col: '#fef08a' },

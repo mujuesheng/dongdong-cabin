@@ -116,43 +116,43 @@ export function drawPetSpeechBubble(
   isHeart = false
 ): void {
   ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
   const metrics = ctx.measureText(text);
-  const padX = 7;
-  const boxW = Math.max(46, Math.ceil(metrics.width) + padX * 2);
-  const boxH = 17;
+  const padX = 4;
+  const boxW = Math.max(28, Math.ceil(metrics.width) + padX * 2);
+  const boxH = 12;
 
-  const bob = Math.round(Math.sin(timeMs / 260) * 1.5);
+  const bob = Math.round(Math.sin(timeMs / 260) * 1.2);
   const rawX = Math.round(petX - boxW / 2);
-  const bx = Math.max(38, Math.min(602 - boxW, rawX));
-  const by = Math.max(8, Math.round(petY - 46 + bob));
+  const bx = Math.max(24, Math.min(616 - boxW, rawX));
+  const by = Math.max(8, Math.round(petY - 36 + bob));
 
   // Crisp 1px pixel drop shadow (no shadowBlur!)
-  ctx.fillStyle = 'rgba(45, 22, 8, 0.35)';
-  ctx.fillRect(bx + 1, by + 2, boxW, boxH);
+  ctx.fillStyle = 'rgba(45, 22, 8, 0.42)';
+  ctx.fillRect(bx + 1, by + 1, boxW, boxH);
 
-  // Outer pixel border
-  ctx.fillStyle = isHeart ? '#9f1239' : '#593318';
+  // Outer crisp 1px pixel border
+  ctx.fillStyle = isHeart ? '#9f1239' : '#3b200e';
   ctx.fillRect(bx, by, boxW, boxH);
 
   // Warm parchment / rose inner fill
   ctx.fillStyle = isHeart ? '#fff1f2' : '#fffbeb';
-  ctx.fillRect(bx + 1.5, by + 1.5, boxW - 3, boxH - 3);
+  ctx.fillRect(bx + 1, by + 1, boxW - 2, boxH - 2);
 
   // Top inner highlight pixel line
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx + 2, by + 2, boxW - 4, 1);
+  ctx.fillRect(bx + 1, by + 1, boxW - 2, 1);
 
-  // Speech pointer tail pointing toward the pet
-  const tailX = Math.max(bx + 6, Math.min(bx + boxW - 8, Math.round(petX)));
-  ctx.fillStyle = isHeart ? '#9f1239' : '#593318';
-  ctx.fillRect(tailX - 2, by + boxH, 5, 2);
-  ctx.fillRect(tailX - 1, by + boxH + 2, 3, 2);
+  // Tiny compact pixel pointer tail pointing toward the pet
+  const tailX = Math.max(bx + 4, Math.min(bx + boxW - 5, Math.round(petX)));
+  ctx.fillStyle = isHeart ? '#9f1239' : '#3b200e';
+  ctx.fillRect(tailX - 1, by + boxH, 3, 2);
+  ctx.fillRect(tailX, by + boxH + 2, 1, 1);
   ctx.fillStyle = isHeart ? '#fff1f2' : '#fffbeb';
-  ctx.fillRect(tailX - 1, by + boxH - 1, 3, 2);
+  ctx.fillRect(tailX, by + boxH - 1, 1, 2);
 
-  // Crisp text
-  ctx.fillStyle = isHeart ? '#be123c' : '#451a03';
+  // Crisp compact text
+  ctx.fillStyle = isHeart ? '#be123c' : '#3b200e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, bx + boxW / 2, by + boxH / 2 + 0.5);

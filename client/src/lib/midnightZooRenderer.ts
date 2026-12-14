@@ -3212,10 +3212,11 @@ function drawZooActorOverlays(ctx: CanvasRenderingContext2D, state: ZooRenderSta
     const pillH = 13;
     const pillY = Math.round(actor.y) + 6;
 
-    // 1. Crisp Emote Bubble cleanly above 72×96 sprite crown
+    // 1. Crisp Emote Bubble cleanly above HD-256 sprite crown
     if (actor.emote && actor.emote !== 'none') {
-      const emoteTopY = Math.round(actor.y - 84 - actor.hopOffset);
-      drawZooEmoteBubble(ctx, actor.x, emoteTopY, actor.emote, state.time);
+      const emoteTopY = Math.max(16, Math.round(actor.y - 98 - actor.hopOffset));
+      const ex = actor.x + (speaking ? 18 : 0);
+      drawZooEmoteBubble(ctx, ex, emoteTopY, actor.emote, state.time);
     }
 
     // 2. Compact Stepped Nameplate Pill below feet
