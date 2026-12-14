@@ -69,6 +69,12 @@ import {
   moveWithCollision,
   type WalkPoint,
 } from '../lib/collision';
+import {
+  CUICUISHA_PROFILE,
+  getCuiCuiShaCabinRoomPlacement,
+  getLivingWorldSnapshot,
+} from '../lib/livingNpcSchedule';
+import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 
 export type IndoorRoom = 'living' | 'loft' | 'sunroom';
 
@@ -619,6 +625,78 @@ export function PixelRoomInterior({
   const petPauseUntilRef = useRef<number>(Date.now() + 1400);
   const teaSteamUntilRef = useRef<number>(0);
   const teaBonusToastUntilRef = useRef<number>(0);
+
+  // Living resident partner: 脆脆鲨 (CuiCuiSha) — lives in Dongdong's Cabin & organically strolls between the 3 rooms and Town!
+  const cuicuishaRef = useRef<{
+    active: boolean;
+    x: number;
+    y: number;
+    facing: 'left' | 'right';
+    moving: boolean;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    targetX: number;
+    targetY: number;
+    pauseUntil: number;
+    greeting: string;
+    statusLabel: string;
+  }>({
+    active: false,
+    x: 344,
+    y: 274,
+    facing: 'left',
+    moving: false,
+    minX: 140,
+    maxX: 486,
+    minY: 236,
+    maxY: 318,
+    targetX: 344,
+    targetY: 274,
+    pauseUntil: 0,
+    greeting: CUICUISHA_PROFILE.livingGreeting,
+    statusLabel: '',
+  });
+  const [csDialogOpen, setCsDialogOpen] = useState(false);
+  const [csLineIdx, setCsLineIdx] = useState(-1);
+  const [csCuddleNote, setCsCuddleNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    preloadNb3Sprites(['town_cuicuisha']);
+    const syncPartner = () => {
+      const snap = getLivingWorldSnapshot(skyMode);
+      const spot = getCuiCuiShaCabinRoomPlacement(room, snap);
+      const cs = cuicuishaRef.current;
+      cs.statusLabel = snap.cuicuishaStatusLabel;
+      if (spot) {
+        const colMap = INDOOR_COLLISIONS[room];
+        if (!cs.active) {
+          const safe = findNearestWalkable(spot.homeX, spot.y, colMap, 80) ?? { x: spot.homeX, y: spot.y };
+          cs.x = safe.x;
+          cs.y = safe.y;
+          cs.targetX = safe.x;
+          cs.targetY = safe.y;
+          cs.moving = false;
+          cs.pauseUntil = Date.now() + 1400;
+        }
+        cs.active = true;
+        cs.minX = spot.minX;
+        cs.maxX = spot.maxX;
+        cs.minY = spot.minY;
+        cs.maxY = spot.maxY;
+        cs.greeting = spot.greeting;
+      } else {
+        cs.active = false;
+        cs.moving = false;
+        setCsDialogOpen(false);
+      }
+    };
+    cuicuishaRef.current.active = false;
+    syncPartner();
+    const timer = window.setInterval(syncPartner, 15000);
+    return () => window.clearInterval(timer);
+  }, [room, skyMode]);
 
   const stateRef = useRef({
     room,
@@ -1583,6 +1661,51 @@ export function PixelRoomInterior({
         }
       }
 
+      // 2b. Organic 2D strolling AI for 脆脆鲨 (CuiCuiSha) when currently hanging out inside this cabin room!
+      const cs = cuicuishaRef.current;
+      if (cs.active) {
+        if (!isPositionWalkable(cs.x, cs.y, colMap)) {
+          const safeCs = findNearestWalkable(cs.x, cs.y, colMap, 72);
+          if (safeCs) {
+            cs.x = safeCs.x;
+            cs.y = safeCs.y;
+          }
+        }
+        if (now < cs.pauseUntil) {
+          cs.moving = false;
+        } else {
+          const cdx = cs.targetX - cs.x;
+          const cdy = cs.targetY - cs.y;
+          const cdist = Math.hypot(cdx, cdy);
+          if (cdist <= 3.5) {
+            cs.moving = false;
+            cs.pauseUntil = now + 1800 + Math.random() * 2600;
+            // Pick next natural collision-free 2D point across the room
+            for (let tries = 0; tries < 10; tries++) {
+              const rx = cs.minX + Math.random() * Math.max(20, cs.maxX - cs.minX);
+              const ry = cs.minY + Math.random() * Math.max(12, cs.maxY - cs.minY);
+              if (isPositionWalkable(rx, ry, colMap) && Math.hypot(rx - cs.x, ry - cs.y) >= 34) {
+                cs.targetX = rx;
+                cs.targetY = ry;
+                break;
+              }
+            }
+          } else {
+            const step = 0.72;
+            const cres = moveWithCollision(cs.x, cs.y, (cdx / cdist) * step, (cdy / cdist) * step, colMap);
+            cs.x = cres.x;
+            cs.y = cres.y;
+            if (Math.abs(cdx) > 0.35) cs.facing = cdx < 0 ? 'left' : 'right';
+            cs.moving = cres.moved;
+            if (!cres.moved) {
+              cs.targetX = cs.x;
+              cs.targetY = cs.y;
+              cs.pauseUntil = now + 1200;
+            }
+          }
+        }
+      }
+
       // Check nearby hotspot every 150ms
       if (timeMs - lastNearbyCheck > 150) {
         lastNearbyCheck = timeMs;
@@ -1725,36 +1848,67 @@ export function PixelRoomInterior({
           ctx.fillText('z', 618, Math.round(142 - ((zFloat + 12) % 24)));
         }
 
-        // Depth-sort character (with physical action poses!) & roaming pet
+        // Depth-sort character (with physical action poses!), roaming pet, & living partner 脆脆鲨!
         const curAction = activeActionRef.current;
         const charSortY = curAction ? curAction.y : av.y;
-        if (s.resting) {
-          drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
-        } else if (pt.y < charSortY) {
-          drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
-          drawInteractiveWorldCharacter(
-            ctx,
-            av.x,
-            av.y,
-            s.character,
-            av.facing,
-            av.moving,
-            timeMs,
-            curAction
-          );
-        } else {
-          drawInteractiveWorldCharacter(
-            ctx,
-            av.x,
-            av.y,
-            s.character,
-            av.facing,
-            av.moving,
-            timeMs,
-            curAction
-          );
-          drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
+        const drawEntities: Array<{ sortY: number; draw: () => void }> = [
+          {
+            sortY: pt.y,
+            draw: () => drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs),
+          },
+        ];
+        if (!s.resting) {
+          drawEntities.push({
+            sortY: charSortY,
+            draw: () =>
+              drawInteractiveWorldCharacter(
+                ctx,
+                av.x,
+                av.y,
+                s.character,
+                av.facing,
+                av.moving,
+                timeMs,
+                curAction
+              ),
+          });
         }
+        if (cs.active) {
+          drawEntities.push({
+            sortY: cs.y,
+            draw: () => {
+              drawNb3Sprite(ctx, 'town_cuicuisha', cs.x, cs.y, {
+                facing: cs.facing,
+                moving: cs.moving,
+                timeMs,
+                scale: 1,
+                entityKey: 'cabin_cuicuisha',
+                shadowHalfW: 10,
+              });
+              // Crisp pixel name badge positioned cleanly above ears (never obscuring face!)
+              ctx.save();
+              ctx.font = 'bold 9px "ArkPixel", monospace';
+              const tag = '🦈 脆脆鲨';
+              const tw = Math.ceil(ctx.measureText(tag).width);
+              const bx = Math.round(cs.x - (tw + 8) / 2);
+              const by = Math.round(cs.y - 62);
+              ctx.fillStyle = 'rgba(12, 24, 52, 0.86)';
+              ctx.fillRect(bx, by, tw + 8, 13);
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillRect(bx, by, tw + 8, 1);
+              ctx.fillRect(bx, by + 12, tw + 8, 1);
+              ctx.fillRect(bx, by, 1, 13);
+              ctx.fillRect(bx + tw + 7, by, 1, 13);
+              ctx.fillStyle = '#e0f2fe';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(tag, Math.round(cs.x), by + 7);
+              ctx.restore();
+            },
+          });
+        }
+        drawEntities.sort((a, b) => a.sortY - b.sortY);
+        for (const ent of drawEntities) ent.draw();
 
         // Pixelcore 2D volumetric shafts, practical light pools, crevice occlusion & floor speculars (640x360 world pass, before floating bubbles/UI)
         applyPixelcoreSceneLighting(
@@ -1908,6 +2062,21 @@ export function PixelRoomInterior({
     const ctm = svg.getScreenCTM();
     if (!ctm) return;
     const loc = pt.matrixTransform(ctm.inverse());
+
+    // Check if user clicked on 脆脆鲨 (CuiCuiSha) inside the cabin!
+    const cs = cuicuishaRef.current;
+    if (cs.active && Math.hypot(loc.x - cs.x, loc.y - (cs.y - 22)) < 28) {
+      const av = avatarRef.current;
+      cs.facing = av.x < cs.x ? 'left' : 'right';
+      cs.moving = false;
+      cs.pauseUntil = Date.now() + 8000;
+      soundEngine.playHeal();
+      interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 20, 8, '💙 贴贴脆脆鲨！');
+      setCsLineIdx(-1);
+      setCsCuddleNote(null);
+      setCsDialogOpen(true);
+      return;
+    }
 
     // Check if user clicked on the roaming pet!
     const petPos = petRef.current;
@@ -3177,6 +3346,75 @@ export function PixelRoomInterior({
           </div>
         );
       })()}
+
+      {csDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-4 sm:items-center"
+          onClick={() => setCsDialogOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border-2 border-sky-400 bg-[#0b1730]/95 p-4 text-sky-50 shadow-[0_14px_40px_rgba(2,6,23,0.75)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-sky-500/30 pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">🦈</span>
+                <div>
+                  <div className="text-sm font-black text-sky-200">{CUICUISHA_PROFILE.name}</div>
+                  <div className="text-[11px] font-bold text-sky-400/90">{CUICUISHA_PROFILE.title}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCsDialogOpen(false)}
+                className="rounded-lg border border-sky-500/40 bg-sky-950/80 p-1.5 text-sky-200 hover:bg-sky-900"
+                aria-label="关闭"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-sky-50/95">
+              {csLineIdx < 0
+                ? cuicuishaRef.current.greeting
+                : CUICUISHA_PROFILE.lines[csLineIdx % CUICUISHA_PROFILE.lines.length]}
+            </p>
+            {csCuddleNote && (
+              <div className="mt-2.5 rounded-lg border border-pink-400/50 bg-pink-500/15 px-3 py-1.5 text-xs font-bold text-pink-200">
+                {csCuddleNote}
+              </div>
+            )}
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setCsLineIdx((prev) => prev + 1);
+                }}
+                className="flex-1 rounded-lg border border-sky-400/60 bg-sky-900/70 px-3 py-2 text-xs font-black text-sky-100 hover:bg-sky-800"
+              >
+                💬 再聊聊
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const cs = cuicuishaRef.current;
+                  soundEngine.playHeal();
+                  interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 22, 10, '💙 贴贴抱抱！');
+                  const reward = claimDailyActivityReward('cuicuisha_cuddle' as DailyCozyActivityId, 15, 1);
+                  setCsCuddleNote(
+                    reward.granted
+                      ? `❤️ 脆脆鲨开心地摇着浪花大尾巴抱住了东东！（每日贴贴奖励 +${reward.coinsEarned} 🍯）`
+                      : '❤️ 脆脆鲨眯起星空蓝眼睛蹭了蹭东东的脸颊，右耳的小蓝铃铛叮当作响～'
+                  );
+                }}
+                className="flex-1 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
+              >
+                💙 贴贴抱抱
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <RoomModals
         active={activeModal}

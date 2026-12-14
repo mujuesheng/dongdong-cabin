@@ -19,7 +19,8 @@ export type CharacterSpecies =
   | 'otter'
   | 'ramian'
   | 'rf_cui'
-  | 'lingxun';
+  | 'lingxun'
+  | 'cuicuisha';
 export type SpeciesType = CharacterSpecies;
 export type HairStyle = 'short' | 'ahoge' | 'twintails' | 'curly' | 'bob';
 export type OutfitStyle = 'none' | 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
@@ -118,6 +119,7 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
   { id: 'ramian', label: '蓝熊猫·拉面', emoji: '🍜', isFurry: true },
   { id: 'rf_cui', label: '蓝白狼·RF崔铭哲', emoji: '🔮', isFurry: true },
   { id: 'lingxun', label: '风系龙·凌巽(0x)', emoji: '🐉', isFurry: true },
+  { id: 'cuicuisha', label: '深蓝狐狸·脆脆鲨', emoji: '🦈', isFurry: true },
 ];
 
 export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string; category: string }[] = [
@@ -317,6 +319,15 @@ export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 
     sweater: { emoji: '🎵', name: '美食探店休闲毛衣', vibe: '暖金苍蓝 · 逛吃听歌装' },
     cyber: { emoji: '⚡', name: '0x 疾风赛博机甲', vibe: '玄蓝霓虹 · 0x 符文光翼' },
   },
+  cuicuisha: {
+    none: { emoji: '🌊', name: '浪花深海泳裤', vibe: '深海浪纹 · 粉色肉垫' },
+    hoodie: { emoji: '👔', name: '复古格纹短袖日常', vibe: '原设格纹 · 蓝白格方巾' },
+    overalls: { emoji: '🦈', name: '鲨鲨海盐背带工装', vibe: '靛蓝丹宁 · 小鲨鱼贴布' },
+    cloak: { emoji: '🌌', name: '潮汐星海魔导披风', vibe: '星蓝浪纹 · 蓝宝石胸扣' },
+    plaid: { emoji: '🏄', name: '海滨冲浪连帽卫衣', vibe: '冰青撞色 · 浪花胸徽' },
+    sweater: { emoji: '🧣', name: '暖绒海盐条纹毛衣', vibe: '蓝白绞花 · 浅蓝小围巾' },
+    cyber: { emoji: '⚡', name: '深海星潮赛博战甲', vibe: '玄蓝霓虹 · 发光浪花甲' },
+  },
 };
 
 export function getSpeciesOutfitMeta(species: CharacterSpecies, outfitStyle: OutfitStyle): BespokeOutfitMeta {
@@ -466,6 +477,20 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     accessory: 'none',
   },
   {
+    id: 'cuicuisha-blue-fox',
+    label: '脆脆鲨·深蓝星瞳狐',
+    emoji: '🦈',
+    tagline: '东东的专属伴侣 · 星空蓝瞳+耳挂护目镜与蓝铃铛',
+    species: 'cuicuisha',
+    hairStyle: 'short',
+    hairColor: '#0e2c66',
+    skinColor: '#f8fafc',
+    outfitStyle: 'hoodie',
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
+  },
+  {
     id: 'aurora-dragonwolf',
     label: '星穹龙狼游侠',
     emoji: '🐲',
@@ -570,6 +595,7 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     'ramian',
     'rf_cui',
     'lingxun',
+    'cuicuisha',
   ];
   const species = preferredSpecies || pick(speciesPool);
 
@@ -656,6 +682,10 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     },
     lingxun: {
       fur: ['#3b6796', '#2563eb', '#0284c7'],
+      skin: ['#f8fafc', '#e0f2fe'],
+    },
+    cuicuisha: {
+      fur: ['#0e2c66', '#1d4ed8', '#0284c7'],
       skin: ['#f8fafc', '#e0f2fe'],
     },
   };

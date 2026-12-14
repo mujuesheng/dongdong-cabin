@@ -31,3 +31,5 @@ Thumbs.db
 
 # Local third-party tool clones (kept out of repo history)
 .tools/
+# Local raw GPT/AI generated image inbox (processed PNGs live in client/public/sprites/nb3/)
+assets_inbox/

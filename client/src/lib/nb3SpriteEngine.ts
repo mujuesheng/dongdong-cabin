@@ -96,6 +96,8 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   town_rf_cuimingzhe: studio64('town_rf_cuimingzhe', 8, 52, { actionsFile: 'town_rf_cuimingzhe_actions' }),
   player_lingxun: studio64('player_lingxun', 8, 52, { actionsFile: 'player_lingxun_actions' }),
   town_lingxun: studio64('town_lingxun', 8, 52, { actionsFile: 'town_lingxun_actions' }),
+  player_cuicuisha: studio64('player_cuicuisha', 8, 52, { actionsFile: 'player_cuicuisha_actions' }),
+  town_cuicuisha: studio64('town_cuicuisha', 8, 52, { actionsFile: 'town_cuicuisha_actions' }),
 
   // === 2. Companion Pets (8 species × 9 native single-layer outfits = 72 sheets!) ===
   pet_bunny: cozy48('pet_bunny', 36, 43),
@@ -220,12 +222,13 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'raccoon_none', 'raccoon_hoodie', 'raccoon_overalls', 'raccoon_cloak', 'raccoon_plaid', 'raccoon_sweater', 'raccoon_cyber',
   'otter_none', 'otter_hoodie', 'otter_overalls', 'otter_cloak', 'otter_plaid', 'otter_sweater', 'otter_cyber',
   'lingxun_none', 'lingxun_hoodie', 'lingxun_overalls', 'lingxun_cloak', 'lingxun_plaid', 'lingxun_sweater', 'lingxun_cyber',
+  'cuicuisha_none', 'cuicuisha_hoodie', 'cuicuisha_overalls', 'cuicuisha_cloak', 'cuicuisha_plaid', 'cuicuisha_sweater', 'cuicuisha_cyber',
 ]);
 
-// Register all 20 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 140 sheets!)
+// Register all 21 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 147 sheets!)
 const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
   'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
-  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui', 'lingxun',
+  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui', 'lingxun', 'cuicuisha',
 ];
 const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
   'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
@@ -331,7 +334,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_rfwolfneck`;
+    img.src = `./sprites/nb3/${file}.png?v=20261215v6act_cuicuisha`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -376,6 +379,8 @@ export function preloadAllStudioNb3Sprites(): void {
     'town_rf_cuimingzhe',
     'player_lingxun',
     'town_lingxun',
+    'player_cuicuisha',
+    'town_cuicuisha',
     'pet_cat',
     'pet_shiba',
     'pet_bunny',

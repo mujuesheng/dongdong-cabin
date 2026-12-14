@@ -263,6 +263,8 @@ function getSpeciesEmoji(species: CharacterSpecies): string {
       return '🔮';
     case 'lingxun':
       return '🐉';
+    case 'cuicuisha':
+      return '🦈';
     default:
       return '🧑';
   }

@@ -12,6 +12,8 @@
 import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from './collision';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
+  CUICUISHA_PROFILE,
+  getCuiCuiShaOutdoorRoamPlacement,
   getLingxunOutdoorRoamPlacement,
   getLivingWorldSnapshot,
   LINGXUN_PROFILE,
@@ -38,7 +40,9 @@ export type TownNpcId =
   | 'raccoon_gacha'
   | 'snowleopard_gamer'
   // living world autonomous traveler (凌巽 — organically roams outdoor scenic zones & Windwhisper Tavern!)
-  | 'lingxun';
+  | 'lingxun'
+  // living world partner resident (脆脆鲨 — lives in Dongdong's Cabin 3 rooms & roams all over Dongdong's Town!)
+  | 'cuicuisha';
 
 export type TownNpcZone =
   | 'pond'
@@ -440,6 +444,19 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     blinkOffsetMs: 1420,
     bobPhaseOffset: 1.9,
   },
+  cuicuisha: {
+    name: CUICUISHA_PROFILE.name,
+    shortName: CUICUISHA_PROFILE.shortName,
+    emoji: CUICUISHA_PROFILE.emoji,
+    title: CUICUISHA_PROFILE.title,
+    speed: 22,
+    greeting: CUICUISHA_PROFILE.outdoorGreeting,
+    shadowHalfW: 10,
+    headWorldH: 44,
+    blinkCycleMs: 3650,
+    blinkOffsetMs: 920,
+    bobPhaseOffset: 2.3,
+  },
 };
 
 // Track per-NPC dialogue cycle index across clicks
@@ -457,6 +474,7 @@ const dialogueCursor: Record<TownNpcId, number> = {
   raccoon_gacha: 0,
   snowleopard_gamer: 0,
   lingxun: 0,
+  cuicuisha: 0,
 };
 
 /**
@@ -528,6 +546,38 @@ export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'
       curSpeed: profile.speed,
       dir: 1,
       pauseTimer: 0.9,
+      stuckTime: 0,
+      greeting: profile.greeting,
+    });
+  }
+
+  const csSpot = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
+  if (csSpot) {
+    const profile = NPC_PROFILES.cuicuisha;
+    const safeX = isPositionWalkable(csSpot.homeX, csSpot.y, colMap)
+      ? csSpot.homeX
+      : Math.max(csSpot.minX, Math.min(csSpot.maxX, csSpot.homeX));
+    list.push({
+      id: 'cuicuisha',
+      name: profile.name,
+      emoji: profile.emoji,
+      title: profile.title,
+      zone,
+      x: safeX,
+      y: csSpot.y,
+      facing: 'right',
+      walkPhase: 0,
+      homeX: safeX,
+      minX: csSpot.minX,
+      maxX: csSpot.maxX,
+      minY: csSpot.minY,
+      maxY: csSpot.maxY,
+      targetX: safeX,
+      targetY: csSpot.y,
+      speed: profile.speed,
+      curSpeed: profile.speed,
+      dir: 1,
+      pauseTimer: 0.7,
       stuckTime: 0,
       greeting: profile.greeting,
     });
@@ -3615,6 +3665,7 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
       return buildRaccoonGachaSprite(pose, blink);
     case 'snowleopard_gamer':
     case 'lingxun':
+    case 'cuicuisha':
       return buildSnowleopardGamerSprite(pose, blink);
   }
 }
@@ -4171,6 +4222,26 @@ function getNpcDialoguePool(
         },
         {
           text: '有假期我最爱到处跑着探店品尝美食～保持舒服的距离感、轻松聊点好玩的或者去风语酒馆小酌一杯就很自在啦✨',
+        },
+      ];
+    // 14. LIVING PARTNER RESIDENT — 深蓝狐狸·脆脆鲨
+    case 'cuicuisha':
+      return [
+        {
+          text:
+            skyMode === 'night'
+              ? '东东！我刚逛完小镇吹晚风，正准备回咱们东东的小屋呢～今晚想先在夜市挑点夜宵，还是直接回家窝沙发？🦈💙'
+              : '哇，居然在小镇里刚好撞见东东！平时我大多在东东的小屋几个房间里晃悠等你，偶尔也会出来逛逛鱼塘、温泉和夜市✨🦈',
+          actionLabel: '🗺️ 看看小镇地图去约会',
+          actionKey: 'map',
+        },
+        {
+          text: '左耳挂护目镜、右耳挂蓝白麻花绳和小蓝铃铛，还有会发光的星空蓝瞳孔——在穿衣镜里选「深蓝狐狸·脆脆鲨」就能换上我全部 7 套衣服啦！🌊💙',
+        },
+        {
+          text: '累了的话随时回我们的小屋歇一歇吧，客厅、二楼阁楼和星穹观星展馆我都帮东东打理得暖暖的～贴贴！🐾❤️',
+          actionLabel: '🎇 一起放场浪漫烟花',
+          actionKey: 'fireworks',
         },
       ];
   }

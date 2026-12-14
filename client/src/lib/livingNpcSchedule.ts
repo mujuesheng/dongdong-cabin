@@ -29,6 +29,20 @@ export type LingxunLocation =
   | 'farm'
   | 'hotspring';
 
+export type CuiCuiShaCabinRoom = 'living' | 'loft' | 'sunroom';
+
+export type CuiCuiShaLocation =
+  | 'cabin_living'
+  | 'cabin_loft'
+  | 'cabin_sunroom'
+  | 'yard'
+  | 'pond'
+  | 'farm'
+  | 'station'
+  | 'hotspring'
+  | 'market'
+  | 'tavern_bar';
+
 export interface TavernDynamicPatron {
   id: string;
   /** Optional outdoor TownNpcId that vacates outdoors while drinking here */
@@ -60,6 +74,10 @@ export interface LivingWorldSnapshot {
   lingxunLocation: LingxunLocation;
   /** Human-readable status text for Lingxun's current activity */
   lingxunStatusLabel: string;
+  /** Where 脆脆鲨 (CuiCuiSha — Dongdong's partner living in Dongdong's Cabin!) currently is right now */
+  cuicuishaLocation: CuiCuiShaLocation;
+  /** Human-readable status text for CuiCuiSha's current activity */
+  cuicuishaStatusLabel: string;
   /** Outdoor town NPCs currently visiting Windwhisper Tavern (hide outdoors to prevent clones!) */
   npcsInTavern: ReadonlySet<TownNpcId>;
   /** Interior shop NPCs currently visiting Windwhisper Tavern (hide inside their shop/window to prevent clones!) */
@@ -258,6 +276,34 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
   },
 ];
 
+export const CUICUISHA_PROFILE = {
+  id: 'npc_cuicuisha',
+  nb3SpriteId: 'town_cuicuisha',
+  name: '深蓝狐狸·脆脆鲨',
+  shortName: '脆脆鲨',
+  emoji: '🦈',
+  title: '东东的专属对象 · 东东小屋常驻居民',
+  accent: '#38bdf8',
+  dailyGiftCoins: 15,
+  livingGreeting:
+    '东东回来啦！我刚在客厅帮你把抱枕拍松软了，还留了温热的海盐牛奶～要不要一起窝沙发休息一会儿，或者带我出门逛逛小镇？🦈💙',
+  loftGreeting:
+    '嘿嘿，我在二楼阁楼翻你收藏的小玩意呢～右耳的小蓝铃铛一晃就叮当响，过来贴贴嘛东东！✨🦈',
+  sunroomGreeting:
+    '星穹观星展馆的采光真舒服呀！我正晒着太阳看窗外云朵发呆呢，待会儿要不要一起去海边或者温泉散散步？🌊💙',
+  outdoorGreeting:
+    '哇，在小镇里也能刚好偶遇东东！我刚从家里溜达出来透透气，耳边护目镜和小铃铛都在发光呢～要不要一起走一段？🦈✨',
+  tavernGreeting:
+    '东东！我溜来风语酒馆点了一杯海盐星蓝气泡特调，听大家聊天超热闹～喝完这杯就跟你一起回我们的小屋！🥤💙',
+  lines: [
+    '住在东东的小屋每天都超安心～没事就在一楼客厅、二楼阁楼和星穹观星展馆来回串门，顺便等你回家贴贴🏠💙',
+    '你看我左耳挂的反光护目镜、右耳的蓝白麻花绳和小蓝铃铛，还有鼻梁上的小创可贴，今天状态是不是满分呀～🦈✨',
+    '只要你切到穿衣镜里的「深蓝狐狸·脆脆鲨」，我 7 套衣服（复古格纹、鲨鲨背带、星海披风、冲浪卫衣、毛衣围巾、赛博战甲和浪花泳裤）都可以随时换着穿哦！',
+    '白天我有时候在家等你，有时候会去庭院、鱼塘、樱花温泉或者夜市逛逛——要是逛夜市顺路，我还会偷偷给东东带份好吃的宵夜🍜💙',
+    '别看我叫脆脆鲨，其实是一只带着浪花大尾巴和粉色肉垫的深蓝小狐狸～只对东东一个人撒娇贴贴🐾✨',
+  ],
+} as const;
+
 export const LINGXUN_PROFILE = {
   id: 'npc_lingxun',
   nb3SpriteId: 'town_lingxun',
@@ -359,6 +405,56 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     hotspring: '🌸 凌巽正在樱花温泉散步看山景',
   };
 
+  // 1b. Roll 脆脆鲨's living location organically:
+  //     ~54% cozy inside Dongdong's Cabin (living / loft / sunroom — his home!),
+  //     ~46% strolling around Dongdong's Town (yard / pond / farm / station / hotspring / market / tavern_bar)!
+  //     Strictly ONE location at any given moment (ZERO clones!).
+  const csRoll = hash01(baseSeed + 233);
+  let cuicuishaLocation: CuiCuiShaLocation;
+  if (skyMode === 'night') {
+    // Cozy night: loves being home in Dongdong's Cabin, or strolling the lantern market / hotspring / tavern!
+    if (csRoll < 0.28) cuicuishaLocation = 'cabin_living';
+    else if (csRoll < 0.46) cuicuishaLocation = 'cabin_loft';
+    else if (csRoll < 0.62) cuicuishaLocation = 'cabin_sunroom';
+    else if (csRoll < 0.74) cuicuishaLocation = 'market';
+    else if (csRoll < 0.85) cuicuishaLocation = 'hotspring';
+    else if (csRoll < 0.93) cuicuishaLocation = 'tavern_bar';
+    else cuicuishaLocation = 'yard';
+  } else if (skyMode === 'sunset') {
+    if (csRoll < 0.24) cuicuishaLocation = 'cabin_living';
+    else if (csRoll < 0.38) cuicuishaLocation = 'cabin_sunroom';
+    else if (csRoll < 0.50) cuicuishaLocation = 'cabin_loft';
+    else if (csRoll < 0.64) cuicuishaLocation = 'yard';
+    else if (csRoll < 0.76) cuicuishaLocation = 'pond';
+    else if (csRoll < 0.88) cuicuishaLocation = 'hotspring';
+    else if (csRoll < 0.95) cuicuishaLocation = 'market';
+    else cuicuishaLocation = 'tavern_bar';
+  } else {
+    // Daytime: splits warmly between chilling across the 3 cabin rooms & wandering all over town!
+    if (csRoll < 0.22) cuicuishaLocation = 'cabin_living';
+    else if (csRoll < 0.36) cuicuishaLocation = 'cabin_loft';
+    else if (csRoll < 0.50) cuicuishaLocation = 'cabin_sunroom';
+    else if (csRoll < 0.63) cuicuishaLocation = 'yard';
+    else if (csRoll < 0.74) cuicuishaLocation = 'pond';
+    else if (csRoll < 0.83) cuicuishaLocation = 'farm';
+    else if (csRoll < 0.91) cuicuishaLocation = 'station';
+    else if (csRoll < 0.96) cuicuishaLocation = 'hotspring';
+    else cuicuishaLocation = 'market';
+  }
+
+  const cuicuishaStatusMap: Record<CuiCuiShaLocation, string> = {
+    cabin_living: '🛋️ 脆脆鲨正在东东小屋·一楼客厅等你回家',
+    cabin_loft: '🎮 脆脆鲨正在东东小屋·二楼阁楼闲逛',
+    cabin_sunroom: '🔭 脆脆鲨正在东东小屋·星穹观星展馆发呆',
+    yard: '🏡 脆脆鲨正在东东小屋门前庭院散步',
+    pond: '🌊 脆脆鲨正在绒溪鱼塘边吹风看涟漪',
+    farm: '🌾 脆脆鲨正在像素农场闲逛看风车',
+    station: '🚉 脆脆鲨正在森林车站广场散步',
+    hotspring: '🌸 脆脆鲨正在樱花温泉边吹风喝牛奶',
+    market: '🏮 脆脆鲨正在福瑞夜市给东东挑夜宵',
+    tavern_bar: '🥤 脆脆鲨正在风语酒馆喝海盐气泡饮',
+  };
+
   // 2. Build dynamic Windwhisper Tavern patrons (organic, weighted by day/dusk/night)
   const npcsInTavern = new Set<TownNpcId>();
   const absentInteriorNpcs = new Set<string>();
@@ -402,6 +498,28 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       greeting: LINGXUN_PROFILE.boardGreeting,
       lines: LINGXUN_PROFILE.lines,
       dailyGiftCoins: LINGXUN_PROFILE.dailyGiftCoins,
+    });
+  }
+
+  // Place 脆脆鲨 inside Windwhisper Tavern whenever his living schedule brings him here!
+  if (cuicuishaLocation === 'tavern_bar') {
+    tavernPatrons.push({
+      id: CUICUISHA_PROFILE.id,
+      nb3SpriteId: CUICUISHA_PROFILE.nb3SpriteId,
+      name: CUICUISHA_PROFILE.name,
+      shortName: CUICUISHA_PROFILE.shortName,
+      emoji: CUICUISHA_PROFILE.emoji,
+      title: CUICUISHA_PROFILE.title,
+      accent: CUICUISHA_PROFILE.accent,
+      x: 222,
+      y: 286,
+      facing: 'right',
+      pose: 'hold_item',
+      activityLabel: '🥤 啜饮海盐星蓝气泡特调',
+      drinkName: '海盐星蓝气泡特调',
+      greeting: CUICUISHA_PROFILE.tavernGreeting,
+      lines: CUICUISHA_PROFILE.lines,
+      dailyGiftCoins: CUICUISHA_PROFILE.dailyGiftCoins,
     });
   }
 
@@ -460,10 +578,91 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     epoch,
     lingxunLocation,
     lingxunStatusLabel: lingxunStatusMap[lingxunLocation],
+    cuicuishaLocation,
+    cuicuishaStatusLabel: cuicuishaStatusMap[cuicuishaLocation],
     npcsInTavern,
     absentInteriorNpcs,
     tavernPatrons,
   };
+}
+
+/**
+ * Checks whether 脆脆鲨 is currently strolling inside one of Dongdong's Cabin's 3 rooms,
+ * returning safe walkable 2D roaming bounds & cozy greeting for that room!
+ */
+export function getCuiCuiShaCabinRoomPlacement(
+  room: CuiCuiShaCabinRoom,
+  snapshot: LivingWorldSnapshot
+): {
+  homeX: number;
+  y: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  greeting: string;
+} | null {
+  if (room === 'living' && snapshot.cuicuishaLocation === 'cabin_living') {
+    return {
+      homeX: 344,
+      y: 274,
+      minX: 140,
+      maxX: 486,
+      minY: 236,
+      maxY: 318,
+      greeting: CUICUISHA_PROFILE.livingGreeting,
+    };
+  }
+  if (room === 'loft' && snapshot.cuicuishaLocation === 'cabin_loft') {
+    return {
+      homeX: 324,
+      y: 274,
+      minX: 132,
+      maxX: 492,
+      minY: 236,
+      maxY: 318,
+      greeting: CUICUISHA_PROFILE.loftGreeting,
+    };
+  }
+  if (room === 'sunroom' && snapshot.cuicuishaLocation === 'cabin_sunroom') {
+    return {
+      homeX: 332,
+      y: 276,
+      minX: 136,
+      maxX: 490,
+      minY: 238,
+      maxY: 318,
+      greeting: CUICUISHA_PROFILE.sunroomGreeting,
+    };
+  }
+  return null;
+}
+
+/**
+ * Checks whether 脆脆鲨 is currently strolling in a given outdoor town zone,
+ * returning safe collision-free 2D roaming bounds!
+ */
+export function getCuiCuiShaOutdoorRoamPlacement(
+  zone: TownNpcZone,
+  snapshot: LivingWorldSnapshot
+): { homeX: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null {
+  if (snapshot.cuicuishaLocation !== zone) return null;
+  switch (zone) {
+    case 'yard':
+      return { homeX: 298, y: 296, minX: 140, maxX: 470, minY: 272, maxY: 334 };
+    case 'pond':
+      return { homeX: 356, y: 326, minX: 130, maxX: 470, minY: 316, maxY: 342 };
+    case 'farm':
+      return { homeX: 248, y: 306, minX: 140, maxX: 450, minY: 276, maxY: 336 };
+    case 'station':
+      return { homeX: 312, y: 298, minX: 150, maxX: 470, minY: 274, maxY: 332 };
+    case 'hotspring':
+      return { homeX: 336, y: 314, minX: 110, maxX: 430, minY: 298, maxY: 338 };
+    case 'market':
+      return { homeX: 238, y: 300, minX: 130, maxX: 460, minY: 268, maxY: 334 };
+    default:
+      return null;
+  }
 }
 
 /**
