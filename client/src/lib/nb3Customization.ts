@@ -183,9 +183,9 @@ export function resolvePlayerNb3SpriteId(config: CharacterConfig): string {
   return `player_${config.species}_${config.outfitStyle}`;
 }
 
-/** Resolves the NB3 6-pose interactive action sheet ID for a playable character */
+/** Resolves the per-skin NB3 8-pose interactive action sheet ID for a playable character */
 export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
-  return `player_${config.species}`;
+  return resolvePlayerNb3SpriteId(config);
 }
 
 // =========================================================================

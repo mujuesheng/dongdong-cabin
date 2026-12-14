@@ -1553,7 +1553,7 @@ function drawMascotPanel(
       ? drawNb3ActionPose(
           ctx,
           resolvePlayerNb3ActionId(character),
-          beatIndex % 2 === 0 ? 'cheer_joy' : 'reach_high',
+          beatIndex % 2 === 0 ? 'cheer_joy' : 'dance_b',
           rhythmFootX,
           rhythmFootY,
           {

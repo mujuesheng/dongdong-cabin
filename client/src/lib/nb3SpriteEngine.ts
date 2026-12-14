@@ -193,7 +193,15 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   interior_npc_tiedun: studio64('interior_npc_tiedun'),
 };
 
-// Register all 20 playable species × 7 native single-layer NB3 outfits (none/onsen + 6 outfits = 140 sheets!)
+// Per-skin 8-pose HD-256 action sheets (`2048×256`: sit_a, sit_b, crouch, reach, hold, cheer/dance_a, sleep_lie, dance_b).
+// Keys use `<species>_<outfit>` (e.g. `fox_hoodie`, `rf_cui_cloak`). Skins listed here load their bespoke
+// `player_<species>_<outfit>_actions.png`; skins not yet generated gracefully fall back to `player_<species>_actions.png`
+// with ZERO 404s!
+export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
+  // Populated automatically as V6 8-pose per-skin action sheets are generated & verified!
+]);
+
+// Register all 19 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 133 sheets!)
 const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
   'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
   'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui',
@@ -204,8 +212,17 @@ const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
 for (const sp of WARDROBE_SPECIES) {
   for (const style of WARDROBE_OUTFITS) {
     const id = `player_${sp}_${style}`;
-    NB3_SPRITE_MANIFEST[id] = studio64(id, 8, 52, { actionsFile: `player_${sp}_actions` });
+    const skinKey = `${sp}_${style}`;
+    const actionsFile = READY_PER_SKIN_ACTIONS.has(skinKey)
+      ? `player_${skinKey}_actions`
+      : `player_${sp}_actions`;
+    NB3_SPRITE_MANIFEST[id] = studio64(id, 8, 52, { actionsFile });
   }
+}
+if (READY_PER_SKIN_ACTIONS.has('fox_hoodie')) {
+  NB3_SPRITE_MANIFEST.player_fox = studio64('player_fox', 8, 52, {
+    actionsFile: 'player_fox_hoodie_actions',
+  });
 }
 
 // Register all 8 companion pets × 8 single-layer dressed outfits (+ 8 bare = 72 native NB3 pet sheets!)
@@ -370,7 +387,9 @@ export type Nb3ActionPose =
   | 'crouch_interact'
   | 'reach_high'
   | 'hold_item'
-  | 'cheer_joy';
+  | 'cheer_joy'
+  | 'sleep_lie'
+  | 'dance_b';
 
 const ACTION_POSE_INDEX: Readonly<Record<Nb3ActionPose, number>> = {
   sit_a: 0,
@@ -379,12 +398,15 @@ const ACTION_POSE_INDEX: Readonly<Record<Nb3ActionPose, number>> = {
   reach_high: 3,
   hold_item: 4,
   cheer_joy: 5,
+  sleep_lie: 6,
+  dance_b: 7,
 };
 
 /**
- * Draws one of the 6 bespoke Studio-64 interactive action poses (`sit_a`, `sit_b`,
- * `crouch_interact`, `reach_high`, `hold_item`, `cheer_joy`) anchored cleanly at `(x, y)`.
- * Returns `true` if rendered, or `false` if not registered / still loading.
+ * Draws one of the 8 bespoke Studio-64 interactive action poses (`sit_a`, `sit_b`,
+ * `crouch_interact`, `reach_high`, `hold_item`, `cheer_joy`, `sleep_lie`, `dance_b`)
+ * anchored cleanly at `(x, y)`. Gracefully supports both 8-frame per-skin sheets
+ * (`2048×256`) and legacy 6-frame fallback sheets (`1536×256`).
  */
 export function drawNb3ActionPose(
   ctx: CanvasRenderingContext2D,
@@ -406,6 +428,18 @@ export function drawNb3ActionPose(
   const cached = getOrLoadSprite(meta.actionsFile);
   if (!cached || cached.status !== 'ready') return false;
 
+  const totalCols = Math.max(1, Math.floor(cached.img.naturalWidth / meta.cell));
+  let frameIdx = ACTION_POSE_INDEX[pose];
+  if (frameIdx >= totalCols) {
+    if (pose === 'dance_b') {
+      frameIdx = ACTION_POSE_INDEX.reach_high;
+    } else if (pose === 'sleep_lie') {
+      return false;
+    } else {
+      frameIdx = 0;
+    }
+  }
+
   const sourceImg: CanvasImageSource = opts.characterConfig
     ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'actions') ?? cached.img)
     : cached.img;
@@ -416,7 +450,6 @@ export function drawNb3ActionPose(
   const footOffset = Math.round(drawSize * footRatio);
   const drawX = Math.round(x);
   const drawY = Math.round(y + (opts.offsetY ?? 0));
-  const frameIdx = ACTION_POSE_INDEX[pose];
   const srcX = frameIdx * meta.cell;
   const needFlip = opts.facing !== meta.nativeFacing;
   const topY = Math.round(drawY - footOffset);
@@ -464,6 +497,42 @@ export function drawNb3SleepingHead(
 ): boolean {
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
+
+  const scale = opts.scale ?? 1.0;
+  const tMs = opts.timeMs ?? 0;
+  const breathe = Math.sin(tMs / 920) * 1.1;
+  const facing = opts.facing ?? 'right';
+  const needFlip = facing !== meta.nativeFacing;
+
+  // Prefer the skin's own bespoke V6 closed-eye lying-down sleeping pose (Frame 6 in 2048×256 action sheet)!
+  if (meta.actionsFile) {
+    const actCached = getOrLoadSprite(meta.actionsFile);
+    if (actCached && actCached.status === 'ready') {
+      const actCols = Math.floor(actCached.img.naturalWidth / meta.cell);
+      if (actCols >= 7) {
+        const drawSize = Math.round(meta.worldSize * scale * 1.04);
+        const srcX = ACTION_POSE_INDEX.sleep_lie * meta.cell;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(Math.round(x), Math.round(y + breathe));
+        if (needFlip) ctx.scale(-1, 1);
+        ctx.drawImage(
+          actCached.img,
+          srcX,
+          0,
+          meta.cell,
+          meta.cell,
+          -Math.round(drawSize / 2),
+          -Math.round(drawSize * 0.54),
+          drawSize,
+          drawSize
+        );
+        ctx.restore();
+        return true;
+      }
+    }
+  }
+
   const cached = getOrLoadSprite(meta.file);
   if (!cached || cached.status !== 'ready') return false;
 
@@ -478,14 +547,9 @@ export function drawNb3SleepingHead(
   // Crop strictly to head + ears + chin (top 26/64 of cell = 52px on 128px HD!) so torso stays tucked under blanket!
   const srcCropH = Math.min(meta.cell, Math.round(meta.cell * (26 / 64)));
 
-  const scale = opts.scale ?? 1.0;
   const drawW = Math.round(meta.worldSize * scale);
   const drawH = Math.round((srcCropH / meta.cell) * drawW);
-  const tMs = opts.timeMs ?? 0;
-  const breathe = Math.sin(tMs / 920) * 1.1;
   const tilt = opts.tiltRad ?? 0.14;
-  const facing = opts.facing ?? 'right';
-  const needFlip = facing !== meta.nativeFacing;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;

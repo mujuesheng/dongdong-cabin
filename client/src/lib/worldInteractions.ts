@@ -1032,7 +1032,7 @@ export function drawInteractiveWorldCharacter(
   if (action.kind === 'dance_groove') {
     const beatIdx = Math.floor(tSec * 4.2) % 4;
     const grooveFacing: 'left' | 'right' = Math.floor(tSec * 1.4) % 2 === 0 ? 'right' : 'left';
-    const pose: Nb3ActionPose = beatIdx === 0 || beatIdx === 2 ? 'cheer_joy' : 'reach_high';
+    const pose: Nb3ActionPose = beatIdx === 0 || beatIdx === 2 ? 'cheer_joy' : 'dance_b';
     const hop = beatIdx === 0 || beatIdx === 2 ? -2 : 0;
     const drewDance =
       canUseNb3Pose &&
