@@ -105,6 +105,9 @@ export interface ActiveEnemy {
   biomeSpecId?: string;
   /** Independent cooldown timer for this biome enemy's unique signature combat module */
   biomeSkillTimer?: number;
+  /** Fairness rule: enemy's very first volley deflects slightly past the player as a readable warning shot! */
+  firstShotFired?: boolean;
+  firstVolleyUntilMs?: number;
   /** Indestructible Corgi Scarecrow Training Dummy (Training Range mode) */
   isTrainingDummy?: boolean;
   dummyAnchorX?: number;
@@ -1030,10 +1033,48 @@ function updateEnemyAICore(params: {
   const moveStep = rawStep * slowFactor * specSpeedMult * floorMoveMult;
   const step = moveStep;
 
+  // Fairness feel rule: EVERY enemy's very first projectile volley visibly whistles past the player
+  // as a dramatic warning shot (never unfair instant off-screen sniping on room entry!).
+  // Multi-shot opening bursts within 220ms all share this grace window; 2nd volley onward aims true!
+  const applyFirstShotWarningMiss = (p: EnemyProjectile): EnemyProjectile => {
+    const isOpeningShot = !en.firstShotFired || (en.firstVolleyUntilMs !== undefined && now <= en.firstVolleyUntilMs);
+    if (!isOpeningShot) return p;
+    if (!en.firstShotFired) {
+      en.firstShotFired = true;
+      en.firstVolleyUntilMs = now + 220;
+    }
+    const spd = Math.hypot(p.vx, p.vy);
+    if (spd < 0.25) return p;
+    const toPlayerAng = Math.atan2(py - 18 - p.y, px - p.x);
+    const shotAng = Math.atan2(p.vy, p.vx);
+    // Shortest signed angle difference in [-PI, PI]
+    let diffAng = shotAng - toPlayerAng;
+    while (diffAng > Math.PI) diffAng -= Math.PI * 2;
+    while (diffAng < -Math.PI) diffAng += Math.PI * 2;
+
+    // Only deflect shots that are actually aimed straight at the player (within ±19°);
+    // radial spread bullets already going wide stay untouched!
+    if (Math.abs(diffAng) < 0.34) {
+      // Deflect cleanly by ~19.5° (0.34 rad), preferring slightly upward over the player's head
+      // so the player clearly sees the tracer whizz past and reacts!
+      const preferUpSign = Math.cos(toPlayerAng) >= 0 ? -1 : 1;
+      const deflectSign = Math.abs(diffAng) > 0.04 ? Math.sign(diffAng) : preferUpSign;
+      const safeAng = toPlayerAng + deflectSign * 0.34;
+      return {
+        ...p,
+        vx: Math.cos(safeAng) * spd,
+        vy: Math.sin(safeAng) * spd,
+        homing: undefined,
+      };
+    }
+    return { ...p, homing: undefined };
+  };
+
   // Centralized floor-scaled projectile gate for all 28 normal enemy chassis AIs
   let waveEmitted = 0;
   let roomProjCount = activeRoomProjCount;
-  const spawnProjectile = (p: EnemyProjectile): void => {
+  const spawnProjectile = (rawP: EnemyProjectile): void => {
+    const p = applyFirstShotWarningMiss(rawP);
     if (isBoss) {
       const bossSpd = diff.stage === 1 ? 0.84 : diff.stage === 2 ? 0.95 : 1.04;
       rawSpawnProjectile({
@@ -1124,7 +1165,7 @@ function updateEnemyAICore(params: {
       spawnProjectile: (p) => {
         if (roomProjCount >= diff.maxRoomProjectiles) return;
         roomProjCount += 1;
-        rawSpawnProjectile(p);
+        rawSpawnProjectile(applyFirstShotWarningMiss(p));
       },
       spawnRing,
       spawnAfterimage,

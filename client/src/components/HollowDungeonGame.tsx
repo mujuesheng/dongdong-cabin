@@ -1401,6 +1401,8 @@ function createInitialSim() {
     jumpCutEligible: false,
     dashBufferMs: 0,
     attackBufferMs: 0,
+    spellBufferMs: 0,
+    healBufferMs: 0,
     playerScaleX: 1,
     playerScaleY: 1,
     scaleTimerMs: 0,
@@ -6581,9 +6583,11 @@ export function HollowDungeonGame({
         sim.hitstopMs = Math.max(0, sim.hitstopMs - dt);
         // Buffer discrete player inputs THROUGH hit-stop so presses during impact never feel dropped!
         const kbFreeze = keybindsRef.current;
-        if (isActionInSet(kbFreeze, 'jump', sim.justPressed)) sim.jumpBufferMs = 135;
-        if (isActionInSet(kbFreeze, 'dash', sim.justPressed)) sim.dashBufferMs = 125;
-        if (isActionInSet(kbFreeze, 'attack', sim.justPressed)) sim.attackBufferMs = 120;
+        if (isActionInSet(kbFreeze, 'jump', sim.justPressed)) sim.jumpBufferMs = 150;
+        if (isActionInSet(kbFreeze, 'dash', sim.justPressed)) sim.dashBufferMs = 140;
+        if (isActionInSet(kbFreeze, 'attack', sim.justPressed)) sim.attackBufferMs = 135;
+        if (isActionInSet(kbFreeze, 'spell', sim.justPressed)) sim.spellBufferMs = 135;
+        if (isActionInSet(kbFreeze, 'heal', sim.justPressed)) sim.healBufferMs = 135;
         sim.justPressed.clear();
         // Keep camera shake decaying smoothly in real time during hit-stop (never freezes off-center!)
         const sh = stepCameraShakeOnly(sim.cam, dt);
@@ -6653,6 +6657,8 @@ export function HollowDungeonGame({
       if (sim.jumpBufferMs > 0) sim.jumpBufferMs = Math.max(0, sim.jumpBufferMs - dt);
       if (sim.dashBufferMs > 0) sim.dashBufferMs = Math.max(0, sim.dashBufferMs - dt);
       if (sim.attackBufferMs > 0) sim.attackBufferMs = Math.max(0, sim.attackBufferMs - dt);
+      if (sim.spellBufferMs > 0) sim.spellBufferMs = Math.max(0, sim.spellBufferMs - dt);
+      if (sim.healBufferMs > 0) sim.healBufferMs = Math.max(0, sim.healBufferMs - dt);
       if (sim.grazeCdMs > 0) sim.grazeCdMs = Math.max(0, sim.grazeCdMs - dt);
       // Area-preserving player squash & stretch spring-back (snaps cleanly to 1.0, 1.0 at rest!)
       if (sim.scaleTimerMs > 0) {
@@ -6727,17 +6733,19 @@ export function HollowDungeonGame({
       let moveRight = !cutscenePlaying && isActionInSet(kb, 'moveRight', keys);
       const holdUp = !cutscenePlaying && isActionInSet(kb, 'up', keys);
       const holdDown = !cutscenePlaying && isActionInSet(kb, 'down', keys);
-      if (!cutscenePlaying && isActionInSet(kb, 'jump', jp)) sim.jumpBufferMs = 125;
-      if (!cutscenePlaying && isActionInSet(kb, 'dash', jp)) sim.dashBufferMs = 115;
-      if (!cutscenePlaying && isActionInSet(kb, 'attack', jp)) sim.attackBufferMs = 110;
+      if (!cutscenePlaying && isActionInSet(kb, 'jump', jp)) sim.jumpBufferMs = 150;
+      if (!cutscenePlaying && isActionInSet(kb, 'dash', jp)) sim.dashBufferMs = 140;
+      if (!cutscenePlaying && isActionInSet(kb, 'attack', jp)) sim.attackBufferMs = 135;
+      if (!cutscenePlaying && isActionInSet(kb, 'spell', jp)) sim.spellBufferMs = 135;
+      if (!cutscenePlaying && isActionInSet(kb, 'heal', jp)) sim.healBufferMs = 135;
       let wantJump = !cutscenePlaying && sim.jumpBufferMs > 0;
       let holdJump = !cutscenePlaying && isActionInSet(kb, 'jump', keys);
       let wantAttack =
         !cutscenePlaying &&
         (sim.attackBufferMs > 0 || isActionInSet(kb, 'attack', jp) || isActionInSet(kb, 'attack', keys));
       let wantDash = !cutscenePlaying && sim.dashBufferMs > 0;
-      let wantSpell = !cutscenePlaying && isActionInSet(kb, 'spell', jp);
-      let wantHeal = !cutscenePlaying && isActionInSet(kb, 'heal', jp);
+      let wantSpell = !cutscenePlaying && sim.spellBufferMs > 0;
+      let wantHeal = !cutscenePlaying && sim.healBufferMs > 0;
       let wantInteract = !cutscenePlaying && isActionInSet(kb, 'interact', jp);
 
       // Hollow Knight Style Bench Sitting State Machine!
@@ -9257,7 +9265,50 @@ export function HollowDungeonGame({
         }
         const newlySpawnedProjs = sim.projectiles.length - projStartIdx;
         for (let pi = 0; pi < newlySpawnedProjs; pi++) {
-          stampProjectileVfx(sim.projectiles[projStartIdx + pi], curWeapon, pi, newlySpawnedProjs);
+          const np = sim.projectiles[projStartIdx + pi];
+          stampProjectileVfx(np, curWeapon, pi, newlySpawnedProjs);
+          // Layer-A Bullet Magnetism: Launch Aim-Snap Cone (±8.9°, 360px) softly bends near-miss shots onto enemies!
+          const npSpd = Math.hypot(np.vx, np.vy);
+          if (
+            !np.homing &&
+            npSpd >= 2.2 &&
+            np.trajectory !== 'boomerang' &&
+            np.trajectory !== 'orbitPulse'
+          ) {
+            const launchAng = Math.atan2(np.vy, np.vx);
+            let bestDa = 0;
+            let bestScore = Infinity;
+            let foundMagnet = false;
+            for (const en of sim.enemies) {
+              if (en.hp <= 0) continue;
+              const dx = en.x - np.x;
+              const dy = en.y - en.h * 0.5 - np.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 14 || dist > 360) continue;
+              let da = Math.atan2(dy, dx) - launchAng;
+              while (da > Math.PI) da -= Math.PI * 2;
+              while (da < -Math.PI) da += Math.PI * 2;
+              if (Math.abs(da) <= 0.155) {
+                const score = Math.abs(da) * 260 + dist * 0.35;
+                if (score < bestScore) {
+                  bestScore = score;
+                  bestDa = da;
+                  foundMagnet = true;
+                }
+              }
+            }
+            if (foundMagnet) {
+              const snappedAng = launchAng + bestDa * 0.52;
+              np.vx = Math.cos(snappedAng) * npSpd;
+              np.vy = Math.sin(snappedAng) * npSpd;
+              np.angle = snappedAng;
+              if (np.baseVx !== undefined && np.baseVy !== undefined) {
+                const baseSp = Math.hypot(np.baseVx, np.baseVy);
+                np.baseVx = Math.cos(snappedAng) * baseSp;
+                np.baseVy = Math.sin(snappedAng) * baseSp;
+              }
+            }
+          }
         }
         const sigilX =
           beh === 'summonWhip'
@@ -9439,6 +9490,7 @@ export function HollowDungeonGame({
 
       // SOUL SPELL: VENGEFUL SPIRIT
       if (wantSpell && sim.soul >= 25 && sim.spellCooldownMs <= 0) {
+        sim.spellBufferMs = 0;
         const aimAng = sim.aimAngle;
         const aimCos = Math.cos(aimAng);
         const aimSin = Math.sin(aimAng);
@@ -9479,6 +9531,7 @@ export function HollowDungeonGame({
 
       // Focus Soul Heal
       if (wantHeal && sim.soul >= 33 && sim.hp < sim.maxHp) {
+        sim.healBufferMs = 0;
         sim.soul -= 33;
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         soundEngine.playHeal();
@@ -9860,7 +9913,9 @@ export function HollowDungeonGame({
             spawnParticles(sim.px, sim.py - 4, curWeapon.colorOuter, 2, 1.4, 0.01, 'star', '#fef08a');
           }
         } else {
-          sim.vy = Math.min(9.5, sim.vy + 0.36 * step);
+          // Celeste-style Apex Hang-Time: lighter gravity near jump peak while holding Jump for buttery air control!
+          const atJumpApex = !sim.grounded && holdJump && Math.abs(sim.vy) < 1.35;
+          sim.vy = Math.min(9.5, sim.vy + (atJumpApex ? 0.24 : 0.36) * step);
         }
       }
       if (sim.diveSlamActive && sim.dashTrailCdMs <= 0) {
@@ -9879,10 +9934,42 @@ export function HollowDungeonGame({
         });
       }
 
+      const overlapsAnySolid = (cx: number, cy: number): boolean => {
+        for (const p of room.platforms) {
+          if (p.oneWay) continue;
+          if (aabbOverlap(cx - pw / 2, cy - ph, pw, ph, p.x, p.y, p.w, p.h)) return true;
+        }
+        return false;
+      };
+
       sim.px += sim.vx * step;
       for (const plat of room.platforms) {
         if (plat.oneWay) continue;
         if (aabbOverlap(sim.px - pw / 2, sim.py - ph, pw, ph, plat.x, plat.y, plat.w, plat.h)) {
+          // Corner Correction #1 — Horizontal Ledge Toe-Clip Step-Up (up to 9px): vault smoothly onto ledges!
+          const toeClip = sim.py - plat.y;
+          if (toeClip > 0 && toeClip <= 9 && sim.vy >= -2.2 && !overlapsAnySolid(sim.px, plat.y)) {
+            sim.py = plat.y;
+            if (sim.vy > 0) sim.vy = 0;
+            continue;
+          }
+          // Corner Correction #2 — Dash Vertical Corner Slip (up to 7px): glide past doorway lips mid-dash!
+          if (sim.dashMs > 0) {
+            let slipped = false;
+            for (let dy = 1; dy <= 7; dy++) {
+              if (!overlapsAnySolid(sim.px, sim.py - dy)) {
+                sim.py -= dy;
+                slipped = true;
+                break;
+              }
+              if (!overlapsAnySolid(sim.px, sim.py + dy)) {
+                sim.py += dy;
+                slipped = true;
+                break;
+              }
+            }
+            if (slipped) continue;
+          }
           if (sim.vx > 0) sim.px = plat.x - pw / 2;
           else if (sim.vx < 0) sim.px = plat.x + plat.w + pw / 2;
           sim.vx = 0;
@@ -9931,12 +10018,31 @@ export function HollowDungeonGame({
               sim.uppercutsUsedInAir = 0;
             }
           } else {
-            sim.py = plat.y + plat.h + ph;
-            sim.vy = 0;
+            // Corner Correction #3 — Upward Ceiling Head-Bonk Nudge (up to 10px): slide around overhang lip & keep jump momentum!
+            const firstDir = sim.px >= plat.x + plat.w * 0.5 ? 1 : -1;
+            let nudged = false;
+            for (let dx = 1; dx <= 10; dx++) {
+              if (!overlapsAnySolid(sim.px + firstDir * dx, sim.py)) {
+                sim.px += firstDir * dx;
+                nudged = true;
+                break;
+              }
+              if (!overlapsAnySolid(sim.px - firstDir * dx, sim.py)) {
+                sim.px -= firstDir * dx;
+                nudged = true;
+                break;
+              }
+            }
+            if (!nudged) {
+              sim.py = plat.y + plat.h + ph;
+              sim.vy = 0;
+            }
           }
         }
       }
-      if (wasGrounded && !sim.grounded && sim.vy >= 0) sim.coyoteMs = 120;
+      if (wasGrounded && !sim.grounded && sim.vy >= 0) {
+        sim.coyoteMs = Math.max(sim.coyoteMs, sim.dashMs > 0 ? 165 : 145);
+      }
       if (!wasGrounded && sim.grounded && prevVyBeforeLand >= 2.6) {
         const heavyLand = prevVyBeforeLand >= 7.6;
         const medLand = prevVyBeforeLand >= 5.0;
@@ -10533,6 +10639,47 @@ export function HollowDungeonGame({
 
         p.trajAgeMs = (p.trajAgeMs ?? 0) + dt;
         const tKind = p.trajectory ?? 'straight';
+
+        // Layer-B Bullet Magnetism: Subtle In-Flight Forward-Cone Pull (112px, cos > 0.76) so grazing shots curve cleanly in!
+        if (!p.homing && tKind !== 'boomerang' && tKind !== 'orbitPulse') {
+          const curSp = Math.hypot(p.vx, p.vy);
+          if (curSp >= 2.5) {
+            const dirX = p.vx / curSp;
+            const dirY = p.vy / curSp;
+            let magTarget: ActiveEnemy | null = null;
+            let magBestDist = 112;
+            for (const en of sim.enemies) {
+              if (en.hp <= 0 || p.hitIds.has(en.id)) continue;
+              const dx = en.x - p.x;
+              const dy = en.y - en.h * 0.5 - p.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 8 || d >= magBestDist) continue;
+              const dot = (dx * dirX + dy * dirY) / d;
+              if (dot > 0.76) {
+                magBestDist = d;
+                magTarget = en;
+              }
+            }
+            if (magTarget) {
+              const curAng = Math.atan2(p.vy, p.vx);
+              const targetAng = Math.atan2(magTarget.y - magTarget.h * 0.5 - p.y, magTarget.x - p.x);
+              let da = targetAng - curAng;
+              while (da > Math.PI) da -= Math.PI * 2;
+              while (da < -Math.PI) da += Math.PI * 2;
+              const maxTurn = 0.065 * step;
+              const nextAng = curAng + Math.sign(da) * Math.min(Math.abs(da), maxTurn);
+              p.vx = Math.cos(nextAng) * curSp;
+              p.vy = Math.sin(nextAng) * curSp;
+              p.angle = nextAng;
+              if (p.baseVx !== undefined && p.baseVy !== undefined) {
+                const bSp = Math.hypot(p.baseVx, p.baseVy);
+                p.baseVx = Math.cos(nextAng) * bSp;
+                p.baseVy = Math.sin(nextAng) * bSp;
+              }
+            }
+          }
+        }
+
         let moveVx = p.vx;
         let moveVy = p.vy;
 
