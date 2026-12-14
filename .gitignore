@@ -28,3 +28,6 @@ Thumbs.db
 # Heavy gallery/readme demos inside pixelcore & pixelfx skills (keep SKILL.md, references, src & scripts tracked)
 .agents/skills/pixelcore/assets/gallery/
 .agents/skills/pixelfx/docs/readme/
+
+# Local third-party tool clones (kept out of repo history)
+.tools/
