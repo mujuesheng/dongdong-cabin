@@ -215,6 +215,10 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'tiger_none', 'tiger_hoodie', 'tiger_overalls', 'tiger_cloak', 'tiger_plaid', 'tiger_sweater', 'tiger_cyber',
   'owl_none', 'owl_hoodie', 'owl_overalls', 'owl_cloak', 'owl_plaid', 'owl_sweater', 'owl_cyber',
   'corgi_none', 'corgi_hoodie', 'corgi_overalls', 'corgi_cloak', 'corgi_plaid', 'corgi_sweater', 'corgi_cyber',
+  'panther_none', 'panther_hoodie', 'panther_overalls', 'panther_cloak', 'panther_plaid', 'panther_sweater', 'panther_cyber',
+  'shiba_none', 'shiba_hoodie', 'shiba_overalls', 'shiba_cloak', 'shiba_plaid', 'shiba_sweater', 'shiba_cyber',
+  'raccoon_none', 'raccoon_hoodie', 'raccoon_overalls', 'raccoon_cloak', 'raccoon_plaid', 'raccoon_sweater', 'raccoon_cyber',
+  'otter_none', 'otter_hoodie', 'otter_overalls', 'otter_cloak', 'otter_plaid', 'otter_sweater', 'otter_cyber',
   'lingxun_none', 'lingxun_hoodie', 'lingxun_overalls', 'lingxun_cloak', 'lingxun_plaid', 'lingxun_sweater', 'lingxun_cyber',
 ]);
 
@@ -327,7 +331,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_lingxun100`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_140complete`;
     spriteCache.set(file, entry);
   }
   return entry;
