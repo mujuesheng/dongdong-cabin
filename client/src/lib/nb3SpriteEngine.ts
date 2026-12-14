@@ -205,6 +205,7 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'bunny_none', 'bunny_hoodie', 'bunny_overalls', 'bunny_cloak', 'bunny_plaid', 'bunny_sweater', 'bunny_cyber',
   'wolf_none', 'wolf_hoodie', 'wolf_overalls', 'wolf_cloak', 'wolf_plaid', 'wolf_sweater', 'wolf_cyber',
   'snowleopard_none', 'snowleopard_hoodie', 'snowleopard_overalls', 'snowleopard_cloak', 'snowleopard_plaid', 'snowleopard_sweater', 'snowleopard_cyber',
+  'dragon_none', 'dragon_hoodie', 'dragon_overalls', 'dragon_cloak', 'dragon_plaid', 'dragon_sweater', 'dragon_cyber',
 ]);
 
 // Register all 19 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 133 sheets!)
@@ -316,7 +317,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_s7`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_s8`;
     spriteCache.set(file, entry);
   }
   return entry;
