@@ -33,7 +33,8 @@ export type WorldZone =
   | 'ghost_ship'
   | 'fortress_interior'
   | 'ramen_interior'
-  | 'magic_shop_interior';
+  | 'magic_shop_interior'
+  | 'tavern_interior';
 
 export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
 
@@ -197,7 +198,7 @@ export const WORLD_ZONES: {
   { id: 'station', name: '森林车站', emoji: '🚉', group: 'outdoor', desc: 'K404 午夜怪谈列车发车站与跨地区观光专列站台' },
   { id: 'seaside', name: '潮汐灯塔海滨镇', emoji: '🌊', group: 'outdoor', desc: '森林车站普通列车随时直达：金色沙滩赶海拾贝、灯塔栈桥深海垂钓、观星灯塔与海獭小馆！' },
   { id: 'hotspring', name: '樱花温泉', emoji: '🌸', group: 'outdoor', desc: '露天竹林温泉泡澡、山顶观星台、篝火烤棉花糖' },
-  { id: 'market', name: '福瑞夜市', emoji: '🏮', group: 'outdoor', desc: '拉面蓝熊猫拉面馆、16款收藏扭蛋机与RF崔铭哲星弦魔法杂货铺' },
+  { id: 'market', name: '福瑞夜市', emoji: '🏮', group: 'outdoor', desc: '拉面蓝熊猫拉面馆、凌巽风语酒馆与RF崔铭哲星弦魔法杂货铺' },
   { id: 'living', name: '一楼客厅', emoji: '🛋️', group: 'indoor', desc: '百变家具主题、书架、笔记与宝箱' },
   { id: 'loft', name: '二楼阁楼', emoji: '🎮', group: 'indoor', desc: '游戏机名片墙、像素街机、观星望远镜' },
   { id: 'sunroom', name: '星穹观星展馆', emoji: '🔭', group: 'indoor', desc: '黄铜天文望远镜、传奇奖杯展柜、水族标本柜与抹茶观星茶座' },
@@ -225,4 +226,5 @@ export const WORLD_ZONES: {
   { id: 'fortress_interior', name: '雾岭老宅·地下安全屋', emoji: '🛡️', group: 'indoor', desc: '实时警戒雷达屏、铁炉烤手煮热汤、满架应急物资，拜访德牧安全官「铁盾」' },
   { id: 'ramen_interior', name: '夜市·狐狸拉面奶茶馆', emoji: '🍜', group: 'indoor', desc: '沸腾豚骨汤锅、吧台嗦拉面、现摇波霸奶茶，拜访赤狐老板「阿焰」' },
   { id: 'magic_shop_interior', name: '夜市·RF崔铭哲星弦魔法铺', emoji: '🔮', group: 'indoor', desc: '蓝白金瞳魔导狼「RF崔铭哲」经营的奇趣魔法杂货铺：选购魔法小玩意，聆听吟游诗人治愈弹唱！' },
+  { id: 'tavern_interior', name: '夜市·风语酒馆', emoji: '🍺', group: 'indoor', desc: '风系龙「凌巽(0x)」常驻小酌的华丽奇幻酒馆：橡木吧台品酒、冒险者委托悬赏板，夜晚全镇 NPC 还会自由来喝酒聊天！' },
 ];

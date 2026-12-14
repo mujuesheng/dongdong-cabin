@@ -1523,6 +1523,7 @@ function drawSleepingFurryHead(
     panther: 'player_panther',
     ramian: 'town_ramian_bluepanda',
     rf_cui: 'player_rf_cui',
+    lingxun: 'player_lingxun',
     shiba: 'player_shiba',
     corgi: 'player_corgi',
     tiger: 'player_tiger',

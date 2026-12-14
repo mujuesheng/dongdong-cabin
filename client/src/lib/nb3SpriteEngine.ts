@@ -94,6 +94,8 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   town_ramian_bluepanda: studio64('town_ramian_bluepanda', 8, 52, { actionsFile: 'town_ramian_bluepanda_actions' }),
   player_rf_cui: studio64('player_rf_cui', 8, 52, { actionsFile: 'player_rf_cui_actions' }),
   town_rf_cuimingzhe: studio64('town_rf_cuimingzhe', 8, 52, { actionsFile: 'town_rf_cuimingzhe_actions' }),
+  player_lingxun: studio64('player_lingxun', 8, 52, { actionsFile: 'player_lingxun_actions' }),
+  town_lingxun: studio64('town_lingxun', 8, 52, { actionsFile: 'town_lingxun_actions' }),
 
   // === 2. Companion Pets (8 species × 9 native single-layer outfits = 72 sheets!) ===
   pet_bunny: cozy48('pet_bunny', 36, 43),
@@ -211,10 +213,10 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'bear_none', 'bear_hoodie', 'bear_overalls', 'bear_plaid',
 ]);
 
-// Register all 19 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 133 sheets!)
+// Register all 20 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 140 sheets!)
 const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
   'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
-  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui',
+  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui', 'lingxun',
 ];
 const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
   'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
@@ -363,6 +365,8 @@ export function preloadAllStudioNb3Sprites(): void {
     'town_ramian_bluepanda',
     'player_rf_cui',
     'town_rf_cuimingzhe',
+    'player_lingxun',
+    'town_lingxun',
     'pet_cat',
     'pet_shiba',
     'pet_bunny',
@@ -388,6 +392,7 @@ export function preloadSpeciesWardrobeNb3(species: CharacterSpecies): void {
     `player_${species}_cyber`,
     ...(species === 'ramian' ? ['town_ramian_bluepanda'] : []),
     ...(species === 'rf_cui' ? ['town_rf_cuimingzhe'] : []),
+    ...(species === 'lingxun' ? ['town_lingxun'] : []),
   ]);
 }
 

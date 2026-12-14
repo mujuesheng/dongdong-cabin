@@ -1066,7 +1066,7 @@ export function PixelOutdoorWorld({
   });
   const keysRef = useRef<Set<string>>(new Set());
   const zoneCooldownRef = useRef<number>(0);
-  const npcsRef = useRef<TownNpcRuntime[]>(createZoneNpcs(zone));
+  const npcsRef = useRef<TownNpcRuntime[]>(createZoneNpcs(zone, skyMode));
   const hoveredNpcIdRef = useRef<string | null>(null);
   const lastFrameMsRef = useRef<number>(0);
   const quickInteractRef = useRef<() => void>(() => {});
@@ -1309,6 +1309,16 @@ export function PixelOutdoorWorld({
     return worldBgmEngine.subscribe((st) => setBgmStatus(st));
   }, []);
 
+  // Living world organic NPC refresh: re-sync outdoor residents when sky phase changes or every ~55s
+  // so NPCs organically head to Windwhisper Tavern at dusk/night and Lingxun strolls between zones!
+  useEffect(() => {
+    npcsRef.current = createZoneNpcs(zone, skyMode);
+    const id = window.setInterval(() => {
+      npcsRef.current = createZoneNpcs(zone, skyMode);
+    }, 55000);
+    return () => window.clearInterval(id);
+  }, [zone, skyMode]);
+
   useEffect(() => {
     pathQueueRef.current = [];
     pendingActionRef.current = null;
@@ -1322,7 +1332,7 @@ export function PixelOutdoorWorld({
       setTrainPhase('absent');
       setTrainProgress(null);
     }
-    npcsRef.current = createZoneNpcs(zone);
+    npcsRef.current = createZoneNpcs(zone, skyMode);
     hoveredNpcIdRef.current = null;
     clearFireworks();
     // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)
@@ -2736,20 +2746,6 @@ export function PixelOutdoorWorld({
     );
   };
 
-  const handleMarketGacha = () => {
-    setDialogue(null);
-    walkThenTrigger(
-      314,
-      248,
-      () => {
-        soundEngine.playSecretUnlock();
-        interactionVfxRef.current.spawnSparkBurst(314, 204, '#fde047', 14, '🎰 扭蛋机叮当转起来！');
-        setGachaModalOpen(true);
-      },
-      36
-    );
-  };
-
   const handleMarketLanternDance = () => {
     setDialogue(null);
     walkThenTrigger(
@@ -3726,24 +3722,35 @@ export function PixelOutdoorWorld({
                 text: '🧋 嗦奶茶·厨房',
                 onClick: handleSipMarketBoba,
               })}
+              {/* Enterable Windwhisper Tavern (🍺 风语酒馆 — replaced old middle Gacha booth!) */}
               <rect
                 x="242"
-                y="112"
+                y="104"
                 width="144"
-                height="126"
+                height="134"
                 fill="transparent"
                 className="cursor-pointer"
-                onMouseEnter={() => setHovered('marketGacha')}
+                onMouseEnter={() => setHovered('marketTavernDoor')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleMarketGacha}
+                onClick={() => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('tavern_interior');
+                }}
               />
               {renderOutdoorTag({
-                id: 'marketGacha',
+                id: 'marketTavernDoor',
                 cx: 314,
-                y: 96,
-                text: '🎰 扭蛋屋(15🍯)',
-                fill: '#fef08a',
-                onClick: handleMarketGacha,
+                y: 94,
+                text: '🍺 进风语酒馆',
+                fill: '#ccfbf1',
+                stroke: '#0f766e',
+                textColor: '#134e4a',
+                onClick: () => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('tavern_interior');
+                },
               })}
               {/* Enterable RF Cui Mingzhe Star-String Magic Shop Building (replaced old Arcade Booth on right lot!) */}
               <rect

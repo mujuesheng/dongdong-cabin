@@ -230,6 +230,10 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '魔法铺',
     keywords: 'magic shop bard heal wolf wizard rf cui mingzhe 魔法商店 魔法杂货铺 星弦 吟游诗人 治疗 唱歌 崔铭哲 蓝白狼 夜市 室内',
   },
+  tavern_interior: {
+    badge: '酒馆',
+    keywords: 'tavern bar pub drink bounty board lingxun 0x dragon wind 风语酒馆 酒馆 喝酒 委托板 悬赏 凌巽 凌小龙 风系龙 夜市 室内',
+  },
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({

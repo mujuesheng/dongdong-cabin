@@ -1,0 +1,464 @@
+// ============================================================================
+// 《东东的小屋》 Organic Living-World NPC Schedule & Tavern Patron Engine
+// ============================================================================
+// Gives townfolk & 凌巽 (Lingxun / 0x) genuine, non-rigid autonomous lives:
+//   • Driven by sky phase (`day` | `dusk` | `night`) + organic per-visit salt +
+//     smooth 55-second mood drift (NOT stiff clockwork timetables!)
+//   • Daytime: most residents wander outdoors enjoying ponds, farms, springs &
+//     streets, while 1–2 easygoing locals might still pop into Windwhisper Tavern.
+//   • Dusk & Night: townfolk organically gather inside Windwhisper Tavern to
+//     drink honey cider, chat at oak tables, or warm up by the hearth — and
+//     automatically vacate their outdoor spot so ZERO duplicate clones appear!
+//   • 凌巽 (Lingxun) organically moves between:
+//       1. `tavern_bar`   — sipping wind-mint ale at Windwhisper Tavern's oak bar
+//       2. `tavern_board` — browsing commissions at the Tavern Bounty Board
+//       3. `market`       — strolling the Night Market looking for good food
+//       4. `pond` / `farm` / `hotspring` — enjoying outdoor scenery in the wilds!
+// ============================================================================
+
+import type { TownNpcId, TownNpcZone } from './townNpcs';
+import type { Nb3ActionPose } from './nb3SpriteEngine';
+
+export type LivingSkyMode = 'day' | 'sunset' | 'night';
+
+export type LingxunLocation =
+  | 'tavern_bar'
+  | 'tavern_board'
+  | 'market'
+  | 'pond'
+  | 'farm'
+  | 'hotspring';
+
+export interface TavernDynamicPatron {
+  id: string;
+  /** Optional outdoor TownNpcId that vacates outdoors while drinking here */
+  outdoorNpcId?: TownNpcId;
+  nb3SpriteId: string;
+  name: string;
+  shortName: string;
+  emoji: string;
+  title: string;
+  accent: string;
+  x: number;
+  y: number;
+  facing: 'left' | 'right';
+  /** Visual pose inside tavern (`sit_a` seated at table, `hold_item` drinking mug, `idle` standing) */
+  pose: 'sit_a' | 'hold_item' | 'idle';
+  activityLabel: string;
+  drinkName: string;
+  greeting: string;
+  lines: readonly string[];
+  dailyGiftCoins: number;
+}
+
+export interface LivingWorldSnapshot {
+  /** Epoch index (drifts organically every ~55s) */
+  epoch: number;
+  /** Where 凌巽 (Lingxun) currently is right now */
+  lingxunLocation: LingxunLocation;
+  /** Human-readable status text for Lingxun's current activity */
+  lingxunStatusLabel: string;
+  /** Outdoor town NPCs currently visiting Windwhisper Tavern (hide outdoors to prevent clones!) */
+  npcsInTavern: ReadonlySet<TownNpcId>;
+  /** Full list of dynamic patrons currently inside Windwhisper Tavern (including Lingxun when inside) */
+  tavernPatrons: readonly TavernDynamicPatron[];
+}
+
+// Per-session random salt so every visit feels genuinely alive and unpredictable!
+const SESSION_SALT = Math.floor(Math.random() * 100000);
+let manualShuffleBump = 0;
+
+export function bumpLivingWorldMood(): void {
+  manualShuffleBump += 1;
+}
+
+function hash01(seed: number): number {
+  let x = (seed ^ 0x9e3779b9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  x = (x ^ (x >>> 16)) >>> 0;
+  return x / 4294967296;
+}
+
+// Tavern seating / standing anchor spots (verified inside tavern_interior walkable/bar zones)
+const TAVERN_SEATS = [
+  { x: 186, y: 248, facing: 'right' as const, pose: 'hold_item' as const, area: '吧台左座' },
+  { x: 256, y: 248, facing: 'left' as const, pose: 'hold_item' as const, area: '吧台右座' },
+  { x: 158, y: 298, facing: 'right' as const, pose: 'sit_a' as const, area: '壁炉圆桌' },
+  { x: 356, y: 298, facing: 'left' as const, pose: 'sit_a' as const, area: '中央橡木桌' },
+  { x: 468, y: 274, facing: 'left' as const, pose: 'hold_item' as const, area: '窗边小酌席' },
+] as const;
+
+interface PatronCandidate {
+  id: string;
+  outdoorNpcId?: TownNpcId;
+  nb3SpriteId: string;
+  name: string;
+  shortName: string;
+  emoji: string;
+  title: string;
+  accent: string;
+  drinkName: string;
+  dayWeight: number;
+  duskWeight: number;
+  nightWeight: number;
+  dailyGiftCoins: number;
+  greeting: string;
+  lines: readonly string[];
+}
+
+const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
+  {
+    id: 'patron_bear_master',
+    outdoorNpcId: 'bear_scrub_master',
+    nb3SpriteId: 'town_bear_scrub_master',
+    name: '大熊师傅',
+    shortName: '大熊师傅',
+    emoji: '🐻',
+    title: '樱花温泉搓澡师傅 · 酒馆麦芽汽水常客',
+    accent: '#d97706',
+    drinkName: '冰镇蜂蜜麦芽啤',
+    dayWeight: 0.14,
+    duskWeight: 0.58,
+    nightWeight: 0.86,
+    dailyGiftCoins: 8,
+    greeting: '哈哈！白天给客人们搓完澡浑身冒热气，晚上必须来风语酒馆灌一大杯冰蜂蜜麦芽酒才够劲🍺',
+    lines: [
+      '凌小龙调的这杯风薄荷蜂蜜麦芽，冰冰凉凉带点青柠香，比温泉冰牛奶还解乏！',
+      '刚才听小龙聊他又在折腾什么好玩的小程序，咱虽然看不懂代码，但听着就觉得特厉害🐻',
+      '等我喝完这杯就回温泉看汤池温度，你也坐下歇会儿别老紧绷着～',
+    ],
+  },
+  {
+    id: 'patron_fox_adong',
+    outdoorNpcId: 'fox_shopkeeper',
+    nb3SpriteId: 'town_fox_shopkeeper',
+    name: '阿东店长',
+    shortName: '阿东',
+    emoji: '🦊',
+    title: '小屋杂货店长 · 夜市微醺情报通',
+    accent: '#fb923c',
+    drinkName: '柑橘风铃果酒',
+    dayWeight: 0.16,
+    duskWeight: 0.52,
+    nightWeight: 0.78,
+    dailyGiftCoins: 8,
+    greeting: '哟，你也来风语酒馆啦！忙完小屋杂货进货，我就爱溜来这儿喝杯柑橘果酒听听小曲儿🦊🍷',
+    lines: [
+      '风语酒馆晚上最热闹了，大熊师傅、老河狸还有雪豹凌霜经常不约而同凑一块儿聊天！',
+      '听说凌巽平时看着随性，其实单刷委托效率高得离谱——法师只是挂名，真动起手来啥武器都能耍得虎虎生风⚔️',
+      '酒馆右墙那块悬赏委托板每天都有新单子，顺手接一单就能赚蜜罐币喔！',
+    ],
+  },
+  {
+    id: 'patron_snowleopard',
+    outdoorNpcId: 'snowleopard_gamer',
+    nb3SpriteId: 'town_snowleopard_gamer',
+    name: '电玩少年·零度',
+    shortName: '零度',
+    emoji: '🐆',
+    title: '夜市霓虹电玩高手 · 风语酒馆夜猫子',
+    accent: '#38bdf8',
+    drinkName: '蓝莓气旋特调',
+    dayWeight: 0.22,
+    duskWeight: 0.62,
+    nightWeight: 0.88,
+    dailyGiftCoins: 8,
+    greeting: '刚好撞见～刚打完一局地牢速通，来风语酒馆点杯蓝莓气旋冰饮顺便找 0x 聊聊游戏攻略🐆🍸',
+    lines: [
+      '凌巽打游戏手感超稳，偶尔还会自己写点奇思妙想的小工具，计算机系大佬就是不一样！',
+      '白天我多半在夜市外面溜达，天黑之后这间酒馆的暖光和壁炉才是我的快乐老家✨',
+      '这杯蓝莓气旋加了薄荷碎冰，喝一口感觉连操作反应速度都能快 0.1 秒！',
+    ],
+  },
+  {
+    id: 'patron_beaver',
+    outdoorNpcId: 'beaver_angler',
+    nb3SpriteId: 'town_beaver_angler',
+    name: '木叔',
+    shortName: '木叔',
+    emoji: '🦫',
+    title: '绒溪老钓客 · 橡木桌讲故事常客',
+    accent: '#b45309',
+    drinkName: '暖心姜汁苹果酒',
+    dayWeight: 0.12,
+    duskWeight: 0.54,
+    nightWeight: 0.74,
+    dailyGiftCoins: 8,
+    greeting: '收竿啦收竿啦！水边入夜风凉，来风语酒馆烤着壁炉喝口热姜汁苹果酒，别提多舒坦了🦫🍺',
+    lines: [
+      '白天在绒溪鱼塘那头偶尔能碰见凌小龙吹风看水景，年轻人懂生活、不吵不闹的，我很喜欢。',
+      '这酒馆的橡木吧台和悬梁雕花可都是实打实的好木料，坐在这儿听杯盏叮当声真治愈。',
+    ],
+  },
+  {
+    id: 'patron_otter',
+    outdoorNpcId: 'otter_painter',
+    nb3SpriteId: 'town_otter_painter',
+    name: '墨点画师',
+    shortName: '墨点',
+    emoji: '🦦',
+    title: '水彩速写水獭 · 夜间灵感采集者',
+    accent: '#0ea5e9',
+    drinkName: '青柠风铃苏打',
+    dayWeight: 0.18,
+    duskWeight: 0.48,
+    nightWeight: 0.66,
+    dailyGiftCoins: 8,
+    greeting: '嘘～我正在速写风语酒馆吊灯洒在酒杯上的暖金色高光呢，顺便蹭杯冰青柠苏打🦦🎨',
+    lines: [
+      '白天去河边画风景，晚上来酒馆画来来往往的微醺旅人——活生生的小镇最适合写生了！',
+      '凌巽那头蓝金挑染的龙鬃在酒馆壁炉火光下特别出片，我偷偷在速写本里画了好几页✨',
+    ],
+  },
+  {
+    id: 'patron_ramian',
+    nb3SpriteId: 'town_ramian_bluepanda',
+    name: '蓝熊猫·拉面',
+    shortName: '拉面',
+    emoji: '🍜',
+    title: '隔壁拉面馆主理人 · 串门蹭喝好友',
+    accent: '#38bdf8',
+    drinkName: '冰爽柚子气泡饮',
+    dayWeight: 0.1,
+    duskWeight: 0.36,
+    nightWeight: 0.58,
+    dailyGiftCoins: 10,
+    greeting: '嘿！我趁汤锅小火慢炖的空档溜过来找室友凌巽碰一杯～隔壁拉面馆走两步就到🍜🍻',
+    lines: [
+      '凌巽放假最爱到处探店找好吃的，每次他回来都能给我安利一堆新奇汤底灵感！',
+      '来来来，喝完这杯去我拉面馆嗦碗热乎的夜宵面，包你元气满满⚡',
+    ],
+  },
+];
+
+export const LINGXUN_PROFILE = {
+  id: 'npc_lingxun',
+  nb3SpriteId: 'town_lingxun',
+  name: '风系龙·凌巽 (0x)',
+  shortName: '凌巽',
+  emoji: '🐉',
+  title: '风系魔导 & 全武器冒险者 · 计算机系探索家',
+  accent: '#38bdf8',
+  dailyGiftCoins: 10,
+  barGreeting:
+    '哟，风语酒馆见。刚交完一单悬赏委托，正坐吧台喝杯冰风薄荷麦芽酒歇口气——要不要一起小酌一杯，或者顺手看看旁边委托板？🐉🍺',
+  boardGreeting:
+    '正好在翻委托板。虽说挂的是风系法师名号，但刀剑弓枪法杖我都用得顺手，挑个顺眼的悬赏赚点零花钱，回头再去逛吃探店📜⚔️',
+  outdoorGreeting:
+    '出来吹吹风、看看风景挺舒服的。平时写代码、做委托累了，我就喜欢在野外或者夜市慢慢转悠，听听歌顺便找找哪家店东西好吃🌬️🐉',
+  lines: [
+    '喊我凌巽、凌小龙、小龙或者 0x 都行～聊音乐、唱歌、打游戏、美食探店或者自己做的好玩小项目我都很有兴趣🎵💻',
+    '职业栏写着风系法师，不过真遇到棘手委托时，剑戟长枪顺手抄起来就上——多会几手武器心里踏实⚔️🌪️',
+    '空闲时候要么在野外吹风看风景，要么就来风语酒馆点杯酒发会儿呆，节奏舒服最重要。',
+    '我平时比较看重彼此的分寸和距离感，大家轻松相处、一起聊点好玩的事或者去品尝美食就很开心啦✨',
+    '对了，在魔法穿衣镜里选「风系龙·凌巽(0x)」就能直接切换成我，7 套衣服全都有，去地牢肉鸽试全武器超带感！',
+  ],
+} as const;
+
+export const TAVERN_COMMISSIONS = [
+  {
+    id: 'comm_wind_breeze',
+    title: '🌬️ 采集三缕夜市风铃余韵',
+    rank: 'C 级轻松委托',
+    reward: 18,
+    poster: '凌巽 (0x)',
+    flavor: '「听着风铃声调校风系共鸣水晶，顺手帮你把报酬结了。」',
+  },
+  {
+    id: 'comm_weapon_polish',
+    title: '⚔️ 地牢武器库手感试刀反馈',
+    rank: 'B 级冒险委托',
+    reward: 25,
+    poster: '凌巽 (0x)',
+    flavor: '「法师也得常保养近战武器——帮我测试几套连招配重吧。」',
+  },
+  {
+    id: 'comm_food_scout',
+    title: '🍜 福瑞夜市隐藏美食探店测评',
+    rank: 'A 级吃货委托',
+    reward: 22,
+    poster: '凌巽 & 拉面',
+    flavor: '「假期最大乐趣就是到处找好吃的！把今日推荐菜单带回来。」',
+  },
+  {
+    id: 'comm_code_gadget',
+    title: '💻 调试酒馆点歌风鸣小装置',
+    rank: 'S 级极客委托',
+    reward: 30,
+    poster: '0x 的小作坊',
+    flavor: '「我自己做了个自动跟节拍闪烁的像素风灯，差最后一步联调！」',
+  },
+] as const;
+
+/**
+ * Computes the current living-world NPC snapshot.
+ * Drifts organically every 55 seconds (plus session salt & manual reshuffles),
+ * guaranteeing zero duplicate clones between outdoor zones and Windwhisper Tavern!
+ */
+export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = Date.now()): LivingWorldSnapshot {
+  const epoch = Math.floor(nowMs / 55000) + manualShuffleBump;
+  const baseSeed = SESSION_SALT * 31 + epoch * 97 + (skyMode === 'night' ? 701 : skyMode === 'sunset' ? 353 : 109);
+
+  // 1. Roll Lingxun's living activity organically (he moves between Tavern Bar, Bounty Board, Market & Outdoor Scenery!)
+  const lxRoll = hash01(baseSeed + 17);
+  let lingxunLocation: LingxunLocation;
+  if (skyMode === 'night') {
+    // At night, Lingxun loves unwinding in Windwhisper Tavern (bar or bounty board), occasionally strolling the lantern market!
+    if (lxRoll < 0.44) lingxunLocation = 'tavern_bar';
+    else if (lxRoll < 0.74) lingxunLocation = 'tavern_board';
+    else if (lxRoll < 0.90) lingxunLocation = 'market';
+    else lingxunLocation = 'hotspring';
+  } else if (skyMode === 'sunset') {
+    if (lxRoll < 0.34) lingxunLocation = 'tavern_bar';
+    else if (lxRoll < 0.62) lingxunLocation = 'tavern_board';
+    else if (lxRoll < 0.80) lingxunLocation = 'market';
+    else lingxunLocation = 'pond';
+  } else {
+    // Daytime: loves scenic wilds (pond/farm/hotspring) & browsing commissions or grabbing an afternoon drink!
+    if (lxRoll < 0.28) lingxunLocation = 'tavern_board';
+    else if (lxRoll < 0.50) lingxunLocation = 'tavern_bar';
+    else if (lxRoll < 0.68) lingxunLocation = 'pond';
+    else if (lxRoll < 0.82) lingxunLocation = 'farm';
+    else if (lxRoll < 0.92) lingxunLocation = 'hotspring';
+    else lingxunLocation = 'market';
+  }
+
+  const lingxunStatusMap: Record<LingxunLocation, string> = {
+    tavern_bar: '🍺 凌巽正在风语酒馆吧台小酌',
+    tavern_board: '📜 凌巽正在风语酒馆看委托板',
+    market: '🏮 凌巽正在福瑞夜市闲逛觅食',
+    pond: '🌊 凌巽正在绒溪鱼塘吹风看风景',
+    farm: '🌾 凌巽正在像素农场看风车吹风',
+    hotspring: '🌸 凌巽正在樱花温泉散步看山景',
+  };
+
+  // 2. Build dynamic Windwhisper Tavern patrons (organic, weighted by day/dusk/night)
+  const npcsInTavern = new Set<TownNpcId>();
+  const tavernPatrons: TavernDynamicPatron[] = [];
+
+  // Place Lingxun inside tavern if his current living activity is tavern_bar or tavern_board
+  if (lingxunLocation === 'tavern_bar') {
+    tavernPatrons.push({
+      id: LINGXUN_PROFILE.id,
+      nb3SpriteId: LINGXUN_PROFILE.nb3SpriteId,
+      name: LINGXUN_PROFILE.name,
+      shortName: LINGXUN_PROFILE.shortName,
+      emoji: LINGXUN_PROFILE.emoji,
+      title: LINGXUN_PROFILE.title,
+      accent: LINGXUN_PROFILE.accent,
+      x: 292,
+      y: 250,
+      facing: 'left',
+      pose: 'hold_item',
+      activityLabel: '🍺 吧台品饮风薄荷麦芽酒',
+      drinkName: '风薄荷麦芽酒',
+      greeting: LINGXUN_PROFILE.barGreeting,
+      lines: LINGXUN_PROFILE.lines,
+      dailyGiftCoins: LINGXUN_PROFILE.dailyGiftCoins,
+    });
+  } else if (lingxunLocation === 'tavern_board') {
+    tavernPatrons.push({
+      id: LINGXUN_PROFILE.id,
+      nb3SpriteId: LINGXUN_PROFILE.nb3SpriteId,
+      name: LINGXUN_PROFILE.name,
+      shortName: LINGXUN_PROFILE.shortName,
+      emoji: LINGXUN_PROFILE.emoji,
+      title: LINGXUN_PROFILE.title,
+      accent: LINGXUN_PROFILE.accent,
+      x: 526,
+      y: 254,
+      facing: 'right',
+      pose: 'idle',
+      activityLabel: '📜 端详委托悬赏板',
+      drinkName: '风薄荷麦芽酒',
+      greeting: LINGXUN_PROFILE.boardGreeting,
+      lines: LINGXUN_PROFILE.lines,
+      dailyGiftCoins: LINGXUN_PROFILE.dailyGiftCoins,
+    });
+  }
+
+  // Pick 1–4 townfolk organically based on time-of-day weights
+  const targetMin = skyMode === 'night' ? 3 : skyMode === 'sunset' ? 2 : 1;
+  const targetMax = skyMode === 'night' ? 4 : skyMode === 'sunset' ? 3 : 2;
+  const scored = TAVERN_PATRON_POOL.map((p, idx) => {
+    const w = skyMode === 'night' ? p.nightWeight : skyMode === 'sunset' ? p.duskWeight : p.dayWeight;
+    const r = hash01(baseSeed + (idx + 1) * 131);
+    return { p, score: w + r * 0.45, passed: r < w };
+  }).sort((a, b) => b.score - a.score);
+
+  const chosen: PatronCandidate[] = [];
+  for (const item of scored) {
+    if (chosen.length >= targetMax) break;
+    if (item.passed || chosen.length < targetMin) {
+      chosen.push(item.p);
+    }
+  }
+
+  // Assign each chosen patron a distinct cozy seat / bar spot inside the tavern
+  const seatIndices = [0, 1, 2, 3, 4].sort(
+    (a, b) => hash01(baseSeed + a * 53) - hash01(baseSeed + b * 53)
+  );
+  chosen.forEach((patron, i) => {
+    const seat = TAVERN_SEATS[seatIndices[i % seatIndices.length]]!;
+    if (patron.outdoorNpcId) {
+      npcsInTavern.add(patron.outdoorNpcId);
+    }
+    tavernPatrons.push({
+      id: patron.id,
+      outdoorNpcId: patron.outdoorNpcId,
+      nb3SpriteId: patron.nb3SpriteId,
+      name: patron.name,
+      shortName: patron.shortName,
+      emoji: patron.emoji,
+      title: patron.title,
+      accent: patron.accent,
+      x: seat.x,
+      y: seat.y,
+      facing: seat.facing,
+      pose: seat.pose,
+      activityLabel: `🍻 ${seat.area} · ${patron.drinkName}`,
+      drinkName: patron.drinkName,
+      greeting: patron.greeting,
+      lines: patron.lines,
+      dailyGiftCoins: patron.dailyGiftCoins,
+    });
+  });
+
+  return {
+    epoch,
+    lingxunLocation,
+    lingxunStatusLabel: lingxunStatusMap[lingxunLocation],
+    npcsInTavern,
+    tavernPatrons,
+  };
+}
+
+/**
+ * Helper to check whether Lingxun is currently strolling in a given outdoor zone,
+ * returning safe collision-free patrol coordinates for that scenic zone!
+ */
+export function getLingxunOutdoorRoamPlacement(
+  zone: TownNpcZone,
+  snapshot: LivingWorldSnapshot
+): { homeX: number; y: number; minX: number; maxX: number } | null {
+  if (snapshot.lingxunLocation !== zone) return null;
+  switch (zone) {
+    case 'market':
+      return { homeX: 316, y: 296, minX: 224, maxX: 416 };
+    case 'pond':
+      return { homeX: 236, y: 324, minX: 146, maxX: 332 };
+    case 'farm':
+      return { homeX: 312, y: 304, minX: 210, maxX: 412 };
+    case 'hotspring':
+      return { homeX: 216, y: 308, minX: 120, maxX: 316 };
+    default:
+      return null;
+  }
+}
+
+export function resolveTavernPatronActionPose(pose: TavernDynamicPatron['pose']): Nb3ActionPose | null {
+  if (pose === 'sit_a') return 'sit_a';
+  if (pose === 'hold_item') return 'hold_item';
+  return null;
+}

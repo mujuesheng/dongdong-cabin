@@ -30,7 +30,11 @@ import {
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
-import { drawNb3Sprite } from './nb3SpriteEngine';
+import { drawNb3ActionPose, drawNb3Sprite } from './nb3SpriteEngine';
+import {
+  resolveTavernPatronActionPose,
+  type TavernDynamicPatron,
+} from './livingNpcSchedule';
 
 export type BuildingInteriorId =
   | 'barn'
@@ -41,7 +45,8 @@ export type BuildingInteriorId =
   | 'lighthouse_interior'
   | 'fortress_interior'
   | 'ramen_interior'
-  | 'magic_shop_interior';
+  | 'magic_shop_interior'
+  | 'tavern_interior';
 
 export type InteriorSpecialTriggerId =
   | 'school_story'
@@ -332,6 +337,29 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
     ],
     welcomeToast: '🔮 欢迎光临 RF崔铭哲 的星弦魔法杂货铺！挑选奇趣魔法小玩意，或到吟游角听一首治愈弹唱吧🎵',
   },
+  tavern_interior: {
+    id: 'tavern_interior',
+    name: '福瑞夜市 · 风语酒馆',
+    shortName: '风语酒馆',
+    returnZoneLabel: '返回福瑞夜市',
+    emoji: '🍺',
+    bgHex: '#18100c',
+    borderClass: 'md:border-teal-600/80',
+    accentHex: '#2dd4bf',
+    bgmZone: 'market',
+    spawnX: 320,
+    spawnY: 312,
+    petSpawnX: 282,
+    petSpawnY: 314,
+    walkFloorMinY: 228,
+    petLines: [
+      '壁炉里的桦木柴噼啪作响，整个酒馆都是暖烘烘的麦芽香气🔥🍺',
+      '吊灯上的风铃轻轻晃动，听着就让人想点一杯冰镇风薄荷麦芽饮🎐',
+      '好多小镇熟面孔晚上都会溜来这儿喝一杯聊天呢，好热闹呀🐾',
+      '右边墙上那块委托悬赏板贴得满满当当，说不定能碰见风系龙凌巽📜🐉',
+    ],
+    welcomeToast: '🍺 欢迎推门走进「风语酒馆」！橡木吧台小酌、壁炉取暖、查看凌巽的冒险者委托板，看看今晚都有谁在喝酒聊天～',
+  },
 };
 
 export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonly InteriorNpcDef[]>> = {
@@ -605,6 +633,7 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       },
     },
   ],
+  tavern_interior: [],
 };
 
 export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, ZoneCollisionMap>> = {
@@ -705,6 +734,21 @@ export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, Z
       { x: 252, y: 224, w: 136, h: 44 },
       // Right wall-to-wall enchanted grimoire shelves & magic scroll desk
       { x: 424, y: 224, w: 182, h: 42 },
+    ],
+  },
+  tavern_interior: {
+    bounds: { x: 34, y: 228, w: 572, h: 116 },
+    blocked: [
+      // Left stone hearth fireplace apron
+      { x: 34, y: 224, w: 96, h: 32 },
+      // Long oak tavern bar counter (center-left)
+      { x: 152, y: 224, w: 224, h: 28 },
+      // Foreground left cozy tavern table
+      { x: 108, y: 280, w: 46, h: 28 },
+      // Foreground center-right cozy tavern table
+      { x: 368, y: 280, w: 46, h: 28 },
+      // Right wall bounty board & weapon rack base
+      { x: 548, y: 224, w: 58, h: 34 },
     ],
   },
 };
@@ -1552,6 +1596,93 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       tagY: 304,
       walkX: 320,
       walkY: 324,
+      accent: '#4ade80',
+      kind: 'exit',
+    },
+  ],
+  tavern_interior: [
+    {
+      id: 'tavernHearth',
+      emoji: '🔥',
+      label: '石砌暖炉壁炉',
+      shortLabel: '壁炉烤手',
+      subLabel: '噼啪炉火取暖',
+      x: 36,
+      y: 152,
+      w: 96,
+      h: 98,
+      tagX: 84,
+      tagY: 142,
+      walkX: 92,
+      walkY: 266,
+      accent: '#fb923c',
+      kind: 'prop',
+    },
+    {
+      id: 'tavernBar',
+      emoji: '🍺',
+      label: '风语橡木吧台',
+      shortLabel: '吧台小酌',
+      subLabel: '端杯品饮风薄荷麦芽酒',
+      x: 154,
+      y: 162,
+      w: 222,
+      h: 90,
+      tagX: 264,
+      tagY: 150,
+      walkX: 224,
+      walkY: 264,
+      accent: '#f59e0b',
+      kind: 'prop',
+    },
+    {
+      id: 'tavernTable',
+      emoji: '🪑',
+      label: '烛光橡木酒桌',
+      shortLabel: '酒桌小坐',
+      subLabel: '听风铃声歇歇脚',
+      x: 356,
+      y: 264,
+      w: 72,
+      h: 50,
+      tagX: 392,
+      tagY: 256,
+      walkX: 344,
+      walkY: 298,
+      accent: '#fde047',
+      kind: 'prop',
+    },
+    {
+      id: 'tavernBoard',
+      emoji: '📜',
+      label: '凌巽的冒险者委托悬赏板',
+      shortLabel: '委托板 & 行踪',
+      subLabel: '接取委托 · 看谁在酒馆',
+      x: 496,
+      y: 138,
+      w: 112,
+      h: 114,
+      tagX: 552,
+      tagY: 128,
+      walkX: 506,
+      walkY: 266,
+      accent: '#2dd4bf',
+      kind: 'prop',
+    },
+    {
+      id: 'exitDoor',
+      emoji: '🚪',
+      label: '走出风语酒馆',
+      shortLabel: '走出酒馆',
+      subLabel: '返回福瑞夜市',
+      x: 274,
+      y: 316,
+      w: 92,
+      h: 40,
+      tagX: 320,
+      tagY: 312,
+      walkX: 320,
+      walkY: 326,
       accent: '#4ade80',
       kind: 'exit',
     },
@@ -5314,6 +5445,8 @@ export interface BuildingInteriorRenderParams {
   hoveredId: string | null;
   playerAction: WorldPlayerActionState | null;
   chalkFoxDrawn?: boolean;
+  /** Live autonomous patrons currently drinking / chatting inside Windwhisper Tavern */
+  tavernPatrons?: readonly TavernDynamicPatron[];
 }
 
 function drawMagicShopInteriorScene(
@@ -5906,6 +6039,412 @@ function drawMagicShopInteriorScene(
   }
 }
 
+function drawTavernPatron(
+  ctx: CanvasRenderingContext2D,
+  patron: TavernDynamicPatron,
+  timeMs: number,
+  hovered: boolean
+): void {
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(18, 12, 8, 0.34)';
+  ctx.fillRect(Math.round(patron.x - 11), Math.round(patron.y - 2), 22, 4);
+  ctx.fillRect(Math.round(patron.x - 9), Math.round(patron.y - 3), 18, 6);
+
+  if (hovered) {
+    drawSoftGlow(ctx, patron.x, patron.y - 20, 22, 26, '45,212,191', 0.28, 2);
+  }
+
+  // Prefer single dedicated semantic action pose (`sit_a` / `hold_item`) with gentle idle breathing if available
+  const actionPose = resolveTavernPatronActionPose(patron.pose);
+  const drewAction =
+    actionPose !== null &&
+    drawNb3ActionPose(ctx, patron.nb3SpriteId, actionPose, patron.x, patron.y + 1, {
+      facing: patron.facing,
+      drawShadow: false,
+      timeMs,
+    });
+
+  if (!drewAction) {
+    drawNb3Sprite(ctx, patron.nb3SpriteId, patron.x, patron.y + 1, {
+      facing: patron.facing,
+      moving: false,
+      timeMs,
+      drawShadow: false,
+      entityKey: `tavern_${patron.id}`,
+    });
+  }
+
+  // Tiny frothy pixel beer mug / cider cup floating gently beside drinking patrons who don't already have hold_item action
+  if (patron.pose === 'hold_item' && !drewAction) {
+    const dir = patron.facing === 'right' ? 1 : -1;
+    const mx = Math.round(patron.x + dir * 11);
+    const my = Math.round(patron.y - 17 + (Math.floor(timeMs / 460) % 2 === 1 ? -1 : 0));
+    rect(ctx, mx - 2, my - 3, 5, 6, '#3b1e0a');
+    rect(ctx, mx - 1, my - 2, 3, 4, '#f59e0b');
+    rect(ctx, mx - 1, my - 3, 3, 2, '#fef9c3');
+  }
+
+  // Crisp floating wooden nameplate below feet
+  const label = `${patron.emoji} ${patron.shortName}`;
+  ctx.save();
+  ctx.font = 'bold 7.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  const tw = Math.ceil(ctx.measureText(label).width);
+  const pw = tw + 8;
+  const px0 = Math.round(patron.x - pw / 2);
+  const py0 = Math.round(patron.y + 4);
+  ctx.fillStyle = 'rgba(18, 13, 10, 0.86)';
+  ctx.fillRect(px0, py0, pw, 11);
+  const borderCol = hovered ? '#fde047' : patron.accent;
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(px0, py0, pw, 1);
+  ctx.fillRect(px0, py0 + 10, pw, 1);
+  ctx.fillRect(px0, py0, 1, 11);
+  ctx.fillRect(px0 + pw - 1, py0, 1, 11);
+  ctx.fillStyle = '#fef9c3';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, px0 + 4, py0 + 6);
+  ctx.restore();
+}
+
+function drawTavernInteriorScene(
+  ctx: CanvasRenderingContext2D,
+  tSec: number,
+  skyMode: SkyMode,
+  hoveredId: string | null
+): void {
+  const W = INTERIOR_W;
+  const H = INTERIOR_H;
+  const wallY = 224;
+  const fireTick = Math.floor(tSec * 8);
+  const candleFlicker = 0.85 + Math.sin(tSec * 6.2) * 0.12;
+
+  // =========================================================================
+  // 1. RICH HALF-TIMBERED TAVERN BACK WALL, STONE WAINSCOTING & OAK BEAMS
+  // =========================================================================
+  rect(ctx, 0, 0, W, wallY, '#2b1b12');
+  // Warm amber plaster panels between heavy oak posts
+  rect(ctx, 20, 42, W - 40, wallY - 42, '#4a3122');
+  for (let py = 46; py < wallY; py += 14) {
+    rect(ctx, 20, py, W - 40, 1, '#3d261a');
+  }
+  // Stone-and-oak wainscoting along lower wall
+  framedRect(ctx, 18, 178, W - 36, 46, '#362116', '#1c0f08');
+  for (let wx = 26; wx < W - 26; wx += 22) {
+    rect(ctx, wx, 184, 18, 34, '#472c1d');
+    rect(ctx, wx + 1, 184, 16, 2, '#6b4226');
+  }
+  // Vaulted ceiling rafters + vertical oak structural pillars
+  rect(ctx, 0, 0, W, 38, '#1f120b');
+  for (let rx = 24; rx < W; rx += 84) {
+    rect(ctx, rx, 0, 12, 42, '#3b2113');
+    rect(ctx, rx + 2, 0, 3, 40, '#5c3317');
+  }
+  framedRect(ctx, 0, 36, W, 10, '#5c3317', '#1a0e08');
+  rect(ctx, 0, 38, W, 2, '#92400e');
+  const pillarXs = [14, 138, 382, 484, W - 26];
+  for (const px0 of pillarXs) {
+    framedRect(ctx, px0, 42, 12, wallY - 42, '#5c3317', '#1c0f08');
+    rect(ctx, px0 + 3, 44, 3, wallY - 46, '#7c4724');
+  }
+
+  // Hanging Wind-Chime Ribbons swaying under rafters (Windwhisper signature!)
+  const chimeXs = [184, 340, 440, 560];
+  for (let ci = 0; ci < chimeXs.length; ci++) {
+    const cx0 = chimeXs[ci]!;
+    const sway = Math.round(Math.sin(tSec * 2.1 + ci * 1.4) * 2);
+    rect(ctx, cx0, 46, 1, 8, '#94a3b8');
+    rect(ctx, cx0 - 3, 54, 7, 5, '#0d9488');
+    rect(ctx, cx0 - 2, 55, 5, 2, '#5eead4');
+    rect(ctx, cx0 + sway, 59, 2, 11, ci % 2 === 0 ? '#38bdf8' : '#fde047');
+  }
+
+  // =========================================================================
+  // 2. WARM OAK PLANK FLOOR & WOVEN EMERALD-GOLD TAPESTRY RUNNER RUG
+  // =========================================================================
+  rect(ctx, 0, wallY, W, H - wallY, '#5b3922');
+  for (let fy = wallY; fy < H; fy += 12) {
+    rect(ctx, 0, fy, W, 1, '#3b2213');
+    rect(ctx, 0, fy + 1, W, 2, '#6e472b');
+    const stagger = ((fy / 12) % 2) * 26;
+    for (let fx = stagger; fx < W; fx += 52) {
+      rect(ctx, fx, fy, 1, 12, '#3b2213');
+      if (hash2d(fx, fy) > 0.72) {
+        rect(ctx, fx + 4, fy + 5, 10, 1, '#7c5132');
+      }
+    }
+  }
+  // Ornate woven emerald-and-gold wind-emblem tavern carpet
+  framedRect(ctx, 188, 256, 264, 62, '#134e4a', '#042f2e');
+  rect(ctx, 194, 262, 252, 50, '#0f766e');
+  rect(ctx, 198, 266, 244, 42, '#115e59');
+  // Gold diamond border weave on rug
+  for (let rx = 202; rx < 438; rx += 12) {
+    rect(ctx, rx, 263, 4, 2, '#facc15');
+    rect(ctx, rx, 309, 4, 2, '#facc15');
+  }
+  // Center gold wind-compass crest woven into carpet
+  rect(ctx, 314, 276, 12, 22, '#0d9488');
+  rect(ctx, 309, 281, 22, 12, '#0d9488');
+  rect(ctx, 317, 282, 6, 10, '#fde047');
+  rect(ctx, 315, 284, 10, 6, '#fde047');
+
+  // =========================================================================
+  // 3. LEFT GRAND STONE HEARTH FIREPLACE (`tavernHearth`, x: 30..134)
+  // =========================================================================
+  // Chimney breast rising to ceiling
+  framedRect(ctx, 44, 42, 76, 102, '#475569', '#1e293b');
+  for (let sy = 50; sy < 140; sy += 12) {
+    rect(ctx, 46, sy, 72, 1, '#334155');
+    for (let sx = 54 + ((sy / 12) % 2) * 14; sx < 114; sx += 24) {
+      rect(ctx, sx, sy, 1, 12, '#334155');
+    }
+  }
+  // Hanging wind-dragon emblem plaque over chimney
+  framedRect(ctx, 64, 72, 36, 26, '#0f2933', '#042f2e');
+  rect(ctx, 68, 76, 28, 18, '#134e4a');
+  rect(ctx, 76, 80, 12, 10, '#38bdf8');
+  rect(ctx, 79, 82, 6, 6, '#fef08a');
+  // Thick oak mantel shelf topped with flickering candles & glowing wind bottle
+  framedRect(ctx, 30, 140, 104, 12, '#78350f', '#1c0f08');
+  rect(ctx, 34, 142, 96, 3, '#b45309');
+  // Glowing cyan wind-crystal lantern + brass goblet on mantel
+  rect(ctx, 42, 126, 10, 14, '#0f172a');
+  rect(ctx, 44, 128, 6, 10, '#38bdf8');
+  rect(ctx, 46, 130, 2, 6, '#e0f2fe');
+  drawSoftGlow(ctx, 47, 133, 18, 16, '56,189,248', 0.25, 2);
+  rect(ctx, 108, 128, 8, 12, '#f59e0b');
+  rect(ctx, 110, 124, 4, 4, '#fef08a');
+  // Stone hearth surround & crackling fire pit
+  framedRect(ctx, 34, 152, 96, 76, '#64748b', '#1e293b');
+  rect(ctx, 48, 170, 68, 52, '#0f0a08');
+  // Crackling animated pixel logs & multi-tone flames
+  rect(ctx, 56, 212, 52, 7, '#5c3317');
+  rect(ctx, 60, 208, 44, 6, '#78350f');
+  drawSoftGlow(ctx, 82, 206, 68, 44, '251,146,60', 0.34 * candleFlicker, 3);
+  const f1 = (fireTick % 3) * 2;
+  const f2 = ((fireTick + 1) % 3) * 2;
+  rect(ctx, 62, 194 - f1, 40, 18 + f1, '#ea580c');
+  rect(ctx, 68, 188 - f2, 28, 22 + f2, '#f97316');
+  rect(ctx, 74, 192 - f1, 16, 16 + f1, '#facc15');
+  rect(ctx, 78, 198, 8, 9, '#fef9c3');
+  // Hanging iron stew kettle over fire
+  rect(ctx, 81, 170, 2, 14, '#334155');
+  framedRect(ctx, 72, 182, 20, 12, '#1e293b', '#09090b');
+  rect(ctx, 75, 184, 6, 3, '#64748b');
+  // Rising orange fire embers
+  for (let e = 0; e < 3; e++) {
+    const ep = ((tSec * 0.9) + e * 0.35) % 1;
+    rect(ctx, Math.round(70 + e * 12 + Math.sin(ep * 6) * 3), Math.round(200 - ep * 24), 2, 2, '#fde047');
+  }
+  if (hoveredId === 'tavernHearth') {
+    drawSoftGlow(ctx, 82, 194, 58, 48, '251,146,60', 0.3, 2);
+  }
+
+  // =========================================================================
+  // 4. CENTER-LEFT ORNATE OAK BAR & 3-TIER GLOWING LIQUOR GALLERY (`tavernBar`)
+  // =========================================================================
+  // Illuminated wooden bottle cabinet recessed into back wall (x: 156..374, y: 66..182)
+  framedRect(ctx, 156, 66, 218, 114, '#3b1e0a', '#160b05');
+  rect(ctx, 162, 72, 206, 102, '#271409');
+  // Warm golden under-shelf cabinet glow
+  drawSoftGlow(ctx, 265, 122, 104, 52, '251,191,36', 0.18, 2);
+  const bottleColors = ['#f59e0b', '#10b981', '#38bdf8', '#ef4444', '#a855f7', '#fbbf24', '#14b8a6', '#ec4899'];
+  for (let shelf = 0; shelf < 3; shelf++) {
+    const sy = 102 + shelf * 32;
+    rect(ctx, 162, sy, 206, 5, '#78350f');
+    rect(ctx, 162, sy, 206, 1, '#b45309');
+    for (let bx = 170; bx < 356; bx += 14) {
+      const col = bottleColors[(bx + shelf * 3) % bottleColors.length]!;
+      const bh = 14 + ((bx + shelf) % 3) * 3;
+      rect(ctx, bx, sy - bh, 8, bh, col);
+      rect(ctx, bx + 2, sy - bh - 4, 4, 4, col);
+      rect(ctx, bx + 2, sy - bh - 6, 4, 2, '#d97706'); // cork
+      rect(ctx, bx + 1, sy - bh + 2, 2, bh - 4, '#ffffff'); // glossy specular
+    }
+  }
+  // Ornate carved "风语酒馆" brass bar crest above shelves
+  framedRect(ctx, 214, 50, 102, 18, '#0f2933', '#042f2e');
+  rect(ctx, 217, 53, 96, 12, '#134e4a');
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('✦ 风语佳酿吧台 ✦', 265, 62);
+  ctx.textAlign = 'left';
+
+  // Stacked oak ale casks/barrels tucked behind bar right
+  framedRect(ctx, 326, 174, 42, 30, '#78350f', '#1c0f08');
+  rect(ctx, 334, 174, 3, 30, '#475569');
+  rect(ctx, 356, 174, 3, 30, '#475569');
+  rect(ctx, 366, 188, 6, 4, '#f59e0b'); // brass tap spout
+
+  // Long Polished Mahogany Tavern Bar Counter (x: 152..376, y: 196..244)
+  framedRect(ctx, 152, 202, 224, 42, '#6b3a1e', '#1c0f08');
+  for (let px0 = 160; px0 < 368; px0 += 26) {
+    framedRect(ctx, px0, 210, 20, 26, '#542c15', '#2a1409');
+    rect(ctx, px0 + 2, 212, 16, 2, '#854d0e');
+  }
+  // Glossy bar countertop + brass foot rail
+  framedRect(ctx, 148, 194, 232, 10, '#9a5b2c', '#1c0f08');
+  rect(ctx, 152, 196, 224, 3, '#d98a4a');
+  rect(ctx, 154, 240, 220, 3, '#f59e0b');
+  // Frothy pixel beer steins & wind-mint cocktails sitting along the bar!
+  const mugXs = [178, 222, 286, 336];
+  for (let mi = 0; mi < mugXs.length; mi++) {
+    const mx = mugXs[mi]!;
+    rect(ctx, mx, 185, 8, 9, mi % 2 === 0 ? '#f59e0b' : '#2dd4bf');
+    rect(ctx, mx, 183, 8, 3, '#fefce8'); // foam head
+    rect(ctx, mx + 8, 187, 2, 5, '#78350f'); // handle
+  }
+  // 4 Wooden bar stools tucked along front of bar
+  for (const sx of [186, 224, 256, 292]) {
+    rect(ctx, sx - 6, 244, 12, 4, '#9a5b2c');
+    rect(ctx, sx - 5, 248, 2, 7, '#5c3317');
+    rect(ctx, sx + 3, 248, 2, 7, '#5c3317');
+  }
+  if (hoveredId === 'tavernBar') {
+    drawSoftGlow(ctx, 264, 212, 118, 34, '245,158,11', 0.28, 2);
+  }
+
+  // =========================================================================
+  // 5. ARCHED LIVE-SKY STAINED-GLASS TAVERN BAY WINDOW (x: 398..478, y: 74..174)
+  // =========================================================================
+  framedRect(ctx, 398, 74, 80, 98, '#3b1e0a', '#160b05');
+  const winBg =
+    skyMode === 'night' ? '#0f172a' : skyMode === 'sunset' ? '#c2410c' : '#38bdf8';
+  const winLo =
+    skyMode === 'night' ? '#1e293b' : skyMode === 'sunset' ? '#fb923c' : '#bae6fd';
+  rect(ctx, 404, 80, 68, 86, winBg);
+  rect(ctx, 404, 128, 68, 38, winLo);
+  if (skyMode === 'night') {
+    rect(ctx, 416, 94, 2, 2, '#fef08a');
+    rect(ctx, 444, 88, 2, 2, '#e0f2fe');
+    rect(ctx, 458, 106, 2, 2, '#fef08a');
+    // Glowing market lantern silhouette outside window
+    rect(ctx, 424, 136, 8, 10, '#ef4444');
+    rect(ctx, 426, 138, 4, 6, '#fde047');
+    rect(ctx, 450, 140, 8, 10, '#f59e0b');
+    rect(ctx, 452, 142, 4, 6, '#fef9c3');
+  } else {
+    const cxCloud = Math.round(410 + ((tSec * 4) % 44));
+    rect(ctx, cxCloud, 98, 16, 6, '#ffffff');
+    rect(ctx, cxCloud + 3, 94, 10, 4, '#ffffff');
+  }
+  // Stained-glass cyan wind crest & dark mullions
+  rect(ctx, 437, 80, 2, 86, '#3b1e0a');
+  rect(ctx, 404, 122, 68, 2, '#3b1e0a');
+  rect(ctx, 430, 86, 16, 14, '#2dd4bf');
+  rect(ctx, 434, 89, 8, 8, '#fef08a');
+  // Crimson velvet drapes flanking window
+  rect(ctx, 396, 74, 10, 96, '#7f1d1d');
+  rect(ctx, 400, 74, 3, 96, '#b91c1c');
+  rect(ctx, 470, 74, 10, 96, '#7f1d1d');
+  rect(ctx, 474, 74, 3, 96, '#b91c1c');
+
+  // =========================================================================
+  // 6. RIGHT GRAND ADVENTURER COMMISSION / BOUNTY BOARD (`tavernBoard`, x: 498..606)
+  // =========================================================================
+  framedRect(ctx, 498, 72, 108, 114, '#5c3317', '#1c0f08');
+  rect(ctx, 504, 78, 96, 102, '#854d0e');
+  rect(ctx, 506, 80, 92, 98, '#713f12');
+  // Carved cyan wind-dragon banner header
+  framedRect(ctx, 512, 64, 80, 16, '#0f2933', '#042f2e');
+  rect(ctx, 515, 67, 74, 10, '#134e4a');
+  ctx.fillStyle = '#5eead4';
+  ctx.font = 'bold 8px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('📜 委托悬赏板', 552, 75);
+  ctx.textAlign = 'left';
+  // 7 Wax-sealed parchment commission posters pinned neatly across the corkboard!
+  const notices = [
+    { x: 510, y: 86, w: 24, h: 30, seal: '#ef4444', col: '#fef3c7' },
+    { x: 538, y: 88, w: 26, h: 32, seal: '#38bdf8', col: '#fffbeb' },
+    { x: 568, y: 85, w: 24, h: 28, seal: '#facc15', col: '#fef9c3' },
+    { x: 512, y: 122, w: 22, h: 28, seal: '#22c55e', col: '#fde68a' },
+    { x: 538, y: 126, w: 28, h: 30, seal: '#a855f7', col: '#fef3c7' },
+    { x: 570, y: 120, w: 24, h: 32, seal: '#ef4444', col: '#fffbeb' },
+  ];
+  for (const n of notices) {
+    rect(ctx, n.x, n.y, n.w, n.h, n.col);
+    rect(ctx, n.x, n.y + n.h - 1, n.w, 1, '#92400e');
+    // Tiny written ink lines + colored wax seal pin
+    rect(ctx, n.x + 3, n.y + 8, n.w - 6, 2, '#78350f');
+    rect(ctx, n.x + 3, n.y + 13, n.w - 8, 1, '#92400e');
+    rect(ctx, n.x + 3, n.y + 17, n.w - 6, 1, '#92400e');
+    rect(ctx, n.x + Math.floor(n.w / 2) - 2, n.y + 2, 4, 4, n.seal);
+  }
+  // Crossed adventurer sword & wind-staff resting on wall rack beneath board (Lingxun weapon-master nod!)
+  rect(ctx, 514, 192, 76, 4, '#5c3317');
+  rect(ctx, 520, 196, 64, 3, '#cbd5e1'); // broadsword blade
+  rect(ctx, 576, 193, 4, 9, '#facc15'); // crossguard
+  rect(ctx, 520, 206, 62, 3, '#0d9488'); // wind-mage staff
+  rect(ctx, 516, 204, 6, 7, '#38bdf8'); // glowing cyan wind gem
+  if (hoveredId === 'tavernBoard') {
+    drawSoftGlow(ctx, 552, 134, 64, 62, '45,212,191', 0.3, 2);
+  }
+
+  // =========================================================================
+  // 7. TWIN GRAND WROUGHT-IRON WHEEL CHANDELIERS (Warm Golden Ambient Cones!)
+  // =========================================================================
+  const chandXs = [210, 430];
+  for (const chX of chandXs) {
+    // Hanging iron chains from vaulted rafters
+    rect(ctx, chX - 1, 22, 2, 32, '#1e293b');
+    rect(ctx, chX - 24, 52, 48, 5, '#334155');
+    rect(ctx, chX - 22, 53, 44, 2, '#64748b');
+    drawSoftGlow(ctx, chX, 60, 74, 46, '253,224,71', 0.22 * candleFlicker, 3);
+    // 5 flickering beeswax candles per wheel
+    for (let k = -2; k <= 2; k++) {
+      const cx0 = chX + k * 10;
+      rect(ctx, cx0 - 1, 44, 3, 8, '#fefce8');
+      const fl = (fireTick + Math.abs(k)) % 2;
+      rect(ctx, cx0 - 1, 39 - fl, 3, 4 + fl, '#f59e0b');
+      px(ctx, cx0, 41, '#ffffff');
+    }
+  }
+
+  // =========================================================================
+  // 8. TWO FOREGROUND CANDLELIT OAK TABLES WITH MUGS & STOOLS (`tavernTable`)
+  // =========================================================================
+  const tables = [
+    { x: 108, y: 278, highlight: false },
+    { x: 368, y: 278, highlight: hoveredId === 'tavernTable' },
+  ];
+  for (const tb of tables) {
+    // Shadow
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.32)';
+    ctx.fillRect(tb.x - 2, tb.y + 24, 50, 6);
+    // Heavy oak legs
+    rect(ctx, tb.x + 6, tb.y + 14, 6, 14, '#451a03');
+    rect(ctx, tb.x + 34, tb.y + 14, 6, 14, '#451a03');
+    // Polished round-corner oak tabletop
+    framedRect(ctx, tb.x, tb.y, 46, 16, '#854d0e', '#1c0f08');
+    rect(ctx, tb.x + 2, tb.y + 2, 42, 4, '#b45309');
+    // Frothy beer steins + flickering brass tabletop candle
+    rect(ctx, tb.x + 8, tb.y - 5, 6, 8, '#f59e0b');
+    rect(ctx, tb.x + 8, tb.y - 7, 6, 3, '#fefce8');
+    rect(ctx, tb.x + 30, tb.y - 4, 6, 7, '#2dd4bf');
+    rect(ctx, tb.x + 30, tb.y - 6, 6, 2, '#fefce8');
+    rect(ctx, tb.x + 21, tb.y - 4, 4, 6, '#fefce8');
+    rect(ctx, tb.x + 22, tb.y - 7, 2, 3, '#fde047');
+    drawSoftGlow(ctx, tb.x + 23, tb.y - 4, 24, 16, '253,224,71', 0.25 * candleFlicker, 2);
+    if (tb.highlight) {
+      drawSoftGlow(ctx, tb.x + 23, tb.y + 8, 38, 24, '253,224,71', 0.3, 2);
+    }
+  }
+
+  // =========================================================================
+  // 9. WARM WELCOME EXIT MAT (`exitDoor`)
+  // =========================================================================
+  framedRect(ctx, 274, 326, 92, 26, '#3b1e0a', '#160b05');
+  rect(ctx, 278, 330, 84, 18, '#0f766e');
+  rect(ctx, 278, 330, 84, 2, '#facc15');
+  rect(ctx, 278, 346, 84, 2, '#facc15');
+  rect(ctx, 316, 336, 8, 6, '#fef08a');
+  if (hoveredId === 'exitDoor') {
+    drawSoftGlow(ctx, 320, 338, 56, 22, '74,222,128', 0.32, 2);
+  }
+}
+
 export function renderBuildingInteriorScene(
   ctx: CanvasRenderingContext2D,
   params: BuildingInteriorRenderParams
@@ -5929,6 +6468,7 @@ export function renderBuildingInteriorScene(
     hoveredId,
     playerAction,
     chalkFoxDrawn = false,
+    tavernPatrons = [],
   } = params;
 
   ctx.save();
@@ -5964,9 +6504,12 @@ export function renderBuildingInteriorScene(
     case 'magic_shop_interior':
       drawMagicShopInteriorScene(ctx, tSec, skyMode, hoveredId);
       break;
+    case 'tavern_interior':
+      drawTavernInteriorScene(ctx, tSec, skyMode, hoveredId);
+      break;
   }
 
-  // 2. Depth-sort player, companion pet, and interior-exclusive NPCs by foot Y!
+  // 2. Depth-sort player, companion pet, interior-exclusive NPCs, and living tavern patrons by foot Y!
   const npcs = BUILDING_INTERIOR_NPCS[buildingId];
   const drawables: Array<{ y: number; draw: () => void }> = [];
 
@@ -5975,6 +6518,15 @@ export function renderBuildingInteriorScene(
       y: npc.y,
       draw: () => drawInteriorNpc(ctx, npc, timeMs, hoveredId === npc.id),
     });
+  }
+
+  if (buildingId === 'tavern_interior' && tavernPatrons.length > 0) {
+    for (const patron of tavernPatrons) {
+      drawables.push({
+        y: patron.y,
+        draw: () => drawTavernPatron(ctx, patron, timeMs, hoveredId === patron.id),
+      });
+    }
   }
 
   drawables.push({

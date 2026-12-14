@@ -319,6 +319,14 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
   },
+  tavern_interior: {
+    badge: '可进建筑',
+    tagline: '福瑞夜市 · 风语酒馆（活态 NPC 聚集地 & 凌巽委托板）',
+    highlights: ['🐉 偶遇风系龙「凌巽(0x)」：有时在吧台小酌、有时在委托板挑单、有时外出看风景', '🍻 全镇 NPC 活态作息：白天多在户外闲逛，傍晚与夜晚会陆续来酒馆喝酒聊天', '📜 冒险者委托悬赏板接取凌巽专属委托赚蜜罐币，吧台端杯小酌+壁炉烤手'],
+    accentBorder: 'border-amber-700/55',
+    accentBg: 'bg-amber-100/85',
+    accentText: 'text-amber-950',
+  },
   zoo_plaza: {
     badge: '地标广场',
     tagline: '404 午夜动物园 · 宏伟正门广场',

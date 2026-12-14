@@ -261,6 +261,8 @@ function getSpeciesEmoji(species: CharacterSpecies): string {
       return '🍜';
     case 'rf_cui':
       return '🔮';
+    case 'lingxun':
+      return '🐉';
     default:
       return '🧑';
   }

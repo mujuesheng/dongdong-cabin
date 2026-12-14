@@ -11,6 +11,12 @@
 
 import { isPositionWalkable, OUTDOOR_COLLISIONS } from './collision';
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import {
+  getLingxunOutdoorRoamPlacement,
+  getLivingWorldSnapshot,
+  LINGXUN_PROFILE,
+  type LivingSkyMode,
+} from './livingNpcSchedule';
 
 export type TownNpcId =
   // yard (小屋庭院)
@@ -30,7 +36,9 @@ export type TownNpcId =
   | 'redfox_okami'
   // market (福瑞夜市)
   | 'raccoon_gacha'
-  | 'snowleopard_gamer';
+  | 'snowleopard_gamer'
+  // living world autonomous traveler (凌巽 — organically roams outdoor scenic zones & Windwhisper Tavern!)
+  | 'lingxun';
 
 export type TownNpcZone =
   | 'pond'
@@ -387,6 +395,19 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     blinkOffsetMs: 2650,
     bobPhaseOffset: 2.6,
   },
+  lingxun: {
+    name: LINGXUN_PROFILE.name,
+    shortName: LINGXUN_PROFILE.shortName,
+    emoji: LINGXUN_PROFILE.emoji,
+    title: LINGXUN_PROFILE.title,
+    speed: 21,
+    greeting: LINGXUN_PROFILE.outdoorGreeting,
+    shadowHalfW: 10,
+    headWorldH: 44,
+    blinkCycleMs: 3700,
+    blinkOffsetMs: 1420,
+    bobPhaseOffset: 1.9,
+  },
 };
 
 // Track per-NPC dialogue cycle index across clicks
@@ -403,16 +424,20 @@ const dialogueCursor: Record<TownNpcId, number> = {
   redfox_okami: 0,
   raccoon_gacha: 0,
   snowleopard_gamer: 0,
+  lingxun: 0,
 };
 
 /**
- * Spawns the wandering NPCs assigned to a given outdoor zone.
+ * Spawns the living wandering NPCs currently outdoors in a given zone.
+ * Automatically filters out residents who are currently visiting Windwhisper Tavern
+ * (zero duplicate clones!) and spawns Lingxun whenever he is organically strolling this zone!
  */
-export function createZoneNpcs(zone: TownNpcZone): TownNpcRuntime[] {
-  const placements = ZONE_PLACEMENTS[zone];
+export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'): TownNpcRuntime[] {
+  const snapshot = getLivingWorldSnapshot(skyMode);
+  const placements = ZONE_PLACEMENTS[zone].filter((p) => !snapshot.npcsInTavern.has(p.id));
   const colMap = OUTDOOR_COLLISIONS[zone];
 
-  return placements.map((p, idx) => {
+  const list: TownNpcRuntime[] = placements.map((p, idx) => {
     const profile = NPC_PROFILES[p.id];
     const safeX = isPositionWalkable(p.homeX, p.y, colMap)
       ? p.homeX
@@ -437,6 +462,34 @@ export function createZoneNpcs(zone: TownNpcZone): TownNpcRuntime[] {
       greeting: profile.greeting,
     };
   });
+
+  const lxSpot = getLingxunOutdoorRoamPlacement(zone, snapshot);
+  if (lxSpot) {
+    const profile = NPC_PROFILES.lingxun;
+    const safeX = isPositionWalkable(lxSpot.homeX, lxSpot.y, colMap)
+      ? lxSpot.homeX
+      : Math.max(lxSpot.minX, Math.min(lxSpot.maxX, lxSpot.homeX));
+    list.push({
+      id: 'lingxun',
+      name: profile.name,
+      emoji: profile.emoji,
+      title: profile.title,
+      zone,
+      x: safeX,
+      y: lxSpot.y,
+      facing: 'right',
+      walkPhase: 0,
+      homeX: safeX,
+      minX: lxSpot.minX,
+      maxX: lxSpot.maxX,
+      speed: profile.speed,
+      dir: 1,
+      pauseTimer: 0.9,
+      greeting: profile.greeting,
+    });
+  }
+
+  return list;
 }
 
 /**
@@ -3466,6 +3519,7 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
     case 'raccoon_gacha':
       return buildRaccoonGachaSprite(pose, blink);
     case 'snowleopard_gamer':
+    case 'lingxun':
       return buildSnowleopardGamerSprite(pose, blink);
   }
 }
@@ -4002,6 +4056,26 @@ function getNpcDialoguePool(
               : '技术宅也要多充电！去学习书房刷几道 CS 算法和计算机问答，既涨实力又拿蜜罐币，回头再来街机厅开黑！',
           actionLabel: skyMode === 'night' ? '🎆 发射赛博霓虹烟花' : '📚 去学习书房刷 CS 问答',
           actionKey: skyMode === 'night' ? 'fireworks' : 'study',
+        },
+      ];
+    // 13. LIVING TRAVELER — 风系龙·凌巽 (0x)
+    case 'lingxun':
+      return [
+        {
+          text:
+            skyMode === 'night'
+              ? '晚上出来吹吹晚风很舒服，待会儿可能回夜市的风语酒馆点杯酒顺便刷刷委托板。你今晚打算去哪转转？🐉🍺'
+              : '平时做委托攒点零花钱，空闲就爱来野外吹风看风景。我挂的是风系法师，其实刀剑弓枪全都顺手——去地牢试试全武器手感超带感⚔️🌬️',
+          actionLabel: '⚔️ 去地牢切磋全武器',
+          actionKey: 'dungeon',
+        },
+        {
+          text: '本体是计算机系在读，平时爱听听音乐、唱唱歌、打打游戏，也喜欢自己捣鼓点有意思的小玩意。对了，去书房刷两道 CS 题手感挺不错💻🎵',
+          actionLabel: '📚 去学习书房逛逛',
+          actionKey: 'study',
+        },
+        {
+          text: '有假期我最爱到处跑着探店品尝美食～保持舒服的距离感、轻松聊点好玩的或者去风语酒馆小酌一杯就很自在啦✨',
         },
       ];
   }

@@ -3781,7 +3781,7 @@ export function drawNightMarketScene(
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
-  const { skyMode, gachaSpinning, timeMs } = opts;
+  const { skyMode, timeMs } = opts;
   const season: TownSeason = opts.season ?? 'spring';
 
   const glowMult =
@@ -4105,187 +4105,175 @@ export function drawNightMarketScene(
   }
 
   // =========================================================================
-  // STALL 2: 🎰 福瑞扭蛋屋 (hitbox x: 484..772, y: 224..476)
+  // STALL 2: 🍺 风语酒馆 · Windwhisper Tavern (hitbox x: 484..772, y: 204..476)
+  // Full Studio-Craft Medieval-Fantasy Wind-Dragon Tavern replacing old Gacha!
   // =========================================================================
   {
     const gx = 484;
     const gw = 288;
+    const midX = gx + Math.floor(gw / 2); // 628
 
-    // Boutique pastel-cream & golden facade
-    bevelRect(ctx, gx, 268, gw, 208, '#fef3c7', '#451a03');
-    // Sculpted golden side pillars with decorative caps
-    bevelRect(ctx, gx, 268, 18, 208, '#f59e0b', '#451a03');
-    rect(ctx, gx + 4, 274, 4, 196, '#fde047');
-    bevelRect(ctx, gx + gw - 18, 268, 18, 208, '#f59e0b', '#451a03');
-    rect(ctx, gx + gw - 14, 274, 4, 196, '#fde047');
+    // 1. Stone Hearth Chimney on Left Roof Slope + Warm Rising Smoke Wisps
+    bevelRect(ctx, gx + 28, 198, 28, 72, '#475569', '#0f172a');
+    for (let cy = 204; cy < 264; cy += 10) {
+      rect(ctx, gx + 30, cy, 24, 1, '#334155');
+      rect(ctx, gx + 34 + ((cy / 10) % 2) * 10, cy, 1, 10, '#334155');
+    }
+    bevelRect(ctx, gx + 24, 194, 36, 8, '#64748b', '#0f172a');
+    for (let s = 0; s < 3; s++) {
+      const sp = ((timeMs / 1600) + s * 0.33) % 1;
+      const sx = Math.round(gx + 42 + Math.sin(sp * Math.PI * 2 + s) * 7 + sp * 10);
+      const sy = Math.round(188 - sp * 28);
+      const sr = Math.round(4 + sp * 5);
+      ctx.save();
+      ctx.globalAlpha = (1 - sp) * 0.36;
+      fillPixelEllipse(ctx, sx, sy, sr, Math.round(sr * 0.72), '#e2e8f0');
+      ctx.restore();
+    }
 
-    // Interior display bay + cast shadow under awning
-    rect(ctx, gx + 20, 304, gw - 40, 158, '#fde68a');
-    rect(ctx, gx + 20, 304, gw - 40, 16, '#d97706');
-    // Decorative pastel diamond wallpaper tiles inside bay
-    for (let dy = 326; dy < 452; dy += 20) {
-      for (let dx = gx + 28; dx < gx + gw - 28; dx += 20) {
-        rect(ctx, dx, dy, 4, 4, '#fcd34d');
+    // 2. Half-Timbered Warm Sandstone & Aged-Oak Masonry Facade (y: 292..476)
+    bevelRect(ctx, gx + 10, 292, gw - 20, 184, '#f5deb3', '#23140e');
+    // Subtle plaster shading & stone base foundation
+    rect(ctx, gx + 14, 296, gw - 28, 14, '#d6b47e');
+    bevelRect(ctx, gx + 6, 444, gw - 12, 32, '#475569', '#0f172a');
+    for (let sx = gx + 12; sx < gx + gw - 14; sx += 24) {
+      rect(ctx, sx, 448, 20, 11, '#64748b');
+      rect(ctx, sx + 1, 448, 18, 2, '#94a3b8');
+      rect(ctx, sx + 8, 461, 18, 11, '#334155');
+    }
+    // Heavy carved dark-oak half-timber columns, cross-beams & diagonal braces
+    const beamCols = [gx + 10, gx + 96, gx + gw - 110, gx + gw - 24];
+    for (const bx of beamCols) {
+      bevelRect(ctx, bx, 294, 14, 152, '#5c3317', '#1c0f08');
+      rect(ctx, bx + 3, 298, 3, 144, '#854d0e');
+    }
+    bevelRect(ctx, gx + 10, 356, gw - 20, 12, '#5c3317', '#1c0f08');
+    rect(ctx, gx + 14, 359, gw - 28, 3, '#854d0e');
+    // Diagonal timber braces on upper bays
+    for (let d = 0; d < 26; d += 2) {
+      rect(ctx, gx + 24 + d * 2.5, 304 + d * 1.9, 6, 4, '#5c3317');
+      rect(ctx, gx + gw - 30 - d * 2.5, 304 + d * 1.9, 6, 4, '#5c3317');
+    }
+
+    // 3. Steep Slate-Teal Shingled Gabled Roof + Copper Wind-Crest Finials (y: 204..298)
+    for (let row = 0; row < 14; row++) {
+      const ry = 208 + row * 6;
+      const inset = Math.max(0, (13 - row) * 9);
+      const rx = gx + inset;
+      const rw = gw - inset * 2;
+      const tileCol = row % 2 === 0 ? '#115e59' : '#0f766e';
+      rect(ctx, rx, ry, rw, 6, tileCol);
+      rect(ctx, rx, ry, rw, 1, '#14b8a6');
+      for (let tx = rx + 6 + (row % 2) * 8; tx < rx + rw - 6; tx += 16) {
+        rect(ctx, tx, ry + 1, 1, 5, '#042f2e');
       }
+      // Golden ornate bargeboard gable edges
+      rect(ctx, rx - 3, ry, 5, 7, '#b45309');
+      rect(ctx, rx - 1, ry, 2, 5, '#fde047');
+      rect(ctx, rx + rw - 2, ry, 5, 7, '#b45309');
+      rect(ctx, rx + rw - 1, ry, 2, 5, '#fde047');
+    }
+    // Heavy roof eave beam + decorative cyan wind-emblem peak crest
+    bevelRect(ctx, gx - 2, 290, gw + 4, 10, '#78350f', '#1c0f08');
+    rect(ctx, gx + 4, 292, gw - 8, 2, '#f59e0b');
+    bevelRect(ctx, midX - 24, 198, 48, 14, '#0d9488', '#042f2e');
+    drawPixelSparkle(ctx, midX, 196, 6, '#38bdf8', '#fef08a', 0.92);
+
+    // 4. Twin Glowing Leaded Stained-Glass Tavern Windows (Left & Right)
+    const winPositions = [gx + 30, gx + gw - 86];
+    for (const wx of winPositions) {
+      drawPixelGlow(ctx, wx + 28, 396, 48, 42, '#fbbf24', 0.28 * glowMult);
+      bevelRect(ctx, wx, 372, 56, 54, '#3b1e0a', '#1c0f08');
+      rect(ctx, wx + 4, 376, 48, 46, '#fef08a');
+      rect(ctx, wx + 4, 376, 48, 20, '#f59e0b');
+      rect(ctx, wx + 6, 378, 44, 14, '#fde68a');
+      // Subtle bottle & lantern silhouettes glowing inside window
+      rect(ctx, wx + 10, 404, 6, 14, '#92400e');
+      rect(ctx, wx + 20, 400, 6, 18, '#0f766e');
+      rect(ctx, wx + 32, 406, 8, 12, '#b45309');
+      // Diamond lead mullions
+      rect(ctx, wx + 27, 376, 2, 46, '#3b1e0a');
+      rect(ctx, wx + 4, 398, 48, 2, '#3b1e0a');
+      // Flower / herb window box beneath sill
+      bevelRect(ctx, wx - 2, 424, 60, 8, '#78350f', '#1c0f08');
+      rect(ctx, wx + 4, 420, 10, 4, '#22c55e');
+      rect(ctx, wx + 18, 419, 12, 5, '#16a34a');
+      rect(ctx, wx + 36, 420, 12, 4, '#22c55e');
+      rect(ctx, wx + 8, 419, 3, 3, '#38bdf8');
+      rect(ctx, wx + 24, 418, 3, 3, '#fef08a');
+      rect(ctx, wx + 42, 419, 3, 3, '#38bdf8');
     }
 
-    // Scalloped Pink-and-Cream Striped Fabric Awning (y: 270..308)
-    for (let i = 0; i < 12; i++) {
-      const ax = gx + 12 + i * 22;
-      const aw = i === 11 ? 22 : 22;
-      const stripeCol = i % 2 === 0 ? '#f472b6' : '#fffbeb';
-      rect(ctx, ax, 272, aw, 28, stripeCol);
-      rect(ctx, ax + 2, 274, 4, 24, shadeHex(stripeCol, 0.16)); // sunlit cloth fold
-      rect(ctx, ax + aw - 3, 274, 3, 24, shadeHex(stripeCol, -0.1));
-      // Rounded hanging scallop tab
-      fillPixelEllipse(ctx, ax + aw / 2, 300, aw / 2, 7, '#451a03');
-      fillPixelEllipse(ctx, ax + aw / 2, 299, aw / 2 - 1, 6, shadeHex(stripeCol, -0.14));
-      fillPixelEllipse(ctx, ax + aw / 2, 298, aw / 2 - 2, 4, stripeCol);
+    // 5. Center Arched Heavy Oak Tavern Double-Door & Glowing Warm Welcome Spill
+    drawPixelGlow(ctx, midX, 422, 52, 56, '#f59e0b', 0.25 * glowMult);
+    bevelRect(ctx, midX - 34, 370, 68, 92, '#3b1e0a', '#1c0f08');
+    rect(ctx, midX - 28, 376, 56, 84, '#78350f');
+    // Arched transom stained-glass window above door
+    rect(ctx, midX - 24, 378, 48, 16, '#fbbf24');
+    rect(ctx, midX - 20, 380, 40, 12, '#fef08a');
+    rect(ctx, midX - 1, 378, 2, 16, '#3b1e0a');
+    rect(ctx, midX - 10, 382, 20, 8, '#38bdf8'); // cyan wind crystal in transom!
+    // Plank seams, wrought-iron hinges & brass ring knockers
+    rect(ctx, midX - 1, 396, 2, 64, '#23140e');
+    for (let px = midX - 22; px <= midX + 20; px += 9) {
+      rect(ctx, px, 396, 1, 64, '#5c3317');
     }
-    rect(ctx, gx + 8, 270, gw - 16, 4, '#451a03');
+    rect(ctx, midX - 28, 406, 16, 4, '#1e293b');
+    rect(ctx, midX - 28, 442, 16, 4, '#1e293b');
+    rect(ctx, midX + 12, 406, 16, 4, '#1e293b');
+    rect(ctx, midX + 12, 442, 16, 4, '#1e293b');
+    rect(ctx, midX - 8, 426, 4, 5, '#fde047');
+    rect(ctx, midX + 4, 426, 4, 5, '#fde047');
+    // Stone entry step
+    bevelRect(ctx, midX - 40, 460, 80, 16, '#94a3b8', '#1e293b');
+    rect(ctx, midX - 36, 462, 72, 3, '#e2e8f0');
 
-    // Top Glowing Neon Pixel Marquee (`扭蛋 15 🍯`) with Chasing Festival Bulbs (y: 224..272)
-    bevelRect(ctx, gx + 18, 224, gw - 36, 48, '#3b0764', '#1e1b4b');
-    rect(ctx, gx + 24, 230, gw - 48, 36, '#581c87');
-    drawPixelGlow(ctx, gx + gw / 2, 248, 128, 28, '#f472b6', 0.24 * glowMult);
-
-    const tick = Math.floor(timeMs / 180);
-    const bulbCols = ['#fde047', '#f472b6', '#38bdf8', '#4ade80'];
-    for (let b = 0; b < 16; b++) {
-      const colTop = bulbCols[(b + tick) % bulbCols.length];
-      const colBot = bulbCols[(b + tick + 2) % bulbCols.length];
-      rect(ctx, gx + 25 + b * 15, 226, 6, 4, colTop);
-      rect(ctx, gx + 27 + b * 15, 227, 2, 2, '#ffffff');
-      rect(ctx, gx + 25 + b * 15, 266, 6, 4, colBot);
-      rect(ctx, gx + 27 + b * 15, 267, 2, 2, '#ffffff');
+    // 6. Flanking Warm Wrought-Iron Carriage Lanterns + Stacked Oak Ale Barrels
+    const lanternXs = [midX - 44, midX + 44];
+    for (const lx of lanternXs) {
+      drawPixelGlow(ctx, lx, 386, 24, 24, '#fde047', 0.34 * glowMult);
+      rect(ctx, lx - 1, 370, 2, 8, '#1e293b');
+      bevelRect(ctx, lx - 5, 378, 10, 14, '#fbbf24', '#1e293b');
+      rect(ctx, lx - 3, 380, 6, 10, '#fef9c3');
     }
+    // Stacked oak barrels on left porch & miniature outdoor bounty noticeboard on right porch
+    bevelRect(ctx, gx + 16, 434, 24, 30, '#92400e', '#23140e');
+    rect(ctx, gx + 16, 440, 24, 3, '#475569');
+    rect(ctx, gx + 16, 454, 24, 3, '#475569');
+    rect(ctx, gx + 20, 437, 4, 24, '#b45309');
+    // Mini outdoor bounty noticeboard (right porch)
+    bevelRect(ctx, gx + gw - 42, 430, 26, 24, '#78350f', '#1c0f08');
+    rect(ctx, gx + gw - 38, 434, 8, 10, '#fef3c7');
+    rect(ctx, gx + gw - 28, 436, 8, 12, '#fde68a');
+    rect(ctx, gx + gw - 35, 433, 2, 2, '#ef4444');
+    rect(ctx, gx + gw - 25, 435, 2, 2, '#38bdf8');
+    rect(ctx, gx + gw - 38, 454, 4, 14, '#5c3317');
+    rect(ctx, gx + gw - 22, 454, 4, 14, '#5c3317');
+
+    // 7. Grand Glowing Carved Tavern Signboard (`🍺 风语酒馆`) above Entrance (y: 304..352)
+    bevelRect(ctx, midX - 88, 304, 176, 44, '#0f2933', '#042f2e');
+    rect(ctx, midX - 84, 308, 168, 36, '#134e4a');
+    rect(ctx, midX - 84, 308, 168, 2, '#2dd4bf');
+    rect(ctx, midX - 84, 342, 168, 2, '#042f2e');
+    // Ornate corner gold rivets + shimmering wind-emblem aura
+    rect(ctx, midX - 82, 310, 4, 4, '#fde047');
+    rect(ctx, midX + 78, 310, 4, 4, '#fde047');
+    rect(ctx, midX - 82, 338, 4, 4, '#fde047');
+    rect(ctx, midX + 78, 338, 4, 4, '#fde047');
+    drawPixelGlow(ctx, midX, 326, 110, 24, '#2dd4bf', 0.24 * glowMult);
     ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('扭蛋 15 🍯', gx + gw / 2, 256);
+    ctx.fillText('🍺 风语酒馆', midX, 334);
 
-    // 3 Museum-Grade Crystal-Clear Gachapon Machines (Sakura Pink, Sky Cyan, Honey Gold)
-    const machines = [
-      { cx: gx + 64, baseCol: '#ec4899', hiCol: '#fbcfe8', seed: 1 },
-      { cx: gx + 144, baseCol: '#0ea5e9', hiCol: '#bae6fd', seed: 2 },
-      { cx: gx + 224, baseCol: '#f59e0b', hiCol: '#fef08a', seed: 3 },
-    ];
-    const capsulePalette = [
-      '#ef4444',
-      '#38bdf8',
-      '#facc15',
-      '#a855f7',
-      '#22c55e',
-      '#f472b6',
-      '#fb923c',
-    ];
-
-    for (const m of machines) {
-      const shakeX = gachaSpinning ? Math.round(Math.sin(timeMs / 34 + m.seed * 2.4) * 4) : 0;
-      const shakeY = gachaSpinning ? Math.round(Math.cos(timeMs / 44 + m.seed * 1.9) * 3) : 0;
-      const mx = m.cx - 34 + shakeX;
-      const my = 318 + shakeY;
-
-      // Pedestal cabinet body (68×78)
-      bevelRect(ctx, mx + 4, my + 68, 60, 74, m.baseCol, '#23140e');
-      rect(ctx, mx + 10, my + 74, 48, 10, m.hiCol);
-      rect(ctx, mx + 12, my + 76, 44, 4, '#ffffff');
-
-      // Miniature Prize Display Card on upper-left of body
-      bevelRect(ctx, mx + 10, my + 88, 22, 20, '#fffbeb', '#451a03');
-      rect(ctx, mx + 14, my + 92, 14, 8, m.baseCol);
-      rect(ctx, mx + 17, my + 94, 8, 4, '#ffffff');
-      rect(ctx, mx + 13, my + 102, 16, 3, '#94a3b8');
-
-      // Gleaming Chrome Turn-Handle Crank & Coin Slot (right side)
-      bevelRect(ctx, mx + 38, my + 88, 22, 22, '#e2e8f0', '#334155');
-      fillPixelEllipse(ctx, mx + 49, my + 99, 8, 8, '#cbd5e1');
-      // Rotating crank bar
-      const crankRot = gachaSpinning ? Math.floor(timeMs / 75 + m.seed) % 4 : 0;
-      if (crankRot % 2 === 0) {
-        bevelRect(ctx, mx + 41, my + 96, 16, 6, '#64748b', '#1e293b');
-        rect(ctx, mx + 43, my + 97, 12, 2, '#f8fafc');
-      } else {
-        bevelRect(ctx, mx + 46, my + 91, 6, 16, '#64748b', '#1e293b');
-        rect(ctx, mx + 47, my + 93, 2, 12, '#f8fafc');
-      }
-      // Coin slot below crank
-      rect(ctx, mx + 45, my + 114, 10, 14, '#cbd5e1');
-      rect(ctx, mx + 49, my + 117, 2, 8, '#0f172a');
-
-      // Recessed Prize Chute Flap (lower-left)
-      bevelRect(ctx, mx + 10, my + 114, 26, 22, '#0f172a', '#334155');
-      rect(ctx, mx + 13, my + 117, 20, 4, '#475569'); // hinged clear chute flap
-
-      // Crystal-Clear Glossy Acrylic Capsule Dome (58×68)
-      rect(ctx, mx + 5, my + 4, 58, 65, '#1e293b');
-      rect(ctx, mx + 7, my + 6, 54, 61, '#e0f2fe');
-      rect(ctx, mx + 11, my + 2, 46, 5, '#1e293b');
-      rect(ctx, mx + 13, my + 4, 42, 4, '#f0f9ff');
-      // Cute top metal cap & finial knob
-      bevelRect(ctx, mx + 18, my - 3, 32, 8, m.baseCol, '#23140e');
-      bevelRect(ctx, mx + 28, my - 9, 12, 7, m.hiCol, '#23140e');
-
-      // 14 Individually Shaded Two-Tone Glossy Pixel Capsules Packed Inside!
-      for (let c = 0; c < 14; c++) {
-        const col = capsulePalette[(c + m.seed * 2) % capsulePalette.length];
-        const rowC = Math.floor(c / 4);
-        const colC = c % 4;
-        const baseBx = mx + 14 + colC * 12 + (rowC % 2 === 1 ? 5 : 0);
-        const baseBy = my + 58 - rowC * 11;
-        const bounceY = gachaSpinning
-          ? -Math.abs(Math.round(Math.sin(timeMs / 62 + c * 1.4 + m.seed) * 14))
-          : 0;
-        const bounceX = gachaSpinning
-          ? Math.round(Math.cos(timeMs / 74 + c * 1.7 + m.seed) * 4)
-          : 0;
-        const bx = Math.max(mx + 12, Math.min(mx + 56, baseBx + bounceX));
-        const by = Math.max(my + 12, Math.min(my + 60, baseBy + bounceY));
-
-        // 10×10 shaded pixel capsule sphere
-        drawOutlinedEllipse(ctx, bx, by, 5, 5, '#ffffff', '#23140e');
-        // Colored upper hemisphere
-        rect(ctx, bx - 4, by - 4, 8, 4, col);
-        rect(ctx, bx - 3, by - 5, 6, 2, col);
-        // Equator seam & crisp glossy specular highlight
-        rect(ctx, bx - 4, by, 8, 1, '#94a3b8');
-        rect(ctx, bx - 3, by - 3, 2, 2, '#ffffff');
-      }
-
-      // Bold Diagonal Acrylic Glass Specular Highlights
-      ctx.save();
-      ctx.globalAlpha = 0.72;
-      for (let g = 0; g < 18; g++) {
-        rect(ctx, mx + 11 + Math.floor(g * 0.45), my + 12 + g, 3, 2, '#ffffff');
-      }
-      rect(ctx, mx + 52, my + 14, 3, 14, '#ffffff');
-      ctx.restore();
-
-      // Vibrant celebration sparks & freshly dispensed prize capsule when gachaSpinning!
-      if (gachaSpinning) {
-        const sp = Math.floor(timeMs / 95 + m.seed) % 3;
-        drawPixelSparkle(ctx, mx + 12 + sp * 20, my - 12, 5, '#fde047', '#ffffff', 0.95);
-        // Dispensed prize capsule peeking inside chute!
-        const prizeCol = capsulePalette[(tick + m.seed) % capsulePalette.length];
-        drawOutlinedEllipse(ctx, mx + 23, my + 128, 5, 5, '#ffffff', '#09090b');
-        rect(ctx, mx + 19, my + 124, 8, 4, prizeCol);
-      }
-    }
-
-    // Stepped wooden boutique plinth base
-    bevelRect(ctx, gx - 4, 460, gw + 8, 16, '#d97706', '#451a03');
-    rect(ctx, gx, 463, gw, 3, '#fde047');
-
-    // Seasonal Stall 2 Awning & Marquee Dressing: Winter Snow + Icicles / Summer Festival Wind-Chimes!
+    // 8. Swaying Cyan-Gold Wind-Chimes along Tavern Eaves + Seasonal Dressing
+    drawSummerWindChime(ctx, gx + 48, 298, timeMs, 0.7, 'cyan');
+    drawSummerWindChime(ctx, gx + gw - 48, 298, timeMs, 2.3, 'gold');
     if (season === 'winter') {
-      drawSnowCap(ctx, gx + 16, 219, gw - 32, 8, skyMode, 211);
-      drawSnowCap(ctx, gx + 8, 268, gw - 16, 10, skyMode, 212);
-      drawIcicleRow(ctx, gx + 16, 305, gw - 32, 22, skyMode, 213);
-    } else if (season === 'summer') {
-      drawSummerWindChime(ctx, gx + 28, 304, timeMs, 0.8, 'gold');
-      drawSummerWindChime(ctx, gx + gw / 2, 304, timeMs, 2.1, 'cyan');
-      drawSummerWindChime(ctx, gx + gw - 28, 304, timeMs, 3.4, 'gold');
+      drawSnowCap(ctx, gx + 36, 206, gw - 72, 10, skyMode, 211);
+      drawSnowCap(ctx, gx + 4, 288, gw - 8, 8, skyMode, 212);
+      drawIcicleRow(ctx, gx + 14, 298, gw - 28, 18, skyMode, 213);
     }
   }
 

@@ -34,10 +34,19 @@ import {
   type InteriorSpecialTriggerId,
 } from '../lib/buildingInteriorScenes';
 import {
+  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
+import {
+  TAVERN_COMMISSIONS,
+  bumpLivingWorldMood,
+  getLivingWorldSnapshot,
+  type LivingWorldSnapshot,
+  type TavernDynamicPatron,
+} from '../lib/livingNpcSchedule';
+import { GachaponModal } from './GachaponModal';
 import {
   PLAYER_EMOTES,
   PLAYER_EMOTE_DURATION_MS,
@@ -99,9 +108,55 @@ export function PixelBuildingInterior({
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   const meta = BUILDING_INTERIOR_META[buildingId];
-  const hotspots = BUILDING_INTERIOR_HOTSPOTS[buildingId];
+  const baseHotspots = BUILDING_INTERIOR_HOTSPOTS[buildingId];
   const collisionMap = BUILDING_INTERIOR_COLLISIONS[buildingId];
-  const npcs = BUILDING_INTERIOR_NPCS[buildingId];
+  const staticNpcs = BUILDING_INTERIOR_NPCS[buildingId];
+
+  // Living autonomous patron state for Windwhisper Tavern (drifts organically every 55s + on skyMode change!)
+  const [livingSnapshot, setLivingSnapshot] = useState<LivingWorldSnapshot>(() =>
+    getLivingWorldSnapshot(skyMode)
+  );
+  const [tavernBoardOpen, setTavernBoardOpen] = useState(false);
+  const [tavernGachaOpen, setTavernGachaOpen] = useState(false);
+  const [claimedCommissions, setClaimedCommissions] = useState<Record<string, boolean>>(() => {
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const tavernPatrons: readonly TavernDynamicPatron[] =
+    buildingId === 'tavern_interior' ? livingSnapshot.tavernPatrons : [];
+
+  const hotspots: readonly InteriorHotspotDef[] =
+    buildingId === 'tavern_interior'
+      ? [
+          ...baseHotspots,
+          ...tavernPatrons.map((p): InteriorHotspotDef => ({
+            id: p.id,
+            emoji: p.emoji,
+            label: `${p.name}（${p.activityLabel}）`,
+            shortLabel: p.shortName,
+            subLabel: p.activityLabel,
+            x: Math.round(p.x - 18),
+            y: Math.round(p.y - 44),
+            w: 36,
+            h: 50,
+            tagX: p.x,
+            tagY: Math.round(p.y - 50),
+            walkX: Math.max(46, Math.min(594, p.x + (p.facing === 'right' ? 24 : -24))),
+            walkY: Math.max(248, Math.min(324, p.y + 16)),
+            accent: p.accent,
+            kind: 'npc',
+            npcId: p.id,
+          })),
+        ]
+      : baseHotspots;
+
+  const npcs = staticNpcs;
 
   // Core UI state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
@@ -163,13 +218,28 @@ export function PixelBuildingInterior({
   const petConfigRef = useRef<PetConfig>(pet);
   const hoveredIdRef = useRef<string | null>(hoveredId);
   const modalOpenRef = useRef<boolean>(false);
+  const tavernPatronsRef = useRef<readonly TavernDynamicPatron[]>(tavernPatrons);
+  const effectiveHotspotsRef = useRef<readonly InteriorHotspotDef[]>(hotspots);
 
   buildingIdRef.current = buildingId;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
   hoveredIdRef.current = hoveredId;
-  modalOpenRef.current = Boolean(activeNpcDialog || logbookModalOpen);
+  tavernPatronsRef.current = tavernPatrons;
+  effectiveHotspotsRef.current = hotspots;
+  modalOpenRef.current = Boolean(
+    activeNpcDialog || logbookModalOpen || tavernBoardOpen || tavernGachaOpen || magicShopModalTab
+  );
+
+  // Sync Windwhisper Tavern living patrons on skyMode change or every 55s
+  useEffect(() => {
+    setLivingSnapshot(getLivingWorldSnapshot(skyMode));
+    const id = window.setInterval(() => {
+      setLivingSnapshot(getLivingWorldSnapshot(skyMode));
+    }, 55000);
+    return () => window.clearInterval(id);
+  }, [skyMode, buildingId]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -345,9 +415,31 @@ export function PixelBuildingInterior({
         return;
       }
 
-      // 2. Interior-Exclusive Furry NPC -> Physical High-Five + Daily Honey-Coin Gift + Dialog!
+      // 2. Interior-Exclusive Furry NPC OR Living Windwhisper Tavern Patron -> Greet + Daily Gift + Dialog!
       if (spot.kind === 'npc' && spot.npcId) {
-        const npc = BUILDING_INTERIOR_NPCS[curBuilding].find((n) => n.id === spot.npcId);
+        const staticNpc = BUILDING_INTERIOR_NPCS[curBuilding].find((n) => n.id === spot.npcId);
+        const dynamicPatron = !staticNpc
+          ? tavernPatronsRef.current.find((p) => p.id === spot.npcId)
+          : undefined;
+        const npc: InteriorNpcDef | undefined =
+          staticNpc ??
+          (dynamicPatron
+            ? {
+                id: dynamicPatron.id,
+                buildingId: 'tavern_interior',
+                name: dynamicPatron.name,
+                shortName: dynamicPatron.shortName,
+                emoji: dynamicPatron.emoji,
+                title: `${dynamicPatron.title} · ${dynamicPatron.activityLabel}`,
+                x: dynamicPatron.x,
+                y: dynamicPatron.y,
+                facing: dynamicPatron.facing,
+                accent: dynamicPatron.accent,
+                dailyGiftCoins: dynamicPatron.dailyGiftCoins,
+                greeting: dynamicPatron.greeting,
+                lines: dynamicPatron.lines,
+              }
+            : undefined);
         if (!npc) return;
 
         const facingNpc: 'left' | 'right' = spot.walkX <= npc.x ? 'right' : 'left';
@@ -853,6 +945,58 @@ export function PixelBuildingInterior({
           return;
         }
       }
+
+      if (curBuilding === 'tavern_interior') {
+        if (spot.id === 'tavernBar') {
+          soundEngine.playHeal();
+          startPlayerAction({
+            kind: 'sip_tea',
+            x: 224,
+            y: 262,
+            facing: 'right',
+            startedAt: now,
+            label: '🍺 在风语橡木吧台品饮风薄荷麦芽酒',
+            propId: 'tavernBar',
+            cupColor: '#2dd4bf',
+          });
+          vfxRef.current.spawnSparkBurst(224, 214, '#2dd4bf', 14, '🍺 冰爽风薄荷麦芽酒满杯！微醺好惬意～');
+          return;
+        }
+        if (spot.id === 'tavernHearth') {
+          soundEngine.playHeal();
+          startPlayerAction({
+            kind: 'warm_hands',
+            x: 92,
+            y: 266,
+            facing: 'left',
+            startedAt: now,
+            label: '🔥 在风语酒馆石砌壁炉前暖手',
+            propId: 'tavernHearth',
+          });
+          vfxRef.current.spawnWarmEmbers(84, 218, 12, '🔥 暖炉噼啪作响，酒馆里暖烘烘的～');
+          return;
+        }
+        if (spot.id === 'tavernTable') {
+          soundEngine.playClick();
+          startPlayerAction({
+            kind: 'sit',
+            x: 344,
+            y: 298,
+            facing: 'right',
+            startedAt: now,
+            label: '🪑 落座烛光橡木酒桌小憩',
+            propId: 'tavernTable',
+          });
+          vfxRef.current.spawnFeedbackPill(368, 258, '🪑 听着酒馆风铃与欢笑声歇歇脚～', '#fde047');
+          return;
+        }
+        if (spot.id === 'tavernBoard') {
+          soundEngine.playSecretUnlock();
+          setTavernBoardOpen(true);
+          vfxRef.current.spawnSparkBurst(548, 166, '#2dd4bf', 14, '📜 展开凌巽的冒险者委托板 & 活态客簿！');
+          return;
+        }
+      }
     },
     [clearPendingDialogTimer, onTriggerSpecial, startPlayerAction]
   );
@@ -961,7 +1105,7 @@ export function PixelBuildingInterior({
 
       const curId = buildingIdRef.current;
       const curCol = BUILDING_INTERIOR_COLLISIONS[curId];
-      const curSpots = BUILDING_INTERIOR_HOTSPOTS[curId];
+      const curSpots = effectiveHotspotsRef.current;
       const curMeta = BUILDING_INTERIOR_META[curId];
       const av = avatarRef.current;
       const pt = petRef.current;
@@ -1185,6 +1329,7 @@ export function PixelBuildingInterior({
             hoveredId: hoveredIdRef.current,
             playerAction: activeAction,
             chalkFoxDrawn: chalkFoxDrawnRef.current,
+            tavernPatrons: tavernPatronsRef.current,
           });
           ctx.save();
           ctx.imageSmoothingEnabled = false;
@@ -1277,7 +1422,10 @@ export function PixelBuildingInterior({
               : buildingId === 'zhaosheng_interior'
                 ? 'zhaosheng'
                 : 'fortress';
-  const residentSummary = npcs.map((n) => `${n.emoji}${n.shortName}`).join(' · ');
+  const residentSummary =
+    buildingId === 'tavern_interior'
+      ? tavernPatrons.map((n) => `${n.emoji}${n.shortName}`).join(' · ')
+      : npcs.map((n) => `${n.emoji}${n.shortName}`).join(' · ');
 
   // Hide prop tag while seated/sipping so floating labels NEVER cover the seated character's face!
   // Also skip static overhead SVG tags for NPCs (they already have a crisp canvas nameplate below
@@ -1564,6 +1712,20 @@ export function PixelBuildingInterior({
             <Smile className="h-3.5 w-3.5" />
           </button>
 
+          {buildingId === 'tavern_interior' && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setTavernBoardOpen(true);
+              }}
+              title="点击查看凌巽实时行踪、酒馆酒客与每日冒险者委托"
+              className="px-btn hidden max-w-[220px] truncate px-2 py-1 text-[10px] font-black text-teal-200 sm:inline-flex"
+            >
+              {livingSnapshot.lingxunStatusLabel}
+            </button>
+          )}
+
           {buildingId === 'magic_shop_interior' && (
             <button
               type="button"
@@ -1750,6 +1912,146 @@ export function PixelBuildingInterior({
           }}
         />
       )}
+
+      {/* ========== WINDWHISPER TAVERN COMMISSION BOARD & LIVING WORLD TRACKER ========== */}
+      {tavernBoardOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
+          onClick={() => setTavernBoardOpen(false)}
+        >
+          <div
+            data-px-theme="cabin"
+            className="px-modal w-full max-w-lg max-h-[88dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
+                <span>📜</span>
+                <span>风语酒馆 · 委托悬赏板 & 活态客簿</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTavernBoardOpen(false)}
+                aria-label="关闭"
+                className="px-close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+              {/* Live Lingxun & Tavern Patrons Status */}
+              <div className="px-card space-y-2 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-amber-900">
+                    🌬️ 此刻小镇活态行踪（{skyMode === 'night' ? '夜晚·酒馆热闹时段' : skyMode === 'sunset' ? '黄昏·陆续入座' : '白天·自由闲逛'}）
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      bumpLivingWorldMood();
+                      setLivingSnapshot(getLivingWorldSnapshot(skyMode));
+                      showToast('🌬️ 一阵清风拂过风语酒馆，镇民与凌巽各自换了新去处～');
+                    }}
+                    className="px-btn px-2 py-0.5 text-[10px] font-black"
+                  >
+                    🌬️ 顺风换场
+                  </button>
+                </div>
+                <div className="border border-amber-900/25 bg-teal-50/90 px-2.5 py-1.5 text-xs font-black text-teal-950">
+                  {livingSnapshot.lingxunStatusLabel}
+                </div>
+                <div className="text-[11px] font-bold text-amber-950/90">
+                  🍺 当前在馆内喝酒/看板的客人：
+                  {tavernPatrons.length > 0
+                    ? tavernPatrons.map((p) => `${p.emoji}${p.shortName}(${p.drinkName})`).join('、')
+                    : '暂时清静'}
+                </div>
+              </div>
+
+              {/* 4 Daily Claimable Lingxun Commissions */}
+              <div className="space-y-2">
+                <div className="text-xs font-black text-amber-950">⚔️ 今日冒险者委托（点击接单即领蜜罐币）</div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {TAVERN_COMMISSIONS.map((c) => {
+                    const done = Boolean(claimedCommissions[c.id]);
+                    return (
+                      <div key={c.id} className="px-card flex flex-col justify-between gap-1.5 p-2.5">
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-black text-amber-950">{c.title}</span>
+                          </div>
+                          <div className="mt-0.5 text-[10px] font-bold text-teal-800">
+                            {c.rank} · 委托人：{c.poster}
+                          </div>
+                          <p className="mt-1 text-[10px] leading-snug text-amber-900/90">{c.flavor}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={done}
+                          onClick={() => {
+                            if (done) return;
+                            soundEngine.playSecretUnlock();
+                            const nextCoins = addTownHoneyCoins(c.reward);
+                            setCoins(nextCoins);
+                            const nextMap = { ...claimedCommissions, [c.id]: true };
+                            setClaimedCommissions(nextMap);
+                            try {
+                              const todayKey = new Date().toISOString().slice(0, 10);
+                              localStorage.setItem(`dongdong_tavern_comm_${todayKey}`, JSON.stringify(nextMap));
+                            } catch {
+                              // ignore storage quota
+                            }
+                            vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `📜 完成委托 +${c.reward}🍯！`);
+                          }}
+                          className={`px-btn w-full py-1 text-[10px] font-black ${
+                            done ? 'opacity-55' : 'px-btn-accent'
+                          }`}
+                        >
+                          {done ? '✅ 今日已领赏' : `📜 承接委托 (+${c.reward} 🍯)`}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setTavernBoardOpen(false);
+                    setTavernGachaOpen(true);
+                  }}
+                  className="px-btn px-3 py-1.5 text-xs font-black"
+                >
+                  🎰 酒馆角落·幸运扭蛋机
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setTavernBoardOpen(false);
+                  }}
+                  className="px-btn px-btn-accent px-3.5 py-1.5 text-xs font-black"
+                >
+                  收起委托板
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Classic 16-item Gachapon Modal preserved inside Windwhisper Tavern corner */}
+      <GachaponModal
+        open={tavernGachaOpen}
+        onClose={() => {
+          setTavernGachaOpen(false);
+          setCoins(getTownHoneyCoins());
+        }}
+      />
 
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
       {logbookModalOpen && (
