@@ -504,14 +504,17 @@ export function drawNb3SleepingHead(
   const facing = opts.facing ?? 'right';
   const needFlip = facing !== meta.nativeFacing;
 
-  // Prefer the skin's own bespoke V6 closed-eye lying-down sleeping pose (Frame 6 in 2048×256 action sheet)!
+  // Prefer the skin's own bespoke V6 VERTICAL closed-eye supine sleeping pose (Frame 6 in 2048×256 action sheet)!
+  // Crops cleanly to upper head + clothed shoulders & folded chest paws tucked cozily above the vertical bed quilt.
   if (meta.actionsFile) {
     const actCached = getOrLoadSprite(meta.actionsFile);
     if (actCached && actCached.status === 'ready') {
       const actCols = Math.floor(actCached.img.naturalWidth / meta.cell);
       if (actCols >= 7) {
-        const drawSize = Math.round(meta.worldSize * scale * 1.04);
         const srcX = ACTION_POSE_INDEX.sleep_lie * meta.cell;
+        const srcCropH = Math.min(meta.cell, Math.round(meta.cell * 0.56));
+        const drawW = Math.round(meta.worldSize * scale);
+        const drawH = Math.round((srcCropH / meta.cell) * drawW);
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(Math.round(x), Math.round(y + breathe));
@@ -521,11 +524,11 @@ export function drawNb3SleepingHead(
           srcX,
           0,
           meta.cell,
-          meta.cell,
-          -Math.round(drawSize / 2),
-          -Math.round(drawSize * 0.54),
-          drawSize,
-          drawSize
+          srcCropH,
+          -Math.round(drawW / 2),
+          -Math.round(drawH * 0.56),
+          drawW,
+          drawH
         );
         ctx.restore();
         return true;
