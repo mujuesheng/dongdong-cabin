@@ -9,7 +9,7 @@
  * pixel outlines (`#21130d`) and cached offscreen for silky 60fps performance.
  */
 
-import { isPositionWalkable, OUTDOOR_COLLISIONS } from './collision';
+import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from './collision';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   getLingxunOutdoorRoamPlacement,
@@ -69,9 +69,15 @@ export interface TownNpcRuntime {
   homeX: number;
   minX: number;
   maxX: number;
+  minY: number;
+  maxY: number;
+  targetX: number;
+  targetY: number;
   speed: number;
+  curSpeed: number;
   dir: 1 | -1;
   pauseTimer: number;
+  stuckTime: number;
   greeting: string;
 }
 
@@ -93,13 +99,15 @@ interface ZonePlacement {
   y: number;
   minX: number;
   maxX: number;
+  minY: number;
+  maxY: number;
   initialDir: 1 | -1;
 }
 
 /**
  * Strictly zone-exclusive placements (2 unique NPCs per zone, 12 total).
- * Every patrol segment `[minX, maxX]` at `y` has been verified 100% collision-free
- * against `OUTDOOR_COLLISIONS` in `collision.ts` (640×360 world coordinates).
+ * Every 2D roaming box `[minX..maxX] × [minY..maxY]` has been verified
+ * collision-free against `OUTDOOR_COLLISIONS` in `collision.ts` (640×360 world).
  */
 const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
   // 1. 小屋庭院 (bounds x:10..630 y:236..348; blocked cabin y<=248, mailbox y<=272)
@@ -108,16 +116,20 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       id: 'fox_shopkeeper',
       homeX: 478,
       y: 294,
-      minX: 432,
-      maxX: 544,
+      minX: 360,
+      maxX: 570,
+      minY: 276,
+      maxY: 336,
       initialDir: -1,
     },
     {
       id: 'calico_gardener',
       homeX: 152,
       y: 312,
-      minX: 84,
-      maxX: 224,
+      minX: 60,
+      maxX: 290,
+      minY: 278,
+      maxY: 338,
       initialDir: 1,
     },
   ],
@@ -127,16 +139,20 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       id: 'beaver_angler',
       homeX: 462,
       y: 262,
-      minX: 438,
-      maxX: 486,
+      minX: 372,
+      maxX: 492,
+      minY: 252,
+      maxY: 269,
       initialDir: -1,
     },
     {
       id: 'otter_painter',
       homeX: 256,
       y: 328,
-      minX: 164,
-      maxX: 348,
+      minX: 110,
+      maxX: 420,
+      minY: 318,
+      maxY: 342,
       initialDir: 1,
     },
   ],
@@ -145,17 +161,21 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
     {
       id: 'corgi_farmer',
       homeX: 146,
-      y: 292,
-      minX: 78,
-      maxX: 224,
+      y: 296,
+      minX: 64,
+      maxX: 280,
+      minY: 276,
+      maxY: 336,
       initialDir: 1,
     },
     {
       id: 'collie_herder',
       homeX: 504,
       y: 304,
-      minX: 432,
-      maxX: 572,
+      minX: 360,
+      maxX: 584,
+      minY: 276,
+      maxY: 336,
       initialDir: -1,
     },
   ],
@@ -165,16 +185,20 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       id: 'corgi_instructor',
       homeX: 296,
       y: 294,
-      minX: 244,
-      maxX: 364,
+      minX: 180,
+      maxX: 380,
+      minY: 266,
+      maxY: 334,
       initialDir: 1,
     },
     {
       id: 'bunny_newsie',
       homeX: 486,
       y: 312,
-      minX: 404,
-      maxX: 564,
+      minX: 380,
+      maxX: 584,
+      minY: 272,
+      maxY: 338,
       initialDir: -1,
     },
   ],
@@ -184,16 +208,20 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
       id: 'bear_scrub_master',
       homeX: 374,
       y: 286,
-      minX: 356,
+      minX: 350,
       maxX: 396,
+      minY: 256,
+      maxY: 296,
       initialDir: -1,
     },
     {
       id: 'redfox_okami',
       homeX: 472,
       y: 318,
-      minX: 416,
-      maxX: 548,
+      minX: 360,
+      maxX: 576,
+      minY: 298,
+      maxY: 338,
       initialDir: -1,
     },
   ],
@@ -202,17 +230,21 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
     {
       id: 'raccoon_gacha',
       homeX: 176,
-      y: 282,
-      minX: 98,
-      maxX: 256,
+      y: 288,
+      minX: 72,
+      maxX: 310,
+      minY: 262,
+      maxY: 334,
       initialDir: 1,
     },
     {
       id: 'snowleopard_gamer',
       homeX: 476,
       y: 306,
-      minX: 426,
-      maxX: 558,
+      minX: 350,
+      maxX: 576,
+      minY: 266,
+      maxY: 336,
       initialDir: -1,
     },
   ],
@@ -456,9 +488,15 @@ export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'
       homeX: safeX,
       minX: p.minX,
       maxX: p.maxX,
+      minY: p.minY,
+      maxY: p.maxY,
+      targetX: safeX,
+      targetY: p.y,
       speed: profile.speed,
+      curSpeed: profile.speed,
       dir: p.initialDir,
       pauseTimer: 0.6 + idx * 0.75,
+      stuckTime: 0,
       greeting: profile.greeting,
     };
   });
@@ -482,9 +520,15 @@ export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'
       homeX: safeX,
       minX: lxSpot.minX,
       maxX: lxSpot.maxX,
+      minY: lxSpot.minY,
+      maxY: lxSpot.maxY,
+      targetX: safeX,
+      targetY: lxSpot.y,
       speed: profile.speed,
+      curSpeed: profile.speed,
       dir: 1,
       pauseTimer: 0.9,
+      stuckTime: 0,
       greeting: profile.greeting,
     });
   }
@@ -493,8 +537,46 @@ export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'
 }
 
 /**
- * Advances gentle horizontal patrol with friendly periodic pauses while staying
- * strictly within `[minX, maxX]` and collision-free walkable ground.
+ * Picks a natural, collision-verified random 2D destination inside the NPC's
+ * roaming area so residents stroll organically in all directions instead of
+ * pacing robotically on a 1D rail!
+ */
+function pickOrganicRoamTarget(npc: TownNpcRuntime): void {
+  const colMap = OUTDOOR_COLLISIONS[npc.zone];
+  const spanX = Math.max(12, npc.maxX - npc.minX);
+  const spanY = Math.max(6, npc.maxY - npc.minY);
+  let bestX = npc.x;
+  let bestY = npc.y;
+  let bestDist = 0;
+
+  for (let attempt = 0; attempt < 14; attempt++) {
+    const rx = npc.minX + Math.random() * spanX;
+    const ry = npc.minY + Math.random() * spanY;
+    if (!isPositionWalkable(rx, ry, colMap)) continue;
+    const d = Math.hypot(rx - npc.x, ry - npc.y);
+    if (d >= 26 && d <= 150) {
+      npc.targetX = rx;
+      npc.targetY = ry;
+      npc.curSpeed = npc.speed * (0.85 + Math.random() * 0.30);
+      npc.stuckTime = 0;
+      return;
+    }
+    if (d > bestDist) {
+      bestDist = d;
+      bestX = rx;
+      bestY = ry;
+    }
+  }
+
+  npc.targetX = bestX;
+  npc.targetY = bestY;
+  npc.curSpeed = npc.speed * (0.85 + Math.random() * 0.25);
+  npc.stuckTime = 0;
+}
+
+/**
+ * Advances organic 2D area-wandering with friendly pauses, occasional glance
+ * turns, slight natural pace variation, and full collision-safe movement!
  */
 export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
   const dt = Math.max(0, Math.min(0.1, Number.isFinite(dtSec) ? dtSec : 0.016));
@@ -502,42 +584,55 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
 
   for (const npc of npcs) {
     if (npc.pauseTimer > 0) {
+      const prevPause = npc.pauseTimer;
       npc.pauseTimer = Math.max(0, npc.pauseTimer - dt);
       npc.walkPhase = 0;
+      // Occasional casual glance left/right while pausing so standing NPCs feel alive
+      if (prevPause > 0.7 && npc.pauseTimer <= 0.7 && Math.random() < 0.32) {
+        npc.facing = npc.facing === 'left' ? 'right' : 'left';
+      }
+      if (npc.pauseTimer <= 0) {
+        pickOrganicRoamTarget(npc);
+      }
+      continue;
+    }
+
+    const dx = npc.targetX - npc.x;
+    const dy = npc.targetY - npc.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 4) {
+      npc.walkPhase = 0;
+      npc.pauseTimer = 1.3 + Math.random() * 2.3;
       continue;
     }
 
     const colMap = OUTDOOR_COLLISIONS[npc.zone];
-    const prevX = npc.x;
-    const step = npc.dir * npc.speed * dt;
-    const nextX = prevX + step;
+    const stepLen = Math.min(dist, npc.curSpeed * dt);
+    const vx = (dx / dist) * stepLen;
+    const vy = (dy / dist) * stepLen;
+    const moved = moveWithCollision(npc.x, npc.y, vx, vy, colMap);
 
-    const hitBoundary = nextX <= npc.minX || nextX >= npc.maxX;
-    const clampedX = Math.max(npc.minX, Math.min(npc.maxX, nextX));
-    const walkable = isPositionWalkable(clampedX, npc.y, colMap);
+    // Clamp cleanly inside assigned 2D area
+    const nx = Math.max(npc.minX, Math.min(npc.maxX, moved.x));
+    const ny = Math.max(npc.minY, Math.min(npc.maxY, moved.y));
+    const actualDist = Math.hypot(nx - npc.x, ny - npc.y);
 
-    if (!walkable || hitBoundary) {
-      if (walkable) {
-        npc.x = clampedX;
+    if (actualDist < 0.08) {
+      npc.stuckTime += dt;
+      if (npc.stuckTime > 0.32) {
+        npc.walkPhase = 0;
+        npc.stuckTime = 0;
+        npc.pauseTimer = 1.1 + Math.random() * 1.8;
       }
-      npc.dir = npc.dir === 1 ? -1 : 1;
-      npc.facing = npc.dir < 0 ? 'left' : 'right';
-      npc.pauseTimer = 1.5 + Math.random() * 1.4;
-      npc.walkPhase = 0;
-      continue;
-    }
-
-    npc.x = clampedX;
-    npc.facing = npc.dir < 0 ? 'left' : 'right';
-    npc.walkPhase = (npc.walkPhase + dt * 6.4) % 4;
-
-    // Occasional friendly pause when strolling past homeX
-    const crossedHome =
-      (prevX < npc.homeX && nextX >= npc.homeX) ||
-      (prevX > npc.homeX && nextX <= npc.homeX);
-    if (crossedHome && Math.random() < 0.35) {
-      npc.pauseTimer = 1.2 + Math.random() * 1.2;
-      npc.walkPhase = 0;
+    } else {
+      npc.stuckTime = 0;
+      if (Math.abs(nx - npc.x) > 0.04) {
+        npc.dir = nx >= npc.x ? 1 : -1;
+        npc.facing = npc.dir < 0 ? 'left' : 'right';
+      }
+      npc.x = nx;
+      npc.y = ny;
+      npc.walkPhase = (npc.walkPhase + dt * 6.4) % 4;
     }
   }
 }

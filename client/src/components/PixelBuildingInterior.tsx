@@ -146,7 +146,7 @@ export function PixelBuildingInterior({
             w: 36,
             h: 50,
             tagX: p.x,
-            tagY: Math.round(p.y - 50),
+            tagY: Math.round(p.y - 56),
             walkX: Math.max(46, Math.min(594, p.x + (p.facing === 'right' ? 24 : -24))),
             walkY: Math.max(248, Math.min(324, p.y + 16)),
             accent: p.accent,
@@ -154,9 +154,11 @@ export function PixelBuildingInterior({
             npcId: p.id,
           })),
         ]
-      : baseHotspots;
+      : baseHotspots.filter(
+          (sp) => sp.kind !== 'npc' || !sp.npcId || !livingSnapshot.absentInteriorNpcs.has(sp.npcId)
+        );
 
-  const npcs = staticNpcs;
+  const npcs = staticNpcs.filter((n) => !livingSnapshot.absentInteriorNpcs.has(n.id));
 
   // Core UI state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
@@ -219,6 +221,7 @@ export function PixelBuildingInterior({
   const hoveredIdRef = useRef<string | null>(hoveredId);
   const modalOpenRef = useRef<boolean>(false);
   const tavernPatronsRef = useRef<readonly TavernDynamicPatron[]>(tavernPatrons);
+  const absentInteriorNpcsRef = useRef<ReadonlySet<string>>(livingSnapshot.absentInteriorNpcs);
   const effectiveHotspotsRef = useRef<readonly InteriorHotspotDef[]>(hotspots);
 
   buildingIdRef.current = buildingId;
@@ -227,6 +230,7 @@ export function PixelBuildingInterior({
   petConfigRef.current = pet;
   hoveredIdRef.current = hoveredId;
   tavernPatronsRef.current = tavernPatrons;
+  absentInteriorNpcsRef.current = livingSnapshot.absentInteriorNpcs;
   effectiveHotspotsRef.current = hotspots;
   modalOpenRef.current = Boolean(
     activeNpcDialog || logbookModalOpen || tavernBoardOpen || tavernGachaOpen || magicShopModalTab
@@ -1330,6 +1334,7 @@ export function PixelBuildingInterior({
             playerAction: activeAction,
             chalkFoxDrawn: chalkFoxDrawnRef.current,
             tavernPatrons: tavernPatronsRef.current,
+            absentInteriorNpcs: absentInteriorNpcsRef.current,
           });
           ctx.save();
           ctx.imageSmoothingEnabled = false;

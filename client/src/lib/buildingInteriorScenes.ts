@@ -5447,6 +5447,8 @@ export interface BuildingInteriorRenderParams {
   chalkFoxDrawn?: boolean;
   /** Live autonomous patrons currently drinking / chatting inside Windwhisper Tavern */
   tavernPatrons?: readonly TavernDynamicPatron[];
+  /** Interior NPCs currently away visiting Windwhisper Tavern (strict single-location rule!) */
+  absentInteriorNpcs?: ReadonlySet<string>;
 }
 
 function drawMagicShopInteriorScene(
@@ -6469,6 +6471,7 @@ export function renderBuildingInteriorScene(
     playerAction,
     chalkFoxDrawn = false,
     tavernPatrons = [],
+    absentInteriorNpcs,
   } = params;
 
   ctx.save();
@@ -6510,7 +6513,10 @@ export function renderBuildingInteriorScene(
   }
 
   // 2. Depth-sort player, companion pet, interior-exclusive NPCs, and living tavern patrons by foot Y!
-  const npcs = BUILDING_INTERIOR_NPCS[buildingId];
+  // Strictly honor `absentInteriorNpcs` so an NPC visiting Windwhisper Tavern NEVER duplicates in their own shop!
+  const npcs = BUILDING_INTERIOR_NPCS[buildingId].filter(
+    (npc) => !absentInteriorNpcs?.has(npc.id)
+  );
   const drawables: Array<{ y: number; draw: () => void }> = [];
 
   for (const npc of npcs) {

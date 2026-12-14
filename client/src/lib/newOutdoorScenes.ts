@@ -11,6 +11,7 @@
 
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import { getLivingWorldSnapshot } from './livingNpcSchedule';
 import type { TownSeason } from './townSeason';
 import {
   drawCachedFoliageCanopy,
@@ -3936,18 +3937,23 @@ export function drawNightMarketScene(
     rect(ctx, sx + 128, 388, 8, 14, '#cbd5e1');
 
     // NB3 Studio-64 Blue Panda Owner 「拉面」 & Red Fox Chef 「阿焰」 warmly serving behind the Ramen Counter!
+    // Single-location rule: hide 「拉面」 here whenever he stepped next door to Windwhisper Tavern!
+    const livingNow = getLivingWorldSnapshot(skyMode);
+    const ramianAtRamenShop = !livingNow.absentInteriorNpcs.has('npc_ramian');
     ctx.save();
     ctx.beginPath();
     ctx.rect(sx + 24, 316, sw - 48, 92);
     ctx.clip();
-    const drewNb3Ramian = drawNb3Sprite(ctx, 'town_ramian_bluepanda', sx + 178, 434, {
-      facing: 'right',
-      moving: false,
-      timeMs,
-      scale: 1.72,
-      drawShadow: false,
-      entityKey: 'night_market_ramian_stall',
-    });
+    const drewNb3Ramian =
+      ramianAtRamenShop &&
+      drawNb3Sprite(ctx, 'town_ramian_bluepanda', sx + 178, 434, {
+        facing: 'right',
+        moving: false,
+        timeMs,
+        scale: 1.72,
+        drawShadow: false,
+        entityKey: 'night_market_ramian_stall',
+      });
     const drewNb3Ayan = drawNb3Sprite(ctx, 'interior_npc_ayan', sx + 246, 436, {
       facing: 'left',
       moving: false,
@@ -4529,14 +4535,8 @@ export function drawNightMarketScene(
       ctx.restore();
     }
 
-    // 6. RF崔铭哲 (Wizard-Bard Wolf Shopkeeper) welcoming guests warmly on the front porch!
-    drawNb3Sprite(ctx, 'town_rf_cuimingzhe', ax + 82, 476, {
-      facing: 'right',
-      timeMs,
-      drawShadow: true,
-      scale: 2.0,
-      entityKey: 'night_market_rf_cui_porch',
-    });
+    // 6. Subtle glowing warm welcome lantern on the porch (RF崔铭哲 is strictly inside his stage OR visiting Windwhisper Tavern — zero duplicate street clone!)
+    drawPixelGlow(ctx, ax + 82, 456, 28, 22, '#60a5fa', 0.22 * glowMult);
 
     // Subtle Wet Sapphire & Golden Lantern Reflection Sheen along curb plinth
     ctx.save();

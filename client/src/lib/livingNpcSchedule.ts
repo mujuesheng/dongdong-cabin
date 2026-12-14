@@ -33,6 +33,8 @@ export interface TavernDynamicPatron {
   id: string;
   /** Optional outdoor TownNpcId that vacates outdoors while drinking here */
   outdoorNpcId?: TownNpcId;
+  /** Optional interior NPC id (`npc_ramian`, `npc_rf_cui`, etc.) that vacates its home shop while visiting here */
+  interiorNpcId?: string;
   nb3SpriteId: string;
   name: string;
   shortName: string;
@@ -60,6 +62,8 @@ export interface LivingWorldSnapshot {
   lingxunStatusLabel: string;
   /** Outdoor town NPCs currently visiting Windwhisper Tavern (hide outdoors to prevent clones!) */
   npcsInTavern: ReadonlySet<TownNpcId>;
+  /** Interior shop NPCs currently visiting Windwhisper Tavern (hide inside their shop/window to prevent clones!) */
+  absentInteriorNpcs: ReadonlySet<string>;
   /** Full list of dynamic patrons currently inside Windwhisper Tavern (including Lingxun when inside) */
   tavernPatrons: readonly TavernDynamicPatron[];
 }
@@ -92,6 +96,7 @@ const TAVERN_SEATS = [
 interface PatronCandidate {
   id: string;
   outdoorNpcId?: TownNpcId;
+  interiorNpcId?: string;
   nb3SpriteId: string;
   name: string;
   shortName: string;
@@ -213,6 +218,7 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
   },
   {
     id: 'patron_ramian',
+    interiorNpcId: 'npc_ramian',
     nb3SpriteId: 'town_ramian_bluepanda',
     name: '蓝熊猫·拉面',
     shortName: '拉面',
@@ -224,10 +230,30 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
     duskWeight: 0.36,
     nightWeight: 0.58,
     dailyGiftCoins: 10,
-    greeting: '嘿！我趁汤锅小火慢炖的空档溜过来找室友凌巽碰一杯～隔壁拉面馆走两步就到🍜🍻',
+    greeting: '嘿！我趁汤锅小火慢炖的空档把摊位交给阿焰，溜过来找室友凌巽碰一杯～🍜🍻',
     lines: [
       '凌巽放假最爱到处探店找好吃的，每次他回来都能给我安利一堆新奇汤底灵感！',
-      '来来来，喝完这杯去我拉面馆嗦碗热乎的夜宵面，包你元气满满⚡',
+      '等我喝完这杯柚子气泡饮就回隔壁拉面馆继续颠勺，待会儿来嗦碗热乎夜宵面呀⚡',
+    ],
+  },
+  {
+    id: 'patron_rf_cui',
+    interiorNpcId: 'npc_rf_cui',
+    nb3SpriteId: 'town_rf_cuimingzhe',
+    name: '魔导吟游狼·RF崔铭哲',
+    shortName: 'RF崔铭哲',
+    emoji: '🔮',
+    title: '星弦魔法铺主理人 · 偶来小酌的吟游诗人',
+    accent: '#60a5fa',
+    drinkName: '蓝莓星露热红酒',
+    dayWeight: 0.08,
+    duskWeight: 0.28,
+    nightWeight: 0.48,
+    dailyGiftCoins: 10,
+    greeting: '刚好魔法铺今晚歇一会儿琴弦，过来风语酒馆点杯蓝莓星露热饮，顺便听听大家聊冒险趣事🔮🍷',
+    lines: [
+      '风语酒馆的壁炉声和吊灯风铃特别治愈，待会儿回魔法铺聚光灯舞台还能写进新歌里🎵',
+      '能和凌巽、拉面还有小镇的大家在酒馆偶遇小酌，这就是活生生的福瑞小镇最棒的时刻✨',
     ],
   },
 ];
@@ -335,6 +361,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
 
   // 2. Build dynamic Windwhisper Tavern patrons (organic, weighted by day/dusk/night)
   const npcsInTavern = new Set<TownNpcId>();
+  const absentInteriorNpcs = new Set<string>();
   const tavernPatrons: TavernDynamicPatron[] = [];
 
   // Place Lingxun inside tavern if his current living activity is tavern_bar or tavern_board
@@ -404,9 +431,13 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     if (patron.outdoorNpcId) {
       npcsInTavern.add(patron.outdoorNpcId);
     }
+    if (patron.interiorNpcId) {
+      absentInteriorNpcs.add(patron.interiorNpcId);
+    }
     tavernPatrons.push({
       id: patron.id,
       outdoorNpcId: patron.outdoorNpcId,
+      interiorNpcId: patron.interiorNpcId,
       nb3SpriteId: patron.nb3SpriteId,
       name: patron.name,
       shortName: patron.shortName,
@@ -430,28 +461,29 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     lingxunLocation,
     lingxunStatusLabel: lingxunStatusMap[lingxunLocation],
     npcsInTavern,
+    absentInteriorNpcs,
     tavernPatrons,
   };
 }
 
 /**
  * Helper to check whether Lingxun is currently strolling in a given outdoor zone,
- * returning safe collision-free patrol coordinates for that scenic zone!
+ * returning safe collision-free 2D roaming bounds for that scenic zone!
  */
 export function getLingxunOutdoorRoamPlacement(
   zone: TownNpcZone,
   snapshot: LivingWorldSnapshot
-): { homeX: number; y: number; minX: number; maxX: number } | null {
+): { homeX: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null {
   if (snapshot.lingxunLocation !== zone) return null;
   switch (zone) {
     case 'market':
-      return { homeX: 316, y: 296, minX: 224, maxX: 416 };
+      return { homeX: 316, y: 296, minX: 160, maxX: 480, minY: 266, maxY: 334 };
     case 'pond':
-      return { homeX: 236, y: 324, minX: 146, maxX: 332 };
+      return { homeX: 236, y: 326, minX: 110, maxX: 390, minY: 316, maxY: 342 };
     case 'farm':
-      return { homeX: 312, y: 304, minX: 210, maxX: 412 };
+      return { homeX: 312, y: 304, minX: 170, maxX: 460, minY: 276, maxY: 336 };
     case 'hotspring':
-      return { homeX: 216, y: 308, minX: 120, maxX: 316 };
+      return { homeX: 216, y: 312, minX: 90, maxX: 340, minY: 298, maxY: 338 };
     default:
       return null;
   }
