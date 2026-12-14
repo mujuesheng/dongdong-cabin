@@ -1924,7 +1924,7 @@ export function HollowDungeonGame({
   petRef.current = pet;
 
   const simRef = useRef(createInitialSim());
-  const pixelFxRef = useRef<PixelFxManager>(new PixelFxManager(12));
+  const pixelFxRef = useRef<PixelFxManager>(new PixelFxManager(18));
   const lastSparkAtRef = useRef<number>(0);
   const lastSlashAtRef = useRef<number>(0);
   const lastPoofAtRef = useRef<number>(0);
@@ -7444,6 +7444,15 @@ export function HollowDungeonGame({
             const upHalfW = Math.round(36 * (0.65 + 0.35 * rarityRangeMult));
             weaponSfx.playWeaponAttack(curWeapon, 2, { isUppercut: true });
             addShake(sim.cam, 2.8, 95, 0, -1);
+            // patch-gg/pixelfx signature Rising Dragon Uppercut crescent + comic impact star!
+            pixelFxRef.current.spawn('uppercut', sim.px, sim.py + 2, {
+              scale: 0.78,
+              flip: sim.facing < 0,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.38,
+              maxDuration: 0.56,
+              sfx: false,
+            });
             sim.slashEffects.push({
               x: sim.px,
               y: sim.py - 18,
@@ -7641,20 +7650,73 @@ export function HollowDungeonGame({
           if (isSpinMove) {
             spawnParticles(sim.px, sim.py - 18, colorCore, 8, 3.0, 0.01);
             addShake(sim.cam, 2.4, 85);
+            pixelFxRef.current.spawn('spin_slash', sim.px, sim.py - 14, {
+              scale: 0.66,
+              flip: sim.facing < 0,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.5,
+              maxDuration: 0.36,
+              sfx: false,
+            });
           } else if (isSwordThrust || (style === 'spear' && comboStep === 2)) {
             const tipX = sim.px + Math.cos(slashAngle) * (totalRange * 0.88);
             const tipY = sim.py - 18 + Math.sin(slashAngle) * (totalRange * 0.88);
             spawnParticles(tipX, tipY, '#ffffff', 9, 3.6, 0.02, 'spark', colorOuter);
             addShake(sim.cam, 2.9, 95, Math.cos(slashAngle), Math.sin(slashAngle));
+            // patch-gg/pixelfx piercing thrust streak + 4-point flare star!
+            pixelFxRef.current.spawn('thrust', sim.px, sim.py - 12, {
+              scale: 0.72,
+              flip: Math.cos(slashAngle) < 0,
+              rotateRad: Math.cos(slashAngle) < 0 ? slashAngle - Math.PI : slashAngle,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.48,
+              maxDuration: 0.42,
+              sfx: false,
+            });
+          } else if (style === 'spear') {
+            pixelFxRef.current.spawn('spear_sweep', sim.px, sim.py - 12, {
+              scale: 0.64,
+              flip: Math.cos(slashAngle) < 0,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.45,
+              maxDuration: 0.36,
+              sfx: false,
+            });
           } else if (isHammerSlam) {
             const slamX = sim.px + Math.cos(slashAngle) * (totalRange * 0.58);
             const slamY = sim.py - 2;
             spawnRing(slamX, slamY - 4, Math.max(48, totalRange * 0.65), colorOuter, 210);
             spawnParticles(slamX, slamY - 6, '#94a3b8', 10, 3.6, 0.14, 'shard', colorOuter);
             addShake(sim.cam, 4.6, 145, 0, 1);
+            // patch-gg/pixelfx heavy hammer wedge slam + shockwave dome + flying pixel rocks!
+            pixelFxRef.current.spawn('hammer_smash', sim.px, sim.py + 2, {
+              scale: 0.72,
+              flip: Math.cos(slashAngle) < 0,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.55,
+              maxDuration: 0.65,
+              sfx: false,
+            });
+          } else if (style === 'dagger' && isFinisher) {
+            pixelFxRef.current.spawn('dagger_flurry', sim.px, sim.py - 12, {
+              scale: 0.68,
+              flip: Math.cos(slashAngle) < 0,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.5,
+              maxDuration: 0.42,
+              sfx: false,
+            });
           } else if (isScytheFinisher) {
             spawnParticles(sim.px, sim.py - 18, colorCore, 10, 3.4, 0.02, 'spark', colorOuter);
             addShake(sim.cam, 3.4, 115);
+            pixelFxRef.current.spawn('scythe_reap', sim.px, sim.py - 12, {
+              scale: 0.72,
+              flip: Math.cos(slashAngle) < 0,
+              palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+              speed: 1.45,
+              maxDuration: 0.42,
+              sfx: false,
+            });
           } else if (isFanBloom) {
             const fxX = sim.px + Math.cos(slashAngle) * (totalRange * 0.55);
             const fxY = sim.py - 18 + Math.sin(slashAngle) * (totalRange * 0.55);
@@ -7665,6 +7727,14 @@ export function HollowDungeonGame({
             spawnParticles(fxX, fxY, colorCore, 8, 3.0, 0.03);
             if (style === 'greatsword' || style === 'axe') {
               addShake(sim.cam, 3.2, 110, Math.cos(slashAngle), Math.sin(slashAngle));
+              pixelFxRef.current.spawn('heavy_cleave', sim.px, sim.py - 12, {
+                scale: 0.72,
+                flip: Math.cos(slashAngle) < 0,
+                palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
+                speed: 1.48,
+                maxDuration: 0.44,
+                sfx: false,
+              });
             }
           }
 
@@ -8672,23 +8742,25 @@ export function HollowDungeonGame({
             const whipPal = resolveWeaponPixelFxPalette(curWeapon, curWeapon.colorOuter);
             const whipFxId: PixelFxId =
               wEff === 'frost'
-                ? 'hit_spark'
+                ? 'ice_shatter'
+                : wEff === 'poison'
+                ? 'acid_splash'
                 : wEff === 'firecracker'
                 ? 'small_explosion'
                 : wEff === 'darkHarvest'
                 ? 'dark_explosion'
-                : 'claw_swipe';
+                : 'whip_crack';
             pixelFxRef.current.spawn(whipFxId, tipX, tipY, {
               scale:
-                whipFxId === 'claw_swipe'
-                  ? 0.52
+                whipFxId === 'whip_crack'
+                  ? 0.62
                   : whipFxId === 'small_explosion'
                   ? 0.44
-                  : 0.46,
+                  : 0.52,
               flip: lashCos < 0,
               palette: whipPal,
-              speed: whipFxId === 'small_explosion' ? 2.0 : whipFxId === 'claw_swipe' ? 1.48 : 1.8,
-              maxDuration: whipFxId === 'small_explosion' ? 0.45 : 0.5,
+              speed: whipFxId === 'small_explosion' ? 2.0 : whipFxId === 'whip_crack' ? 1.55 : 1.75,
+              maxDuration: whipFxId === 'small_explosion' ? 0.45 : 0.48,
               sfx: false,
             });
           }
@@ -9077,6 +9149,13 @@ export function HollowDungeonGame({
                   en.vulnMs = Math.max(en.vulnMs ?? 0, 3200);
                   frozenCount += 1;
                   spawnRing(en.x, en.y - en.h * 0.5, 28, '#fef08a', 240);
+                  // Orbiting 3D golden pixel stars & little birds around stunned enemy head!
+                  pixelFxRef.current.spawn('status_stunned', en.x, en.y, {
+                    scale: Math.max(0.68, Math.min(1.25, en.h / 34)),
+                    speed: 1.15,
+                    maxDuration: en.kind === 'boss' ? 0.85 : 1.4,
+                    sfx: false,
+                  });
                 }
               }
             }
@@ -9637,6 +9716,22 @@ export function HollowDungeonGame({
         const diveWeapon = getFurryWeaponDef(diveWeaponId);
         weaponSfx.playWeaponAttack(diveWeapon, 2, { isDiveSlamLand: true });
         addShake(sim.cam, 6.8, 220, 0, 1);
+        // patch-gg/pixelfx ground-pound hammer shockwave + quake earth cracks!
+        pixelFxRef.current.spawn('hammer_smash', sim.px, sim.py + 2, {
+          scale: 0.86,
+          flip: sim.facing < 0,
+          palette: resolveWeaponPixelFxPalette(diveWeapon, slamCol),
+          speed: 1.5,
+          maxDuration: 0.72,
+          sfx: false,
+        });
+        pixelFxRef.current.spawn('quake', sim.px, sim.py + 2, {
+          scale: 0.78,
+          palette: resolveWeaponPixelFxPalette(diveWeapon, slamCol),
+          speed: 1.35,
+          maxDuration: 0.62,
+          sfx: false,
+        });
         sim.slashEffects.push({
           x: sim.px,
           y: sim.py - 14,
@@ -10889,6 +10984,13 @@ export function HollowDungeonGame({
               soulOrbs: 0,
               skipWeaponTalent: true,
             });
+            pixelFxRef.current.spawn('ice_shatter', en.x, en.y - en.h * 0.45, {
+              scale: Math.max(0.45, Math.min(0.9, en.h / 42)),
+              palette: 'ice',
+              speed: 1.55,
+              maxDuration: 0.42,
+              sfx: false,
+            });
           }
         }
         if (en.poisonMs && en.poisonMs > 0) {
@@ -10902,6 +11004,13 @@ export function HollowDungeonGame({
               soulOrbs: 0,
               skipWeaponTalent: true,
             });
+            pixelFxRef.current.spawn('acid_splash', en.x, en.y - en.h * 0.4, {
+              scale: Math.max(0.45, Math.min(0.88, en.h / 42)),
+              palette: 'poison',
+              speed: 1.5,
+              maxDuration: 0.44,
+              sfx: false,
+            });
           }
         }
         if (en.burnMs > 0) {
@@ -10914,6 +11023,14 @@ export function HollowDungeonGame({
               knockScale: 0,
               soulOrbs: 0,
               skipWeaponTalent: true,
+            });
+            // Contour-hugging pixel flames + smoke + embers from patch-gg/pixelfx!
+            pixelFxRef.current.spawn('status_burning', en.x, en.y, {
+              scale: Math.max(0.65, Math.min(1.25, en.h / 34)),
+              palette: 'fire',
+              speed: 1.2,
+              maxDuration: 0.52,
+              sfx: false,
             });
           }
           if (Math.random() < 0.28) {

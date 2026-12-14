@@ -23,6 +23,12 @@ import * as fxClawSwipe from './pixelfx/fx/melee/claw-swipe.js';
 import * as fxHeavyCleave from './pixelfx/fx/melee/heavy-cleave.js';
 import * as fxScytheReap from './pixelfx/fx/melee/scythe-reap.js';
 import * as fxSpinSlash from './pixelfx/fx/melee/spin-slash.js';
+import * as fxUppercut from './pixelfx/fx/melee/uppercut.js';
+import * as fxHammerSmash from './pixelfx/fx/melee/hammer-smash.js';
+import * as fxThrust from './pixelfx/fx/melee/thrust.js';
+import * as fxSpearSweep from './pixelfx/fx/melee/spear-sweep.js';
+import * as fxDaggerFlurry from './pixelfx/fx/melee/dagger-flurry.js';
+import * as fxWhipCrack from './pixelfx/fx/melee/whip-crack.js';
 
 // Impacts
 import * as fxHitSpark from './pixelfx/fx/impacts/hit-spark.js';
@@ -31,15 +37,23 @@ import * as fxBluntHit from './pixelfx/fx/impacts/blunt-hit.js';
 import * as fxShieldBlock from './pixelfx/fx/impacts/shield-block.js';
 import * as fxParry from './pixelfx/fx/impacts/parry.js';
 
-// Elemental, Fire, Explosions, Ice, Lightning, Arcane
+// Elemental, Fire, Explosions, Ice, Nature, Lightning, Arcane
 import * as fxFireRing from './pixelfx/fx/fire/fire-ring.js';
 import * as fxSmallExplosion from './pixelfx/fx/explosions/small-explosion.js';
 import * as fxPlasmaExplosion from './pixelfx/fx/explosions/plasma-explosion.js';
 import * as fxFireworkBurst from './pixelfx/fx/explosions/firework-burst.js';
 import * as fxFrostNova from './pixelfx/fx/ice/frost-nova.js';
+import * as fxIceShatter from './pixelfx/fx/ice/ice-shatter.js';
+import * as fxAcidSplash from './pixelfx/fx/nature/acid-splash.js';
+import * as fxQuake from './pixelfx/fx/nature/quake.js';
 import * as fxZapHit from './pixelfx/fx/lightning/zap-hit.js';
 import * as fxThunderclap from './pixelfx/fx/lightning/thunderclap.js';
 import * as fxManaBurst from './pixelfx/fx/arcane/mana-burst.js';
+
+// Silhouette-Wrapping Status Auras (pure overlay — zero grey dummy paint!)
+import * as fxStatusBurning from './pixelfx/fx/status/burning.js';
+import * as fxStatusStunned from './pixelfx/fx/status/stunned.js';
+import * as fxStatusHaste from './pixelfx/fx/status/haste.js';
 
 // Shadow, Sci-Fi, Horror, Spawn
 import * as fxDarkExplosion from './pixelfx/fx/shadow/dark-explosion.js';
@@ -61,6 +75,12 @@ export type PixelFxId =
   | 'heavy_cleave'
   | 'scythe_reap'
   | 'spin_slash'
+  | 'uppercut'
+  | 'hammer_smash'
+  | 'thrust'
+  | 'spear_sweep'
+  | 'dagger_flurry'
+  | 'whip_crack'
   | 'hit_spark'
   | 'crit_hit'
   | 'blunt_hit'
@@ -71,6 +91,9 @@ export type PixelFxId =
   | 'plasma_explosion'
   | 'firework_burst'
   | 'frost_nova'
+  | 'ice_shatter'
+  | 'acid_splash'
+  | 'quake'
   | 'zap_hit'
   | 'thunderclap'
   | 'mana_burst'
@@ -82,7 +105,10 @@ export type PixelFxId =
   | 'holy_pillar'
   | 'heal'
   | 'heal_aoe'
-  | 'collect_burst';
+  | 'collect_burst'
+  | 'status_burning'
+  | 'status_stunned'
+  | 'status_haste';
 
 export type PixelFxPaletteName =
   | 'fire'
@@ -112,6 +138,12 @@ const FX_REGISTRY: Record<PixelFxId, PixelFxModule> = {
   heavy_cleave: fxHeavyCleave as PixelFxModule,
   scythe_reap: fxScytheReap as PixelFxModule,
   spin_slash: fxSpinSlash as PixelFxModule,
+  uppercut: fxUppercut as PixelFxModule,
+  hammer_smash: fxHammerSmash as PixelFxModule,
+  thrust: fxThrust as PixelFxModule,
+  spear_sweep: fxSpearSweep as PixelFxModule,
+  dagger_flurry: fxDaggerFlurry as PixelFxModule,
+  whip_crack: fxWhipCrack as PixelFxModule,
   hit_spark: fxHitSpark as PixelFxModule,
   crit_hit: fxCritHit as PixelFxModule,
   blunt_hit: fxBluntHit as PixelFxModule,
@@ -122,6 +154,9 @@ const FX_REGISTRY: Record<PixelFxId, PixelFxModule> = {
   plasma_explosion: fxPlasmaExplosion as PixelFxModule,
   firework_burst: fxFireworkBurst as PixelFxModule,
   frost_nova: fxFrostNova as PixelFxModule,
+  ice_shatter: fxIceShatter as PixelFxModule,
+  acid_splash: fxAcidSplash as PixelFxModule,
+  quake: fxQuake as PixelFxModule,
   zap_hit: fxZapHit as PixelFxModule,
   thunderclap: fxThunderclap as PixelFxModule,
   mana_burst: fxManaBurst as PixelFxModule,
@@ -134,7 +169,55 @@ const FX_REGISTRY: Record<PixelFxId, PixelFxModule> = {
   heal: fxHeal as PixelFxModule,
   heal_aoe: fxHealAoe as PixelFxModule,
   collect_burst: fxCollectBurst as PixelFxModule,
+  status_burning: fxStatusBurning as PixelFxModule,
+  status_stunned: fxStatusStunned as PixelFxModule,
+  status_haste: fxStatusHaste as PixelFxModule,
 };
+
+const FX_DEFAULT_SFX: Partial<Record<PixelFxId, PixelFxSfxId | false>> = {
+  acid_splash: 'hit_spark',
+  quake: 'ground_slam',
+  status_burning: false,
+  status_stunned: false,
+  status_haste: false,
+};
+
+/** Compact rounded furry-body silhouette mask so contour-wrapping status FX hug creatures cleanly without drawing a humanoid dummy. */
+let cachedCompactActor: {
+  mask: { w: number; h: number; data: Uint8Array };
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  head: [number, number];
+  chest: [number, number];
+} | null = null;
+
+function getCompactSilhouetteActor() {
+  if (cachedCompactActor) return cachedCompactActor;
+  const w = 22;
+  const h = 32;
+  const data = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = (x + 0.5 - w / 2) / (w * 0.44);
+      const ny = (y + 0.5 - h * 0.52) / (h * 0.46);
+      if (nx * nx + ny * ny <= 1.0) {
+        data[y * w + x] = 1;
+      }
+    }
+  }
+  cachedCompactActor = {
+    mask: { w, h, data },
+    x: -Math.floor(w / 2),
+    y: -h,
+    w,
+    h,
+    head: [0, -h + 6],
+    chest: [0, -Math.round(h * 0.5)],
+  };
+  return cachedCompactActor;
+}
 
 export interface PixelFxSpawnOptions {
   /** Scale multiplier when blitting to destination canvas (default 1.0) */
@@ -265,6 +348,13 @@ export class PixelFxManager {
       seed: opts.seed ?? ((seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0) % 99991) + 1,
     };
 
+    if (
+      (id === 'status_burning' || id === 'status_stunned' || id === 'status_haste') &&
+      !fxOpts.actor
+    ) {
+      fxOpts.actor = getCompactSilhouetteActor();
+    }
+
     if (opts.palette) {
       const ramp = typeof opts.palette === 'string' ? PAL[opts.palette] : opts.palette;
       if (ramp && ramp.length > 0) {
@@ -281,8 +371,16 @@ export class PixelFxManager {
         this.active.shift();
       }
       if (opts.sfx !== false) {
-        const sfxId: PixelFxSfxId = typeof opts.sfx === 'string' ? opts.sfx : id;
-        pixelfxAudio.play(sfxId, opts.sfxVolume ?? 0.92);
+        const defaultSfx = FX_DEFAULT_SFX[id];
+        const sfxId: PixelFxSfxId | false =
+          typeof opts.sfx === 'string'
+            ? opts.sfx
+            : defaultSfx !== undefined
+            ? defaultSfx
+            : (id as PixelFxSfxId);
+        if (sfxId !== false) {
+          pixelfxAudio.play(sfxId, opts.sfxVolume ?? 0.92);
+        }
       }
       const naturalDur = Math.max(0.45, Math.min(4.2, (mod.meta?.duration ?? 1.4) + 0.15));
       const stopAfter = opts.maxDuration ? Math.max(0.2, opts.maxDuration) : Infinity;
