@@ -1979,7 +1979,7 @@ export function PixelRoomInterior({
               stroke={hoveredId === b.id ? '#fef08a' : 'transparent'}
               strokeWidth="2"
               strokeDasharray="4 3"
-              rx="3"
+              rx="0"
               className="cursor-pointer"
               onMouseEnter={() => setHoveredId(b.id)}
               onMouseLeave={() => setHoveredId(null)}
@@ -2028,24 +2028,32 @@ export function PixelRoomInterior({
                     }}
                   >
                     <rect
-                      x={clampedX - boxW / 2 + 0.8}
-                      y={pillY + 1}
+                      x={clampedX - boxW / 2 + 1.1}
+                      y={pillY + 1.2}
                       width={boxW}
                       height={boxH}
-                      rx="2.6"
+                      rx="0"
                       fill="#070412"
-                      opacity="0.55"
+                      opacity="0.65"
                     />
                     <rect
                       x={clampedX - boxW / 2}
                       y={pillY}
                       width={boxW}
                       height={boxH}
-                      rx="2.6"
+                      rx="0"
                       fill={isArcadeDoor ? '#1a0b3b' : '#140624'}
-                      fillOpacity="0.92"
+                      fillOpacity="0.96"
                       stroke={borderCol}
-                      strokeWidth={isFocused ? '1' : '0.65'}
+                      strokeWidth={isFocused ? '1.1' : '0.85'}
+                    />
+                    <rect
+                      x={clampedX - boxW / 2 + 0.8}
+                      y={pillY + 0.7}
+                      width={Math.max(2, boxW - 1.6)}
+                      height={0.65}
+                      fill="#ffffff"
+                      opacity="0.28"
                     />
                     <polygon
                       points={`${clampedX - 2.2},${pillY + boxH} ${clampedX + 2.2},${pillY + boxH} ${clampedX},${pillY + boxH + 2.6}`}
@@ -2078,24 +2086,32 @@ export function PixelRoomInterior({
                   }}
                 >
                   <rect
-                    x={clampedX - boxW / 2 + 0.8}
-                    y={pillY + 1}
+                    x={clampedX - boxW / 2 + 1.1}
+                    y={pillY + 1.2}
                     width={boxW}
                     height={boxH}
-                    rx="2.6"
+                    rx="0"
                     fill="#1a0d04"
-                    opacity="0.45"
+                    opacity="0.58"
                   />
                   <rect
                     x={clampedX - boxW / 2}
                     y={pillY}
                     width={boxW}
                     height={boxH}
-                    rx="2.6"
+                    rx="0"
                     fill="#fef3c7"
-                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    fillOpacity={isFocused ? '0.98' : '0.92'}
                     stroke={isFocused ? '#b45309' : '#78350f'}
-                    strokeWidth={isFocused ? '0.95' : '0.65'}
+                    strokeWidth={isFocused ? '1.1' : '0.85'}
+                  />
+                  <rect
+                    x={clampedX - boxW / 2 + 0.8}
+                    y={pillY + 0.7}
+                    width={Math.max(2, boxW - 1.6)}
+                    height={0.65}
+                    fill="#ffffff"
+                    opacity="0.5"
                   />
                   <polygon
                     points={`${clampedX - 2.2},${pillY + boxH} ${clampedX + 2.2},${pillY + boxH} ${clampedX},${pillY + boxH + 2.6}`}

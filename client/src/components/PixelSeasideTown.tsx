@@ -1464,24 +1464,32 @@ export function PixelSeasideTown({
                 >
                   <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
                   <rect
-                    x={cx - boxW / 2 + 0.9}
-                    y={ty + 1.1}
+                    x={cx - boxW / 2 + 1.1}
+                    y={ty + 1.2}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill="#081424"
-                    opacity="0.55"
+                    opacity="0.65"
                   />
                   <rect
                     x={cx - boxW / 2}
                     y={ty}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill={isLh && !lighthouseCleared ? '#0b1e28' : '#0e2238'}
-                    fillOpacity={isFocused ? '0.95' : '0.86'}
+                    fillOpacity={isFocused ? '0.98' : '0.92'}
                     stroke={isFocused ? resolvedAccent : isLh ? resolvedAccent : '#38bdf8'}
-                    strokeWidth={isFocused ? '1.05' : '0.68'}
+                    strokeWidth={isFocused ? '1.15' : '0.85'}
+                  />
+                  <rect
+                    x={cx - boxW / 2 + 0.8}
+                    y={ty + 0.7}
+                    width={Math.max(2, boxW - 1.6)}
+                    height={0.65}
+                    fill="#bae6fd"
+                    opacity="0.3"
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}

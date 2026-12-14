@@ -13203,13 +13203,17 @@ export function HollowDungeonGame({
           <div className="px-hud-bar max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-26rem)] gap-2 px-2.5 py-1.5">
             <div
               title={`灵魂容器（命中敌人吸收灵魂，按 ${getActionShortLabel(keybinds, 'spell')} 释放灵魂冲击波 / 按 ${getActionShortLabel(keybinds, 'heal')} 回血）`}
-              className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_0_0_1px_var(--px-frame-hi)]"
+              className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#0b1020] shadow-[inset_0_0_0_2px_var(--px-frame-hi),0_2px_0_0_var(--px-ink)]"
             >
               <div
-                className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-sky-300 to-white transition-all duration-150"
-                style={{ height: `${hud.soul}%` }}
+                className="absolute inset-x-0 bottom-0 bg-[#38bdf8] shadow-[inset_0_2px_0_#e0f2fe,inset_0_-2px_0_#0369a1] transition-all duration-150"
+                style={{
+                  height: `${hud.soul}%`,
+                  backgroundImage:
+                    'repeating-linear-gradient(0deg, transparent 0px, transparent 5px, rgba(6, 20, 44, 0.28) 5px, rgba(6, 20, 44, 0.28) 6px)',
+                }}
               />
-              <span className="relative z-10 font-mono text-[9px] font-black text-slate-900 drop-shadow-[0_0_2px_#ffffff]">
+              <span className="relative z-10 font-mono text-[10px] font-black text-white [text-shadow:0_1px_0_#09080f,1px_0_0_#09080f,-1px_0_0_#09080f,0_-1px_0_#09080f]">
                 {hud.soul}
               </span>
             </div>
@@ -13279,13 +13283,13 @@ export function HollowDungeonGame({
                   {Array.from({ length: hud.maxHp }).map((_, i) => (
                     <div
                       key={i}
-                      className={`flex h-3.5 w-3 items-center justify-center rounded-t-full rounded-b-xs border transition-all ${
+                      className={`flex h-4 w-3.5 items-center justify-center border-2 transition-all ${
                         i < hud.hp
-                          ? 'border-white bg-slate-100 text-slate-900 shadow-[0_0_5px_rgba(255,255,255,0.55)]'
-                          : 'border-slate-700 bg-slate-900/70 text-slate-700'
+                          ? 'border-[#09080f] bg-[#f8fafc] text-[#09080f] shadow-[inset_0_2px_0_#ffffff,inset_0_-2px_0_#94a3b8,0_2px_0_#09080f]'
+                          : 'border-[#09080f] bg-[#1a1626] text-[#3f3856] shadow-[inset_0_2px_0_rgba(0,0,0,0.5)]'
                       }`}
                     >
-                      <span className="text-[6px] font-black">••</span>
+                      <span className="text-[7px] leading-none font-black">▪▪</span>
                     </div>
                   ))}
                 </div>
@@ -13363,7 +13367,10 @@ export function HollowDungeonGame({
                   }}
                   style={
                     active
-                      ? { boxShadow: `0 0 8px ${isTrialRelic ? 'rgba(250,204,21,0.85)' : w.glowRgba}` }
+                      ? {
+                          boxShadow:
+                            'inset 0 2px 0 rgba(255,255,255,0.3), inset 0 -3px 0 rgba(0,0,0,0.45), 0 2px 0 #09080f',
+                        }
                       : undefined
                   }
                   className={`flex items-center gap-0.5 rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all ${
@@ -14117,36 +14124,32 @@ export function HollowDungeonGame({
                 {hud.bossHp} / {hud.bossMaxHp}
               </span>
             </div>
-            <div className="relative h-3.5 w-full rounded-full border-2 border-slate-300 bg-slate-950/90">
-              <div className="h-full w-full overflow-hidden rounded-full">
+            <div className="px-bar relative h-4 w-full">
+              <div className="h-full w-full overflow-hidden">
                 <div
-                  className={`h-full bg-gradient-to-r transition-all duration-150 ${barGradient}`}
+                  className={`px-bar-fill bg-gradient-to-r transition-all duration-150 ${barGradient}`}
                   style={{ width: `${bossHpPct}%` }}
                 />
               </div>
-              {/* 25% Final Desperation Milestone Tick */}
+              {/* 25% Final Desperation Milestone Pixel Notch */}
               <div
                 aria-hidden="true"
-                className="absolute inset-y-[-3px] left-[25%] -translate-x-1/2 flex flex-col items-center"
+                className="absolute inset-y-[-2px] left-[25%] -translate-x-1/2 flex flex-col items-center"
               >
                 <div
-                  className={`h-full w-[2.5px] rounded-full transition-opacity duration-200 ${
-                    bossHpPct > 25
-                      ? 'bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 shadow-[0_0_6px_rgba(251,191,36,0.95)]'
-                      : 'bg-amber-400/45'
+                  className={`h-full w-[3px] border border-[#09080f] transition-opacity duration-200 ${
+                    bossHpPct > 25 ? 'bg-amber-300' : 'bg-amber-900/60'
                   }`}
                 />
               </div>
-              {/* 50% Phase 2 Enrage Milestone Tick */}
+              {/* 50% Phase 2 Enrage Milestone Pixel Notch */}
               <div
                 aria-hidden="true"
-                className="absolute inset-y-[-3px] left-[50%] -translate-x-1/2 flex flex-col items-center"
+                className="absolute inset-y-[-2px] left-[50%] -translate-x-1/2 flex flex-col items-center"
               >
                 <div
-                  className={`h-full w-[2.5px] rounded-full transition-opacity duration-200 ${
-                    bossHpPct > 50
-                      ? 'bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 shadow-[0_0_6px_rgba(251,191,36,0.95)]'
-                      : 'bg-amber-400/45'
+                  className={`h-full w-[3px] border border-[#09080f] transition-opacity duration-200 ${
+                    bossHpPct > 50 ? 'bg-amber-300' : 'bg-amber-900/60'
                   }`}
                 />
               </div>

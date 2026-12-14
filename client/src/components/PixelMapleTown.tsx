@@ -981,17 +981,17 @@ export function PixelMapleTown({
 
             {hoveredId === 'fox_miko' && !playerAction && (
               <g className="pointer-events-none">
-                <rect x="492.9" y="207.1" width="54" height="14.5" rx="3" fill="#18080a" opacity="0.62" />
+                <rect x="493.1" y="207.2" width="54" height="14.5" rx="0" fill="#18080a" opacity="0.68" />
                 <rect
                   x="492"
                   y="206"
                   width="54"
                   height="14.5"
-                  rx="3"
+                  rx="0"
                   fill="#2b1014"
-                  fillOpacity="0.96"
+                  fillOpacity="0.98"
                   stroke="#fb923c"
-                  strokeWidth="1"
+                  strokeWidth="1.05"
                 />
                 <polygon points="517.7,220.5 522.3,220.5 520,223.2" fill="#fb923c" />
                 <text
@@ -1069,24 +1069,32 @@ export function PixelMapleTown({
                 >
                   <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
                   <rect
-                    x={cx - boxW / 2 + 0.9}
-                    y={ty + 1.1}
+                    x={cx - boxW / 2 + 1.1}
+                    y={ty + 1.2}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill="#18080a"
-                    opacity="0.62"
+                    opacity="0.68"
                   />
                   <rect
                     x={cx - boxW / 2}
                     y={ty}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill={isTorii && !mapleParadeCleared ? '#1e0812' : '#2b1014'}
-                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    fillOpacity={isFocused ? '0.98' : '0.92'}
                     stroke={isFocused ? resolvedAccent : isTorii ? resolvedAccent : '#f59e0b'}
-                    strokeWidth={isFocused ? '1.05' : '0.68'}
+                    strokeWidth={isFocused ? '1.15' : '0.85'}
+                  />
+                  <rect
+                    x={cx - boxW / 2 + 0.8}
+                    y={ty + 0.7}
+                    width={Math.max(2, boxW - 1.6)}
+                    height={0.65}
+                    fill="#fde68a"
+                    opacity="0.32"
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}

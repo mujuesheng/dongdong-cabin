@@ -384,8 +384,8 @@ function MapNodePlaque({
   const h = 36;
   return (
     <g transform={`translate(${x}, ${y})`}>
-      {/* Drop shadow */}
-      <rect x={-width / 2 + 2} y={-h / 2 + 3} width={width} height={h} rx={10} fill="#1c1108" opacity={0.38} />
+      {/* Crisp 16-bit Pixel Drop Shadow */}
+      <rect x={-width / 2 + 2.5} y={-h / 2 + 3} width={width} height={h} rx={0} fill="#1c1108" opacity={0.48} />
       {/* Hover halo */}
       {isHovered && (
         <rect
@@ -393,35 +393,35 @@ function MapNodePlaque({
           y={-h / 2 - 3}
           width={width + 6}
           height={h + 6}
-          rx={12}
+          rx={0}
           fill="#fde047"
-          opacity={0.45}
+          opacity={0.48}
         />
       )}
-      {/* Parchment / slate plaque */}
+      {/* Parchment / slate pixel plaque */}
       <rect
         x={-width / 2}
         y={-h / 2}
         width={width}
         height={h}
-        rx={9.5}
+        rx={0}
         fill={isCurrent ? '#fef08a' : isOpen ? '#fffdf4' : '#f1f5f9'}
-        stroke={isCurrent ? '#dc2626' : isHovered ? '#b45309' : isOpen ? '#7c4a21' : '#64748b'}
-        strokeWidth={isCurrent ? 2.4 : 1.8}
+        stroke={isCurrent ? '#dc2626' : isHovered ? '#b45309' : isOpen ? '#3b200e' : '#334155'}
+        strokeWidth={isCurrent ? 2.4 : 2}
       />
       <rect
         x={-width / 2 + 2.5}
         y={-h / 2 + 2.5}
         width={width - 5}
         height={h - 5}
-        rx={7}
+        rx={0}
         fill="none"
-        stroke={isCurrent ? '#f59e0b' : isOpen ? '#e6c589' : '#cbd5e1'}
-        strokeWidth={0.9}
+        stroke={isCurrent ? '#f59e0b' : isOpen ? '#d4a056' : '#94a3b8'}
+        strokeWidth={1.1}
       />
-      {/* Biome accent dots */}
-      <circle cx={-width / 2 + 9} cy={0} r={2.6} fill={accentColor} />
-      <circle cx={width / 2 - 9} cy={0} r={2.6} fill={accentColor} opacity={0.55} />
+      {/* Square pixel biome rivets */}
+      <rect x={-width / 2 + 6.5} y={-2.5} width={5} height={5} fill={accentColor} stroke="#1c1108" strokeWidth={0.8} />
+      <rect x={width / 2 - 11.5} y={-2.5} width={5} height={5} fill={accentColor} stroke="#1c1108" strokeWidth={0.8} opacity={0.75} />
       {/* Title & Subtitle */}
       <text
         x={0}
@@ -846,37 +846,37 @@ export function WorldMapModal({
         )}
 
         {isHovered && !isCurrent && (
-          <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={12} fill="#fde047" opacity={0.42} />
+          <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={0} fill="#fde047" opacity={0.45} />
         )}
 
-        <rect x={-w / 2 + 2} y={-h / 2 + 3.5} width={w} height={h} rx={9} fill="#2b1709" opacity={0.34} />
+        <rect x={-w / 2 + 2.5} y={-h / 2 + 3.5} width={w} height={h} rx={0} fill="#2b1709" opacity={0.45} />
 
         <rect
           x={-w / 2}
           y={-h / 2}
           width={w}
           height={h}
-          rx={9}
+          rx={0}
           fill={isCurrent ? '#fde68a' : isHovered ? '#fff8db' : '#fffdf4'}
-          stroke={isCurrent ? '#b91c1c' : isHovered ? '#9a3412' : '#7c4a21'}
-          strokeWidth={isCurrent ? 2.4 : 1.9}
+          stroke={isCurrent ? '#b91c1c' : isHovered ? '#9a3412' : '#3b200e'}
+          strokeWidth={isCurrent ? 2.4 : 2}
         />
         <rect
           x={-w / 2 + 2.5}
           y={-h / 2 + 2.5}
           width={w - 5}
           height={h - 5}
-          rx={6.5}
+          rx={0}
           fill="none"
-          stroke={isCurrent ? '#f59e0b' : '#e6c589'}
-          strokeWidth={0.9}
+          stroke={isCurrent ? '#f59e0b' : '#d4a056'}
+          strokeWidth={1.1}
         />
-        <circle cx={-w / 2 + 9} cy={0} r={2.4} fill={pin.badgeColor} />
-        <circle cx={w / 2 - 9} cy={0} r={2.4} fill={pin.badgeColor} opacity={0.55} />
+        <rect x={-w / 2 + 6} y={-2.2} width={4.5} height={4.5} fill={pin.badgeColor} stroke="#2b1709" strokeWidth={0.8} />
+        <rect x={w / 2 - 10.5} y={-2.2} width={4.5} height={4.5} fill={pin.badgeColor} stroke="#2b1709" strokeWidth={0.8} opacity={0.75} />
 
         <polygon
           points="-5,15 5,15 0,21.5"
-          fill={isCurrent ? '#b91c1c' : isHovered ? '#9a3412' : '#7c4a21'}
+          fill={isCurrent ? '#b91c1c' : isHovered ? '#9a3412' : '#3b200e'}
         />
 
         <text
@@ -893,7 +893,7 @@ export function WorldMapModal({
 
         {isCurrent && (
           <g transform="translate(34, -22)">
-            <rect x={-22} y={-8.5} width={44} height={16} rx={5.5} fill="#dc2626" stroke="#fff7ed" strokeWidth={1.4} />
+            <rect x={-22} y={-8.5} width={44} height={16} rx={0} fill="#dc2626" stroke="#2b1709" strokeWidth={1.6} />
             <text
               x={0}
               y={3}
@@ -935,7 +935,7 @@ export function WorldMapModal({
             y={-h / 2 - 3.5}
             width={w + 7}
             height={h + 7}
-            rx={10}
+            rx={0}
             fill="none"
             stroke="#ef4444"
             strokeWidth={2}
@@ -944,13 +944,13 @@ export function WorldMapModal({
           </rect>
         )}
 
-        <rect x={-w / 2 + 1.5} y={-h / 2 + 2.5} width={w} height={h} rx={8.5} fill="#3d2210" opacity={0.26} />
+        <rect x={-w / 2 + 2} y={-h / 2 + 3} width={w} height={h} rx={0} fill="#3d2210" opacity={0.38} />
         <rect
           x={-w / 2}
           y={-h / 2}
           width={w}
           height={h}
-          rx={8.5}
+          rx={0}
           fill={
             isCurrent
               ? '#fde68a'
@@ -970,25 +970,25 @@ export function WorldMapModal({
                   ? '#38bdf8'
                   : '#ec4899'
                 : isHovered
-                  ? '#8b5a2b'
-                  : '#b07d48'
+                  ? '#5c3416'
+                  : '#3b200e'
           }
-          strokeWidth={isCurrent ? 2.3 : 1.7}
+          strokeWidth={isCurrent ? 2.3 : 2}
         />
         <rect
           x={-w / 2 + 2.5}
           y={-h / 2 + 2.5}
           width={w - 5}
           height={h - 5}
-          rx={6}
+          rx={0}
           fill="none"
-          stroke={isCurrent ? '#f59e0b' : isArcade ? '#38bdf8' : '#ead19c'}
-          strokeWidth={0.85}
-          opacity={isArcade && !isCurrent ? 0.65 : 1}
+          stroke={isCurrent ? '#f59e0b' : isArcade ? '#38bdf8' : '#d4a056'}
+          strokeWidth={1}
+          opacity={isArcade && !isCurrent ? 0.75 : 1}
         />
         {isArcade && (
           <g transform={`translate(${-w / 2 + 12}, -8)`}>
-            <rect x="0" y="0" width="11" height="16" rx="1.5" fill="#0f172a" stroke="#38bdf8" strokeWidth="1" />
+            <rect x="0" y="0" width="11" height="16" rx="0" fill="#0f172a" stroke="#38bdf8" strokeWidth="1" />
             <rect x="1.5" y="1.5" width="8" height="2.2" fill="#facc15" />
             <rect x="1.5" y="4.8" width="8" height="5.2" fill="#ec4899" />
             <rect x="2.5" y="11.2" width="2.2" height="2.2" fill="#38bdf8" />
@@ -1008,7 +1008,7 @@ export function WorldMapModal({
         </text>
         {isCurrent && (
           <g transform="translate(38, -20)">
-            <rect x={-18} y={-7.5} width={36} height={14.5} rx={5} fill="#dc2626" stroke="#fff7ed" strokeWidth={1.2} />
+            <rect x={-18} y={-7.5} width={36} height={14.5} rx={0} fill="#dc2626" stroke="#2b1709" strokeWidth={1.5} />
             <text
               x={0}
               y={2.8}
@@ -1259,15 +1259,15 @@ export function WorldMapModal({
         {/* Crisp Railway Line Route Badges */}
         <g pointerEvents="none" fontSize="8.2" fontWeight="900">
           <g transform="translate(292, 194)">
-            <rect x="-36" y="-8" width="72" height="15" rx="5" fill="#0f172a" stroke="#7dd3fc" strokeWidth="1" opacity="0.92" />
+            <rect x="-36" y="-8" width="72" height="15" rx="0" fill="#0f172a" stroke="#7dd3fc" strokeWidth="1" opacity="0.92" />
             <text x="0" y="2.6" textAnchor="middle" fill="#e0f2fe">🚆 极光雪线</text>
           </g>
           <g transform="translate(570, 198)">
-            <rect x="-36" y="-8" width="72" height="15" rx="5" fill="#431407" stroke="#fdba74" strokeWidth="1" opacity="0.92" />
+            <rect x="-36" y="-8" width="72" height="15" rx="0" fill="#431407" stroke="#fdba74" strokeWidth="1" opacity="0.92" />
             <text x="0" y="2.6" textAnchor="middle" fill="#ffedd5">🚆 赤枫干线</text>
           </g>
           <g transform="translate(580, 336)">
-            <rect x="-40" y="-8" width="80" height="15" rx="5" fill="#083344" stroke="#67e8f9" strokeWidth="1" opacity="0.92" />
+            <rect x="-40" y="-8" width="80" height="15" rx="0" fill="#083344" stroke="#67e8f9" strokeWidth="1" opacity="0.92" />
             <text x="0" y="2.6" textAnchor="middle" fill="#cffafe">🚆 珊瑚海铁线</text>
           </g>
         </g>
@@ -1275,12 +1275,12 @@ export function WorldMapModal({
         {/* Drifting Painted Clouds */}
         <g fill="#ffffff" opacity="0.45" pointerEvents="none">
           <g transform="translate(388, 76)">
-            <rect x="0" y="6" width="54" height="10" rx="5" />
+            <rect x="0" y="6" width="54" height="10" rx="0" />
             <circle cx="16" cy="6" r="8" />
             <circle cx="34" cy="4" r="9.5" />
           </g>
           <g transform="translate(110, 312)">
-            <rect x="0" y="5" width="44" height="8" rx="4" />
+            <rect x="0" y="5" width="44" height="8" rx="0" />
             <circle cx="14" cy="5" r="7" />
             <circle cx="28" cy="4" r="8" />
           </g>
@@ -1360,7 +1360,7 @@ export function WorldMapModal({
               y="-9"
               width="104"
               height="16"
-              rx="6"
+              rx="0"
               fill={snowstormCleared ? '#b45309' : '#312e81'}
               stroke={snowstormCleared ? '#fef08a' : '#a5b4fc'}
               strokeWidth="1.2"
@@ -1423,7 +1423,7 @@ export function WorldMapModal({
               y="-9"
               width="104"
               height="16"
-              rx="6"
+              rx="0"
               fill={mapleParadeCleared ? '#b45309' : '#7f1d1d'}
               stroke={mapleParadeCleared ? '#fef08a' : '#fca5a5'}
               strokeWidth="1.2"
@@ -1486,7 +1486,7 @@ export function WorldMapModal({
               y="-9"
               width="112"
               height="16"
-              rx="6"
+              rx="0"
               fill={ghostShipCleared ? '#b45309' : '#0f3d56'}
               stroke={ghostShipCleared ? '#fef08a' : '#67e8f9'}
               strokeWidth="1.2"
@@ -1516,14 +1516,14 @@ export function WorldMapModal({
 
         {/* Title Cartouche Banner */}
         <g transform="translate(24, 18)" pointerEvents="none">
-          <rect x="0" y="0" width="232" height="32" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.8" opacity="0.95" />
+          <rect x="0" y="0" width="232" height="32" rx="0" fill="#3b200e" stroke="#e5b979" strokeWidth="1.8" opacity="0.95" />
           <text x="116" y="20.5" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#fef3c7">
             🐾 绒星联邦 · 国家全图 (Lv.3)
           </text>
         </g>
 
         {/* Gilded Cartographer Frame */}
-        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#d4a056" strokeWidth="2" opacity="0.7" pointerEvents="none" />
+        <rect x="6" y="6" width="888" height="458" rx="0" fill="none" stroke="#d4a056" strokeWidth="2" opacity="0.7" pointerEvents="none" />
         {[
           [14, 14],
           [886, 14],
@@ -1860,14 +1860,14 @@ export function WorldMapModal({
 
         {/* Title Cartouche Banner */}
         <g transform="translate(24, 18)" pointerEvents="none">
-          <rect x="0" y="0" width="244" height="32" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.8" opacity="0.95" />
+          <rect x="0" y="0" width="244" height="32" rx="0" fill="#3b200e" stroke="#e5b979" strokeWidth="1.8" opacity="0.95" />
           <text x="122" y="20.5" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#fef3c7">
             🏙️ 星绒海湾省 · 城市群图 (Lv.2)
           </text>
         </g>
 
         {/* Gilded Cartographer Frame */}
-        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
+        <rect x="6" y="6" width="888" height="458" rx="0" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
         {[
           [14, 14],
           [886, 14],
@@ -2065,7 +2065,7 @@ export function WorldMapModal({
             y="-13"
             width="152"
             height="26"
-            rx="8"
+            rx="0"
             fill={mapleParadeCleared ? '#92400e' : '#7c2d12'}
             stroke={mapleParadeCleared ? '#fef08a' : '#fdba74'}
             strokeWidth="1.6"
@@ -2102,7 +2102,7 @@ export function WorldMapModal({
             y="-13"
             width="152"
             height="26"
-            rx="8"
+            rx="0"
             fill={ghostShipCleared ? '#0f766e' : '#0e7490'}
             stroke={ghostShipCleared ? '#fef08a' : '#67e8f9'}
             strokeWidth="1.6"
@@ -2143,7 +2143,7 @@ export function WorldMapModal({
             y="-14"
             width="164"
             height="28"
-            rx="8.5"
+            rx="0"
             fill={midnightZooCleared ? '#b45309' : '#1e1b4b'}
             stroke={hoveredNodeId === 'sign_zoo' ? '#fde047' : midnightZooCleared ? '#fef08a' : '#38bdf8'}
             strokeWidth="1.7"
@@ -2243,7 +2243,7 @@ export function WorldMapModal({
           <TownDongdongIcon x={264} y={214} scale={1.18} />
           {/* Safety Shield Tag above Dongdong Town */}
           <g transform="translate(264, 168)">
-            <rect x="-32" y="-9.5" width="64" height="17" rx="6" fill="#15803d" stroke="#dcfce7" strokeWidth="1.2" />
+            <rect x="-32" y="-9.5" width="64" height="17" rx="0" fill="#15803d" stroke="#dcfce7" strokeWidth="1.2" />
             <text x="0" y="2.5" textAnchor="middle" fontSize="9" fontWeight="900" fill="#ffffff">
               🛡️ 安全乡
             </text>
@@ -2298,7 +2298,7 @@ export function WorldMapModal({
               y="-9.5"
               width="100"
               height="17"
-              rx="6"
+              rx="0"
               fill={lighthouseCleared ? '#b45309' : '#1e3a5f'}
               stroke={lighthouseCleared ? '#fef08a' : '#7dd3fc'}
               strokeWidth="1.2"
@@ -2357,7 +2357,7 @@ export function WorldMapModal({
               y="-9.5"
               width="108"
               height="17"
-              rx="6"
+              rx="0"
               fill={railwayPurified ? '#b45309' : '#881337'}
               stroke={railwayPurified ? '#fef08a' : '#fda4af'}
               strokeWidth="1.2"
@@ -2414,7 +2414,7 @@ export function WorldMapModal({
               y="-9"
               width="92"
               height="16"
-              rx="6"
+              rx="0"
               fill={moshiCleared ? '#b45309' : '#0f766e'}
               stroke="#fef08a"
               strokeWidth="1.2"
@@ -2465,7 +2465,7 @@ export function WorldMapModal({
               y="-9.5"
               width="96"
               height="17"
-              rx="6"
+              rx="0"
               fill={gaokaoCleared ? '#b45309' : '#2563eb'}
               stroke="#fef08a"
               strokeWidth="1.3"
@@ -2516,7 +2516,7 @@ export function WorldMapModal({
               y="-9"
               width="96"
               height="16"
-              rx="6"
+              rx="0"
               fill={zhenjiaCleared ? '#b45309' : '#6d28d9'}
               stroke="#fde047"
               strokeWidth="1.2"
@@ -2573,7 +2573,7 @@ export function WorldMapModal({
               y="-9"
               width="108"
               height="16"
-              rx="6"
+              rx="0"
               fill={snowstormCleared ? '#b45309' : '#4338ca'}
               stroke={snowstormCleared ? '#fef08a' : '#bae6fd'}
               strokeWidth="1.2"
@@ -2603,14 +2603,14 @@ export function WorldMapModal({
 
         {/* Title Cartouche Banner */}
         <g transform="translate(18, 16)" pointerEvents="none">
-          <rect x="0" y="0" width="242" height="28" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.7" opacity="0.94" />
+          <rect x="0" y="0" width="242" height="28" rx="0" fill="#3b200e" stroke="#e5b979" strokeWidth="1.7" opacity="0.94" />
           <text x="121" y="18.5" textAnchor="middle" fontSize="11.5" fontWeight="900" fill="#fef3c7">
             🏘️ 绒海市辖区 · 小镇铁路图 (Lv.1)
           </text>
         </g>
 
         {/* Gilded Cartographer Frame */}
-        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
+        <rect x="6" y="6" width="888" height="458" rx="0" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
         {[
           [14, 14],
           [886, 14],
@@ -2683,12 +2683,12 @@ export function WorldMapModal({
         {/* Fluffy Sea Clouds & Gliding Seagulls */}
         <g fill="#ffffff" opacity="0.9">
           <g transform="translate(184, 30)">
-            <rect x="0" y="6" width="58" height="10" rx="5" />
+            <rect x="0" y="6" width="58" height="10" rx="0" />
             <circle cx="18" cy="6" r="9" />
             <circle cx="38" cy="4" r="11" />
           </g>
           <g transform="translate(534, 24)">
-            <rect x="0" y="5" width="48" height="9" rx="4.5" />
+            <rect x="0" y="5" width="48" height="9" rx="0" />
             <circle cx="15" cy="5" r="7.5" />
             <circle cx="31" cy="4" r="9" />
           </g>
@@ -2969,7 +2969,7 @@ export function WorldMapModal({
               y="-9"
               width="104"
               height="16.5"
-              rx="6"
+              rx="0"
               fill={lighthouseCleared ? '#b45309' : '#312e81'}
               stroke={lighthouseCleared ? '#fef08a' : '#fda4af'}
               strokeWidth="1.2"
@@ -3019,7 +3019,7 @@ export function WorldMapModal({
             y="0"
             width="230"
             height="32"
-            rx="9"
+            rx="0"
             fill={railwayPurified ? '#3b0764' : '#0c4a6e'}
             stroke={hoveredNodeId === 'k404_status' ? '#fde047' : railwayPurified ? '#facc15' : '#38bdf8'}
             strokeWidth="1.8"
@@ -3032,7 +3032,7 @@ export function WorldMapModal({
 
         {/* Title Cartouche Banner */}
         <g transform="translate(22, 18)" pointerEvents="none">
-          <rect x="0" y="0" width="256" height="32" rx="9" fill="#0c4a6e" stroke="#7dd3fc" strokeWidth="1.8" opacity="0.94" />
+          <rect x="0" y="0" width="256" height="32" rx="0" fill="#0c4a6e" stroke="#7dd3fc" strokeWidth="1.8" opacity="0.94" />
           <text x="128" y="20.5" textAnchor="middle" fontSize="12.2" fontWeight="900" fill="#f0f9ff">
             🌊 潮汐灯塔海滨镇 · 内部全图
           </text>
@@ -3043,7 +3043,7 @@ export function WorldMapModal({
         <SeaWhaleEmblem x={824} y={404} scale={1.04} />
 
         {/* Gilded Cartographer Frame */}
-        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
+        <rect x="6" y="6" width="888" height="458" rx="0" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
         {[
           [14, 14],
           [886, 14],
@@ -3154,12 +3154,12 @@ export function WorldMapModal({
       </g>
       <g fill="#fffdf7" opacity="0.88">
         <g transform="translate(310, 16)">
-          <rect x="0" y="5" width="44" height="9" rx="4.5" />
+          <rect x="0" y="5" width="44" height="9" rx="0" />
           <circle cx="14" cy="5" r="7" />
           <circle cx="28" cy="4" r="8.5" />
         </g>
         <g transform="translate(410, 18)">
-          <rect x="0" y="5" width="52" height="10" rx="5" />
+          <rect x="0" y="5" width="52" height="10" rx="0" />
           <circle cx="16" cy="5" r="8" />
           <circle cx="32" cy="4" r="9" />
         </g>
@@ -3293,7 +3293,7 @@ export function WorldMapModal({
           </g>
         </g>
         <g transform="translate(-44, 54)">
-          <rect x="0" y="0" width="88" height="28" rx="4" fill="#8b5a2b" stroke={pal.isWinter ? '#e2e8f0' : '#451a03'} strokeWidth="1.5" />
+          <rect x="0" y="0" width="88" height="28" rx="0" fill="#8b5a2b" stroke={pal.isWinter ? '#e2e8f0' : '#451a03'} strokeWidth="1.5" />
           <line x1="6" y1="7" x2="82" y2="7" stroke="#4ade80" strokeWidth="2.8" strokeDasharray="7 4" />
           <line x1="6" y1="14" x2="82" y2="14" stroke="#facc15" strokeWidth="2.8" strokeDasharray="7 4" />
           <line x1="6" y1="21" x2="82" y2="21" stroke="#fb7185" strokeWidth="2.8" strokeDasharray="7 4" />
@@ -3355,7 +3355,7 @@ export function WorldMapModal({
           y="0"
           width="216"
           height="26"
-          rx="8"
+          rx="0"
           fill={hoveredZone === 'train' ? '#3b0764' : '#230c3b'}
           stroke={railwayPurified ? '#fbbf24' : '#f43f5e'}
           strokeWidth="1.5"
@@ -3381,7 +3381,7 @@ export function WorldMapModal({
           y="0"
           width="162"
           height="23"
-          rx="7"
+          rx="0"
           fill={midnightZooCleared ? '#b45309' : '#171333'}
           stroke={hoveredZone === 'zoo_plaza' ? '#fde047' : midnightZooCleared ? '#fef08a' : '#38bdf8'}
           strokeWidth="1.4"
@@ -3461,7 +3461,7 @@ export function WorldMapModal({
 
       {/* Engraved Overland Region Scroll Banner */}
       <g transform="translate(82, 20)">
-        <rect x="0" y="0" width="218" height="24" rx="7" fill="#4f2c14" stroke="#c89454" strokeWidth="1.4" opacity="0.92" />
+        <rect x="0" y="0" width="218" height="24" rx="0" fill="#4f2c14" stroke="#c89454" strokeWidth="1.4" opacity="0.92" />
         <text x="109" y="15.5" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#fef3c7">
           {seasonMeta.emoji} 东东绒谷 · 四季漫游步道
         </text>
@@ -3477,7 +3477,7 @@ export function WorldMapModal({
           y="194"
           width="530"
           height="74"
-          rx="12"
+          rx="0"
           fill="#fdf5df"
           fillOpacity="0.96"
           stroke="#8c5a2b"
@@ -3488,13 +3488,13 @@ export function WorldMapModal({
           y="198"
           width="522"
           height="66"
-          rx="9"
+          rx="0"
           fill="none"
           stroke="#d4a66a"
           strokeWidth="1.2"
           strokeDasharray="4 3"
         />
-        <rect x="292" y="185" width="166" height="18" rx="6" fill="#6b3e1e" stroke="#e5b979" strokeWidth="1" />
+        <rect x="292" y="185" width="166" height="18" rx="0" fill="#6b3e1e" stroke="#e5b979" strokeWidth="1" />
         <text x="375" y="197.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#fef3c7">
           🏡 东东的小屋 · 室内四厅
         </text>
@@ -3553,7 +3553,7 @@ export function WorldMapModal({
         <circle cx="382" cy="264" r="3.4" fill="#e0f2fe">
           <animate attributeName="cy" values="258;318;258" dur="2.4s" repeatCount="indefinite" />
         </circle>
-        <rect x="318" y="276" width="128" height="17" rx="5.5" fill="#171940" stroke="#38bdf8" strokeWidth="1.2" />
+        <rect x="318" y="276" width="128" height="17" rx="0" fill="#171940" stroke="#38bdf8" strokeWidth="1.2" />
         <text x="382" y="288" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#bae6fd">
           🕳️ 客厅秘道 · 深渊竖井
         </text>
@@ -3568,7 +3568,7 @@ export function WorldMapModal({
         strokeDasharray="4 4"
         opacity="0.88"
       />
-      <rect x="526" y="276" width="108" height="17" rx="5.5" fill="#231042" stroke="#c084fc" strokeWidth="1.2" />
+      <rect x="526" y="276" width="108" height="17" rx="0" fill="#231042" stroke="#c084fc" strokeWidth="1.2" />
       <text x="580" y="288" textAnchor="middle" fontSize="9" fontWeight="900" fill="#f3e8ff">
         🚪 阁楼诡异 404 门
       </text>
@@ -3606,7 +3606,7 @@ export function WorldMapModal({
         aria-label="福瑞的地牢冒险"
       >
         {isDungeonCurrent && (
-          <rect x="18" y="312" width="484" height="164" rx="16" fill="none" stroke="#22d3ee" strokeWidth="3">
+          <rect x="18" y="312" width="484" height="164" rx="0" fill="none" stroke="#22d3ee" strokeWidth="3">
             <animate attributeName="opacity" values="0.95;0.25;0.95" dur="1.8s" repeatCount="indefinite" />
           </rect>
         )}
@@ -3616,13 +3616,13 @@ export function WorldMapModal({
           y="316"
           width="476"
           height="156"
-          rx="14"
+          rx="0"
           fill={isDungeonHovered ? '#1c1a48' : '#111231'}
           fillOpacity="0.95"
           stroke={isDungeonCurrent ? '#38bdf8' : isDungeonHovered ? '#c084fc' : '#4f46e5'}
           strokeWidth={isDungeonCurrent || isDungeonHovered ? 2.4 : 1.7}
         />
-        <rect x="27" y="321" width="466" height="146" rx="10" fill="none" stroke="#6366f1" strokeWidth="0.8" opacity="0.45" />
+        <rect x="27" y="321" width="466" height="146" rx="0" fill="none" stroke="#6366f1" strokeWidth="0.8" opacity="0.45" />
 
         <text x="38" y="340" fontSize="14" fontWeight="900" fill="#e0f2fe">
           🐾 福瑞的地牢冒险
@@ -3637,7 +3637,7 @@ export function WorldMapModal({
             y="-10.5"
             width="96"
             height="21"
-            rx="6.5"
+            rx="0"
             fill={isDungeonCurrent ? '#0284c7' : isDungeonHovered ? '#7c3aed' : '#312e81'}
             stroke={isDungeonCurrent ? '#bae6fd' : '#a78bfa'}
             strokeWidth="1.3"
@@ -3661,7 +3661,7 @@ export function WorldMapModal({
               y={354}
               width={st.w}
               height={52}
-              rx={9}
+              rx={0}
               fill={st.bg}
               stroke={st.accent}
               strokeWidth="1.6"
@@ -3679,15 +3679,15 @@ export function WorldMapModal({
         ))}
 
         <g transform="translate(38, 418)">
-          <rect x="0" y="0" width="104" height="34" rx="7" fill="#172554" stroke="#38bdf8" strokeWidth="1.1" />
+          <rect x="0" y="0" width="104" height="34" rx="0" fill="#172554" stroke="#38bdf8" strokeWidth="1.1" />
           <text x="52" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#bae6fd">⚔️ 5大职业</text>
           <text x="52" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#7dd3fc">含学生·召唤</text>
 
-          <rect x="114" y="0" width="110" height="34" rx="7" fill="#2e1065" stroke="#c084fc" strokeWidth="1.1" />
+          <rect x="114" y="0" width="110" height="34" rx="0" fill="#2e1065" stroke="#c084fc" strokeWidth="1.1" />
           <text x="169" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#f3e8ff">🏛️ 立体多房</text>
           <text x="169" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#d8b4fe">随机构筑地牢</text>
 
-          <rect x="234" y="0" width="104" height="34" rx="7" fill="#431407" stroke="#fb923c" strokeWidth="1.1" />
+          <rect x="234" y="0" width="104" height="34" rx="0" fill="#431407" stroke="#fb923c" strokeWidth="1.1" />
           <text x="286" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#ffedd5">🔥 绒锋试炼</text>
           <text x="286" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#fdba74">独立跑酷副本</text>
 
@@ -3696,7 +3696,7 @@ export function WorldMapModal({
             y="0"
             width="96"
             height="34"
-            rx="7"
+            rx="0"
             fill={hollowSave.bossDefeated ? '#451a03' : '#1e1b4b'}
             stroke={hollowSave.bossDefeated ? '#facc15' : '#818cf8'}
             strokeWidth="1.2"
@@ -3734,7 +3734,7 @@ export function WorldMapModal({
         aria-label="躺平发育·猛鬼宿舍"
       >
         {isDormCurrent && (
-          <rect x="508" y="312" width="334" height="164" rx="16" fill="none" stroke="#f59e0b" strokeWidth="3">
+          <rect x="508" y="312" width="334" height="164" rx="0" fill="none" stroke="#f59e0b" strokeWidth="3">
             <animate attributeName="opacity" values="0.95;0.25;0.95" dur="1.8s" repeatCount="indefinite" />
           </rect>
         )}
@@ -3744,13 +3744,13 @@ export function WorldMapModal({
           y="316"
           width="326"
           height="156"
-          rx="14"
+          rx="0"
           fill={isDormHovered ? '#28154a' : '#170e2e'}
           fillOpacity="0.95"
           stroke={isDormCurrent ? '#fbbf24' : isDormHovered ? '#e879f9' : '#7c3aed'}
           strokeWidth={isDormCurrent || isDormHovered ? 2.4 : 1.7}
         />
-        <rect x="517" y="321" width="316" height="146" rx="10" fill="none" stroke="#a855f7" strokeWidth="0.8" opacity="0.4" />
+        <rect x="517" y="321" width="316" height="146" rx="0" fill="none" stroke="#a855f7" strokeWidth="0.8" opacity="0.4" />
 
         <text x="528" y="340" fontSize="14" fontWeight="900" fill="#fef3c7">
           🌙 躺平发育·猛鬼宿舍
@@ -3761,7 +3761,7 @@ export function WorldMapModal({
             y="-10.5"
             width="88"
             height="21"
-            rx="6.5"
+            rx="0"
             fill={isDormCurrent ? '#d97706' : isDormHovered ? '#9333ea' : '#4c1d95'}
             stroke={isDormCurrent ? '#fef08a' : '#e879f9'}
             strokeWidth="1.3"
@@ -3772,7 +3772,7 @@ export function WorldMapModal({
         </g>
 
         <g transform="translate(528, 352)">
-          <rect x="0" y="0" width="122" height="62" rx="9" fill="#0b071b" stroke="#6d28d9" strokeWidth="1.3" />
+          <rect x="0" y="0" width="122" height="62" rx="0" fill="#0b071b" stroke="#6d28d9" strokeWidth="1.3" />
           <circle cx="104" cy="14" r="7" fill="#fef08a" />
           <circle cx="107" cy="12" r="5.8" fill="#0b071b" />
           <circle cx="14" cy="11" r="1.2" fill="#e0f2fe" />
@@ -3804,7 +3804,7 @@ export function WorldMapModal({
         </g>
 
         <g transform="translate(658, 352)">
-          <rect x="0" y="0" width="166" height="62" rx="9" fill="#120b27" stroke="#5b21b6" strokeWidth="1.2" />
+          <rect x="0" y="0" width="166" height="62" rx="0" fill="#120b27" stroke="#5b21b6" strokeWidth="1.2" />
           <text x="11" y="18" fontSize="9.8" fontWeight="900" fill="#fde68a">
             🍯 蜜罐币：{dormSave.honeyCoins}
           </text>
@@ -3817,11 +3817,11 @@ export function WorldMapModal({
         </g>
 
         <g transform="translate(528, 424)">
-          <rect x="0" y="0" width="96" height="28" rx="7" fill="#2e1065" stroke="#a855f7" strokeWidth="1.1" />
+          <rect x="0" y="0" width="96" height="28" rx="0" fill="#2e1065" stroke="#a855f7" strokeWidth="1.1" />
           <text x="48" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#f3e8ff">🔦 熄灯手电探房</text>
-          <rect x="102" y="0" width="96" height="28" rx="7" fill="#082f49" stroke="#38bdf8" strokeWidth="1.1" />
+          <rect x="102" y="0" width="96" height="28" rx="0" fill="#082f49" stroke="#38bdf8" strokeWidth="1.1" />
           <text x="150" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#bae6fd">⚡ 15种福瑞炮台</text>
-          <rect x="204" y="0" width="92" height="28" rx="7" fill="#4c0519" stroke="#f43f5e" strokeWidth="1.1" />
+          <rect x="204" y="0" width="92" height="28" rx="0" fill="#4c0519" stroke="#f43f5e" strokeWidth="1.1" />
           <text x="250" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#ffe4e6">🏛️ 3大图·切视角</text>
         </g>
       </g>
@@ -3832,7 +3832,7 @@ export function WorldMapModal({
         y="5"
         width="850"
         height="482"
-        rx="9"
+        rx="0"
         fill="none"
         stroke="#b88446"
         strokeWidth="1.6"

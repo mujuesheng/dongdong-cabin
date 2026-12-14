@@ -423,7 +423,7 @@ export function DungeonMiniMap({
                   y={-nodeH / 2 - 4}
                   width={nodeW + 8}
                   height={nodeH + 8}
-                  rx={expanded ? 10 : 7}
+                  rx={0}
                   fill="none"
                   stroke="#dc2626"
                   strokeWidth={expanded ? 2.4 : 1.6}
@@ -440,7 +440,7 @@ export function DungeonMiniMap({
                   y={-nodeH / 2 - 2}
                   width={nodeW + 4}
                   height={nodeH + 4}
-                  rx={expanded ? 8 : 5.5}
+                  rx={0}
                   fill="#ef4444"
                   fillOpacity={0.14}
                   stroke="#ef4444"
@@ -463,7 +463,7 @@ export function DungeonMiniMap({
                 y={-nodeH / 2 - (isBoss ? 6 : 3)}
                 width={nodeW + (isBoss ? 12 : 6)}
                 height={nodeH + (isBoss ? 12 : 6)}
-                rx={expanded ? 10 : 6.5}
+                rx={0}
                 fill="none"
                 stroke="#38bdf8"
                 strokeWidth={2}
@@ -477,17 +477,34 @@ export function DungeonMiniMap({
               </rect>
             )}
 
-            {/* Room box */}
+            {/* Crisp 16-bit Pixel Dungeon Room Box */}
+            <rect
+              x={-nodeW / 2 + 1.5}
+              y={-nodeH / 2 + 1.5}
+              width={nodeW}
+              height={nodeH}
+              rx={0}
+              fill="#05040a"
+              opacity={0.65}
+            />
             <rect
               x={-nodeW / 2}
               y={-nodeH / 2}
               width={nodeW}
               height={nodeH}
-              rx={expanded ? 7 : 4}
+              rx={0}
               fill={fill}
               stroke={stroke}
-              strokeWidth={isBoss ? (expanded ? 2.6 : 2.1) : isCurrent ? 2.4 : 1.5}
+              strokeWidth={isBoss ? (expanded ? 2.6 : 2.1) : isCurrent ? 2.4 : 1.6}
               strokeDasharray={isVisited ? undefined : '3 2'}
+            />
+            <rect
+              x={-nodeW / 2 + 1}
+              y={-nodeH / 2 + 1}
+              width={Math.max(2, nodeW - 2)}
+              height={1.4}
+              fill="#ffffff"
+              opacity={0.18}
             />
 
             {/* Room Semantic Glyph */}
@@ -518,15 +535,16 @@ export function DungeonMiniMap({
               </text>
             )}
 
-            {/* Live player blip dot on current room */}
+            {/* Live square pixel player blip on current room */}
             {isCurrent && (
-              <circle
-                cx={nodeW / 2 - 3}
-                cy={-nodeH / 2 + 3}
-                r={expanded ? 4 : 2.8}
+              <rect
+                x={nodeW / 2 - (expanded ? 6.5 : 5)}
+                y={-nodeH / 2 + 1}
+                width={expanded ? 6 : 4.5}
+                height={expanded ? 6 : 4.5}
                 fill="#fef08a"
                 stroke="#0f172a"
-                strokeWidth={1}
+                strokeWidth={1.2}
               />
             )}
           </g>
@@ -538,19 +556,20 @@ export function DungeonMiniMap({
   if (expanded) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs"
+        data-px-theme="dungeon"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-3 sm:p-4"
         onClick={onToggleExpand}
       >
         <div
-          className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-sky-400/70 bg-slate-950/95 text-slate-100 shadow-[0_0_40px_rgba(56,189,248,0.28)]"
+          className="px-modal flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 py-3">
+          <div className="px-modal-head px-4 py-3">
             <div>
-              <div className="text-sm font-black text-white">
+              <h3 className="text-sm font-black text-[var(--px-head-fg)]">
                 🗺️ 第 {floorMap.floorCode} 层 · {floorMap.stageName}（本层总览）
-              </div>
-              <div className="text-[11px] text-slate-400">
+              </h3>
+              <div className="text-[11px] text-[var(--px-muted)]">
                 当前：{currentRoom.name} · 已探索 {visitedIds.length}/{floorMap.roomList.length} 房 ·
                 实框为已探、虚框为相邻可见 · 点击已探房可传送
               </div>
@@ -558,7 +577,8 @@ export function DungeonMiniMap({
             <button
               type="button"
               onClick={onToggleExpand}
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:border-slate-500 hover:text-white"
+              className="px-close"
+              aria-label="关闭地图"
             >
               <X className="h-4 w-4" />
             </button>
@@ -566,18 +586,18 @@ export function DungeonMiniMap({
 
           <div className="p-4">{renderSvgMap()}</div>
 
-          {/* Semantic Legend matching the exact mini-map room badges */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-slate-800 bg-slate-900/70 px-4 py-2.5 text-[11px] font-bold text-slate-300">
+          {/* Semantic Legend matching the exact pixel mini-map room badges */}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-slate-300">
             <span className="inline-flex items-center gap-1.5">
               <svg width="20" height="14" viewBox="-10 -7 20 14">
-                <rect x={-9} y={-6} width={18} height={12} rx={2.5} fill="#1e293b" stroke="#64748b" strokeWidth={1.3} />
+                <rect x={-9} y={-6} width={18} height={12} rx={0} fill="#1e293b" stroke="#64748b" strokeWidth={1.4} />
               </svg>
               <span>普通战斗房</span>
             </span>
 
             <span className="inline-flex items-center gap-1.5 text-amber-200">
               <svg width="20" height="14" viewBox="-10 -7 20 14">
-                <rect x={-9} y={-6} width={18} height={12} rx={2.5} fill="#4c1d95" stroke="#c084fc" strokeWidth={1.3} />
+                <rect x={-9} y={-6} width={18} height={12} rx={0} fill="#4c1d95" stroke="#c084fc" strokeWidth={1.4} />
                 <EventExclamationGlyph scale={0.76} />
               </svg>
               <span>特殊房</span>
@@ -585,7 +605,7 @@ export function DungeonMiniMap({
 
             <span className="inline-flex items-center gap-1.5 text-amber-300">
               <svg width="20" height="14" viewBox="-10 -7 20 14">
-                <rect x={-9} y={-6} width={18} height={12} rx={2.5} fill="#713f12" stroke="#facc15" strokeWidth={1.3} />
+                <rect x={-9} y={-6} width={18} height={12} rx={0} fill="#713f12" stroke="#facc15" strokeWidth={1.4} />
                 <ChestGlyph scale={0.78} />
               </svg>
               <span>奖励房</span>
@@ -593,7 +613,7 @@ export function DungeonMiniMap({
 
             <span className="inline-flex items-center gap-1.5 text-orange-300">
               <svg width="20" height="14" viewBox="-10 -7 20 14">
-                <rect x={-9} y={-6} width={18} height={12} rx={2.5} fill="#581c87" stroke="#fb923c" strokeWidth={1.3} />
+                <rect x={-9} y={-6} width={18} height={12} rx={0} fill="#581c87" stroke="#fb923c" strokeWidth={1.4} />
                 <EliteEmblemGlyph scale={0.78} />
               </svg>
               <span>精英房</span>
@@ -601,7 +621,7 @@ export function DungeonMiniMap({
 
             <span className="inline-flex items-center gap-1.5 text-rose-400">
               <svg width="22" height="16" viewBox="-11 -8 22 16">
-                <rect x={-9.5} y={-6.5} width={19} height={13} rx={2.5} fill="#450a0a" stroke="#ef4444" strokeWidth={1.6} />
+                <rect x={-9.5} y={-6.5} width={19} height={13} rx={0} fill="#450a0a" stroke="#ef4444" strokeWidth={1.6} />
                 <BossSkullGlyph scale={0.78} />
               </svg>
               <span>Boss 房</span>
@@ -609,7 +629,7 @@ export function DungeonMiniMap({
 
             <span className="inline-flex items-center gap-1.5 text-emerald-300">
               <svg width="20" height="14" viewBox="-10 -7 20 14">
-                <rect x={-9} y={-6} width={18} height={12} rx={2.5} fill="#064e3b" stroke="#34d399" strokeWidth={1.3} />
+                <rect x={-9} y={-6} width={18} height={12} rx={0} fill="#064e3b" stroke="#34d399" strokeWidth={1.4} />
                 <StartCampGlyph scale={0.76} />
               </svg>
               <span>起点</span>
@@ -617,7 +637,7 @@ export function DungeonMiniMap({
 
             <span className="inline-flex items-center gap-1.5 text-sky-300">
               <svg width="20" height="14" viewBox="-10 -7 20 14">
-                <rect x={-9} y={-6} width={18} height={12} rx={2.5} fill="#0c4a6e" stroke="#38bdf8" strokeWidth={1.3} />
+                <rect x={-9} y={-6} width={18} height={12} rx={0} fill="#0c4a6e" stroke="#38bdf8" strokeWidth={1.4} />
                 <PortalGlyph scale={0.78} />
               </svg>
               <span>传送门</span>
@@ -630,10 +650,10 @@ export function DungeonMiniMap({
 
   return (
     <div
-      className={`group rounded-xl border p-2 shadow-lg transition-all duration-200 ease-out [@media(max-height:480px)]:p-1.5 ${
+      className={`group px-float-drawer p-2 transition-opacity duration-150 [@media(max-height:480px)]:p-1.5 ${
         touchOpaque
-          ? 'border-sky-400/75 bg-slate-950/92 opacity-100 shadow-[0_8px_28px_rgba(14,165,233,0.25)] backdrop-blur-sm'
-          : 'border-slate-400/40 bg-slate-950/45 opacity-35 backdrop-blur-[2px] hover:border-sky-400/75 hover:bg-slate-950/92 hover:opacity-100 hover:shadow-[0_8px_28px_rgba(14,165,233,0.25)] hover:backdrop-blur-sm focus-within:border-sky-400/75 focus-within:bg-slate-950/92 focus-within:opacity-100'
+          ? 'opacity-100'
+          : 'opacity-55 hover:opacity-100 focus-within:opacity-100'
       }`}
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">

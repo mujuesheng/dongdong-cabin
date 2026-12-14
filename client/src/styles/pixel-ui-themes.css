@@ -637,22 +637,25 @@
  * ============================================================================ */
 
 @layer components {
-/* Slim Pixel Floating HUD Plaque (stepped pixel bevel + corner rivets) */
+/* Slim Pixel Floating HUD Plaque (true 0px stepped pixel bevel + brass corner rivets) */
 .px-hud-bar {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 7px;
+  padding: 5px 8px;
   background-color: var(--px-bg);
-  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  background-image:
+    var(--px-grain),
+    linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 62%, var(--px-bg-2) 62%, var(--px-bg-2) 100%);
   color: var(--px-fg);
   border: 2px solid var(--px-ink);
-  border-radius: 3px;
+  border-radius: 0;
   box-shadow:
     inset 0 0 0 2px var(--px-frame),
-    inset 0 0 0 3px var(--px-frame-hi),
-    0 3px 0 0 rgba(0, 0, 0, 0.55);
+    inset 0 2px 0 2px var(--px-frame-hi),
+    inset 0 -2px 0 2px var(--px-frame-lo),
+    0 4px 0 0 rgba(10, 6, 4, 0.65);
 }
 
 .px-hud-bar::before,
@@ -674,54 +677,146 @@
   right: 2px;
 }
 
-/* Tactile Physical Pixel Button (depresses on click!) */
+/* Tactile Arcade-Pixel 3D Bevel Button (flat-step cel shading + physical press!) */
 .px-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   min-height: 28px;
-  padding: 3px 8px;
+  padding: 4px 9px 5px;
   font-size: 11px;
   line-height: 1;
   font-weight: 900;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   cursor: pointer;
   color: var(--px-btn-fg);
-  background: linear-gradient(180deg, var(--px-btn-bg) 0%, var(--px-btn-bg2) 100%);
+  background-color: var(--px-btn-bg);
+  background-image: linear-gradient(
+    180deg,
+    var(--px-btn-bg) 0%,
+    var(--px-btn-bg) 58%,
+    var(--px-btn-bg2) 58%,
+    var(--px-btn-bg2) 100%
+  );
   border: 2px solid var(--px-ink);
-  border-radius: 2px;
+  border-radius: 0;
   box-shadow:
-    inset 0 2px 0 0 var(--px-btn-hi),
-    inset 0 -2px 0 0 var(--px-btn-lo),
-    0 2px 0 0 var(--px-ink);
-  transition: transform 0.06s steps(2), filter 0.1s ease, box-shadow 0.06s steps(2);
+    inset 0 3px 0 0 var(--px-btn-hi),
+    inset 0 -4px 0 0 var(--px-btn-lo),
+    inset 2px 0 0 0 rgba(255, 255, 255, 0.16),
+    inset -2px 0 0 0 rgba(0, 0, 0, 0.18),
+    0 3px 0 0 var(--px-ink);
+  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
 }
 
 .px-btn:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
   box-shadow:
-    inset 0 2px 0 0 var(--px-btn-hi),
-    inset 0 -2px 0 0 var(--px-btn-lo),
-    0 3px 0 0 var(--px-ink);
+    inset 0 3px 0 0 var(--px-btn-hi),
+    inset 0 -4px 0 0 var(--px-btn-lo),
+    inset 2px 0 0 0 rgba(255, 255, 255, 0.22),
+    inset -2px 0 0 0 rgba(0, 0, 0, 0.18),
+    0 4px 0 0 var(--px-ink);
 }
 
 .px-btn:active {
-  transform: translateY(1px);
+  transform: translateY(2px);
   box-shadow:
-    inset 0 1px 0 0 var(--px-btn-lo),
+    inset 0 2px 0 0 var(--px-btn-lo),
     0 1px 0 0 var(--px-ink);
 }
 
 .px-btn[data-active='true'] {
-  outline: 2px solid var(--px-accent);
-  outline-offset: -1px;
+  box-shadow:
+    inset 0 0 0 2px var(--px-accent),
+    inset 0 4px 0 0 var(--px-btn-hi),
+    inset 0 -4px 0 0 var(--px-btn-lo),
+    0 3px 0 0 var(--px-ink);
 }
 
 .px-btn-accent {
-  background: linear-gradient(180deg, var(--px-accent) 0%, var(--px-frame-hi) 100%);
+  background-color: var(--px-accent);
+  background-image: linear-gradient(
+    180deg,
+    var(--px-accent) 0%,
+    var(--px-accent) 56%,
+    var(--px-frame-hi) 56%,
+    var(--px-frame-hi) 100%
+  );
   color: var(--px-accent-fg);
+}
+
+/* Color-Coded 16-Bit RPG Launcher Icon Tile (inspired by Anime Pixel Legends HUD tiles!) */
+.px-tile-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 6px 6px 8px;
+  font-size: 11px;
+  line-height: 1.1;
+  font-weight: 900;
+  cursor: pointer;
+  color: var(--tile-fg, var(--px-btn-fg));
+  background-color: var(--tile-bg, var(--px-btn-bg));
+  background-image: linear-gradient(
+    180deg,
+    var(--tile-bg, var(--px-btn-bg)) 0%,
+    var(--tile-bg, var(--px-btn-bg)) 60%,
+    var(--tile-bg2, var(--px-btn-bg2)) 60%,
+    var(--tile-bg2, var(--px-btn-bg2)) 100%
+  );
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 3px 0 0 var(--tile-hi, var(--px-btn-hi)),
+    inset 0 -5px 0 0 var(--tile-lo, var(--px-btn-lo)),
+    inset 2px 0 0 0 rgba(255, 255, 255, 0.18),
+    inset -2px 0 0 0 rgba(0, 0, 0, 0.2),
+    0 3px 0 0 var(--px-ink);
+  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
+}
+
+.px-tile-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 3px 0 0 var(--tile-hi, var(--px-btn-hi)),
+    inset 0 -5px 0 0 var(--tile-lo, var(--px-btn-lo)),
+    inset 2px 0 0 0 rgba(255, 255, 255, 0.24),
+    inset -2px 0 0 0 rgba(0, 0, 0, 0.2),
+    0 4px 0 0 var(--px-ink);
+}
+
+.px-tile-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 0 var(--tile-lo, var(--px-btn-lo)),
+    0 1px 0 0 var(--px-ink);
+}
+
+.px-tile-amber { --tile-bg: #f6c953; --tile-bg2: #df9e2c; --tile-hi: #fff2b2; --tile-lo: #9c6211; --tile-fg: #2b1506; }
+.px-tile-emerald { --tile-bg: #3bb873; --tile-bg2: #248f55; --tile-hi: #8cf0b2; --tile-lo: #145732; --tile-fg: #f3fff8; }
+.px-tile-sky { --tile-bg: #4596e8; --tile-bg2: #286ec2; --tile-hi: #9ad2ff; --tile-lo: #164482; --tile-fg: #f5fbff; }
+.px-tile-violet { --tile-bg: #9362e8; --tile-bg2: #6c3ec2; --tile-hi: #cbb0ff; --tile-lo: #422082; --tile-fg: #faf5ff; }
+.px-tile-rose { --tile-bg: #e8587a; --tile-bg2: #c23357; --tile-hi: #ffa6bc; --tile-lo: #7d1833; --tile-fg: #fff5f8; }
+.px-tile-coral { --tile-bg: #eb7e42; --tile-bg2: #c75622; --tile-hi: #ffc299; --tile-lo: #82320e; --tile-fg: #fff9f5; }
+.px-tile-teal { --tile-bg: #2fa8a0; --tile-bg2: #1c7d77; --tile-hi: #85ebe3; --tile-lo: #0f4f4b; --tile-fg: #f0fffd; }
+
+.px-tile-emerald,
+.px-tile-sky,
+.px-tile-violet,
+.px-tile-rose,
+.px-tile-coral,
+.px-tile-teal {
+  text-shadow: 0 2px 0 rgba(14, 8, 6, 0.72), 1px 0 0 rgba(14, 8, 6, 0.55), -1px 0 0 rgba(14, 8, 6, 0.55);
 }
 
 /* Square Icon-Only Pixel Button (compact HUD decluttering!) */
@@ -732,24 +827,29 @@
   padding: 0;
 }
 
-/* Compact Scene Nameplate & Coin Counter */
+/* Recessed Pixel Counter Plaque & Scene Nameplate */
 .px-plate {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   font-size: 11px;
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
   color: var(--px-badge-fg);
   background: var(--px-badge-bg);
   border: 2px solid var(--px-ink);
-  border-radius: 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
 }
 
-/* Non-Square Pixel-Notched RPG Modal Frame (with 4 Brass/Metal Corner Rivets!) */
+/* True 16-Bit Pixel RPG Window Frame (0px corners, gilded triple-rim, 4 ink-ringed corner studs, hard pixel shadow!) */
 .px-modal {
   position: relative;
   display: flex;
@@ -757,14 +857,17 @@
   overflow: hidden;
   color: var(--px-fg);
   background-color: var(--px-bg);
-  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  background-image:
+    var(--px-grain),
+    linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 72%, var(--px-bg-2) 100%);
   border: 3px solid var(--px-ink);
-  border-radius: 4px;
+  border-radius: 0;
   box-shadow:
     inset 0 0 0 3px var(--px-frame),
     inset 0 0 0 5px var(--px-frame-hi),
-    0 10px 0 0 rgba(0, 0, 0, 0.45),
-    0 20px 44px rgba(0, 0, 0, 0.72);
+    inset 0 0 0 7px var(--px-ink),
+    6px 6px 0 0 rgba(8, 5, 4, 0.72),
+    0 0 0 2px rgba(255, 255, 255, 0.06);
 }
 
 .px-modal::before,
@@ -777,17 +880,18 @@
   background-repeat: no-repeat;
 }
 
-/* 4 crisp pixel corner studs inside every modal frame */
+/* 4 crisp 6x6 pixel brass/crystal corner studs framed inside the modal rim */
 .px-modal::before {
   background-image:
     linear-gradient(var(--px-rivet), var(--px-rivet)),
     linear-gradient(var(--px-rivet), var(--px-rivet)),
     linear-gradient(var(--px-rivet), var(--px-rivet)),
     linear-gradient(var(--px-rivet), var(--px-rivet));
-  background-size: 5px 5px;
+  background-size: 6px 6px;
   background-position: top left, top right, bottom left, bottom right;
 }
 
+/* Pixel RPG Ribbon Header Bar (inspired by Anime Pixel Legends title plaques!) */
 .px-modal-head {
   position: relative;
   display: flex;
@@ -795,13 +899,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 14px;
-  background: linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
+  padding: 10px 16px;
+  background-color: var(--px-head-bg);
+  background-image: linear-gradient(
+    180deg,
+    var(--px-head-bg) 0%,
+    var(--px-head-bg) 62%,
+    var(--px-frame-lo) 62%,
+    var(--px-frame-lo) 100%
+  );
   color: var(--px-head-fg);
   border-bottom: 3px solid var(--px-ink);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 0 var(--px-frame-hi);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -3px 0 var(--px-frame-hi);
 }
 
+.px-modal-head h1,
+.px-modal-head h2,
+.px-modal-head h3 {
+  text-shadow:
+    0 2px 0 var(--px-ink),
+    1px 0 0 var(--px-ink),
+    -1px 0 0 var(--px-ink),
+    0 -1px 0 var(--px-ink);
+  letter-spacing: 0.03em;
+}
+
+/* Chunky Crimson Pixel Close Button */
 .px-close {
   display: inline-flex;
   align-items: center;
@@ -810,107 +935,137 @@
   height: 30px;
   flex-shrink: 0;
   cursor: pointer;
-  color: var(--px-head-fg);
-  background: linear-gradient(180deg, #b83b3b 0%, #7d1f1f 100%);
+  color: #fff6f6;
+  background-color: #dc3b3b;
+  background-image: linear-gradient(180deg, #dc3b3b 0%, #dc3b3b 55%, #b02121 55%, #b02121 100%);
   border: 2px solid var(--px-ink);
-  border-radius: 2px;
+  border-radius: 0;
   box-shadow:
-    inset 0 2px 0 rgba(255, 196, 196, 0.45),
-    0 2px 0 0 var(--px-ink);
-  transition: transform 0.06s steps(2), filter 0.1s ease;
+    inset 0 3px 0 #ff9999,
+    inset 0 -4px 0 #6b1111,
+    0 3px 0 0 var(--px-ink);
+  transition: transform 0.05s steps(2), filter 0.08s steps(2);
 }
 
 .px-close:hover {
   filter: brightness(1.12);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 3px 0 #ffb3b3,
+    inset 0 -4px 0 #6b1111,
+    0 4px 0 0 var(--px-ink);
 }
 
 .px-close:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 0 var(--px-ink);
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 #6b1111,
+    0 1px 0 0 var(--px-ink);
 }
 
-/* Pixel Card inside Modals & Drawers */
+/* Pixel Card inside Modals & Drawers (crisp double-edge pixel frame + hard offset shadow) */
 .px-card {
   background: var(--px-card-bg);
   color: var(--px-fg);
-  border: 2px solid var(--px-card-border);
-  border-radius: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(0, 0, 0, 0.25);
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--px-card-border),
+    inset 0 3px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 0 0 rgba(0, 0, 0, 0.2),
+    3px 3px 0 0 rgba(10, 6, 4, 0.32);
 }
 
 /* Instance / Game Top Header Bar (replaces generic bg-slate-950/95 headers!) */
 .px-stage-header {
   background-color: var(--px-head-bg);
-  background-image: var(--px-grain), linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
+  background-image:
+    var(--px-grain),
+    linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-head-bg) 64%, var(--px-frame-lo) 64%, var(--px-frame-lo) 100%);
   color: var(--px-head-fg);
   border-bottom: 3px solid var(--px-ink);
-  box-shadow: inset 0 -2px 0 var(--px-frame-hi), 0 3px 0 rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 0 var(--px-frame-hi),
+    0 4px 0 rgba(0, 0, 0, 0.42);
 }
 
 /* Mobile Floating More Drawer & Toggle inside Fullscreen Instances */
 .px-float-pill {
-  background: linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
+  background-color: var(--px-head-bg);
+  background-image: linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-head-bg) 56%, var(--px-frame-lo) 56%, var(--px-frame-lo) 100%);
   color: var(--px-head-fg);
   border: 2px solid var(--px-ink);
-  border-radius: 3px;
+  border-radius: 0;
   box-shadow:
-    inset 0 0 0 1px var(--px-frame-hi),
-    0 2px 0 0 var(--px-ink);
+    inset 0 2px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.35),
+    0 3px 0 0 var(--px-ink);
 }
 
 .px-float-drawer {
   background-color: var(--px-bg);
-  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  background-image:
+    var(--px-grain),
+    linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 70%, var(--px-bg-2) 100%);
   color: var(--px-fg);
   border: 3px solid var(--px-ink);
-  border-radius: 3px;
+  border-radius: 0;
   box-shadow:
     inset 0 0 0 2px var(--px-frame),
-    inset 0 0 0 3px var(--px-frame-hi),
-    0 6px 0 rgba(0, 0, 0, 0.55);
+    inset 0 0 0 4px var(--px-frame-hi),
+    5px 5px 0 rgba(0, 0, 0, 0.62);
 }
 
 /* ============================================================================
  * AUTOMATIC THEME INHERITANCE FOR LEGACY .stardew-wood / .stardew-btn
- * Inside any [data-px-theme], even nested panels & popovers instantly adopt
- * that scene's handcrafted pixel bevels instead of uniform yellow wood!
  * ============================================================================ */
 [data-px-theme] .stardew-wood {
   background-color: var(--px-bg);
-  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  background-image:
+    var(--px-grain),
+    linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 72%, var(--px-bg-2) 100%);
   border: 3px solid var(--px-ink);
-  border-radius: 4px;
+  border-radius: 0;
   box-shadow:
     inset 0 0 0 2px var(--px-frame),
     inset 0 0 0 4px var(--px-frame-hi),
-    0 5px 0 0 rgba(0, 0, 0, 0.45);
+    5px 5px 0 0 rgba(10, 6, 4, 0.58);
   color: var(--px-fg);
 }
 
 [data-px-theme] .stardew-btn {
-  background: linear-gradient(180deg, var(--px-btn-bg) 0%, var(--px-btn-bg2) 100%);
+  background-color: var(--px-btn-bg);
+  background-image: linear-gradient(
+    180deg,
+    var(--px-btn-bg) 0%,
+    var(--px-btn-bg) 58%,
+    var(--px-btn-bg2) 58%,
+    var(--px-btn-bg2) 100%
+  );
   border: 2px solid var(--px-ink);
-  border-radius: 2px;
+  border-radius: 0;
   box-shadow:
-    inset 0 2px 0 0 var(--px-btn-hi),
-    inset 0 -2px 0 0 var(--px-btn-lo),
-    0 2px 0 0 var(--px-ink);
+    inset 0 3px 0 0 var(--px-btn-hi),
+    inset 0 -4px 0 0 var(--px-btn-lo),
+    0 3px 0 0 var(--px-ink);
   color: var(--px-btn-fg);
+  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
 }
 
 [data-px-theme] .stardew-btn:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
   box-shadow:
-    inset 0 2px 0 0 var(--px-btn-hi),
-    inset 0 -2px 0 0 var(--px-btn-lo),
-    0 3px 0 0 var(--px-ink);
+    inset 0 3px 0 0 var(--px-btn-hi),
+    inset 0 -4px 0 0 var(--px-btn-lo),
+    0 4px 0 0 var(--px-ink);
 }
 
 [data-px-theme] .stardew-btn:active {
-  transform: translateY(1px);
+  transform: translateY(2px);
   box-shadow:
-    inset 0 1px 0 0 var(--px-btn-lo),
+    inset 0 2px 0 0 var(--px-btn-lo),
     0 1px 0 0 var(--px-ink);
 }
 
@@ -922,7 +1077,7 @@
   }
   .px-btn {
     min-height: 26px;
-    padding: 2px 6px;
+    padding: 2px 6px 3px;
     font-size: 10.5px;
   }
   .px-btn-icon {
@@ -934,4 +1089,137 @@
     padding: 6px 10px;
   }
 }
+}
+
+/* ============================================================================
+ * GLOBAL GAME-WORLD ANTI-AI-SLOP PIXEL QUANTIZATION LAYER
+ * Applies across .world-viewport, .pixel-ui-scope, AND every [data-px-theme]!
+ * Unlayered so Tailwind v4 never purges or overrides it! Automatically strips
+ * generic smooth rounded corners, glassmorphic backdrop-blur, and soft SaaS
+ * drop shadows from ALL 50+ game modals, maps, roguelike HUDs, status bars,
+ * cards, tabs, badges, inputs & scrollbars — while preserving /notes & circular
+ * touch analog joysticks!
+ * ============================================================================ */
+
+/* 1. Kill frosted-glass AI blur inside all pixel game worlds & themed UIs */
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) [class*='backdrop-blur'],
+[data-px-theme][class*='backdrop-blur'] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 2. Crisp 4x4 pixel-dithered ink backdrop on modal scrims */
+:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0,
+[data-px-theme].fixed.inset-0 {
+  background-image: radial-gradient(rgba(6, 4, 10, 0.38) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+.world-viewport [data-touch-controls-root='true'].fixed.inset-0 {
+  background-image: none;
+}
+
+/* 3. Convert ALL smooth Tailwind rounded boxes, pills, cards, tabs, status bars & buttons to 0px crisp pixel frames */
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(
+  .rounded,
+  .rounded-xs,
+  .rounded-sm,
+  .rounded-md,
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-3xl,
+  .rounded-full,
+  .rounded-t-full,
+  .rounded-b-xs,
+  [class*='rounded-[']
+) {
+  border-radius: 0px !important;
+}
+
+/* Preserve ergonomic circular analog joystick & touch action buttons */
+.world-viewport [data-touch-controls-root='true'] .rounded-full,
+.world-viewport .px-keep-circle,
+.pixel-ui-scope .px-keep-circle {
+  border-radius: 9999px !important;
+}
+
+/* 4. Replace soft blurry SaaS Tailwind shadows with hard stepped pixel offset shadows */
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow, .shadow-xs, .shadow-sm):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.stardew-wood):not(.stardew-btn) {
+  box-shadow: 2px 2px 0 0 rgba(12, 8, 5, 0.48) !important;
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-md, .shadow-lg):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.stardew-wood):not(.stardew-btn) {
+  box-shadow: 4px 4px 0 0 rgba(10, 6, 4, 0.62) !important;
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-xl, .shadow-2xl):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.stardew-wood):not(.stardew-btn) {
+  box-shadow:
+    inset 0 2px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 0 0 rgba(0, 0, 0, 0.34),
+    6px 6px 0 0 rgba(8, 5, 3, 0.72) !important;
+}
+
+/* 5. Auto-upgrade legacy non-.px-modal dialog shells into chunky pixel RPG windows */
+:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']) > div:not(.px-modal):not(.stardew-wood):not(.px-float-drawer):not([data-keep-plain='true']) {
+  border-width: 3px;
+  box-shadow:
+    inset 0 3px 0 0 rgba(255, 255, 255, 0.18),
+    inset 0 -4px 0 0 rgba(0, 0, 0, 0.36),
+    6px 6px 0 0 rgba(8, 5, 3, 0.74);
+}
+
+/* 6. Crisp 16-bit Segmented Pixel Status Bar / Progress Bar tracks & fills */
+.px-bar {
+  position: relative;
+  overflow: hidden;
+  background: #0c0a14;
+  border: 2px solid var(--px-ink, #140c08);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.px-bar-fill {
+  position: relative;
+  height: 100%;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.34);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 7px,
+    rgba(0, 0, 0, 0.24) 7px,
+    rgba(0, 0, 0, 0.24) 8px
+  );
+}
+
+/* 7. Recessed pixel-slot styling for all text inputs, selects & textareas inside game modals */
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(input:not([type='range']):not([type='checkbox']):not([type='radio']), textarea, select) {
+  border-radius: 0px !important;
+  border-width: 2px;
+  box-shadow: inset 0 2px 0 0 rgba(0, 0, 0, 0.24), inset 0 -1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+/* 8. Chunky 16-bit Pixel Scrollbars inside all game panels & modals */
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) ::-webkit-scrollbar-track {
+  background: rgba(18, 12, 8, 0.35);
+  border-left: 2px solid rgba(18, 12, 8, 0.55);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) ::-webkit-scrollbar-thumb {
+  background: var(--px-frame, #6b3d1e);
+  border: 2px solid var(--px-ink, #2a170b);
+  box-shadow: inset 0 2px 0 var(--px-frame-hi, #b57742), inset 0 -2px 0 var(--px-frame-lo, #3f220f);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) ::-webkit-scrollbar-thumb:hover {
+  background: var(--px-frame-hi, #b57742);
 }

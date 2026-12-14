@@ -987,24 +987,32 @@ export function PixelAuroraTown({
                   }}
                 >
                   <rect
-                    x={cx - boxW / 2 + 0.9}
-                    y={ty + 1.1}
+                    x={cx - boxW / 2 + 1.1}
+                    y={ty + 1.2}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill="#061020"
-                    opacity="0.58"
+                    opacity="0.65"
                   />
                   <rect
                     x={cx - boxW / 2}
                     y={ty}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill={isPurifiedManor ? '#33200c' : '#0b1d36'}
-                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    fillOpacity={isFocused ? '0.98' : '0.92'}
                     stroke={isFocused ? tagAccent : isPurifiedManor ? '#fbbf24' : '#34d399'}
-                    strokeWidth={isFocused ? '1.05' : '0.68'}
+                    strokeWidth={isFocused ? '1.15' : '0.85'}
+                  />
+                  <rect
+                    x={cx - boxW / 2 + 0.8}
+                    y={ty + 0.7}
+                    width={Math.max(2, boxW - 1.6)}
+                    height={0.65}
+                    fill="#ffffff"
+                    opacity="0.28"
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
@@ -1049,17 +1057,17 @@ export function PixelAuroraTown({
                   handleRangerClick();
                 }}
               >
-                <rect x={490 - 38 + 0.9} y={204 + 1.1} width={76} height={17.5} rx="3" fill="#061020" opacity="0.58" />
+                <rect x={490 - 38 + 1.1} y={204 + 1.2} width={76} height={17.5} rx="0" fill="#061020" opacity="0.65" />
                 <rect
                   x={490 - 38}
                   y={204}
                   width={76}
                   height={17.5}
-                  rx="3"
+                  rx="0"
                   fill="#0b1d36"
-                  fillOpacity="0.96"
+                  fillOpacity="0.98"
                   stroke="#fde047"
-                  strokeWidth="1.05"
+                  strokeWidth="1.1"
                 />
                 <polygon points="487.7,221.5 492.3,221.5 490,224.2" fill="#fde047" />
                 <text

@@ -1125,24 +1125,32 @@ export function PixelCoralIsland({
                 >
                   <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
                   <rect
-                    x={cx - boxW / 2 + 0.9}
-                    y={ty + 1.1}
+                    x={cx - boxW / 2 + 1.1}
+                    y={ty + 1.2}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill="#041826"
-                    opacity="0.62"
+                    opacity="0.68"
                   />
                   <rect
                     x={cx - boxW / 2}
                     y={ty}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill={isShip && ghostShipCleared ? '#2d180a' : '#0b283b'}
-                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    fillOpacity={isFocused ? '0.98' : '0.92'}
                     stroke={isFocused ? resolvedAccent : isShip ? resolvedAccent : '#38bdf8'}
-                    strokeWidth={isFocused ? '1.05' : '0.68'}
+                    strokeWidth={isFocused ? '1.15' : '0.85'}
+                  />
+                  <rect
+                    x={cx - boxW / 2 + 0.8}
+                    y={ty + 0.7}
+                    width={Math.max(2, boxW - 1.6)}
+                    height={0.65}
+                    fill="#99f6e4"
+                    opacity="0.3"
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}

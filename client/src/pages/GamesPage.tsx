@@ -34,7 +34,7 @@ export function GamesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
+    <div className="pixel-ui-scope mx-auto max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
       <div className="pixel-panel rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/70 to-indigo-50 p-4 sm:p-8 dark:from-zinc-900 dark:via-rose-950/20 dark:to-indigo-950/30">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap">
           <div className="min-w-0">

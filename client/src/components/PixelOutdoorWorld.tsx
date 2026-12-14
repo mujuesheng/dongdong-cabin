@@ -2961,25 +2961,35 @@ export function PixelOutdoorWorld({
         }
       >
         <rect
-          x={clampedX - boxW / 2 + 0.8}
-          y={opts.y + 1}
+          x={clampedX - boxW / 2 + 1.1}
+          y={opts.y + 1.2}
           width={boxW}
           height={boxH}
-          rx="2.6"
+          rx="0"
           fill="#1a0d04"
-          opacity="0.45"
+          opacity="0.58"
         />
         <rect
           x={clampedX - boxW / 2}
           y={opts.y}
           width={boxW}
           height={boxH}
-          rx="2.6"
+          rx="0"
           fill={fill}
-          fillOpacity={isHovered ? '0.96' : '0.88'}
+          fillOpacity={isHovered ? '0.98' : '0.92'}
           stroke={stroke}
-          strokeWidth={isHovered ? '0.95' : '0.65'}
+          strokeWidth={isHovered ? '1.1' : '0.85'}
         />
+        <rect
+          x={clampedX - boxW / 2 + 0.8}
+          y={opts.y + 0.7}
+          width={Math.max(2, boxW - 1.6)}
+          height={0.7}
+          fill="#ffffff"
+          opacity="0.45"
+        />
+        <rect x={clampedX - boxW / 2 + 0.9} y={opts.y + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
+        <rect x={clampedX + boxW / 2 - 1.9} y={opts.y + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
         {opts.pointer !== false && (
           <polygon
             points={`${clampedX - 2.2},${opts.y + boxH} ${clampedX + 2.2},${opts.y + boxH} ${clampedX},${opts.y + boxH + 2.5}`}
@@ -3557,23 +3567,31 @@ export function PixelOutdoorWorld({
                         }}
                       >
                         <rect
-                          x={cx - boxW / 2 + 0.8}
-                          y={ty + 1.1}
+                          x={cx - boxW / 2 + 1.1}
+                          y={ty + 1.2}
                           width={boxW}
                           height={boxH}
-                          rx="3"
+                          rx="0"
                           fill="#09090b"
-                          opacity="0.5"
+                          opacity="0.62"
                         />
                         <rect
                           x={cx - boxW / 2}
                           y={ty}
                           width={boxW}
                           height={boxH}
-                          rx="3"
+                          rx="0"
                           fill={fillCol}
                           stroke={strokeCol}
-                          strokeWidth="1.05"
+                          strokeWidth="1.1"
+                        />
+                        <rect
+                          x={cx - boxW / 2 + 0.8}
+                          y={ty + 0.7}
+                          width={Math.max(2, boxW - 1.6)}
+                          height={0.65}
+                          fill="#ffffff"
+                          opacity="0.35"
                         />
                         <polygon
                           points={`${cx - 2.4},${ty + boxH} ${cx + 2.4},${ty + boxH} ${cx},${ty + boxH + 2.8}`}
@@ -4269,9 +4287,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenArcade();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-violet"
                   >
-                    <span className="text-base">🕹️</span>
+                    <span className="text-lg leading-none">🕹️</span>
                     <span>游艺厅</span>
                   </button>
                 )}
@@ -4282,9 +4300,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     navigate('/notes');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-sky"
                 >
-                  <span className="text-base">📝</span>
+                  <span className="text-lg leading-none">📝</span>
                   <span>学习笔记</span>
                 </button>
                 {onOpenTrophyHall && (
@@ -4295,12 +4313,12 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenTrophyHall();
                     }}
-                    className="stardew-btn relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-base">🏆</span>
+                    <span className="text-lg leading-none">🏆</span>
                     <span>成就殿堂</span>
                     {showAchBadge && (
-                      <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow">
+                      <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black text-white">
                         {unclaimedAchievements}
                       </span>
                     )}
@@ -4314,12 +4332,12 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenDailyFortune();
                     }}
-                    className="stardew-btn relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-rose"
                   >
-                    <span className="text-base">🎋</span>
+                    <span className="text-lg leading-none">🎋</span>
                     <span>每日签筒</span>
                     {showFortuneBadge && (
-                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
+                      <span className="absolute -top-1.5 -right-1.5 flex h-4 items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black text-white animate-pulse">
                         免费
                       </span>
                     )}
@@ -4333,9 +4351,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenTreasureHunt();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-coral"
                   >
-                    <span className="text-base">🗺️</span>
+                    <span className="text-lg leading-none">🗺️</span>
                     <span>星穹秘宝</span>
                   </button>
                 )}
@@ -4347,9 +4365,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenPassport();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-teal"
                   >
-                    <span className="text-base">🪪</span>
+                    <span className="text-lg leading-none">🪪</span>
                     <span>居民护照</span>
                   </button>
                 )}
@@ -4360,9 +4378,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     onOpenStudio('character');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-rose"
                 >
-                  <span className="text-base">✨</span>
+                  <span className="text-lg leading-none">✨</span>
                   <span>角色换装</span>
                 </button>
                 <button
@@ -4373,9 +4391,9 @@ export function PixelOutdoorWorld({
                     if (onOpenPetCare) onOpenPetCare();
                     else onOpenStudio('pet');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-coral"
                 >
-                  <span className="text-base">🐾</span>
+                  <span className="text-lg leading-none">🐾</span>
                   <span>萌宠小屋</span>
                 </button>
                 {onOpen3DViewer && (
@@ -4386,9 +4404,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpen3DViewer('avatar');
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-violet"
                   >
-                    <span className="text-base">🧊</span>
+                    <span className="text-lg leading-none">🧊</span>
                     <span>3D 展柜</span>
                   </button>
                 )}
@@ -4398,9 +4416,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     onCycleSky();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-sky"
                 >
-                  <span className="text-base">{skyMode === 'day' ? '☀️' : skyMode === 'sunset' ? '🌇' : '🌧️'}</span>
+                  <span className="text-lg leading-none">{skyMode === 'day' ? '☀️' : skyMode === 'sunset' ? '🌇' : '🌧️'}</span>
                   <span>{weatherName}</span>
                 </button>
                 <button
@@ -4409,9 +4427,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     setSeason(cycleTownSeason());
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-emerald"
                 >
-                  <span className="text-base">{getTownSeasonMeta(season).emoji}</span>
+                  <span className="text-lg leading-none">{getTownSeasonMeta(season).emoji}</span>
                   <span>四季·{getTownSeasonMeta(season).shortLabel}</span>
                 </button>
                 {onTakePhoto && (
@@ -4423,9 +4441,9 @@ export function PixelOutdoorWorld({
                       const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
                       onTakePhoto(snap, ZONE_LABELS[zone]);
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-base">📸</span>
+                    <span className="text-lg leading-none">📸</span>
                     <span>拍立得</span>
                   </button>
                 )}
@@ -4437,9 +4455,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenMusicBox();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-violet"
                   >
-                    <span className="text-base">🎹</span>
+                    <span className="text-lg leading-none">🎹</span>
                     <span>八音盒</span>
                   </button>
                 )}
@@ -4455,9 +4473,9 @@ export function PixelOutdoorWorld({
                       worldBgmEngine.toggleMute();
                     }
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-teal"
                 >
-                  <span className="text-base">{bgmStatus.muted ? '🔇' : '🎵'}</span>
+                  <span className="text-lg leading-none">{bgmStatus.muted ? '🔇' : '🎵'}</span>
                   <span>点唱机</span>
                 </button>
                 {onOpenDailyNews && (
@@ -4468,9 +4486,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenDailyNews();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-base">📰</span>
+                    <span className="text-lg leading-none">📰</span>
                     <span>小镇日报</span>
                   </button>
                 )}
@@ -4482,9 +4500,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenGuestbook();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-emerald"
                   >
-                    <span className="text-base">📮</span>
+                    <span className="text-lg leading-none">📮</span>
                     <span>访客留言</span>
                   </button>
                 )}
@@ -4496,9 +4514,9 @@ export function PixelOutdoorWorld({
                       soundEngine.playClick();
                       onOpenGuide();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn px-tile-sky"
                   >
-                    <span className="text-base">📖</span>
+                    <span className="text-lg leading-none">📖</span>
                     <span>漫游指南</span>
                   </button>
                 )}
@@ -4509,9 +4527,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     navigate('/resources');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-teal"
                 >
-                  <span className="text-base">📁</span>
+                  <span className="text-lg leading-none">📁</span>
                   <span>资料库</span>
                 </button>
                 <button
@@ -4521,9 +4539,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     launchFireworkShow(6, !bgmStatus.muted);
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-coral"
                 >
-                  <span className="text-base">🎆</span>
+                  <span className="text-lg leading-none">🎆</span>
                   <span>放烟花</span>
                 </button>
                 <button
@@ -4533,9 +4551,9 @@ export function PixelOutdoorWorld({
                     soundEngine.playClick();
                     navigate('/admin');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn px-tile-amber"
                 >
-                  <span className="text-base">🔑</span>
+                  <span className="text-lg leading-none">🔑</span>
                   <span>屋主后台</span>
                 </button>
               </div>

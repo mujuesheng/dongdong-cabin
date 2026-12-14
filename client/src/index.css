@@ -316,46 +316,56 @@
   filter: drop-shadow(0 0 2.2px rgba(254, 240, 138, 0.95));
 }
 
-/* Stardew-Style Wooden Parchment UI & Game World Effects */
+/* Stardew-Style Handcrafted 16-Bit Wooden Parchment UI */
 .stardew-wood {
-  background: linear-gradient(180deg, #f8e5be 0%, #edd19b 100%);
-  border: 3px solid #593318;
+  background-color: #f6e4bc;
+  background-image: linear-gradient(180deg, #f8e7c2 0%, #f8e7c2 72%, #e9ce98 100%);
+  border: 3px solid #2a170b;
+  border-radius: 0;
   box-shadow:
-    inset 0 0 0 2px #c89454,
-    inset 0 0 0 4px #fcecc9,
-    0 6px 0 0 rgba(40, 20, 8, 0.55);
+    inset 0 0 0 2px #6b3d1e,
+    inset 0 0 0 4px #d49b54,
+    5px 5px 0 0 rgba(20, 10, 4, 0.62);
   color: #3d2210;
 }
 
 .stardew-btn {
-  background: linear-gradient(180deg, #fde08d 0%, #f3b94c 100%);
-  border: 2px solid #593318;
+  background-color: #fae094;
+  background-image: linear-gradient(180deg, #fae094 0%, #fae094 58%, #e8b34a 58%, #e8b34a 100%);
+  border: 2px solid #2a170b;
+  border-radius: 0;
   box-shadow:
-    inset 0 2px 0 0 #fff5cc,
-    0 3px 0 0 #593318;
-  color: #3d2210;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
+    inset 0 3px 0 0 #fff7d6,
+    inset 0 -4px 0 0 #b37620,
+    0 3px 0 0 #2a170b;
+  color: #381e0c;
+  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
 }
 
 .stardew-btn:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.08);
   transform: translateY(-1px);
   box-shadow:
-    inset 0 2px 0 0 #fff5cc,
-    0 4px 0 0 #593318;
+    inset 0 3px 0 0 #fff7d6,
+    inset 0 -4px 0 0 #b37620,
+    0 4px 0 0 #2a170b;
 }
 
 .stardew-btn:active {
   transform: translateY(2px);
   box-shadow:
-    inset 0 2px 0 0 #fff5cc,
-    0 1px 0 0 #593318;
+    inset 0 2px 0 0 #b37620,
+    0 1px 0 0 #2a170b;
 }
 
 .stardew-tag {
   background: #fdf2d0;
-  border: 2px solid #593318;
-  box-shadow: 0 3px 0 0 rgba(40, 20, 8, 0.65);
+  border: 2px solid #2a170b;
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 0 #ffffff,
+    inset 0 -2px 0 0 #d6b272,
+    2px 2px 0 0 rgba(20, 10, 4, 0.62);
   color: #3d2210;
 }
 
