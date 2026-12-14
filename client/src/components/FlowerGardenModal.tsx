@@ -604,9 +604,9 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
         return;
       }
       if (res.justBloomed) {
-        soundEngine.playSecretUnlock();
+        soundEngine.playLevelUp();
       } else {
-        soundEngine.playHeal();
+        soundEngine.playPlantWater();
       }
       triggerPotAnim(potIdx, 'water');
       pushToast(

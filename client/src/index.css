@@ -276,6 +276,22 @@
   image-rendering: crisp-edges;
 }
 
+/* ============================================================================
+ * Smart Edge-to-Edge 16:9 Responsive Stage (1080p / 2K / 4K / 16:10 / Ultrawide)
+ * - Eliminates left/right black bars on 2K (2560x1440), 1080p, 4K & 16:10 displays
+ *   while preserving exact 16:9 aspect ratio (ZERO horizontal stretching!).
+ * - Caps vertical full-bleed at 1.18x viewport height so extreme 21:9 ultrawide
+ *   monitors never crop roofs or walkable ground.
+ * - Portrait mobile phones keep full-height horizontal touch panning untouched.
+ * ============================================================================ */
+@media (min-width: 768px), (orientation: landscape) {
+  .world-stage-fullbleed {
+    height: auto !important;
+    width: min(max(100vw, calc(100dvh * 16 / 9)), calc(100dvh * 16 / 9 * 1.18)) !important;
+    border-width: 0 !important;
+  }
+}
+
 .pixel-panel {
   border: 3px solid #2b2118;
   box-shadow: 4px 4px 0 0 rgba(43, 33, 24, 0.85);

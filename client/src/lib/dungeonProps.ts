@@ -1840,8 +1840,9 @@ export function drawRoomAtmosphere(
   camY: number,
   now: number
 ): void {
-  const W = ctx.canvas.width || 800;
-  const H = ctx.canvas.height || 450;
+  // Logical viewport dimensions (canvas backing buffer runs at 2× HD 1600×900 via ctx.setTransform(2,0,0,2,0,0))
+  const W = 800;
+  const H = 450;
   const pal = THEME_STYLES[room.theme];
 
   ctx.save();

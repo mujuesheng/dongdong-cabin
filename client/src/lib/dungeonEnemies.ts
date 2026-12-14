@@ -2309,7 +2309,7 @@ export function drawEnemy(
     // Subtle crisp target label above dummy
     const labelY = Math.round(y - en.h - 8);
     ctx.save();
-    ctx.font = 'bold 8px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#090d16';
     ctx.fillText(en.displayName, x + 1, labelY + 1);

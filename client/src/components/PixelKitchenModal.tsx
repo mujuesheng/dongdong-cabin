@@ -658,7 +658,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     needleDirRef.current = needlePosRef.current < 0.5 ? 1 : -1;
     setLockedGrade(null);
     setPhase('cooking');
-    soundEngine.playDoorOpen();
+    soundEngine.playCookSizzle();
     spawnKitchenBurst('steam');
   }, [showToast, spawnKitchenBurst]);
 

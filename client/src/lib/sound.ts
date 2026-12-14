@@ -192,6 +192,85 @@ class PixelSoundEngine {
     this.playPixelSfx('chest_open', 0.9);
   }
 
+  public playLevelUp() {
+    if (earshotAudio.play('level_up', 0.95)) return;
+    this.playSecretUnlock();
+  }
+
+  public playPortalWarp() {
+    if (earshotAudio.play('portal_warp', 0.95)) return;
+    this.playDoorOpen();
+  }
+
+  public playShopBuy() {
+    if (earshotAudio.play('shop_buy', 0.95)) return;
+    this.playCoinPickup();
+  }
+
+  public playHealPotion() {
+    if (earshotAudio.play('heal_potion', 0.95)) return;
+    this.playHeal();
+  }
+
+  public playEnemyPop() {
+    if (earshotAudio.play('enemy_pop', 0.9)) return;
+    this.playHit();
+  }
+
+  public playTrapSpike() {
+    if (earshotAudio.play('trap_spike', 0.92)) return;
+    this.playHurt();
+  }
+
+  public playDodge() {
+    if (earshotAudio.play('dodge_whoosh', 0.92)) return;
+    this.playDash();
+  }
+
+  public playLowHpBeat() {
+    earshotAudio.play('low_hp_beat', 0.85);
+  }
+
+  public playWaterSplash() {
+    if (earshotAudio.play('water_splash', 0.95)) return;
+    this.playJump();
+  }
+
+  public playFishCatch() {
+    if (earshotAudio.play('fish_catch', 0.96)) return;
+    this.playSecretUnlock();
+  }
+
+  public playCookSizzle() {
+    if (earshotAudio.play('cook_sizzle', 0.94)) return;
+    this.playHeal();
+  }
+
+  public playPlantWater() {
+    if (earshotAudio.play('plant_water', 0.94)) return;
+    this.playHeal();
+  }
+
+  public playPhotoShutter() {
+    if (earshotAudio.play('photo_shutter', 0.96)) return;
+    this.playLampSwitch(true);
+  }
+
+  public playGachaCrank() {
+    if (earshotAudio.play('gacha_crank', 0.94)) return;
+    this.playLampSwitch(true);
+  }
+
+  public playTrainWhistle() {
+    if (earshotAudio.play('train_whistle', 0.94)) return;
+    this.playDoorOpen();
+  }
+
+  public playBellChime() {
+    if (earshotAudio.play('bell_chime', 0.94)) return;
+    this.playHeal();
+  }
+
   /** Play any curated 8-bit pixelfx OGG sound effect directly with zero latency. */
   public playPixelSfx(id: PixelFxSfxId, volumeMultiplier = 1): boolean {
     if (this.sfxVolume <= 0.001) return false;
@@ -220,9 +299,9 @@ class PixelSoundEngine {
   }
 
   public playJump() {
-    if (earshotAudio.play('jump_pop', 0.88)) return;
-    this.playTone(300, 0.07, 'triangle', 0.045, 0);
-    this.playTone(480, 0.09, 'triangle', 0.04, 0.04);
+    if (earshotAudio.play('jump_pop', 0.65)) return;
+    this.playTone(300, 0.06, 'triangle', 0.018, 0);
+    this.playTone(460, 0.07, 'triangle', 0.015, 0.035);
   }
 
   public playDash() {

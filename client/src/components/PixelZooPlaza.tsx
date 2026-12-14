@@ -1526,7 +1526,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     >
       {/* Full-Bleed Responsive 16:9 Stage (edge-to-edge on desktop/landscape, pannable on portrait) */}
       <div className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden">
-        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+        <div className="world-stage-fullbleed relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
             data-webgl2-scene={zooCleared ? 'vivid_outdoor' : 'horror_mystery'}

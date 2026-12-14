@@ -33,7 +33,23 @@ export type EarshotSfxId =
   | 'boss_roar'
   | 'boss_defeat'
   | 'coin_jingle'
-  | 'chest_unlock';
+  | 'chest_unlock'
+  | 'level_up'
+  | 'portal_warp'
+  | 'shop_buy'
+  | 'heal_potion'
+  | 'enemy_pop'
+  | 'trap_spike'
+  | 'dodge_whoosh'
+  | 'low_hp_beat'
+  | 'water_splash'
+  | 'fish_catch'
+  | 'cook_sizzle'
+  | 'plant_water'
+  | 'photo_shutter'
+  | 'gacha_crank'
+  | 'train_whistle'
+  | 'bell_chime';
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const EARSHOT_VER = '20261214es1';
@@ -49,9 +65,9 @@ const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?:
   tavern_clink: { gain: 0.42, cooldownMs: 200, detune: 0.05 },
   hearth_warm: { gain: 0.36, cooldownMs: 360, detune: 0.03 },
   bounty_stamp: { gain: 0.44, cooldownMs: 220, detune: 0.02 },
-  footstep_step: { gain: 0.22, cooldownMs: 140, detune: 0.09 },
-  jump_pop: { gain: 0.36, cooldownMs: 75, detune: 0.06 },
-  dash_whoosh: { gain: 0.38, cooldownMs: 90, detune: 0.06 },
+  footstep_step: { gain: 0.20, cooldownMs: 140, detune: 0.09 },
+  jump_pop: { gain: 0.14, cooldownMs: 110, detune: 0.08 },
+  dash_whoosh: { gain: 0.26, cooldownMs: 100, detune: 0.06 },
   acid_splash: { gain: 0.40, cooldownMs: 110, detune: 0.06 },
   quake_slam: { gain: 0.48, cooldownMs: 180, detune: 0.04 },
   status_burn: { gain: 0.34, cooldownMs: 220, detune: 0.06 },
@@ -61,6 +77,22 @@ const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?:
   boss_defeat: { gain: 0.54, cooldownMs: 500, detune: 0.02 },
   coin_jingle: { gain: 0.34, cooldownMs: 55, detune: 0.07 },
   chest_unlock: { gain: 0.44, cooldownMs: 220, detune: 0.02 },
+  level_up: { gain: 0.46, cooldownMs: 280, detune: 0.02 },
+  portal_warp: { gain: 0.44, cooldownMs: 320, detune: 0.03 },
+  shop_buy: { gain: 0.40, cooldownMs: 140, detune: 0.05 },
+  heal_potion: { gain: 0.42, cooldownMs: 180, detune: 0.03 },
+  enemy_pop: { gain: 0.34, cooldownMs: 65, detune: 0.08 },
+  trap_spike: { gain: 0.40, cooldownMs: 140, detune: 0.05 },
+  dodge_whoosh: { gain: 0.36, cooldownMs: 90, detune: 0.06 },
+  low_hp_beat: { gain: 0.32, cooldownMs: 650, detune: 0.02 },
+  water_splash: { gain: 0.42, cooldownMs: 160, detune: 0.06 },
+  fish_catch: { gain: 0.46, cooldownMs: 240, detune: 0.02 },
+  cook_sizzle: { gain: 0.40, cooldownMs: 260, detune: 0.04 },
+  plant_water: { gain: 0.38, cooldownMs: 200, detune: 0.05 },
+  photo_shutter: { gain: 0.44, cooldownMs: 180, detune: 0.02 },
+  gacha_crank: { gain: 0.38, cooldownMs: 90, detune: 0.07 },
+  train_whistle: { gain: 0.46, cooldownMs: 600, detune: 0.02 },
+  bell_chime: { gain: 0.42, cooldownMs: 240, detune: 0.03 },
 };
 
 const CORE_PRELOAD: readonly EarshotSfxId[] = [

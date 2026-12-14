@@ -3008,10 +3008,10 @@ function drawInteractPill(
 ): void {
   const bob = Math.round(Math.sin(now * 0.006) * 2.5);
   ctx.save();
-  ctx.font = 'bold 10px monospace';
+  ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", sans-serif';
   const textW = Math.ceil(ctx.measureText(text).width);
-  const pillW = Math.max(54, textW + 14);
-  const pillH = 18;
+  const pillW = Math.max(60, textW + 16);
+  const pillH = 20;
   const pillX = Math.round(cx - pillW / 2);
   const pillY = Math.round(topY - 24 + bob);
 

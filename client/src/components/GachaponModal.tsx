@@ -341,7 +341,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       for (let i = 0; i < clickSchedule.length; i++) {
         const tid = window.setTimeout(() => {
           if (!openRef.current) return;
-          soundEngine.playLampSwitch(i % 2 === 0);
+          soundEngine.playGachaCrank();
         }, clickSchedule[i]);
         timersRef.current.push(tid);
       }

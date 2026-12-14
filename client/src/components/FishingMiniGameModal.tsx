@@ -231,7 +231,7 @@ export function FishingMiniGameModal({
     setProgressPct(30);
     setIsOverlapping(true);
     setPhase('waiting');
-    soundEngine.playJump();
+    soundEngine.playWaterSplash();
     // Bobber cast splash: sculpted curved water drops + iridescent bubbles + ripple ring
     emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, 26, '#38bdf8', 14);
 
@@ -941,7 +941,7 @@ export function FishingMiniGameModal({
           );
         }
         setPhase('caught');
-        soundEngine.playSecretUnlock();
+        soundEngine.playFishCatch();
         onFishCaughtRef.current?.(species.name, res.coinsEarned);
         return;
       }

@@ -1285,7 +1285,7 @@ export function PixelPhotoStudioModal({
     if (snapshotDataUrl) {
       setActiveTab('studio');
       setShutterFlash(true);
-      soundEngine.playLampSwitch(true);
+      soundEngine.playPhotoShutter();
       if (flashTimerRef.current !== null) {
         window.clearTimeout(flashTimerRef.current);
       }
