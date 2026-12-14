@@ -1837,9 +1837,22 @@ export function HollowDungeonGame({
     title: string;
     desc: string;
   } | null>(null);
-  const [popup, setPopup] = useState<{ emoji: string; title: string; desc: string } | null>(null);
+  const [popup, setPopup] = useState<{
+    emoji: string;
+    title: string;
+    desc: string;
+    actionLabel?: string;
+    onConfirm?: () => void;
+  } | null>(null);
   const popupRef = useRef(popup);
   popupRef.current = popup;
+  const dismissPopup = () => {
+    const cur = popupRef.current;
+    if (!cur) return;
+    popupRef.current = null;
+    setPopup(null);
+    cur.onConfirm?.();
+  };
 
   const floorMapRef = useRef(floorMap);
   floorMapRef.current = floorMap;
@@ -3115,22 +3128,90 @@ export function HollowDungeonGame({
   const returnFromParkour = (awardTrialRelic: boolean) => {
     const saved = savedRunRef.current;
     const sim = simRef.current;
-    if (!saved || sim.floorTransition) return;
+    if (sim.floorTransition) return;
 
-    // Roll a guaranteed Legendary class weapon as the 1-Floor Trial Relic!
-    let rewardRelic: FurryWeaponDef | null = null;
-    if (awardTrialRelic) {
-      const clsWeapons = getClassWeapons(classRef.current);
+    const grantTrialRelicReward = (
+      relic: FurryWeaponDef,
+      floorCode: string,
+      fxX: number,
+      fxY: number
+    ) => {
+      const prevTrialSet = new Set(trialWeaponIdsRef.current);
+      const cleanInv = inventoryRef.current.filter(
+        (id) => !prevTrialSet.has(id) && id !== relic.id
+      );
+      const nextInv: FurryWeaponId[] = [...cleanInv, relic.id];
+      setInventory(nextInv);
+      inventoryRef.current = nextInv;
+      setTrialWeaponIds([relic.id]);
+      trialWeaponIdsRef.current = [relic.id];
+      setActiveSlot(nextInv.length - 1);
+      activeSlotRef.current = nextInv.length - 1;
+      spawnRainbowConfetti(fxX, fxY - 20, 42, 4.6);
+      spawnRing(fxX, fxY - 18, 86, '#facc15', 420);
+      showLootBanner(
+        `🏆 绒锋试炼通关！获得临时传奇神器【${relic.emoji} ${relic.name}】`,
+        `⏳ 仅在当前层（${floorCode}）生效，通过传送门进入下一层后将自动消散！快去击败强敌吧！`,
+        relic
+      );
+    };
+
+    const rollTrialRelicForClass = (
+      clsId: FurryClassId,
+      ownedList: FurryWeaponId[]
+    ): FurryWeaponDef | null => {
+      if (!awardTrialRelic) return null;
+      const clsWeapons = getClassWeapons(clsId);
       const permanentOwned = new Set(
-        inventoryRef.current.filter((id) => !trialWeaponIdsRef.current.includes(id))
+        ownedList.filter((id) => !trialWeaponIdsRef.current.includes(id))
       );
       const legendaries = clsWeapons.filter((w) => w.rarity === 'legendary');
       const unownedLegendaries = legendaries.filter((w) => !permanentOwned.has(w.id));
       const pool = unownedLegendaries.length > 0 ? unownedLegendaries : legendaries;
-      if (pool.length > 0) {
-        rewardRelic = pool[Math.floor(Math.random() * pool.length)];
-      }
+      return pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+    };
+
+    // Standalone Parkour (no in-memory mid-run snapshot): smoothly return to persisted run or fresh 1-1 Roguelike!
+    if (!saved) {
+      const persisted = readPersistedRoguelikeRun();
+      const targetCls = persisted ? persisted.classId : classRef.current;
+      const targetCode = persisted ? `${persisted.stage}-${persisted.subFloor}` : '1-1';
+      const targetTitle = persisted ? `🏰 回到肉鸽第 ${targetCode} 层` : '🏰 肉鸽地牢 · 1-1 层';
+      const rewardRelic = rollTrialRelicForClass(
+        targetCls,
+        persisted?.inventory ?? inventoryRef.current
+      );
+
+      triggerFloorTransition({
+        headline: awardTrialRelic
+          ? '🏆 绒锋试炼通关！携传奇神器回归肉鸽'
+          : '↩ 退出试炼 · 返回肉鸽地牢',
+        fromCode: '苦痛',
+        toCode: targetCode,
+        toTitle: targetTitle,
+        toSubtitle: rewardRelic
+          ? `临时神器：${rewardRelic.emoji} ${rewardRelic.name}（仅在 ${targetCode} 层有效）`
+          : '继续你的地牢肉鸽冒险！',
+        accentHex: awardTrialRelic ? '#facc15' : '#38bdf8',
+        onSwap: () => {
+          if (persisted) {
+            resumeSavedRoguelikeRun();
+          } else {
+            startNewRoguelikeRun(targetCls);
+          }
+          if (rewardRelic) {
+            const curSim = simRef.current;
+            const curCode = floorMapRef.current.floorCode;
+            grantTrialRelicReward(rewardRelic, curCode, curSim.px, curSim.py);
+            persistRunFnRef.current(false);
+          }
+        },
+      });
+      return;
     }
+
+    // Mid-run Parkour: restore exact snapshotted Roguelike floor & grant guaranteed Legendary Trial Relic!
+    const rewardRelic = rollTrialRelicForClass(classRef.current, inventoryRef.current);
 
     triggerFloorTransition({
       headline: awardTrialRelic ? '🏆 绒锋试炼通关！携传奇神器凯旋' : '↩ 返回原肉鸽关卡',
@@ -3174,29 +3255,11 @@ export function HollowDungeonGame({
         sim.arrivalBeamMs = 620;
         syncUnopenedChestRooms();
 
-        if (rewardRelic) {
-          // Strip any previous temporary trial relic and grant the new Legendary as a bonus temporary slot!
-          const prevTrialSet = new Set(trialWeaponIdsRef.current);
-          const cleanInv = inventoryRef.current.filter((id) => !prevTrialSet.has(id) && id !== rewardRelic!.id);
-          const nextInv: FurryWeaponId[] = [...cleanInv, rewardRelic.id];
-          setInventory(nextInv);
-          inventoryRef.current = nextInv;
-          setTrialWeaponIds([rewardRelic.id]);
-          trialWeaponIdsRef.current = [rewardRelic.id];
-          setActiveSlot(nextInv.length - 1);
-          activeSlotRef.current = nextInv.length - 1;
-        }
-
         enterRoom(saved.roomId, saved.px, saved.py, 0, 0, saved.floorMap, saved.floorProgress);
 
         if (rewardRelic) {
-          spawnRainbowConfetti(saved.px, saved.py - 20, 42, 4.6);
-          spawnRing(saved.px, saved.py - 18, 86, '#facc15', 420);
-          showLootBanner(
-            `🏆 绒锋试炼通关！获得临时传奇神器【${rewardRelic.emoji} ${rewardRelic.name}】`,
-            `⏳ 仅在当前层（${saved.floorMap.floorCode}）生效，通过传送门进入下一层后将自动消散！快去击败强敌吧！`,
-            rewardRelic
-          );
+          grantTrialRelicReward(rewardRelic, saved.floorMap.floorCode, saved.px, saved.py);
+          persistRunFnRef.current(false);
         }
       },
     });
@@ -3797,7 +3860,7 @@ export function HollowDungeonGame({
     });
   };
 
-  const startParkourChallenge = (clsId: FurryClassId) => {
+  const startParkourChallenge = (clsId: FurryClassId, preserveSavedRun = false) => {
     const cls = getFurryClassDef(clsId);
     const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
       ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
@@ -3827,27 +3890,29 @@ export function HollowDungeonGame({
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
     resetEndlessTower();
-    setOwnedRelics([]);
-    ownedRelicsRef.current = [];
-    setRelicDraftChoices(null);
-    relicDraftRef.current = null;
-    phoenixUsedRef.current = false;
-    savedRunRef.current = null;
-    setSavedFloorCode(null);
-    setTrialWeaponIds([]);
-    trialWeaponIdsRef.current = [];
+    if (!preserveSavedRun) {
+      setOwnedRelics([]);
+      ownedRelicsRef.current = [];
+      setRelicDraftChoices(null);
+      relicDraftRef.current = null;
+      phoenixUsedRef.current = false;
+      savedRunRef.current = null;
+      setSavedFloorCode(null);
+      setTrialWeaponIds([]);
+      trialWeaponIdsRef.current = [];
+      setInventory(starterInv);
+      inventoryRef.current = starterInv;
+      setWeaponUpgrades({});
+      upgradesRef.current = {};
+      setTalents(INITIAL_RUN_TALENTS);
+      talentsRef.current = INITIAL_RUN_TALENTS;
+      setActiveSlot(0);
+      activeSlotRef.current = 0;
+    }
     setSelectedClass(clsId);
     classRef.current = clsId;
     showClassSelectRef.current = false;
-    setInventory(starterInv);
-    inventoryRef.current = starterInv;
-    setWeaponUpgrades({});
-    upgradesRef.current = {};
-    setTalents(INITIAL_RUN_TALENTS);
-    talentsRef.current = INITIAL_RUN_TALENTS;
     setShowInstructor(false);
-    setActiveSlot(0);
-    activeSlotRef.current = 0;
     setFloorMap(pkMap);
     floorMapRef.current = pkMap;
     setFloorProgress(freshProg);
@@ -4877,6 +4942,14 @@ export function HollowDungeonGame({
         }
         return;
       }
+      if (popupRef.current !== null) {
+        const pk = e.key.toLowerCase();
+        if (pk === 'enter' || pk === ' ' || pk === 'escape') {
+          e.preventDefault();
+          dismissPopup();
+        }
+        return;
+      }
       if (
         showKeybindsRef.current ||
         editingTouchLayoutRef.current ||
@@ -4887,7 +4960,6 @@ export function HollowDungeonGame({
         bossRushClearedRef.current ||
         victoryCertRef.current !== null ||
         menuOpenRef.current ||
-        popupRef.current !== null ||
         endlessIntermissionRef.current !== null
       )
         return;
@@ -5857,6 +5929,50 @@ export function HollowDungeonGame({
       if (sim.secretWall && !sim.secretWall.broken) {
         const sw = sim.secretWall;
         if (Math.hypot(sw.x + sw.w * 0.5 - cx, sw.y + sw.h * 0.5 - cy) <= radius + 34) {
+          hitSecretWall(sw);
+        }
+      }
+    };
+
+    const damageDestructiblesAlongSegment = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      pad = 14
+    ) => {
+      const sim = simRef.current;
+      for (const d of sim.destructibles) {
+        if (d.broken || d.hp <= 0) continue;
+        if (
+          segmentIntersectsAABB(
+            x1,
+            y1,
+            x2,
+            y2,
+            d.x - d.w * 0.5 - pad,
+            d.y - d.h - pad,
+            d.w + pad * 2,
+            d.h + pad * 2
+          )
+        ) {
+          hitDestructible(d);
+        }
+      }
+      if (sim.secretWall && !sim.secretWall.broken) {
+        const sw = sim.secretWall;
+        if (
+          segmentIntersectsAABB(
+            x1,
+            y1,
+            x2,
+            y2,
+            sw.x - pad - 12,
+            sw.y - pad,
+            sw.w + (pad + 12) * 2,
+            sw.h + pad * 2
+          )
+        ) {
           hitSecretWall(sw);
         }
       }
@@ -7026,6 +7142,52 @@ export function HollowDungeonGame({
           };
           if (sim.chainTickCdMs <= 0) {
             sim.chainTickCdMs = 150;
+            // Allow channeled lightning staves to also zap cracked secret walls & breakable props along aim!
+            const aimRay = raycastRoom(handOriginX, handOriginY, aimCos, aimSin, room);
+            const aimDist = Math.min(280, Math.hypot(aimRay.x2 - barrelX, aimRay.y2 - barrelY));
+            const zapEndX = barrelX + aimCos * aimDist;
+            const zapEndY = barrelY + aimSin * aimDist;
+            const sw = sim.secretWall;
+            const hitsSecretWall =
+              Boolean(sw && !sw.broken) &&
+              segmentIntersectsAABB(
+                barrelX,
+                barrelY,
+                zapEndX,
+                zapEndY,
+                sw!.x - 24,
+                sw!.y - 16,
+                sw!.w + 48,
+                sw!.h + 32
+              );
+            const hitsProp = sim.destructibles.some(
+              (d) =>
+                !d.broken &&
+                d.hp > 0 &&
+                segmentIntersectsAABB(
+                  barrelX,
+                  barrelY,
+                  zapEndX,
+                  zapEndY,
+                  d.x - d.w * 0.5 - 16,
+                  d.y - d.h - 16,
+                  d.w + 32,
+                  d.h + 32
+                )
+            );
+            if (hitsSecretWall || hitsProp) {
+              damageDestructiblesAlongSegment(barrelX, barrelY, zapEndX, zapEndY, 18);
+              sim.chainLightnings.push({
+                points: [
+                  { x: barrelX, y: barrelY },
+                  { x: zapEndX, y: zapEndY },
+                ],
+                colorCore: curWeapon.colorCore,
+                colorOuter: curWeapon.colorOuter,
+                life: 130,
+                maxLife: 130,
+              });
+            }
             if (sim.particles.length < 220) {
               const sa = Math.random() * Math.PI * 2;
               sim.particles.push({
@@ -8382,6 +8544,7 @@ export function HollowDungeonGame({
               colorOuter: curWeapon.colorOuter,
               rainbow: Boolean(curWeapon.rainbow),
             });
+            damageDestructiblesAlongSegment(handOriginX, handOriginY, hit.x2, hit.y2, laserHitPad + 10);
             for (const en of sim.enemies) {
               if (en.hp <= 0) continue;
               if (
@@ -8660,6 +8823,15 @@ export function HollowDungeonGame({
             life: 220 + Math.round(mageChargeT * 90),
             maxLife: 220 + Math.round(mageChargeT * 90),
           });
+          for (let pi = 0; pi < pts.length - 1; pi++) {
+            damageDestructiblesAlongSegment(
+              pts[pi].x,
+              pts[pi].y,
+              pts[pi + 1].x,
+              pts[pi + 1].y,
+              20
+            );
+          }
         } else if (beh === 'mageBlackHole') {
           sim.weaponRecoilMs = 110;
           sim.swingAnimMs = 135;
@@ -8780,12 +8952,7 @@ export function HollowDungeonGame({
           let primaryTagged: ActiveEnemy | null = null;
           let bestDistToTip = Infinity;
 
-          for (const d of sim.destructibles) {
-            if (d.broken || d.hp <= 0) continue;
-            if (pointToSegmentDist(d.x, d.y - d.h * 0.5, handOriginX, handOriginY, tipX, tipY) <= 30) {
-              hitDestructible(d);
-            }
-          }
+          damageDestructiblesAlongSegment(handOriginX, handOriginY, tipX, tipY, 26);
 
           for (const en of sim.enemies) {
             if (en.hp <= 0) continue;
@@ -8856,6 +9023,13 @@ export function HollowDungeonGame({
           sim.swingAnimMs = 135;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
           weaponSfx.playWeaponAttack(curWeapon, 0);
+          damageDestructiblesAlongSegment(
+            handOriginX,
+            handOriginY,
+            handOriginX + aimCos * 125,
+            handOriginY + aimSin * 125,
+            22
+          );
 
           // Skip extra minion spam when player is specifically doing a mid-air downward pogo
           if (!isDownPogo) {
@@ -9247,7 +9421,9 @@ export function HollowDungeonGame({
                 setPopup({
                   emoji: '🏆',
                   title: '极难绒锋试炼 · 全三关通关！',
-                  desc: '你以神级操作征服了绒锋锯齿回廊、苍白尖刺高塔与终极五锯连弹绝境！在肉鸽冒险中卡关时，随时点击右上角「试炼」即可挑战并携带本职业传奇神器凯旋！',
+                  desc: '你以神级操作征服了绒锋锯齿回廊、苍白尖刺高塔与终极五锯连弹绝境！点击下方按钮即可携本职业传奇神器直接返回肉鸽地牢继续探险！',
+                  actionLabel: '🏆 携传奇神器返回肉鸽 ▼',
+                  onConfirm: () => returnFromParkour(true),
                 });
               }
             } else if (room.portal.isFinalVictory) {
@@ -10460,6 +10636,37 @@ export function HollowDungeonGame({
           }
         }
 
+        // Check cracked secret walls hit by ANY player projectile (ranged arrows/bullets, mage bolts, chakrams, soul blasts)!
+        if (p.life > 0 && sim.secretWall && !sim.secretWall.broken) {
+          const sw = sim.secretWall;
+          const swPad = p.radius + 14;
+          if (
+            segmentIntersectsAABB(
+              sweepStartX,
+              sweepStartY,
+              nextX,
+              nextY,
+              sw.x - swPad,
+              sw.y - swPad,
+              sw.w + swPad * 2,
+              sw.h + swPad * 2
+            )
+          ) {
+            hitSecretWall(sw);
+            if (p.explosionRadius) {
+              explodeAt(p.x, p.y, p.explosionRadius, p.damage, p.colorOuter, Boolean(p.burn));
+              p.life = 0;
+              wallStopped = false;
+            } else {
+              spawnParticles(p.x, p.y, p.colorOuter, 6, 2.4, 0.02, p.hitShape ?? 'spark', p.colorCore);
+              if (p.pierceLeft <= 0 && p.bouncesLeft <= 0) {
+                p.life = 0;
+                wallStopped = false;
+              }
+            }
+          }
+        }
+
         // Check destructible props hit by player projectiles!
         if (p.life > 0) {
           for (const d of sim.destructibles) {
@@ -10622,6 +10829,7 @@ export function HollowDungeonGame({
         } else cat.y = nextY;
 
         if (bounced) {
+          damageDestructiblesInCircle(cat.x, cat.y, 24);
           const rb = RAINBOW_COLORS[Math.floor(Math.random() * RAINBOW_COLORS.length)];
           if (cat.bouncesLeft > 0) {
             cat.bouncesLeft -= 1;
@@ -10745,7 +10953,10 @@ export function HollowDungeonGame({
             });
           }
         }
-        if (bh.tickCdMs <= 0) bh.tickCdMs = 200;
+        if (bh.tickCdMs <= 0) {
+          damageDestructiblesInCircle(bh.x, bh.y, bh.radius + 22);
+          bh.tickCdMs = 200;
+        }
       }
       sim.blackHoles = sim.blackHoles.filter((b) => b.life > 0);
 
@@ -10781,6 +10992,7 @@ export function HollowDungeonGame({
             });
           }
         }
+        damageDestructiblesInCircle(sw.x, sw.y, 22);
         clearEnemyProjectiles(
           (pr) => Math.hypot(pr.x - sw.x, pr.y - sw.y) <= 22 + (pr.radius ?? 6),
           sw.colorBlade,
@@ -13747,10 +13959,14 @@ export function HollowDungeonGame({
 
             <div ref={menuContainerRef} className="relative flex flex-col items-end gap-1">
               <div className="px-hud-bar gap-1 !p-1">
-                {isParkourMode && savedFloorCode && (
+                {isParkourMode && (
                   <button
                     type="button"
-                    title={`放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`}
+                    title={
+                      savedFloorCode
+                        ? `放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`
+                        : '退出当前试炼，直接返回肉鸽地牢冒险'
+                    }
                     onClick={() => {
                       soundEngine.playClick();
                       setMenuOpen(false);
@@ -13759,7 +13975,7 @@ export function HollowDungeonGame({
                     className="px-btn !text-emerald-200"
                   >
                     <Undo2 className="h-3 w-3 text-emerald-300" />
-                    回 {savedFloorCode}
+                    {savedFloorCode ? `回 ${savedFloorCode}` : '回肉鸽'}
                   </button>
                 )}
                 <button
@@ -13854,10 +14070,14 @@ export function HollowDungeonGame({
                       <Flame className="h-3.5 w-3.5 text-amber-300" />
                       绒锋试炼
                     </button>
-                  ) : savedFloorCode ? (
+                  ) : (
                     <button
                       type="button"
-                      title={`放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`}
+                      title={
+                        savedFloorCode
+                          ? `放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`
+                          : '退出当前试炼，直接返回肉鸽地牢冒险'
+                      }
                       onClick={() => {
                         soundEngine.playClick();
                         setMenuOpen(false);
@@ -13866,9 +14086,9 @@ export function HollowDungeonGame({
                       className="px-btn justify-start !text-emerald-200"
                     >
                       <Undo2 className="h-3.5 w-3.5 text-emerald-300" />
-                      回 {savedFloorCode}
+                      {savedFloorCode ? `回 ${savedFloorCode}` : '返回肉鸽'}
                     </button>
-                  ) : null}
+                  )}
 
                   <button
                     type="button"
@@ -14018,7 +14238,7 @@ export function HollowDungeonGame({
                       clearAllTouchInputs();
                       if (endlessTowerInfo.active) startEndlessTower(selectedClass);
                       else if (bossRushInfo.active) startBossRush(selectedClass);
-                      else if (isParkourMode) startParkourChallenge(selectedClass);
+                      else if (isParkourMode) startParkourChallenge(selectedClass, Boolean(savedRunRef.current));
                       else if (trainingMode) startTrainingRange(selectedClass);
                       else startNewRoguelikeRun(selectedClass);
                     }}
@@ -14285,7 +14505,7 @@ export function HollowDungeonGame({
       {/* Victory Popup */}
       {popup && (
         <div
-          onClick={() => setPopup(null)}
+          onClick={dismissPopup}
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
         >
           <div className="px-modal max-w-md cursor-pointer p-6 text-center">
@@ -14296,7 +14516,7 @@ export function HollowDungeonGame({
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">{popup.desc}</p>
             <div className="mt-4">
-              <span className="px-btn px-btn-accent">点击继续探险 ▼</span>
+              <span className="px-btn px-btn-accent">{popup.actionLabel ?? '点击继续探险 ▼'}</span>
             </div>
           </div>
         </div>
