@@ -212,6 +212,7 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'panda_none', 'panda_hoodie', 'panda_overalls', 'panda_cloak', 'panda_plaid', 'panda_sweater', 'panda_cyber',
   'bear_none', 'bear_hoodie', 'bear_overalls', 'bear_cloak', 'bear_plaid', 'bear_sweater', 'bear_cyber',
   'deer_none', 'deer_hoodie', 'deer_overalls', 'deer_cloak', 'deer_plaid', 'deer_sweater', 'deer_cyber',
+  'tiger_none', 'tiger_hoodie', 'tiger_overalls', 'tiger_cloak', 'tiger_plaid', 'tiger_sweater', 'tiger_cyber',
   'lingxun_none', 'lingxun_hoodie', 'lingxun_overalls', 'lingxun_cloak', 'lingxun_plaid', 'lingxun_sweater', 'lingxun_cyber',
 ]);
 
