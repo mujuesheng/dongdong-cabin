@@ -353,13 +353,13 @@ export function PixelBuildingInterior({
         const facingNpc: 'left' | 'right' = spot.walkX <= npc.x ? 'right' : 'left';
         soundEngine.playJump();
         startPlayerAction({
-          kind: 'pet_cuddle',
+          kind: 'greet',
           x: spot.walkX,
           y: spot.walkY,
           facing: facingNpc,
           startedAt: now,
           durationMs: 760,
-          label: `${npc.emoji} 与${npc.shortName}热情击掌打招呼`,
+          label: `${npc.emoji} 与${npc.shortName}挥手打招呼`,
           propId: npc.id,
         });
         vfxRef.current.spawnHeartBurst(npc.x, npc.y - 16, 7, `${npc.emoji} ${npc.shortName}：欢迎光临～`);

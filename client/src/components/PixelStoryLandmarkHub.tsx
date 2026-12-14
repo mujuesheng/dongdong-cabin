@@ -480,13 +480,13 @@ export function PixelStoryLandmarkHub({
         if (spot.id === 'story_npc') {
           soundEngine.playJump();
           startPlayerAction({
-            kind: 'pet_cuddle',
+            kind: 'greet',
             x: 410,
             y: 274,
             facing: 'right',
             startedAt: now,
             durationMs: 800,
-            label: '🦊 与苏晴击掌打招呼',
+            label: '🦊 与苏晴挥手打招呼',
             propId: 'npc_suqing',
           });
           vfxRef.current.spawnHeartBurst(426, 258, 7, '🦊 苏晴：一起改写命运吧！');
@@ -558,7 +558,7 @@ export function PixelStoryLandmarkHub({
         if (spot.id === 'story_npc') {
           soundEngine.playSecretUnlock();
           startPlayerAction({
-            kind: 'pet_cuddle',
+            kind: 'greet',
             x: 390,
             y: 274,
             facing: 'right',
@@ -634,13 +634,13 @@ export function PixelStoryLandmarkHub({
         if (spot.id === 'story_npc') {
           soundEngine.playJump();
           startPlayerAction({
-            kind: 'pet_cuddle',
+            kind: 'greet',
             x: 378,
             y: 276,
             facing: 'right',
             startedAt: now,
             durationMs: 800,
-            label: '🐕 与林越&爷爷热血击掌！',
+            label: '🐕 与林越&爷爷挥手致意！',
             propId: 'npc_linyue',
           });
           vfxRef.current.spawnHeartBurst(408, 258, 8, '🐕 林越：啪！堡垒战友击掌！');

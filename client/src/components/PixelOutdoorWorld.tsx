@@ -1984,7 +1984,7 @@ export function PixelOutdoorWorld({
           const nowMs = performance.now();
           if (hitNpc.id === 'bear_scrub_master') {
             startPhysicalAction({
-              kind: 'pet_cuddle',
+              kind: 'greet',
               x: avatarRef.current.x,
               y: avatarRef.current.y,
               facing: facingNpc,
@@ -2002,7 +2002,7 @@ export function PixelOutdoorWorld({
             );
           } else if (hitNpc.id === 'fox_shopkeeper') {
             startPhysicalAction({
-              kind: 'pet_cuddle',
+              kind: 'greet',
               x: avatarRef.current.x,
               y: avatarRef.current.y,
               facing: facingNpc,
@@ -2019,13 +2019,13 @@ export function PixelOutdoorWorld({
             );
           } else {
             startPhysicalAction({
-              kind: 'pet_cuddle',
+              kind: 'greet',
               x: avatarRef.current.x,
               y: avatarRef.current.y,
               facing: facingNpc,
               startedAt: nowMs,
               durationMs: 900,
-              label: `🐾 与${hitNpc.name}击掌互动`,
+              label: `👋 与${hitNpc.name}挥手打招呼`,
               propId: hitNpc.id,
             });
             interactionVfxRef.current.spawnHeartBurst(
@@ -2616,7 +2616,7 @@ export function PixelOutdoorWorld({
       () => {
         soundEngine.playSecretUnlock();
         startPhysicalAction({
-          kind: 'pet_cuddle',
+          kind: 'greet',
           x: 232,
           y: 258,
           facing: 'right',

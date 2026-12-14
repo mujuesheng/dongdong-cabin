@@ -31,6 +31,7 @@ import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from './nb3Customi
 export type WorldPlayerActionKind =
   | 'sit'
   | 'sip_tea'
+  | 'greet'
   | 'warm_hands'
   | 'coin_toss'
   | 'soak_bath'
@@ -878,8 +879,8 @@ export function drawInteractiveWorldCharacter(
   const playerOutfitNb3Id = resolvePlayerNb3SpriteId(config);
   const canUseNb3Pose = config.mode !== 'imageSprite';
 
-  // ---- 1. SEATED & SIPPING TEA / LATTE / FRUIT MILK ----
-  if (action.kind === 'sit' || action.kind === 'sip_tea') {
+  // ---- 1A. CALM SEATED POSE (Chairs, Benches, Sofas, Desks, Docks — `sit_a` ONLY!) ----
+  if (action.kind === 'sit') {
     const seatX = Math.round(action.x);
     const seatY = Math.round(action.y);
 
@@ -888,10 +889,9 @@ export function drawInteractiveWorldCharacter(
     ctx.fillRect(seatX - 9, seatY - 6, 18, 3);
 
     // Calm seated pose (`sit_a` only — gentle breathing bob, no waving!)
-    const sitPose: Nb3ActionPose = 'sit_a';
     const drewSeatedNb3 =
       canUseNb3Pose &&
-      drawNb3ActionPose(ctx, playerNb3Id, sitPose, seatX, seatY + 1, {
+      drawNb3ActionPose(ctx, playerNb3Id, 'sit_a', seatX, seatY + 1, {
         facing: action.facing,
         drawShadow: false,
         timeMs,
@@ -933,23 +933,31 @@ export function drawInteractiveWorldCharacter(
       rect(ctx, rx + 1, ry, 2, 2, pantsFill);
       rect(ctx, rx + (dir > 0 ? 1 : 0), ry + 2, 3, 2, shoeColor);
     }
+    return;
+  }
 
-    // Holding steaming teacup / latte / fruit milk (lifts periodically for a cozy sip!)
-    if (action.kind === 'sip_tea') {
-      const sipPhase = Math.max(0, Math.sin(tSec * 1.9));
-      const liftY = Math.round(sipPhase * 4);
-      const cupX = seatX + dir * 10;
-      const cupY = seatY - 18 - liftY;
+  // ---- 1B. DRINKING TEA / MILK / LATTE / COCOA / BOBA (`hold_item` bespoke mug pose!) ----
+  if (action.kind === 'sip_tea') {
+    const sipX = Math.round(action.x);
+    const sipY = Math.round(action.y);
+    const drewSip =
+      canUseNb3Pose &&
+      drawNb3ActionPose(ctx, playerNb3Id, 'hold_item', sipX, sipY + 1, {
+        facing: action.facing,
+        drawShadow: true,
+        timeMs,
+        characterConfig: config,
+      });
+
+    if (!drewSip) {
+      drawWorldCharacter(ctx, sipX, sipY, config, action.facing, false, timeMs, false);
+      const cupX = sipX + dir * 10;
+      const cupY = sipY - 18;
       const cupFill = action.cupColor || '#f8fafc';
       rect(ctx, cupX - 3, cupY - 3, 6, 6, '#3d2210');
       rect(ctx, cupX - 2, cupY - 2, 4, 4, cupFill);
       rect(ctx, cupX - 2, cupY - 2, 4, 1, '#fbbf24');
       px(ctx, cupX + dir * 3, cupY - 1, '#3d2210');
-      if (sipPhase > 0.55) {
-        ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
-        ctx.fillRect(seatX - 6, seatY - 28, 3, 2);
-        ctx.fillRect(seatX + 3, seatY - 28, 3, 2);
-      }
     }
     return;
   }
@@ -1046,28 +1054,28 @@ export function drawInteractiveWorldCharacter(
     return;
   }
 
-  // ---- 5. TELESCOPE PEEK / READING BOOK (Single Hold-Item Pose + Gentle Breath Bob) ----
+  // ---- 5. TELESCOPE PEEK / READING / ADMIRING BOARD OR MURAL (Calm Standing Observation!) ----
   if (action.kind === 'telescope_peek') {
     const tx = Math.round(action.x);
     const ty = Math.round(action.y);
     drawLayeredAlphaGlow(ctx, tx, ty - 28, 18, 18, '125,211,252', 0.2, 2);
-    const drewHold =
+    const drewObserve =
       canUseNb3Pose &&
-      drawNb3ActionPose(ctx, playerNb3Id, 'hold_item', tx + dir, ty, {
+      drawNb3Sprite(ctx, playerOutfitNb3Id, tx + dir, ty, {
         facing: action.facing,
+        moving: false,
         timeMs,
+        drawShadow: true,
+        entityKey: `${playerNb3Id}_observe`,
         characterConfig: config,
       });
-    if (!drewHold) {
+    if (!drewObserve) {
       drawWorldCharacter(ctx, tx + dir, ty, config, action.facing, false, timeMs, false);
     }
-    // Crisp gleaming notebook/eyepiece held cleanly at outstretched paw
-    rect(ctx, tx + dir * 11, ty - 23, 6, 5, '#1e3a8a');
-    rect(ctx, tx + dir * 12, ty - 22, 4, 3, '#fef9c3');
     return;
   }
 
-  // ---- 6. SINGLE-POSE INTERACTIVE ACTIONS (Zero Multi-Pose Splicing — Gentle Breath Bob Only!) ----
+  // ---- 6. SINGLE-POSE INTERACTIVE ACTIONS (1-to-1 Semantic Pose + Gentle Breath Bob Only!) ----
   const dur = Math.max(0.45, (action.durationMs ?? 900) / 1000);
   const p = Math.min(1, elapsedSec / dur);
 
@@ -1076,15 +1084,21 @@ export function drawInteractiveWorldCharacter(
   let nudgeX = 0;
 
   if (action.kind === 'open_chest' || action.kind === 'pet_cuddle' || action.kind === 'splash_tide') {
-    // Dedicated crouch pose only (kneeling to open chest, pet companion, or splash tide pool)
+    // Dedicated crouch pose only (kneeling to open chest, cuddle pet/farm critter, or splash tide pool)
     actionPose = 'crouch_interact';
-  } else if (action.kind === 'pull_lever' || action.kind === 'bell_ring' || action.kind === 'shake_tree') {
-    // Dedicated greet / reach pose only
+  } else if (action.kind === 'coin_toss') {
+    // Dedicated joyful wish/cheer pose for tossing wishing coins into fountains!
+    actionPose = 'cheer_joy';
+  } else if (
+    action.kind === 'greet' ||
+    action.kind === 'pull_lever' ||
+    action.kind === 'bell_ring' ||
+    action.kind === 'shake_tree' ||
+    action.kind === 'skip_stone'
+  ) {
+    // Dedicated wave / greet / reach pose only!
     actionPose = 'reach_high';
     nudgeX = action.kind === 'shake_tree' ? Math.round(Math.sin(p * Math.PI * 4) * dir * 1) : 0;
-  } else if (action.kind === 'coin_toss' || action.kind === 'skip_stone') {
-    // Dedicated hold-item pose only
-    actionPose = 'hold_item';
   }
 
   const drewAction =
