@@ -49,10 +49,15 @@ export type EarshotSfxId =
   | 'photo_shutter'
   | 'gacha_crank'
   | 'train_whistle'
-  | 'bell_chime';
+  | 'bell_chime'
+  | 'break_stone'
+  | 'break_glass'
+  | 'break_wood'
+  | 'break_pottery'
+  | 'break_crystal';
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
-const EARSHOT_VER = '20261214es2';
+const EARSHOT_VER = '20261214es3';
 
 const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?: number }> = {
   ui_click: { gain: 0.34, cooldownMs: 45, detune: 0.05 },
@@ -93,6 +98,11 @@ const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?:
   gacha_crank: { gain: 0.38, cooldownMs: 90, detune: 0.07 },
   train_whistle: { gain: 0.46, cooldownMs: 600, detune: 0.02 },
   bell_chime: { gain: 0.42, cooldownMs: 240, detune: 0.03 },
+  break_stone: { gain: 0.48, cooldownMs: 65, detune: 0.08 },
+  break_glass: { gain: 0.42, cooldownMs: 60, detune: 0.09 },
+  break_wood: { gain: 0.44, cooldownMs: 60, detune: 0.08 },
+  break_pottery: { gain: 0.44, cooldownMs: 55, detune: 0.09 },
+  break_crystal: { gain: 0.44, cooldownMs: 65, detune: 0.07 },
 };
 
 const CORE_PRELOAD: readonly EarshotSfxId[] = [
@@ -109,6 +119,11 @@ const CORE_PRELOAD: readonly EarshotSfxId[] = [
   'acid_splash',
   'quake_slam',
   'boss_roar',
+  'break_stone',
+  'break_glass',
+  'break_wood',
+  'break_pottery',
+  'break_crystal',
 ];
 
 function readUserSfxVolume(): number {

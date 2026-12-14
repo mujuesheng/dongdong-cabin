@@ -75,6 +75,7 @@ import {
   type DungeonRelicId,
 } from '../lib/dungeonRelics';
 import { addTownHoneyCoins } from '../lib/townEconomy';
+import { earshotAudio } from '../lib/earshotAudio';
 import {
   drawSecretWall,
   spawnSecretWallForRoom,
@@ -248,7 +249,9 @@ import {
 } from '../lib/minionArtistry';
 import {
   drawDestructible,
+  getDestructibleBreakSfx,
   getDestructibleDebrisColors,
+  getDestructibleMaterial,
   rollDestructibleDrop,
   spawnRoomDestructibles,
   type RoomDestructible,
@@ -426,6 +429,8 @@ interface FloatingText {
   life: number;
   maxLife: number;
   big?: boolean;
+  dmgSum?: number;
+  isCritDmg?: boolean;
 }
 
 /** Easing helper from game-feel skill: peaks ~10% past 1 then settles cleanly to exact rest */
@@ -2389,18 +2394,74 @@ export function HollowDungeonGame({
   };
 
   const spawnText = (x: number, y: number, text: string, color: string, big = false) => {
-    if (simRef.current.floatingTexts.length >= 42) simRef.current.floatingTexts.shift();
-    const maxLife = big ? 980 : 860;
-    simRef.current.floatingTexts.push({
+    const sim = simRef.current;
+    const list = sim.floatingTexts;
+
+    // 1) Coalesce rapid numeric damage pops within 40px & 230ms so fast weapons don't spam the screen!
+    const dmgMatch = /^(★)?-(\d+(?:\.\d+)?)!?$/.exec(text.trim());
+    if (dmgMatch) {
+      const isCritDmg = Boolean(dmgMatch[1]);
+      const val = parseFloat(dmgMatch[2]);
+      if (Number.isFinite(val)) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const ft = list[i];
+          if (ft.dmgSum === undefined) continue;
+          const age = ft.maxLife - ft.life;
+          if (age <= 230 && Math.hypot(ft.x - x, ft.y - y) <= 42) {
+            const nextSum = Math.round((ft.dmgSum + val) * 10) / 10;
+            const mergedCrit = Boolean(ft.isCritDmg || isCritDmg);
+            const label = Number.isInteger(nextSum) ? String(nextSum) : nextSum.toFixed(1);
+            ft.dmgSum = nextSum;
+            ft.isCritDmg = mergedCrit;
+            ft.text = mergedCrit ? `★-${label}` : `-${label}`;
+            if (mergedCrit) {
+              ft.color = '#facc15';
+              ft.big = true;
+            }
+            ft.maxLife = ft.big ? 620 : 480;
+            ft.life = ft.maxLife;
+            ft.vy = Math.min(ft.vy, -1.15);
+            return;
+          }
+        }
+      }
+    } else {
+      // 2) Deduplicate identical status/callout texts within 420ms & 70px
+      for (let i = list.length - 1; i >= 0; i--) {
+        const ft = list[i];
+        if (ft.text === text && ft.maxLife - ft.life < 420 && Math.hypot(ft.x - x, ft.y - y) < 70) {
+          ft.life = ft.maxLife;
+          return;
+        }
+      }
+    }
+
+    // 3) Keep player's character clear — never cover player body/face with floating text!
+    let sy = y;
+    if (Math.hypot(x - sim.px, sy - (sim.py - 18)) < 34) {
+      sy = Math.min(sy, sim.py - 48);
+    }
+
+    // 4) Strict clean screen cap (max 12 texts instead of 42!)
+    if (list.length >= 12) {
+      const dropIdx = list.findIndex((f) => !f.big);
+      list.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+    }
+
+    const isDmg = Boolean(dmgMatch);
+    const maxLife = isDmg ? (big ? 620 : 480) : big ? 720 : 580;
+    list.push({
       x,
-      y,
-      vx: (Math.random() - 0.5) * (big ? 1.45 : 0.95),
-      vy: big ? -2.35 : -1.75,
-      text,
+      y: sy,
+      vx: (Math.random() - 0.5) * (isDmg ? 0.75 : 0.45),
+      vy: big ? -1.45 : -1.15,
+      text: dmgMatch ? (dmgMatch[1] ? `★-${dmgMatch[2]}` : `-${dmgMatch[2]}`) : text,
       color,
       life: maxLife,
       maxLife,
       big,
+      dmgSum: dmgMatch ? parseFloat(dmgMatch[2]) : undefined,
+      isCritDmg: dmgMatch ? Boolean(dmgMatch[1]) : undefined,
     });
   };
 
@@ -5362,8 +5423,8 @@ export function HollowDungeonGame({
             { scale: 0.54, flip: en.facing < 0, palette: 'metal', speed: 1.25 }
           );
         }
-        if (!quietHit && Math.random() < 0.45) {
-          spawnText(en.x, en.y - en.h - 14, '🛡️ 格挡!', '#cbd5e1');
+        if (!quietHit && Math.random() < 0.35) {
+          spawnText(en.x, en.y - en.h - 14, '格挡', '#cbd5e1');
         }
       }
       const dmg = options?.rawExact
@@ -5386,7 +5447,7 @@ export function HollowDungeonGame({
       if (en.hp <= 0 && rBonus.lifestealOnKillChance > 0 && sim.hp < sim.maxHp && Math.random() < rBonus.lifestealOnKillChance) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
-        spawnText(sim.px, sim.py - 44, '🦇 遗物吸血 +1♥', '#fb7185');
+        spawnText(sim.px, sim.py - 48, '+1♥', '#fb7185');
       }
       en.hurtFlash = 145;
       if (options?.burn) en.burnMs = Math.max(en.burnMs, 2400);
@@ -5489,7 +5550,7 @@ export function HollowDungeonGame({
       if (options?.lifestealChance && Math.random() < options.lifestealChance && sim.hp < sim.maxHp) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
-        spawnText(sim.px, sim.py - 40, '+1 ♥ 吸血', '#fb7185');
+        spawnText(sim.px, sim.py - 48, '+1♥', '#fb7185');
       }
 
       // Procedural 16-bit PixelFx Impacts, Crits, Heavy Knocks & Enemy Kill Poofs (throttled for rapid-fire SMGs/DoTs)
@@ -5677,7 +5738,7 @@ export function HollowDungeonGame({
       }
 
       if (isBackstab && !quietHit) {
-        spawnText(en.x, en.y - en.h - 24, '✂️ 背刺暴击!', '#f472b6');
+        spawnText(en.x, en.y - en.h - 22, '背刺!', '#f472b6');
       }
 
       if (en.hp <= 0) {
@@ -5686,14 +5747,14 @@ export function HollowDungeonGame({
           if (sim.sweetKillCount % 3 === 0) {
             sim.soul = Math.min(100, sim.soul + 14);
             spawnParticles(sim.px, sim.py - 22, '#f472b6', 8, 2.2, -0.04, 'heart', '#fef08a');
-            spawnText(sim.px, sim.py - 44, '🍬 甜蜜补给 +14 灵魂!', '#f9a8d4');
+            spawnText(sim.px, sim.py - 48, '+14魂', '#f9a8d4');
           }
           if (sim.sweetKillCount % 10 === 0 && sim.hp < sim.maxHp) {
             sim.hp = Math.min(sim.maxHp, sim.hp + 1);
             soundEngine.playHeal();
             pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.62, palette: 'heal' });
             spawnRing(sim.px, sim.py - 18, 36, '#fb7185', 280);
-            spawnText(sim.px, sim.py - 56, '🍓 美味回血 +1 ♥!', '#fda4af');
+            spawnText(sim.px, sim.py - 52, '+1♥', '#fda4af');
           }
         }
         sim.killedEnemyIds.add(en.id);
@@ -5825,26 +5886,54 @@ export function HollowDungeonGame({
       const sim = simRef.current;
       const biome = floorMapRef.current.biome;
       d.hp -= 1;
-      d.hurtFlash = 110;
-      d.wobbleMs = 150;
+      d.hurtFlash = 115;
+      d.wobbleMs = 165;
       const [c1, c2] = getDestructibleDebrisColors(d.variant, biome);
       const midY = d.y - d.h * 0.5;
+      const mat = getDestructibleMaterial(d.variant);
+      const breakSfx = getDestructibleBreakSfx(d.variant);
       const hitWId =
         inventoryRef.current[activeSlotRef.current] ??
         inventoryRef.current[0] ??
         getFurryClassDef(classRef.current).starterWeaponId;
       const hitW = getFurryWeaponDef(hitWId);
       if (d.hp > 0) {
-        spawnParticles(d.x, midY, c1, 4, 2.2, 0.08, 'shard', c2);
-        weaponSfx.playWeaponHit(hitW, false);
+        // First crack on sturdy props (statues, crates, braziers): snappy partial crack SFX & chips!
+        spawnParticles(d.x, midY, c1, 5, 2.4, 0.09, 'shard', c2);
+        addShake(sim.cam, mat === 'stone' ? 1.4 : 0.9, 45);
+        if (!earshotAudio.play(breakSfx, 0.42)) {
+          weaponSfx.playWeaponHit(hitW, false);
+        }
         return;
       }
-      // Shatter destructible!
+      // Shatter destructible -> leave persistent broken rubble sprite + material-specific SFX & debris!
       d.broken = true;
+      d.breakAnimMs = 220;
       sim.brokenDestructibleIds.add(d.id);
-      weaponSfx.playWeaponHit(hitW, true, { heavy: true });
-      spawnParticles(d.x, midY, c1, 8, 3.2, 0.12, 'shard', c2);
-      spawnParticles(d.x, midY, c2, 4, 2.5, 0.09, 'square', '#ffffff');
+      if (!earshotAudio.play(breakSfx, 1.0)) {
+        weaponSfx.playWeaponHit(hitW, true, { heavy: true });
+      }
+      if (mat === 'stone') {
+        addShake(sim.cam, 2.6, 95);
+        if (sim.hitstopMs <= 0) sim.hitstopMs = 18;
+        spawnRing(d.x, midY, 26, c2, 180);
+        spawnParticles(d.x, midY, c1, 10, 3.4, 0.14, 'square', c2);
+        spawnParticles(d.x, midY - 6, c2, 5, 2.8, 0.11, 'shard', '#ffffff');
+      } else if (mat === 'glass') {
+        addShake(sim.cam, 1.7, 70);
+        spawnRing(d.x, midY, 24, c2, 165);
+        spawnParticles(d.x, midY, c2, 9, 3.5, 0.10, 'spark', '#ffffff');
+        spawnParticles(d.x, midY, c1, 5, 2.7, 0.09, 'shard', c2);
+      } else if (mat === 'crystal') {
+        addShake(sim.cam, 2.0, 80);
+        spawnRing(d.x, midY, 28, c1, 190);
+        spawnParticles(d.x, midY, c1, 9, 3.4, 0.08, 'shard', '#ffffff');
+        spawnParticles(d.x, midY, c2, 5, 2.9, 0.05, 'spark', '#ffffff');
+      } else {
+        addShake(sim.cam, 1.5, 65);
+        spawnParticles(d.x, midY, c1, 9, 3.2, 0.12, 'shard', c2);
+        spawnParticles(d.x, midY, c2, 4, 2.5, 0.09, 'square', '#ffffff');
+      }
       const drop = rollDestructibleDrop();
       if (drop.kind === 'energy') {
         spawnRing(d.x, midY, 22, '#38bdf8', 200);
@@ -5861,7 +5950,7 @@ export function HollowDungeonGame({
       } else if (drop.kind === 'gold') {
         const destrGoldMult = computeRelicBonuses(ownedRelicsRef.current).goldMult;
         const scaledCoins = Math.max(1, Math.round(drop.coins * destrGoldMult));
-        spawnRing(d.x, midY, 26, '#facc15', 220);
+        spawnRing(d.x, midY, 24, '#facc15', 200);
         for (let i = 0; i < scaledCoins; i++) {
           const a = -Math.PI * 0.25 - Math.random() * Math.PI * 0.5;
           const sp = 2.0 + Math.random() * 2.2;
@@ -5874,7 +5963,7 @@ export function HollowDungeonGame({
             life: 4500,
           });
         }
-        spawnText(d.x, midY - 14, `🪙 +${scaledCoins}G`, '#fde047');
+        spawnText(d.x, midY - 12, `+${scaledCoins}G`, '#fde047');
       }
     };
 
@@ -6874,7 +6963,7 @@ export function HollowDungeonGame({
           sim.skateTurboActive = sim.skateRunMs >= 380;
           if (!wasTurbo && sim.skateTurboActive) {
             spawnRing(sim.px, sim.py - 4, 24, curWeapon.colorOuter, 200);
-            spawnText(sim.px, sim.py - 42, '🛹 涡轮滑行!', curWeapon.colorCore);
+            // Visual turbo-skate sparks only — keep player unobstructed!
           }
           if (sim.skateTurboActive && sim.grounded && Math.random() < 0.35) {
             spawnParticles(sim.px - Math.sign(sim.vx) * 10, sim.py - 2, curWeapon.colorOuter, 1, 1.8, 0.04, 'spark', '#fef08a');
@@ -6958,7 +7047,7 @@ export function HollowDungeonGame({
           if (curQuirk.kind === 'skateboardBoost') {
             sim.skateKickflipMs = 340;
             spawnParticles(sim.px, sim.py - 2, curWeapon.colorCore, 10, 2.4, 0.03, 'star', curWeapon.colorOuter);
-            if (sim.skateTurboActive) spawnText(sim.px, sim.py - 42, '🛹 Kickflip!', '#f0abfc');
+            // Visual spark only — keep player sprite unobstructed during kickflip!
           }
           soundEngine.playJump();
           spawnPixelfx('jumpSmoke', sim.px, sim.py, 0, '#94a3b8', '#f8fafc', 1.0, 280);
@@ -7259,7 +7348,7 @@ export function HollowDungeonGame({
                 const tipY = sim.py - 18 + Math.sin(sim.aimAngle) * 14;
                 spawnRing(tipX, tipY, 34, '#fef08a', 220);
                 spawnParticles(tipX, tipY, '#fef08a', 8, 2.6, 0);
-                spawnText(sim.px, sim.py - 46, isBowChargeWeapon ? '🏹 满蓄!' : '✨ 满蓄!', '#fef08a');
+                // Clean charge-ready ring & SFX — no text spam over player head!
               }
             } else {
               // Released attack key -> Fire with scaled charge power!
@@ -7404,7 +7493,7 @@ export function HollowDungeonGame({
           const hasParrySurge = sim.parrySurgeMs > 0;
           if (hasParrySurge) {
             sim.parrySurgeMs = 0;
-            spawnText(sim.px, sim.py - 44, '⚡ 剑意反击!', '#fef08a', true);
+            // Clean parry ring & SFX — keep player clear!
             sim.projectiles.push({
               kind: 'crescentSlash',
               x: sim.px + Math.cos(aimAng) * 16,
@@ -7489,7 +7578,7 @@ export function HollowDungeonGame({
             });
             weaponSfx.playWeaponAttack(curWeapon, comboStep, { isDashSlash: true });
             addShake(sim.cam, 4.0, 125, dCos, dSin);
-            spawnText(sim.px, sim.py - 42, '⚡ 冲刺瞬斩!', '#7dd3fc');
+            // Visual slash & dash trail only — avoid spamming text on every dash-attack!
             const dashDmg = Math.round(dmg * 1.55 * surgeMult * 10) / 10;
             const dashWidth = 30 + 12 * rarityRangeMult;
             for (const en of sim.enemies) {
@@ -7556,7 +7645,7 @@ export function HollowDungeonGame({
               sim.meleeAnimKind = 'overhead';
               weaponSfx.playWeaponAttack(curWeapon, 2, { isDiveSlamStart: true });
               spawnRing(sim.px, sim.py - 18, 30, colorOuter, 180);
-              spawnText(sim.px, sim.py - 42, '☄️ 破空下砸!', colorCore);
+              // Visual slam trail only — keep player clearly visible!
               return;
             }
 
@@ -7631,7 +7720,7 @@ export function HollowDungeonGame({
               weaponName: curWeapon.name,
               slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
             });
-            spawnText(sim.px, sim.py - 46, '🌪️ 升龙挑空斩!', colorCore);
+            // Visual rising-slash arc only — keep player clearly visible!
             const upDmg = Math.round(dmg * 1.28 * surgeMult * 10) / 10;
             for (const en of sim.enemies) {
               if (en.hp <= 0) continue;
@@ -8063,7 +8152,7 @@ export function HollowDungeonGame({
             sim.dashSlashWindowMs = 0;
             sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 160);
             weaponSfx.playWeaponAttack(curWeapon, 2, { isDashSlash: true });
-            spawnText(sim.px, sim.py - 42, '🪀 闪瞬抽打!', curWeapon.colorCore);
+            // Visual yoyo ring only — avoid cluttering player!
             sim.activeYoyos.push({
               mode: 'flashSnap',
               x: handX,
@@ -8139,7 +8228,7 @@ export function HollowDungeonGame({
           } else {
             weaponSfx.playWeaponAttack(curWeapon, 2);
             // Combo 3: Twin Trapeze ∞ — dual mirrored counterweight yo-yos tracing figure-8!
-            spawnText(sim.px, sim.py - 42, '🪀 摇篮双环 ∞!', curWeapon.colorCore);
+            // Visual yoyo infinity trail only — avoid cluttering player!
             for (const dirSign of [-1, 1] as const) {
               sim.activeYoyos.push({
                 mode: 'trapeze',
@@ -8354,7 +8443,7 @@ export function HollowDungeonGame({
             addShake(sim.cam, 3.6 + bowChargeT * 1.8, 125, -aimCos, -aimSin);
             if (bowChargeT >= 0.92) {
               spawnRing(barrelX, barrelY, 36, curWeapon.colorOuter, 210);
-              spawnText(sim.px, sim.py - 46, '🏹 破空满蓄箭!', '#fef08a');
+              // Full-charge bow ring & SFX only — no text spam!
             }
           }
           sim.muzzleFlashes.push({
@@ -8519,7 +8608,7 @@ export function HollowDungeonGame({
           addShake(sim.cam, 5.0 + laserChargeT * 2.2, 170, -aimCos, -aimSin);
           if (laserChargeT >= 0.92) {
             spawnRing(barrelX, barrelY, 40, curWeapon.colorOuter, 230);
-            spawnText(sim.px, sim.py - 46, '✨ 奥术满蓄光束!', '#fef08a');
+            // Full-charge beam ring & SFX only — no text spam!
           }
           const beams = beh === 'mageMultiLaser' ? curWeapon.projectileCount ?? 3 : 1;
           const fanStep = curWeapon.spreadAngle ?? 0.13;
@@ -8600,7 +8689,7 @@ export function HollowDungeonGame({
           if (mageChargeT >= 0.92) {
             addShake(sim.cam, 3.6, 120, -aimCos, -aimSin);
             spawnRing(barrelX, barrelY, 38, curWeapon.colorOuter, 220);
-            spawnText(sim.px, sim.py - 46, '🔮 奥术满蓄爆发!', '#e879f9');
+            // Full-charge orb burst ring & SFX only — no text spam!
           }
           sim.muzzleFlashes.push({
             x: barrelX,
@@ -8664,7 +8753,7 @@ export function HollowDungeonGame({
           weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           if (mageChargeT >= 0.92) {
             addShake(sim.cam, 4.2, 130);
-            spawnText(sim.px, sim.py - 46, '☄️ 满蓄天坠陨星!', '#fef08a');
+            // Full-charge meteor shake & SFX only — no text spam!
           }
           sim.muzzleFlashes.push({
             x: barrelX,
@@ -8726,7 +8815,7 @@ export function HollowDungeonGame({
           weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           addShake(sim.cam, 3.0 + mageChargeT * 2.0, 110);
           if (mageChargeT >= 0.92) {
-            spawnText(sim.px, sim.py - 46, '⚡ 满蓄超载雷链!', '#fef08a');
+            // Full-charge lightning shake & SFX only — no text spam!
           }
           sim.muzzleFlashes.push({
             x: barrelX,
@@ -8839,7 +8928,7 @@ export function HollowDungeonGame({
           weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           if (mageChargeT >= 0.92) {
             addShake(sim.cam, 4.4, 140);
-            spawnText(sim.px, sim.py - 46, '🌌 满蓄超大奇点!', '#e879f9');
+            // Full-charge singularity shake & SFX only — no text spam!
           }
           sim.muzzleFlashes.push({
             x: barrelX,
@@ -9234,7 +9323,7 @@ export function HollowDungeonGame({
             spawnRing(sim.px, sim.py - 18, 76, '#fde047', 260);
             spawnRing(sim.px, sim.py - 18, 48, curWeapon.colorOuter, 220);
             spawnParticles(sim.px, sim.py - 18, '#fde047', 10, 2.8, -0.02, 'note', curWeapon.colorCore);
-            spawnText(sim.px, sim.py - 46, '🎵 节拍共鸣 · 疾走!', '#fde047');
+            // Visual music-note ring only — avoid cluttering player!
             clearEnemyProjectiles(
               (pr) => Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) <= 76,
               '#fde047',
@@ -9923,7 +10012,7 @@ export function HollowDungeonGame({
         spawnRing(sim.px, sim.py - 6, slamRadius, slamCol, 280);
         spawnParticles(sim.px, sim.py - 4, slamCol, 18, 4.6, 0.12);
         spawnParticles(sim.px, sim.py - 4, '#ffffff', 10, 3.6, 0.08);
-        spawnText(sim.px, sim.py - 46, '💥 撼地重砸!', '#fef08a', true);
+        // Visual shockwave & camera punch only — avoid text clutter on slam!
 
         // Wide radial crater smash damage + bullet clear!
         for (const en of sim.enemies) {
@@ -11024,7 +11113,7 @@ export function HollowDungeonGame({
         });
         spawnRing(x, y, 28, '#38bdf8', 210);
         spawnParticles(x, y, '#bae6fd', 8, 2.8, 0);
-        spawnText(sim.px, sim.py - 40, label, '#7dd3fc');
+        if (label && label.length <= 6) spawnText(sim.px, sim.py - 50, label, '#7dd3fc');
       };
 
       const hurtPlayer = (sourceX: number, isParkourHazard = false) => {
@@ -11115,7 +11204,7 @@ export function HollowDungeonGame({
             sim.vy = -1.9;
             sim.vx = sim.px < sourceX ? -1.6 : 1.6;
             spawnRing(sim.px, sim.py - 18, 44, '#facc15', 240);
-            spawnText(sim.px, sim.py - 46, '🛡️ 霸体韧性!', '#fde047');
+            spawnText(sim.px, sim.py - 50, '霸体', '#fde047');
           } else {
             sim.vy = -4.8;
             sim.vx = sim.px < sourceX ? -4.2 : 4.2;
@@ -11326,7 +11415,7 @@ export function HollowDungeonGame({
               knockScale: 1.5,
             });
             spawnRing(en.x, en.y - en.h * 0.5, 30, curWeapon.colorCore, 210);
-            spawnText(sim.px, sim.py - 46, '🛹 豚跳撞击!', '#f0abfc');
+            // Visual skate bounce sparks only!
           } else if (!en.isTrainingDummy) {
             hurtPlayer(en.x, false);
           }
@@ -11390,7 +11479,7 @@ export function HollowDungeonGame({
             sh.life = 0;
             sim.soul = Math.min(100, sim.soul + 5);
             spawnRing(sim.px, sim.py - 18, 24, sh.colorOuter, 180);
-            spawnText(sim.px, sim.py - 42, '🛡️ 飞盾回收 +5 灵魂', '#fef08a');
+            // Shield return soul ring only — no noisy text spam!
             continue;
           }
         } else {
@@ -11683,7 +11772,7 @@ export function HollowDungeonGame({
         if (projDist < forgivingHitR) {
           if (sim.dashInvulnMs > 0) {
             // Phase cleanly through enemy projectiles while Shadow Dashing!
-            triggerDashDodgeReward(pr.x, pr.y, '⚡ 闪避弹幕!');
+            triggerDashDodgeReward(pr.x, pr.y, '⚡ 闪避');
           } else {
             hurtPlayer(pr.x, false);
             if (pr.kind === 'bomb') {
@@ -11702,7 +11791,8 @@ export function HollowDungeonGame({
           sim.soul = Math.min(100, sim.soul + 4);
           spawnRing(sim.px, sim.py - 18, 20, '#38bdf8', 170);
           spawnParticles(pr.x, pr.y, '#7dd3fc', 4, 2.0, 0.02, 'spark', '#ffffff');
-          spawnText(sim.px, sim.py - 42, '✨ 擦弹 +4魂', '#7dd3fc');
+          // Graze spark & +4 soul ring — crisp subtle '+4魂' only!
+          spawnText(sim.px, sim.py - 50, '+4魂', '#7dd3fc');
         } else if (hitGround) {
           if (pr.kind === 'bomb') {
             spawnRing(pr.x, pr.y, 36, '#fb923c', 240);
@@ -11806,8 +11896,8 @@ export function HollowDungeonGame({
       for (const d of sim.destructibles) {
         if (d.hurtFlash > 0) d.hurtFlash = Math.max(0, d.hurtFlash - dt);
         if (d.wobbleMs > 0) d.wobbleMs = Math.max(0, d.wobbleMs - dt);
+        if (d.breakAnimMs && d.breakAnimMs > 0) d.breakAnimMs = Math.max(0, d.breakAnimMs - dt);
       }
-      sim.destructibles = sim.destructibles.filter((d) => !d.broken && d.hp > 0);
       if (sim.secretWall) {
         const sw = sim.secretWall;
         if (sw.hitFlashMs > 0) sw.hitFlashMs = Math.max(0, sw.hitFlashMs - dt);
@@ -13052,20 +13142,20 @@ export function HollowDungeonGame({
 
       for (const ft of sim.floatingTexts) {
         const elapsed = ft.maxLife - ft.life;
-        const popT = Math.min(1, elapsed / 155);
-        const startScale = ft.big ? 1.56 : 1.24;
+        const popT = Math.min(1, elapsed / 120);
+        const startScale = ft.big ? 1.18 : 1.09;
         const sc = popT < 1 ? startScale + (1 - startScale) * easeOutBack(popT) : 1;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, ft.life / 280);
+        ctx.globalAlpha = Math.min(ft.big ? 0.95 : 0.86, ft.life / 195);
         ctx.translate(Math.round(ft.x), Math.round(ft.y));
         if (Math.abs(sc - 1) > 0.01) ctx.scale(sc, sc);
         ctx.font = ft.big
-          ? '900 15px "Microsoft YaHei", "PingFang SC", sans-serif'
-          : 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+          ? '800 11px "Microsoft YaHei", "PingFang SC", sans-serif'
+          : '700 9px "Microsoft YaHei", "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = ft.big ? 3.2 : 2.6;
-        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = ft.big ? 2.2 : 1.8;
+        ctx.strokeStyle = 'rgba(9, 13, 22, 0.92)';
         ctx.strokeText(ft.text, 0, 0);
         ctx.fillStyle = ft.color;
         ctx.fillText(ft.text, 0, 0);
