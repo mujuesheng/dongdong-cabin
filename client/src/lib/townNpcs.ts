@@ -16,7 +16,9 @@ import {
   getCuiCuiShaOutdoorRoamPlacement,
   getLingxunOutdoorRoamPlacement,
   getLivingWorldSnapshot,
+  getXiaoYuOutdoorRoamPlacement,
   LINGXUN_PROFILE,
+  XIAOYU_PROFILE,
   type LivingSkyMode,
 } from './livingNpcSchedule';
 
@@ -42,7 +44,9 @@ export type TownNpcId =
   // living world autonomous traveler (凌巽 — organically roams outdoor scenic zones & Windwhisper Tavern!)
   | 'lingxun'
   // living world partner resident (脆脆鲨 — lives in Dongdong's Cabin 3 rooms & roams all over Dongdong's Town!)
-  | 'cuicuisha';
+  | 'cuicuisha'
+  // living world frost-wing traveler (萧羽 — roams Aurora Snow Town & Dongdong's Town!)
+  | 'xiaoyu';
 
 export type TownNpcZone =
   | 'pond'
@@ -457,6 +461,19 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     blinkOffsetMs: 920,
     bobPhaseOffset: 2.3,
   },
+  xiaoyu: {
+    name: XIAOYU_PROFILE.name,
+    shortName: XIAOYU_PROFILE.shortName,
+    emoji: XIAOYU_PROFILE.emoji,
+    title: XIAOYU_PROFILE.title,
+    speed: 20,
+    greeting: XIAOYU_PROFILE.outdoorGreeting,
+    shadowHalfW: 11,
+    headWorldH: 44,
+    blinkCycleMs: 3900,
+    blinkOffsetMs: 1680,
+    bobPhaseOffset: 1.5,
+  },
 };
 
 // Track per-NPC dialogue cycle index across clicks
@@ -475,6 +492,7 @@ const dialogueCursor: Record<TownNpcId, number> = {
   snowleopard_gamer: 0,
   lingxun: 0,
   cuicuisha: 0,
+  xiaoyu: 0,
 };
 
 /**
@@ -578,6 +596,38 @@ export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'
       curSpeed: profile.speed,
       dir: 1,
       pauseTimer: 0.7,
+      stuckTime: 0,
+      greeting: profile.greeting,
+    });
+  }
+
+  const xySpot = getXiaoYuOutdoorRoamPlacement(zone, snapshot);
+  if (xySpot) {
+    const profile = NPC_PROFILES.xiaoyu;
+    const safeX = isPositionWalkable(xySpot.homeX, xySpot.y, colMap)
+      ? xySpot.homeX
+      : Math.max(xySpot.minX, Math.min(xySpot.maxX, xySpot.homeX));
+    list.push({
+      id: 'xiaoyu',
+      name: profile.name,
+      emoji: profile.emoji,
+      title: profile.title,
+      zone,
+      x: safeX,
+      y: xySpot.y,
+      facing: 'left',
+      walkPhase: 0,
+      homeX: safeX,
+      minX: xySpot.minX,
+      maxX: xySpot.maxX,
+      minY: xySpot.minY,
+      maxY: xySpot.maxY,
+      targetX: safeX,
+      targetY: xySpot.y,
+      speed: profile.speed,
+      curSpeed: profile.speed,
+      dir: -1,
+      pauseTimer: 1.0,
       stuckTime: 0,
       greeting: profile.greeting,
     });
@@ -3666,6 +3716,7 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
     case 'snowleopard_gamer':
     case 'lingxun':
     case 'cuicuisha':
+    case 'xiaoyu':
       return buildSnowleopardGamerSprite(pose, blink);
   }
 }
@@ -4242,6 +4293,24 @@ function getNpcDialoguePool(
           text: '累了的话随时回我们的小屋歇一歇吧，客厅、二楼阁楼和星穹观星展馆我都帮东东打理得暖暖的～贴贴！🐾❤️',
           actionLabel: '🎇 一起放场浪漫烟花',
           actionKey: 'fireworks',
+        },
+      ];
+    // 15. LIVING FROST-WING TRAVELER — 霜翼旅者·萧羽
+    case 'xiaoyu':
+      return [
+        {
+          text:
+            skyMode === 'night'
+              ? '晚上的东东小镇灯火暖洋洋的，真治愈～再过一会儿我可能会飞回极光雪镇看今晚的翡翠极光，有空一起来雪镇散步呀🪽❄️'
+              : '嗨！我是来这边四处逛逛的旅客萧羽～平时不是在极光雪镇吹雪风，就是在东东的小镇看水波、逛集市，两边风景我都超喜欢✨🪽',
+          actionLabel: '🗺️ 打开大地图去极光雪镇',
+          actionKey: 'map',
+        },
+        {
+          text: '旅途中遇到有趣的地方就会多停几天～对了，在穿衣镜里选「霜翼幻兽·萧羽」就能换上我全部 7 套霜蓝羽翼装束一起冒险哦！',
+        },
+        {
+          text: '有时候走累了，我会去森林车站吹吹风，或者去樱花温泉、风语酒馆歇歇翅膀，咱们下一站说不定还会偶遇呢❄️☕',
         },
       ];
   }

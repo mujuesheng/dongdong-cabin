@@ -53,6 +53,8 @@ import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { soundEngine } from '../lib/sound';
+import { getLivingWorldSnapshot } from '../lib/livingNpcSchedule';
+import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
 
@@ -74,7 +76,8 @@ type ActiveAuroraPanel =
   | 'manor_entrance'
   | 'station_confirm'
   | 'npc_penguin'
-  | 'npc_ranger';
+  | 'npc_ranger'
+  | 'npc_xiaoyu';
 
 const PET_AURORA_LINES = [
   '哇～天上的翡翠紫极光在跳舞呢！✨',
@@ -141,6 +144,45 @@ export function PixelAuroraTown({
   const bellRingAtRef = useRef<number | null>(null);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const toastTimerRef = useRef<number | null>(null);
+
+  // Living frost-wing traveler: 萧羽 (XiaoYu) — roams Aurora Snow Town whenever his living schedule brings him here!
+  const xiaoyuRef = useRef({
+    active: false,
+    x: 248,
+    y: 298,
+    facing: 'right' as 'left' | 'right',
+    moving: false,
+    targetX: 248,
+    targetY: 298,
+    pauseUntil: 0,
+  });
+
+  useEffect(() => {
+    preloadNb3Sprites(['town_xiaoyu']);
+    const syncXiaoYu = () => {
+      const snap = getLivingWorldSnapshot(skyMode);
+      const xy = xiaoyuRef.current;
+      if (snap.xiaoyuLocation === 'aurora_town') {
+        if (!xy.active) {
+          const safe = findNearestWalkable(248, 298, AURORA_COLLISION, 80) ?? { x: 248, y: 298 };
+          xy.x = safe.x;
+          xy.y = safe.y;
+          xy.targetX = safe.x;
+          xy.targetY = safe.y;
+          xy.moving = false;
+          xy.pauseUntil = Date.now() + 1200;
+        }
+        xy.active = true;
+      } else {
+        xy.active = false;
+        xy.moving = false;
+        setActivePanel((p) => (p === 'npc_xiaoyu' ? null : p));
+      }
+    };
+    syncXiaoYu();
+    const timer = window.setInterval(syncXiaoYu, 15000);
+    return () => window.clearInterval(timer);
+  }, [skyMode]);
 
   const hoveredIdRef = useRef<string | null>(null);
   const activePanelRef = useRef<ActiveAuroraPanel>(null);
@@ -673,6 +715,50 @@ export function PixelAuroraTown({
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 
+      // Organic 2D strolling AI for living traveler 萧羽 when visiting Aurora Snow Town!
+      const xy = xiaoyuRef.current;
+      if (xy.active) {
+        const nowMs = Date.now();
+        if (!isPositionWalkable(xy.x, xy.y, AURORA_COLLISION)) {
+          const safeXy = findNearestWalkable(xy.x, xy.y, AURORA_COLLISION, 72);
+          if (safeXy) {
+            xy.x = safeXy.x;
+            xy.y = safeXy.y;
+          }
+        }
+        if (nowMs < xy.pauseUntil) {
+          xy.moving = false;
+        } else {
+          const xdx = xy.targetX - xy.x;
+          const xdy = xy.targetY - xy.y;
+          const xdist = Math.hypot(xdx, xdy);
+          if (xdist <= 3.5) {
+            xy.moving = false;
+            xy.pauseUntil = nowMs + 1900 + Math.random() * 2600;
+            for (let tries = 0; tries < 12; tries++) {
+              const rx = 120 + Math.random() * 340;
+              const ry = 266 + Math.random() * 68;
+              if (isPositionWalkable(rx, ry, AURORA_COLLISION) && Math.hypot(rx - xy.x, ry - xy.y) >= 36) {
+                xy.targetX = rx;
+                xy.targetY = ry;
+                break;
+              }
+            }
+          } else {
+            const xres = moveWithCollision(xy.x, xy.y, (xdx / xdist) * 0.78, (xdy / xdist) * 0.78, AURORA_COLLISION);
+            xy.x = xres.x;
+            xy.y = xres.y;
+            if (Math.abs(xdx) > 0.35) xy.facing = xdx < 0 ? 'left' : 'right';
+            xy.moving = xres.moved;
+            if (!xres.moved) {
+              xy.targetX = xy.x;
+              xy.targetY = xy.y;
+              xy.pauseUntil = nowMs + 1200;
+            }
+          }
+        }
+      }
+
       // Periodic proximity check for tag highlight
       nearCheckAccum += dt;
       if (nearCheckAccum >= 0.14) {
@@ -788,6 +874,40 @@ export function PixelAuroraTown({
             },
           ];
 
+          if (xy.active) {
+            drawables.push({
+              y: xy.y,
+              draw: () => {
+                drawNb3Sprite(ctx, 'town_xiaoyu', xy.x, xy.y, {
+                  facing: xy.facing,
+                  moving: xy.moving,
+                  timeMs: now,
+                  scale: 1,
+                  entityKey: 'aurora_xiaoyu',
+                  shadowHalfW: 11,
+                });
+                ctx.save();
+                ctx.font = 'bold 9px "ArkPixel", monospace';
+                const tag = '🪽 萧羽';
+                const tw = Math.ceil(ctx.measureText(tag).width);
+                const bx = Math.round(xy.x - (tw + 8) / 2);
+                const by = Math.round(xy.y - 62);
+                ctx.fillStyle = 'rgba(10, 25, 48, 0.86)';
+                ctx.fillRect(bx, by, tw + 8, 13);
+                ctx.fillStyle = '#7dd3fc';
+                ctx.fillRect(bx, by, tw + 8, 1);
+                ctx.fillRect(bx, by + 12, tw + 8, 1);
+                ctx.fillRect(bx, by, 1, 13);
+                ctx.fillRect(bx + tw + 7, by, 1, 13);
+                ctx.fillStyle = '#e0f2fe';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(tag, Math.round(xy.x), by + 7);
+                ctx.restore();
+              },
+            });
+          }
+
           drawables.sort((a, b) => a.y - b.y);
           for (const d of drawables) {
             d.draw();
@@ -814,6 +934,21 @@ export function PixelAuroraTown({
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * AURORA_W;
     const y = ((e.clientY - rect.top) / rect.height) * AURORA_H;
+
+    // Living traveler 萧羽 click check!
+    const xy = xiaoyuRef.current;
+    if (xy.active && Math.hypot(x - xy.x, y - (xy.y - 22)) < 28) {
+      const av = avatarRef.current;
+      xy.facing = av.x < xy.x ? 'left' : 'right';
+      xy.moving = false;
+      xy.pauseUntil = Date.now() + 8000;
+      soundEngine.playHeal();
+      vfxRef.current.spawnHeartBurst(xy.x, xy.y - 18, 7, '❄️ 霜翼旅者·萧羽');
+      koiRef.current?.burst(x / AURORA_W, y / AURORA_H, '#7dd3fc', { count: 14, withPaw: true });
+      setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.xiaoyu.quotes.length);
+      setActivePanel('npc_xiaoyu');
+      return;
+    }
 
     // Companion pet pat check
     const pt = petRef.current;
@@ -853,7 +988,9 @@ export function PixelAuroraTown({
       ? AURORA_NPCS.penguin_coach
       : activePanel === 'npc_ranger'
         ? AURORA_NPCS.polar_ranger
-        : null;
+        : activePanel === 'npc_xiaoyu'
+          ? AURORA_NPCS.xiaoyu
+          : null;
 
   return (
     <div

@@ -162,6 +162,12 @@ export const SPECIES_NB3_ANCHORS: Readonly<Record<CharacterSpecies, Nb3SpeciesAn
     nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
     srcHairHex: '#0e2c66', srcOutfitHex: '#334155', srcPantsHex: '#1e293b',
   },
+  xiaoyu: {
+    headTopY: 4, eyeY: 14, neckY: 22, waistY: 41, footY: 59, cx: 32,
+    nativeHair: '#f8fafc', nativeSkin: '#7dd3fc', nativeOutfit: '#38bdf8', nativePants: '#1e3a8a',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#f8fafc', srcOutfitHex: '#38bdf8', srcPantsHex: '#1e3a8a',
+  },
 };
 
 export interface Nb3PetAnchor {

@@ -43,6 +43,16 @@ export type CuiCuiShaLocation =
   | 'market'
   | 'tavern_bar';
 
+export type XiaoYuLocation =
+  | 'aurora_town'
+  | 'yard'
+  | 'pond'
+  | 'farm'
+  | 'station'
+  | 'hotspring'
+  | 'market'
+  | 'tavern_bar';
+
 export interface TavernDynamicPatron {
   id: string;
   /** Optional outdoor TownNpcId that vacates outdoors while drinking here */
@@ -78,6 +88,10 @@ export interface LivingWorldSnapshot {
   cuicuishaLocation: CuiCuiShaLocation;
   /** Human-readable status text for CuiCuiSha's current activity */
   cuicuishaStatusLabel: string;
+  /** Where 萧羽 (XiaoYu — frost-wing traveler roaming Aurora Snow Town & Dongdong's Town!) currently is */
+  xiaoyuLocation: XiaoYuLocation;
+  /** Human-readable status text for XiaoYu's current travel stop */
+  xiaoyuStatusLabel: string;
   /** Outdoor town NPCs currently visiting Windwhisper Tavern (hide outdoors to prevent clones!) */
   npcsInTavern: ReadonlySet<TownNpcId>;
   /** Interior shop NPCs currently visiting Windwhisper Tavern (hide inside their shop/window to prevent clones!) */
@@ -276,6 +290,29 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
   },
 ];
 
+export const XIAOYU_PROFILE = {
+  id: 'npc_xiaoyu',
+  nb3SpriteId: 'town_xiaoyu',
+  name: '霜翼旅者·萧羽',
+  shortName: '萧羽',
+  emoji: '🪽',
+  title: '极光雪镇 & 东东小镇漫游旅客',
+  accent: '#7dd3fc',
+  dailyGiftCoins: 10,
+  auroraGreeting:
+    '你好呀～极光雪镇的冰风吹在羽毛上特别清爽。我正沿着雪松湖边慢慢散步看极光呢，你也来这儿躲避喧嚣、喝杯热可可吗？🪽❄️',
+  outdoorGreeting:
+    '嗨～又在东东的小镇偶遇啦！我平时就在极光雪镇和东东小镇之间随心逛逛，这边烟火气暖烘烘的，和雪镇的静谧刚好互补✨🪽',
+  tavernGreeting:
+    '旅途中最舒服的事，就是在风语酒馆歇歇翅膀、点一杯冰薄荷温热可可～你也刚逛完夜市进来坐坐吗？🪽☕',
+  lines: [
+    '我叫萧羽，是一只四处游历的霜翼旅客～没有固定落脚点，喜欢在极光雪镇看翡翠极光，也常飞来东东的小镇晒太阳逛市集🪽❄️',
+    '背后这对冰蓝渐变的羽毛翅膀最喜欢微凉的晚风，不过东东小镇的樱花温泉和暖黄灯笼也让我舍不得离开呢～',
+    '在魔法穿衣镜里切换成「霜翼幻兽·萧羽」，就能换上我的 7 套霜蓝羽翼装束（连帽卫衣、丹宁工装、星霜披风、格纹衬衫、雪花毛衣、星轨战甲和霜翼泳裤）一起去探险哦！',
+    '旅途不必赶路，在极光雪镇听风雪、在绒溪鱼塘看水波、在夜市尝一口热腾腾的拉面，每一处都是好风景✨',
+  ],
+} as const;
+
 export const CUICUISHA_PROFILE = {
   id: 'npc_cuicuisha',
   nb3SpriteId: 'town_cuicuisha',
@@ -455,6 +492,46 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     tavern_bar: '🥤 脆脆鲨正在风语酒馆喝海盐气泡饮',
   };
 
+  // 1c. Roll 萧羽's living traveler location organically between 极光雪镇 (`aurora_town`) & 东东的小镇!
+  //     Strictly ONE location at any given moment (ZERO clones!).
+  const xyRoll = hash01(baseSeed + 509);
+  let xiaoyuLocation: XiaoYuLocation;
+  if (skyMode === 'night') {
+    // At night, loves watching the northern lights in Aurora Snow Town, or unwinding in Market / Hotspring / Tavern!
+    if (xyRoll < 0.48) xiaoyuLocation = 'aurora_town';
+    else if (xyRoll < 0.64) xiaoyuLocation = 'hotspring';
+    else if (xyRoll < 0.78) xiaoyuLocation = 'market';
+    else if (xyRoll < 0.90) xiaoyuLocation = 'tavern_bar';
+    else xiaoyuLocation = 'station';
+  } else if (skyMode === 'sunset') {
+    if (xyRoll < 0.44) xiaoyuLocation = 'aurora_town';
+    else if (xyRoll < 0.58) xiaoyuLocation = 'pond';
+    else if (xyRoll < 0.72) xiaoyuLocation = 'station';
+    else if (xyRoll < 0.84) xiaoyuLocation = 'hotspring';
+    else if (xyRoll < 0.94) xiaoyuLocation = 'market';
+    else xiaoyuLocation = 'tavern_bar';
+  } else {
+    // Daytime: splits freely between Aurora Snow Town & scenic stops across Dongdong's Town!
+    if (xyRoll < 0.42) xiaoyuLocation = 'aurora_town';
+    else if (xyRoll < 0.54) xiaoyuLocation = 'station';
+    else if (xyRoll < 0.66) xiaoyuLocation = 'yard';
+    else if (xyRoll < 0.78) xiaoyuLocation = 'pond';
+    else if (xyRoll < 0.88) xiaoyuLocation = 'farm';
+    else if (xyRoll < 0.95) xiaoyuLocation = 'hotspring';
+    else xiaoyuLocation = 'market';
+  }
+
+  const xiaoyuStatusMap: Record<XiaoYuLocation, string> = {
+    aurora_town: '❄️ 萧羽正在极光雪镇漫步赏雪看极光',
+    yard: '🏡 萧羽正途经东东小屋门前庭院散步',
+    pond: '🌊 萧羽正在绒溪鱼塘边吹风休息',
+    farm: '🌾 萧羽正在像素农场看风车云影',
+    station: '🚉 萧羽正在森林车站准备下一段旅程',
+    hotspring: '🌸 萧羽正在樱花温泉赏花舒展羽翼',
+    market: '🏮 萧羽正在福瑞夜市闲逛打卡',
+    tavern_bar: '☕ 萧羽正在风语酒馆小憩歇脚',
+  };
+
   // 2. Build dynamic Windwhisper Tavern patrons (organic, weighted by day/dusk/night)
   const npcsInTavern = new Set<TownNpcId>();
   const absentInteriorNpcs = new Set<string>();
@@ -523,6 +600,28 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     });
   }
 
+  // Place 萧羽 inside Windwhisper Tavern whenever his travel schedule stops here!
+  if (xiaoyuLocation === 'tavern_bar') {
+    tavernPatrons.push({
+      id: XIAOYU_PROFILE.id,
+      nb3SpriteId: XIAOYU_PROFILE.nb3SpriteId,
+      name: XIAOYU_PROFILE.name,
+      shortName: XIAOYU_PROFILE.shortName,
+      emoji: XIAOYU_PROFILE.emoji,
+      title: XIAOYU_PROFILE.title,
+      accent: XIAOYU_PROFILE.accent,
+      x: 422,
+      y: 280,
+      facing: 'left',
+      pose: 'hold_item',
+      activityLabel: '☕ 啜饮极光冰薄荷热可可',
+      drinkName: '极光冰薄荷热可可',
+      greeting: XIAOYU_PROFILE.tavernGreeting,
+      lines: XIAOYU_PROFILE.lines,
+      dailyGiftCoins: XIAOYU_PROFILE.dailyGiftCoins,
+    });
+  }
+
   // Pick 1–4 townfolk organically based on time-of-day weights
   const targetMin = skyMode === 'night' ? 3 : skyMode === 'sunset' ? 2 : 1;
   const targetMax = skyMode === 'night' ? 4 : skyMode === 'sunset' ? 3 : 2;
@@ -580,10 +679,39 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     lingxunStatusLabel: lingxunStatusMap[lingxunLocation],
     cuicuishaLocation,
     cuicuishaStatusLabel: cuicuishaStatusMap[cuicuishaLocation],
+    xiaoyuLocation,
+    xiaoyuStatusLabel: xiaoyuStatusMap[xiaoyuLocation],
     npcsInTavern,
     absentInteriorNpcs,
     tavernPatrons,
   };
+}
+
+/**
+ * Checks whether 萧羽 is currently traveling through a given outdoor zone of Dongdong's Town,
+ * returning safe collision-free 2D roaming bounds!
+ */
+export function getXiaoYuOutdoorRoamPlacement(
+  zone: TownNpcZone,
+  snapshot: LivingWorldSnapshot
+): { homeX: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null {
+  if (snapshot.xiaoyuLocation !== zone) return null;
+  switch (zone) {
+    case 'yard':
+      return { homeX: 412, y: 298, minX: 160, maxX: 500, minY: 274, maxY: 334 };
+    case 'pond':
+      return { homeX: 292, y: 326, minX: 120, maxX: 460, minY: 316, maxY: 342 };
+    case 'farm':
+      return { homeX: 376, y: 304, minX: 160, maxX: 490, minY: 276, maxY: 336 };
+    case 'station':
+      return { homeX: 244, y: 298, minX: 130, maxX: 460, minY: 274, maxY: 332 };
+    case 'hotspring':
+      return { homeX: 276, y: 312, minX: 100, maxX: 420, minY: 298, maxY: 338 };
+    case 'market':
+      return { homeX: 392, y: 298, minX: 150, maxX: 500, minY: 268, maxY: 334 };
+    default:
+      return null;
+  }
 }
 
 /**

@@ -20,7 +20,8 @@ export type CharacterSpecies =
   | 'ramian'
   | 'rf_cui'
   | 'lingxun'
-  | 'cuicuisha';
+  | 'cuicuisha'
+  | 'xiaoyu';
 export type SpeciesType = CharacterSpecies;
 export type HairStyle = 'short' | 'ahoge' | 'twintails' | 'curly' | 'bob';
 export type OutfitStyle = 'none' | 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
@@ -120,6 +121,7 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
   { id: 'rf_cui', label: '蓝白狼·RF崔铭哲', emoji: '🔮', isFurry: true },
   { id: 'lingxun', label: '风系龙·凌巽(0x)', emoji: '🐉', isFurry: true },
   { id: 'cuicuisha', label: '深蓝狐狸·脆脆鲨', emoji: '🦈', isFurry: true },
+  { id: 'xiaoyu', label: '霜翼幻兽·萧羽', emoji: '🪽', isFurry: true },
 ];
 
 export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string; category: string }[] = [
@@ -328,6 +330,15 @@ export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 
     sweater: { emoji: '🧣', name: '暖绒海盐条纹毛衣', vibe: '蓝白绞花 · 浅蓝小围巾' },
     cyber: { emoji: '⚡', name: '深海星潮赛博战甲', vibe: '玄蓝霓虹 · 发光浪花甲' },
   },
+  xiaoyu: {
+    none: { emoji: '❄️', name: '霜翼深海三角泳裤', vibe: '冰蓝羽纹 · 弯月毛纹' },
+    hoodie: { emoji: '🪽', name: '霜蓝羽翼连帽卫衣', vibe: '露翼剪裁 · 分层蓝围巾' },
+    overalls: { emoji: '🪶', name: '雾蓝羽徽丹宁工装', vibe: '银羽徽章 · 奶白短袖' },
+    cloak: { emoji: '🌌', name: '星霜半肩魔导披风', vibe: '冰晶蓝扣 · 羽毛暗纹' },
+    plaid: { emoji: '📘', name: '冰蓝雪白学院格纹', vibe: '清爽敞衫 · 深蓝长裤' },
+    sweater: { emoji: '🧣', name: '雪花菱格暖冬毛衣', vibe: '霜白雪纹 · 渐变蓝围巾' },
+    cyber: { emoji: '⚡', name: '霜翼星轨赛博战甲', vibe: '冰青光路 · 羽翼护肩' },
+  },
 };
 
 export function getSpeciesOutfitMeta(species: CharacterSpecies, outfitStyle: OutfitStyle): BespokeOutfitMeta {
@@ -491,6 +502,20 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     accessory: 'none',
   },
   {
+    id: 'xiaoyu-frost-wing',
+    label: '萧羽·霜翼冰蓝旅者',
+    emoji: '🪽',
+    tagline: '霜翼蓝角幻兽旅客 · 漫游极光雪镇与东东小镇',
+    species: 'xiaoyu',
+    hairStyle: 'short',
+    hairColor: '#f8fafc',
+    skinColor: '#7dd3fc',
+    outfitStyle: 'hoodie',
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
+  },
+  {
     id: 'aurora-dragonwolf',
     label: '星穹龙狼游侠',
     emoji: '🐲',
@@ -596,6 +621,7 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     'rf_cui',
     'lingxun',
     'cuicuisha',
+    'xiaoyu',
   ];
   const species = preferredSpecies || pick(speciesPool);
 
@@ -687,6 +713,10 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     cuicuisha: {
       fur: ['#0e2c66', '#1d4ed8', '#0284c7'],
       skin: ['#f8fafc', '#e0f2fe'],
+    },
+    xiaoyu: {
+      fur: ['#f8fafc', '#7dd3fc', '#1e3a8a'],
+      skin: ['#f8fafc', '#bae6fd'],
     },
   };
 

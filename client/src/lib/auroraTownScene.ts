@@ -242,7 +242,7 @@ export const AURORA_BELL_BLESSINGS: readonly string[] = [
 ];
 
 export interface AuroraNpcProfile {
-  readonly id: 'frost_fox' | 'polar_ranger' | 'penguin_coach';
+  readonly id: 'frost_fox' | 'polar_ranger' | 'penguin_coach' | 'xiaoyu';
   readonly name: string;
   readonly title: string;
   readonly emoji: string;
@@ -289,6 +289,20 @@ export const AURORA_NPCS: Readonly<Record<AuroraNpcProfile['id'], AuroraNpcProfi
       '哔——！膝盖微曲、抬头望极光，跟着星光冰面的弧线滑出一个大圆弧！',
       '滑累了就去湖畔长椅坐一坐，还可以顺手在雪地里堆一只迷你小雪人哦！',
       '极光倒映在冰湖上的时候，连我圆滚滚都能连转三个漂亮的冰上陀螺呢！',
+    ],
+  },
+  xiaoyu: {
+    id: 'xiaoyu',
+    name: '霜翼旅者·萧羽',
+    title: '极光雪镇 & 东东小镇漫游旅客',
+    emoji: '🪽',
+    accent: '#7dd3fc',
+    intro: '拥有一对冰蓝渐变羽翼与深蓝小龙角的雪白霜翼旅客，喜欢在极光雪镇看雪赏极光，也会经常飞去东东的小镇四处闲逛。',
+    quotes: [
+      '你好呀～极光雪镇的冰风吹在羽毛上特别清爽。我正沿着雪松湖边慢慢散步看极光呢，你也来这儿喝杯热可可吗？🪽❄️',
+      '我平时在极光雪镇和东东的小镇之间随心旅行——雪镇安静治愈，东东小镇烟火气暖烘烘的，两边我都超喜欢！',
+      '在魔法穿衣镜里选「霜翼幻兽·萧羽」，就能换上我的 7 套霜蓝羽翼装束一起去雪镇和小镇探险哦✨',
+      '旅途不必赶路，吹吹雪风、听听钟声、去风语酒馆歇歇翅膀，每一站都是好风景❄️☕',
     ],
   },
 };

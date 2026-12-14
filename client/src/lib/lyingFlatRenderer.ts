@@ -1525,6 +1525,7 @@ function drawSleepingFurryHead(
     rf_cui: 'player_rf_cui',
     lingxun: 'player_lingxun',
     cuicuisha: 'player_cuicuisha',
+    xiaoyu: 'player_xiaoyu',
     shiba: 'player_shiba',
     corgi: 'player_corgi',
     tiger: 'player_tiger',
