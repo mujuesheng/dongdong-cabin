@@ -210,7 +210,8 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'dragon_none', 'dragon_hoodie', 'dragon_overalls', 'dragon_cloak', 'dragon_plaid', 'dragon_sweater', 'dragon_cyber',
   'dragonwolf_none', 'dragonwolf_hoodie', 'dragonwolf_overalls', 'dragonwolf_cloak', 'dragonwolf_plaid', 'dragonwolf_sweater', 'dragonwolf_cyber',
   'panda_none', 'panda_hoodie', 'panda_overalls', 'panda_cloak', 'panda_plaid', 'panda_sweater', 'panda_cyber',
-  'bear_none', 'bear_hoodie', 'bear_overalls', 'bear_plaid',
+  'bear_none', 'bear_hoodie', 'bear_overalls', 'bear_cloak', 'bear_plaid', 'bear_sweater', 'bear_cyber',
+  'lingxun_none', 'lingxun_hoodie', 'lingxun_overalls', 'lingxun_cloak', 'lingxun_plaid', 'lingxun_sweater', 'lingxun_cyber',
 ]);
 
 // Register all 20 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 140 sheets!)
@@ -322,7 +323,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_ramianfix`;
+    img.src = `./sprites/nb3/${file}.png?v=20261214v6act_lingxun100`;
     spriteCache.set(file, entry);
   }
   return entry;
