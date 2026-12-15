@@ -19,11 +19,17 @@ export type Nb3Action8fName =
   | 'dance_loop'
   | 'sleep_breathe';
 
-export const ACTIONS_8F_VER = '202612152201';
+export const ACTIONS_8F_VER = '202612152217';
 
 export const READY_8F_ACTIONS: ReadonlySet<string> = new Set<string>([
   // AUTO-8F-START
+  'dongdong_hoodie_cheer_joy',
+  'dongdong_hoodie_crouch_pet',
   'dongdong_hoodie_dance_loop',
   'dongdong_hoodie_drink_tea',
+  'dongdong_hoodie_interact_use',
+  'dongdong_hoodie_sit_idle',
+  'dongdong_hoodie_sleep_breathe',
+  'dongdong_hoodie_wave_greet',
   // AUTO-8F-END
 ]);
