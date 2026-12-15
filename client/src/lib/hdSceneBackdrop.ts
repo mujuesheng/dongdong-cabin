@@ -123,7 +123,7 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd7';
+const HD_SCENE_VER = '20261215hd8';
 
 interface CachedSceneImg {
   img: HTMLImageElement;

@@ -270,8 +270,43 @@ function drawMonumentalZooPlaza(
   );
 
   if (hdZooDrawn) {
-    // Live creeping cyan-indigo abyssal mist rolling beneath the cursed 404 gate!
-    if (!zooCleared) {
+    // === TRUE 1:1 EXTRACTED MULTI-LAYER ZOO PLAZA SCENE GRAPH ===
+    // L1: Independent top-left overhanging wisteria gently swaying in the breeze (zero sky dragging!)
+    ctx.save();
+    ctx.transform(1, 0, Math.sin(t * 1.15) * 0.018, 1, 0, 0);
+    drawModularSpriteBottom(
+      ctx,
+      'props',
+      zooCleared ? 'ext_zoo_wisteria_day' : 'ext_zoo_wisteria_cursed',
+      147.2,
+      134,
+      293.5,
+      133.5
+    );
+    ctx.restore();
+
+    if (zooCleared) {
+      // L2 (Purified): Gently fluttering festive bunting flags across the golden Zoo Gate arch
+      const buntX = Math.round(Math.sin(t * 1.9) * 1.1);
+      const buntY = Math.round(Math.sin(t * 2.5) * 0.6);
+      drawModularSpriteBottom(ctx, 'props', 'ext_zoo_bunting', 322.5 + buntX, 126 + buntY, 162, 34.5);
+      // L3: Independent iron streetlamps
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_day', 50.2, 291.5, 39.5, 200.5);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_day', 621.8, 257, 34.5, 154.5);
+    } else {
+      // L2 (Cursed): Live flickering & glitch-buzzing neon pink "404" sign inside the locked iron arch!
+      const glitchCycle = t % 4.3;
+      const isFlicker = (glitchCycle > 3.6 && glitchCycle < 3.72) || (glitchCycle > 3.82 && glitchCycle < 3.88);
+      const neonAlpha = isFlicker ? 0.32 : 0.9 + Math.sin(t * 9.5) * 0.1;
+      const jitterX = isFlicker ? (Math.floor(t * 40) % 2 === 0 ? -1 : 1) : 0;
+      drawModularSpriteBottom(ctx, 'props', 'ext_zoo_neon_404', 322.2 + jitterX, 150, 107.5, 64, {
+        alpha: neonAlpha,
+      });
+      // L3: Independent glowing midnight iron streetlamps
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_cursed', 50, 291.5, 47, 205);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_cursed', 619, 256.5, 41, 156);
+
+      // L4: Live creeping cyan-indigo abyssal mist rolling beneath the cursed 404 gate!
       for (let m = 0; m < 8; m++) {
         const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
         const dir = m % 2 === 0 ? 1 : -1;

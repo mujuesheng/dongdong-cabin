@@ -15,7 +15,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
+import { drawHdSceneLiveMotion, drawSwayingIndependentTree } from './hdSceneLiveMotion';
 import type { TownSeason } from './townSeason';
 import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -1983,7 +1983,17 @@ function renderSchoolPlaza(
 
   // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
   const hdSchoolBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_school', LANDMARK_W, LANDMARK_H, skyMode);
-  if (hdSchoolBgDrawn) drawHdSceneLiveMotion(ctx, 'landmark_school', timeMs, skyMode);
+  if (hdSchoolBgDrawn) {
+    // L1: Independent fluttering bunting + 4 root-anchored swaying courtyard sakura trees (ZERO brick wall dragging!)
+    const sbX = Math.round(Math.sin(timeMs * 0.0017) * 1.2);
+    const sbY = Math.round(Math.sin(timeMs * 0.0024) * 0.6);
+    drawModularSpriteBottom(ctx, 'props', 'ext_school_bunting', 331.5 + sbX, 164 + sbY, 349, 42.5);
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_1', 75.8, 232.5, 88.5, 70, timeMs, { phase: 0.3, swayAmp: 0.03 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_2', 188, 233, 61, 60, timeMs, { phase: 1.5, swayAmp: 0.032 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_3', 455.2, 233.5, 65.5, 59, timeMs, { phase: 2.7, swayAmp: 0.032 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_4', 575.5, 233, 93, 70.5, timeMs, { phase: 3.9, swayAmp: 0.03 });
+    drawHdSceneLiveMotion(ctx, 'landmark_school', timeMs, skyMode);
+  }
   const studentPhase = (timeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
@@ -2960,12 +2970,38 @@ function renderZhaoshengPlaza(
 
   // === Y-SORTED PLAZA OBJECTS & ACTORS ===
   const hdZhaoshengDrawn = drawHdSceneBackdrop(ctx, 'landmark_zhaosheng', LANDMARK_W, LANDMARK_H, skyMode);
-  if (hdZhaoshengDrawn) drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', timeMs, skyMode);
+  if (hdZhaoshengDrawn) {
+    // L1: Independent swaying sakura planters + fluttering blue-gold corporate flags on bare metal flagpoles!
+    drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_l', 44.8, 224, 69.5, 54.5, timeMs, { phase: 0.5, swayAmp: 0.032 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_r', 595, 224, 70, 55.5, timeMs, { phase: 2.4, swayAmp: 0.032 });
+    const flagFlutter = Math.sin(timeMs * 0.0042) * 0.038;
+    ctx.save();
+    ctx.translate(517.5, 197.5);
+    ctx.transform(1, flagFlutter * 0.5, flagFlutter, 1, 0, 0);
+    drawModularSpriteBottom(ctx, 'props', 'ext_zhaosheng_flags', 0, 0, 71, 38);
+    ctx.restore();
+  }
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
   const drawables: { y: number; draw: () => void }[] = [
-    ...(!hdZhaoshengDrawn ? [{ y: 274, draw: drawFountain }, { y: 283, draw: drawPlazaBench }] : []),
+    ...(hdZhaoshengDrawn
+      ? [
+          {
+            y: 282,
+            draw: () => {
+              drawModularSpriteBottom(ctx, 'buildings', 'ext_zhaosheng_fountain', 270, 303.5, 147, 95.5);
+              drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', timeMs, skyMode);
+            },
+          },
+          {
+            y: 304,
+            draw: () => {
+              drawModularSpriteBottom(ctx, 'buildings', 'ext_zhaosheng_car', 563.8, 315.5, 126.5, 46);
+            },
+          },
+        ]
+      : [{ y: 274, draw: drawFountain }, { y: 283, draw: drawPlazaBench }]),
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 452, 266, timeMs, 'violet', hoveredId === 'story_npc'),
@@ -3899,7 +3935,26 @@ function renderFortressPlaza(
 
   // === Y-SORTED FORTRESS ACTORS & PROPS ===
   const hdFortressBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_fortress', LANDMARK_W, LANDMARK_H, skyMode);
-  if (hdFortressBgDrawn) drawHdSceneLiveMotion(ctx, 'landmark_fortress', timeMs, skyMode);
+  if (hdFortressBgDrawn) {
+    // L1: Gently fluttering distant castle turret flags + 8 independent root-anchored swaying snowy pine trees!
+    const flSway = Math.sin(timeMs * 0.0038) * 1.1;
+    drawModularSpriteBottom(ctx, 'props', 'ext_fortress_flags_l', 86.5 + flSway * 0.6, 152, 115, 43.5);
+    drawModularSpriteBottom(ctx, 'props', 'ext_fortress_flags_r', 504.5 + flSway * 0.7, 77.5, 211, 74);
+    const fPines: readonly (readonly [string, number, number, number, number, number])[] = [
+      ['ext_fortress_pine_1', 25.2, 212, 41.5, 52.5, 0.2],
+      ['ext_fortress_pine_2', 65.2, 212, 37.5, 50, 1.0],
+      ['ext_fortress_pine_3', 104.2, 212, 39.5, 50.5, 1.9],
+      ['ext_fortress_pine_4', 144.2, 212, 39.5, 48, 2.7],
+      ['ext_fortress_pine_5', 468.2, 212, 43.5, 50, 0.6],
+      ['ext_fortress_pine_6', 512.2, 212, 43.5, 50, 1.5],
+      ['ext_fortress_pine_7', 559.2, 212, 45.5, 55.5, 2.3],
+      ['ext_fortress_pine_8', 604.8, 212, 44.5, 50, 3.2],
+    ];
+    for (const [nm, cx, by, w, h, ph] of fPines) {
+      drawSwayingIndependentTree(ctx, 'props', nm, cx, by, w, h, timeMs, { phase: ph, swayAmp: 0.032 });
+    }
+    drawHdSceneLiveMotion(ctx, 'landmark_fortress', timeMs, skyMode);
+  }
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 

@@ -485,7 +485,10 @@ export function drawHdSceneLiveMotion(
   }
 
   if (sceneId === 'landmark_fortress') {
-    drawDancingPixelFire(ctx, 535, 270, 1.0, timeMs, 'warm');
+    // Live dancing fire on all 3 unlit stone firepits/braziers (foreground campfire + 2 distant castle bridge braziers!)
+    drawDancingPixelFire(ctx, 540, 272, 1.0, timeMs, 'warm');
+    drawDancingPixelFire(ctx, 465, 134, 0.44, timeMs + 310, 'warm');
+    drawDancingPixelFire(ctx, 559, 134, 0.44, timeMs + 770, 'warm');
     drawRisingSteamPlumes(ctx, [{ x: 364, y: 38, spreadX: 9, riseH: 36, count: 5, color: '#e2e8f0' }], timeMs);
     drawAmbientSceneParticles(ctx, 'snow', 18, timeMs, skyMode);
     return;

@@ -409,18 +409,19 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // L2: Pixel-exact extracted wooden fishing pier + glowing lantern + tackle box + rod
       drawModularSpriteBottom(ctx, 'buildings', 'ext_pond_pier', 428.2, 271.5, 163.5, 103);
     } else if (s.zone === 'farm') {
-      // L1: Independent swaying background trees
-      drawSwayingIndependentTree(ctx, 'props', 'ext_farm_sakura_l', 17.2, 220, 33.5, 49.5, s.timeMs, {
+      // L1: Independent 100% complete unclipped swaying trees (layered naturally with zero cropped edges!)
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 18, 236, 62, 60, s.timeMs, {
         phase: 0.3,
         swayAmp: 0.03,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_farm_green_r', 576.8, 232, 40.5, 57.5, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', 'ext_valley_green_full', 576, 240, 56, 64, s.timeMs, {
         phase: 1.9,
         swayAmp: 0.028,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_farm_sakura_r', 618.2, 225, 43.5, 48.5, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 618, 242, 60, 58, s.timeMs, {
         phase: 3.1,
         swayAmp: 0.032,
+        flipX: true,
       });
       // L2: Pixel-exact extracted Red Barn, Raised Planter Beds & Stone Windmill Tower
       drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_barn', 103, 251, 181, 176.5);
@@ -449,12 +450,12 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
       }
     } else if (s.zone === 'station') {
-      // L0b: 5 independent root-anchored swaying trees behind the steel railway tracks!
-      drawSwayingIndependentTree(ctx, 'props', 'ext_station_sakura_l', 29, 225, 54, 60.5, s.timeMs, { phase: 0.2, swayAmp: 0.032 });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_station_green_l', 73.2, 224.5, 41.5, 50, s.timeMs, { phase: 1.4, swayAmp: 0.028 });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_station_sakura_r1', 522.2, 225, 51.5, 56.5, s.timeMs, { phase: 2.3, swayAmp: 0.032 });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_station_green_r', 572.2, 225.5, 51.5, 61, s.timeMs, { phase: 3.5, swayAmp: 0.028 });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_station_sakura_r2', 616.2, 224.5, 43.5, 56, s.timeMs, { phase: 4.4, swayAmp: 0.032 });
+      // L0b: 5 independent 100% complete unclipped swaying trees behind the steel railway tracks!
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 28, 226, 64, 62, s.timeMs, { phase: 0.2, swayAmp: 0.032 });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_valley_green_full', 73, 226, 52, 58, s.timeMs, { phase: 1.4, swayAmp: 0.028 });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 522, 226, 62, 60, s.timeMs, { phase: 2.3, swayAmp: 0.032, flipX: true });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_valley_green_full', 572, 226, 56, 64, s.timeMs, { phase: 3.5, swayAmp: 0.028, flipX: true });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 618, 226, 58, 56, s.timeMs, { phase: 4.4, swayAmp: 0.032 });
 
       // Preload pixel-exact foreground station plate (station pavilion + vending machine + trash can + flowers)
       const stationFgImg = getLoadedHdSceneImage('outdoor_station_fg');
@@ -526,22 +527,34 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       });
       ctx.restore();
     } else if (s.zone === 'hotspring') {
-      // L1: Back sakura blossoms gently swaying behind the bamboo privacy screen
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_back_sakura', 247.2, 164, 309.5, 63.5, s.timeMs, {
+      // L1: 2 complete unclipped back cherry blossom trees gently swaying BEHIND the bamboo lantern fence
+      // (clipped strictly above the pool rim y=192 so trunks sit cleanly behind the fence & stones!)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, WORLD_W, 192);
+      ctx.clip();
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 142, 206, 148, 140, s.timeMs, {
         phase: 1.1,
-        swayAmp: 0.018,
+        swayAmp: 0.026,
+        flipX: true,
       });
-      // L2a: Pixel-exact bamboo lantern screen + pagoda roofline + stargazing telescope deck
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 314, 206, 154, 146, s.timeMs, {
+        phase: 2.8,
+        swayAmp: 0.028,
+      });
+      ctx.restore();
+      // L2a: Pixel-exact bamboo lantern screen + pagoda roofline + stargazing telescope deck (in front of back trunks!)
       drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 220, 207.5, 267, 79);
       drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 456, 237, 139, 72.5);
-      // L2b: Left & right grand swaying cherry blossom trees framing Mount Fuji!
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_l', 44.8, 226, 88.5, 139.5, s.timeMs, {
+      // L2b: 2 complete unclipped grand cherry blossom trees framing Mount Fuji (ZERO flat cut edges!)
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 26, 244, 168, 160, s.timeMs, {
         phase: 0.3,
         swayAmp: 0.032,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_r', 582.2, 230, 115.5, 145.5, s.timeMs, {
-        phase: 2.4,
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 598, 242, 174, 164, s.timeMs, {
+        phase: 2.1,
         swayAmp: 0.032,
+        flipX: true,
       });
     } else if (s.zone === 'market') {
       // L1: Pixel-exact extracted Night Market Trio (Ramen Stall, Windwhisper Tavern, Magic Shop + warm reflections)
