@@ -163,7 +163,7 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd9';
+const HD_SCENE_VER = '20261215hd10';
 
 /** Scenes whose sky above the mountain/ocean/rooftop skyline is alpha-transparent and swaps cleanly with real Day/Sunset/Night sky panoramas. */
 const SKY_SWAPPABLE_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([

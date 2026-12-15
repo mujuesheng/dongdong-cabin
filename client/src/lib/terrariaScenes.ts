@@ -571,25 +571,26 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       ctx.restore();
     } else if (s.zone === 'hotspring') {
       // L1: 2 complete unclipped seasonal trees gently swaying BEHIND the bamboo lantern fence
-      // (clipped strictly above the pool rim y=192 so trunks sit cleanly behind the fence & stones!)
+      // (clipped strictly above the pool rim y=188 so trunks & bamboo base sit cleanly behind the stones!)
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, WORLD_W, 192);
+      ctx.rect(0, 0, WORLD_W, 188);
       ctx.clip();
-      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 142, 206, 148, 140, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 142, 204, 148, 140, s.timeMs, {
         phase: 1.1,
         swayAmp: 0.026,
         flipX: true,
       });
-      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 314, 206, 154, 146, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 314, 204, 154, 146, s.timeMs, {
         phase: 2.8,
         swayAmp: 0.028,
       });
+      // L2a: Spotless NB3 bamboo privacy fence + wooden frame + 3 glowing lanterns (zero sakura/roof residue!)
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 224, 194, 248, 76);
       ctx.restore();
-      // L2a: Pixel-exact bamboo lantern screen + pagoda roofline + stargazing telescope deck (in front of back trunks!)
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 220, 207.5, 267, 79);
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 456, 237, 139, 72.5);
-      // L2b: 2 complete unclipped grand seasonal trees framing Mount Fuji (ZERO flat cut edges!)
+      // L2b: Spotless NB3 wooden stargazing observation deck + chalkboard + brass telescope (all gaps transparent!)
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 454, 238, 144, 92);
+      // L2c: 2 complete unclipped grand seasonal trees framing Mount Fuji (ZERO flat cut edges!)
       drawSwayingIndependentTree(ctx, 'props', hotspringTree, 26, 244, 168, 160, s.timeMs, {
         phase: 0.3,
         swayAmp: 0.032,
