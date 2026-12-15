@@ -1,6 +1,6 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop, getLoadedHdSceneImage, type HdSceneId } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion, resolveCanonicalTrainVisuals } from './hdSceneLiveMotion';
+import { drawHdSceneLiveMotion, drawSwayingIndependentTree, resolveCanonicalTrainVisuals } from './hdSceneLiveMotion';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
 import type { RoomDecorConfig } from './world';
@@ -386,16 +386,52 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
   ctx.imageSmoothingEnabled = false;
   const outdoorSceneId = (`outdoor_${s.zone}`) as HdSceneId;
   if (drawHdSceneBackdrop(ctx, outdoorSceneId, WORLD_W, WORLD_H, s.skyMode)) {
-    // Dynamic live motion on top of HD plates (swaying trees, campfire flames, steam, water sparkles, chimney smoke)
-    drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode);
-    // Dynamic live HD overlays strictly aligned with our NB3-cleaned HD scene plates!
-    if (s.zone === 'farm') {
-      // 1. Live rotating HD windmill sails mounted on the bronze hub (510, 134)
+    // === TRUE MULTI-LAYER SCENE GRAPH EXTRACTED 1:1 FROM COMPLETE HD SCENES ===
+    if (s.zone === 'yard') {
+      // L1: Independent root-anchored swaying pine & sakura trees (ZERO sky/mountain dragging!)
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_pine', 88.5, 227.5, 83, 96, s.timeMs, {
+        phase: 0.4,
+        swayAmp: 0.026,
+      });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 550.5, 237.5, 90, 93.5, s.timeMs, {
+        phase: 2.1,
+        swayAmp: 0.032,
+      });
+      // L2: Pixel-exact extracted Dongdong Cabin + picket fences + mailbox + lamppost
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_yard_cabin', 318, 281.5, 371, 211);
+    } else if (s.zone === 'pond') {
+      // L1: Independent root-anchored swaying weeping willow overhanging the turquoise pond
+      drawSwayingIndependentTree(ctx, 'props', 'ext_pond_willow', 56.5, 232, 112, 121, s.timeMs, {
+        phase: 0.8,
+        swayAmp: 0.036,
+        speed: 0.0013,
+      });
+      // L2: Pixel-exact extracted wooden fishing pier + glowing lantern + tackle box + rod
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_pond_pier', 428.2, 271.5, 163.5, 103);
+    } else if (s.zone === 'farm') {
+      // L1: Independent swaying background trees
+      drawSwayingIndependentTree(ctx, 'props', 'ext_farm_sakura_l', 17.2, 220, 33.5, 49.5, s.timeMs, {
+        phase: 0.3,
+        swayAmp: 0.03,
+      });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_farm_green_r', 576.8, 232, 40.5, 57.5, s.timeMs, {
+        phase: 1.9,
+        swayAmp: 0.028,
+      });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_farm_sakura_r', 618.2, 225, 43.5, 48.5, s.timeMs, {
+        phase: 3.1,
+        swayAmp: 0.032,
+      });
+      // L2: Pixel-exact extracted Red Barn, Raised Planter Beds & Stone Windmill Tower
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_barn', 103, 251, 181, 176.5);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_planter', 322, 271.5, 259, 79);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_farm_windmill', 512, 254, 91, 161.5);
+      // L2b: Live rotating HD windmill sails mounted on the exact bronze hub (510, 134)
       const bladeAngle = (s.timeMs / 2600) % (Math.PI * 2);
       drawModularSpriteCentered(ctx, 'buildings', 'bld_windmill_blades', 510, 134, 108, 108, {
         rotation: bladeAngle,
       });
-      // 2. Live 4-stage HD pixel crops planted cleanly inside the 6 dark-soil planter beds
+      // L2c: Live 4-stage HD pixel crops planted cleanly inside the 6 dark-soil planter beds
       const bedCols = [244, 320, 396];
       const bedRows = [228, 258];
       const cropCount = s.crops.length;
@@ -413,6 +449,13 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
       }
     } else if (s.zone === 'station') {
+      // L0b: 5 independent root-anchored swaying trees behind the steel railway tracks!
+      drawSwayingIndependentTree(ctx, 'props', 'ext_station_sakura_l', 29, 225, 54, 60.5, s.timeMs, { phase: 0.2, swayAmp: 0.032 });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_station_green_l', 73.2, 224.5, 41.5, 50, s.timeMs, { phase: 1.4, swayAmp: 0.028 });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_station_sakura_r1', 522.2, 225, 51.5, 56.5, s.timeMs, { phase: 2.3, swayAmp: 0.032 });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_station_green_r', 572.2, 225.5, 51.5, 61, s.timeMs, { phase: 3.5, swayAmp: 0.028 });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_station_sakura_r2', 616.2, 224.5, 43.5, 56, s.timeMs, { phase: 4.4, swayAmp: 0.032 });
+
       // Preload pixel-exact foreground station plate (station pavilion + vending machine + trash can + flowers)
       const stationFgImg = getLoadedHdSceneImage('outdoor_station_fg');
       if (s.trainProgress !== null) {
@@ -482,8 +525,31 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         entityKey: 'station_owl_ticket_agent',
       });
       ctx.restore();
+    } else if (s.zone === 'hotspring') {
+      // L1: Back sakura blossoms gently swaying behind the bamboo privacy screen
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_back_sakura', 247.2, 164, 309.5, 63.5, s.timeMs, {
+        phase: 1.1,
+        swayAmp: 0.018,
+      });
+      // L2a: Pixel-exact bamboo lantern screen + pagoda roofline + stargazing telescope deck
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 220, 207.5, 267, 79);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 456, 237, 139, 72.5);
+      // L2b: Left & right grand swaying cherry blossom trees framing Mount Fuji!
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_l', 44.8, 226, 88.5, 139.5, s.timeMs, {
+        phase: 0.3,
+        swayAmp: 0.032,
+      });
+      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_r', 582.2, 230, 115.5, 145.5, s.timeMs, {
+        phase: 2.4,
+        swayAmp: 0.032,
+      });
     } else if (s.zone === 'market') {
-      // Restore Night Market Ramen Stall shopkeepers (拉面 + 阿焰) cleanly behind the wooden ramen counter!
+      // L1: Pixel-exact extracted Night Market Trio (Ramen Stall, Windwhisper Tavern, Magic Shop + warm reflections)
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_market_ramen', 122, 293.5, 207, 185);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_market_tavern', 318, 293.5, 187, 193);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_market_magic', 519, 293.5, 217, 193);
+
+      // L2: Night Market Ramen Stall shopkeepers (拉面 + 阿焰) cleanly behind the exact open wooden ramen counter!
       const livingNow = getLivingWorldSnapshot(s.skyMode);
       const ramianAtRamenShop = !livingNow.absentInteriorNpcs.has('npc_ramian');
       ctx.save();
@@ -509,7 +575,14 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         entityKey: 'night_market_ayan_stall',
       });
       ctx.restore();
+
+      // L3: Gently swaying overhead festival lantern & bunting strings across the starry night sky!
+      const lanternSwayX = Math.round(Math.sin(s.timeMs * 0.0014) * 1.6);
+      const lanternBobY = Math.round(Math.sin(s.timeMs * 0.0021) * 0.7);
+      drawModularSpriteBottom(ctx, 'props', 'ext_market_lanterns', 320.2 + lanternSwayX, 96 + lanternBobY, 639.5, 70);
     }
+    // L4: Pure-additive live atmospheric motion ON TOP (dancing campfire flames, steam, candle glows, water glints, petals/fireflies)
+    drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode);
     return;
   }
   const season: TownSeason = s.season ?? 'spring';

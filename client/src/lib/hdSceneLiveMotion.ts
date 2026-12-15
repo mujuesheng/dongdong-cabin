@@ -391,7 +391,7 @@ export function drawHdSceneLiveMotion(
 
   // --- SAKURA HOT SPRING ---
   if (sceneId === 'outdoor_hotspring') {
-    drawDancingPixelFire(ctx, 545, 267, 0.95, timeMs, 'warm');
+    drawDancingPixelFire(ctx, 546, 272, 0.96, timeMs, 'warm');
     drawWaterSparkles(ctx, { x: 114, y: 204, w: 206, h: 66 }, 16, timeMs, '#ccfbf1', 33);
     drawRisingSteamPlumes(
       ctx,
