@@ -1,138 +1,119 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { getLoadedHdSceneImage, type HdSceneId } from './hdSceneBackdrop';
+import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
+import type { HdSceneId } from './hdSceneBackdrop';
+import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import { hash2d, px, rect } from './pixelRenderer';
 
 /**
  * Pure-Integer Live Motion Engine for Unified 1280×720 HD Pixel-Art Scenes.
  *
- * Brings static HD backdrops to life with ZERO style mismatch & ZERO shadowBlur:
- *  1. Swaying HD Tree Canopies — samples horizontal wind bands directly from the
- *     loaded HD scene image and shifts crown strips by integer ±1px in organic breeze waves.
- *  2. Bobbing HD Boats — gently rocks painted HD harbor/lagoon boats & ghost ships
- *     with crisp sky/water edge sealing and animated hull waterline foam.
- *  3. Dancing Pixel Flames — 4-tone flickering hearth/campfire/torch/candle tongues + embers.
- *  4. Rising Steam, Chimney Smoke & Fountain Spray — integer pixel puffs & droplets.
- *  5. Water Glints, Aurora Shimmer & Ambient Petals/Leaves/Snow/Sparkles.
+ * Strictly ZERO background-dragging rect-shears & ZERO shadowBlur:
+ *  1. Canonical 3-Livery Train Resolver (Normal Vintage / K404 Cursed / K404 Astral) shared by all 4 rail maps.
+ *  2. True Alpha-Isolated Independent Bobbing Boats (waterline pivot bob + subtle pitch + foam).
+ *  3. Pure Additive Overlays (4-tone dancing flames, candle flicker, chimney smoke, steam, water glints, aurora, petals/snow).
  */
 
 const WORLD_W = 640;
 const WORLD_H = 360;
 
-// ============================================================================
-// 1. REAL SWAYING HD TREE CANOPIES (Zero Style Mismatch!)
-// ============================================================================
-export interface CanopySwayBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  phase: number;
-  /** Max horizontal pixel sway at top of crown (default 1.5 -> ±1..2px) */
-  amp?: number;
-  /** Number of horizontal wind slices (default 4) */
-  strips?: number;
+export type CanonicalTrainVariant = 'normal' | 'k404_express' | 'k404_cursed';
+
+export interface CanonicalTrainVisuals {
+  variant: CanonicalTrainVariant;
+  loco: string;
+  car: string;
+  steamColor: string;
+  headlampRgbaDay: string;
+  headlampRgbaNight: string;
 }
 
-export function drawSwayingHdCanopies(
+/** Single source of truth for train appearance across Forest Station, Seaside, Aurora & Maple! */
+export function resolveCanonicalTrainVisuals(skyMode: SkyMode): CanonicalTrainVisuals {
+  const cleared = isRailwayUnlocked();
+  const skin = getEquippedTrainSkin();
+  if (!cleared && skyMode === 'night') {
+    return {
+      variant: 'k404_cursed',
+      loco: 'prop_k404_cursed_loco',
+      car: 'prop_k404_cursed_car',
+      steamColor: '#c084fc',
+      headlampRgbaDay: 'rgba(244, 63, 94, 0.16)',
+      headlampRgbaNight: 'rgba(244, 63, 94, 0.28)',
+    };
+  }
+  if (cleared && skin === 'k404_express') {
+    return {
+      variant: 'k404_express',
+      loco: 'prop_k404_train_loco',
+      car: 'prop_k404_train_car',
+      steamColor: '#e879f9',
+      headlampRgbaDay: 'rgba(56, 189, 248, 0.14)',
+      headlampRgbaNight: 'rgba(254, 240, 138, 0.26)',
+    };
+  }
+  return {
+    variant: 'normal',
+    loco: 'prop_vintage_train_loco',
+    car: 'prop_vintage_train_car',
+    steamColor: '#f8fafc',
+    headlampRgbaDay: 'rgba(254, 240, 138, 0.12)',
+    headlampRgbaNight: 'rgba(254, 240, 138, 0.24)',
+  };
+}
+
+/**
+ * Draws a TRUE alpha-isolated independent boat/ship sprite gently bobbing & pitching on water.
+ * Leaves the Clean Plate background 100% untouched!
+ */
+export function drawIndependentBobbingBoat(
   ctx: CanvasRenderingContext2D,
-  sceneId: HdSceneId,
-  canopies: readonly CanopySwayBox[],
+  spriteName: string,
+  cx: number,
+  baseBottomY: number,
+  maxW: number,
+  maxH: number,
   timeMs: number,
-  speed = 0.0018
+  opts?: {
+    phase?: number;
+    bobAmp?: number;
+    tiltAmp?: number;
+    clipBottomY?: number;
+    foamWidth?: number;
+    foamColor?: string;
+    waterlineY?: number;
+  }
 ): void {
-  const img = getLoadedHdSceneImage(sceneId);
-  if (!img || !img.naturalWidth || !img.naturalHeight) return;
-  const sxScale = img.naturalWidth / WORLD_W;
-  const syScale = img.naturalHeight / WORLD_H;
+  const phase = opts?.phase ?? 0;
+  const bobAmp = opts?.bobAmp ?? 1.6;
+  const tiltAmp = opts?.tiltAmp ?? 0.016;
+  const bobY = Math.round(Math.sin(timeMs * 0.0021 + phase) * bobAmp);
+  const tilt = Math.sin(timeMs * 0.0014 + phase + 0.9) * tiltAmp;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  for (const c of canopies) {
-    const strips = c.strips ?? 4;
-    const amp = c.amp ?? 1.4;
-    const stripH = c.h / strips;
-    for (let i = 0; i < strips; i++) {
-      // Top of canopy sways most; bottom anchored near trunk sways least!
-      const heightWeight = 1 - i / strips;
-      const wave = Math.sin(timeMs * speed + c.phase + i * 0.65);
-      const shiftX = Math.round(wave * amp * (0.45 + 0.55 * heightWeight));
-      if (shiftX === 0) continue;
-
-      const dy = Math.round(c.y + i * stripH);
-      const dh = Math.max(1, Math.round(c.y + (i + 1) * stripH) - dy);
-      const sx = Math.max(0, Math.round(c.x * sxScale));
-      const sy = Math.max(0, Math.round(dy * syScale));
-      const sw = Math.min(img.naturalWidth - sx, Math.round(c.w * sxScale));
-      const sh = Math.min(img.naturalHeight - sy, Math.round(dh * syScale));
-      if (sw <= 0 || sh <= 0) continue;
-
-      // Inset 1px vertically so adjacent slices mesh without tearing
-      ctx.drawImage(img, sx, sy, sw, sh, Math.round(c.x + shiftX), dy, c.w, dh);
-    }
+  if (opts?.clipBottomY !== undefined) {
+    ctx.beginPath();
+    ctx.rect(Math.round(cx - maxW * 0.7), 0, Math.round(maxW * 1.4), Math.round(opts.clipBottomY));
+    ctx.clip();
+  }
+  if (Math.abs(tilt) > 0.002) {
+    const pivotY = Math.round(baseBottomY + bobY - maxH * 0.45);
+    drawModularSpriteCentered(ctx, 'buildings', spriteName, Math.round(cx), pivotY, maxW, maxH, {
+      rotation: tilt,
+    });
+  } else {
+    drawModularSpriteBottom(ctx, 'buildings', spriteName, Math.round(cx), Math.round(baseBottomY + bobY), maxW, maxH);
   }
   ctx.restore();
-}
 
-// ============================================================================
-// 2. REAL BOBBING HD BOATS & WATERLINE FOAM
-// ============================================================================
-export interface BobbingBoatBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  waterY: number;
-  phase: number;
-  amp?: number;
-  foamColor?: string;
-}
-
-export function drawBobbingHdBoat(
-  ctx: CanvasRenderingContext2D,
-  sceneId: HdSceneId,
-  boat: BobbingBoatBox,
-  timeMs: number
-): void {
-  const img = getLoadedHdSceneImage(sceneId);
-  if (!img || !img.naturalWidth || !img.naturalHeight) return;
-  const sxScale = img.naturalWidth / WORLD_W;
-  const syScale = img.naturalHeight / WORLD_H;
-
-  const amp = boat.amp ?? 1.6;
-  const bobY = Math.round(Math.sin(timeMs * 0.0022 + boat.phase) * amp);
-
+  // Crisp pixel waterline foam ripples beneath the bobbing hull
+  const waterY = Math.round(opts?.waterlineY ?? opts?.clipBottomY ?? baseBottomY);
+  const foamW = Math.round(opts?.foamWidth ?? maxW * 0.68);
+  const rippleShift = Math.round(Math.sin(timeMs * 0.0036 + phase) * 2.5);
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  // When boat bobs downward, seal the 1-2px strip above its top edge using sky/horizon pixels right above the box
-  if (bobY > 0 && boat.y >= 2) {
-    const sealSy = Math.max(0, Math.round((boat.y - 2) * syScale));
-    const sx = Math.max(0, Math.round(boat.x * sxScale));
-    const sw = Math.min(img.naturalWidth - sx, Math.round(boat.w * sxScale));
-    ctx.drawImage(img, sx, sealSy, sw, Math.max(2, Math.round(2 * syScale)), boat.x, boat.y, boat.w, bobY + 1);
-  }
-
-  // Re-blit the HD boat shifted vertically by bobY, clipped cleanly above waterY!
-  if (bobY !== 0) {
-    const sx = Math.max(0, Math.round(boat.x * sxScale));
-    const sy = Math.max(0, Math.round(boat.y * syScale));
-    const sw = Math.min(img.naturalWidth - sx, Math.round(boat.w * sxScale));
-    const sh = Math.min(img.naturalHeight - sy, Math.round(boat.h * syScale));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(boat.x, boat.y - 3, boat.w, boat.waterY - boat.y + 4);
-    ctx.clip();
-    ctx.drawImage(img, sx, sy, sw, sh, boat.x, boat.y + bobY, boat.w, boat.h);
-    ctx.restore();
-  }
-
-  // Animated crisp pixel foam ripples & bobbing waterline reflection right along hull bottom!
-  const foamCol = boat.foamColor ?? 'rgba(224, 247, 255, 0.72)';
-  const rippleShift = Math.round(Math.sin(timeMs * 0.0038 + boat.phase) * 3);
-  ctx.fillStyle = foamCol;
-  ctx.fillRect(Math.round(boat.x + 6 + rippleShift), boat.waterY, Math.max(10, boat.w - 14), 1);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.fillRect(Math.round(boat.x + 12 - rippleShift), boat.waterY + 2, Math.max(8, boat.w - 26), 1);
+  ctx.fillStyle = opts?.foamColor ?? 'rgba(224, 247, 255, 0.72)';
+  ctx.fillRect(Math.round(cx - foamW / 2 + rippleShift), waterY, foamW, 1);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.fillRect(Math.round(cx - foamW * 0.35 - rippleShift), waterY + 2, Math.round(foamW * 0.7), 1);
   ctx.restore();
 }
 
@@ -338,22 +319,12 @@ export function drawHdSceneLiveMotion(
     if (opts?.fireOn !== false) {
       drawDancingPixelFire(ctx, 389, 179, 1.12, timeMs, firePalette);
     }
-    // Flickering mantel candles & desk/bedside candlelights
     drawFlickeringCandlePoints(ctx, [[411, 86], [418, 84], [424, 88]], timeMs, 5);
     return;
   }
 
   // --- TOWN YARD ---
   if (sceneId === 'outdoor_yard') {
-    drawSwayingHdCanopies(
-      ctx,
-      'outdoor_yard',
-      [
-        { x: 46, y: 132, w: 80, h: 74, phase: 0.4, amp: 1.3 },
-        { x: 498, y: 140, w: 94, h: 68, phase: 1.9, amp: 1.5 },
-      ],
-      timeMs
-    );
     drawRisingSteamPlumes(ctx, [{ x: 378, y: 78, spreadX: 6, riseH: 48, count: 5, color: '#f1f5f9' }], timeMs);
     drawFlickeringCandlePoints(ctx, [[348, 184], [435, 192]], timeMs, 9);
     drawAmbientSceneParticles(ctx, skyMode === 'night' ? 'firefly' : 'sakura', 10, timeMs, skyMode);
@@ -362,12 +333,6 @@ export function drawHdSceneLiveMotion(
 
   // --- TOWN POND ---
   if (sceneId === 'outdoor_pond') {
-    drawSwayingHdCanopies(
-      ctx,
-      'outdoor_pond',
-      [{ x: 0, y: 102, w: 112, h: 110, phase: 0.7, amp: 1.8, strips: 5 }],
-      timeMs
-    );
     drawWaterSparkles(ctx, { x: 44, y: 196, w: 430, h: 98 }, 22, timeMs, '#e0f2fe', 11);
     drawFlickeringCandlePoints(ctx, [[354, 198]], timeMs, 10);
     if (skyMode === 'night') {
@@ -378,35 +343,13 @@ export function drawHdSceneLiveMotion(
 
   // --- TOWN STATION ---
   if (sceneId === 'outdoor_station') {
-    drawSwayingHdCanopies(
-      ctx,
-      'outdoor_station',
-      [
-        { x: 0, y: 158, w: 92, h: 50, phase: 0.3, amp: 1.4 },
-        { x: 498, y: 158, w: 142, h: 52, phase: 2.1, amp: 1.4 },
-      ],
-      timeMs
-    );
     drawAmbientSceneParticles(ctx, 'sakura', 10, timeMs, skyMode);
     return;
   }
 
   // --- SAKURA HOT SPRING ---
   if (sceneId === 'outdoor_hotspring') {
-    drawSwayingHdCanopies(
-      ctx,
-      'outdoor_hotspring',
-      [
-        { x: 0, y: 60, w: 108, h: 112, phase: 0.2, amp: 1.6, strips: 5 },
-        { x: 104, y: 68, w: 106, h: 80, phase: 1.3, amp: 1.4 },
-        { x: 280, y: 64, w: 104, h: 86, phase: 2.4, amp: 1.5 },
-        { x: 518, y: 58, w: 122, h: 116, phase: 3.1, amp: 1.6, strips: 5 },
-      ],
-      timeMs
-    );
-    // Campfire on the right lawn!
     drawDancingPixelFire(ctx, 545, 267, 0.95, timeMs, 'warm');
-    // Warm rising onsen bath steam + shimmering turquoise water + bamboo fountain splash!
     drawWaterSparkles(ctx, { x: 114, y: 204, w: 206, h: 66 }, 16, timeMs, '#ccfbf1', 33);
     drawRisingSteamPlumes(
       ctx,
@@ -416,7 +359,6 @@ export function drawHdSceneLiveMotion(
       ],
       timeMs
     );
-    // Bamboo spout water droplets
     for (let i = 0; i < 4; i++) {
       const dp = (timeMs * 0.0032 + i * 0.25) % 1;
       px(ctx, 144 + (i % 2), Math.round(182 + dp * 24), '#e0f2fe');
@@ -448,12 +390,6 @@ export function drawHdSceneLiveMotion(
 
   // --- OUTER SEASIDE TOWN ---
   if (sceneId === 'outer_seaside' || sceneId === 'outer_seaside_cursed') {
-    drawBobbingHdBoat(
-      ctx,
-      sceneId,
-      { x: 396, y: 228, w: 62, h: 48, waterY: 274, phase: 0.5, amp: 1.5 },
-      timeMs
-    );
     drawWaterSparkles(ctx, { x: 140, y: 162, w: 340, h: 64 }, 22, timeMs, opts?.cursed ? '#67e8f9' : '#ffffff', 51);
     drawWaterSparkles(ctx, { x: 166, y: 244, w: 156, h: 40 }, 8, timeMs, '#bae6fd', 77);
     return;
@@ -461,7 +397,6 @@ export function drawHdSceneLiveMotion(
 
   // --- OUTER AURORA SNOW TOWN ---
   if (sceneId === 'outer_aurora' || sceneId === 'outer_aurora_cursed') {
-    // Shimmering translucent aurora borealis ribbon wave across upper sky
     ctx.save();
     for (let i = 0; i < 6; i++) {
       const ax = Math.round(60 + i * 96 + Math.sin(timeMs * 0.0007 + i) * 18);
@@ -470,7 +405,6 @@ export function drawHdSceneLiveMotion(
       rect(ctx, ax, 4, 28, ah, i % 2 === 0 ? '#34d399' : '#a855f7');
     }
     ctx.restore();
-    // Cozy chimney smoke from Cocoa Chalet
     drawRisingSteamPlumes(ctx, [{ x: 212, y: 148, spreadX: 8, riseH: 40, count: 5, color: '#e2e8f0' }], timeMs);
     drawWaterSparkles(ctx, { x: 266, y: 218, w: 120, h: 44 }, 12, timeMs, '#bae6fd', 91);
     drawAmbientSceneParticles(ctx, 'snow', 22, timeMs, skyMode);
@@ -479,17 +413,6 @@ export function drawHdSceneLiveMotion(
 
   // --- OUTER MAPLE TOWN ---
   if (sceneId === 'outer_maple' || sceneId === 'outer_maple_cursed') {
-    drawSwayingHdCanopies(
-      ctx,
-      sceneId,
-      [
-        { x: 0, y: 128, w: 150, h: 60, phase: 0.4, amp: 1.3 },
-        { x: 205, y: 132, w: 92, h: 66, phase: 1.6, amp: 1.5 },
-        { x: 332, y: 142, w: 72, h: 52, phase: 2.5, amp: 1.4 },
-        { x: 586, y: 68, w: 54, h: 80, phase: 3.2, amp: 1.4 },
-      ],
-      timeMs
-    );
     drawWaterSparkles(ctx, { x: 282, y: 204, w: 66, h: 144 }, 14, timeMs, opts?.cursed ? '#67e8f9' : '#fde68a', 61);
     drawAmbientSceneParticles(ctx, 'maple', 16, timeMs, skyMode);
     return;
@@ -497,62 +420,17 @@ export function drawHdSceneLiveMotion(
 
   // --- OUTER CORAL ISLAND ---
   if (sceneId === 'outer_coral' || sceneId === 'outer_coral_cursed') {
-    // Swaying tropical coconut palm fronds!
-    drawSwayingHdCanopies(
-      ctx,
-      sceneId,
-      [
-        { x: 66, y: 148, w: 74, h: 54, phase: 0.3, amp: 1.7, strips: 3 },
-        { x: 232, y: 144, w: 78, h: 56, phase: 1.5, amp: 1.8, strips: 3 },
-        { x: 416, y: 148, w: 74, h: 54, phase: 2.7, amp: 1.7, strips: 3 },
-        { x: 0, y: 256, w: 66, h: 48, phase: 0.9, amp: 1.5, strips: 3 },
-        { x: 576, y: 256, w: 64, h: 48, phase: 2.1, amp: 1.5, strips: 3 },
-      ],
-      timeMs
-    );
-    // Gently bobbing left sailboat AND right Ghost Ship / Purified Galleon!
-    drawBobbingHdBoat(
-      ctx,
-      sceneId,
-      { x: 14, y: 168, w: 58, h: 62, waterY: 228, phase: 0.3, amp: 1.5 },
-      timeMs
-    );
-    drawBobbingHdBoat(
-      ctx,
-      sceneId,
-      {
-        x: 504,
-        y: 112,
-        w: 134,
-        h: 122,
-        waterY: 234,
-        phase: 2.0,
-        amp: 1.8,
-        foamColor: opts?.cursed ? 'rgba(103, 232, 249, 0.72)' : 'rgba(224, 247, 255, 0.75)',
-      },
-      timeMs
-    );
     drawWaterSparkles(ctx, { x: 100, y: 138, w: 420, h: 92 }, 22, timeMs, opts?.cursed ? '#67e8f9' : '#e0f2fe', 83);
     return;
   }
 
   // --- 3 STORY LANDMARKS ---
   if (sceneId === 'landmark_school') {
-    drawSwayingHdCanopies(
-      ctx,
-      'landmark_school',
-      [
-        { x: 28, y: 158, w: 94, h: 50, phase: 0.5, amp: 1.3 },
-        { x: 530, y: 158, w: 96, h: 50, phase: 1.8, amp: 1.3 },
-      ],
-      timeMs
-    );
     drawAmbientSceneParticles(ctx, 'sakura', 12, timeMs, skyMode);
     return;
   }
 
   if (sceneId === 'landmark_zhaosheng') {
-    // Sparkling fountain spray arcs & basin ripples!
     drawWaterSparkles(ctx, { x: 218, y: 232, w: 106, h: 50 }, 16, timeMs, '#7dd3fc', 121);
     for (let i = 0; i < 6; i++) {
       const p = (timeMs * 0.0024 + i / 6) % 1;

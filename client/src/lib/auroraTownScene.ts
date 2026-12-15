@@ -9,8 +9,12 @@
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { drawHdSceneBackdrop } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
+import { drawHdSceneBackdrop, getLoadedHdSceneImage } from './hdSceneBackdrop';
+import {
+  drawHdSceneLiveMotion,
+  drawRisingSteamPlumes,
+  resolveCanonicalTrainVisuals,
+} from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
@@ -3677,6 +3681,25 @@ export function renderAuroraTownScene(
   const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
   const auroraSceneId = manorCleared ? 'outer_aurora' : 'outer_aurora_cursed';
   if (drawHdSceneBackdrop(ctx, auroraSceneId, AURORA_W, AURORA_H, skyMode)) {
+    // 1. Canonical parked express train peeking cleanly on the far-left snowy rail behind Aurora Station!
+    const trainVis = resolveCanonicalTrainVisuals(skyMode);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 19, 228, 73, 49);
+    drawRisingSteamPlumes(
+      ctx,
+      [{ x: 30, y: 186, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
+      timeMs
+    );
+    // Foreground station house re-blit (x=51..134, y=150..250) so the train parks naturally BEHIND Aurora Station!
+    const auroraImg = getLoadedHdSceneImage(auroraSceneId);
+    if (auroraImg) {
+      const sx = Math.round((51 / AURORA_W) * auroraImg.naturalWidth);
+      const sy = Math.round((150 / AURORA_H) * auroraImg.naturalHeight);
+      const sw = Math.round((83 / AURORA_W) * auroraImg.naturalWidth);
+      const sh = Math.round((100 / AURORA_H) * auroraImg.naturalHeight);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(auroraImg, sx, sy, sw, sh, 51, 150, 83, 100);
+    }
+
     drawHdSceneLiveMotion(ctx, auroraSceneId, timeMs, skyMode, { cursed: !manorCleared });
     return;
   }

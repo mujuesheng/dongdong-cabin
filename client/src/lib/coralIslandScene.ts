@@ -12,7 +12,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
+import { drawHdSceneLiveMotion, drawIndependentBobbingBoat } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
@@ -4412,6 +4412,37 @@ export function renderCoralIslandScene(
   const t = timeMs / 1000;
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
+    // 1. True alpha-isolated independent bobbing Left Sailboat (floating cleanly behind the left wooden pier!)
+    drawIndependentBobbingBoat(ctx, 'prop_coral_sailboat', 45, 231, 66, 62, timeMs, {
+      phase: 0.4,
+      bobAmp: 1.6,
+      tiltAmp: 0.02,
+      clipBottomY: 227,
+      waterlineY: 226,
+      foamWidth: 44,
+      foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.64)',
+    });
+
+    // 2. True alpha-isolated independent bobbing Right Ghost Ship / Purified Galleon behind the teal pier!
+    drawIndependentBobbingBoat(
+      ctx,
+      ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
+      563,
+      241,
+      142,
+      116,
+      timeMs,
+      {
+        phase: 2.1,
+        bobAmp: 1.9,
+        tiltAmp: 0.015,
+        clipBottomY: 232,
+        waterlineY: 231,
+        foamWidth: 108,
+        foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.75)' : 'rgba(103, 232, 249, 0.72)',
+      }
+    );
+
     drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
     // Restore live Lagoon Dolphin Guide 泡泡 & Coconut Tiki Bar Parrot Bartender!
     drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);

@@ -1,6 +1,6 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop, getLoadedHdSceneImage, type HdSceneId } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
+import { drawHdSceneLiveMotion, resolveCanonicalTrainVisuals } from './hdSceneLiveMotion';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
 import type { RoomDecorConfig } from './world';
@@ -416,14 +416,15 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // Preload pixel-exact foreground station plate (station pavilion + vending machine + trash can + flowers)
       const stationFgImg = getLoadedHdSceneImage('outdoor_station_fg');
       if (s.trainProgress !== null) {
-        // Layer 1: Live HD vintage train riding strictly on the exposed steel rail (bottomY = 232)
+        // Layer 1: Live canonical HD train (Normal Vintage / K404 Cursed / K404 Astral) on the steel rail (bottomY = 232)
+        const trainVis = resolveCanonicalTrainVisuals(s.skyMode);
         const tx = Math.round(s.trainProgress * 2);
         const railBottomY = 232;
-        drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 38, railBottomY, 83, 57);
-        drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 120, railBottomY, 83, 57);
-        drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_loco', tx + 206, railBottomY, 93, 67);
+        drawModularSpriteBottom(ctx, 'buildings', trainVis.car, tx + 38, railBottomY, 83, 57);
+        drawModularSpriteBottom(ctx, 'buildings', trainVis.car, tx + 120, railBottomY, 83, 57);
+        drawModularSpriteBottom(ctx, 'buildings', trainVis.loco, tx + 206, railBottomY, 93, 67);
 
-        // Billowing pixel steam plumes from the locomotive chimney
+        // Billowing pixel steam / stardust plumes from the locomotive chimney
         const docked = Boolean(s.trainDocked);
         const puffCount = docked ? 6 : 5;
         for (let pIdx = 0; pIdx < puffCount; pIdx++) {
@@ -435,14 +436,14 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
           const sr = Math.round((docked ? 3 : 5) + prog * (docked ? 8 : 9));
           ctx.save();
           ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
-          drawSteppedPixelCircle(ctx, sx, sy, sr, '#f8fafc');
+          drawSteppedPixelCircle(ctx, sx, sy, sr, trainVis.steamColor);
           ctx.restore();
         }
 
-        // Warm headlamp glow on the track at night/sunset
-        if (s.skyMode !== 'day') {
+        // Headlamp beam on the track (always glows on K404 trains or at dusk/night!)
+        if (s.skyMode !== 'day' || trainVis.variant !== 'normal') {
           ctx.save();
-          ctx.fillStyle = s.skyMode === 'night' ? 'rgba(254, 240, 138, 0.24)' : 'rgba(254, 240, 138, 0.14)';
+          ctx.fillStyle = s.skyMode === 'night' ? trainVis.headlampRgbaNight : trainVis.headlampRgbaDay;
           ctx.beginPath();
           ctx.moveTo(tx + 244, 198);
           ctx.lineTo(tx + 344, 178);

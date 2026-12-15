@@ -10,7 +10,12 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
+import {
+  drawHdSceneLiveMotion,
+  drawIndependentBobbingBoat,
+  drawRisingSteamPlumes,
+  resolveCanonicalTrainVisuals,
+} from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
@@ -3857,7 +3862,28 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   );
 
   if (hdSeasideDrawn) {
-    // Live bobbing harbor boat, ocean & tide-pool sparkles!
+    // 1. Canonical parked express train on the exposed top-left coastal steel rail (bottomY = 186)!
+    //    Matches Normal Vintage / K404 Cursed / K404 Astral skin identically with Forest Station!
+    const trainVis = resolveCanonicalTrainVisuals(state.skyMode);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 24, 186, 67, 46);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.loco, 94, 186, 74, 54);
+    drawRisingSteamPlumes(
+      ctx,
+      [{ x: 109, y: 146, spreadX: 5, riseH: 26, count: 4, color: trainVis.steamColor, speed: 0.00046 }],
+      state.timeMs
+    );
+
+    // 2. True alpha-isolated independent harbor fishing boat bobbing gently on calm bay water!
+    drawIndependentBobbingBoat(ctx, 'prop_seaside_boat', 426, 279, 64, 50, state.timeMs, {
+      phase: 0.5,
+      bobAmp: 1.5,
+      tiltAmp: 0.018,
+      waterlineY: 277,
+      foamWidth: 46,
+      foamColor: lighthouseCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.65)',
+    });
+
+    // 3. Ocean & tide-pool sparkles!
     drawHdSceneLiveMotion(
       ctx,
       lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
