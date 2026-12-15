@@ -1,5 +1,10 @@
 import type { CharacterConfig, CharacterSpecies, OutfitStyle, PetConfig, PetOutfit, PetSpecies } from './character';
 import {
+  ACTIONS_8F_VER,
+  READY_8F_ACTIONS,
+  type Nb3Action8fName,
+} from './nb3Actions8fManifest';
+import {
   getCustomizedNb3CharacterCanvas,
   getCustomizedNb3PetCanvas,
   preloadNb3AccessorySheets,
@@ -423,6 +428,13 @@ export function preloadSpeciesWardrobeNb3(species: CharacterSpecies): void {
     ...(species === 'rf_cui' ? ['town_rf_cuimingzhe'] : []),
     ...(species === 'lingxun' ? ['town_lingxun'] : []),
   ]);
+  // Pre-warm any ready true 8-frame action strips for this species (ZERO 404s!)
+  const prefix = `${species}_`;
+  for (const key of READY_8F_ACTIONS) {
+    if (key.startsWith(prefix)) {
+      getOrLoadAction8f(key);
+    }
+  }
 }
 
 export type Nb3ActionPose =
@@ -446,11 +458,92 @@ const ACTION_POSE_INDEX: Readonly<Record<Nb3ActionPose, number>> = {
   dance_b: 7,
 };
 
+const ACTION_POSE_TO_8F: Readonly<Record<Nb3ActionPose, Nb3Action8fName>> = {
+  sit_a: 'sit_idle',
+  sit_b: 'interact_use',
+  crouch_interact: 'crouch_pet',
+  reach_high: 'wave_greet',
+  hold_item: 'drink_tea',
+  cheer_joy: 'cheer_joy',
+  sleep_lie: 'sleep_breathe',
+  dance_b: 'dance_loop',
+};
+
+const ACTION_8F_FPS: Readonly<Record<Nb3Action8fName, number>> = {
+  sit_idle: 5.0,
+  drink_tea: 5.5,
+  crouch_pet: 7.5,
+  wave_greet: 8.0,
+  interact_use: 8.5,
+  cheer_joy: 9.0,
+  dance_loop: 8.5,
+  sleep_breathe: 4.0,
+};
+
+const action8fCache = new Map<string, CachedSprite>();
+
+function getOrLoadAction8f(key: string): CachedSprite | null {
+  if (!READY_8F_ACTIONS.has(key)) return null;
+  let entry = action8fCache.get(key);
+  if (entry) return entry;
+  if (typeof Image === 'undefined') return null;
+
+  const img = new Image();
+  entry = { img, status: 'loading' };
+  action8fCache.set(key, entry);
+  img.onload = () => {
+    if (entry) entry.status = img.naturalWidth > 0 ? 'ready' : 'error';
+  };
+  img.onerror = () => {
+    if (entry) entry.status = 'error';
+  };
+  img.src = `./sprites/nb3/actions_8f/${key}.png?v=${ACTIONS_8F_VER}`;
+  return entry;
+}
+
+const KNOWN_OUTFIT_SUFFIXES = new Set<string>([
+  'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
+]);
+
+function resolveAction8fSkinKey(id: string, characterConfig?: CharacterConfig): string | null {
+  if (characterConfig) {
+    return `${characterConfig.species}_${characterConfig.outfitStyle}`;
+  }
+  if (id.startsWith('player_')) {
+    const rest = id.slice('player_'.length);
+    const lastUs = rest.lastIndexOf('_');
+    if (lastUs > 0 && KNOWN_OUTFIT_SUFFIXES.has(rest.slice(lastUs + 1))) {
+      return rest;
+    }
+    return `${rest}_hoodie`;
+  }
+  if (id.startsWith('town_')) {
+    const rest = id.slice('town_'.length);
+    return `${rest}_hoodie`;
+  }
+  return null;
+}
+
+/** Returns true if a dedicated true 8-frame action strip exists for this character/outfit + pose. */
+export function hasReady8fAction(
+  id: string,
+  pose: Nb3ActionPose,
+  characterConfig?: CharacterConfig
+): boolean {
+  const skinKey = resolveAction8fSkinKey(id, characterConfig);
+  if (!skinKey) return false;
+  const act8 = ACTION_POSE_TO_8F[pose];
+  return READY_8F_ACTIONS.has(`${skinKey}_${act8}`);
+}
+
 /**
  * Draws one of the 8 bespoke Studio-64 interactive action poses (`sit_a`, `sit_b`,
  * `crouch_interact`, `reach_high`, `hold_item`, `cheer_joy`, `sleep_lie`, `dance_b`)
- * anchored cleanly at `(x, y)`. Gracefully supports both 8-frame per-skin sheets
- * (`2048×256`) and legacy 6-frame fallback sheets (`1536×256`).
+ * anchored cleanly at `(x, y)`.
+ *
+ * Automatically upgrades to true smooth 8-frame animations (`actions_8f/*.png`, 2048×256)
+ * whenever registered in `READY_8F_ACTIONS`, with seamless zero-404 fallback to classic
+ * single-frame `*_actions.png` poses!
  */
 export function drawNb3ActionPose(
   ctx: CanvasRenderingContext2D,
@@ -463,7 +556,7 @@ export function drawNb3ActionPose(
     scale?: number;
     drawShadow?: boolean;
     offsetY?: number;
-    /** Optional animation clock (ms); enables subtle 1px idle-style vertical breathing bob */
+    /** Optional animation clock (ms); drives true 8-frame playback or subtle 1px idle bob */
     timeMs?: number;
     /** Set false to disable automatic breathing bob even when `timeMs` is provided */
     breathe?: boolean;
@@ -472,7 +565,57 @@ export function drawNb3ActionPose(
   }
 ): boolean {
   const meta = NB3_SPRITE_MANIFEST[id];
-  if (!meta || !meta.actionsFile) return false;
+  if (!meta) return false;
+
+  // 1. Prefer true 8-frame bespoke animation strip when registered & loaded!
+  const skinKey = resolveAction8fSkinKey(id, opts.characterConfig);
+  if (skinKey) {
+    const act8 = ACTION_POSE_TO_8F[pose];
+    const key8f = `${skinKey}_${act8}`;
+    if (READY_8F_ACTIONS.has(key8f)) {
+      const cached8f = getOrLoadAction8f(key8f);
+      if (cached8f && cached8f.status === 'ready') {
+        const cell8 = Math.max(1, cached8f.img.naturalHeight);
+        const cols8 = Math.max(1, Math.floor(cached8f.img.naturalWidth / cell8));
+        const fps = ACTION_8F_FPS[act8] ?? 7.5;
+        const tMs = opts.timeMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        const fIdx = Math.floor((tMs / 1000) * fps) % cols8;
+        const scale = opts.scale ?? 1;
+        const drawSize = Math.round(meta.worldSize * scale);
+        const footRatio = meta.footY / meta.cell;
+        const footOffset = Math.round(drawSize * footRatio);
+        const drawX = Math.round(x);
+        const shadowY = Math.round(y);
+        const drawY = Math.round(y + (opts.offsetY ?? 0));
+        const topY = Math.round(drawY - footOffset);
+        const needFlip = opts.facing !== meta.nativeFacing;
+
+        ctx.save();
+        if (opts.alpha !== undefined && opts.alpha < 1) {
+          ctx.globalAlpha = opts.alpha;
+        }
+        if (opts.drawShadow !== false) {
+          const shW = Math.round(Math.max(8, drawSize * 0.22));
+          ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
+          ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
+          ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
+        }
+        ctx.imageSmoothingEnabled = false;
+        const srcX = fIdx * cell8;
+        if (needFlip) {
+          ctx.translate(drawX, topY);
+          ctx.scale(-1, 1);
+          ctx.drawImage(cached8f.img, srcX, 0, cell8, cell8, -Math.round(drawSize / 2), 0, drawSize, drawSize);
+        } else {
+          ctx.drawImage(cached8f.img, srcX, 0, cell8, cell8, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
+        }
+        ctx.restore();
+        return true;
+      }
+    }
+  }
+
+  if (!meta.actionsFile) return false;
   const cached = getOrLoadSprite(meta.actionsFile);
   if (!cached || cached.status !== 'ready') return false;
 
@@ -556,6 +699,36 @@ export function drawNb3SleepingHead(
   const breathe = Math.sin(tMs / 920) * 1.1;
   const facing = opts.facing ?? 'right';
   const needFlip = facing !== meta.nativeFacing;
+
+  // 0. Prefer true 8-frame smooth vertical breathing sleep strip when registered & loaded!
+  const sleepSkinKey = resolveAction8fSkinKey(id, opts.characterConfig);
+  if (sleepSkinKey && READY_8F_ACTIONS.has(`${sleepSkinKey}_sleep_breathe`)) {
+    const cachedSleep = getOrLoadAction8f(`${sleepSkinKey}_sleep_breathe`);
+    if (cachedSleep && cachedSleep.status === 'ready') {
+      const cell8 = Math.max(1, cachedSleep.img.naturalHeight);
+      const cols8 = Math.max(1, Math.floor(cachedSleep.img.naturalWidth / cell8));
+      const fIdx = Math.floor((tMs / 1000) * ACTION_8F_FPS.sleep_breathe) % cols8;
+      const drawW = Math.round(meta.worldSize * scale);
+      const drawH = drawW;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(x), Math.round(y));
+      if (needFlip) ctx.scale(-1, 1);
+      ctx.drawImage(
+        cachedSleep.img,
+        fIdx * cell8,
+        0,
+        cell8,
+        cell8,
+        -Math.round(drawW / 2),
+        -Math.round(drawH * 0.44),
+        drawW,
+        drawH
+      );
+      ctx.restore();
+      return true;
+    }
+  }
 
   // Prefer the skin's own bespoke V6 VERTICAL closed-eye sleeping upper-body bust (Frame 6 in 2048×256 action sheet)!
   // Contains head (closed eyes) + clothed collar/shoulders + cozy chest paws, so the bed's REAL quilt covers the lower edge!

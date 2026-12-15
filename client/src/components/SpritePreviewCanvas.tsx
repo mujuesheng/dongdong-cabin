@@ -6,6 +6,7 @@ import {
   drawNb3ActionPose,
   drawNb3SleepingHead,
   drawNb3Sprite,
+  hasReady8fAction,
   preloadPetWardrobeNb3,
   preloadSpeciesWardrobeNb3,
   resolvePetNb3SpriteId,
@@ -151,9 +152,11 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
               ctx.fillRect(37, 54, 3, 9);
             }
 
-            // Every action strictly displays its ONE dedicated sprite with gentle idle-style vertical bob (no splicing!)
+            // Every action displays its true 8-frame animation strip if ready, or its single dedicated sprite with gentle bob!
             const pose = SINGLE_ACTION_POSE_MAP[previewMode]!;
-            const danceBobY = previewMode === 'dance' ? (Math.floor(t / 340) % 2 === 0 ? -1 : 0) : 0;
+            const isTrue8f = hasReady8fAction(actionSpriteId, pose, config);
+            const danceBobY =
+              !isTrue8f && previewMode === 'dance' ? (Math.floor(t / 340) % 2 === 0 ? -1 : 0) : 0;
 
             const actOpts = {
               facing: 'right' as const,
