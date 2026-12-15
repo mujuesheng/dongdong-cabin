@@ -42,6 +42,8 @@ export type AccessoryType =
 
 export interface CharacterConfig {
   nickname: string;
+  /** Independent per-species custom nicknames for non-locked characters */
+  speciesNicknames?: Partial<Record<CharacterSpecies, string>>;
   mode: 'procedural' | 'imageSprite';
   species: CharacterSpecies;
   hairStyle: HairStyle;
@@ -796,6 +798,115 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
   };
 }
 
+/**
+ * Canonical locked real names for real-life friends, owner & partner.
+ * These characters ALWAYS display their true name and CANNOT be renamed.
+ */
+export const LOCKED_CHARACTER_NAMES: Readonly<Partial<Record<CharacterSpecies, string>>> = {
+  dongdong: '东东',
+  cuicuisha: '脆脆鲨',
+  ramian: '拉面',
+  rf_cui: 'RF崔铭哲',
+  lingxun: '凌巽',
+  xiaoyu: '萧羽',
+  mingsu: '溟溯',
+};
+
+/**
+ * Default display name for every playable species when no custom name is set.
+ */
+export const DEFAULT_CHARACTER_NAMES: Readonly<Record<CharacterSpecies, string>> = {
+  human: '小屋旅人',
+  dongdong: '东东',
+  cuicuisha: '脆脆鲨',
+  ramian: '拉面',
+  rf_cui: 'RF崔铭哲',
+  lingxun: '凌巽',
+  xiaoyu: '萧羽',
+  mingsu: '溟溯',
+  fox: '小赤狐',
+  cat: '奶糖猫',
+  bunny: '雪球兔',
+  wolf: '极光狼',
+  bear: '蜂蜜熊',
+  panda: '竹林团子',
+  dragon: '星辰小龙',
+  deer: '樱花小鹿',
+  snowleopard: '霜雪豹',
+  dragonwolf: '星穹龙狼',
+  tiger: '琥珀小虎',
+  owl: '星夜鸮',
+  corgi: '暖阳柯基',
+  panther: '夜影黑豹',
+  shiba: '元气柴柴',
+  raccoon: '机灵浣熊',
+  otter: '河畔水獭',
+};
+
+export function isSpeciesNicknameLocked(species: CharacterSpecies): boolean {
+  return Boolean(LOCKED_CHARACTER_NAMES[species]);
+}
+
+export function resolveSpeciesNickname(
+  species: CharacterSpecies,
+  speciesNicknames?: Partial<Record<CharacterSpecies, string>>
+): string {
+  const locked = LOCKED_CHARACTER_NAMES[species];
+  if (locked) return locked;
+  const custom = speciesNicknames?.[species]?.trim();
+  return custom || DEFAULT_CHARACTER_NAMES[species] || '小屋旅人';
+}
+
+export function applySpeciesSwitch(
+  prev: CharacterConfig,
+  nextSpecies: CharacterSpecies,
+  patch: Partial<CharacterConfig> = {}
+): CharacterConfig {
+  const nextMap: Partial<Record<CharacterSpecies, string>> = {
+    ...(prev.speciesNicknames ?? {}),
+  };
+  // Persist previous non-locked character's current custom name independently
+  if (!isSpeciesNicknameLocked(prev.species)) {
+    const prevTrimmed = (prev.nickname ?? '').trim();
+    if (prevTrimmed && prevTrimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
+      nextMap[prev.species] = prevTrimmed;
+    } else {
+      delete nextMap[prev.species];
+    }
+  }
+  const nextNickname = resolveSpeciesNickname(nextSpecies, nextMap);
+  return {
+    ...prev,
+    ...patch,
+    species: nextSpecies,
+    speciesNicknames: nextMap,
+    nickname: nextNickname,
+  };
+}
+
+export function updateSpeciesNickname(prev: CharacterConfig, rawInput: string): CharacterConfig {
+  if (isSpeciesNicknameLocked(prev.species)) {
+    return {
+      ...prev,
+      nickname: LOCKED_CHARACTER_NAMES[prev.species]!,
+    };
+  }
+  const nextMap: Partial<Record<CharacterSpecies, string>> = {
+    ...(prev.speciesNicknames ?? {}),
+  };
+  const trimmed = rawInput.trim();
+  if (trimmed && trimmed !== DEFAULT_CHARACTER_NAMES[prev.species]) {
+    nextMap[prev.species] = trimmed;
+  } else {
+    delete nextMap[prev.species];
+  }
+  return {
+    ...prev,
+    nickname: rawInput,
+    speciesNicknames: nextMap,
+  };
+}
+
 export function loadOrCreateCharacter(): CharacterConfig {
   try {
     const raw = localStorage.getItem(CHAR_STORAGE_KEY);
@@ -825,6 +936,36 @@ export function loadOrCreateCharacter(): CharacterConfig {
           parsed.accessory = 'none';
           changed = true;
         }
+        const sp = parsed.species as CharacterSpecies;
+        const nextMap: Partial<Record<CharacterSpecies, string>> = {
+          ...(parsed.speciesNicknames && typeof parsed.speciesNicknames === 'object'
+            ? parsed.speciesNicknames
+            : {}),
+        };
+        if (isSpeciesNicknameLocked(sp)) {
+          const lockedName = LOCKED_CHARACTER_NAMES[sp]!;
+          if (parsed.nickname !== lockedName) {
+            parsed.nickname = lockedName;
+            changed = true;
+          }
+        } else {
+          const curName = typeof parsed.nickname === 'string' ? parsed.nickname.trim() : '';
+          if (curName && !nextMap[sp] && curName !== DEFAULT_CHARACTER_NAMES[sp]) {
+            nextMap[sp] = curName;
+            changed = true;
+          }
+          const resolved = resolveSpeciesNickname(sp, nextMap);
+          if (parsed.nickname !== resolved) {
+            parsed.nickname = resolved;
+            changed = true;
+          }
+        }
+        if (!parsed.speciesNicknames) {
+          parsed.speciesNicknames = nextMap;
+          changed = true;
+        } else {
+          parsed.speciesNicknames = nextMap;
+        }
         if (changed) saveCharacter(parsed as CharacterConfig);
         return parsed as CharacterConfig;
       }
@@ -834,6 +975,7 @@ export function loadOrCreateCharacter(): CharacterConfig {
   }
   const fresh: CharacterConfig = {
     nickname: '东东',
+    speciesNicknames: {},
     mode: 'procedural',
     species: 'dongdong',
     hairStyle: 'short',
@@ -851,7 +993,10 @@ export function loadOrCreateCharacter(): CharacterConfig {
 
 export function saveCharacter(cfg: CharacterConfig) {
   try {
-    localStorage.setItem(CHAR_STORAGE_KEY, JSON.stringify(cfg));
+    const normalized: CharacterConfig = isSpeciesNicknameLocked(cfg.species)
+      ? { ...cfg, nickname: LOCKED_CHARACTER_NAMES[cfg.species]! }
+      : cfg;
+    localStorage.setItem(CHAR_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
     // ignore quota errors
   }

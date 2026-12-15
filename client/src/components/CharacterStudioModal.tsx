@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Dices, Download, PawPrint, Sparkles, User, X } from 'lucide-react';
+import { Check, Dices, Download, Lock, PawPrint, Sparkles, User, X } from 'lucide-react';
 import {
+  DEFAULT_CHARACTER_NAMES,
   HAIR_FUR_PALETTE,
   OUTFIT_OPTIONS,
   PET_OUTFIT_OPTIONS,
   PET_SPECIES_OPTIONS,
   SKIN_MUZZLE_PALETTE,
   SPECIES_OPTIONS,
+  applySpeciesSwitch,
   getSpeciesOutfitMeta,
+  isSpeciesNicknameLocked,
+  resolveSpeciesNickname,
+  updateSpeciesNickname,
   type CharacterConfig,
   type OutfitStyle,
   type PetConfig,
@@ -492,18 +497,18 @@ export function CharacterStudioModal({
 
     soundEngine.playSecretUnlock();
     preloadSpeciesWardrobeNb3(pickedSp.id);
-    onChangeCharacter({
-      ...character,
-      mode: 'procedural',
-      species: pickedSp.id,
-      hairStyle: 'short',
-      hairColor: native.nativeHair,
-      skinColor: native.nativeSkin,
-      outfitStyle: pickedOutfit,
-      outfitColor: 'native',
-      pantsColor: 'native',
-      accessory: 'none',
-    });
+    onChangeCharacter(
+      applySpeciesSwitch(character, pickedSp.id, {
+        mode: 'procedural',
+        hairStyle: 'short',
+        hairColor: native.nativeHair,
+        skinColor: native.nativeSkin,
+        outfitStyle: pickedOutfit,
+        outfitColor: 'native',
+        pantsColor: 'native',
+        accessory: 'none',
+      })
+    );
     const note = `${pickedSp.emoji} ${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}`;
     setLastBlindBoxNote(note);
     notify(`🎲 随机换上「${note}」！`);
@@ -607,7 +612,9 @@ export function CharacterStudioModal({
                 <div className="min-w-0 space-y-3 lg:col-span-4">
                   <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-4">
                     <div className="px-plate mb-1.5 max-w-full truncate text-xs">
-                      {character.nickname || '小屋旅人'}
+                      {isSpeciesNicknameLocked(character.species)
+                        ? resolveSpeciesNickname(character.species, character.speciesNicknames)
+                        : character.nickname.trim() || DEFAULT_CHARACTER_NAMES[character.species]}
                     </div>
                     <CharacterPreviewCanvas config={character} />
                     <div className="mt-1.5 flex w-full flex-col items-center gap-1">
@@ -622,14 +629,40 @@ export function CharacterStudioModal({
                         {getSpeciesOutfitMeta(character.species, character.outfitStyle).name}
                       </div>
                     </div>
-                    <input
-                      type="text"
-                      value={character.nickname}
-                      onChange={(e) => onChangeCharacter({ ...character, nickname: e.target.value })}
-                      placeholder="输入访客昵称..."
-                      maxLength={18}
-                      className="mt-2 w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
-                    />
+                    {isSpeciesNicknameLocked(character.species) ? (
+                      <div className="mt-2 flex w-full flex-col items-center gap-1">
+                        <div className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#f3e5c8] px-2.5 py-1.5 text-center text-xs font-black text-[#4a2b13]">
+                          <Lock className="h-3.5 w-3.5 shrink-0 text-[#92400e]" />
+                          <span>{resolveSpeciesNickname(character.species, character.speciesNicknames)}</span>
+                        </div>
+                        <span className="text-[10px] font-bold text-[#7c4a1d]">
+                          🔒 专属本名 · 不可修改
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 flex w-full flex-col items-center gap-1">
+                        <input
+                          type="text"
+                          value={character.nickname}
+                          onChange={(e) =>
+                            onChangeCharacter(updateSpeciesNickname(character, e.target.value))
+                          }
+                          onBlur={() => {
+                            if (!character.nickname.trim()) {
+                              onChangeCharacter(
+                                updateSpeciesNickname(character, DEFAULT_CHARACTER_NAMES[character.species])
+                              );
+                            }
+                          }}
+                          placeholder={`默认名：${DEFAULT_CHARACTER_NAMES[character.species]}`}
+                          maxLength={18}
+                          className="w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
+                        />
+                        <span className="text-[10px] font-semibold text-[#6b3e1f]">
+                          本角色独立名称 · 默认「{DEFAULT_CHARACTER_NAMES[character.species]}」
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Random Species + Bespoke Outfit Button */}
@@ -774,18 +807,18 @@ export function CharacterStudioModal({
                               setLastBlindBoxNote(null);
                               preloadSpeciesWardrobeNb3(sp.id);
                               const native = SPECIES_NB3_ANCHORS[sp.id];
-                              onChangeCharacter({
-                                ...character,
-                                mode: 'procedural',
-                                species: sp.id,
-                                hairStyle: 'short',
-                                hairColor: native.nativeHair,
-                                skinColor: native.nativeSkin,
-                                outfitStyle: native.nativeOutfitStyle,
-                                outfitColor: 'native',
-                                pantsColor: 'native',
-                                accessory: 'none',
-                              });
+                              onChangeCharacter(
+                                applySpeciesSwitch(character, sp.id, {
+                                  mode: 'procedural',
+                                  hairStyle: 'short',
+                                  hairColor: native.nativeHair,
+                                  skinColor: native.nativeSkin,
+                                  outfitStyle: native.nativeOutfitStyle,
+                                  outfitColor: 'native',
+                                  pantsColor: 'native',
+                                  accessory: 'none',
+                                })
+                              );
                             }}
                             className={`flex min-w-0 flex-col items-center rounded-[2px] border-2 px-2 py-2 text-xs font-bold transition-all ${
                               active
