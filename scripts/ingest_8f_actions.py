@@ -54,6 +54,8 @@ VALID_ACTIONS = {
     "dance_loop",
     "sleep_breathe",
 }
+# Actions intentionally kept as crisp classic single-frame poses (never shipped as 8-frame strips)
+DISABLED_8F_ACTIONS = {"wave_greet"}
 VALID_OUTFITS = {"none", "hoodie", "overalls", "cloak", "plaid", "sweater", "cyber"}
 CELL = 256
 
@@ -145,6 +147,8 @@ def ingest_character(cid: str) -> int:
         outfit, action = m.group(1).lower(), m.group(2).lower()
         if outfit not in VALID_OUTFITS or action not in VALID_ACTIONS:
             print(f"  [SKIP] unrecognized outfit/action in {fn}")
+            continue
+        if action in DISABLED_8F_ACTIONS:
             continue
         entries.append((outfit, action, os.path.join(act_dir, fn)))
 

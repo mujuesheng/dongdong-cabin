@@ -458,11 +458,11 @@ const ACTION_POSE_INDEX: Readonly<Record<Nb3ActionPose, number>> = {
   dance_b: 7,
 };
 
-const ACTION_POSE_TO_8F: Readonly<Record<Nb3ActionPose, Nb3Action8fName>> = {
+const ACTION_POSE_TO_8F: Readonly<Partial<Record<Nb3ActionPose, Nb3Action8fName>>> = {
   sit_a: 'sit_idle',
   sit_b: 'interact_use',
   crouch_interact: 'crouch_pet',
-  reach_high: 'wave_greet',
+  // reach_high (wave_greet) intentionally stays as crisp static single-frame pose!
   hold_item: 'drink_tea',
   cheer_joy: 'cheer_joy',
   sleep_lie: 'sleep_breathe',
@@ -546,6 +546,7 @@ export function hasReady8fAction(
   const skinKey = resolveAction8fSkinKey(id, characterConfig);
   if (!skinKey) return false;
   const act8 = ACTION_POSE_TO_8F[pose];
+  if (!act8) return false;
   return READY_8F_ACTIONS.has(`${skinKey}_${act8}`);
 }
 
@@ -582,8 +583,8 @@ export function drawNb3ActionPose(
 
   // 1. Prefer true 8-frame bespoke animation strip when registered & loaded!
   const skinKey = resolveAction8fSkinKey(id, opts.characterConfig);
-  if (skinKey) {
-    const act8 = ACTION_POSE_TO_8F[pose];
+  const act8 = ACTION_POSE_TO_8F[pose];
+  if (skinKey && act8) {
     const key8f = `${skinKey}_${act8}`;
     if (READY_8F_ACTIONS.has(key8f)) {
       const cached8f = getOrLoadAction8f(key8f);
