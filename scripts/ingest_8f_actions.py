@@ -80,21 +80,24 @@ def extract_8f_strip_256(src_path: str, stand_foot: int, action_name: str) -> li
                     if sz >= 32 and sz >= sizes[mid - 1] * 0.008:
                         keep |= (lbl == idx)
                 cell[..., 3] = np.where(keep, 255, 0).astype(np.uint8)
+            # Zero out RGB on fully transparent pixels before resize so zero magenta bleeds into edges
+            cell[cell[..., 3] == 0, :3] = 0
             fr = np.array(Image.fromarray(cell, "RGBA").resize((CELL, CELL), Image.Resampling.LANCZOS))
             fr[..., 3] = np.where(fr[..., 3] >= 118, 255, 0).astype(np.uint8)
+            fr[fr[..., 3] == 0, :3] = 0
             # Clean any 1px edge fringe after resize
             fg2 = fr[..., 3] > 128
             edge = fg2 & (~ndimage.binary_erosion(fg2, iterations=1))
             if mode == "magenta":
                 m_sp = (
                     edge
-                    & (fr[..., 0].astype(int) > 105)
-                    & (fr[..., 2].astype(int) > 105)
-                    & ((np.minimum(fr[..., 0].astype(int), fr[..., 2].astype(int)) - fr[..., 1].astype(int)) > 16)
+                    & (fr[..., 0].astype(int) > 90)
+                    & (fr[..., 2].astype(int) > 90)
+                    & ((np.minimum(fr[..., 0].astype(int), fr[..., 2].astype(int)) - fr[..., 1].astype(int)) > 12)
                 )
                 if m_sp.any():
-                    fr[m_sp, 0] = np.minimum(fr[m_sp, 0], fr[m_sp, 1] + 12)
-                    fr[m_sp, 2] = np.minimum(fr[m_sp, 2], fr[m_sp, 1] + 12)
+                    fr[m_sp, 0] = np.minimum(fr[m_sp, 0], fr[m_sp, 1] + 10)
+                    fr[m_sp, 2] = np.minimum(fr[m_sp, 2], fr[m_sp, 1] + 10)
             else:
                 g_sp = edge & (fr[..., 1].astype(int) > np.maximum(fr[..., 0].astype(int), fr[..., 2].astype(int)) + 10)
                 if g_sp.any():
@@ -189,7 +192,10 @@ def ingest_character(cid: str) -> int:
 
         tops = [int(np.where(fr[..., 3] > 128)[0].min()) for fr in frames]
         bots = [int(np.where(fr[..., 3] > 128)[0].max()) for fr in frames]
-        print(f"  [8F OK ] {out_fn:36s} | tops={tops} bots={bots}")
+        m04 = float(np.abs(frames[0][..., :3].astype(int) - frames[4][..., :3].astype(int)).mean())
+        m13 = float(np.abs(frames[1][..., :3].astype(int) - frames[3][..., :3].astype(int)).mean())
+        dup_warn = " [WARN: DUPLICATED/ROTATED FRAMES!]" if min(m04, m13) < 0.05 else ""
+        print(f"  [8F OK ] {out_fn:36s} | tops={tops} bots={bots} m04={m04:.2f} m13={m13:.2f}{dup_warn}")
         qa_rows.append((f"{outfit}/{action}", st_fr, s_top, s_ny, s_foot, frames))
         count += 1
 
