@@ -288,7 +288,8 @@ export function drawModularEquippedWeapon(
   targetLen: number,
   recoil = 0,
   swingOffset = 0,
-  rarityColor?: string
+  rarityColor?: string,
+  attackStyle?: 'melee' | 'ranged' | 'mage' | 'summon'
 ): boolean {
   const key = `wpn_${weaponShape}`;
   const img = getModularImage('weapons', key);
@@ -301,28 +302,53 @@ export function drawModularEquippedWeapon(
   const dw = Math.max(8, Math.round(sw * scale));
   const dh = Math.max(8, Math.round(sh * scale));
 
-  const ang = aimAngle + swingOffset;
-  const aimingLeft = Math.cos(ang) < 0;
+  // Match drawHiResEquippedWeapon exact hand anchor (px, py - 18) & aim/flip/swing transform order!
+  const handX = Math.round(px);
+  const handY = Math.round(py - 18);
+  const aimingLeft = Math.cos(aimAngle) < 0;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(px), Math.round(py));
-  ctx.rotate(ang);
+  ctx.translate(handX, handY);
+  ctx.rotate(aimAngle);
   if (aimingLeft) ctx.scale(1, -1);
+
+  if (attackStyle === 'melee') {
+    ctx.rotate(-0.32 + swingOffset);
+  } else if (weaponShape === 'whip') {
+    ctx.rotate(-0.28 + swingOffset * 1.15);
+  } else if (attackStyle === 'summon') {
+    ctx.rotate(-0.14 + swingOffset * 0.65);
+  } else if (attackStyle === 'mage') {
+    ctx.rotate(swingOffset * 0.45);
+  } else if (swingOffset) {
+    ctx.rotate(swingOffset);
+  }
+
+  // Outward hand reach (+8px from body center along aim axis, minus recoil) so weapon sits cleanly in-hand!
+  const isCompactHeld =
+    weaponShape === 'ball' ||
+    weaponShape === 'fruit' ||
+    weaponShape === 'orb' ||
+    weaponShape === 'book' ||
+    weaponShape === 'tome' ||
+    weaponShape === 'flask' ||
+    weaponShape === 'whistle';
+  const gripX = isCompactHeld
+    ? Math.round(10 - recoil - dw * 0.35)
+    : Math.round(8 - recoil - dw * 0.22);
+  const gripY = -Math.round(dh * 0.5);
 
   // Subtle colored aura dot behind grip for weapon rarity readability (no shadowBlur!)
   if (rarityColor) {
     ctx.fillStyle = rarityColor;
     ctx.globalAlpha = 0.22;
     ctx.beginPath();
-    ctx.arc(Math.round(dw * 0.28) - recoil, 0, Math.round(Math.min(dw, dh) * 0.42), 0, Math.PI * 2);
+    ctx.arc(gripX + Math.round(dw * 0.48), 0, Math.round(Math.min(dw, dh) * 0.42), 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
 
-  // Anchor grip near left 22% of weapon so muzzle/blade projects cleanly outward!
-  const gripX = -Math.round(dw * 0.22) - Math.round(recoil);
-  const gripY = -Math.round(dh * 0.5);
   ctx.drawImage(img, x0, y0, sw, sh, gripX, gripY, dw, dh);
   ctx.restore();
   return true;

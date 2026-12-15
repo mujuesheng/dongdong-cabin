@@ -3521,7 +3521,20 @@ export function drawEquippedFurryWeapon(
       : shape === 'dagger' || shape === 'chalk' || shape === 'ball' || shape === 'fruit' || shape === 'orb' || shape === 'whistle' || shape === 'flask'
       ? 22
       : 29;
-  if (drawModularEquippedWeapon(ctx, shape, px, py, aimAngle, targetLen, recoil, swingOffset, weapon.colorOuter)) {
+  if (
+    drawModularEquippedWeapon(
+      ctx,
+      shape,
+      px,
+      py,
+      aimAngle,
+      targetLen,
+      recoil,
+      swingOffset,
+      weapon.colorOuter,
+      weapon.attackStyle
+    )
+  ) {
     return;
   }
   // Fallback to procedural 2x renderer while image streams in
