@@ -3880,6 +3880,21 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+
+    // Restore Sea-Breeze Café Otter Barista 阿浪 visibly behind the wooden café window!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(490, 220, 36, 23);
+    ctx.clip();
+    drawNb3Sprite(ctx, 'booth_otter_chef', 508, 254, {
+      facing: 'left',
+      moving: false,
+      timeMs: state.timeMs,
+      scale: 0.62,
+      drawShadow: false,
+      entityKey: 'seaside_otter_chef',
+    });
+    ctx.restore();
   } else {
     // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
     drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);

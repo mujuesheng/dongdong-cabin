@@ -4408,10 +4408,25 @@ export function renderCoralIslandScene(
 ): void {
   const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
   const ghostShipCleared = Boolean(params.ghostShipCleared);
+  const t = timeMs / 1000;
   if (drawHdSceneBackdrop(ctx, ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed', CORAL_W, CORAL_H, skyMode)) {
+    // Restore live Lagoon Dolphin Guide 泡泡 & Coconut Tiki Bar Parrot Bartender!
+    drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(138, 196, 76, 30);
+    ctx.clip();
+    drawNb3Sprite(ctx, 'outer_parrot_bartender', 176, 241, {
+      facing: 'right',
+      moving: false,
+      timeMs,
+      scale: 0.72,
+      drawShadow: false,
+      entityKey: 'coral_parrot_bartender',
+    });
+    ctx.restore();
     return;
   }
-  const t = timeMs / 1000;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;

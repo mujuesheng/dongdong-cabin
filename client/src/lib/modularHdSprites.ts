@@ -288,7 +288,7 @@ export function drawModularEquippedWeapon(
   targetLen: number,
   recoil = 0,
   swingOffset = 0,
-  rarityColor?: string,
+  _rarityColor?: string,
   attackStyle?: 'melee' | 'ranged' | 'mage' | 'summon'
 ): boolean {
   const key = `wpn_${weaponShape}`;
@@ -335,19 +335,9 @@ export function drawModularEquippedWeapon(
     weaponShape === 'flask' ||
     weaponShape === 'whistle';
   const gripX = isCompactHeld
-    ? Math.round(10 - recoil - dw * 0.35)
+    ? Math.round(11 - recoil - dw * 0.2)
     : Math.round(8 - recoil - dw * 0.22);
   const gripY = -Math.round(dh * 0.5);
-
-  // Subtle colored aura dot behind grip for weapon rarity readability (no shadowBlur!)
-  if (rarityColor) {
-    ctx.fillStyle = rarityColor;
-    ctx.globalAlpha = 0.22;
-    ctx.beginPath();
-    ctx.arc(gripX + Math.round(dw * 0.48), 0, Math.round(Math.min(dw, dh) * 0.42), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
 
   ctx.drawImage(img, x0, y0, sw, sh, gripX, gripY, dw, dh);
   ctx.restore();

@@ -2215,10 +2215,17 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
   }
 }
 
-function drawEnemyOverlays(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: number) {
-  const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
-  if (biomeSpec) {
-    drawBiomeEnemyFrontLayer(ctx, en, biomeSpec, now);
+function drawEnemyOverlays(
+  ctx: CanvasRenderingContext2D,
+  en: ActiveEnemy,
+  now: number,
+  skipBiomeFrontProps = false
+) {
+  if (!skipBiomeFrontProps) {
+    const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
+    if (biomeSpec) {
+      drawBiomeEnemyFrontLayer(ctx, en, biomeSpec, now);
+    }
   }
   drawBurnFlames(ctx, en, now);
   drawMiniHpBar(ctx, en);
@@ -2366,13 +2373,8 @@ export function drawEnemy(
   // Subtle purple/amber elite aura behind elite enemies
   drawEliteAura(ctx, en, now);
 
-  // Biome-native back props & ambient aura particles (480 unique biome skins!)
-  const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
-  if (biomeSpec) {
-    drawBiomeEnemyBackLayer(ctx, en, biomeSpec, now);
-  }
-
   // Modular HD 4-Frame Monster Sprites (28 species × Idle / Telegraph / Attack / Hurt!)
+  // Drawn BEFORE procedural biome back/front layers so old pixel hats/capes/masks NEVER overlap HD sprites!
   if (en.kind !== 'boss') {
     const mobFrame: 0 | 1 | 2 | 3 = flash
       ? 3
@@ -2385,8 +2387,16 @@ export function drawEnemy(
     const bobY = isMoving ? (walkStep === 1 || walkStep === 3 ? -2 : 0) : Math.round(Math.sin(now / 260) * 1);
     const telShake = en.aiState === 'telegraph' ? Math.round(Math.sin(now / 28) * 1.5) : 0;
     if (drawModularMonster(ctx, en.kind, x + telShake, y, Math.max(22, en.h), mobFrame, f, flash, bobY)) {
-      drawEnemyOverlays(ctx, en, now);
+      drawEnemyOverlays(ctx, en, now, true);
       return;
+    }
+  }
+
+  // Biome-native back props & ambient aura particles (procedural fallback only; never on bosses or HD monsters)
+  if (en.kind !== 'boss') {
+    const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
+    if (biomeSpec) {
+      drawBiomeEnemyBackLayer(ctx, en, biomeSpec, now);
     }
   }
 
@@ -2878,7 +2888,7 @@ export function drawEnemy(
     const bossEnraged = en.hp <= en.maxHp * 0.5;
     if (en.biomeBoss) {
       drawBiomeBoss(ctx, x, y, f, en.biomeBoss, en.aiState, flash, now, bossEnraged);
-      drawEnemyOverlays(ctx, en, now);
+      drawEnemyOverlays(ctx, en, now, true);
       return;
     }
     const bv: BossVariant = en.bossVariant ?? 'abyssOverlord';
@@ -2897,7 +2907,7 @@ export function drawEnemy(
         ? 3
         : 0;
     if (drawModularBoss(ctx, fallbackBossId, x, y, 58, bossFrame, f, flash, Math.round(Math.sin(now / 150) * 2))) {
-      drawEnemyOverlays(ctx, en, now);
+      drawEnemyOverlays(ctx, en, now, true);
       return;
     }
     const pulse = Math.sin(now / 150) * 2;

@@ -6524,16 +6524,40 @@ export function renderBuildingInteriorScene(
   const tSec = timeMs / 1000;
 
   // 1. Draw HD remastered backdrop if installed, otherwise bespoke procedural interior architecture
-  if (
-    !drawHdSceneBackdrop(
-      ctx,
-      (`building_${buildingId}`) as HdSceneId,
-      INTERIOR_W,
-      INTERIOR_H,
-      skyMode,
-      { isIndoor: true }
-    )
-  ) {
+  const hdBuildingDrawn = drawHdSceneBackdrop(
+    ctx,
+    (`building_${buildingId}`) as HdSceneId,
+    INTERIOR_W,
+    INTERIOR_H,
+    skyMode,
+    { isIndoor: true }
+  );
+  if (hdBuildingDrawn) {
+    // Restore live animated NB3 farm animals cleanly inside the HD Barn stalls & nest boxes!
+    if (buildingId === 'barn') {
+      const cowBob = Math.round(Math.sin(tSec * 2.1) * 1);
+      const sheepBounce = Math.abs(Math.round(Math.sin(tSec * 3.4) * 2));
+      const henBob = Math.round(Math.sin(tSec * 5.0) * 1);
+      drawNb3Sprite(ctx, 'animal_cow', 206, 204 + cowBob, {
+        facing: 'right',
+        timeMs,
+        scale: 1.32,
+        drawShadow: false,
+      });
+      drawNb3Sprite(ctx, 'animal_sheep', 304, 204 - sheepBounce, {
+        facing: 'right',
+        timeMs,
+        scale: 1.08,
+        drawShadow: false,
+      });
+      drawNb3Sprite(ctx, 'animal_hen', 474, 166 + henBob, {
+        facing: 'left',
+        timeMs,
+        scale: 0.78,
+        drawShadow: false,
+      });
+    }
+  } else {
     switch (buildingId) {
       case 'barn':
         drawBarnScene(ctx, tSec, skyMode, hoveredId);

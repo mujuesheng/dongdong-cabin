@@ -3511,16 +3511,31 @@ export function drawEquippedFurryWeapon(
   recoil = 0,
   swingOffset = 0
 ) {
-  // Modular HD Pixel-Art Weapon Sprites (all 37 weapon shapes, crisp grip-anchored 360° aiming!)
-  const shape = weapon.weaponShape;
+  // Resolve semantic sprite shape when fruit-themed blades/staffs/axes share weaponShape='fruit'
+  let shape = weapon.weaponShape;
+  if (shape === 'fruit') {
+    const label = `${weapon.name} ${weapon.enName}`.toLowerCase();
+    if (/匕|dagger|knife/.test(label)) shape = 'dagger';
+    else if (/大剑|greatsword/.test(label)) shape = 'greatsword';
+    else if (/剑|刃|blade|sword/.test(label)) shape = 'sword';
+    else if (/斧|axe/.test(label)) shape = 'axe';
+    else if (/锤|棒|mace|flail|bat/.test(label)) shape = 'bat';
+    else if (/法杖|长杖|staff/.test(label)) shape = 'staff';
+    else if (/魔杖|wand/.test(label)) shape = 'wand';
+    else if (/弓|bow/.test(label)) shape = 'bow';
+    else if (/炮|cannon/.test(label)) shape = 'cannon';
+    else if (/枪|rifle/.test(label)) shape = 'rifle';
+  }
   const targetLen =
     shape === 'greatsword' || shape === 'staff' || shape === 'whip' || shape === 'broom' || shape === 'umbrella'
-      ? 38
+      ? 36
       : shape === 'gatling' || shape === 'rifle' || shape === 'cannon' || shape === 'katana' || shape === 'guitar' || shape === 'summonStaff'
-      ? 34
-      : shape === 'dagger' || shape === 'chalk' || shape === 'ball' || shape === 'fruit' || shape === 'orb' || shape === 'whistle' || shape === 'flask'
+      ? 32
+      : shape === 'ball' || shape === 'fruit' || shape === 'orb' || shape === 'book' || shape === 'flask'
+      ? 14
+      : shape === 'dagger' || shape === 'chalk' || shape === 'whistle'
       ? 22
-      : 29;
+      : 28;
   if (
     drawModularEquippedWeapon(
       ctx,
@@ -3531,7 +3546,7 @@ export function drawEquippedFurryWeapon(
       targetLen,
       recoil,
       swingOffset,
-      weapon.colorOuter,
+      undefined,
       weapon.attackStyle
     )
   ) {

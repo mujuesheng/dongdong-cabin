@@ -23,6 +23,7 @@ export type HdSceneId =
   | 'outdoor_pond'
   | 'outdoor_farm'
   | 'outdoor_station'
+  | 'outdoor_station_fg'
   | 'outdoor_hotspring'
   | 'outdoor_market'
   // 10 座可进入建筑室内 (10)
@@ -74,6 +75,7 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   'outdoor_pond',
   'outdoor_farm',
   'outdoor_station',
+  'outdoor_station_fg',
   'outdoor_hotspring',
   'outdoor_market',
   'building_barn',
@@ -111,7 +113,7 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd2';
+const HD_SCENE_VER = '20261215hd3';
 
 interface CachedSceneImg {
   img: HTMLImageElement;

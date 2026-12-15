@@ -4089,6 +4089,20 @@ export function renderMapleTownScene(
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   if (drawHdSceneBackdrop(ctx, mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed', MAPLE_W, MAPLE_H, skyMode)) {
+    // Restore Taiyaki & Matcha Stall Shiba Chef behind the warm-lit wooden stall window!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(138, 198, 74, 29);
+    ctx.clip();
+    drawNb3Sprite(ctx, 'outer_shiba_chef', 175, 240, {
+      facing: 'right',
+      moving: false,
+      timeMs,
+      scale: 0.66,
+      drawShadow: false,
+      entityKey: 'maple_shiba_chef',
+    });
+    ctx.restore();
     return;
   }
   const t = timeMs / 1000;

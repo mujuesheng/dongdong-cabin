@@ -2236,21 +2236,32 @@ export function renderArcadeHallScene(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
-  if (!drawHdSceneBackdrop(ctx, 'outer_arcade', ARCADE_W, ARCADE_H, 'night', { isIndoor: true })) {
+  const hdArcadeDrawn = drawHdSceneBackdrop(ctx, 'outer_arcade', ARCADE_W, ARCADE_H, 'night', { isIndoor: true });
+  if (!hdArcadeDrawn) {
     if (!cachedStaticBackdrop) {
       cachedStaticBackdrop = buildStaticArcadeBackdrop();
     }
     ctx.drawImage(cachedStaticBackdrop, 0, 0);
-  }
 
-  // Animated neon wall molding, marquee banner & hanging starlight lanterns
-  drawNeonWallMolding(ctx, timeSec);
-  drawArcadeMarqueeBanner(ctx, timeSec);
-  drawHangingStarlightLanterns(ctx, timeSec);
+    // Animated neon wall molding, marquee banner & hanging starlight lanterns (already painted in HD outer_arcade!)
+    drawNeonWallMolding(ctx, timeSec);
+    drawArcadeMarqueeBanner(ctx, timeSec);
+    drawHangingStarlightLanterns(ctx, timeSec);
 
-  // Tier A: Back wall grand arcade gallery
-  for (const st of BACK_STATIONS) {
-    drawStationById(ctx, st, timeSec, hoveredId === st.id);
+    // Tier A: Back wall grand arcade gallery (already painted in HD outer_arcade!)
+    for (const st of BACK_STATIONS) {
+      drawStationById(ctx, st, timeSec, hoveredId === st.id);
+    }
+  } else if (hoveredId) {
+    // Crisp hover highlight outline on hovered HD back-wall arcade cabinet!
+    const hovBack = BACK_STATIONS.find((st) => st.id === hoveredId);
+    if (hovBack) {
+      ctx.save();
+      ctx.strokeStyle = hovBack.accent;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(Math.round(hovBack.x) + 1.5, Math.round(hovBack.y) + 1.5, Math.round(hovBack.w) - 3, Math.round(hovBack.h) - 3);
+      ctx.restore();
+    }
   }
 
   // Entities standing in upper aisle (y < 480)

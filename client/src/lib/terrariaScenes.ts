@@ -4,6 +4,8 @@ import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
 import { getCompleteFurnitureSet, type RoomDecorConfig } from './world';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
+import { drawNb3Sprite } from './nb3SpriteEngine';
+import { getLivingWorldSnapshot } from './livingNpcSchedule';
 import type { TownSeason } from './townSeason';
 import { hash2d, px, rect } from './pixelRenderer';
 import {
@@ -406,65 +408,102 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         const sway = stage >= 2 ? Math.round(Math.sin(s.timeMs / 680 + i * 1.1)) : 0;
         drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
       }
-    } else if (s.zone === 'station' && s.trainProgress !== null) {
-      // Live HD vintage train riding strictly on the exposed steel rail (bottomY = 232)
-      const tx = Math.round(s.trainProgress * 2);
-      const railBottomY = 232;
-      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 38, railBottomY, 83, 57);
-      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 120, railBottomY, 83, 57);
-      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_loco', tx + 206, railBottomY, 93, 67);
+    } else if (s.zone === 'station') {
+      // Preload pixel-exact foreground station plate (station pavilion + vending machine + trash can + flowers)
+      const stationFgImg = getLoadedHdSceneImage('outdoor_station_fg');
+      if (s.trainProgress !== null) {
+        // Layer 1: Live HD vintage train riding strictly on the exposed steel rail (bottomY = 232)
+        const tx = Math.round(s.trainProgress * 2);
+        const railBottomY = 232;
+        drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 38, railBottomY, 83, 57);
+        drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 120, railBottomY, 83, 57);
+        drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_loco', tx + 206, railBottomY, 93, 67);
 
-      // Billowing pixel steam plumes from the locomotive chimney
-      const docked = Boolean(s.trainDocked);
-      const puffCount = docked ? 6 : 5;
-      for (let pIdx = 0; pIdx < puffCount; pIdx++) {
-        const prog = (s.timeMs / (docked ? 2100 : 860) + pIdx / puffCount) % 1;
-        const sx = docked
-          ? Math.round(tx + 224 + Math.sin(prog * 6.5 + pIdx * 1.2) * (3 + prog * 4) - prog * 9)
-          : Math.round(tx + 222 - prog * 54);
-        const sy = Math.round(176 - prog * (docked ? 36 : 26));
-        const sr = Math.round((docked ? 3 : 5) + prog * (docked ? 8 : 9));
-        ctx.save();
-        ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
-        drawSteppedPixelCircle(ctx, sx, sy, sr, '#f8fafc');
-        ctx.restore();
+        // Billowing pixel steam plumes from the locomotive chimney
+        const docked = Boolean(s.trainDocked);
+        const puffCount = docked ? 6 : 5;
+        for (let pIdx = 0; pIdx < puffCount; pIdx++) {
+          const prog = (s.timeMs / (docked ? 2100 : 860) + pIdx / puffCount) % 1;
+          const sx = docked
+            ? Math.round(tx + 224 + Math.sin(prog * 6.5 + pIdx * 1.2) * (3 + prog * 4) - prog * 9)
+            : Math.round(tx + 222 - prog * 54);
+          const sy = Math.round(176 - prog * (docked ? 36 : 26));
+          const sr = Math.round((docked ? 3 : 5) + prog * (docked ? 8 : 9));
+          ctx.save();
+          ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
+          drawSteppedPixelCircle(ctx, sx, sy, sr, '#f8fafc');
+          ctx.restore();
+        }
+
+        // Warm headlamp glow on the track at night/sunset
+        if (s.skyMode !== 'day') {
+          ctx.save();
+          ctx.fillStyle = s.skyMode === 'night' ? 'rgba(254, 240, 138, 0.24)' : 'rgba(254, 240, 138, 0.14)';
+          ctx.beginPath();
+          ctx.moveTo(tx + 244, 198);
+          ctx.lineTo(tx + 344, 178);
+          ctx.lineTo(tx + 344, 232);
+          ctx.lineTo(tx + 244, 208);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Layer 2: Pixel-exact alpha foreground cutout (station pavilion + vending machine + trash can + flowers)
+        // ZERO stray sky/grass pixels — train glides cleanly behind the station & peeks cleanly through the gap!
+        if (stationFgImg) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(stationFgImg, 0, 0, WORLD_W, WORLD_H);
+          ctx.restore();
+        }
+      } else if (!stationFgImg) {
+        // Trigger background load so outdoor_station_fg.webp is ready the instant a train arrives!
+        drawHdSceneBackdrop(ctx, 'outdoor_station_fg', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true });
       }
 
-      // Warm headlamp glow on the track at night/sunset
-      if (s.skyMode !== 'day') {
-        ctx.save();
-        ctx.fillStyle = s.skyMode === 'night' ? 'rgba(254, 240, 138, 0.24)' : 'rgba(254, 240, 138, 0.14)';
-        ctx.beginPath();
-        ctx.moveTo(tx + 244, 198);
-        ctx.lineTo(tx + 344, 178);
-        ctx.lineTo(tx + 344, 232);
-        ctx.lineTo(tx + 244, 208);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+      // Layer 3: Stationmaster Owl Ticket Agent 阿得/阿彻 sitting visibly inside the wooden arched ticket window!
+      const agentBob = Math.round(Math.sin(s.timeMs * 0.0042) * 0.8);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(209, 171, 46, 32);
+      ctx.clip();
+      drawNb3Sprite(ctx, 'booth_owl_ticket_agent', 232, 217 + agentBob, {
+        facing: 'right',
+        moving: false,
+        timeMs: s.timeMs,
+        scale: 0.76,
+        drawShadow: false,
+        entityKey: 'station_owl_ticket_agent',
+      });
+      ctx.restore();
+    } else if (s.zone === 'market') {
+      // Restore Night Market Ramen Stall shopkeepers (拉面 + 阿焰) cleanly behind the wooden ramen counter!
+      const livingNow = getLivingWorldSnapshot(s.skyMode);
+      const ramianAtRamenShop = !livingNow.absentInteriorNpcs.has('npc_ramian');
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(62, 162, 134, 39);
+      ctx.clip();
+      if (ramianAtRamenShop) {
+        drawNb3Sprite(ctx, 'town_ramian_bluepanda', 114, 218, {
+          facing: 'right',
+          moving: false,
+          timeMs: s.timeMs,
+          scale: 0.84,
+          drawShadow: false,
+          entityKey: 'night_market_ramian_stall',
+        });
       }
-
-      // Foreground occlusion pass: re-blit the station pavilion, vending machine & platform
-      // over the passing train so the train travels cleanly BEHIND the station!
-      const stationImg = getLoadedHdSceneImage('outdoor_station');
-      if (stationImg) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(146, 146);
-        ctx.lineTo(188, 108);
-        ctx.lineTo(342, 108);
-        ctx.lineTo(382, 146);
-        ctx.lineTo(382, 180);
-        ctx.lineTo(444, 180);
-        ctx.lineTo(486, 224);
-        ctx.lineTo(486, 274);
-        ctx.lineTo(138, 274);
-        ctx.closePath();
-        ctx.clip();
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(stationImg, 0, 0, WORLD_W, WORLD_H);
-        ctx.restore();
-      }
+      drawNb3Sprite(ctx, 'interior_npc_ayan', 152, 219, {
+        facing: 'left',
+        moving: false,
+        timeMs: s.timeMs,
+        scale: 0.82,
+        drawShadow: false,
+        entityKey: 'night_market_ayan_stall',
+      });
+      ctx.restore();
     }
     return;
   }

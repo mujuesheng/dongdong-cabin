@@ -1981,7 +1981,7 @@ function renderSchoolPlaza(
   };
 
   // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
-  drawHdSceneBackdrop(ctx, 'landmark_school', LANDMARK_W, LANDMARK_H, skyMode);
+  const hdSchoolBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_school', LANDMARK_W, LANDMARK_H, skyMode);
   const studentPhase = (timeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
@@ -2031,7 +2031,7 @@ function renderSchoolPlaza(
 
   const drawables: { y: number; draw: () => void }[] = [
     { y: 238, draw: drawSchoolFenceSparrows },
-    { y: 250, draw: drawCampusBell },
+    ...(!hdSchoolBgDrawn ? [{ y: 250, draw: drawCampusBell }] : []),
     {
       y: 251,
       draw: () => drawNPC_SchoolBunny(ctx, 206, 251, timeMs),
@@ -2040,7 +2040,7 @@ function renderSchoolPlaza(
       y: 252,
       draw: () => drawNPC_SchoolSquirrel(ctx, 224, 252, timeMs),
     },
-    { y: 276, draw: drawCampusBench },
+    ...(!hdSchoolBgDrawn ? [{ y: 276, draw: drawCampusBench }] : []),
     {
       y: studentY,
       draw: () => drawNPC_StudentWanderer(ctx, studentX, studentY, studentDir, timeMs),
@@ -2957,13 +2957,12 @@ function renderZhaoshengPlaza(
   };
 
   // === Y-SORTED PLAZA OBJECTS & ACTORS ===
-  drawHdSceneBackdrop(ctx, 'landmark_zhaosheng', LANDMARK_W, LANDMARK_H, skyMode);
+  const hdZhaoshengDrawn = drawHdSceneBackdrop(ctx, 'landmark_zhaosheng', LANDMARK_W, LANDMARK_H, skyMode);
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
   const drawables: { y: number; draw: () => void }[] = [
-    { y: 274, draw: drawFountain },
-    { y: 283, draw: drawPlazaBench },
+    ...(!hdZhaoshengDrawn ? [{ y: 274, draw: drawFountain }, { y: 283, draw: drawPlazaBench }] : []),
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 452, 266, timeMs, 'violet', hoveredId === 'story_npc'),
@@ -2972,7 +2971,7 @@ function renderZhaoshengPlaza(
       y: 270,
       draw: () => drawNPC_ShenZhaoning(ctx, 404, 270, timeMs, hoveredId === 'story_npc'),
     },
-    { y: 304, draw: drawLuxurySedan },
+    ...(!hdZhaoshengDrawn ? [{ y: 304, draw: drawLuxurySedan }] : []),
     {
       y: params.petY,
       draw: () => {
@@ -3896,7 +3895,7 @@ function renderFortressPlaza(
   };
 
   // === Y-SORTED FORTRESS ACTORS & PROPS ===
-  drawHdSceneBackdrop(ctx, 'landmark_fortress', LANDMARK_W, LANDMARK_H, skyMode);
+  const hdFortressBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_fortress', LANDMARK_W, LANDMARK_H, skyMode);
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
@@ -3905,8 +3904,7 @@ function renderFortressPlaza(
       y: 256,
       draw: () => drawNPC_FerretTechnician(ctx, 248, 256, timeMs),
     },
-    { y: 288, draw: drawSupplyCrates },
-    { y: 292, draw: drawCampfireDrum },
+    ...(!hdFortressBgDrawn ? [{ y: 288, draw: drawSupplyCrates }, { y: 292, draw: drawCampfireDrum }] : []),
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 476, 266, timeMs, 'amber', hoveredId === 'story_npc'),
