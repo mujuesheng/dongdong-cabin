@@ -1066,7 +1066,9 @@ export function PixelOutdoorWorld({
   });
   const keysRef = useRef<Set<string>>(new Set());
   const zoneCooldownRef = useRef<number>(0);
-  const npcsRef = useRef<TownNpcRuntime[]>(createZoneNpcs(zone, skyMode));
+  const npcsRef = useRef<TownNpcRuntime[]>(
+    createZoneNpcs(zone, skyMode, { hideDongdong: character.species === 'dongdong' })
+  );
   const hoveredNpcIdRef = useRef<string | null>(null);
   const lastFrameMsRef = useRef<number>(0);
   const quickInteractRef = useRef<() => void>(() => {});
@@ -1309,15 +1311,16 @@ export function PixelOutdoorWorld({
     return worldBgmEngine.subscribe((st) => setBgmStatus(st));
   }, []);
 
-  // Living world organic NPC refresh: re-sync outdoor residents when sky phase changes or every ~55s
-  // so NPCs organically head to Windwhisper Tavern at dusk/night and Lingxun strolls between zones!
+  // Living world organic NPC refresh: re-sync outdoor residents when sky phase or player species changes or every ~55s
+  // so NPCs organically head to Windwhisper Tavern and NPC Dongdong auto-hides when player is playing as Dongdong!
   useEffect(() => {
-    npcsRef.current = createZoneNpcs(zone, skyMode);
+    const opts = { hideDongdong: character.species === 'dongdong' };
+    npcsRef.current = createZoneNpcs(zone, skyMode, opts);
     const id = window.setInterval(() => {
-      npcsRef.current = createZoneNpcs(zone, skyMode);
+      npcsRef.current = createZoneNpcs(zone, skyMode, opts);
     }, 55000);
     return () => window.clearInterval(id);
-  }, [zone, skyMode]);
+  }, [zone, skyMode, character.species]);
 
   useEffect(() => {
     pathQueueRef.current = [];
@@ -1332,7 +1335,7 @@ export function PixelOutdoorWorld({
       setTrainPhase('absent');
       setTrainProgress(null);
     }
-    npcsRef.current = createZoneNpcs(zone, skyMode);
+    npcsRef.current = createZoneNpcs(zone, skyMode, { hideDongdong: character.species === 'dongdong' });
     hoveredNpcIdRef.current = null;
     clearFireworks();
     // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)

@@ -129,7 +129,11 @@ export function PixelBuildingInterior({
   });
 
   const tavernPatrons: readonly TavernDynamicPatron[] =
-    buildingId === 'tavern_interior' ? livingSnapshot.tavernPatrons : [];
+    buildingId === 'tavern_interior'
+      ? livingSnapshot.tavernPatrons.filter(
+          (p) => !(character.species === 'dongdong' && p.id === 'npc_dongdong')
+        )
+      : [];
 
   const hotspots: readonly InteriorHotspotDef[] =
     buildingId === 'tavern_interior'

@@ -71,7 +71,9 @@ import {
 } from '../lib/collision';
 import {
   CUICUISHA_PROFILE,
+  DONGDONG_PROFILE,
   getCuiCuiShaCabinRoomPlacement,
+  getDongdongCabinRoomPlacement,
   getLivingWorldSnapshot,
 } from '../lib/livingNpcSchedule';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
@@ -662,13 +664,45 @@ export function PixelRoomInterior({
   const [csLineIdx, setCsLineIdx] = useState(-1);
   const [csCuddleNote, setCsCuddleNote] = useState<string | null>(null);
 
+  // Living inseparable companion: 东东 (Dongdong) — strictly wherever 脆脆鲨 is! Auto-hides if player plays as 东东!
+  const dongdongRef = useRef<{
+    active: boolean;
+    x: number;
+    y: number;
+    facing: 'left' | 'right';
+    moving: boolean;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    greeting: string;
+    statusLabel: string;
+  }>({
+    active: false,
+    x: 370,
+    y: 278,
+    facing: 'left',
+    moving: false,
+    minX: 140,
+    maxX: 486,
+    minY: 236,
+    maxY: 318,
+    greeting: DONGDONG_PROFILE.livingGreeting,
+    statusLabel: '',
+  });
+  const [ddDialogOpen, setDdDialogOpen] = useState(false);
+  const [ddLineIdx, setDdLineIdx] = useState(-1);
+  const [ddCuddleNote, setDdCuddleNote] = useState<string | null>(null);
+
   useEffect(() => {
-    preloadNb3Sprites(['town_cuicuisha']);
+    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong']);
     const syncPartner = () => {
       const snap = getLivingWorldSnapshot(skyMode);
       const spot = getCuiCuiShaCabinRoomPlacement(room, snap);
       const cs = cuicuishaRef.current;
+      const dd = dongdongRef.current;
       cs.statusLabel = snap.cuicuishaStatusLabel;
+      dd.statusLabel = snap.dongdongStatusLabel;
       if (spot) {
         const colMap = INDOOR_COLLISIONS[room];
         if (!cs.active) {
@@ -686,17 +720,45 @@ export function PixelRoomInterior({
         cs.minY = spot.minY;
         cs.maxY = spot.maxY;
         cs.greeting = spot.greeting;
+
+        // 东东 stays strictly inseparable from 脆脆鲨 (auto-hidden when player controls 东东 to guarantee ZERO clones!)
+        const ddSpot = getDongdongCabinRoomPlacement(room, snap);
+        if (ddSpot && character.species !== 'dongdong') {
+          if (!dd.active) {
+            const safeDd =
+              findNearestWalkable(cs.x + 24, cs.y + 3, colMap, 80) ??
+              findNearestWalkable(ddSpot.homeX, ddSpot.y, colMap, 80) ?? { x: cs.x + 22, y: cs.y + 3 };
+            dd.x = safeDd.x;
+            dd.y = safeDd.y;
+            dd.facing = cs.x < dd.x ? 'left' : 'right';
+            dd.moving = false;
+          }
+          dd.active = true;
+          dd.minX = ddSpot.minX;
+          dd.maxX = ddSpot.maxX;
+          dd.minY = ddSpot.minY;
+          dd.maxY = ddSpot.maxY;
+          dd.greeting = ddSpot.greeting;
+        } else {
+          dd.active = false;
+          dd.moving = false;
+          setDdDialogOpen(false);
+        }
       } else {
         cs.active = false;
         cs.moving = false;
         setCsDialogOpen(false);
+        dd.active = false;
+        dd.moving = false;
+        setDdDialogOpen(false);
       }
     };
     cuicuishaRef.current.active = false;
+    dongdongRef.current.active = false;
     syncPartner();
     const timer = window.setInterval(syncPartner, 15000);
     return () => window.clearInterval(timer);
-  }, [room, skyMode]);
+  }, [room, skyMode, character.species]);
 
   const stateRef = useRef({
     room,
@@ -1706,6 +1768,53 @@ export function PixelRoomInterior({
         }
       }
 
+      // 2c. Tethered inseparable companion AI for 东东 (Dongdong) — warmly trails & stands beside 脆脆鲨!
+      const dd = dongdongRef.current;
+      if (dd.active && cs.active) {
+        if (!isPositionWalkable(dd.x, dd.y, colMap)) {
+          const safeDd = findNearestWalkable(dd.x, dd.y, colMap, 72);
+          if (safeDd) {
+            dd.x = safeDd.x;
+            dd.y = safeDd.y;
+          }
+        }
+        const sideOffset = cs.facing === 'right' ? -24 : 24;
+        let anchorX = Math.max(dd.minX, Math.min(dd.maxX, cs.x + sideOffset));
+        let anchorY = Math.max(dd.minY, Math.min(dd.maxY, cs.y + 3));
+        if (!isPositionWalkable(anchorX, anchorY, colMap)) {
+          const altX = Math.max(dd.minX, Math.min(dd.maxX, cs.x - sideOffset));
+          if (isPositionWalkable(altX, anchorY, colMap)) {
+            anchorX = altX;
+          } else {
+            anchorX = cs.x;
+            anchorY = cs.y;
+          }
+        }
+        const ddx = anchorX - dd.x;
+        const ddy = anchorY - dd.y;
+        const ddist = Math.hypot(ddx, ddy);
+        const leaderDist = Math.hypot(cs.x - dd.x, cs.y - dd.y);
+        if (ddist > 6.5 || leaderDist > 34) {
+          const step = leaderDist > 48 ? 1.15 : 0.78;
+          const dres = moveWithCollision(
+            dd.x,
+            dd.y,
+            ddist > 0.01 ? (ddx / ddist) * step : 0,
+            ddist > 0.01 ? (ddy / ddist) * step : 0,
+            colMap
+          );
+          dd.x = dres.x;
+          dd.y = dres.y;
+          if (Math.abs(ddx) > 0.35) dd.facing = ddx < 0 ? 'left' : 'right';
+          dd.moving = dres.moved;
+        } else {
+          dd.moving = false;
+          if (Math.abs(cs.x - dd.x) > 4) {
+            dd.facing = cs.x < dd.x ? 'left' : 'right';
+          }
+        }
+      }
+
       // Check nearby hotspot every 150ms
       if (timeMs - lastNearbyCheck > 150) {
         lastNearbyCheck = timeMs;
@@ -1907,6 +2016,40 @@ export function PixelRoomInterior({
             },
           });
         }
+        if (dd.active) {
+          drawEntities.push({
+            sortY: dd.y,
+            draw: () => {
+              drawNb3Sprite(ctx, 'town_dongdong', dd.x, dd.y, {
+                facing: dd.facing,
+                moving: dd.moving,
+                timeMs,
+                scale: 1,
+                entityKey: 'cabin_dongdong',
+                shadowHalfW: 10,
+              });
+              // Crisp pixel name badge positioned cleanly above ears (never obscuring face!)
+              ctx.save();
+              ctx.font = 'bold 9px "ArkPixel", monospace';
+              const tag = '🦊 东东';
+              const tw = Math.ceil(ctx.measureText(tag).width);
+              const bx = Math.round(dd.x - (tw + 8) / 2);
+              const by = Math.round(dd.y - 62);
+              ctx.fillStyle = 'rgba(42, 22, 8, 0.88)';
+              ctx.fillRect(bx, by, tw + 8, 13);
+              ctx.fillStyle = '#f59e0b';
+              ctx.fillRect(bx, by, tw + 8, 1);
+              ctx.fillRect(bx, by + 12, tw + 8, 1);
+              ctx.fillRect(bx, by, 1, 13);
+              ctx.fillRect(bx + tw + 7, by, 1, 13);
+              ctx.fillStyle = '#fef3c7';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(tag, Math.round(dd.x), by + 7);
+              ctx.restore();
+            },
+          });
+        }
         drawEntities.sort((a, b) => a.sortY - b.sortY);
         for (const ent of drawEntities) ent.draw();
 
@@ -2075,6 +2218,20 @@ export function PixelRoomInterior({
       setCsLineIdx(-1);
       setCsCuddleNote(null);
       setCsDialogOpen(true);
+      return;
+    }
+
+    // Check if user clicked on 东东 (Dongdong) inside the cabin!
+    const dd = dongdongRef.current;
+    if (dd.active && Math.hypot(loc.x - dd.x, loc.y - (dd.y - 22)) < 28) {
+      const av = avatarRef.current;
+      dd.facing = av.x < dd.x ? 'left' : 'right';
+      dd.moving = false;
+      soundEngine.playHeal();
+      interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 20, 8, '🧡 贴贴东东！');
+      setDdLineIdx(-1);
+      setDdCuddleNote(null);
+      setDdDialogOpen(true);
       return;
     }
 
@@ -3410,6 +3567,75 @@ export function PixelRoomInterior({
                 className="flex-1 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
               >
                 💙 贴贴抱抱
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ddDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-4 sm:items-center"
+          onClick={() => setDdDialogOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border-2 border-amber-400 bg-[#231409]/95 p-4 text-amber-50 shadow-[0_14px_40px_rgba(2,6,23,0.75)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-amber-500/30 pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">🦊</span>
+                <div>
+                  <div className="text-sm font-black text-amber-200">{DONGDONG_PROFILE.name}</div>
+                  <div className="text-[11px] font-bold text-amber-400/90">{DONGDONG_PROFILE.title}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDdDialogOpen(false)}
+                className="rounded-lg border border-amber-500/40 bg-amber-950/80 p-1.5 text-amber-200 hover:bg-amber-900"
+                aria-label="关闭"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-amber-50/95">
+              {ddLineIdx < 0
+                ? dongdongRef.current.greeting
+                : DONGDONG_PROFILE.lines[ddLineIdx % DONGDONG_PROFILE.lines.length]}
+            </p>
+            {ddCuddleNote && (
+              <div className="mt-2.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">
+                {ddCuddleNote}
+              </div>
+            )}
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setDdLineIdx((prev) => prev + 1);
+                }}
+                className="flex-1 rounded-lg border border-amber-400/60 bg-amber-900/70 px-3 py-2 text-xs font-black text-amber-100 hover:bg-amber-800"
+              >
+                💬 再聊聊
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const dd = dongdongRef.current;
+                  soundEngine.playHeal();
+                  interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 22, 10, '🧡 音符贴贴！');
+                  const reward = claimDailyActivityReward('dongdong_cuddle' as DailyCozyActivityId, 15, 1);
+                  setDdCuddleNote(
+                    reward.granted
+                      ? `🎵 东东晃了晃蓬松橙色大尾巴，耳边蓝色音符闪闪发光！（每日贴贴奖励 +${reward.coinsEarned} 🍯）`
+                      : '🎵 东东眯起翠绿大眼睛开心地蹭了蹭你，和身边的脆脆鲨一起比了个耶～'
+                  );
+                }}
+                className="flex-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
+              >
+                🧡 贴贴东东
               </button>
             </div>
           </div>

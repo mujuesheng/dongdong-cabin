@@ -267,6 +267,8 @@ function getSpeciesEmoji(species: CharacterSpecies): string {
       return '🦈';
     case 'xiaoyu':
       return '🪽';
+    case 'dongdong':
+      return '🦊';
     default:
       return '🧑';
   }

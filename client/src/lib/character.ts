@@ -21,7 +21,8 @@ export type CharacterSpecies =
   | 'rf_cui'
   | 'lingxun'
   | 'cuicuisha'
-  | 'xiaoyu';
+  | 'xiaoyu'
+  | 'dongdong';
 export type SpeciesType = CharacterSpecies;
 export type HairStyle = 'short' | 'ahoge' | 'twintails' | 'curly' | 'bob';
 export type OutfitStyle = 'none' | 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
@@ -100,6 +101,7 @@ const PET_STORAGE_KEY = 'dongdong_cabin_pet_v1';
 const EXPLORE_STORAGE_KEY = 'dongdong_cabin_explore_v1';
 
 export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: string; isFurry: boolean }[] = [
+  { id: 'dongdong', label: '橙色小狐狸·东东', emoji: '🦊', isFurry: true },
   { id: 'fox', label: '小狐狸(福瑞)', emoji: '🦊', isFurry: true },
   { id: 'cat', label: '小猫(福瑞)', emoji: '🐱', isFurry: true },
   { id: 'bunny', label: '小兔(福瑞)', emoji: '🐰', isFurry: true },
@@ -339,6 +341,15 @@ export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 
     sweater: { emoji: '🧣', name: '雪花菱格暖冬毛衣', vibe: '霜白雪纹 · 渐变蓝围巾' },
     cyber: { emoji: '⚡', name: '霜翼星轨赛博战甲', vibe: '冰青光路 · 羽翼护肩' },
   },
+  dongdong: {
+    none: { emoji: '🏖️', name: '音符金铃温泉泳裤', vibe: '蓝白泳裤 · 音符金铃项圈' },
+    hoodie: { emoji: '🎵', name: '米杏连帽日常卫衣', vibe: '原设米杏 · 金铃项圈配饰' },
+    overalls: { emoji: '🎶', name: '音符徽章牛仔背带', vibe: '深蓝丹宁 · 蓝色十六分音符' },
+    cloak: { emoji: '✨', name: '星月乐谱魔导斗篷', vibe: '藏蓝金绣 · 跃动音符披风' },
+    plaid: { emoji: '🧡', name: '暖橙格纹短袖日常', vibe: '橙黑格纹 · 情侣清爽短裤' },
+    sweater: { emoji: '🧣', name: '焦糖菱格蓝围巾装', vibe: '暖棕菱格 · 天蓝针织围巾' },
+    cyber: { emoji: '⚡', name: '霓虹音律赛博机甲', vibe: '玄黑冰蓝 · 发光音符战衣' },
+  },
 };
 
 export function getSpeciesOutfitMeta(species: CharacterSpecies, outfitStyle: OutfitStyle): BespokeOutfitMeta {
@@ -361,6 +372,20 @@ export const ACCESSORY_OPTIONS: { id: AccessoryType; label: string; emoji: strin
 ];
 
 export const CHARACTER_PRESETS: CharacterPreset[] = [
+  {
+    id: 'dongdong-owner-fox',
+    label: '东东·橙色休止符狐',
+    emoji: '🦊',
+    tagline: '小屋主人 · 额头四分休止符+蓝16分音符耳饰+翠绿瞳孔',
+    species: 'dongdong',
+    hairStyle: 'short',
+    hairColor: '#f59e0b',
+    skinColor: '#fef3c7',
+    outfitStyle: 'hoodie',
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
+  },
   {
     id: 'dongdong-fox',
     label: '东东赤狐经典',
@@ -622,6 +647,7 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     'lingxun',
     'cuicuisha',
     'xiaoyu',
+    'dongdong',
   ];
   const species = preferredSpecies || pick(speciesPool);
 
@@ -718,6 +744,10 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
       fur: ['#f8fafc', '#7dd3fc', '#1e3a8a'],
       skin: ['#f8fafc', '#bae6fd'],
     },
+    dongdong: {
+      fur: ['#f59e0b', '#ea580c', '#fbbf24'],
+      skin: ['#fef3c7', '#fff7ed'],
+    },
   };
 
   const num = Math.floor(100 + Math.random() * 900);
@@ -772,7 +802,19 @@ export function loadOrCreateCharacter(): CharacterConfig {
   } catch {
     // ignore storage errors
   }
-  const fresh = generateRandomCharacter();
+  const fresh: CharacterConfig = {
+    nickname: '东东',
+    mode: 'procedural',
+    species: 'dongdong',
+    hairStyle: 'short',
+    hairColor: '#f59e0b',
+    skinColor: '#fef3c7',
+    outfitStyle: 'hoodie',
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
+    customSpriteDataUrl: null,
+  };
   saveCharacter(fresh);
   return fresh;
 }

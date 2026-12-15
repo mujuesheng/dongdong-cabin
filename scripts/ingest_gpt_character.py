@@ -50,14 +50,32 @@ def find_file(base_dir: str, sub: str, stem: str) -> str | None:
     return None
 
 
-def remove_green_clean(arr: np.ndarray, keep_largest_only: bool = True) -> np.ndarray:
+def detect_bg_mode(arr: np.ndarray) -> str:
+    h, w = arr.shape[:2]
+    corners = np.array([arr[0, 0, :3], arr[0, w - 1, :3], arr[h - 1, 0, :3], arr[h - 1, w - 1, :3]], dtype=np.int32)
+    med = np.median(corners, axis=0)
+    r, g, b = int(med[0]), int(med[1]), int(med[2])
+    if r > 170 and b > 170 and g < 90:
+        return "magenta"
+    return "green"
+
+
+def remove_bg_clean(arr: np.ndarray, keep_largest_only: bool = True, bg_mode: str = "auto") -> np.ndarray:
+    mode = detect_bg_mode(arr) if bg_mode == "auto" else bg_mode
     rgb = arr[..., :3].astype(np.int32)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    is_green = (g > 105) & ((g - np.maximum(r, b)) > 36)
-    bg = is_green
-    bg_dil = ndimage.binary_dilation(bg, iterations=2)
-    halo = bg_dil & (~bg) & (g > np.maximum(r, b) + 16) & (g > 70)
-    bg = bg | halo
+    if mode == "magenta":
+        is_bg = (r > 140) & (b > 140) & ((np.minimum(r, b) - g) > 55)
+        bg = is_bg
+        bg_dil = ndimage.binary_dilation(bg, iterations=2)
+        halo = bg_dil & (~bg) & (r > 95) & (b > 95) & ((np.minimum(r, b) - g) > 22)
+        bg = bg | halo
+    else:
+        is_green = (g > 105) & ((g - np.maximum(r, b)) > 36)
+        bg = is_green
+        bg_dil = ndimage.binary_dilation(bg, iterations=2)
+        halo = bg_dil & (~bg) & (g > np.maximum(r, b) + 16) & (g > 70)
+        bg = bg | halo
     out = arr.copy()
     out[..., 3] = np.where(bg, 0, 255).astype(np.uint8)
     fg = out[..., 3] > 128
@@ -80,15 +98,23 @@ def remove_green_clean(arr: np.ndarray, keep_largest_only: bool = True) -> np.nd
             out[..., 3] = np.where(keep, 255, 0).astype(np.uint8)
     fg = out[..., 3] > 128
     edge = fg & (~ndimage.binary_erosion(fg, iterations=2))
-    g_spill = edge & (out[..., 1].astype(int) > np.maximum(out[..., 0].astype(int), out[..., 2].astype(int)) + 10)
-    if g_spill.any():
-        out[g_spill, 1] = np.maximum(out[g_spill, 0], out[g_spill, 2])
+    if mode == "magenta":
+        m_spill = edge & (out[..., 0].astype(int) > 105) & (out[..., 2].astype(int) > 105) & ((np.minimum(out[..., 0].astype(int), out[..., 2].astype(int)) - out[..., 1].astype(int)) > 16)
+        if m_spill.any():
+            # Neutralize magenta fringe smoothly onto dark outline without touching warm orange/red or pure blue
+            out[m_spill, 0] = np.minimum(out[m_spill, 0], out[m_spill, 1] + 12)
+            out[m_spill, 2] = np.minimum(out[m_spill, 2], out[m_spill, 1] + 12)
+    else:
+        g_spill = edge & (out[..., 1].astype(int) > np.maximum(out[..., 0].astype(int), out[..., 2].astype(int)) + 10)
+        if g_spill.any():
+            out[g_spill, 1] = np.maximum(out[g_spill, 0], out[g_spill, 2])
     return out
 
 
 def extract_stand_256(src_path: str, target_h: int, foot_y: int) -> np.ndarray:
     arr = np.array(Image.open(src_path).convert("RGBA"))
-    cut = remove_green_clean(arr, keep_largest_only=True)
+    mode = detect_bg_mode(arr)
+    cut = remove_bg_clean(arr, keep_largest_only=True, bg_mode=mode)
     ys, xs = np.where(cut[..., 3] > 128)
     y0, y1 = int(ys.min()), int(ys.max()) + 1
     x0, x1 = int(xs.min()), int(xs.max()) + 1
@@ -101,9 +127,15 @@ def extract_stand_256(src_path: str, target_h: int, foot_y: int) -> np.ndarray:
     ra[..., 3] = np.where(ra[..., 3] >= 120, 255, 0).astype(np.uint8)
     fg = ra[..., 3] > 128
     edge = fg & (~ndimage.binary_erosion(fg, iterations=1))
-    g_sp = edge & (ra[..., 1].astype(int) > np.maximum(ra[..., 0].astype(int), ra[..., 2].astype(int)) + 10)
-    if g_sp.any():
-        ra[g_sp, 1] = np.maximum(ra[g_sp, 0], ra[g_sp, 2])
+    if mode == "magenta":
+        m_sp = edge & (ra[..., 0].astype(int) > 105) & (ra[..., 2].astype(int) > 105) & ((np.minimum(ra[..., 0].astype(int), ra[..., 2].astype(int)) - ra[..., 1].astype(int)) > 16)
+        if m_sp.any():
+            ra[m_sp, 0] = np.minimum(ra[m_sp, 0], ra[m_sp, 1] + 12)
+            ra[m_sp, 2] = np.minimum(ra[m_sp, 2], ra[m_sp, 1] + 12)
+    else:
+        g_sp = edge & (ra[..., 1].astype(int) > np.maximum(ra[..., 0].astype(int), ra[..., 2].astype(int)) + 10)
+        if g_sp.any():
+            ra[g_sp, 1] = np.maximum(ra[g_sp, 0], ra[g_sp, 2])
 
     out = np.zeros((CELL, CELL, 4), dtype=np.uint8)
     _, hxs = np.where(ra[: max(8, int(nh * 0.36)), :, 3] > 128)
@@ -115,7 +147,7 @@ def extract_stand_256(src_path: str, target_h: int, foot_y: int) -> np.ndarray:
 
 
 def split_grid_4x2(src_path: str) -> list[np.ndarray]:
-    arr = remove_green_clean(np.array(Image.open(src_path).convert("RGBA")), keep_largest_only=False)
+    arr = remove_bg_clean(np.array(Image.open(src_path).convert("RGBA")), keep_largest_only=False, bg_mode="auto")
     H, W = arr.shape[:2]
     cw, ch = W / 4.0, H / 2.0
     crops = []

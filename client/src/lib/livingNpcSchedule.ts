@@ -88,6 +88,10 @@ export interface LivingWorldSnapshot {
   cuicuishaLocation: CuiCuiShaLocation;
   /** Human-readable status text for CuiCuiSha's current activity */
   cuicuishaStatusLabel: string;
+  /** Where 东东 (Dongdong — inseparable from CuiCuiSha: wherever CuiCuiSha is, Dongdong is right beside him!) is right now */
+  dongdongLocation: CuiCuiShaLocation;
+  /** Human-readable status text for Dongdong's current activity */
+  dongdongStatusLabel: string;
   /** Where 萧羽 (XiaoYu — frost-wing traveler roaming Aurora Snow Town & Dongdong's Town!) currently is */
   xiaoyuLocation: XiaoYuLocation;
   /** Human-readable status text for XiaoYu's current travel stop */
@@ -313,6 +317,34 @@ export const XIAOYU_PROFILE = {
   ],
 } as const;
 
+export const DONGDONG_PROFILE = {
+  id: 'npc_dongdong',
+  nb3SpriteId: 'town_dongdong',
+  name: '橙色小狐狸·东东',
+  shortName: '东东',
+  emoji: '🦊',
+  title: '东东的小屋主人 · 与脆脆鲨形影不离',
+  accent: '#f59e0b',
+  dailyGiftCoins: 15,
+  livingGreeting:
+    '欢迎来做客呀！我正跟脆脆鲨在客厅一起窝着听歌呢～额头上的四分休止符和耳边蓝音符今天也在跟着节奏闪哦！🦊🎵',
+  loftGreeting:
+    '嘿嘿，脆脆鲨在阁楼逛，我就寸步不离跟在旁边！要不要一起看书、打游戏或者去楼下听黑胶唱片？🎵✨',
+  sunroomGreeting:
+    '和脆脆鲨在星穹观星展馆晒太阳超治愈～他去哪我就去哪，一步都不落下！🦊💙',
+  outdoorGreeting:
+    '哈哈，在小镇里遇到我们俩啦！只要看到脆脆鲨，转头就能在旁边找到我——我们一直都是形影不离的搭档！🦊🎵',
+  tavernGreeting:
+    '陪脆脆鲨来风语酒馆小坐一会儿～他点海盐星蓝气泡饮，我点橙香音符苏打，坐一块儿聊聊天最舒服啦！🍊🎵',
+  lines: [
+    '我是这间小屋的主人东东！额头上的黑色四分休止符和耳朵上的蓝色十六分音符耳饰就是我的专属标志🦊🎵',
+    '不管脆脆鲨是在小屋客厅、二楼阁楼、星穹展馆，还是去鱼塘、樱花温泉、夜市或风语酒馆，我都会乖乖跟在他身边形影不离～💙🧡',
+    '穿衣镜里选「橙色小狐狸·东东」就可以亲自操控我，米杏连帽卫衣、暖橙格纹、音符背带裤、星月乐谱斗篷、赛博音律战衣等 7 套皮肤全都能换！',
+    '要是你自己切成了「东东」来玩，我就把舞台完完全全交给你，让你自己去跟脆脆鲨贴贴（绝对不出现两个东东分身哦✨）',
+    '听完歌、泡完温泉、刷完地牢，随时回东东的小屋歇歇脚，这里永远亮着暖灯等你！🏡🧡',
+  ],
+} as const;
+
 export const CUICUISHA_PROFILE = {
   id: 'npc_cuicuisha',
   nb3SpriteId: 'town_cuicuisha',
@@ -492,6 +524,21 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     tavern_bar: '🥤 脆脆鲨正在风语酒馆喝海盐气泡饮',
   };
 
+  // 1b-2. 东东 (Dongdong) is strictly inseparable from 脆脆鲨 — wherever 脆脆鲨 is, 东东 is right beside him!
+  const dongdongLocation: CuiCuiShaLocation = cuicuishaLocation;
+  const dongdongStatusMap: Record<CuiCuiShaLocation, string> = {
+    cabin_living: '🦊 东东正陪脆脆鲨在一楼客厅听歌贴贴',
+    cabin_loft: '🎵 东东正陪脆脆鲨在二楼阁楼闲逛',
+    cabin_sunroom: '✨ 东东正陪脆脆鲨在星穹观星展馆晒太阳',
+    yard: '🏡 东东正跟脆脆鲨在小屋庭院并肩散步',
+    pond: '🌊 东东正陪脆脆鲨在绒溪鱼塘边吹风',
+    farm: '🌾 东东正陪脆脆鲨在像素农场逛风车',
+    station: '🚉 东东正陪脆脆鲨在森林车站广场散步',
+    hotspring: '🌸 东东正陪脆脆鲨在樱花温泉边泡汤喝奶',
+    market: '🏮 东东正陪脆脆鲨在福瑞夜市逛吃挑夜宵',
+    tavern_bar: '🍊 东东正陪脆脆鲨在风语酒馆同桌小酌',
+  };
+
   // 1c. Roll 萧羽's living traveler location organically between 极光雪镇 (`aurora_town`) & 东东的小镇!
   //     Strictly ONE location at any given moment (ZERO clones!).
   const xyRoll = hash01(baseSeed + 509);
@@ -598,6 +645,25 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       lines: CUICUISHA_PROFILE.lines,
       dailyGiftCoins: CUICUISHA_PROFILE.dailyGiftCoins,
     });
+    // 东东 is inseparable from 脆脆鲨 — sits/stands right beside him facing him!
+    tavernPatrons.push({
+      id: DONGDONG_PROFILE.id,
+      nb3SpriteId: DONGDONG_PROFILE.nb3SpriteId,
+      name: DONGDONG_PROFILE.name,
+      shortName: DONGDONG_PROFILE.shortName,
+      emoji: DONGDONG_PROFILE.emoji,
+      title: DONGDONG_PROFILE.title,
+      accent: DONGDONG_PROFILE.accent,
+      x: 254,
+      y: 288,
+      facing: 'left',
+      pose: 'hold_item',
+      activityLabel: '🍊 陪脆脆鲨喝橙香音符气泡饮',
+      drinkName: '橙香音符气泡饮',
+      greeting: DONGDONG_PROFILE.tavernGreeting,
+      lines: DONGDONG_PROFILE.lines,
+      dailyGiftCoins: DONGDONG_PROFILE.dailyGiftCoins,
+    });
   }
 
   // Place 萧羽 inside Windwhisper Tavern whenever his travel schedule stops here!
@@ -679,6 +745,8 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     lingxunStatusLabel: lingxunStatusMap[lingxunLocation],
     cuicuishaLocation,
     cuicuishaStatusLabel: cuicuishaStatusMap[cuicuishaLocation],
+    dongdongLocation,
+    dongdongStatusLabel: dongdongStatusMap[dongdongLocation],
     xiaoyuLocation,
     xiaoyuStatusLabel: xiaoyuStatusMap[xiaoyuLocation],
     npcsInTavern,
@@ -791,6 +859,55 @@ export function getCuiCuiShaOutdoorRoamPlacement(
     default:
       return null;
   }
+}
+
+/**
+ * Checks whether 东东 is currently inside one of Dongdong's Cabin's 3 rooms —
+ * strictly tethered to 脆脆鲨's exact room (`dongdongLocation === cuicuishaLocation`)!
+ */
+export function getDongdongCabinRoomPlacement(
+  room: CuiCuiShaCabinRoom,
+  snapshot: LivingWorldSnapshot
+): {
+  homeX: number;
+  y: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  greeting: string;
+} | null {
+  const cs = getCuiCuiShaCabinRoomPlacement(room, snapshot);
+  if (!cs) return null;
+  const greeting =
+    room === 'living'
+      ? DONGDONG_PROFILE.livingGreeting
+      : room === 'loft'
+        ? DONGDONG_PROFILE.loftGreeting
+        : DONGDONG_PROFILE.sunroomGreeting;
+  return {
+    ...cs,
+    homeX: Math.min(cs.maxX, cs.homeX + 26),
+    y: Math.min(cs.maxY, cs.y + 4),
+    greeting,
+  };
+}
+
+/**
+ * Checks whether 东东 is currently in a given outdoor town zone —
+ * strictly tethered to 脆脆鲨's exact outdoor zone!
+ */
+export function getDongdongOutdoorRoamPlacement(
+  zone: TownNpcZone,
+  snapshot: LivingWorldSnapshot
+): { homeX: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null {
+  const cs = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
+  if (!cs) return null;
+  return {
+    ...cs,
+    homeX: Math.min(cs.maxX, cs.homeX + 26),
+    y: Math.min(cs.maxY, cs.y + 4),
+  };
 }
 
 /**

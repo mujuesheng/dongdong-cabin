@@ -13,7 +13,9 @@ import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from './col
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   CUICUISHA_PROFILE,
+  DONGDONG_PROFILE,
   getCuiCuiShaOutdoorRoamPlacement,
+  getDongdongOutdoorRoamPlacement,
   getLingxunOutdoorRoamPlacement,
   getLivingWorldSnapshot,
   getXiaoYuOutdoorRoamPlacement,
@@ -45,6 +47,8 @@ export type TownNpcId =
   | 'lingxun'
   // living world partner resident (脆脆鲨 — lives in Dongdong's Cabin 3 rooms & roams all over Dongdong's Town!)
   | 'cuicuisha'
+  // living world inseparable companion (东东 — wherever 脆脆鲨 is, 东东 is right beside him!)
+  | 'dongdong'
   // living world frost-wing traveler (萧羽 — roams Aurora Snow Town & Dongdong's Town!)
   | 'xiaoyu';
 
@@ -461,6 +465,19 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     blinkOffsetMs: 920,
     bobPhaseOffset: 2.3,
   },
+  dongdong: {
+    name: DONGDONG_PROFILE.name,
+    shortName: DONGDONG_PROFILE.shortName,
+    emoji: DONGDONG_PROFILE.emoji,
+    title: DONGDONG_PROFILE.title,
+    speed: 24,
+    greeting: DONGDONG_PROFILE.outdoorGreeting,
+    shadowHalfW: 10,
+    headWorldH: 44,
+    blinkCycleMs: 3500,
+    blinkOffsetMs: 410,
+    bobPhaseOffset: 1.7,
+  },
   xiaoyu: {
     name: XIAOYU_PROFILE.name,
     shortName: XIAOYU_PROFILE.shortName,
@@ -492,15 +509,20 @@ const dialogueCursor: Record<TownNpcId, number> = {
   snowleopard_gamer: 0,
   lingxun: 0,
   cuicuisha: 0,
+  dongdong: 0,
   xiaoyu: 0,
 };
 
 /**
  * Spawns the living wandering NPCs currently outdoors in a given zone.
  * Automatically filters out residents who are currently visiting Windwhisper Tavern
- * (zero duplicate clones!) and spawns Lingxun whenever he is organically strolling this zone!
+ * (zero duplicate clones!) and spawns Lingxun, CuiCuiSha (+ inseparable Dongdong!) and XiaoYu!
  */
-export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'): TownNpcRuntime[] {
+export function createZoneNpcs(
+  zone: TownNpcZone,
+  skyMode: LivingSkyMode = 'day',
+  options?: { hideDongdong?: boolean }
+): TownNpcRuntime[] {
   const snapshot = getLivingWorldSnapshot(skyMode);
   const placements = ZONE_PLACEMENTS[zone].filter((p) => !snapshot.npcsInTavern.has(p.id));
   const colMap = OUTDOOR_COLLISIONS[zone];
@@ -599,6 +621,41 @@ export function createZoneNpcs(zone: TownNpcZone, skyMode: LivingSkyMode = 'day'
       stuckTime: 0,
       greeting: profile.greeting,
     });
+
+    // 东东 is strictly inseparable from 脆脆鲨 (auto-hidden if player is currently playing as 东东!)
+    if (!options?.hideDongdong) {
+      const ddSpot = getDongdongOutdoorRoamPlacement(zone, snapshot);
+      if (ddSpot) {
+        const ddProfile = NPC_PROFILES.dongdong;
+        const ddSafeX = isPositionWalkable(ddSpot.homeX, ddSpot.y, colMap)
+          ? ddSpot.homeX
+          : Math.max(ddSpot.minX, Math.min(ddSpot.maxX, safeX - 24));
+        list.push({
+          id: 'dongdong',
+          name: ddProfile.name,
+          emoji: ddProfile.emoji,
+          title: ddProfile.title,
+          zone,
+          x: ddSafeX,
+          y: ddSpot.y,
+          facing: 'left',
+          walkPhase: 0,
+          homeX: ddSafeX,
+          minX: ddSpot.minX,
+          maxX: ddSpot.maxX,
+          minY: ddSpot.minY,
+          maxY: ddSpot.maxY,
+          targetX: ddSafeX,
+          targetY: ddSpot.y,
+          speed: ddProfile.speed,
+          curSpeed: ddProfile.speed,
+          dir: -1,
+          pauseTimer: 0.5,
+          stuckTime: 0,
+          greeting: ddProfile.greeting,
+        });
+      }
+    }
   }
 
   const xySpot = getXiaoYuOutdoorRoamPlacement(zone, snapshot);
@@ -682,7 +739,66 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
   const dt = Math.max(0, Math.min(0.1, Number.isFinite(dtSec) ? dtSec : 0.016));
   if (dt <= 0) return;
 
+  const cuicuishaLeader = npcs.find((n) => n.id === 'cuicuisha') ?? null;
+
   for (const npc of npcs) {
+    // Tethered inseparable companion steering: 东东 always stays warmly beside 脆脆鲨!
+    if (npc.id === 'dongdong' && cuicuishaLeader) {
+      const colMap = OUTDOOR_COLLISIONS[npc.zone];
+      const offsetSide = cuicuishaLeader.facing === 'right' ? -24 : 24;
+      let desiredX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + offsetSide));
+      let desiredY = Math.max(npc.minY, Math.min(npc.maxY, cuicuishaLeader.y + 3));
+      if (!isPositionWalkable(desiredX, desiredY, colMap)) {
+        const altX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x - offsetSide));
+        if (isPositionWalkable(altX, desiredY, colMap)) {
+          desiredX = altX;
+        } else {
+          desiredX = cuicuishaLeader.x;
+          desiredY = cuicuishaLeader.y;
+        }
+      }
+      npc.targetX = desiredX;
+      npc.targetY = desiredY;
+
+      const dx = desiredX - npc.x;
+      const dy = desiredY - npc.y;
+      const dist = Math.hypot(dx, dy);
+      const leaderDist = Math.hypot(cuicuishaLeader.x - npc.x, cuicuishaLeader.y - npc.y);
+
+      if (dist > 7 || leaderDist > 34) {
+        npc.pauseTimer = 0;
+        const catchupSpeed = leaderDist > 54 ? 38 : npc.speed;
+        const stepLen = Math.min(dist, catchupSpeed * dt);
+        const vx = dist > 0.01 ? (dx / dist) * stepLen : 0;
+        const vy = dist > 0.01 ? (dy / dist) * stepLen : 0;
+        const moved = moveWithCollision(npc.x, npc.y, vx, vy, colMap);
+        const nx = Math.max(npc.minX, Math.min(npc.maxX, moved.x));
+        const ny = Math.max(npc.minY, Math.min(npc.maxY, moved.y));
+        const actualDist = Math.hypot(nx - npc.x, ny - npc.y);
+        if (actualDist >= 0.06) {
+          npc.stuckTime = 0;
+          if (Math.abs(nx - npc.x) > 0.04) {
+            npc.dir = nx >= npc.x ? 1 : -1;
+            npc.facing = npc.dir < 0 ? 'left' : 'right';
+          }
+          npc.x = nx;
+          npc.y = ny;
+          npc.walkPhase = (npc.walkPhase + dt * 6.8) % 4;
+        } else {
+          npc.walkPhase = 0;
+          npc.pauseTimer = 0.25;
+        }
+      } else {
+        npc.walkPhase = 0;
+        npc.pauseTimer = 0.35;
+        if (Math.abs(cuicuishaLeader.x - npc.x) > 4) {
+          npc.facing = cuicuishaLeader.x < npc.x ? 'left' : 'right';
+          npc.dir = npc.facing === 'left' ? -1 : 1;
+        }
+      }
+      continue;
+    }
+
     if (npc.pauseTimer > 0) {
       const prevPause = npc.pauseTimer;
       npc.pauseTimer = Math.max(0, npc.pauseTimer - dt);
@@ -3716,6 +3832,7 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
     case 'snowleopard_gamer':
     case 'lingxun':
     case 'cuicuisha':
+    case 'dongdong':
     case 'xiaoyu':
       return buildSnowleopardGamerSprite(pose, blink);
   }
@@ -4295,7 +4412,27 @@ function getNpcDialoguePool(
           actionKey: 'fireworks',
         },
       ];
-    // 15. LIVING FROST-WING TRAVELER — 霜翼旅者·萧羽
+    // 15. LIVING INSEPARABLE COMPANION — 橙色小狐狸·东东
+    case 'dongdong':
+      return [
+        {
+          text:
+            skyMode === 'night'
+              ? '晚上好呀！我正陪脆脆鲨在小镇里散步吹晚风呢～只要脆脆鲨在哪，我就在哪，一步都不离开！🦊💙'
+              : '嗨！我是这间小屋的主人东东～额头上的四分休止符和蓝色十六分音符耳饰是不是很显眼？今天也和脆脆鲨形影不离地出来逛小镇啦！🦊🎵',
+          actionLabel: '🗺️ 看看小镇地图去逛逛',
+          actionKey: 'map',
+        },
+        {
+          text: '在穿衣镜里选「橙色小狐狸·东东」就可以换上我的全部 7 套服装：米杏连帽卫衣、暖橙格纹、音符牛仔背带、星月乐谱斗篷、赛博音律战衣和温泉泳装！✨🎵',
+        },
+        {
+          text: '等会儿逛累了，我就和脆脆鲨一起回东东的小屋听歌泡茶～要不要顺便放一场烟花庆祝一下？🧡🎇',
+          actionLabel: '🎇 一起放场浪漫烟花',
+          actionKey: 'fireworks',
+        },
+      ];
+    // 16. LIVING FROST-WING TRAVELER — 霜翼旅者·萧羽
     case 'xiaoyu':
       return [
         {
