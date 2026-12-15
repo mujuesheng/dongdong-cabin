@@ -632,10 +632,81 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       });
       ctx.restore();
 
-      // L3: Gently swaying overhead festival lantern & bunting strings across the starry night sky!
-      const lanternSwayX = Math.round(Math.sin(s.timeMs * 0.0014) * 1.6);
-      const lanternBobY = Math.round(Math.sin(s.timeMs * 0.0021) * 0.7);
-      drawModularSpriteBottom(ctx, 'props', 'ext_market_lanterns', 320.2 + lanternSwayX, 96 + lanternBobY, 639.5, 70);
+      // L3: Razor-sharp catenary cables + 11 individually pendulum-swaying extracted lanterns + crisp fluttering bunting flags!
+      const upperCableY = (wx: number) => {
+        const u = wx / WORLD_W;
+        const sag = Math.sin(u * Math.PI);
+        return Math.round(3 + sag * 33 + Math.sin(s.timeMs * 0.0015 + u * 3.1) * 0.7 * sag);
+      };
+      const lowerCableY = (wx: number) => {
+        const u = wx / WORLD_W;
+        const sag = Math.sin(u * Math.PI);
+        return Math.round(25 + sag * 40 + Math.sin(s.timeMs * 0.0018 + u * 3.4 + 0.8) * 0.9 * sag);
+      };
+
+      // Draw crisp lower catenary wire & 15 festive pixel triangular bunting flags
+      for (let wx = 0; wx < WORLD_W; wx += 2) {
+        const wy = lowerCableY(wx);
+        rect(ctx, wx, wy, 2, 1, '#1e1326');
+        rect(ctx, wx, wy + 1, 2, 1, '#78350f');
+      }
+      const buntingColors = ['#e11d48', '#f59e0b', '#7c3aed', '#0d9488'] as const;
+      for (let f = 0; f < 15; f++) {
+        const fx = Math.round(20 + f * 42.8);
+        const fy = lowerCableY(fx) + 1;
+        const col = buntingColors[f % buntingColors.length]!;
+        const flutter = Math.round(Math.sin(s.timeMs * 0.0034 + f * 0.9) * 1.1);
+        ctx.save();
+        ctx.fillStyle = '#241030';
+        ctx.beginPath();
+        ctx.moveTo(fx - 6, fy);
+        ctx.lineTo(fx + 6, fy);
+        ctx.lineTo(fx + flutter, fy + 13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(fx - 5, fy + 1);
+        ctx.lineTo(fx + 5, fy + 1);
+        ctx.lineTo(fx + flutter, fy + 11);
+        ctx.closePath();
+        ctx.fill();
+        px(ctx, fx + Math.round(flutter * 0.35), fy + 4, '#fef08a');
+        ctx.restore();
+      }
+
+      // Draw crisp upper catenary wire
+      for (let wx = 0; wx < WORLD_W; wx += 2) {
+        const wy = upperCableY(wx);
+        rect(ctx, wx, wy, 2, 1, '#1e1326');
+        rect(ctx, wx, wy + 1, 2, 1, '#92400e');
+      }
+
+      // Hang 11 copies of our spotless single extracted red lantern, each pendulum-swinging smoothly from its hook!
+      for (let i = 0; i < 11; i++) {
+        const lx = Math.round(32 + i * 57.6);
+        const ly = upperCableY(lx);
+        const swing = Math.sin(s.timeMs * 0.0021 + i * 0.85) * 0.055;
+        const glowPulse = 0.88 + Math.sin(s.timeMs * 0.004 + i * 1.4) * 0.12;
+
+        // Soft warm radial glow behind each lantern (pure integer alpha circle, zero shadowBlur!)
+        ctx.save();
+        ctx.fillStyle = `rgba(251, 113, 45, ${(0.15 * glowPulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(lx, ly + 15, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(254, 240, 138, ${(0.14 * glowPulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(lx, ly + 15, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(swing);
+        drawModularSpriteBottom(ctx, 'props', 'ext_market_lantern_single', 0, 38, 20, 38.5);
+        ctx.restore();
+      }
     }
 
     // L3b: Apply consistent Sunset / Moonlight atmospheric grading over terrain, buildings & trees
