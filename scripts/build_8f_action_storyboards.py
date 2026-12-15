@@ -320,24 +320,22 @@ def render_action_frame(action_id: str, f: int) -> Image.Image:
     eye_shift = (0, 0)
 
     if action_id == "sit_idle":
-        # 3/4 Right seated on invisible chair/bench (yaw=36 deg gives unmistakable L-shaped seated legs!)
+        # 3/4 Right seated on invisible chair/bench (calm gentle breathing + subtle foot swing, steady upper body!)
         yaw_rad = math.radians(36.0)
-        bob = 1.6 * s
-        sw_r = 5.2 * math.sin(ang)
-        sw_l = 5.2 * math.sin(ang + math.pi)
-        waist_c = (0.0, 26.5 + bob * 0.4, -5.0)
+        bob = 0.7 * s
+        sw_r = 4.6 * math.sin(ang)
+        sw_l = 4.6 * math.sin(ang + math.pi)
+        waist_c = (0.0, 26.5 + bob * 0.3, -5.0)
         chest_c = (0.0, 40.0 + bob, -4.0)
-        head_c  = (0.0, 68.5 + bob * 1.15, -2.5)
+        head_c  = (0.0, 68.5 + bob, -2.5)
         r_sh = (-13.5, 45.5 + bob, -3.0)
         l_sh = ( 13.5, 45.5 + bob, -3.0)
         r_hip = (-6.8, 22.0, -3.0)
         l_hip = ( 6.8, 22.0, -3.0)
-        # Seated feet gently dangling/tapping softly
-        r_ankle = (-7.0, 6.2 + max(0.0, sw_r * 0.45), 14.5 + sw_r)
-        l_ankle = ( 7.0, 6.2 + max(0.0, sw_l * 0.45), 14.5 + sw_l)
-        # Hands resting calmly on thighs (ZERO waving!)
-        r_hand = (-8.5, 29.0 + bob * 0.6, 13.5)
-        l_hand = ( 8.5, 29.0 + bob * 0.6, 13.5)
+        r_ankle = (-7.0, 6.2 + max(0.0, sw_r * 0.4), 14.5 + sw_r)
+        l_ankle = ( 7.0, 6.2 + max(0.0, sw_l * 0.4), 14.5 + sw_l)
+        r_hand = (-8.5, 29.0 + bob * 0.5, 13.5)
+        l_hand = ( 8.5, 29.0 + bob * 0.5, 13.5)
         draw_humanoid_pose(
             cv, yaw_rad, head_c, chest_c, waist_c,
             r_sh, r_hand, (-1.0, -0.3, -0.6),
@@ -404,26 +402,27 @@ def render_action_frame(action_id: str, f: int) -> Image.Image:
         )
 
     elif action_id == "wave_greet":
-        # Friendly standing wave: right arm clearly OUTSIDE head silhouette sweeping cleanly left-right twice!
+        # Rock-steady standing body & head (ZERO upper-body wobble/twitch!), ONLY the raised right forearm + hand
+        # sweeps in ONE smooth, wide, crystal-clear sinusoidal wave arc per 8-frame cycle!
         yaw_rad = math.radians(20.0)
-        wave_x = [-25.0, -34.0, -24.5, -19.5, -26.5, -34.5, -24.0, -20.5][f]
-        wave_y = [ 82.0,  89.0,  95.5,  91.5,  95.0,  88.5,  93.5,  85.0][f]
-        bob = [0.0, 1.5, 0.6, -0.8, 1.2, 1.8, 0.5, -0.5][f]
-        lean_x = [0.0, -1.4, 0.3, 1.5, 0.0, -1.6, 0.5, 0.2][f]
-        waist_c = (lean_x * 0.3, 44.0 + bob * 0.5, 0.0)
-        chest_c = (lean_x * 0.7, 58.0 + bob, 0.0)
-        head_c  = (lean_x * 1.1, 87.0 + bob * 1.1, 0.5)
-        r_sh = (-14.2 + lean_x * 0.7, 64.0 + bob, 0.0)
-        l_sh = ( 14.2 + lean_x * 0.7, 63.0 + bob, 0.0)
-        r_hip = (-6.8, 36.0 + bob * 0.4, 0.0)
-        l_hip = ( 6.8, 36.0 + bob * 0.4, 0.0)
+        # Smooth single-cycle sine wave: -1 (outer wide) <-> +1 (inner near-ear, still cleanly outside head!)
+        w = math.sin(ang)
+        wave_x = -26.5 + 8.0 * w
+        wave_y = 92.5 - 3.8 * (w * w)
+        waist_c = (0.0, 44.0, 0.0)
+        chest_c = (0.0, 58.0, 0.0)
+        head_c  = (0.0, 87.0, 0.5)
+        r_sh = (-14.2, 63.5, 0.0)
+        l_sh = ( 14.2, 63.5, 0.0)
+        r_hip = (-6.8, 36.0, 0.0)
+        l_hip = ( 6.8, 36.0, 0.0)
         r_ankle = (-7.5, 5.4, 1.5)
         l_ankle = ( 7.5, 5.4, -1.5)
-        r_hand = (wave_x, wave_y + bob, 2.0)
-        l_hand = (19.0 + lean_x * 0.5, 40.5 + bob * 0.4, 1.0)
+        r_hand = (wave_x, wave_y, 2.0)
+        l_hand = (19.0, 40.5, 1.0)
         draw_humanoid_pose(
             cv, yaw_rad, head_c, chest_c, waist_c,
-            r_sh, r_hand, (-1.0, -0.5, -0.2),
+            r_sh, r_hand, (-1.0, -0.65, -0.2),
             l_sh, l_hand, ( 0.9, -0.2, -0.5),
             r_hip, r_ankle, (0.0, 0.0, 1.0),
             l_hip, l_ankle, (0.0, 0.0, 1.0),
