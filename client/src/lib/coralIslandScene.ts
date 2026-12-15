@@ -12,6 +12,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -1791,6 +1792,11 @@ function drawCurvedCoconutPalmHiRes(
   fillPixelEllipse(ctx, shX + Math.round(19 * scale), baseY + 5, Math.round(15 * scale), Math.round(4 * scale), '#1e120a');
   ctx.restore();
 
+  const hdPalmSz = Math.round(height * 1.48);
+  if (drawModularSpriteBottom(ctx, 'props', 'nature_coral_palm', Math.round(baseX + lean * 0.15 + sway * 0.2), baseY + 5, hdPalmSz, hdPalmSz, { flipX: lean < 0 })) {
+    return;
+  }
+
   // 1. Smooth curved, tapered, ringed coconut palm trunk (2px vertical precision — zero blocky stair-steps!)
   const barkOut = '#23140e';
   const barkDeep = skyMode === 'night' ? '#33231b' : '#573119';
@@ -2800,6 +2806,17 @@ function drawGhostShipPierHiRes(
   }
 
   // === CARVED BOWSPRIT & HANGING BOW LANTERN ===
+  // Modular HD Cursed vs Purified Ghost Ship Sprite (bobs gently on live waves behind pier!)
+  const hdShipDrawn = drawModularSpriteBottom(
+    ctx,
+    'buildings',
+    ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
+    sx,
+    sy + 48,
+    274,
+    254
+  );
+  if (!hdShipDrawn) {
   drawPixelLine(ctx, sx - 76, sy - 12, sx - 138, sy - 42, ghostShipCleared ? '#431407' : '#020617', 7);
   drawPixelLine(ctx, sx - 76, sy - 13, sx - 136, sy - 43, ghostShipCleared ? '#9a3412' : '#1e293b', 4);
   drawPixelLine(ctx, sx - 78, sy - 15, sx - 135, sy - 44, ghostShipCleared ? '#fbbf24' : '#475569', 2);
@@ -3205,6 +3222,7 @@ function drawGhostShipPierHiRes(
     drawBevelPanel(ctx, slx - 5, sly, 11, 15, '#d97706', '#431407', 2);
     rect(ctx, slx - 2, sly + 4, 5, 7, '#fef08a');
     rect(ctx, slx - 1, sly + 6, 3, 3, '#ffffff');
+  }
   }
 
   // === CORAL PIER, BOLLARDS & GANGPLANK (Weathered Ghostly Slate vs Warm Golden Cedar) ===

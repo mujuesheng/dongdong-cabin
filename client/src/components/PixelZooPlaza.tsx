@@ -19,6 +19,7 @@ import {
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
+import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 
 const ZOO_OAK_PALETTE: FoliagePalette = {
   deep: '#071718',
@@ -552,6 +553,31 @@ function drawMonumentalZooPlaza(
   }
 
   // 5. MONUMENTAL CENTERPIECE: Grand 404 Zoo Archway Gatehouse (x=156..484, y=42..246!)
+  const gateHover = hovered === 'zooGate';
+  const hdZooGateDrawn = drawModularSpriteBottom(
+    ctx,
+    'buildings',
+    zooCleared ? 'landmark_zoo_gate_purified' : 'landmark_zoo_gate_cursed',
+    320,
+    248,
+    316,
+    212
+  );
+  if (hdZooGateDrawn) {
+    if (!zooCleared) {
+      // Keep creeping ghostly cyan-indigo abyssal mist rolling out beneath the cursed 404 gate!
+      for (let m = 0; m < 8; m++) {
+        const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
+        const dir = m % 2 === 0 ? 1 : -1;
+        const mx = Math.round(320 + dir * mp * 124 + Math.sin(t * 1.6 + m) * 10);
+        const my = Math.round(234 + (m % 3) * 7 + Math.sin(t * 2 + m) * 2);
+        const env = Math.sin(mp * Math.PI);
+        const mw = 28 + (m % 3) * 14;
+        p(ctx, mx - mw / 2, my, mw, 5, `rgba(34, 211, 238, ${(0.24 * env).toFixed(2)})`);
+        p(ctx, mx - mw / 3, my + 3, (mw * 2) / 3, 4, `rgba(79, 70, 229, ${(0.22 * env).toFixed(2)})`);
+      }
+    }
+  } else {
   for (const tx of [162, 428]) {
     if (!zooCleared) {
       // Dark weathered charcoal-slate gatehouse towers with staggered stone-block masonry & shingled turret cap
@@ -693,7 +719,6 @@ function drawMonumentalZooPlaza(
   }
 
   // Archway Opening + Iron Double Gates
-  const gateHover = hovered === 'zooGate';
   if (!zooCleared) {
     // Deep eerie dark archway interior
     p(ctx, 212, 112, 216, 134, '#040610');
@@ -823,6 +848,7 @@ function drawMonumentalZooPlaza(
       p(ctx, bx - 1, by + 6, 3, 2, col);
       p(ctx, bx, by + 8, 1, 1, col);
     }
+  }
   }
 
   // 6. Left Brick Ticket Pavilion (x=48..146, y=156..246) with Staggered Masonry, Pitched Shingle Awning & Eaves Shadow

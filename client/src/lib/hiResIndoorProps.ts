@@ -1,5 +1,6 @@
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import { loadStoryTheaterSave, type StoryBookId } from './storyTheaterTypes';
+import { drawModularSpriteBottom } from './modularHdSprites';
 
 let cachedStoryCleared: StoryBookId[] = [];
 let cachedStoryAtMs = -9999;
@@ -539,6 +540,11 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
     // Soft wall drop shadow
     pRect(ctx, mx + 4, my + 8, mw, mh - 4, '#1c0f07', 0.25);
 
+    if (drawModularSpriteBottom(ctx, 'props', 'prop_dressing_mirror', mx + mw / 2, my + mh + 2, 92, 112)) {
+      const sp1 = 0.45 + 0.55 * Math.sin(timeMs / 340);
+      if (sp1 > 0.35) drawSparkle4(ctx, mx + 50, my + 58, sp1 > 0.75 ? 4 : 3, '#fde047', '#ffffff', sp1);
+    } else {
+
     // Royal Baroque gilded crown crest at top (x=408..440, y=78..92)
     rect(ctx, mx + 26, my - 4, 28, 14, '#451a03');
     rect(ctx, mx + 28, my - 2, 24, 10, '#ca8a04');
@@ -617,6 +623,7 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
     if (sp1 > 0.35) drawSparkle4(ctx, gx + 42, gy + 48, sp1 > 0.75 ? 4 : 3, '#fde047', '#ffffff', sp1);
     if (sp2 > 0.4) drawSparkle4(ctx, gx + 16, gy + 20, sp2 > 0.78 ? 3 : 2, '#fef08a', '#ffffff', sp2);
     if (sp3 > 0.45) drawSparkle4(ctx, gx + 38, gy + 16, 2, '#e0f2fe', '#ffffff', sp3);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1025,6 +1032,20 @@ export function drawHiResLivingForegroundProps(
     // Ground shadow beneath mid-century tapered legs
     drawPixelEllipse(ctx, cx + 64, 636, 62, 6, '#1c0f07', 0.25);
 
+    if (drawModularSpriteBottom(ctx, 'props', 'prop_vinyl_player', cx + 64, 638, 132, 134)) {
+      if (musicOn) {
+        for (let ni = 0; ni < 3; ni++) {
+          const phase = ((timeMs * 0.032 + ni * 28) % 80) / 80;
+          const nx = cx + 32 + ni * 26 + Math.sin(timeMs / 360 + ni * 2.1) * 10;
+          const ny = 516 - phase * 68;
+          const alpha = phase < 0.15 ? phase / 0.15 : phase > 0.78 ? (1 - phase) / 0.22 : 1;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          drawPixelNote(ctx, nx, ny, NOTE_COLS[ni % NOTE_COLS.length], ni === 1);
+          ctx.restore();
+        }
+      }
+    } else {
     // 4 tapered walnut legs with gleaming brass ferrule feet
     const legXs = [cx + 8, cx + 22, cx + 100, cx + 114];
     for (let i = 0; i < legXs.length; i++) {
@@ -1184,6 +1205,7 @@ export function drawHiResLivingForegroundProps(
         ctx.restore();
       }
     }
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1293,6 +1315,24 @@ export function drawHiResLivingForegroundProps(
     // Ground shadow
     drawPixelEllipse(ctx, cx + 46, cy + 66, 44, 6, '#1c0f07', 0.28);
 
+    if (
+      drawModularSpriteBottom(
+        ctx,
+        'props',
+        chestUnlocked ? 'prop_chest_open' : 'prop_chest_closed',
+        cx + 46,
+        cy + 68,
+        104,
+        92
+      )
+    ) {
+      if (chestUnlocked) {
+        const spA = 0.5 + 0.5 * Math.sin(timeMs / 280);
+        const spB = 0.5 + 0.5 * Math.sin(timeMs / 340 + 2.1);
+        drawSparkle4(ctx, cx + 34, cy + 6, spA > 0.7 ? 4 : 3, '#fde047', '#ffffff', spA);
+        drawSparkle4(ctx, cx + 60, cy + 4, spB > 0.7 ? 4 : 3, '#6ee7b7', '#ffffff', spB);
+      }
+    } else {
     // Lower oak chest body (y=586..622) — individually beveled horizontal oak planks with grain!
     rect(ctx, cx + 4, cy + 30, 84, 36, '#2b1608');
     const plankCols = ['#925027', '#834520', '#753d1b'] as const;
@@ -1418,6 +1458,7 @@ export function drawHiResLivingForegroundProps(
       rect(ctx, kx + 8, ky + 6, 6, 5, '#451a03');
       rect(ctx, kx + 9, ky + 11, 4, 5, '#451a03');
       px(ctx, kx + 9, ky + 7, '#78350f');
+    }
     }
   }
 
@@ -2010,6 +2051,7 @@ export function drawHiResLoftScene(
     // Masterwork Sculpted Angled Brass Astronomical Telescope (y=234..392)
     drawPixelEllipse(ctx, 784, 391, 48, 6, '#1c0f07', 0.26);
 
+    if (!drawModularSpriteBottom(ctx, 'props', 'prop_telescope', 784, 392, 166, 174)) {
     // Back center stabilizer leg (darker shaded oak)
     rect(ctx, 780, 294, 8, 88, '#4a2610');
     rect(ctx, 782, 294, 3, 84, '#6b3c1c');
@@ -2120,6 +2162,7 @@ export function drawHiResLoftScene(
     const lensTw = 0.55 + 0.45 * Math.sin(timeMs / 380);
     if (lensTw > 0.6) {
       drawSparkle4(ctx, 843, 243, lensTw > 0.85 ? 4 : 3, '#bae6fd', '#ffffff', lensTw);
+    }
     }
   }
 
@@ -3545,6 +3588,7 @@ function drawStarTeaAndBookcase(
     drawPixelEllipse(ctx, tx + tw / 2, ty + 88, 66, 10, '#090503', 0.42);
     drawPixelEllipse(ctx, 1184, 514, 38, 11, '#090503', 0.42);
 
+    if (!drawModularSpriteBottom(ctx, 'props', 'prop_star_tea_table', tx + tw / 2, ty + 90, 146, 128)) {
     // Carved Walnut Star-Map Tea Desk Legs & Brass Stretcher
     for (const lx of [tx + 10, tx + tw - 18]) {
       drawWoodPanel(ctx, lx, ty + 36, 9, 50, '#4a2310', '#1c0d05', true);
@@ -3622,6 +3666,7 @@ function drawStarTeaAndBookcase(
         px(ctx, cx0 + 5, cy0 + 2, '#ffffff');
         rect(ctx, cx0 + 14, cy0 + 3, 4, 5, '#ca8a04');
       }
+    }
     }
 
     // 3. Plush Winged Midnight-Velvet Observatory Armchair (far-right x=1146..1222, y=406..518)

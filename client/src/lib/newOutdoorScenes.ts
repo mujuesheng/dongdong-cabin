@@ -11,6 +11,7 @@
 
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import { getLivingWorldSnapshot } from './livingNpcSchedule';
 import type { TownSeason } from './townSeason';
 import {
@@ -930,6 +931,17 @@ function drawHiResSakuraTree(
   ctx.globalAlpha = skyMode === 'night' ? 0.32 : season === 'winter' ? 0.18 : 0.22;
   fillPixelEllipse(ctx, x, groundY + 4, 62 * scale, 13 * scale, season === 'winter' ? '#334155' : '#1e1b2e');
   ctx.restore();
+
+  if (season === 'spring') {
+    const hdH = Math.round(height * 1.62);
+    if (
+      drawModularSpriteBottom(ctx, 'props', 'nature_sakura_tree', x + Math.round(sway * 0.35), groundY + 6, hdH, hdH, {
+        flipX: seed % 2 === 0,
+      })
+    ) {
+      return;
+    }
+  }
 
   // Seasonal ground scatter around the tree roots
   if (season === 'spring') {
@@ -3900,7 +3912,8 @@ export function drawNightMarketScene(
   {
     const sx = 88;
     const sw = 340;
-
+    const hdRamenDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_ramen_shop', sx + sw / 2, 480, 356, 272);
+    if (!hdRamenDrawn) {
     // Stall interior backdrop (warm amber kitchen lighting)
     bevelRect(ctx, sx + 12, 300, sw - 24, 176, '#593318', '#23140e');
     rect(ctx, sx + 24, 312, sw - 48, 104, '#fde68a');
@@ -4108,6 +4121,7 @@ export function drawNightMarketScene(
       rect(ctx, stoolX + 21, 472, 6, 15, '#5c341d');
       rect(ctx, stoolX + 9, 480, 14, 3, '#7c4d2b'); // footrest crossbar
     }
+    }
   }
 
   // =========================================================================
@@ -4119,6 +4133,8 @@ export function drawNightMarketScene(
     const gw = 288;
     const midX = gx + Math.floor(gw / 2); // 628
 
+    const hdTavernDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_windwhisper_tavern', midX, 480, 326, 286);
+    if (!hdTavernDrawn) {
     // 1. Stone Hearth Chimney on Left Roof Slope + Warm Rising Smoke Wisps
     bevelRect(ctx, gx + 28, 198, 28, 72, '#475569', '#0f172a');
     for (let cy = 204; cy < 264; cy += 10) {
@@ -4281,6 +4297,7 @@ export function drawNightMarketScene(
       drawSnowCap(ctx, gx + 4, 288, gw - 8, 8, skyMode, 212);
       drawIcicleRow(ctx, gx + 14, 298, gw - 28, 18, skyMode, 213);
     }
+    }
   }
 
   // =========================================================================
@@ -4292,6 +4309,8 @@ export function drawNightMarketScene(
     const aw = 336;
     const midX = ax + Math.floor(aw / 2); // 1000
 
+    const hdMagicShopDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_magic_shop', midX, 480, 356, 304);
+    if (!hdMagicShopDrawn) {
     // 1. Stone Plinth Foundation & Timber-Framed Midnight Masonry Facade (y: 294..476)
     bevelRect(ctx, ax + 10, 294, aw - 20, 182, '#1e2547', '#090b1a');
     // Subtle ashlar stone & plaster masonry courses across facade wall
@@ -4555,6 +4574,7 @@ export function drawNightMarketScene(
     } else if (season === 'summer') {
       drawSummerWindChime(ctx, ax + 24, 294, timeMs, 1.1, 'aqua');
       drawSummerWindChime(ctx, ax + aw - 24, 294, timeMs, 2.6, 'cyan');
+    }
     }
   }
 

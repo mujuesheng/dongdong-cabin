@@ -26,6 +26,7 @@ import {
   rect,
 } from '../lib/pixelRenderer';
 import { drawNb3ActionPose } from '../lib/nb3SpriteEngine';
+import { drawModularBiomeBgWall, drawModularBiomePlatform } from '../lib/modularHdSprites';
 import { resolvePlayerNb3ActionId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
 import { weaponSfx } from '../lib/weaponSfx';
@@ -12328,6 +12329,9 @@ export function HollowDungeonGame({
       ctx.save();
       ctx.translate(-camX, -camY);
 
+      // Subtle tiled 24-biome recessed dungeon brick wall texture behind props & platforms
+      drawModularBiomeBgWall(ctx, map.biome.backdropStyle, camX, camY, VIEW_W, VIEW_H, 0.34);
+
       // Background Dead Cells / Hollow Knight environmental props (gently muted so foreground pops!)
       ctx.save();
       ctx.globalAlpha = 0.6;
@@ -12341,6 +12345,9 @@ export function HollowDungeonGame({
       // Detailed tiled masonry / mossy / crystal / candy / school / office / alien platforms!
       for (const p of room.platforms) {
         if (p.x + p.w < camX - 40 || p.x > camX + VIEW_W + 40) continue;
+        if (!p.bounce && drawModularBiomePlatform(ctx, map.biome.backdropStyle, p.x, p.y, p.w, p.h, Boolean(p.oneWay))) {
+          continue;
+        }
         drawDetailedPlatform(ctx, p, room.theme, now, camX, VIEW_W, map.biome.palette);
       }
 

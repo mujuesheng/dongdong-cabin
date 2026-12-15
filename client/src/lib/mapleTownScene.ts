@@ -10,6 +10,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -1286,6 +1287,11 @@ function drawAutumnMapleTreeHiRes(
   ctx.globalAlpha = 0.28;
   fillPixelEllipse(ctx, x + 2, y + 3, Math.round(38 * s), Math.round(9 * s), '#16080a');
   ctx.restore();
+
+  const hdTreeSz = Math.round(142 * s);
+  if (drawModularSpriteBottom(ctx, 'props', 'nature_maple_tree', x + Math.round(sway * 0.35), y + 4, hdTreeSz, hdTreeSz, { flipX: seed % 2 === 1 })) {
+    return;
+  }
 
   // Gnarled tapered dark-bark maple trunk with exposed curving roots
   const trunkH = Math.round(52 * s);
@@ -2796,6 +2802,17 @@ function drawLanternParadeToriiGate(
   }
 
   // --- C. GRAND LAYERED MYŌJIN TORII GATE (hx = 1044..1244, hy = 236..518) ---
+  // Modular HD Cursed vs Purified Torii Sprite (keeps live mossy hill, stone steps & stone lanterns!)
+  const hdToriiDrawn = drawModularSpriteBottom(
+    ctx,
+    'buildings',
+    mapleParadeCleared ? 'landmark_torii_purified' : 'landmark_torii_cursed',
+    gx,
+    498,
+    244,
+    268
+  );
+  if (!hdToriiDrawn) {
   const toriiBase = mapleParadeCleared ? '#dc2626' : '#58151c';
   const toriiHi = mapleParadeCleared ? '#f97316' : '#7c1d27';
   const toriiHi2 = mapleParadeCleared ? '#fca5a5' : '#8c2832';
@@ -2979,6 +2996,7 @@ function drawLanternParadeToriiGate(
       rect(ctx, botX + 2, ty + 16, 4, 2, '#b91c1c');
       rect(ctx, botX + 3, ty + 19, 2, 4, '#991b1b');
     }
+  }
   }
 
   // --- E. Twin Carved Stone Tōrō Lanterns & Swaying Torii Chōchin Lanterns ---

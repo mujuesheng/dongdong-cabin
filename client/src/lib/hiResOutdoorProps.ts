@@ -11,6 +11,7 @@ import {
   type FoliageStyle,
 } from './pixelFoliageEngine';
 import { drawGraniteBoulder } from './newOutdoorScenes';
+import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 
 // Offscreen cache for sculpted river-granite pond perimeter ring (0ms per-frame cost)
 const pondRimCache = new Map<string, HTMLCanvasElement>();
@@ -1780,6 +1781,12 @@ export function drawHiResYardScene(
   fillRoundedPixelRect(ctx, 412, 486, 456, 18, 6, season === 'winter' ? '#3b5978' : '#0d1a0f');
   ctx.restore();
 
+  const hdCabinDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_dongdong_cabin', 640, 502, 438, 348);
+  if (hdCabinDrawn) {
+    if (hovered === 'cabin') {
+      drawPixelGlow(ctx, 640, 420, 96, '#fde047', 0.24);
+    }
+  } else {
   // Mortared Stone Chimney (x=736..792, y=166..276) + Billowing Pixel Smoke
   drawFieldstoneWall(ctx, 736, 174, 56, 102, '#8b6355', '#2b1812', 16, 10, 44, season !== 'winter');
   // Chimney coping cap
@@ -2166,6 +2173,7 @@ export function drawHiResYardScene(
     const my = Math.round(372 + Math.sin(ang * 1.3) * 9);
     rect(ctx, mx, my, 2, 2, m === 0 ? '#ffffff' : '#fef08a');
   }
+  }
 
   // 4. Chamfered & Cracked Flagstone Stepping-Stone Garden Path with Tucked Seam Pebbles (y=505..568)
   const flagstones = [
@@ -2334,6 +2342,18 @@ function drawHiResCrop(
   const bx = Math.round(x);
   const by = Math.round(y);
   const sway = Math.round(Math.sin(timeMs / 950 + bx * 0.05) * 0.7);
+  const hdCropName =
+    stage <= 0
+      ? 'farm_crop_stage0'
+      : stage === 1
+      ? 'farm_crop_stage1'
+      : cropIdx % 2 === 0
+      ? 'farm_crop_stage3'
+      : 'farm_crop_stage2';
+  const hdCropSz = stage <= 0 ? 32 : stage === 1 ? 38 : 44;
+  if (drawModularSpriteBottom(ctx, 'props', hdCropName, bx + (stage > 0 ? sway : 0), by + 11, hdCropSz, hdCropSz)) {
+    return;
+  }
 
   if (stage === 0) {
     // Finely shaded planted seed mound with tiny sprout tips
@@ -2506,6 +2526,8 @@ export function drawHiResFarmScene(
   fillRoundedPixelRect(ctx, 72, 472, 304, 16, 6, season === 'winter' ? '#3b5978' : '#0d1a0f');
   ctx.restore();
 
+  const hdBarnDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_red_barn', 222, 484, 300, 308);
+  if (!hdBarnDrawn) {
   // Barn stone foundation & weathered crimson vertical timber walls
   drawWoodPlanks(ctx, 96, 292, 252, 174, '#b91c1c', '#2b0d0d', true, 12, 51);
   drawFieldstoneWall(ctx, 92, 462, 260, 20, '#857f78', '#292524', 20, 9, 52, season !== 'winter');
@@ -2644,6 +2666,7 @@ export function drawHiResFarmScene(
   }
   rect(ctx, 215, 422, 14, 8, '#18181b');
   rect(ctx, 217, 424, 10, 4, '#71717a');
+  }
 
   // Stacked Golden Hay Bales beside left of barn
   const drawHayBale = (hx: number, hy: number, hw: number, hh: number) => {
@@ -2723,6 +2746,13 @@ export function drawHiResFarmScene(
   fillPixelEllipse(ctx, 1020, 478, 70, 14, '#0d1a0f');
   ctx.restore();
 
+  // Modular HD Windmill Tower + Live Rotating 4-Way Sails around axle hub!
+  const hdWindmillTower = drawModularSpriteBottom(ctx, 'buildings', 'bld_windmill_tower', 1020, 484, 168, 290);
+  if (hdWindmillTower) {
+    drawModularSpriteCentered(ctx, 'buildings', 'bld_windmill_blades', 1020, 294, 214, 214, {
+      rotation: (timeMs / 2600) % (Math.PI * 2),
+    });
+  } else {
   // Tapered cylindrical tower (y=252..480)
   for (let y = 252; y < 480; y += 2) {
     const t = (y - 252) / 228;
@@ -2847,6 +2877,7 @@ export function drawHiResFarmScene(
   rect(ctx, -3, -3, 6, 6, '#3f3f46');
   px(ctx, -1, -1, '#d4d4d8');
   ctx.restore();
+  }
 
   // =========================================================================
   //  3. RICH FURROWED SOIL CROP BEDS (x=392..896, y=400..544)
@@ -4009,6 +4040,38 @@ export function drawHiResStationScene(
     const wheelRim = isK404Visual ? (isEerieK404 ? '#a855f7' : '#f59e0b') : '#dc2626';
     const beamCol = isK404Visual ? (isEerieK404 ? '#c084fc' : '#38bdf8') : '#fef08a';
 
+    // Modular HD Vintage Steam Locomotive & Coaches riding strictly on steel rail top (y = 466)!
+    // (Preserves K404 Astral/Cursed Phantom Express skins 100% untouched!)
+    const hdVintageTrainDrawn =
+      !isK404Visual &&
+      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 76, 467, 166, 114) &&
+      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 240, 467, 166, 114) &&
+      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_loco', tx + 412, 467, 186, 134);
+    if (hdVintageTrainDrawn) {
+      const lx = tx + 328;
+      // Keep live billowing steam plumes rising from the locomotive chimney!
+      const puffCount = trainDocked ? 8 : 6;
+      for (let s = 0; s < puffCount; s++) {
+        const prog = (timeMs / (trainDocked ? 2100 : 860) + s / puffCount) % 1;
+        const sx = trainDocked
+          ? Math.round(lx + 124 + Math.sin(prog * 6.5 + s * 1.2) * (6 + prog * 8) - prog * 18)
+          : Math.round(lx + 122 - prog * 108);
+        const sy = Math.round(ty + 8 - prog * (trainDocked ? 74 : 52));
+        const sr = Math.round((trainDocked ? 6 : 10) + prog * (trainDocked ? 16 : 18));
+        ctx.save();
+        ctx.globalAlpha = (trainDocked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.78;
+        fillPixelEllipse(ctx, sx, sy, sr, Math.round(sr * 0.68), '#f8fafc');
+        ctx.restore();
+      }
+      // Keep warm golden locomotive headlamp beam ahead!
+      ctx.save();
+      for (let dx = 0; dx < 84; dx += 3) {
+        const spread = Math.round(6 + dx * 0.3);
+        ctx.globalAlpha = 0.24 * (1 - dx / 84);
+        rect(ctx, lx + 168 + dx, ty + 62 - spread, 3, spread * 2, '#fef08a');
+      }
+      ctx.restore();
+    } else {
     // 2 Passenger Coaches
     for (const ox of [0, 164]) {
       const cx0 = tx + ox;
@@ -4219,6 +4282,7 @@ export function drawHiResStationScene(
       isK404Visual ? '#fef08a' : '#e4e4e7',
       3
     );
+    }
   }
 
   // =========================================================================
@@ -4362,6 +4426,8 @@ export function drawHiResStationScene(
   // =========================================================================
   //  5. COUNTRYSIDE TIMBER STATION PAVILION (x=308..756, y=240..496)
   // =========================================================================
+  const hdStationHouse = drawModularSpriteBottom(ctx, 'buildings', 'bld_station_house', 532, 498, 456, 290);
+  if (!hdStationHouse) {
   // Cedar vertical boarding & darker lower wainscoting (x=336..728, y=298..496)
   drawWoodPlanks(ctx, 336, 298, 392, 198, '#cfa06b', '#3b2110', true, 16, 610);
   // Darker horizontal wainscoting along lower wall (y=432..496)
@@ -4445,6 +4511,7 @@ export function drawHiResStationScene(
       rect(ctx, lx - 6, 308, 12, 3, '#dbeafe');
       rect(ctx, lx - 4, 307, 8, 2, '#ffffff');
     }
+  }
   }
 
   // Crisp Framed "东东森林站" Station Signboard (x=412..652, y=276..324)

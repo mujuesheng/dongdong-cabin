@@ -10,6 +10,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -2066,6 +2067,11 @@ function drawHiResSprucePine(
   fillPixelEllipse(ctx, x + 3, y + 3, Math.round(31 * scale), Math.round(8 * scale), '#1b3452');
   ctx.restore();
 
+  const hdPineSz = Math.round(138 * scale);
+  if (drawModularSpriteBottom(ctx, 'props', 'nature_snow_pine', x + Math.round(sway * 0.3), y + 4, hdPineSz, hdPineSz, { flipX: seed % 2 === 1 })) {
+    return;
+  }
+
   // Gnarled textured bark trunk + stepped irregular snow drifts banked around roots
   const trunkH = Math.round(30 * scale);
   const trunkW = Math.max(6, Math.round(11 * scale));
@@ -2543,6 +2549,28 @@ function drawHiResBellTower(
   fillRoundedPixelRect(ctx, cx - 60, baseY - 4, 120, 16, 6, '#1b3452');
   ctx.restore();
 
+  // Modular HD Aurora Belltower Sprite (keeps live ringing snow cascade & hover aura!)
+  if (drawModularSpriteBottom(ctx, 'buildings', 'prop_aurora_belltower', cx, baseY + 4, 158, 318)) {
+    if (isRinging && bellRingElapsedSec !== null) {
+      const p = Math.min(1, bellRingElapsedSec / 1.45);
+      for (let i = 0; i < 20; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const spread = 16 + hash2d(i, 401) * 44;
+        const delay = hash2d(i, 409) * 0.28;
+        const lp = Math.max(0, Math.min(1, (p - delay) / (1 - delay)));
+        if (lp <= 0) continue;
+        const sx = Math.round(cx + side * (spread + lp * 22) + Math.sin(lp * 8 + i) * 6);
+        const sy = Math.round(baseY - 212 + lp * lp * 194);
+        const sz = Math.max(2, Math.round((1 - lp * 0.4) * (i % 3 === 0 ? 7 : 5)));
+        rect(ctx, sx, sy, sz, sz, `rgba(248, 250, 252, ${(0.92 * (1 - lp)).toFixed(2)})`);
+      }
+    }
+    if (hovered) {
+      drawPixelGlow(ctx, cx, baseY - 150, 88, '#fde047', 0.22, 110, 3);
+    }
+    return;
+  }
+
   // 2. Stacked Fieldstone Masonry Plinth Base + Arched Oak Door (y: 462..512)
   drawFieldstoneWall(ctx, cx - 54, baseY - 50, 108, 52, '#738296', '#1e293b', 18, 12, 81, true);
   drawBevelPanel(ctx, cx - 58, baseY - 56, 116, 8, '#94a3b8', '#1e293b', 2);
@@ -2713,6 +2741,26 @@ function drawHiResSnowstormManor(
     // Wind-carved chilled snow drifts banked along cliff foot
     drawSnowBlanketStrip(ctx, 992, 510, 82, 8, 811, 'night');
     drawSnowBlanketStrip(ctx, 1200, 510, 78, 8, 812, 'night');
+
+    // Modular HD Cursed Snowstorm Manor (keeps live cliff pedestal, blizzard mist & circling ravens!)
+    if (drawModularSpriteBottom(ctx, 'buildings', 'landmark_manor_cursed', mx + 2, 496, 268, 272)) {
+      for (let m = 0; m < 7; m++) {
+        const p = (t * (0.18 + (m % 3) * 0.06) + m * 0.16) % 1;
+        const wx = Math.round(1012 + p * 244);
+        const wy = Math.round(484 + (m % 3) * 11 + Math.sin(t * 1.4 + m * 2.1) * 4);
+        const env = Math.sin(p * Math.PI);
+        const mw = 34 + (m % 3) * 18;
+        ctx.save();
+        ctx.globalAlpha = 0.44 * env;
+        fillPixelEllipse(ctx, wx, wy, mw, 7 + (m % 2) * 3, m % 2 === 0 ? '#4c1d95' : '#3b0764');
+        fillPixelEllipse(ctx, wx + 6, wy - 2, Math.round(mw * 0.65), 4, '#7e22ce');
+        ctx.restore();
+      }
+      if (hovered) {
+        drawPixelGlow(ctx, mx + 2, 380, 114, '#c084fc', 0.26, 128, 3);
+      }
+      return;
+    }
 
     const stoneMain = '#252338';
     const stoneDark = '#181629';
@@ -2977,6 +3025,15 @@ function drawHiResSnowstormManor(
   }
   drawSnowBlanketStrip(ctx, 992, 510, 82, 8, 831, skyMode);
   drawSnowBlanketStrip(ctx, 1200, 510, 78, 8, 832, skyMode);
+
+  // Modular HD Purified Alpine Villa Manor (keeps warm cliff pedestal, porch glow & hover aura!)
+  if (drawModularSpriteBottom(ctx, 'buildings', 'landmark_manor_purified', mx + 2, 496, 268, 272)) {
+    drawPixelGlow(ctx, mx + 2, 466, 56, '#fde047', 0.3 + 0.04 * Math.sin(t * 3.4), 38, 4);
+    if (hovered) {
+      drawPixelGlow(ctx, mx + 2, 380, 114, '#fde047', 0.24, 128, 3);
+    }
+    return;
+  }
 
   const stoneMain = skyMode === 'night' ? '#c2b097' : '#ddd0bc';
   const stoneWarm = skyMode === 'night' ? '#a8947b' : '#c2b097';

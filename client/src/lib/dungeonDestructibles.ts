@@ -2,6 +2,7 @@ import { rect, bevelRect } from './pixelRenderer';
 import type { BiomeBackdropStyle, BiomeDef } from './dungeonBiomes';
 import type { RoguelikeRoomDef } from './roguelikeDungeon';
 import type { EarshotSfxId } from './earshotAudio';
+import { drawModularDestructible } from './modularHdSprites';
 
 // ============================================================================
 // 24-Biome Skinned Breakable Props (可破坏物 · 雕像/灯柱/火盆/陶罐/木箱/晶簇)
@@ -377,6 +378,12 @@ function drawBrokenDestructible(
     ctx.globalAlpha = 1;
   }
 
+  // Modular HD shattered rubble sprite (18 bespoke broken-state pixel-art pairs!)
+  if (drawModularDestructible(ctx, d.variant, cx, by, d.h, true, dir, false)) {
+    ctx.restore();
+    return;
+  }
+
   switch (d.variant) {
     case 'stoneStatue':
     case 'goldenStatue': {
@@ -586,6 +593,24 @@ export function drawDestructible(
   // Grounded drop shadow
   ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
   ctx.fillRect(cx - Math.round(d.w * 0.5) - 1, by - 2, d.w + 2, 3);
+
+  // Modular HD intact destructible sprite (falls back cleanly to procedural while loading)
+  if (drawModularDestructible(ctx, d.variant, cx, by, d.h, false, d.flipDir ?? 1, flash)) {
+    if (cracked && !flash) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, by - d.h + 5);
+      ctx.lineTo(cx, by - d.h * 0.5);
+      ctx.lineTo(cx + 5, by - 6);
+      ctx.stroke();
+      ctx.strokeStyle = biome.palette.midAccent;
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
 
   switch (d.variant) {
     case 'stoneStatue':

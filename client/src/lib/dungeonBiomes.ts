@@ -1,4 +1,5 @@
 import { rect, bevelRect, hash2d } from './pixelRenderer';
+import { drawModularBoss } from './modularHdSprites';
 
 // ============================================================================
 // 1. Core Types & Interfaces
@@ -3330,7 +3331,8 @@ export function drawBiomeBoss(
   boss: BiomeBossDef,
   state: string,
   hurtFlash: boolean,
-  now: number
+  now: number,
+  enraged = false
 ): void {
   const rx = Math.round(x);
   const ry = Math.round(y);
@@ -3355,6 +3357,13 @@ export function drawBiomeBoss(
   ctx.beginPath();
   ctx.ellipse(rx, ry - 1, isTel ? 28 : 22, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Modular HD 4-State Boss Sprite (0=Idle, 1=Telegraph, 2=Attack, 3=Phase-2 Enraged!)
+  const bossFrame: 0 | 1 | 2 | 3 = isTel ? 1 : isAtk ? 2 : enraged ? 3 : 0;
+  if (drawModularBoss(ctx, boss.id, bx, ry, 58, bossFrame, f, flash, bob)) {
+    ctx.restore();
+    return;
+  }
 
   switch (boss.archetype) {
     // ------------------------------------------------------------------------

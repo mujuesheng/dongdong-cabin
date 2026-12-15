@@ -1,4 +1,5 @@
 import { rect, bevelRect } from './pixelRenderer';
+import { drawModularEquippedWeapon } from './modularHdSprites';
 import { drawPixelfxSwordCombo } from './weaponQuirksAndCombos';
 import { drawExtraMeleeMovesetVfx } from './meleeMovesetsAndGadgetsVfx';
 import { drawHiResEquippedWeapon } from './hiResWeaponSprites';
@@ -3510,7 +3511,20 @@ export function drawEquippedFurryWeapon(
   recoil = 0,
   swingOffset = 0
 ) {
-  // Delegate to Koi-Fish-Grade Native 2x In-Hand Weapon Renderer (ALL 509 Weapons!)
+  // Modular HD Pixel-Art Weapon Sprites (all 37 weapon shapes, crisp grip-anchored 360° aiming!)
+  const shape = weapon.weaponShape;
+  const targetLen =
+    shape === 'greatsword' || shape === 'staff' || shape === 'whip' || shape === 'broom' || shape === 'umbrella'
+      ? 38
+      : shape === 'gatling' || shape === 'rifle' || shape === 'cannon' || shape === 'katana' || shape === 'guitar' || shape === 'summonStaff'
+      ? 34
+      : shape === 'dagger' || shape === 'chalk' || shape === 'ball' || shape === 'fruit' || shape === 'orb' || shape === 'whistle' || shape === 'flask'
+      ? 22
+      : 29;
+  if (drawModularEquippedWeapon(ctx, shape, px, py, aimAngle, targetLen, recoil, swingOffset, weapon.colorOuter)) {
+    return;
+  }
+  // Fallback to procedural 2x renderer while image streams in
   drawHiResEquippedWeapon(ctx, px, py, aimAngle, weapon, now, recoil, swingOffset);
 }
 

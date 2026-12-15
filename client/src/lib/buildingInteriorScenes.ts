@@ -22,6 +22,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import type { WorldBgmZone } from './worldBgm';
 import { drawWorldPet, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import {
@@ -5190,6 +5191,8 @@ function drawRamenInteriorScene(
   framedRect(ctx, 593, 74, 8, 12, '#ea580c', '#7c2d12');
 
   // 5. Hanging Crimson Noren Curtains Draped Across the Kitchen Beam (x=178..454, y=28..76)!
+  const hdNorenDrawn = drawModularSpriteBottom(ctx, 'props', 'shop_ramen_noren', 316, 86, 260, 62);
+  if (!hdNorenDrawn) {
   rect(ctx, 174, 28, 284, 4, '#d97706'); // bamboo noren rod
   for (let n = 0; n < 5; n++) {
     const nx = 180 + n * 55;
@@ -5211,6 +5214,7 @@ function drawRamenInteriorScene(
       rect(ctx, emX - 4, 50, 8, 2, '#fef08a');
       rect(ctx, emX - 3, 53, 6, 2, '#fde047');
     }
+  }
   }
 
   // 6. Glowing Red & Amber Paper Lanterns (Chochin) Swaying Gently Along Ceiling!
@@ -5281,6 +5285,8 @@ function drawRamenInteriorScene(
   }
 
   // 8. Open Kitchen Counter with GIANT BUBBLING TONKOTSU BROTH CAULDRON, Ramen Bowls, Chopsticks & Pastel Boba Cups!
+  const hdRamenCounterDrawn = drawModularSpriteBottom(ctx, 'props', 'shop_ramen_counter', 231, 250, 344, 134);
+  if (!hdRamenCounterDrawn) {
   framedRect(ctx, 64, 198, 334, 50, '#78350f', '#3b180c');
   // Slatted wooden izakaya counter apron
   for (let cx0 = 70; cx0 < 392; cx0 += 12) {
@@ -5313,6 +5319,7 @@ function drawRamenInteriorScene(
   // Wooden broth ladle resting over cauldron rim
   rect(ctx, 202, 144, 3, 22, '#d97706');
   fillPixelEllipse(ctx, 200, 165, 5, 3, '#b45309');
+  }
   // RICH RISING STEAM CURLS curling up from the giant broth cauldron!
   for (let s = 0; s < 12; s++) {
     const life = (tSec * 0.58 + s * 0.19) % 1;
@@ -5583,6 +5590,8 @@ function drawMagicShopInteriorScene(
   {
     const lx = 18;
     const lw = 206;
+    const hdPotionShelf = drawModularSpriteBottom(ctx, 'props', 'shop_magic_shelf_potions', lx + lw / 2, 202, 208, 178);
+    if (!hdPotionShelf) {
     // Tall double-bay mahogany apothecary shelving unit (y: 28..198)
     framedRect(ctx, lx - 3, 26, lw + 6, 8, '#78350f', '#120703');
     rect(ctx, lx - 1, 28, lw + 2, 2, '#facc15');
@@ -5677,6 +5686,7 @@ function drawMagicShopInteriorScene(
         }
       }
     }
+    }
 
     // Left Front Magic Display Counter packed with Balance Scale, Bubbling Mini Cauldron, Candles & Hovering Spellbook!
     framedRect(ctx, 22, 198, 194, 54, '#5c2810', '#120703');
@@ -5724,6 +5734,8 @@ function drawMagicShopInteriorScene(
   {
     const rx = 416;
     const rw = 206;
+    const hdBookShelf = drawModularSpriteBottom(ctx, 'props', 'shop_magic_shelf_books', rx + rw / 2, 202, 208, 178);
+    if (!hdBookShelf) {
     framedRect(ctx, rx - 3, 26, rw + 6, 8, '#78350f', '#120703');
     rect(ctx, rx - 1, 28, rw + 2, 2, '#facc15');
     framedRect(ctx, rx, 32, rw, 166, '#451a03', '#120703');
@@ -5790,6 +5802,7 @@ function drawMagicShopInteriorScene(
         }
       }
     }
+    }
 
     // Right Front Magic Desk: Swirling Divination Crystal Orb, Tarot Cards, Stacked Grimoires & Spare Lute!
     framedRect(ctx, 424, 198, 194, 54, '#5c2810', '#120703');
@@ -5840,6 +5853,8 @@ function drawMagicShopInteriorScene(
     const stX = 248;
     const stW = 144;
     const stY = 220;
+    const hdStageDrawn = drawModularSpriteBottom(ctx, 'props', 'shop_magic_stage', 320, stY + 56, 174, 86);
+    if (!hdStageDrawn) {
     // Mahogany & Royal-Violet Velvet Raised Concert Dais with Curved Golden Trim & Steps
     framedRect(ctx, stX - 4, stY + 40, stW + 8, 14, '#451a03', '#120703'); // front mahogany step
     rect(ctx, stX - 2, stY + 41, stW + 4, 2, '#b45309');
@@ -5874,6 +5889,7 @@ function drawMagicShopInteriorScene(
       rect(ctx, fx - 3, stY + 36, 6, 4, '#b45309');
       rect(ctx, fx - 2, stY + 34, 4, 3, '#fef08a');
       px(ctx, fx, stY + 34, '#ffffff');
+    }
     }
 
     // THREE CRISSCROSSING VOLUMETRIC THEATER SPOTLIGHT CONES BEAMING ONTO CENTER STAGE!
@@ -5940,6 +5956,8 @@ function drawMagicShopInteriorScene(
     drawSoftGlow(ctx, chX, chY + 12, 54, 36, '96,165,250', 0.24 * chGlow, 3);
     drawSoftGlow(ctx, chX, chY + 8, 28, 22, '255,255,255', 0.26 * chGlow, 2);
 
+    const hdChandelierDrawn = drawModularSpriteCentered(ctx, 'props', 'shop_magic_chandelier', chX, chY + 6, 146, 92);
+    if (!hdChandelierDrawn) {
     // Upper brass crown hoop (w=72)
     rect(ctx, chX - 36, chY - 12, 72, 4, '#b45309');
     rect(ctx, chX - 34, chY - 12, 68, 2, '#fef08a');
@@ -5980,6 +5998,7 @@ function drawMagicShopInteriorScene(
     fillPixelEllipse(ctx, chX, chY + 32, 5, 8, '#e0f2fe');
     rect(ctx, chX - 1, chY + 26, 2, 12, '#ffffff');
     rect(ctx, chX - 5, chY + 31, 10, 2, '#fef08a');
+    }
   }
 
   // =========================================================================
@@ -6016,6 +6035,9 @@ function drawMagicShopInteriorScene(
       rect(ctx, tx, ty, tr === 1 ? 2 : 1, tr === 1 ? 2 : 1, tr === 1 ? '#fef08a' : '#93c5fd');
     }
     drawSoftGlow(ctx, bx, by, 16, 12, fb.glow, 0.26, 2);
+    if (drawModularSpriteCentered(ctx, 'props', 'shop_magic_flying_book', bx, by + flap * 0.4, 28, 24)) {
+      continue;
+    }
     // Spine
     rect(ctx, bx - 1, by - 2, 3, 7, fb.cover);
     rect(ctx, bx, by - 1, 1, 5, '#facc15');
@@ -6194,6 +6216,14 @@ function drawTavernInteriorScene(
   // =========================================================================
   // 3. LEFT GRAND STONE HEARTH FIREPLACE (`tavernHearth`, x: 30..134)
   // =========================================================================
+  const hdTavernHearth = drawModularSpriteBottom(ctx, 'props', 'shop_tavern_hearth', 82, 232, 128, 174);
+  if (hdTavernHearth) {
+    drawSoftGlow(ctx, 82, 206, 68, 44, '251,146,60', 0.34 * candleFlicker, 3);
+    for (let e = 0; e < 3; e++) {
+      const ep = ((tSec * 0.9) + e * 0.35) % 1;
+      rect(ctx, Math.round(70 + e * 12 + Math.sin(ep * 6) * 3), Math.round(200 - ep * 24), 2, 2, '#fde047');
+    }
+  } else {
   // Chimney breast rising to ceiling
   framedRect(ctx, 44, 42, 76, 102, '#475569', '#1e293b');
   for (let sy = 50; sy < 140; sy += 12) {
@@ -6239,6 +6269,7 @@ function drawTavernInteriorScene(
     const ep = ((tSec * 0.9) + e * 0.35) % 1;
     rect(ctx, Math.round(70 + e * 12 + Math.sin(ep * 6) * 3), Math.round(200 - ep * 24), 2, 2, '#fde047');
   }
+  }
   if (hoveredId === 'tavernHearth') {
     drawSoftGlow(ctx, 82, 194, 58, 48, '251,146,60', 0.3, 2);
   }
@@ -6246,6 +6277,8 @@ function drawTavernInteriorScene(
   // =========================================================================
   // 4. CENTER-LEFT ORNATE OAK BAR & 3-TIER GLOWING LIQUOR GALLERY (`tavernBar`)
   // =========================================================================
+  const hdTavernBar = drawModularSpriteBottom(ctx, 'props', 'shop_tavern_bar', 264, 246, 234, 188);
+  if (!hdTavernBar) {
   // Illuminated wooden bottle cabinet recessed into back wall (x: 156..374, y: 66..182)
   framedRect(ctx, 156, 66, 218, 114, '#3b1e0a', '#160b05');
   rect(ctx, 162, 72, 206, 102, '#271409');
@@ -6304,6 +6337,7 @@ function drawTavernInteriorScene(
     rect(ctx, sx - 5, 248, 2, 7, '#5c3317');
     rect(ctx, sx + 3, 248, 2, 7, '#5c3317');
   }
+  }
   if (hoveredId === 'tavernBar') {
     drawSoftGlow(ctx, 264, 212, 118, 34, '245,158,11', 0.28, 2);
   }
@@ -6346,6 +6380,8 @@ function drawTavernInteriorScene(
   // =========================================================================
   // 6. RIGHT GRAND ADVENTURER COMMISSION / BOUNTY BOARD (`tavernBoard`, x: 498..606)
   // =========================================================================
+  const hdBountyBoard = drawModularSpriteBottom(ctx, 'props', 'shop_tavern_bounty_board', 552, 212, 126, 146);
+  if (!hdBountyBoard) {
   framedRect(ctx, 498, 72, 108, 114, '#5c3317', '#1c0f08');
   rect(ctx, 504, 78, 96, 102, '#854d0e');
   rect(ctx, 506, 80, 92, 98, '#713f12');
@@ -6381,6 +6417,7 @@ function drawTavernInteriorScene(
   rect(ctx, 576, 193, 4, 9, '#facc15'); // crossguard
   rect(ctx, 520, 206, 62, 3, '#0d9488'); // wind-mage staff
   rect(ctx, 516, 204, 6, 7, '#38bdf8'); // glowing cyan wind gem
+  }
   if (hoveredId === 'tavernBoard') {
     drawSoftGlow(ctx, 552, 134, 64, 62, '45,212,191', 0.3, 2);
   }
@@ -6416,6 +6453,13 @@ function drawTavernInteriorScene(
     // Shadow
     ctx.fillStyle = 'rgba(18, 12, 8, 0.32)';
     ctx.fillRect(tb.x - 2, tb.y + 24, 50, 6);
+    if (drawModularSpriteBottom(ctx, 'props', 'shop_tavern_table', tb.x + 23, tb.y + 30, 58, 54)) {
+      drawSoftGlow(ctx, tb.x + 23, tb.y - 4, 24, 16, '253,224,71', 0.25 * candleFlicker, 2);
+      if (tb.highlight) {
+        drawSoftGlow(ctx, tb.x + 23, tb.y + 8, 38, 24, '253,224,71', 0.3, 2);
+      }
+      continue;
+    }
     // Heavy oak legs
     rect(ctx, tb.x + 6, tb.y + 14, 6, 14, '#451a03');
     rect(ctx, tb.x + 34, tb.y + 14, 6, 14, '#451a03');

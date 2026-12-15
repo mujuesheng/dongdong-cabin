@@ -10,6 +10,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
@@ -2463,7 +2464,17 @@ function drawLighthouseAndCafe(
   }
   ctx.restore();
 
-  // 2. Lighthouse stone plinth
+  // 2. Lighthouse stone plinth + Modular HD Cursed/Purified Lighthouse Tower (keeps live rotating searchlight beam & fog!)
+  const hdLighthouseDrawn = drawModularSpriteBottom(
+    ctx,
+    'buildings',
+    lighthouseCleared ? 'landmark_lighthouse_purified' : 'landmark_lighthouse_cursed',
+    lx,
+    201,
+    98,
+    158
+  );
+  if (!hdLighthouseDrawn) {
   if (lighthouseCleared) {
     drawBevelPanel(ctx, lx - 24, 184, 48, 16, '#94a3b8', '#e2e8f0', '#475569', '#1e293b');
     for (let sx = lx - 21; sx < lx + 20; sx += 10) {
@@ -2823,6 +2834,7 @@ function drawLighthouseAndCafe(
   fillR(ctx, lx - 1, 45, 2, 8, lighthouseCleared ? '#f59e0b' : '#475569');
   fillR(ctx, lx - 2, 50, 4, 2.5, lighthouseCleared ? '#fef08a' : '#64748b');
   fillR(ctx, lx - 0.5, 42, 1, 4, lighthouseCleared ? '#ffffff' : '#94a3b8');
+  }
 
   // Foreground Ghost-Fog Bank & Eerie Drifting Gallery Wisps when CURSED (!lighthouseCleared)!
   if (!lighthouseCleared) {
@@ -2870,6 +2882,8 @@ function drawLighthouseAndCafe(
   }
 
   // === ☕ 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 477..555, y: 192..264) ===
+  const hdCafeDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_cafe', 515, 258, 92, 82);
+  if (!hdCafeDrawn) {
   // Whitewashed coastal timber walls
   drawBevelPanel(ctx, 484, 212, 64, 44, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
   // Subtle wood siding lines
@@ -3049,6 +3063,7 @@ function drawLighthouseAndCafe(
     fillR(ctx, dx + 4.5, cArrowY, 6, 1.2, '#fef08a');
     fillR(ctx, dx + 5.5, cArrowY + 1.2, 4, 1.2, '#fde047');
     fillR(ctx, dx + 6.5, cArrowY + 2.4, 2, 1.2, '#f59e0b');
+  }
   }
   // Cute wooden A-frame chalkboard seafood menu easel right beside café left corner
   drawBevelPanel(ctx, 474, 244, 10, 13, '#1e293b', '#475569', '#0f172a', '#78350f');

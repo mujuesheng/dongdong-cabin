@@ -1,6 +1,11 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { FurnitureStyleId } from './world';
 import { hash2d, shadeHex } from './pixelRenderer';
+import {
+  drawModularSpriteBottom,
+  drawModularSpriteCentered,
+  getModularImage,
+} from './modularHdSprites';
 
 // Native 1280x720 high-density pixel-art space (2x of 640x360 world coordinates)
 const HW = 1280;
@@ -2603,6 +2608,9 @@ export function drawThemedRug(
   timeMs: number
 ) {
   withHiRes(ctx, () => {
+    if (drawModularSpriteCentered(ctx, 'furniture', `furn_${style}_rug`, 640, 560, 416, 184)) {
+      return;
+    }
     if (style === 'candy') {
       // Giant Glossy Frosted Strawberry Donut Rug with Scalloped Glaze & Curved Sprinkles!
       hEllipseFill(ctx, 640, 568, 208, 84, 'rgba(92, 46, 20, 0.24)');
@@ -2919,6 +2927,10 @@ export function drawThemedBookshelf(
   withHiRes(ctx, () => {
     // Soft grounded floor contact shadow under carved feet
     hEllipseFill(ctx, 230, 395, 92, 8, 'rgba(12, 8, 18, 0.28)');
+
+    if (drawModularSpriteBottom(ctx, 'furniture', `furn_${style}_bookshelf`, 230, 396, 178, 304)) {
+      return;
+    }
 
     if (style === 'candy') {
       // Patisserie Display Cabinet: Scalloped Lace Cornice, Glass Cloche Cake, Macarons & Glazed Cabinet Doors!
@@ -3937,6 +3949,10 @@ export function drawThemedDesk(
     hEllipseFill(ctx, 356, 402, 17, 5, 'rgba(12, 8, 18, 0.28)');
     hEllipseFill(ctx, 486, 402, 31, 6, 'rgba(12, 8, 18, 0.28)');
 
+    if (drawModularSpriteBottom(ctx, 'furniture', `furn_${style}_desk`, 426, 416, 194, 200)) {
+      return;
+    }
+
     if (style === 'candy') {
       // Patisserie Wafer Writing Desk with Carved Molding, Recessed Drawers & Scalloped Spindle Chair!
       hTrapezoid(ctx, 356, 320, 16, 10, 80, '#f472b6', '#831843', 1);
@@ -4841,6 +4857,20 @@ export function drawThemedFireplace(
     }
     hEllipseFill(ctx, 776, 398, 92, 9, 'rgba(12, 8, 18, 0.28)');
 
+    if (
+      drawModularSpriteBottom(
+        ctx,
+        'furniture',
+        `furn_${style}_fireplace_${fireOn ? 'on' : 'off'}`,
+        776,
+        399,
+        178,
+        212
+      )
+    ) {
+      return;
+    }
+
     if (style === 'candy') {
       // Gingerbread Brick Cookie Oven with Scalloped Corbels, Arched Bake Chamber & Wafer Hearth!
       hBricks(ctx, 704, 210, 144, 174, '#d98a54', '#7c3a1d', 26, 13);
@@ -5204,6 +5234,26 @@ export function drawThemedLamp(
   withHiRes(ctx, () => {
     const glowScale = resting ? 0.55 : 1.0;
 
+    if (lampOn) {
+      const lGlow =
+        style === 'cyber' ? '#00f5ff' : style === 'space' ? '#38bdf8' : style === 'magic' ? '#c084fc' : '#fde047';
+      hEllipseFill(ctx, 1068, 224, 58, 52, lGlow, 0.16 * glowScale);
+      hEllipseFill(ctx, 1068, 404, 48, 12, lGlow, 0.14 * glowScale);
+    }
+    if (
+      drawModularSpriteBottom(
+        ctx,
+        'furniture',
+        `furn_${style}_lamp_${lampOn ? 'on' : 'off'}`,
+        1068,
+        406,
+        118,
+        256
+      )
+    ) {
+      return;
+    }
+
     if (style === 'candy') {
       // Giant Swirl Lollipop Lamp on Twisted Waisted Candy-Cane Pole & Macaron Stepped Base!
       if (lampOn) {
@@ -5444,6 +5494,27 @@ export function drawThemedBed(
     ctx.restore();
   };
   withHiRes(ctx, () => {
+    const bedBaseImg = getModularImage('furniture', `furn_${style}_bed_base`);
+    const bedQuiltImg = getModularImage('furniture', `furn_${style}_bed_quilt`);
+    if (bedBaseImg && bedQuiltImg) {
+      hBedsideWovenRug(ctx, style, timeMs);
+      hEllipseFill(ctx, 1180, 528, 86, 11, 'rgba(12, 8, 18, 0.24)');
+      // Shared 256×256 canvas registration keeps bed_quilt pixel-aligned over bed_base while tucking sleeper underneath!
+      const bedRectX = 1044;
+      const bedRectY = 266;
+      const bedRectW = 272;
+      const bedRectH = 272;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bedBaseImg, bedRectX, bedRectY, bedRectW, bedRectH);
+      ctx.restore();
+      drawSleeperUnderQuilt(8);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bedQuiltImg, bedRectX, bedRectY, bedRectW, bedRectH);
+      ctx.restore();
+      return;
+    }
     if (style === 'candy') {
       // --- CANDY: SCALLOPED TWIN-ARCH MACARON & CREAM-WAFER BED ---
       // 1. Wall cast shadow + scalloped lace-fringed pastel bedside mat + stepped floor shadow

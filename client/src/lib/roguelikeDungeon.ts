@@ -1,4 +1,5 @@
 import { rect, bevelRect, hash2d } from './pixelRenderer';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import {
   getBiomeById,
   pickBiomeBoss,
@@ -3066,6 +3067,25 @@ export function drawTreasureChest(
         rect(ctx, px, py, 2, 2, col);
       }
     }
+  }
+
+  const chestHdW = chest.tier === 'legendary' ? 40 : 34;
+  const chestHdH = chest.tier === 'legendary' ? 36 : 30;
+  if (
+    drawModularSpriteBottom(
+      ctx,
+      'props',
+      opened ? 'prop_chest_open' : 'prop_chest_closed',
+      cx,
+      cy + 1,
+      chestHdW,
+      chestHdH
+    )
+  ) {
+    if (nearPlayer && !opened) {
+      drawInteractPill(ctx, cx, top - 6, interactLabel || chest.label, '#facc15', '#fef9c3', now);
+    }
+    return;
   }
 
   bevelRect(ctx, left, top + 7, w, h - 7, pal.body, '#1a1016');

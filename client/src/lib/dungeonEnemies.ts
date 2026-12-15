@@ -3,6 +3,7 @@ import type { BossVariant, RoguelikeRoomDef, RoomTheme } from './roguelikeDungeo
 import { drawBiomeBoss, type BiomeBackdropStyle, type BiomeBossDef } from './dungeonBiomes';
 import { EXTRA_ENEMY_META, updateExtraEnemyAI } from './dungeonEnemiesExtraAI';
 import { drawExtraEnemy } from './dungeonEnemiesExtraArt';
+import { drawModularBoss, drawModularMonster } from './modularHdSprites';
 import {
   BIOME_ENEMY_CATALOG,
   drawBiomeEnemyBackLayer,
@@ -2371,6 +2372,24 @@ export function drawEnemy(
     drawBiomeEnemyBackLayer(ctx, en, biomeSpec, now);
   }
 
+  // Modular HD 4-Frame Monster Sprites (28 species × Idle / Telegraph / Attack / Hurt!)
+  if (en.kind !== 'boss') {
+    const mobFrame: 0 | 1 | 2 | 3 = flash
+      ? 3
+      : en.aiState === 'telegraph'
+      ? 1
+      : en.aiState === 'attack' || en.aiState === 'orbCast' || en.aiState === 'jump'
+      ? 2
+      : 0;
+    const isMoving = Math.abs(en.vx) > 0.25 && en.grounded;
+    const bobY = isMoving ? (walkStep === 1 || walkStep === 3 ? -2 : 0) : Math.round(Math.sin(now / 260) * 1);
+    const telShake = en.aiState === 'telegraph' ? Math.round(Math.sin(now / 28) * 1.5) : 0;
+    if (drawModularMonster(ctx, en.kind, x + telShake, y, Math.max(22, en.h), mobFrame, f, flash, bobY)) {
+      drawEnemyOverlays(ctx, en, now);
+      return;
+    }
+  }
+
   // Dispatch the 20 high-res extra enemy chassis renderers
   if (drawExtraEnemy(ctx, en, now)) {
     drawEnemyOverlays(ctx, en, now);
@@ -2856,12 +2875,31 @@ export function drawEnemy(
   // 9. STAGE BOSSES: Custom 55-Boss Biome Renderer OR Fallback 3 Classic Bosses
   // --------------------------------------------------------------------------
   if (en.kind === 'boss') {
+    const bossEnraged = en.hp <= en.maxHp * 0.5;
     if (en.biomeBoss) {
-      drawBiomeBoss(ctx, x, y, f, en.biomeBoss, en.aiState, flash, now);
+      drawBiomeBoss(ctx, x, y, f, en.biomeBoss, en.aiState, flash, now, bossEnraged);
       drawEnemyOverlays(ctx, en, now);
       return;
     }
     const bv: BossVariant = en.bossVariant ?? 'abyssOverlord';
+    const fallbackBossId =
+      bv === 'forestWolf'
+        ? 'forest_wolf_king'
+        : bv === 'crystalQueen'
+        ? 'crystal_wing_queen'
+        : 'final_abyss_watcher';
+    const bossFrame: 0 | 1 | 2 | 3 =
+      en.aiState === 'telegraph'
+        ? 1
+        : en.aiState === 'attack' || en.aiState === 'orbCast'
+        ? 2
+        : bossEnraged
+        ? 3
+        : 0;
+    if (drawModularBoss(ctx, fallbackBossId, x, y, 58, bossFrame, f, flash, Math.round(Math.sin(now / 150) * 2))) {
+      drawEnemyOverlays(ctx, en, now);
+      return;
+    }
     const pulse = Math.sin(now / 150) * 2;
     const isTel = en.aiState === 'telegraph';
 

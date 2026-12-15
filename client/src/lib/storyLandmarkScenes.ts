@@ -18,6 +18,7 @@ import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import type { TownSeason } from './townSeason';
 import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import { drawModularSpriteBottom } from './modularHdSprites';
 import {
   drawCachedFoliageCanopy,
   type FoliagePalette,
@@ -1502,6 +1503,8 @@ function renderSchoolPlaza(
   }
 
   // === CENTERPIECE: CLASSICAL RED-BRICK & CREAM-STONE ACADEMY ARCHWAY + GILDED CLOCKTOWER ===
+  const hdSchoolDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_school_main', 320, 238, 466, 232);
+  if (!hdSchoolDrawn) {
   // Clocktower shaft with full staggered red-brick masonry
   drawBevelPanel(ctx, 272, 34, 96, 98, brickBase, brickLight, brickDark, '#241010');
   drawBrickMasonry(272, 38, 96, 92, 91);
@@ -1703,6 +1706,7 @@ function renderSchoolPlaza(
   drawBevelPanel(ctx, 454, 195, 186, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
   fillR(ctx, 0, 201, 186, 2, 'rgba(20, 10, 10, 0.28)');
   fillR(ctx, 454, 201, 186, 2, 'rgba(20, 10, 10, 0.28)');
+  }
 
   // Lush seasonal trees framing both sides of the campus courtyard
   drawSeasonalTree(ctx, 76, 224, 1.05, pal, timeMs, 11);
@@ -2386,6 +2390,8 @@ function renderZhaoshengPlaza(
   // === CENTERPIECE: OBSIDIAN-GLASS & BURNISHED-GOLD ZHAOSHENG SKYSCRAPER ===
   const towerX = 166;
   const towerW = 308;
+  const hdTowerDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_zhaosheng_tower', 320, 244, 308, 242);
+  if (!hdTowerDrawn) {
   // Upper obsidian glass curtain wall rising off the top edge
   drawBevelPanel(
     ctx,
@@ -2598,6 +2604,7 @@ function renderZhaoshengPlaza(
         fillR(ctx, fx, fy + 4.5, 3, 2, '#fef08a'); // golden corporate crest bar
       }
     }
+  }
   }
 
   // === HOTSPOT PROP 1: 📊 Financial Ticker Billboard (`Z-CAPITAL +404%`) on Left Facade ===
@@ -3331,6 +3338,8 @@ function renderFortressPlaza(
   // === CENTERPIECE: FORTIFIED 3-STORY TIMBER & FIELDSTONE HOMESTEAD FORTRESS ===
   const hx = 178;
   const hw = 216;
+  const hdFortressDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_fortress_citadel', hx + hw / 2, 248, 256, 232);
+  if (!hdFortressDrawn) {
   // Warm chimney + gentle cozy curling stove smoke puffs rising into mountain sky!
   drawBevelPanel(ctx, hx + 168, 42, 22, 54, '#64748b', '#94a3b8', '#334155', '#1e293b');
   drawBevelPanel(ctx, hx + 165, 39, 28, 5, '#475569', '#cbd5e1', '#1e293b', '#0f172a');
@@ -3641,6 +3650,7 @@ function renderFortressPlaza(
   // Armored conduit cable climbing up toward rooftop solar array
   fillR(ctx, hx + 60, 134, 2, 76, '#1e293b');
   drawLayeredHalo(ctx, hx + 54, 220, night ? 14 : 9, '52, 211, 153', night ? 0.28 : 0.16, 2);
+  }
 
   // === COURTYARD SNOWY-GRAVEL COMPOUND GROUND (y = 242..360) ===
   const groundBase = season === 'winter' ? (night ? '#5a708a' : '#cfdce8') : night ? '#333b42' : '#78716c';
