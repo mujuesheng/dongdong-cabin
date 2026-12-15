@@ -3862,8 +3862,8 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   );
 
   if (hdSeasideDrawn) {
-    // 1. Canonical parked express train on the exposed top-left coastal steel rail (bottomY = 186)!
-    //    Matches Normal Vintage / K404 Cursed / K404 Astral skin identically with Forest Station!
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE SEASIDE CLEAN PLATE ===
+    // L1: Canonical 3-livery parked express train on exposed top-left steel rail (bottomY = 186)
     const trainVis = resolveCanonicalTrainVisuals(state.skyMode);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 24, 186, 67, 46);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.loco, 94, 186, 74, 54);
@@ -3873,7 +3873,9 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       state.timeMs
     );
 
-    // 2. True alpha-isolated independent harbor fishing boat bobbing gently on calm bay water!
+    // L2a: Independent Beach Umbrella + Coastal Station Shelter + Independent Harbor Boat
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_station', 74, 260, 155, 85);
+    drawModularSpriteBottom(ctx, 'buildings', 'prop_beach_umbrella', 177, 263, 64, 59);
     drawIndependentBobbingBoat(ctx, 'prop_seaside_boat', 426, 279, 64, 50, state.timeMs, {
       phase: 0.5,
       bobAmp: 1.5,
@@ -3883,19 +3885,21 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       foamColor: lighthouseCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.65)',
     });
 
-    // 3. Ocean & tide-pool sparkles!
-    drawHdSceneLiveMotion(
+    // L2b: Independent Swappable Lighthouse (Cursed vs Purified) + Live Rotating Searchlight Beam!
+    drawModularSpriteBottom(
       ctx,
-      lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
-      state.timeMs,
-      state.skyMode,
-      { cursed: !lighthouseCleared }
+      'buildings',
+      lighthouseCleared ? 'landmark_lighthouse_purified' : 'landmark_lighthouse_cursed',
+      584,
+      206,
+      115,
+      178
     );
-    // Keep a live sweeping searchlight beam rotating from the cliff lighthouse lantern!
+
     const sweep = Math.sin(t * 0.72);
     const beamLen = 210 + Math.abs(sweep) * 55;
-    const beamEndX = 574 - beamLen;
-    const beamEndY = 76 + sweep * 42;
+    const beamEndX = 584 - beamLen;
+    const beamEndY = 64 + sweep * 42;
     const beamAlpha = !lighthouseCleared
       ? 0.24
       : state.skyMode === 'night'
@@ -3908,20 +3912,21 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       ? `rgba(103, 232, 249, ${beamAlpha})`
       : `rgba(254, 243, 199, ${beamAlpha})`;
     ctx.beginPath();
-    ctx.moveTo(574, 70);
+    ctx.moveTo(584, 56);
     ctx.lineTo(beamEndX, beamEndY - 22);
     ctx.lineTo(beamEndX, beamEndY + 26);
-    ctx.lineTo(574, 76);
+    ctx.lineTo(584, 62);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Restore Sea-Breeze Café Otter Barista 阿浪 visibly behind the wooden café window!
+    // L2c: Independent Sea-Breeze Café + Otter Barista 阿浪 cleanly inside the café window!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_cafe', 517, 268, 105, 90);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(490, 220, 36, 23);
+    ctx.rect(496, 230, 38, 24);
     ctx.clip();
-    drawNb3Sprite(ctx, 'booth_otter_chef', 508, 254, {
+    drawNb3Sprite(ctx, 'booth_otter_chef', 515, 265, {
       facing: 'left',
       moving: false,
       timeMs: state.timeMs,
@@ -3930,6 +3935,15 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       entityKey: 'seaside_otter_chef',
     });
     ctx.restore();
+
+    // L4: Ocean & tide-pool sparkles!
+    drawHdSceneLiveMotion(
+      ctx,
+      lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
+      state.timeMs,
+      state.skyMode,
+      { cursed: !lighthouseCleared }
+    );
   } else {
     // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
     drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);

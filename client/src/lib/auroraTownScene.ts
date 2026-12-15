@@ -9,10 +9,11 @@
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { drawHdSceneBackdrop, getLoadedHdSceneImage } from './hdSceneBackdrop';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import {
   drawHdSceneLiveMotion,
   drawRisingSteamPlumes,
+  drawSwayingIndependentTree,
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
@@ -3681,7 +3682,24 @@ export function renderAuroraTownScene(
   const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
   const auroraSceneId = manorCleared ? 'outer_aurora' : 'outer_aurora_cursed';
   if (drawHdSceneBackdrop(ctx, auroraSceneId, AURORA_W, AURORA_H, skyMode)) {
-    // 1. Canonical parked express train peeking cleanly on the far-left snowy rail behind Aurora Station!
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE AURORA CLEAN PLATE ===
+    // L1a: Independent swaying background snow-pine trees (rooted at trunk bottom, ZERO background drag!)
+    const bgPines: readonly [number, number, number, number, boolean][] = [
+      [20, 212, 75, 0.3, false],
+      [128, 211, 70, 1.4, true],
+      [248, 211, 70, 2.3, false],
+      [403, 212, 75, 3.1, true],
+      [500, 214, 78, 4.2, false],
+    ];
+    for (const [tx, ty, sz, ph, flip] of bgPines) {
+      drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', tx, ty, sz, sz, timeMs, {
+        phase: ph,
+        swayAmp: 0.028,
+        flipX: flip,
+      });
+    }
+
+    // L1b: Canonical 3-livery parked express train on exposed far-left snowy steel rail (behind Aurora Station!)
     const trainVis = resolveCanonicalTrainVisuals(skyMode);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 19, 228, 73, 49);
     drawRisingSteamPlumes(
@@ -3689,17 +3707,26 @@ export function renderAuroraTownScene(
       [{ x: 30, y: 186, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
       timeMs
     );
-    // Foreground station house re-blit (x=51..134, y=150..250) so the train parks naturally BEHIND Aurora Station!
-    const auroraImg = getLoadedHdSceneImage(auroraSceneId);
-    if (auroraImg) {
-      const sx = Math.round((51 / AURORA_W) * auroraImg.naturalWidth);
-      const sy = Math.round((150 / AURORA_H) * auroraImg.naturalHeight);
-      const sw = Math.round((83 / AURORA_W) * auroraImg.naturalWidth);
-      const sh = Math.round((100 / AURORA_H) * auroraImg.naturalHeight);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(auroraImg, sx, sy, sw, sh, 51, 150, 83, 100);
-    }
 
+    // L2: Independent Buildings & Swappable Cursed/Purified Snowstorm Manor!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_aurora_station', 88, 260, 91, 107);
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_cocoa_chalet', 181, 261, 118, 112);
+    drawModularSpriteBottom(ctx, 'buildings', 'prop_aurora_belltower', 454, 261, 80, 172);
+    drawModularSpriteBottom(
+      ctx,
+      'buildings',
+      manorCleared ? 'landmark_manor_purified' : 'landmark_manor_cursed',
+      571,
+      262,
+      130,
+      168
+    );
+
+    // L3: Foreground swaying corner snow pines
+    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 16, 359, 65, 75, timeMs, { phase: 0.9, swayAmp: 0.03 });
+    drawSwayingIndependentTree(ctx, 'props', 'nature_snow_pine', 623, 359, 65, 75, timeMs, { phase: 2.6, swayAmp: 0.03, flipX: true });
+
+    // L4: Aurora shimmer, chimney smoke, crystal ice glints & falling snow!
     drawHdSceneLiveMotion(ctx, auroraSceneId, timeMs, skyMode, { cursed: !manorCleared });
     return;
   }

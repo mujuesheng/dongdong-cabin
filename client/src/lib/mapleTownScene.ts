@@ -9,10 +9,11 @@
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { drawHdSceneBackdrop, getLoadedHdSceneImage } from './hdSceneBackdrop';
+import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import {
   drawHdSceneLiveMotion,
   drawRisingSteamPlumes,
+  drawSwayingIndependentTree,
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
@@ -4095,7 +4096,25 @@ export function renderMapleTownScene(
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const mapleSceneId = mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed';
   if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
-    // 1. Canonical parked express train peeking cleanly on the far-left autumn steel rail behind Maple Station!
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE MAPLE CLEAN PLATE ===
+    // L1a: Independent swaying crimson autumn maple trees (ZERO background drag!)
+    const bgMaples: readonly [number, number, number, number, boolean][] = [
+      [24, 217, 90, 0.2, false],
+      [121, 215, 80, 1.3, true],
+      [246, 222, 95, 2.4, false],
+      [361, 215, 82, 3.3, true],
+      [508, 214, 88, 4.1, false],
+      [622, 206, 92, 5.0, true],
+    ];
+    for (const [tx, ty, sz, ph, flip] of bgMaples) {
+      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tx, ty, sz, sz, timeMs, {
+        phase: ph,
+        swayAmp: 0.034,
+        flipX: flip,
+      });
+    }
+
+    // L1b: Canonical 3-livery parked express train on exposed far-left steel rail (behind Maple Station!)
     const trainVis = resolveCanonicalTrainVisuals(skyMode);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 17, 232, 73, 49);
     drawRisingSteamPlumes(
@@ -4103,32 +4122,39 @@ export function renderMapleTownScene(
       [{ x: 26, y: 190, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
       timeMs
     );
-    // Foreground station building re-blit (x=48..130, y=160..250) so the train parks naturally BEHIND Maple Station!
-    const mapleImg = getLoadedHdSceneImage(mapleSceneId);
-    if (mapleImg) {
-      const sx = Math.round((48 / MAPLE_W) * mapleImg.naturalWidth);
-      const sy = Math.round((160 / MAPLE_H) * mapleImg.naturalHeight);
-      const sw = Math.round((82 / MAPLE_W) * mapleImg.naturalWidth);
-      const sh = Math.round((90 / MAPLE_H) * mapleImg.naturalHeight);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(mapleImg, sx, sy, sw, sh, 48, 160, 82, 90);
-    }
 
-    drawHdSceneLiveMotion(ctx, mapleSceneId, timeMs, skyMode, { cursed: !mapleParadeCleared });
-    // Restore Taiyaki & Matcha Stall Shiba Chef behind the warm-lit wooden stall window!
+    // L2: Independent Buildings, Stalls & Swappable Cursed/Purified Grand Torii Gate!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_maple_station', 82, 256, 98, 99);
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_taiyaki_stall', 178, 256, 120, 97);
+    // Shiba Chef visibly serving inside the warm golden Taiyaki stall window!
     ctx.save();
     ctx.beginPath();
-    ctx.rect(138, 198, 74, 29);
+    ctx.rect(136, 202, 82, 32);
     ctx.clip();
-    drawNb3Sprite(ctx, 'outer_shiba_chef', 175, 240, {
+    drawNb3Sprite(ctx, 'outer_shiba_chef', 177, 248, {
       facing: 'right',
       moving: false,
       timeMs,
-      scale: 0.66,
+      scale: 0.68,
       drawShadow: false,
       entityKey: 'maple_shiba_chef',
     });
     ctx.restore();
+
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_umbrella_stall', 398, 256, 94, 86);
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_ema_rack', 479, 256, 81, 86);
+    drawModularSpriteBottom(
+      ctx,
+      'buildings',
+      mapleParadeCleared ? 'landmark_torii_purified' : 'landmark_torii_cursed',
+      572,
+      258,
+      125,
+      145
+    );
+
+    // L4: Koi stream sparkles & drifting autumn maple leaves!
+    drawHdSceneLiveMotion(ctx, mapleSceneId, timeMs, skyMode, { cursed: !mapleParadeCleared });
     return;
   }
   const t = timeMs / 1000;

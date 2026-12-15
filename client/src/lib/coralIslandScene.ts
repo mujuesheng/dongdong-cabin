@@ -12,7 +12,11 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
-import { drawHdSceneLiveMotion, drawIndependentBobbingBoat } from './hdSceneLiveMotion';
+import {
+  drawHdSceneLiveMotion,
+  drawIndependentBobbingBoat,
+  drawSwayingIndependentTree,
+} from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
@@ -4412,7 +4416,8 @@ export function renderCoralIslandScene(
   const t = timeMs / 1000;
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
-    // 1. True alpha-isolated independent bobbing Left Sailboat (floating cleanly behind the left wooden pier!)
+    // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
+    // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
     drawIndependentBobbingBoat(ctx, 'prop_coral_sailboat', 45, 231, 66, 62, timeMs, {
       phase: 0.4,
       bobAmp: 1.6,
@@ -4422,8 +4427,6 @@ export function renderCoralIslandScene(
       foamWidth: 44,
       foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.64)',
     });
-
-    // 2. True alpha-isolated independent bobbing Right Ghost Ship / Purified Galleon behind the teal pier!
     drawIndependentBobbingBoat(
       ctx,
       ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
@@ -4443,14 +4446,19 @@ export function renderCoralIslandScene(
       }
     );
 
-    drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
-    // Restore live Lagoon Dolphin Guide 泡泡 & Coconut Tiki Bar Parrot Bartender!
+    // L2a: Live Lagoon Dolphin Guide 泡泡 + 3 Independent Swaying Midground Coconut Palms!
     drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, timeMs, { phase: 0.3, swayAmp: 0.04 });
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, timeMs, { phase: 1.6, swayAmp: 0.042, flipX: true });
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, timeMs, { phase: 2.9, swayAmp: 0.04 });
+
+    // L2b: Independent Coconut Tiki Bar (+ Parrot Bartender!) & Independent Transparent Pearl-Clam Arch!
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_tiki_bar', 177, 258, 126, 105);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(138, 196, 76, 30);
+    ctx.rect(138, 198, 76, 34);
     ctx.clip();
-    drawNb3Sprite(ctx, 'outer_parrot_bartender', 176, 241, {
+    drawNb3Sprite(ctx, 'outer_parrot_bartender', 176, 245, {
       facing: 'right',
       moving: false,
       timeMs,
@@ -4459,6 +4467,15 @@ export function renderCoralIslandScene(
       entityKey: 'coral_parrot_bartender',
     });
     ctx.restore();
+
+    drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_pearl_arch', 384, 262, 98, 112);
+
+    // L3: 2 Foreground Corner Swaying Coconut Palms (rooted cleanly on beach corners!)
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, timeMs, { phase: 0.9, swayAmp: 0.038 });
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, timeMs, { phase: 2.3, swayAmp: 0.038, flipX: true });
+
+    // L4: Turquoise coral lagoon sparkles!
+    drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
     return;
   }
 

@@ -1,7 +1,8 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
 import type { HdSceneId } from './hdSceneBackdrop';
-import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
+import { drawModularSpriteBottom, drawModularSpriteCentered, getModularImage } from './modularHdSprites';
+import { SINGLE_HD_BBOXES } from './modularHdBboxes';
 import { hash2d, px, rect } from './pixelRenderer';
 
 /**
@@ -59,6 +60,48 @@ export function resolveCanonicalTrainVisuals(skyMode: SkyMode): CanonicalTrainVi
     headlampRgbaDay: 'rgba(254, 240, 138, 0.12)',
     headlampRgbaNight: 'rgba(254, 240, 138, 0.24)',
   };
+}
+
+/**
+ * Draws a TRUE alpha-isolated independent tree sprite gently swaying around its rooted trunk base!
+ * Uses horizontal shear anchored strictly at bottom-center (cx, bottomY) so roots NEVER slide
+ * and ZERO background pixels are ever dragged!
+ */
+export function drawSwayingIndependentTree(
+  ctx: CanvasRenderingContext2D,
+  cat: 'buildings' | 'props',
+  spriteName: string,
+  cx: number,
+  bottomY: number,
+  maxW: number,
+  maxH: number,
+  timeMs: number,
+  opts?: { phase?: number; swayAmp?: number; speed?: number; flipX?: boolean }
+): boolean {
+  const img = getModularImage(cat, spriteName);
+  if (!img) return false;
+  const bbox = SINGLE_HD_BBOXES[`${cat}/${spriteName}`] ?? ([0, 0, img.naturalWidth, img.naturalHeight] as const);
+  const [x0, y0, x1, y1] = bbox;
+  const sw = Math.max(1, x1 - x0);
+  const sh = Math.max(1, y1 - y0);
+  const scale = Math.min(maxW / sw, maxH / sh);
+  const dw = Math.max(1, Math.round(sw * scale));
+  const dh = Math.max(1, Math.round(sh * scale));
+
+  const phase = opts?.phase ?? 0;
+  const speed = opts?.speed ?? 0.0015;
+  const swayAmp = opts?.swayAmp ?? 0.032;
+  // Compound gentle breeze wave so neighboring trees feel organic rather than robotic
+  const skewX = (Math.sin(timeMs * speed + phase) * 0.72 + Math.sin(timeMs * speed * 2.1 + phase * 1.7) * 0.28) * swayAmp;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(cx), Math.round(bottomY));
+  ctx.transform(1, 0, -skewX, 1, 0, 0);
+  if (opts?.flipX) ctx.scale(-1, 1);
+  ctx.drawImage(img, x0, y0, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+  ctx.restore();
+  return true;
 }
 
 /**
