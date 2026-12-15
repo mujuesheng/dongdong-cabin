@@ -135,7 +135,10 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             ctx.font = 'bold 5px monospace';
             ctx.fillText('z', 49, Math.round(19 - ((zf + 5) % 10)));
           } else if (SINGLE_ACTION_POSE_MAP[previewMode]) {
-            if (previewMode === 'sit') {
+            const seatedPreview =
+              previewMode === 'sit' ||
+              (previewMode === 'hold' && (config.species === 'dongdong' || config.species === 'mingsu'));
+            if (seatedPreview) {
               // Subtle wooden pixel bench/stool behind character so seated posture reads naturally
               ctx.fillStyle = 'rgba(24, 14, 8, 0.22)';
               ctx.fillRect(17, 62, 30, 3);
@@ -155,7 +158,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             const actOpts = {
               facing: 'right' as const,
               scale: 1.15,
-              drawShadow: previewMode !== 'sit',
+              drawShadow: !seatedPreview,
               offsetY: danceBobY,
               timeMs: t,
               breathe: previewMode !== 'dance',

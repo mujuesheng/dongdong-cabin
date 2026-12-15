@@ -672,7 +672,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       x: 224,
       y: 268,
       facing: 'left',
-      pose: 'sit_b',
+      pose: 'hold_item',
       activityLabel: '🍜 吧台嗦叉烧豚骨拉面 + 波霸奶茶',
       drinkName: '招牌叉烧豚骨拉面',
       greeting: MINGSU_PROFILE.ramenGreeting,
