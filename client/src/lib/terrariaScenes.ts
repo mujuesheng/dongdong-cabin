@@ -1,8 +1,9 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdSceneBackdrop, getLoadedHdSceneImage, type HdSceneId } from './hdSceneBackdrop';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
-import type { RoomDecorConfig } from './world';
+import { getCompleteFurnitureSet, type RoomDecorConfig } from './world';
+import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import type { TownSeason } from './townSeason';
 import { hash2d, px, rect } from './pixelRenderer';
 import {
@@ -381,6 +382,90 @@ const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>
 export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
   ctx.imageSmoothingEnabled = false;
   if (drawHdSceneBackdrop(ctx, (`outdoor_${s.zone}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode)) {
+    // Dynamic live HD overlays strictly aligned with our NB3-cleaned HD scene plates!
+    if (s.zone === 'farm') {
+      // 1. Live rotating HD windmill sails mounted on the bronze hub (510, 134)
+      const bladeAngle = (s.timeMs / 2600) % (Math.PI * 2);
+      drawModularSpriteCentered(ctx, 'buildings', 'bld_windmill_blades', 510, 134, 108, 108, {
+        rotation: bladeAngle,
+      });
+      // 2. Live 4-stage HD pixel crops planted cleanly inside the 6 dark-soil planter beds
+      const bedCols = [244, 320, 396];
+      const bedRows = [228, 258];
+      const cropCount = s.crops.length;
+      for (let i = 0; i < Math.min(cropCount, 12); i++) {
+        const stage = Math.max(0, Math.min(3, Math.floor(s.crops[i] ?? 0)));
+        if (stage <= 0 && cropCount > 6 && i >= 6) continue;
+        const cellIdx = i % 6;
+        const col = cellIdx % 3;
+        const row = Math.floor(cellIdx / 3);
+        const subOffset = cropCount > 6 ? (i < 6 ? -16 : 16) : 0;
+        const cx = bedCols[col] + subOffset;
+        const by = bedRows[row];
+        const sz = stage === 0 ? 18 : stage === 1 ? 24 : stage === 2 ? 30 : 34;
+        const sway = stage >= 2 ? Math.round(Math.sin(s.timeMs / 680 + i * 1.1)) : 0;
+        drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
+      }
+    } else if (s.zone === 'station' && s.trainProgress !== null) {
+      // Live HD vintage train riding strictly on the exposed steel rail (bottomY = 232)
+      const tx = Math.round(s.trainProgress * 2);
+      const railBottomY = 232;
+      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 38, railBottomY, 83, 57);
+      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_car', tx + 120, railBottomY, 83, 57);
+      drawModularSpriteBottom(ctx, 'buildings', 'prop_vintage_train_loco', tx + 206, railBottomY, 93, 67);
+
+      // Billowing pixel steam plumes from the locomotive chimney
+      const docked = Boolean(s.trainDocked);
+      const puffCount = docked ? 6 : 5;
+      for (let pIdx = 0; pIdx < puffCount; pIdx++) {
+        const prog = (s.timeMs / (docked ? 2100 : 860) + pIdx / puffCount) % 1;
+        const sx = docked
+          ? Math.round(tx + 224 + Math.sin(prog * 6.5 + pIdx * 1.2) * (3 + prog * 4) - prog * 9)
+          : Math.round(tx + 222 - prog * 54);
+        const sy = Math.round(176 - prog * (docked ? 36 : 26));
+        const sr = Math.round((docked ? 3 : 5) + prog * (docked ? 8 : 9));
+        ctx.save();
+        ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
+        drawSteppedPixelCircle(ctx, sx, sy, sr, '#f8fafc');
+        ctx.restore();
+      }
+
+      // Warm headlamp glow on the track at night/sunset
+      if (s.skyMode !== 'day') {
+        ctx.save();
+        ctx.fillStyle = s.skyMode === 'night' ? 'rgba(254, 240, 138, 0.24)' : 'rgba(254, 240, 138, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(tx + 244, 198);
+        ctx.lineTo(tx + 344, 178);
+        ctx.lineTo(tx + 344, 232);
+        ctx.lineTo(tx + 244, 208);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Foreground occlusion pass: re-blit the station pavilion, vending machine & platform
+      // over the passing train so the train travels cleanly BEHIND the station!
+      const stationImg = getLoadedHdSceneImage('outdoor_station');
+      if (stationImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(146, 146);
+        ctx.lineTo(188, 108);
+        ctx.lineTo(342, 108);
+        ctx.lineTo(382, 146);
+        ctx.lineTo(382, 180);
+        ctx.lineTo(444, 180);
+        ctx.lineTo(486, 224);
+        ctx.lineTo(486, 274);
+        ctx.lineTo(138, 274);
+        ctx.closePath();
+        ctx.clip();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(stationImg, 0, 0, WORLD_W, WORLD_H);
+        ctx.restore();
+      }
+    }
     return;
   }
   const season: TownSeason = s.season ?? 'spring';
@@ -518,9 +603,34 @@ export interface IndoorRenderState {
 
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
-  if (drawHdSceneBackdrop(ctx, (`indoor_${s.room}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true })) {
-    if (s.room === 'living' && s.resting && s.onDrawSleeper) {
-      s.onDrawSleeper(ctx);
+  const useHdIndoor = s.room !== 'living' || getCompleteFurnitureSet(s.decor) === 'stardew';
+  if (useHdIndoor && drawHdSceneBackdrop(ctx, (`indoor_${s.room}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true })) {
+    if (s.room === 'living') {
+      // Dim fireplace firebox cleanly when player extinguishes the hearth
+      if (!s.fireOn) {
+        rect(ctx, 368, 152, 42, 34, 'rgba(15, 10, 12, 0.72)');
+      }
+      // Show opened treasure chest overlay when unlocked
+      if (s.chestUnlocked) {
+        drawModularSpriteBottom(ctx, 'props', 'prop_chest_open', 465, 310, 52, 46);
+      }
+      // Draw sleeper on the pillow, then re-blit the HD bed quilt cleanly over the body!
+      if (s.resting && s.onDrawSleeper) {
+        s.onDrawSleeper(ctx);
+        const livingImg = getLoadedHdSceneImage('indoor_living');
+        if (livingImg) {
+          const sx = Math.round((546 / WORLD_W) * livingImg.naturalWidth);
+          const sy = Math.round((188 / WORLD_H) * livingImg.naturalHeight);
+          const sw = Math.round((88 / WORLD_W) * livingImg.naturalWidth);
+          const sh = Math.round((64 / WORLD_H) * livingImg.naturalHeight);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(livingImg, sx, sy, sw, sh, 546, 188, 88, 64);
+        }
+      }
+      // Subtle evening veil when the room lamp is switched off
+      if (!s.lampOn) {
+        rect(ctx, 0, 0, WORLD_W, WORLD_H, 'rgba(12, 16, 36, 0.24)');
+      }
     }
     return;
   }

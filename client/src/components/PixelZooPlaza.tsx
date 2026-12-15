@@ -19,6 +19,7 @@ import {
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
+import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 
 const ZOO_OAK_PALETTE: FoliagePalette = {
@@ -258,7 +259,31 @@ function drawMonumentalZooPlaza(
   const isNight = effectiveSky === 'night';
   const isSunset = effectiveSky === 'sunset';
   const isDay = effectiveSky === 'day';
+  const gateHover = hovered === 'zooGate';
 
+  const hdZooDrawn = drawHdSceneBackdrop(
+    ctx,
+    zooCleared ? 'zoo_plaza_purified' : 'zoo_plaza_cursed',
+    W,
+    H,
+    effectiveSky
+  );
+
+  if (hdZooDrawn) {
+    // Live creeping cyan-indigo abyssal mist rolling beneath the cursed 404 gate!
+    if (!zooCleared) {
+      for (let m = 0; m < 8; m++) {
+        const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
+        const dir = m % 2 === 0 ? 1 : -1;
+        const mx = Math.round(320 + dir * mp * 124 + Math.sin(t * 1.6 + m) * 10);
+        const my = Math.round(234 + (m % 3) * 7 + Math.sin(t * 2 + m) * 2);
+        const env = Math.sin(mp * Math.PI);
+        const mw = 28 + (m % 3) * 14;
+        p(ctx, mx - mw / 2, my, mw, 5, `rgba(34, 211, 238, ${(0.24 * env).toFixed(2)})`);
+        p(ctx, mx - mw / 3, my + 3, (mw * 2) / 3, 4, `rgba(79, 70, 229, ${(0.22 * env).toFixed(2)})`);
+      }
+    }
+  } else {
   // 1. Atmospheric Sky Vault
   const sky = ctx.createLinearGradient(0, 0, 0, 220);
   if (!zooCleared) {
@@ -553,7 +578,6 @@ function drawMonumentalZooPlaza(
   }
 
   // 5. MONUMENTAL CENTERPIECE: Grand 404 Zoo Archway Gatehouse (x=156..484, y=42..246!)
-  const gateHover = hovered === 'zooGate';
   const hdZooGateDrawn = drawModularSpriteBottom(
     ctx,
     'buildings',
@@ -1024,6 +1048,7 @@ function drawMonumentalZooPlaza(
     p(ctx, 550, 241, 16, 2, '#1e3a5f');
   }
   p(ctx, 560, 248, 4, 14, zooCleared ? '#78350f' : '#271206');
+  }
 
   // 9. Y-sorted Player & Companion Pet walking freely across the 2D collision-aware plaza!
   const timeMs = t * 1000;

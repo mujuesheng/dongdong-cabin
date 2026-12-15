@@ -3847,7 +3847,40 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
 
   const lighthouseCleared = Boolean(state.lighthouseCleared);
 
-  if (!drawHdSceneBackdrop(ctx, 'outer_seaside', SEASIDE_W, SEASIDE_H, state.skyMode)) {
+  const hdSeasideDrawn = drawHdSceneBackdrop(
+    ctx,
+    lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
+    SEASIDE_W,
+    SEASIDE_H,
+    state.skyMode
+  );
+
+  if (hdSeasideDrawn) {
+    // Keep a live sweeping searchlight beam rotating from the cliff lighthouse lantern!
+    const sweep = Math.sin(t * 0.72);
+    const beamLen = 210 + Math.abs(sweep) * 55;
+    const beamEndX = 574 - beamLen;
+    const beamEndY = 76 + sweep * 42;
+    const beamAlpha = !lighthouseCleared
+      ? 0.24
+      : state.skyMode === 'night'
+        ? 0.26
+        : state.skyMode === 'sunset'
+          ? 0.16
+          : 0.09;
+    ctx.save();
+    ctx.fillStyle = !lighthouseCleared
+      ? `rgba(103, 232, 249, ${beamAlpha})`
+      : `rgba(254, 243, 199, ${beamAlpha})`;
+    ctx.beginPath();
+    ctx.moveTo(574, 70);
+    ctx.lineTo(beamEndX, beamEndY - 22);
+    ctx.lineTo(beamEndX, beamEndY + 26);
+    ctx.lineTo(574, 76);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  } else {
     // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
     drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);
 

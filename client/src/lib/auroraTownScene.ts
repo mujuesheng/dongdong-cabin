@@ -3674,7 +3674,7 @@ export function renderAuroraTownScene(
   params: RenderAuroraSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
-  if (drawHdSceneBackdrop(ctx, 'outer_aurora', AURORA_W, AURORA_H, skyMode)) {
+  if (drawHdSceneBackdrop(ctx, manorCleared ? 'outer_aurora' : 'outer_aurora_cursed', AURORA_W, AURORA_H, skyMode)) {
     return;
   }
   const t = timeMs / 1000;

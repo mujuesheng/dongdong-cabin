@@ -36,11 +36,17 @@ export type HdSceneId =
   | 'building_ramen_interior'
   | 'building_magic_shop_interior'
   | 'building_tavern_interior'
-  // 外域四大旅行小镇 + 电玩厅 + 3 大故事地标外景 (8)
+  // 外域四大旅行小镇 + 电玩厅 + 3 大故事地标外景 + 5 大诡异/净化差分 (14)
   | 'outer_seaside'
+  | 'outer_seaside_cursed'
   | 'outer_aurora'
+  | 'outer_aurora_cursed'
   | 'outer_maple'
+  | 'outer_maple_cursed'
   | 'outer_coral'
+  | 'outer_coral_cursed'
+  | 'zoo_plaza_cursed'
+  | 'zoo_plaza_purified'
   | 'outer_arcade'
   | 'landmark_school'
   | 'landmark_zhaosheng'
@@ -61,11 +67,51 @@ export type HdSceneId =
  */
 export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-START
-  // Disabled whole-scene flat overrides: upgrading via modular HD buildings, props, and cursed/purified state variants instead!
+  'indoor_living',
+  'indoor_loft',
+  'indoor_sunroom',
+  'outdoor_yard',
+  'outdoor_pond',
+  'outdoor_farm',
+  'outdoor_station',
+  'outdoor_hotspring',
+  'outdoor_market',
+  'building_barn',
+  'building_windmill',
+  'building_school_interior',
+  'building_zhaosheng_interior',
+  'building_seaside_cafe',
+  'building_lighthouse_interior',
+  'building_fortress_interior',
+  'building_ramen_interior',
+  'building_magic_shop_interior',
+  'building_tavern_interior',
+  'outer_seaside',
+  'outer_seaside_cursed',
+  'outer_aurora',
+  'outer_aurora_cursed',
+  'outer_maple',
+  'outer_maple_cursed',
+  'outer_coral',
+  'outer_coral_cursed',
+  'zoo_plaza_cursed',
+  'zoo_plaza_purified',
+  'outer_arcade',
+  'landmark_school',
+  'landmark_zhaosheng',
+  'landmark_fortress',
+  'game_dungeon_cavern',
+  'game_lyingflat_dorm',
+  'mystery_lighthouse',
+  'mystery_ghostship',
+  'mystery_snowstorm',
+  'mystery_midnight_zoo',
+  'mystery_maple_parade',
+  'mystery_midnight_train',
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd1';
+const HD_SCENE_VER = '20261215hd2';
 
 interface CachedSceneImg {
   img: HTMLImageElement;
@@ -103,6 +149,12 @@ export function preloadHdScenes(ids: readonly HdSceneId[]): void {
 export function isHdSceneReady(id: HdSceneId): boolean {
   const cached = getOrLoadHdScene(id);
   return cached !== null && cached.status === 'ready';
+}
+
+/** Exposes a loaded HD scene HTMLImageElement for clean foreground-layer re-blitting (e.g., station pavilion over rail train, bed quilt over sleeper). */
+export function getLoadedHdSceneImage(id: HdSceneId): HTMLImageElement | null {
+  const cached = getOrLoadHdScene(id);
+  return cached !== null && cached.status === 'ready' ? cached.img : null;
 }
 
 /**

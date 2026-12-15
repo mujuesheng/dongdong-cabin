@@ -4087,10 +4087,10 @@ export function renderMapleTownScene(
   params: RenderMapleSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
-  if (drawHdSceneBackdrop(ctx, 'outer_maple', MAPLE_W, MAPLE_H, skyMode)) {
+  const mapleParadeCleared = Boolean(params.mapleParadeCleared);
+  if (drawHdSceneBackdrop(ctx, mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed', MAPLE_W, MAPLE_H, skyMode)) {
     return;
   }
-  const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const t = timeMs / 1000;
 
   beginHiRes(ctx);

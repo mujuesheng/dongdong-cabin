@@ -4407,10 +4407,10 @@ export function renderCoralIslandScene(
   params: RenderCoralSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
-  if (drawHdSceneBackdrop(ctx, 'outer_coral', CORAL_W, CORAL_H, skyMode)) {
+  const ghostShipCleared = Boolean(params.ghostShipCleared);
+  if (drawHdSceneBackdrop(ctx, ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed', CORAL_W, CORAL_H, skyMode)) {
     return;
   }
-  const ghostShipCleared = Boolean(params.ghostShipCleared);
   const t = timeMs / 1000;
 
   ctx.save();
