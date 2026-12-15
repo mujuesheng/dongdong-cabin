@@ -6608,7 +6608,7 @@ export function renderBuildingInteriorScene(
     });
   }
 
-  if (buildingId === 'tavern_interior' && tavernPatrons.length > 0) {
+  if ((buildingId === 'tavern_interior' || buildingId === 'ramen_interior') && tavernPatrons.length > 0) {
     for (const patron of tavernPatrons) {
       drawables.push({
         y: patron.y,

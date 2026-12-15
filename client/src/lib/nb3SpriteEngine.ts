@@ -102,6 +102,8 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   town_xiaoyu: studio64('town_xiaoyu', 8, 52, { actionsFile: 'town_xiaoyu_actions' }),
   player_dongdong: studio64('player_dongdong', 8, 52, { actionsFile: 'player_dongdong_actions' }),
   town_dongdong: studio64('town_dongdong', 8, 52, { actionsFile: 'town_dongdong_actions' }),
+  player_mingsu: studio64('player_mingsu', 8, 52, { actionsFile: 'player_mingsu_actions' }),
+  town_mingsu: studio64('town_mingsu', 8, 52, { actionsFile: 'town_mingsu_actions' }),
 
   // === 2. Companion Pets (8 species × 9 native single-layer outfits = 72 sheets!) ===
   pet_bunny: cozy48('pet_bunny', 36, 43),
@@ -229,12 +231,13 @@ export const READY_PER_SKIN_ACTIONS: ReadonlySet<string> = new Set<string>([
   'cuicuisha_none', 'cuicuisha_hoodie', 'cuicuisha_overalls', 'cuicuisha_cloak', 'cuicuisha_plaid', 'cuicuisha_sweater', 'cuicuisha_cyber',
   'xiaoyu_none', 'xiaoyu_hoodie', 'xiaoyu_overalls', 'xiaoyu_cloak', 'xiaoyu_plaid', 'xiaoyu_sweater', 'xiaoyu_cyber',
   'dongdong_none', 'dongdong_hoodie', 'dongdong_overalls', 'dongdong_cloak', 'dongdong_plaid', 'dongdong_sweater', 'dongdong_cyber',
+  'mingsu_none', 'mingsu_hoodie', 'mingsu_overalls', 'mingsu_cloak', 'mingsu_plaid', 'mingsu_sweater', 'mingsu_cyber',
 ]);
 
-// Register all 23 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 161 sheets!)
+// Register all 24 playable species × 7 native single-layer NB3 outfits (none/swimwear + 6 outfits = 168 sheets!)
 const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
   'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
-  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui', 'lingxun', 'cuicuisha', 'xiaoyu', 'dongdong',
+  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui', 'lingxun', 'cuicuisha', 'xiaoyu', 'dongdong', 'mingsu',
 ];
 const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
   'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
@@ -391,6 +394,8 @@ export function preloadAllStudioNb3Sprites(): void {
     'town_xiaoyu',
     'player_dongdong',
     'town_dongdong',
+    'player_mingsu',
+    'town_mingsu',
     'pet_cat',
     'pet_shiba',
     'pet_bunny',

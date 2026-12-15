@@ -1067,7 +1067,10 @@ export function PixelOutdoorWorld({
   const keysRef = useRef<Set<string>>(new Set());
   const zoneCooldownRef = useRef<number>(0);
   const npcsRef = useRef<TownNpcRuntime[]>(
-    createZoneNpcs(zone, skyMode, { hideDongdong: character.species === 'dongdong' })
+    createZoneNpcs(zone, skyMode, {
+      hideDongdong: character.species === 'dongdong',
+      hideMingsu: character.species === 'mingsu',
+    })
   );
   const hoveredNpcIdRef = useRef<string | null>(null);
   const lastFrameMsRef = useRef<number>(0);
@@ -1312,9 +1315,12 @@ export function PixelOutdoorWorld({
   }, []);
 
   // Living world organic NPC refresh: re-sync outdoor residents when sky phase or player species changes or every ~55s
-  // so NPCs organically head to Windwhisper Tavern and NPC Dongdong auto-hides when player is playing as Dongdong!
+  // so NPCs organically head to Windwhisper Tavern/Ramen Shop and NPC Dongdong/MingSu auto-hide when player plays as them!
   useEffect(() => {
-    const opts = { hideDongdong: character.species === 'dongdong' };
+    const opts = {
+      hideDongdong: character.species === 'dongdong',
+      hideMingsu: character.species === 'mingsu',
+    };
     npcsRef.current = createZoneNpcs(zone, skyMode, opts);
     const id = window.setInterval(() => {
       npcsRef.current = createZoneNpcs(zone, skyMode, opts);
@@ -1335,7 +1341,10 @@ export function PixelOutdoorWorld({
       setTrainPhase('absent');
       setTrainProgress(null);
     }
-    npcsRef.current = createZoneNpcs(zone, skyMode, { hideDongdong: character.species === 'dongdong' });
+    npcsRef.current = createZoneNpcs(zone, skyMode, {
+      hideDongdong: character.species === 'dongdong',
+      hideMingsu: character.species === 'mingsu',
+    });
     hoveredNpcIdRef.current = null;
     clearFireworks();
     // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)

@@ -53,6 +53,15 @@ export type XiaoYuLocation =
   | 'market'
   | 'tavern_bar';
 
+export type MingSuLocation =
+  | 'ramen_shop'
+  | 'yard'
+  | 'pond'
+  | 'farm'
+  | 'station'
+  | 'hotspring'
+  | 'market';
+
 export interface TavernDynamicPatron {
   id: string;
   /** Optional outdoor TownNpcId that vacates outdoors while drinking here */
@@ -68,8 +77,8 @@ export interface TavernDynamicPatron {
   x: number;
   y: number;
   facing: 'left' | 'right';
-  /** Visual pose inside tavern (`sit_a` seated at table, `hold_item` drinking mug, `idle` standing) */
-  pose: 'sit_a' | 'hold_item' | 'idle';
+  /** Visual pose inside tavern/shop (`sit_a` seated, `sit_b` seated eating/drinking, `hold_item` holding cup, `idle` standing) */
+  pose: 'sit_a' | 'sit_b' | 'hold_item' | 'idle';
   activityLabel: string;
   drinkName: string;
   greeting: string;
@@ -96,12 +105,18 @@ export interface LivingWorldSnapshot {
   xiaoyuLocation: XiaoYuLocation;
   /** Human-readable status text for XiaoYu's current travel stop */
   xiaoyuStatusLabel: string;
+  /** Where 溟溯 (MingSu — cloud-pattern wolf who loves strolling Dongdong's Town & eating at the Ramen Shop!) is */
+  mingsuLocation: MingSuLocation;
+  /** Human-readable status text for MingSu's current activity */
+  mingsuStatusLabel: string;
   /** Outdoor town NPCs currently visiting Windwhisper Tavern (hide outdoors to prevent clones!) */
   npcsInTavern: ReadonlySet<TownNpcId>;
   /** Interior shop NPCs currently visiting Windwhisper Tavern (hide inside their shop/window to prevent clones!) */
   absentInteriorNpcs: ReadonlySet<string>;
   /** Full list of dynamic patrons currently inside Windwhisper Tavern (including Lingxun when inside) */
   tavernPatrons: readonly TavernDynamicPatron[];
+  /** Full list of dynamic diners currently eating inside the Night Market Ramen Shop (e.g., 溟溯!) */
+  ramenPatrons: readonly TavernDynamicPatron[];
 }
 
 // Per-session random salt so every visit feels genuinely alive and unpredictable!
@@ -314,6 +329,28 @@ export const XIAOYU_PROFILE = {
     '背后这对冰蓝渐变的羽毛翅膀最喜欢微凉的晚风，不过东东小镇的樱花温泉和暖黄灯笼也让我舍不得离开呢～',
     '在魔法穿衣镜里切换成「霜翼幻兽·萧羽」，就能换上我的 7 套霜蓝羽翼装束（连帽卫衣、丹宁工装、星霜披风、格纹衬衫、雪花毛衣、星轨战甲和霜翼泳裤）一起去探险哦！',
     '旅途不必赶路，在极光雪镇听风雪、在绒溪鱼塘看水波、在夜市尝一口热腾腾的拉面，每一处都是好风景✨',
+  ],
+} as const;
+
+export const MINGSU_PROFILE = {
+  id: 'npc_mingsu',
+  nb3SpriteId: 'town_mingsu',
+  name: '流云狼·溟溯',
+  shortName: '溟溯',
+  emoji: '🐺',
+  title: '红M帽流云狼 · 小镇漫步家 & 拉面馆头号常客',
+  accent: '#facc15',
+  dailyGiftCoins: 12,
+  ramenGreeting:
+    '哟，你也来拉面馆啦！我刚点了一碗加叉烧溏心蛋的招牌豚骨拉面，顺便再来杯波霸奶茶——热呼呼嗦一口简直太香了！🐺🍜',
+  outdoorGreeting:
+    '嗨！我刚在小镇里慢悠悠晃荡吹风呢～走累了准备一会儿再去夜市拉面馆嗦一碗热汤面，要不要一块儿？🐺✨',
+  lines: [
+    '喊我溟溯就好！平时最喜欢在东东的小镇四处闲逛看风景，逛饿了就直奔福瑞夜市的拉面馆加餐🍜🐺',
+    '拉面馆的招牌豚骨浓汤配上黑糖波霸珍珠奶茶，是我每次来夜市的必点套餐，店长拉面和主厨阿焰手艺一绝！🧋✨',
+    '头上这顶红色 M 字遮阳帽几乎是我出门标配——只有去樱花温泉换泳装泡汤时才会摘下来，露出额头正中的金白流云弯月纹🌙',
+    '在穿衣镜里选「流云狼·溟溯」，我的灰蓝樱花羽织、米杏冲锋金铃夹克、墨青流云魔导羽织、赛博战衣和温泉泳装等 7 套衣服全都能试穿哦！',
+    '有空多来拉面馆或者小镇路上偶遇我呀，今天心情超好，请你一起沾沾金白流云的好运气✨🐺',
   ],
 } as const;
 
@@ -579,10 +616,70 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     tavern_bar: '☕ 萧羽正在风语酒馆小憩歇脚',
   };
 
-  // 2. Build dynamic Windwhisper Tavern patrons (organic, weighted by day/dusk/night)
+  // 1d. Roll 溟溯's living schedule organically:
+  //     Loves strolling around Dongdong's Town & frequently pops into the Ramen Shop to eat hot ramen!
+  //     Strictly ONE location at any given moment (ZERO clones!).
+  const msRoll = hash01(baseSeed + 719);
+  let mingsuLocation: MingSuLocation;
+  if (skyMode === 'night') {
+    if (msRoll < 0.50) mingsuLocation = 'ramen_shop';
+    else if (msRoll < 0.66) mingsuLocation = 'market';
+    else if (msRoll < 0.80) mingsuLocation = 'hotspring';
+    else if (msRoll < 0.90) mingsuLocation = 'station';
+    else mingsuLocation = 'yard';
+  } else if (skyMode === 'sunset') {
+    if (msRoll < 0.44) mingsuLocation = 'ramen_shop';
+    else if (msRoll < 0.58) mingsuLocation = 'market';
+    else if (msRoll < 0.70) mingsuLocation = 'pond';
+    else if (msRoll < 0.80) mingsuLocation = 'yard';
+    else if (msRoll < 0.90) mingsuLocation = 'hotspring';
+    else mingsuLocation = 'station';
+  } else {
+    if (msRoll < 0.36) mingsuLocation = 'ramen_shop';
+    else if (msRoll < 0.50) mingsuLocation = 'yard';
+    else if (msRoll < 0.62) mingsuLocation = 'pond';
+    else if (msRoll < 0.74) mingsuLocation = 'farm';
+    else if (msRoll < 0.84) mingsuLocation = 'station';
+    else if (msRoll < 0.92) mingsuLocation = 'hotspring';
+    else mingsuLocation = 'market';
+  }
+
+  const mingsuStatusMap: Record<MingSuLocation, string> = {
+    ramen_shop: '🍜 溟溯正在福瑞夜市拉面馆吧台嗦豚骨拉面',
+    yard: '🏡 溟溯正在东东小屋庭院附近悠闲散步',
+    pond: '🌊 溟溯正在绒溪鱼塘边吹风看涟漪',
+    farm: '🌾 溟溯正在像素农场闲逛溜达',
+    station: '🚉 溟溯正在森林车站广场散步看风景',
+    hotspring: '🌸 溟溯正在樱花温泉附近散步歇脚',
+    market: '🏮 溟溯正在福瑞夜市逛吃，准备去拉面馆加餐',
+  };
+
+  // 2. Build dynamic Windwhisper Tavern & Ramen Shop patrons (organic, weighted by day/dusk/night)
   const npcsInTavern = new Set<TownNpcId>();
   const absentInteriorNpcs = new Set<string>();
   const tavernPatrons: TavernDynamicPatron[] = [];
+  const ramenPatrons: TavernDynamicPatron[] = [];
+
+  if (mingsuLocation === 'ramen_shop') {
+    ramenPatrons.push({
+      id: MINGSU_PROFILE.id,
+      nb3SpriteId: MINGSU_PROFILE.nb3SpriteId,
+      name: MINGSU_PROFILE.name,
+      shortName: MINGSU_PROFILE.shortName,
+      emoji: MINGSU_PROFILE.emoji,
+      title: MINGSU_PROFILE.title,
+      accent: MINGSU_PROFILE.accent,
+      x: 224,
+      y: 268,
+      facing: 'left',
+      pose: 'sit_b',
+      activityLabel: '🍜 吧台嗦叉烧豚骨拉面 + 波霸奶茶',
+      drinkName: '招牌叉烧豚骨拉面',
+      greeting: MINGSU_PROFILE.ramenGreeting,
+      lines: MINGSU_PROFILE.lines,
+      dailyGiftCoins: MINGSU_PROFILE.dailyGiftCoins,
+    });
+  }
 
   // Place Lingxun inside tavern if his current living activity is tavern_bar or tavern_board
   if (lingxunLocation === 'tavern_bar') {
@@ -749,10 +846,40 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     dongdongStatusLabel: dongdongStatusMap[dongdongLocation],
     xiaoyuLocation,
     xiaoyuStatusLabel: xiaoyuStatusMap[xiaoyuLocation],
+    mingsuLocation,
+    mingsuStatusLabel: mingsuStatusMap[mingsuLocation],
     npcsInTavern,
     absentInteriorNpcs,
     tavernPatrons,
+    ramenPatrons,
   };
+}
+
+/**
+ * Checks whether 溟溯 is currently strolling in a given outdoor town zone,
+ * returning safe collision-free 2D roaming bounds!
+ */
+export function getMingSuOutdoorRoamPlacement(
+  zone: TownNpcZone,
+  snapshot: LivingWorldSnapshot
+): { homeX: number; y: number; minX: number; maxX: number; minY: number; maxY: number } | null {
+  if (snapshot.mingsuLocation !== zone) return null;
+  switch (zone) {
+    case 'yard':
+      return { homeX: 196, y: 304, minX: 120, maxX: 480, minY: 274, maxY: 334 };
+    case 'pond':
+      return { homeX: 432, y: 326, minX: 130, maxX: 490, minY: 316, maxY: 342 };
+    case 'farm':
+      return { homeX: 440, y: 306, minX: 140, maxX: 500, minY: 276, maxY: 336 };
+    case 'station':
+      return { homeX: 392, y: 298, minX: 130, maxX: 480, minY: 274, maxY: 332 };
+    case 'hotspring':
+      return { homeX: 162, y: 314, minX: 90, maxX: 430, minY: 298, maxY: 338 };
+    case 'market':
+      return { homeX: 164, y: 298, minX: 120, maxX: 480, minY: 268, maxY: 334 };
+    default:
+      return null;
+  }
 }
 
 /**
@@ -935,6 +1062,7 @@ export function getLingxunOutdoorRoamPlacement(
 
 export function resolveTavernPatronActionPose(pose: TavernDynamicPatron['pose']): Nb3ActionPose | null {
   if (pose === 'sit_a') return 'sit_a';
+  if (pose === 'sit_b') return 'sit_b';
   if (pose === 'hold_item') return 'hold_item';
   return null;
 }

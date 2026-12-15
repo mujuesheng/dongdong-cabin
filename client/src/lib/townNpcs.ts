@@ -18,8 +18,10 @@ import {
   getDongdongOutdoorRoamPlacement,
   getLingxunOutdoorRoamPlacement,
   getLivingWorldSnapshot,
+  getMingSuOutdoorRoamPlacement,
   getXiaoYuOutdoorRoamPlacement,
   LINGXUN_PROFILE,
+  MINGSU_PROFILE,
   XIAOYU_PROFILE,
   type LivingSkyMode,
 } from './livingNpcSchedule';
@@ -50,7 +52,9 @@ export type TownNpcId =
   // living world inseparable companion (东东 — wherever 脆脆鲨 is, 东东 is right beside him!)
   | 'dongdong'
   // living world frost-wing traveler (萧羽 — roams Aurora Snow Town & Dongdong's Town!)
-  | 'xiaoyu';
+  | 'xiaoyu'
+  // living world ramen-loving cloud wolf (溟溯 — roams Dongdong's Town & frequently dines at the Ramen Shop!)
+  | 'mingsu';
 
 export type TownNpcZone =
   | 'pond'
@@ -491,6 +495,19 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     blinkOffsetMs: 1680,
     bobPhaseOffset: 1.5,
   },
+  mingsu: {
+    name: MINGSU_PROFILE.name,
+    shortName: MINGSU_PROFILE.shortName,
+    emoji: MINGSU_PROFILE.emoji,
+    title: MINGSU_PROFILE.title,
+    speed: 21,
+    greeting: MINGSU_PROFILE.outdoorGreeting,
+    shadowHalfW: 10,
+    headWorldH: 44,
+    blinkCycleMs: 3600,
+    blinkOffsetMs: 760,
+    bobPhaseOffset: 2.1,
+  },
 };
 
 // Track per-NPC dialogue cycle index across clicks
@@ -511,17 +528,18 @@ const dialogueCursor: Record<TownNpcId, number> = {
   cuicuisha: 0,
   dongdong: 0,
   xiaoyu: 0,
+  mingsu: 0,
 };
 
 /**
  * Spawns the living wandering NPCs currently outdoors in a given zone.
  * Automatically filters out residents who are currently visiting Windwhisper Tavern
- * (zero duplicate clones!) and spawns Lingxun, CuiCuiSha (+ inseparable Dongdong!) and XiaoYu!
+ * (zero duplicate clones!) and spawns Lingxun, CuiCuiSha (+ inseparable Dongdong!), XiaoYu, and MingSu!
  */
 export function createZoneNpcs(
   zone: TownNpcZone,
   skyMode: LivingSkyMode = 'day',
-  options?: { hideDongdong?: boolean }
+  options?: { hideDongdong?: boolean; hideMingsu?: boolean }
 ): TownNpcRuntime[] {
   const snapshot = getLivingWorldSnapshot(skyMode);
   const placements = ZONE_PLACEMENTS[zone].filter((p) => !snapshot.npcsInTavern.has(p.id));
@@ -688,6 +706,40 @@ export function createZoneNpcs(
       stuckTime: 0,
       greeting: profile.greeting,
     });
+  }
+
+  if (!options?.hideMingsu) {
+    const msSpot = getMingSuOutdoorRoamPlacement(zone, snapshot);
+    if (msSpot) {
+      const profile = NPC_PROFILES.mingsu;
+      const safeX = isPositionWalkable(msSpot.homeX, msSpot.y, colMap)
+        ? msSpot.homeX
+        : Math.max(msSpot.minX, Math.min(msSpot.maxX, msSpot.homeX));
+      list.push({
+        id: 'mingsu',
+        name: profile.name,
+        emoji: profile.emoji,
+        title: profile.title,
+        zone,
+        x: safeX,
+        y: msSpot.y,
+        facing: 'right',
+        walkPhase: 0,
+        homeX: safeX,
+        minX: msSpot.minX,
+        maxX: msSpot.maxX,
+        minY: msSpot.minY,
+        maxY: msSpot.maxY,
+        targetX: safeX,
+        targetY: msSpot.y,
+        speed: profile.speed,
+        curSpeed: profile.speed,
+        dir: 1,
+        pauseTimer: 0.9,
+        stuckTime: 0,
+        greeting: profile.greeting,
+      });
+    }
   }
 
   return list;
@@ -3834,6 +3886,7 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
     case 'cuicuisha':
     case 'dongdong':
     case 'xiaoyu':
+    case 'mingsu':
       return buildSnowleopardGamerSprite(pose, blink);
   }
 }
@@ -4448,6 +4501,24 @@ function getNpcDialoguePool(
         },
         {
           text: '有时候走累了，我会去森林车站吹吹风，或者去樱花温泉、风语酒馆歇歇翅膀，咱们下一站说不定还会偶遇呢❄️☕',
+        },
+      ];
+    // 17. LIVING RAMEN-LOVING WOLF — 流云狼·溟溯
+    case 'mingsu':
+      return [
+        {
+          text:
+            skyMode === 'night'
+              ? '晚上逛小镇吹风最舒服了～我刚溜达完准备再去福瑞夜市拉面馆嗦一碗加叉烧溏心蛋的豚骨面，你要不要一起去？🐺🍜'
+              : '嗨！我是溟溯～平时超爱在东东的小镇四处闲逛，逛饿了就直奔拉面馆喝热汤嗦面，说不定待会儿就能在吧台撞见我！✨🐺',
+          actionLabel: '🗺️ 打开地图去福瑞夜市',
+          actionKey: 'map',
+        },
+        {
+          text: '红 M 遮阳帽可是我的日常标志，只有泡樱花温泉换泳装时才会摘掉，露出额头的金白流云弯月纹——穿衣镜里 7 套衣服全都能换着玩哦！🌙🐺',
+        },
+        {
+          text: '拉面馆的豚骨浓汤配黑糖波霸奶茶真的吃不腻！店长拉面和主厨阿焰的手艺我必须给满分🍜🧋',
         },
       ];
   }

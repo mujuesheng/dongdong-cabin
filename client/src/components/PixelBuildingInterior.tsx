@@ -133,10 +133,14 @@ export function PixelBuildingInterior({
       ? livingSnapshot.tavernPatrons.filter(
           (p) => !(character.species === 'dongdong' && p.id === 'npc_dongdong')
         )
-      : [];
+      : buildingId === 'ramen_interior'
+        ? livingSnapshot.ramenPatrons.filter(
+            (p) => !(character.species === 'mingsu' && p.id === 'npc_mingsu')
+          )
+        : [];
 
   const hotspots: readonly InteriorHotspotDef[] =
-    buildingId === 'tavern_interior'
+    buildingId === 'tavern_interior' || buildingId === 'ramen_interior'
       ? [
           ...baseHotspots,
           ...tavernPatrons.map((p): InteriorHotspotDef => ({
@@ -434,7 +438,7 @@ export function PixelBuildingInterior({
           (dynamicPatron
             ? {
                 id: dynamicPatron.id,
-                buildingId: 'tavern_interior',
+                buildingId: curBuilding,
                 name: dynamicPatron.name,
                 shortName: dynamicPatron.shortName,
                 emoji: dynamicPatron.emoji,
