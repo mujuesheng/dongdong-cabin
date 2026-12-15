@@ -28,7 +28,7 @@ export type ModularCategory =
 const imageCache = new Map<string, HTMLImageElement>();
 const failedSet = new Set<string>();
 
-const MODULAR_ASSET_VER = '20261215m2';
+const MODULAR_ASSET_VER = '20261215m3';
 
 function getAssetUrl(cat: ModularCategory, name: string): string {
   return `./modular_hd/${cat}/${name}.png?v=${MODULAR_ASSET_VER}`;

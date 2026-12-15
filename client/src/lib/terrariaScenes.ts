@@ -571,10 +571,11 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       ctx.restore();
     } else if (s.zone === 'hotspring') {
       // L1: 2 complete unclipped seasonal trees gently swaying BEHIND the bamboo lantern fence
-      // (clipped strictly above the pool rim y=188 so trunks & bamboo base sit cleanly behind the stones!)
+      // + L2a: Widened spotless NB3 bamboo privacy fence (vertical pillars x=84..348 flush with widest pool stones!)
+      // Clipped cleanly above y=199 so nothing leaks below the rear stone rim, then occluded in front by L2a-fg!
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, WORLD_W, 188);
+      ctx.rect(0, 0, WORLD_W, 199);
       ctx.clip();
       drawSwayingIndependentTree(ctx, 'props', hotspringTree, 142, 204, 148, 140, s.timeMs, {
         phase: 1.1,
@@ -585,9 +586,10 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         phase: 2.8,
         swayAmp: 0.028,
       });
-      // L2a: Spotless NB3 bamboo privacy fence + wooden frame + 3 glowing lanterns (zero sakura/roof residue!)
-      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 224, 194, 248, 76);
+      drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 216, 202, 278, 88);
       ctx.restore();
+      // L2a-fg: Pixel-exact seasonal pool rim boulders + bamboo water spout + falling waterfall IN FRONT OF fence!
+      drawModularSpriteBottom(ctx, 'buildings', `ext_hotspring_rim_${season}`, 215, 210, 280, 55);
       // L2b: Spotless NB3 wooden stargazing observation deck + chalkboard + brass telescope (all gaps transparent!)
       drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 454, 238, 144, 92);
       // L2c: 2 complete unclipped grand seasonal trees framing Mount Fuji (ZERO flat cut edges!)
