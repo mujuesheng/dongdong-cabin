@@ -15,6 +15,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import type { TownSeason } from './townSeason';
 import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -1982,6 +1983,7 @@ function renderSchoolPlaza(
 
   // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
   const hdSchoolBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_school', LANDMARK_W, LANDMARK_H, skyMode);
+  if (hdSchoolBgDrawn) drawHdSceneLiveMotion(ctx, 'landmark_school', timeMs, skyMode);
   const studentPhase = (timeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
@@ -2958,6 +2960,7 @@ function renderZhaoshengPlaza(
 
   // === Y-SORTED PLAZA OBJECTS & ACTORS ===
   const hdZhaoshengDrawn = drawHdSceneBackdrop(ctx, 'landmark_zhaosheng', LANDMARK_W, LANDMARK_H, skyMode);
+  if (hdZhaoshengDrawn) drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', timeMs, skyMode);
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
@@ -3896,6 +3899,7 @@ function renderFortressPlaza(
 
   // === Y-SORTED FORTRESS ACTORS & PROPS ===
   const hdFortressBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_fortress', LANDMARK_W, LANDMARK_H, skyMode);
+  if (hdFortressBgDrawn) drawHdSceneLiveMotion(ctx, 'landmark_fortress', timeMs, skyMode);
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 

@@ -1,8 +1,9 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop, getLoadedHdSceneImage, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
-import { getCompleteFurnitureSet, type RoomDecorConfig } from './world';
+import type { RoomDecorConfig } from './world';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import { getLivingWorldSnapshot } from './livingNpcSchedule';
@@ -383,7 +384,10 @@ const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>
 
 export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
   ctx.imageSmoothingEnabled = false;
-  if (drawHdSceneBackdrop(ctx, (`outdoor_${s.zone}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode)) {
+  const outdoorSceneId = (`outdoor_${s.zone}`) as HdSceneId;
+  if (drawHdSceneBackdrop(ctx, outdoorSceneId, WORLD_W, WORLD_H, s.skyMode)) {
+    // Dynamic live motion on top of HD plates (swaying trees, campfire flames, steam, water sparkles, chimney smoke)
+    drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode);
     // Dynamic live HD overlays strictly aligned with our NB3-cleaned HD scene plates!
     if (s.zone === 'farm') {
       // 1. Live rotating HD windmill sails mounted on the bronze hub (510, 134)
@@ -640,32 +644,87 @@ export interface IndoorRenderState {
   onDrawSleeper?: (ctx: CanvasRenderingContext2D) => void;
 }
 
+function getLivingThemeSceneId(theme: RoomDecorConfig['wallFloor']): HdSceneId {
+  return theme === 'stardew' ? 'indoor_living' : (`indoor_living_${theme}` as HdSceneId);
+}
+
+const LIVING_MIX_SLOT_RECTS: readonly (readonly [keyof RoomDecorConfig, number, number, number, number])[] = [
+  ['bookshelf', 68, 22, 98, 178],
+  ['curtains', 236, 36, 118, 94],
+  ['fireplace', 324, 78, 118, 120],
+  ['desk', 166, 108, 96, 104],
+  ['lamp', 512, 68, 44, 130],
+  ['bed', 516, 132, 122, 138],
+  ['rug', 200, 236, 240, 86],
+];
+
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
-  const useHdIndoor = s.room !== 'living' || getCompleteFurnitureSet(s.decor) === 'stardew';
-  if (useHdIndoor && drawHdSceneBackdrop(ctx, (`indoor_${s.room}`) as HdSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true })) {
+  const targetSceneId: HdSceneId =
+    s.room === 'living' ? getLivingThemeSceneId(s.decor.wallFloor) : ((`indoor_${s.room}`) as HdSceneId);
+  const hdIndoorDrawn =
+    drawHdSceneBackdrop(ctx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }) ||
+    (s.room === 'living' &&
+      targetSceneId !== 'indoor_living' &&
+      drawHdSceneBackdrop(ctx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }));
+
+  if (hdIndoorDrawn) {
     if (s.room === 'living') {
-      // Dim fireplace firebox cleanly when player extinguishes the hearth
-      if (!s.fireOn) {
-        rect(ctx, 368, 152, 42, 34, 'rgba(15, 10, 12, 0.72)');
+      // Seamless mix-and-match: because all 6 living-room theme plates share 100% identical furniture coordinates,
+      // any individually customized slot blits cleanly from its own theme's layout-locked HD room plate!
+      for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
+        const slotTheme = s.decor[slot];
+        if (slotTheme === s.decor.wallFloor) continue;
+        const slotSceneId = getLivingThemeSceneId(slotTheme);
+        const slotImg = getLoadedHdSceneImage(slotSceneId);
+        if (slotImg) {
+          const sx = Math.round((rx / WORLD_W) * slotImg.naturalWidth);
+          const sy = Math.round((ry / WORLD_H) * slotImg.naturalHeight);
+          const sw = Math.round((rw / WORLD_W) * slotImg.naturalWidth);
+          const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
+        } else {
+          // Warm preload in background so mix-and-match slot pops in instantly
+          drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true });
+        }
       }
+
+      // Live dancing fireplace hearth flames + flickering mantel candles (or dim firebox when extinguished!)
+      if (s.fireOn) {
+        drawHdSceneLiveMotion(ctx, targetSceneId, s.timeMs, s.skyMode, {
+          fireOn: true,
+          livingTheme: s.decor.fireplace,
+        });
+      } else {
+        rect(ctx, 368, 152, 42, 34, 'rgba(15, 10, 12, 0.72)');
+        drawHdSceneLiveMotion(ctx, targetSceneId, s.timeMs, s.skyMode, {
+          fireOn: false,
+          livingTheme: s.decor.fireplace,
+        });
+      }
+
       // Show opened treasure chest overlay when unlocked
       if (s.chestUnlocked) {
         drawModularSpriteBottom(ctx, 'props', 'prop_chest_open', 465, 310, 52, 46);
       }
-      // Draw sleeper on the pillow, then re-blit the HD bed quilt cleanly over the body!
+
+      // Draw sleeper on the pillow, then re-blit the EXACT equipped bed theme's HD quilt cleanly over the body!
       if (s.resting && s.onDrawSleeper) {
         s.onDrawSleeper(ctx);
-        const livingImg = getLoadedHdSceneImage('indoor_living');
-        if (livingImg) {
-          const sx = Math.round((546 / WORLD_W) * livingImg.naturalWidth);
-          const sy = Math.round((188 / WORLD_H) * livingImg.naturalHeight);
-          const sw = Math.round((88 / WORLD_W) * livingImg.naturalWidth);
-          const sh = Math.round((64 / WORLD_H) * livingImg.naturalHeight);
+        const bedImg =
+          getLoadedHdSceneImage(getLivingThemeSceneId(s.decor.bed)) ??
+          getLoadedHdSceneImage('indoor_living');
+        if (bedImg) {
+          const sx = Math.round((546 / WORLD_W) * bedImg.naturalWidth);
+          const sy = Math.round((188 / WORLD_H) * bedImg.naturalHeight);
+          const sw = Math.round((88 / WORLD_W) * bedImg.naturalWidth);
+          const sh = Math.round((64 / WORLD_H) * bedImg.naturalHeight);
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(livingImg, sx, sy, sw, sh, 546, 188, 88, 64);
+          ctx.drawImage(bedImg, sx, sy, sw, sh, 546, 188, 88, 64);
         }
       }
+
       // Subtle evening veil when the room lamp is switched off
       if (!s.lampOn) {
         rect(ctx, 0, 0, WORLD_W, WORLD_H, 'rgba(12, 16, 36, 0.24)');

@@ -12,6 +12,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
@@ -4409,7 +4410,9 @@ export function renderCoralIslandScene(
   const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
   const ghostShipCleared = Boolean(params.ghostShipCleared);
   const t = timeMs / 1000;
-  if (drawHdSceneBackdrop(ctx, ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed', CORAL_W, CORAL_H, skyMode)) {
+  const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
+  if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
+    drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
     // Restore live Lagoon Dolphin Guide 泡泡 & Coconut Tiki Bar Parrot Bartender!
     drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
     ctx.save();

@@ -10,6 +10,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
@@ -4088,7 +4089,9 @@ export function renderMapleTownScene(
 ): void {
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
-  if (drawHdSceneBackdrop(ctx, mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed', MAPLE_W, MAPLE_H, skyMode)) {
+  const mapleSceneId = mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed';
+  if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
+    drawHdSceneLiveMotion(ctx, mapleSceneId, timeMs, skyMode, { cursed: !mapleParadeCleared });
     // Restore Taiyaki & Matcha Stall Shiba Chef behind the warm-lit wooden stall window!
     ctx.save();
     ctx.beginPath();

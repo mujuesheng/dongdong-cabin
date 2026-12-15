@@ -14,8 +14,13 @@ import type { SkyMode } from '../components/PixelCabinExterior';
  */
 
 export type HdSceneId =
-  // 东东的小屋 (3)
+  // 东东的小屋 (8 — 含 6 套严格像素对齐的客厅主题皮肤)
   | 'indoor_living'
+  | 'indoor_living_candy'
+  | 'indoor_living_space'
+  | 'indoor_living_magic'
+  | 'indoor_living_sakura'
+  | 'indoor_living_cyber'
   | 'indoor_loft'
   | 'indoor_sunroom'
   // 东东的小镇大世界 (6)
@@ -69,6 +74,11 @@ export type HdSceneId =
 export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-START
   'indoor_living',
+  'indoor_living_candy',
+  'indoor_living_space',
+  'indoor_living_magic',
+  'indoor_living_sakura',
+  'indoor_living_cyber',
   'indoor_loft',
   'indoor_sunroom',
   'outdoor_yard',
@@ -113,7 +123,7 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd3';
+const HD_SCENE_VER = '20261215hd4';
 
 interface CachedSceneImg {
   img: HTMLImageElement;

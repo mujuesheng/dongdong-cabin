@@ -10,6 +10,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
@@ -3674,7 +3675,9 @@ export function renderAuroraTownScene(
   params: RenderAuroraSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
-  if (drawHdSceneBackdrop(ctx, manorCleared ? 'outer_aurora' : 'outer_aurora_cursed', AURORA_W, AURORA_H, skyMode)) {
+  const auroraSceneId = manorCleared ? 'outer_aurora' : 'outer_aurora_cursed';
+  if (drawHdSceneBackdrop(ctx, auroraSceneId, AURORA_W, AURORA_H, skyMode)) {
+    drawHdSceneLiveMotion(ctx, auroraSceneId, timeMs, skyMode, { cursed: !manorCleared });
     return;
   }
   const t = timeMs / 1000;

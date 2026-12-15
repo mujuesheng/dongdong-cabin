@@ -22,6 +22,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import type { WorldBgmZone } from './worldBgm';
 import { drawWorldPet, hash2d, px, rect, shadeHex } from './pixelRenderer';
@@ -6533,6 +6534,7 @@ export function renderBuildingInteriorScene(
     { isIndoor: true }
   );
   if (hdBuildingDrawn) {
+    drawHdSceneLiveMotion(ctx, (`building_${buildingId}`) as HdSceneId, timeMs, skyMode);
     // Restore live animated NB3 farm animals cleanly inside the HD Barn stalls & nest boxes!
     if (buildingId === 'barn') {
       const cowBob = Math.round(Math.sin(tSec * 2.1) * 1);

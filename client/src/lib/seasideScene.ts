@@ -10,6 +10,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawHdSceneLiveMotion } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
@@ -3856,6 +3857,14 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   );
 
   if (hdSeasideDrawn) {
+    // Live bobbing harbor boat, ocean & tide-pool sparkles!
+    drawHdSceneLiveMotion(
+      ctx,
+      lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
+      state.timeMs,
+      state.skyMode,
+      { cursed: !lighthouseCleared }
+    );
     // Keep a live sweeping searchlight beam rotating from the cliff lighthouse lantern!
     const sweep = Math.sin(t * 0.72);
     const beamLen = 210 + Math.abs(sweep) * 55;
