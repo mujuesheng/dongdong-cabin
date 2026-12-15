@@ -3699,12 +3699,12 @@ export function renderAuroraTownScene(
       });
     }
 
-    // L1b: Canonical 3-livery parked express train on exposed far-left snowy steel rail (behind Aurora Station!)
+    // L1b: Canonical 3-livery parked express train flush on LOWER front snowy steel rail (behind Aurora Station!)
     const trainVis = resolveCanonicalTrainVisuals(skyMode);
-    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 19, 228, 73, 49);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 19, 235, 73, 49);
     drawRisingSteamPlumes(
       ctx,
-      [{ x: 30, y: 186, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
+      [{ x: 30, y: 193, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
       timeMs
     );
 

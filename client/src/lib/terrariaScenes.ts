@@ -416,10 +416,10 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // Preload pixel-exact foreground station plate (station pavilion + vending machine + trash can + flowers)
       const stationFgImg = getLoadedHdSceneImage('outdoor_station_fg');
       if (s.trainProgress !== null) {
-        // Layer 1: Live canonical HD train (Normal Vintage / K404 Cursed / K404 Astral) on the steel rail (bottomY = 232)
+        // Layer 1: Live canonical HD train (Normal Vintage / K404 Cursed / K404 Astral) flush on the LOWER front steel rail (bottomY = 244)
         const trainVis = resolveCanonicalTrainVisuals(s.skyMode);
         const tx = Math.round(s.trainProgress * 2);
-        const railBottomY = 232;
+        const railBottomY = 244;
         drawModularSpriteBottom(ctx, 'buildings', trainVis.car, tx + 38, railBottomY, 83, 57);
         drawModularSpriteBottom(ctx, 'buildings', trainVis.car, tx + 120, railBottomY, 83, 57);
         drawModularSpriteBottom(ctx, 'buildings', trainVis.loco, tx + 206, railBottomY, 93, 67);
@@ -432,7 +432,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
           const sx = docked
             ? Math.round(tx + 224 + Math.sin(prog * 6.5 + pIdx * 1.2) * (3 + prog * 4) - prog * 9)
             : Math.round(tx + 222 - prog * 54);
-          const sy = Math.round(176 - prog * (docked ? 36 : 26));
+          const sy = Math.round(188 - prog * (docked ? 36 : 26));
           const sr = Math.round((docked ? 3 : 5) + prog * (docked ? 8 : 9));
           ctx.save();
           ctx.globalAlpha = (docked ? Math.sin(prog * Math.PI) : 1 - prog) * 0.72;
@@ -445,10 +445,10 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
           ctx.save();
           ctx.fillStyle = s.skyMode === 'night' ? trainVis.headlampRgbaNight : trainVis.headlampRgbaDay;
           ctx.beginPath();
-          ctx.moveTo(tx + 244, 198);
-          ctx.lineTo(tx + 344, 178);
-          ctx.lineTo(tx + 344, 232);
-          ctx.lineTo(tx + 244, 208);
+          ctx.moveTo(tx + 244, 210);
+          ctx.lineTo(tx + 344, 190);
+          ctx.lineTo(tx + 344, 244);
+          ctx.lineTo(tx + 244, 220);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -471,9 +471,9 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       const agentBob = Math.round(Math.sin(s.timeMs * 0.0042) * 0.8);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(209, 171, 46, 32);
+      ctx.rect(209, 172, 45, 30);
       ctx.clip();
-      drawNb3Sprite(ctx, 'booth_owl_ticket_agent', 232, 217 + agentBob, {
+      drawNb3Sprite(ctx, 'booth_owl_ticket_agent', 231, 216 + agentBob, {
         facing: 'right',
         moving: false,
         timeMs: s.timeMs,
@@ -488,10 +488,10 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       const ramianAtRamenShop = !livingNow.absentInteriorNpcs.has('npc_ramian');
       ctx.save();
       ctx.beginPath();
-      ctx.rect(62, 162, 134, 39);
+      ctx.rect(62, 166, 134, 38);
       ctx.clip();
       if (ramianAtRamenShop) {
-        drawNb3Sprite(ctx, 'town_ramian_bluepanda', 114, 218, {
+        drawNb3Sprite(ctx, 'town_ramian_bluepanda', 113, 221, {
           facing: 'right',
           moving: false,
           timeMs: s.timeMs,
@@ -500,7 +500,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
           entityKey: 'night_market_ramian_stall',
         });
       }
-      drawNb3Sprite(ctx, 'interior_npc_ayan', 152, 219, {
+      drawNb3Sprite(ctx, 'interior_npc_ayan', 151, 222, {
         facing: 'left',
         moving: false,
         timeMs: s.timeMs,

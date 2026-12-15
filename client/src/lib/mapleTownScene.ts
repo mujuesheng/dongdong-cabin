@@ -4114,12 +4114,12 @@ export function renderMapleTownScene(
       });
     }
 
-    // L1b: Canonical 3-livery parked express train on exposed far-left steel rail (behind Maple Station!)
+    // L1b: Canonical 3-livery parked express train flush on LOWER front steel rail (behind Maple Station!)
     const trainVis = resolveCanonicalTrainVisuals(skyMode);
-    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 17, 232, 73, 49);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 17, 249, 73, 49);
     drawRisingSteamPlumes(
       ctx,
-      [{ x: 26, y: 190, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
+      [{ x: 26, y: 207, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
       timeMs
     );
 
@@ -4129,13 +4129,13 @@ export function renderMapleTownScene(
     // Shiba Chef visibly serving inside the warm golden Taiyaki stall window!
     ctx.save();
     ctx.beginPath();
-    ctx.rect(136, 202, 82, 32);
+    ctx.rect(139, 206, 78, 26);
     ctx.clip();
-    drawNb3Sprite(ctx, 'outer_shiba_chef', 177, 248, {
+    drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, {
       facing: 'right',
       moving: false,
       timeMs,
-      scale: 0.68,
+      scale: 0.72,
       drawShadow: false,
       entityKey: 'maple_shiba_chef',
     });

@@ -3863,25 +3863,26 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
 
   if (hdSeasideDrawn) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE SEASIDE CLEAN PLATE ===
-    // L1: Canonical 3-livery parked express train on exposed top-left steel rail (bottomY = 186)
+    // L1: Canonical 3-livery parked express train flush on LOWER front steel rail (bottomY = 191)
     const trainVis = resolveCanonicalTrainVisuals(state.skyMode);
-    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 24, 186, 67, 46);
-    drawModularSpriteBottom(ctx, 'buildings', trainVis.loco, 94, 186, 74, 54);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 24, 191, 67, 46);
+    drawModularSpriteBottom(ctx, 'buildings', trainVis.loco, 94, 191, 74, 54);
     drawRisingSteamPlumes(
       ctx,
-      [{ x: 109, y: 146, spreadX: 5, riseH: 26, count: 4, color: trainVis.steamColor, speed: 0.00046 }],
+      [{ x: 109, y: 151, spreadX: 5, riseH: 26, count: 4, color: trainVis.steamColor, speed: 0.00046 }],
       state.timeMs
     );
 
-    // L2a: Independent Beach Umbrella + Coastal Station Shelter + Independent Harbor Boat
+    // L2a: Independent Beach Umbrella + Coastal Station Shelter + Independent Submerged Harbor Boat
     drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_station', 74, 260, 155, 85);
     drawModularSpriteBottom(ctx, 'buildings', 'prop_beach_umbrella', 177, 263, 64, 59);
-    drawIndependentBobbingBoat(ctx, 'prop_seaside_boat', 426, 279, 64, 50, state.timeMs, {
+    drawIndependentBobbingBoat(ctx, 'prop_seaside_boat', 426, 286, 64, 50, state.timeMs, {
       phase: 0.5,
       bobAmp: 1.5,
       tiltAmp: 0.018,
-      waterlineY: 277,
-      foamWidth: 46,
+      clipBottomY: 278,
+      waterlineY: 278,
+      foamWidth: 54,
       foamColor: lighthouseCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.65)',
     });
 
@@ -3920,13 +3921,13 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     ctx.fill();
     ctx.restore();
 
-    // L2c: Independent Sea-Breeze Café + Otter Barista 阿浪 cleanly inside the café window!
+    // L2c: Independent Sea-Breeze Café + Otter Barista 阿浪 centered squarely inside the right arched café window!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_cafe', 517, 268, 105, 90);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(496, 230, 38, 24);
+    ctx.rect(507, 231, 42, 20);
     ctx.clip();
-    drawNb3Sprite(ctx, 'booth_otter_chef', 515, 265, {
+    drawNb3Sprite(ctx, 'booth_otter_chef', 528, 266, {
       facing: 'left',
       moving: false,
       timeMs: state.timeMs,

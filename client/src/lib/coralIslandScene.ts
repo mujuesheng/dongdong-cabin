@@ -4417,21 +4417,21 @@ export function renderCoralIslandScene(
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
-    // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
-    drawIndependentBobbingBoat(ctx, 'prop_coral_sailboat', 45, 231, 66, 62, timeMs, {
+    // L1: True alpha-isolated independent submerged bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
+    drawIndependentBobbingBoat(ctx, 'prop_coral_sailboat', 45, 232, 66, 62, timeMs, {
       phase: 0.4,
       bobAmp: 1.6,
       tiltAmp: 0.02,
-      clipBottomY: 227,
-      waterlineY: 226,
-      foamWidth: 44,
+      clipBottomY: 224,
+      waterlineY: 224,
+      foamWidth: 48,
       foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.64)',
     });
     drawIndependentBobbingBoat(
       ctx,
       ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
       563,
-      241,
+      246,
       142,
       116,
       timeMs,
@@ -4439,9 +4439,9 @@ export function renderCoralIslandScene(
         phase: 2.1,
         bobAmp: 1.9,
         tiltAmp: 0.015,
-        clipBottomY: 232,
-        waterlineY: 231,
-        foamWidth: 108,
+        clipBottomY: 230,
+        waterlineY: 230,
+        foamWidth: 114,
         foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.75)' : 'rgba(103, 232, 249, 0.72)',
       }
     );
@@ -4456,9 +4456,9 @@ export function renderCoralIslandScene(
     drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_tiki_bar', 177, 258, 126, 105);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(138, 198, 76, 34);
+    ctx.rect(141, 202, 72, 28);
     ctx.clip();
-    drawNb3Sprite(ctx, 'outer_parrot_bartender', 176, 245, {
+    drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, {
       facing: 'right',
       moving: false,
       timeMs,

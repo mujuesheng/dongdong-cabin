@@ -1,7 +1,7 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
 import type { HdSceneId } from './hdSceneBackdrop';
-import { drawModularSpriteBottom, drawModularSpriteCentered, getModularImage } from './modularHdSprites';
+import { drawModularSpriteBottom, getModularImage } from './modularHdSprites';
 import { SINGLE_HD_BBOXES } from './modularHdBboxes';
 import { hash2d, px, rect } from './pixelRenderer';
 
@@ -132,31 +132,30 @@ export function drawIndependentBobbingBoat(
   const bobY = Math.round(Math.sin(timeMs * 0.0021 + phase) * bobAmp);
   const tilt = Math.sin(timeMs * 0.0014 + phase + 0.9) * tiltAmp;
 
+  const waterY = Math.round(opts?.waterlineY ?? opts?.clipBottomY ?? baseBottomY);
+  const clipY = Math.round(opts?.clipBottomY ?? waterY);
+
   ctx.save();
-  if (opts?.clipBottomY !== undefined) {
-    ctx.beginPath();
-    ctx.rect(Math.round(cx - maxW * 0.7), 0, Math.round(maxW * 1.4), Math.round(opts.clipBottomY));
-    ctx.clip();
+  // Always clip strictly horizontally at the sea waterline so the submerged keel rises & dips UNDER the ocean surface!
+  ctx.beginPath();
+  ctx.rect(Math.round(cx - maxW * 0.8), 0, Math.round(maxW * 1.6), clipY);
+  ctx.clip();
+  // Pivot gentle pitch around the true waterline (cx, waterY) — ZERO aspect-ratio floating lift!
+  ctx.translate(Math.round(cx), waterY);
+  if (Math.abs(tilt) > 0.001) {
+    ctx.rotate(tilt);
   }
-  if (Math.abs(tilt) > 0.002) {
-    const pivotY = Math.round(baseBottomY + bobY - maxH * 0.45);
-    drawModularSpriteCentered(ctx, 'buildings', spriteName, Math.round(cx), pivotY, maxW, maxH, {
-      rotation: tilt,
-    });
-  } else {
-    drawModularSpriteBottom(ctx, 'buildings', spriteName, Math.round(cx), Math.round(baseBottomY + bobY), maxW, maxH);
-  }
+  drawModularSpriteBottom(ctx, 'buildings', spriteName, 0, Math.round(baseBottomY + bobY - waterY), maxW, maxH);
   ctx.restore();
 
-  // Crisp pixel waterline foam ripples beneath the bobbing hull
-  const waterY = Math.round(opts?.waterlineY ?? opts?.clipBottomY ?? baseBottomY);
+  // Crisp pixel waterline foam ripples kissing the submerged hull seam (zero 1px air gap!)
   const foamW = Math.round(opts?.foamWidth ?? maxW * 0.68);
   const rippleShift = Math.round(Math.sin(timeMs * 0.0036 + phase) * 2.5);
   ctx.save();
   ctx.fillStyle = opts?.foamColor ?? 'rgba(224, 247, 255, 0.72)';
-  ctx.fillRect(Math.round(cx - foamW / 2 + rippleShift), waterY, foamW, 1);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-  ctx.fillRect(Math.round(cx - foamW * 0.35 - rippleShift), waterY + 2, Math.round(foamW * 0.7), 1);
+  ctx.fillRect(Math.round(cx - foamW / 2 + rippleShift), waterY - 1, foamW, 1);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
+  ctx.fillRect(Math.round(cx - foamW * 0.35 - rippleShift), waterY + 1, Math.round(foamW * 0.7), 1);
   ctx.restore();
 }
 
