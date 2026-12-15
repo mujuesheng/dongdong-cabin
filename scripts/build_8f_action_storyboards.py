@@ -405,10 +405,10 @@ def render_action_frame(action_id: str, f: int) -> Image.Image:
         # Rock-steady standing body & head (ZERO upper-body wobble/twitch!), ONLY the raised right forearm + hand
         # sweeps in ONE smooth, wide, crystal-clear sinusoidal wave arc per 8-frame cycle!
         yaw_rad = math.radians(20.0)
-        # Smooth single-cycle sine wave: -1 (outer wide) <-> +1 (inner near-ear, still cleanly outside head!)
+        # Smooth single-cycle sine wave: -1 (outer wide) <-> +1 (inner near-ear, guaranteed wide magenta air gap outside head/ear!)
         w = math.sin(ang)
-        wave_x = -26.5 + 8.0 * w
-        wave_y = 92.5 - 3.8 * (w * w)
+        wave_x = -30.5 + 7.0 * w
+        wave_y = 92.5 - 3.5 * (w * w)
         waist_c = (0.0, 44.0, 0.0)
         chest_c = (0.0, 58.0, 0.0)
         head_c  = (0.0, 87.0, 0.5)

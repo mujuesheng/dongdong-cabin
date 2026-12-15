@@ -136,9 +136,12 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             ctx.font = 'bold 5px monospace';
             ctx.fillText('z', 49, Math.round(19 - ((zf + 5) % 10)));
           } else if (SINGLE_ACTION_POSE_MAP[previewMode]) {
+            const pose = SINGLE_ACTION_POSE_MAP[previewMode]!;
+            const isTrue8f = hasReady8fAction(actionSpriteId, pose, config);
             const seatedPreview =
               previewMode === 'sit' ||
-              (previewMode === 'hold' && (config.species === 'dongdong' || config.species === 'mingsu'));
+              (previewMode === 'hold' &&
+                (isTrue8f || config.species === 'dongdong' || config.species === 'mingsu'));
             if (seatedPreview) {
               // Subtle wooden pixel bench/stool behind character so seated posture reads naturally
               ctx.fillStyle = 'rgba(24, 14, 8, 0.22)';
@@ -153,8 +156,6 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             }
 
             // Every action displays its true 8-frame animation strip if ready, or its single dedicated sprite with gentle bob!
-            const pose = SINGLE_ACTION_POSE_MAP[previewMode]!;
-            const isTrue8f = hasReady8fAction(actionSpriteId, pose, config);
             const danceBobY =
               !isTrue8f && previewMode === 'dance' ? (Math.floor(t / 340) % 2 === 0 ? -1 : 0) : 0;
 

@@ -505,9 +505,22 @@ const KNOWN_OUTFIT_SUFFIXES = new Set<string>([
   'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
 ]);
 
+const TOWN_NPC_DEFAULT_8F_SKIN: Readonly<Record<string, string>> = {
+  town_dongdong: 'dongdong_hoodie',
+  town_cuicuisha: 'cuicuisha_hoodie',
+  town_mingsu: 'mingsu_hoodie',
+  town_xiaoyu: 'xiaoyu_hoodie',
+  town_ramian_bluepanda: 'ramian_overalls',
+  town_rf_cuimingzhe: 'rf_cui_cloak',
+  town_lingxun: 'lingxun_hoodie',
+};
+
 function resolveAction8fSkinKey(id: string, characterConfig?: CharacterConfig): string | null {
   if (characterConfig) {
     return `${characterConfig.species}_${characterConfig.outfitStyle}`;
+  }
+  if (TOWN_NPC_DEFAULT_8F_SKIN[id]) {
+    return TOWN_NPC_DEFAULT_8F_SKIN[id];
   }
   if (id.startsWith('player_')) {
     const rest = id.slice('player_'.length);
