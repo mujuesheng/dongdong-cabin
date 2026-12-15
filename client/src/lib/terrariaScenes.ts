@@ -1,5 +1,11 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { drawHdSceneBackdrop, getLoadedHdSceneImage, type HdSceneId } from './hdSceneBackdrop';
+import {
+  applyOutdoorTerrainTimeGrade,
+  drawHdSceneBackdrop,
+  getLoadedHdSceneImage,
+  resolveSeasonalOutdoorSceneId,
+  type HdSceneId,
+} from './hdSceneBackdrop';
 import { drawHdSceneLiveMotion, drawSwayingIndependentTree, resolveCanonicalTrainVisuals } from './hdSceneLiveMotion';
 import type { OutdoorZone } from '../components/PixelOutdoorWorld';
 import type { IndoorRoom } from '../components/PixelRoomInterior';
@@ -384,24 +390,60 @@ const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>
 
 export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
   ctx.imageSmoothingEnabled = false;
-  const outdoorSceneId = (`outdoor_${s.zone}`) as HdSceneId;
-  if (drawHdSceneBackdrop(ctx, outdoorSceneId, WORLD_W, WORLD_H, s.skyMode)) {
+  const season: TownSeason = s.season ?? 'spring';
+  const outdoorSceneId: HdSceneId = resolveSeasonalOutdoorSceneId(s.zone, season);
+  // Preload spring fallback & current seasonal plate; fall back cleanly to spring while a seasonal plate loads
+  const drawnScene =
+    drawHdSceneBackdrop(ctx, outdoorSceneId, WORLD_W, WORLD_H, s.skyMode, { deferTimeTint: true }) ||
+    drawHdSceneBackdrop(ctx, `outdoor_${s.zone}` as HdSceneId, WORLD_W, WORLD_H, s.skyMode, { deferTimeTint: true });
+  if (drawnScene) {
+    // Seasonal complete unclipped tree resolvers (Spring Sakura / Summer Emerald / Autumn Maple / Winter Snow!)
+    const deciduousTree =
+      season === 'winter'
+        ? 'ext_tree_winter_tree'
+        : season === 'autumn'
+          ? 'ext_tree_autumn_maple'
+          : season === 'summer'
+            ? 'ext_valley_green_full'
+            : 'ext_yard_sakura';
+    const hotspringTree =
+      season === 'winter'
+        ? 'ext_tree_winter_tree'
+        : season === 'autumn'
+          ? 'ext_tree_autumn_maple'
+          : season === 'summer'
+            ? 'ext_valley_green_full'
+            : 'ext_hotspring_sakura_full';
+    const pineTree = season === 'winter' ? 'ext_tree_winter_pine' : 'ext_yard_pine';
+    const valleyGreenOrSeasonal =
+      season === 'winter'
+        ? 'ext_tree_winter_pine'
+        : season === 'autumn'
+          ? 'ext_tree_autumn_maple'
+          : 'ext_valley_green_full';
+    const willowTree =
+      season === 'winter'
+        ? 'ext_tree_winter_willow'
+        : season === 'autumn'
+          ? 'ext_tree_autumn_willow'
+          : 'ext_pond_willow';
+
     // === TRUE MULTI-LAYER SCENE GRAPH EXTRACTED 1:1 FROM COMPLETE HD SCENES ===
     if (s.zone === 'yard') {
-      // L1: Independent root-anchored swaying pine & sakura trees (ZERO sky/mountain dragging!)
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_pine', 88.5, 227.5, 83, 96, s.timeMs, {
+      // L1: Independent root-anchored swaying seasonal pine & deciduous trees (ZERO sky/mountain dragging!)
+      drawSwayingIndependentTree(ctx, 'props', pineTree, 88.5, 227.5, 83, 96, s.timeMs, {
         phase: 0.4,
         swayAmp: 0.026,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 550.5, 237.5, 90, 93.5, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 550.5, 237.5, 96, 98, s.timeMs, {
         phase: 2.1,
         swayAmp: 0.032,
       });
       // L2: Pixel-exact extracted Dongdong Cabin + picket fences + mailbox + lamppost
       drawModularSpriteBottom(ctx, 'buildings', 'ext_yard_cabin', 318, 281.5, 371, 211);
     } else if (s.zone === 'pond') {
-      // L1: Independent root-anchored swaying weeping willow overhanging the turquoise pond
-      drawSwayingIndependentTree(ctx, 'props', 'ext_pond_willow', 56.5, 232, 112, 121, s.timeMs, {
+      // L1: Independent root-anchored swaying seasonal weeping willow overhanging the pond
+      drawSwayingIndependentTree(ctx, 'props', willowTree, 56.5, 232, 118, 126, s.timeMs, {
         phase: 0.8,
         swayAmp: 0.036,
         speed: 0.0013,
@@ -409,16 +451,16 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // L2: Pixel-exact extracted wooden fishing pier + glowing lantern + tackle box + rod
       drawModularSpriteBottom(ctx, 'buildings', 'ext_pond_pier', 428.2, 271.5, 163.5, 103);
     } else if (s.zone === 'farm') {
-      // L1: Independent 100% complete unclipped swaying trees (layered naturally with zero cropped edges!)
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 18, 236, 62, 60, s.timeMs, {
+      // L1: Independent 100% complete unclipped seasonal swaying trees (layered naturally with zero cropped edges!)
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 18, 236, 62, 60, s.timeMs, {
         phase: 0.3,
         swayAmp: 0.03,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_valley_green_full', 576, 240, 56, 64, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 576, 240, 56, 64, s.timeMs, {
         phase: 1.9,
         swayAmp: 0.028,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 618, 242, 60, 58, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 618, 242, 60, 58, s.timeMs, {
         phase: 3.1,
         swayAmp: 0.032,
         flipX: true,
@@ -450,15 +492,16 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
       }
     } else if (s.zone === 'station') {
-      // L0b: 5 independent 100% complete unclipped swaying trees behind the steel railway tracks!
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 28, 226, 64, 62, s.timeMs, { phase: 0.2, swayAmp: 0.032 });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_valley_green_full', 73, 226, 52, 58, s.timeMs, { phase: 1.4, swayAmp: 0.028 });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 522, 226, 62, 60, s.timeMs, { phase: 2.3, swayAmp: 0.032, flipX: true });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_valley_green_full', 572, 226, 56, 64, s.timeMs, { phase: 3.5, swayAmp: 0.028, flipX: true });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_yard_sakura', 618, 226, 58, 56, s.timeMs, { phase: 4.4, swayAmp: 0.032 });
+      // L0b: 5 independent 100% complete unclipped seasonal swaying trees behind the steel railway tracks!
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 28, 226, 64, 62, s.timeMs, { phase: 0.2, swayAmp: 0.032 });
+      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 73, 226, 52, 58, s.timeMs, { phase: 1.4, swayAmp: 0.028 });
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 522, 226, 62, 60, s.timeMs, { phase: 2.3, swayAmp: 0.032, flipX: true });
+      drawSwayingIndependentTree(ctx, 'props', valleyGreenOrSeasonal, 572, 226, 56, 64, s.timeMs, { phase: 3.5, swayAmp: 0.028, flipX: true });
+      drawSwayingIndependentTree(ctx, 'props', deciduousTree, 618, 226, 58, 56, s.timeMs, { phase: 4.4, swayAmp: 0.032 });
 
-      // Preload pixel-exact foreground station plate (station pavilion + vending machine + trash can + flowers)
-      const stationFgImg = getLoadedHdSceneImage('outdoor_station_fg');
+      // Preload pixel-exact foreground station plate (snow-capped winter version in winter!)
+      const stationFgId: HdSceneId = season === 'winter' ? 'outdoor_station_fg_winter' : 'outdoor_station_fg';
+      const stationFgImg = getLoadedHdSceneImage(stationFgId) ?? getLoadedHdSceneImage('outdoor_station_fg');
       if (s.trainProgress !== null) {
         // Layer 1: Live canonical HD train (Normal Vintage / K404 Cursed / K404 Astral) flush on the LOWER front steel rail (bottomY = 244)
         const trainVis = resolveCanonicalTrainVisuals(s.skyMode);
@@ -507,8 +550,8 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
           ctx.restore();
         }
       } else if (!stationFgImg) {
-        // Trigger background load so outdoor_station_fg.webp is ready the instant a train arrives!
-        drawHdSceneBackdrop(ctx, 'outdoor_station_fg', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true });
+        // Trigger background load so station foreground cutout is ready the instant a train arrives!
+        drawHdSceneBackdrop(ctx, stationFgId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true, deferTimeTint: true });
       }
 
       // Layer 3: Stationmaster Owl Ticket Agent 阿得/阿彻 sitting visibly inside the wooden arched ticket window!
@@ -527,18 +570,18 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       });
       ctx.restore();
     } else if (s.zone === 'hotspring') {
-      // L1: 2 complete unclipped back cherry blossom trees gently swaying BEHIND the bamboo lantern fence
+      // L1: 2 complete unclipped seasonal trees gently swaying BEHIND the bamboo lantern fence
       // (clipped strictly above the pool rim y=192 so trunks sit cleanly behind the fence & stones!)
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, WORLD_W, 192);
       ctx.clip();
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 142, 206, 148, 140, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 142, 206, 148, 140, s.timeMs, {
         phase: 1.1,
         swayAmp: 0.026,
         flipX: true,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 314, 206, 154, 146, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 314, 206, 154, 146, s.timeMs, {
         phase: 2.8,
         swayAmp: 0.028,
       });
@@ -546,12 +589,12 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       // L2a: Pixel-exact bamboo lantern screen + pagoda roofline + stargazing telescope deck (in front of back trunks!)
       drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_bamboo', 220, 207.5, 267, 79);
       drawModularSpriteBottom(ctx, 'buildings', 'ext_hotspring_deck', 456, 237, 139, 72.5);
-      // L2b: 2 complete unclipped grand cherry blossom trees framing Mount Fuji (ZERO flat cut edges!)
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 26, 244, 168, 160, s.timeMs, {
+      // L2b: 2 complete unclipped grand seasonal trees framing Mount Fuji (ZERO flat cut edges!)
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 26, 244, 168, 160, s.timeMs, {
         phase: 0.3,
         swayAmp: 0.032,
       });
-      drawSwayingIndependentTree(ctx, 'props', 'ext_hotspring_sakura_full', 598, 242, 174, 164, s.timeMs, {
+      drawSwayingIndependentTree(ctx, 'props', hotspringTree, 598, 242, 174, 164, s.timeMs, {
         phase: 2.1,
         swayAmp: 0.032,
         flipX: true,
@@ -594,11 +637,17 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       const lanternBobY = Math.round(Math.sin(s.timeMs * 0.0021) * 0.7);
       drawModularSpriteBottom(ctx, 'props', 'ext_market_lanterns', 320.2 + lanternSwayX, 96 + lanternBobY, 639.5, 70);
     }
-    // L4: Pure-additive live atmospheric motion ON TOP (dancing campfire flames, steam, candle glows, water glints, petals/fireflies)
-    drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode);
+
+    // L3b: Apply consistent Sunset / Moonlight atmospheric grading over terrain, buildings & trees
+    // (leaves the real starry sky & sunset clouds pure AND leaves Layer 4 emissive windows/lamps/campfire brightly glowing!)
+    if (s.zone !== 'market') {
+      applyOutdoorTerrainTimeGrade(ctx, WORLD_W, WORLD_H, s.skyMode);
+    }
+
+    // L4: Pure-additive live atmospheric motion & warm emissive lights ON TOP (campfire flames, glowing windows/lamps, steam, water glints, seasonal petals/fireflies/maple/snow!)
+    drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode, { season });
     return;
   }
-  const season: TownSeason = s.season ?? 'spring';
 
   if (s.zone === 'hotspring') {
     drawHotSpringScene(ctx, {

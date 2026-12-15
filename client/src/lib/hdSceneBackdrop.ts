@@ -1,4 +1,5 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
+import type { TownSeason } from './townSeason';
 
 /**
  * Unified HD Pixel-Art Scene Backdrop Engine (`1280×720` native 16:9 WebP).
@@ -23,13 +24,33 @@ export type HdSceneId =
   | 'indoor_living_cyber'
   | 'indoor_loft'
   | 'indoor_sunroom'
-  // 东东的小镇大世界 (6)
+  // 3 张纯天空全景 (白昼 / 黄昏晚霞 / 银河星月夜)
+  | 'sky_valley_day'
+  | 'sky_valley_sunset'
+  | 'sky_valley_night'
+  // 东东的小镇大世界 (春/夏/秋/冬 四季纯净底板 + 车站前景)
   | 'outdoor_yard'
+  | 'outdoor_yard_summer'
+  | 'outdoor_yard_autumn'
+  | 'outdoor_yard_winter'
   | 'outdoor_pond'
+  | 'outdoor_pond_summer'
+  | 'outdoor_pond_autumn'
+  | 'outdoor_pond_winter'
   | 'outdoor_farm'
+  | 'outdoor_farm_summer'
+  | 'outdoor_farm_autumn'
+  | 'outdoor_farm_winter'
   | 'outdoor_station'
+  | 'outdoor_station_summer'
+  | 'outdoor_station_autumn'
+  | 'outdoor_station_winter'
   | 'outdoor_station_fg'
+  | 'outdoor_station_fg_winter'
   | 'outdoor_hotspring'
+  | 'outdoor_hotspring_summer'
+  | 'outdoor_hotspring_autumn'
+  | 'outdoor_hotspring_winter'
   | 'outdoor_market'
   // 10 座可进入建筑室内 (10)
   | 'building_barn'
@@ -81,12 +102,31 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   'indoor_living_cyber',
   'indoor_loft',
   'indoor_sunroom',
+  'sky_valley_day',
+  'sky_valley_sunset',
+  'sky_valley_night',
   'outdoor_yard',
+  'outdoor_yard_summer',
+  'outdoor_yard_autumn',
+  'outdoor_yard_winter',
   'outdoor_pond',
+  'outdoor_pond_summer',
+  'outdoor_pond_autumn',
+  'outdoor_pond_winter',
   'outdoor_farm',
+  'outdoor_farm_summer',
+  'outdoor_farm_autumn',
+  'outdoor_farm_winter',
   'outdoor_station',
+  'outdoor_station_summer',
+  'outdoor_station_autumn',
+  'outdoor_station_winter',
   'outdoor_station_fg',
+  'outdoor_station_fg_winter',
   'outdoor_hotspring',
+  'outdoor_hotspring_summer',
+  'outdoor_hotspring_autumn',
+  'outdoor_hotspring_winter',
   'outdoor_market',
   'building_barn',
   'building_windmill',
@@ -123,7 +163,46 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd8';
+const HD_SCENE_VER = '20261215hd9';
+
+/** Scenes whose sky above the mountain/ocean/rooftop skyline is alpha-transparent and swaps cleanly with real Day/Sunset/Night sky panoramas. */
+const SKY_SWAPPABLE_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
+  'outdoor_yard',
+  'outdoor_yard_summer',
+  'outdoor_yard_autumn',
+  'outdoor_yard_winter',
+  'outdoor_pond',
+  'outdoor_pond_summer',
+  'outdoor_pond_autumn',
+  'outdoor_pond_winter',
+  'outdoor_farm',
+  'outdoor_farm_summer',
+  'outdoor_farm_autumn',
+  'outdoor_farm_winter',
+  'outdoor_station',
+  'outdoor_station_summer',
+  'outdoor_station_autumn',
+  'outdoor_station_winter',
+  'outdoor_hotspring',
+  'outdoor_hotspring_summer',
+  'outdoor_hotspring_autumn',
+  'outdoor_hotspring_winter',
+  'outer_seaside',
+  'outer_coral',
+  'zoo_plaza_purified',
+  'landmark_school',
+]);
+
+/** Resolves the seasonal Clean Plate ID for any of the 5 Home Valley outdoor zones (Night Market remains constant night). */
+export function resolveSeasonalOutdoorSceneId(
+  zone: 'yard' | 'pond' | 'farm' | 'station' | 'hotspring' | 'market',
+  season: TownSeason = 'spring'
+): HdSceneId {
+  if (zone === 'market' || season === 'spring') {
+    return `outdoor_${zone}` as HdSceneId;
+  }
+  return `outdoor_${zone}_${season}` as HdSceneId;
+}
 
 interface CachedSceneImg {
   img: HTMLImageElement;
@@ -158,6 +237,13 @@ export function preloadHdScenes(ids: readonly HdSceneId[]): void {
   }
 }
 
+// Warm up the 3 real Sky Panoramas immediately so Day <-> Sunset <-> Night switching is instant with zero flash!
+if (typeof window !== 'undefined') {
+  queueMicrotask(() => {
+    preloadHdScenes(['sky_valley_day', 'sky_valley_sunset', 'sky_valley_night']);
+  });
+}
+
 export function isHdSceneReady(id: HdSceneId): boolean {
   const cached = getOrLoadHdScene(id);
   return cached !== null && cached.status === 'ready';
@@ -179,26 +265,88 @@ export function drawHdSceneBackdrop(
   worldW: number,
   worldH: number,
   skyMode: SkyMode = 'day',
-  opts?: { isIndoor?: boolean }
+  opts?: { isIndoor?: boolean; deferTimeTint?: boolean }
 ): boolean {
   const cached = getOrLoadHdScene(id);
   if (!cached || cached.status !== 'ready') return false;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  const hasLiveSky = SKY_SWAPPABLE_SCENES.has(id);
+  if (hasLiveSky) {
+    // Layer 0: Real Time-of-Day Sky Panorama (azure day / crimson sunset / starry Milky Way night!)
+    const skyId: HdSceneId =
+      skyMode === 'night' ? 'sky_valley_night' : skyMode === 'sunset' ? 'sky_valley_sunset' : 'sky_valley_day';
+    const skyCached = getOrLoadHdScene(skyId);
+    if (skyCached && skyCached.status === 'ready') {
+      ctx.drawImage(skyCached.img, 0, 0, worldW, worldH);
+    } else {
+      ctx.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
+      ctx.fillRect(0, 0, worldW, worldH);
+    }
+  }
+
+  // Layer 1: Terrain / Scene Backdrop Plate (transparent sky lets Layer 0 shine behind mountains & rooftops!)
   ctx.drawImage(cached.img, 0, 0, worldW, worldH);
 
-  // Subtle time-of-day atmospheric color grade so a single HD scene feels genuinely alive at sunset & night!
-  if (skyMode === 'sunset') {
-    ctx.fillStyle = opts?.isIndoor ? 'rgba(251, 146, 60, 0.09)' : 'rgba(249, 115, 22, 0.16)';
-    ctx.fillRect(0, 0, worldW, worldH);
-  } else if (skyMode === 'night') {
-    ctx.fillStyle = opts?.isIndoor ? 'rgba(15, 23, 62, 0.14)' : 'rgba(12, 20, 56, 0.34)';
-    ctx.fillRect(0, 0, worldW, worldH);
+  // Subtle time-of-day atmospheric tint ONLY on terrain/interior (NEVER muddies the real starry night / sunset sky!)
+  if (!opts?.deferTimeTint) {
+    if (hasLiveSky) {
+      // Soft atmospheric grade over mountains & ground below skyline (leaves upper starry sky / sunset pure!)
+      if (skyMode === 'sunset') {
+        const g = ctx.createLinearGradient(0, worldH * 0.25, 0, worldH);
+        g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+        g.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
+        g.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, worldW, worldH);
+      } else if (skyMode === 'night') {
+        const g = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
+        g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+        g.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
+        g.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, worldW, worldH);
+      }
+    } else if (skyMode === 'sunset') {
+      ctx.fillStyle = opts?.isIndoor ? 'rgba(251, 146, 60, 0.09)' : 'rgba(249, 115, 22, 0.14)';
+      ctx.fillRect(0, 0, worldW, worldH);
+    } else if (skyMode === 'night') {
+      ctx.fillStyle = opts?.isIndoor ? 'rgba(15, 23, 62, 0.14)' : 'rgba(12, 20, 56, 0.30)';
+      ctx.fillRect(0, 0, worldW, worldH);
+    }
   }
 
   ctx.restore();
   return true;
+}
+
+/** Applies consistent twilight / moonlight atmospheric grading over extracted terrain, buildings & trees BEFORE emissive lights/fire! */
+export function applyOutdoorTerrainTimeGrade(
+  ctx: CanvasRenderingContext2D,
+  worldW: number,
+  worldH: number,
+  skyMode: SkyMode
+): void {
+  if (skyMode === 'day') return;
+  ctx.save();
+  if (skyMode === 'sunset') {
+    const g = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
+    g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+    g.addColorStop(0.26, 'rgba(249, 115, 22, 0.15)');
+    g.addColorStop(1, 'rgba(180, 68, 36, 0.17)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, worldW, worldH);
+  } else if (skyMode === 'night') {
+    const g = ctx.createLinearGradient(0, worldH * 0.20, 0, worldH);
+    g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+    g.addColorStop(0.24, 'rgba(12, 20, 56, 0.32)');
+    g.addColorStop(1, 'rgba(8, 15, 44, 0.38)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, worldW, worldH);
+  }
+  ctx.restore();
 }
 
 /** Returns relative URL for an HD UI/mystery backdrop image if ready, else null */
