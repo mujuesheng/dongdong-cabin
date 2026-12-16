@@ -5,6 +5,9 @@ client/node_modules/
 # Build outputs
 client/dist/
 client/dist-static/
+client/dist-steam/
+client/dist-mobile-game/
+client/dist-mobile-study/
 client/public/static-data/
 client/public/uploads/
 client/android/

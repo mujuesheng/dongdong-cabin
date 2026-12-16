@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:web": "node ../scripts/build-target.mjs web",
+    "build:steam": "node ../scripts/build-target.mjs steam",
+    "build:mobile-game": "node ../scripts/build-target.mjs mobile-game",
+    "build:mobile-study": "node ../scripts/build-target.mjs mobile-study",
     "preview": "vite preview"
   },
   "dependencies": {

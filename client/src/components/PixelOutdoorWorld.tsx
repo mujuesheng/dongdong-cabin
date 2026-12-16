@@ -1,4 +1,5 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
+import { EDITION } from '../lib/editionConfig';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -4354,18 +4355,20 @@ export function PixelOutdoorWorld({
                     <span>游艺厅</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    soundEngine.playClick();
-                    navigate('/notes');
-                  }}
-                  className="px-tile-btn px-tile-sky"
-                >
-                  <span className="text-lg leading-none">📝</span>
-                  <span>学习笔记</span>
-                </button>
+                {EDITION.hasStudyFeatures && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      navigate('/notes');
+                    }}
+                    className="px-tile-btn px-tile-sky"
+                  >
+                    <span className="text-lg leading-none">📝</span>
+                    <span>学习笔记</span>
+                  </button>
+                )}
                 {onOpenTrophyHall && (
                   <button
                     type="button"
@@ -4580,18 +4583,20 @@ export function PixelOutdoorWorld({
                     <span>漫游指南</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    soundEngine.playClick();
-                    navigate('/resources');
-                  }}
-                  className="px-tile-btn px-tile-teal"
-                >
-                  <span className="text-lg leading-none">📁</span>
-                  <span>资料库</span>
-                </button>
+                {EDITION.hasStudyFeatures && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      navigate('/resources');
+                    }}
+                    className="px-tile-btn px-tile-teal"
+                  >
+                    <span className="text-lg leading-none">📁</span>
+                    <span>资料库</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -4604,18 +4609,20 @@ export function PixelOutdoorWorld({
                   <span className="text-lg leading-none">🎆</span>
                   <span>放烟花</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    soundEngine.playClick();
-                    navigate('/admin');
-                  }}
-                  className="px-tile-btn px-tile-amber"
-                >
-                  <span className="text-lg leading-none">🔑</span>
-                  <span>屋主后台</span>
-                </button>
+                {EDITION.hasAdminFeatures && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      navigate('/admin');
+                    }}
+                    className="px-tile-btn px-tile-amber"
+                  >
+                    <span className="text-lg leading-none">🔑</span>
+                    <span>屋主后台</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -1,9 +1,33 @@
 /* ============================================================================
- * 东东的小屋 · 专属场景像素艺术 UI 体系 (Per-Scene Handcrafted Pixel UI)
+ * 东东的小屋 / 福瑞小镇 · 专属场景像素艺术 UI 体系 (Per-Scene Handcrafted Pixel UI)
  * Zero generic AI glassmorphism, zero flat SaaS rectangles.
  * Every map, town, interior, mystery instance & mini-game gets its own
  * tactile pixel-notched frame, corner rivets, surface grain & bevel buttons.
  * ============================================================================ */
+
+@font-face {
+  font-family: 'FurryPixel';
+  src: url('../assets/fonts/ark-pixel-12px-zh.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+.world-viewport,
+[data-px-theme],
+.stardew-wood,
+.stardew-btn,
+.stardew-tag,
+.px-hud-bar,
+.px-btn,
+.px-tile-btn,
+.px-touch-key,
+.px-touch-pill,
+.px-plate {
+  font-family: 'FurryPixel', "PingFang SC", "Microsoft YaHei", monospace;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+}
 
 :root {
   /* Default Warm Cabin Oak & Parchment tokens */

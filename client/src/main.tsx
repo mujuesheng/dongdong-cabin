@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { initAndroidBridge } from './lib/androidBridge';
+import { applyEditionDocumentMeta } from './lib/editionConfig';
 
+applyEditionDocumentMeta();
 initAndroidBridge();
 
 const exportPort = new URLSearchParams(window.location.search).get('export_scenes_port');

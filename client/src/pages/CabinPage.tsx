@@ -1,4 +1,6 @@
 import type { PoseBackdrop } from '../lib/photoCapture';
+import { EDITION } from '../lib/editionConfig';
+import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -318,6 +320,7 @@ export function CabinPage() {
   const [muralOpen, setMuralOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [dailyNewsOpen, setDailyNewsOpen] = useState(false);
+  const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => EDITION.showTitleScreen);
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
 
   // Global background Auto-Farm Manager idle earnings ticker (earns coins even indoors or in mini-games!)
@@ -337,6 +340,7 @@ export function CabinPage() {
       const isTyping =
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (showTitleScreen) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
@@ -347,7 +351,7 @@ export function CabinPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [zone]);
+  }, [zone, showTitleScreen]);
 
   const handleExecuteCommand = (actionId: CommandActionId) => {
     switch (actionId) {
@@ -365,20 +369,20 @@ export function CabinPage() {
       case 'jukebox': setJukeboxOpen(true); break;
       case 'guestbook': setGuestbookOpen(true); break;
       case 'guide': setGuideOpen(true); break;
-      case 'photo': openPhotoStudio(null, '东东小镇'); break;
+      case 'photo': openPhotoStudio(null, EDITION.appTitle); break;
       case 'mural': setMuralOpen(true); break;
       case 'backup': setBackupOpen(true); break;
       case 'dailynews': setDailyNewsOpen(true); break;
-      case 'pomodoro': setPomodoroOpen(true); break;
-      case 'csquiz': setCsQuizOpen(true); break;
+      case 'pomodoro': if (EDITION.hasStudyFeatures) setPomodoroOpen(true); break;
+      case 'csquiz': if (EDITION.hasStudyFeatures) setCsQuizOpen(true); break;
       case '3dview': open3DViewer('avatar'); break;
       case 'studio': openStudio('character'); break;
       case 'decorator': setDecoratorOpen(true); break;
       case 'map': setMapOpen(true); break;
-      case 'route_resources': navigate('/resources'); break;
-      case 'route_notes': navigate('/notes'); break;
-      case 'route_games': navigate('/games'); break;
-      case 'route_admin': navigate('/admin'); break;
+      case 'route_resources': if (EDITION.hasStudyFeatures) navigate('/resources'); break;
+      case 'route_notes': if (EDITION.hasStudyFeatures) navigate('/notes'); break;
+      case 'route_games': if (EDITION.hasStudyFeatures) navigate('/games'); break;
+      case 'route_admin': if (EDITION.hasAdminFeatures) navigate('/admin'); break;
     }
   };
 
@@ -885,7 +889,7 @@ export function CabinPage() {
         <Suspense fallback={<LazyModalFallback label="加载户外小镇场景中..." />}>
           <PixelOutdoorWorld
             zone={zone as OutdoorZone}
-            siteTitle={settings?.site_title || '东东的小屋'}
+            siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
             stats={settings?.stats}
             skyMode={skyMode}
             character={character}
@@ -911,8 +915,8 @@ export function CabinPage() {
             onOpenGuestbook={() => setGuestbookOpen(true)}
             onOpenGuide={() => setGuideOpen(true)}
             onOpenDailyQuests={() => setQuestsOpen(true)}
-            onOpenCSQuiz={() => setCsQuizOpen(true)}
-            onOpenPomodoro={() => setPomodoroOpen(true)}
+            onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+            onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
             onOpenMuralStudio={() => setMuralOpen(true)}
             onOpenDailyNews={() => setDailyNewsOpen(true)}
             equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
@@ -927,7 +931,7 @@ export function CabinPage() {
         <Suspense fallback={<LazyModalFallback label="加载小屋室内场景中..." />}>
           <PixelRoomInterior
             room={zone as IndoorRoom}
-            siteTitle={settings?.site_title || '东东的小屋'}
+            siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
             stats={settings?.stats}
             skyMode={skyMode}
             character={character}
@@ -958,8 +962,8 @@ export function CabinPage() {
             onOpenGuestbook={() => setGuestbookOpen(true)}
             onOpenGuide={() => setGuideOpen(true)}
             onOpenDailyQuests={() => setQuestsOpen(true)}
-            onOpenCSQuiz={() => setCsQuizOpen(true)}
-            onOpenPomodoro={() => setPomodoroOpen(true)}
+            onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+            onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
             onOpenMuralStudio={() => setMuralOpen(true)}
             onOpenDailyNews={() => setDailyNewsOpen(true)}
             equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
@@ -970,6 +974,22 @@ export function CabinPage() {
             onDismissMenuBadge={handleDismissMenuBadge}
           />
         </Suspense>
+      )}
+
+      {showTitleScreen && (
+        <FurryTownTitleScreen
+          character={character}
+          pet={pet}
+          skyMode={skyMode}
+          onCycleSky={handleCycleSky}
+          onStartGame={(openStudioAfter) => {
+            setShowTitleScreen(false);
+            if (openStudioAfter) {
+              openStudio('character');
+            }
+          }}
+          onOpenBackup={() => setBackupOpen(true)}
+        />
       )}
 
       {studioOpen && (
@@ -1318,8 +1338,8 @@ export function CabinPage() {
             onOpenArcade={openArcadeHub}
             onOpenQuests={() => setQuestsOpen(true)}
             onOpenFortune={() => setFortuneOpen(true)}
-            onOpenCSQuiz={() => setCsQuizOpen(true)}
-            onOpenPomodoro={() => setPomodoroOpen(true)}
+            onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+            onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
             onOpenTrophyHall={() => setTrophyOpen(true)}
             onJumpZone={(z) => navigateToZone(z)}
           />

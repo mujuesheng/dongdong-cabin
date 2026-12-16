@@ -16,6 +16,7 @@ import gamesRoutes from './routes/games.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CLIENT_DIST = path.resolve(__dirname, '../client/dist');
+const CLIENT_DIST_STEAM = path.resolve(__dirname, '../client/dist-steam');
 const CLIENT_PUBLIC_BGM = path.resolve(__dirname, '../client/public/bgm');
 
 const app = express();
@@ -244,16 +245,31 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API 接口不存在' });
 });
 
-// Serve built frontend when available
-if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
-  app.use(express.static(CLIENT_DIST));
-  app.use((req, res, next) => {
-    if (req.method === 'GET' && !req.path.startsWith('/api/')) {
-      return res.sendFile(path.join(CLIENT_DIST, 'index.html'));
-    }
-    return next();
-  });
-}
+// Serve Steam Pure-Game Edition (《福瑞小镇》) at /steam/
+app.use((req, res, next) => {
+  if (req.method === 'GET' && req.path === '/steam' && !req.originalUrl.startsWith('/steam/')) {
+    return res.redirect(302, '/steam/');
+  }
+  return next();
+});
+app.use('/steam', express.static(CLIENT_DIST_STEAM));
+app.use('/steam', (req, res, next) => {
+  const steamIndex = path.join(CLIENT_DIST_STEAM, 'index.html');
+  if (req.method === 'GET' && fs.existsSync(steamIndex)) {
+    return res.sendFile(steamIndex);
+  }
+  return next();
+});
+
+// Serve Web Study + Portal Edition (《东东的小屋》) at /
+app.use(express.static(CLIENT_DIST));
+app.use((req, res, next) => {
+  const webIndex = path.join(CLIENT_DIST, 'index.html');
+  if (req.method === 'GET' && !req.path.startsWith('/api/') && fs.existsSync(webIndex)) {
+    return res.sendFile(webIndex);
+  }
+  return next();
+});
 
 // Global error handler (JSON parsing, payload limits, Multer limits, generic 500)
 app.use((err, _req, res, next) => {
@@ -280,5 +296,6 @@ app.use((err, _req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`\n📚 个人知识库服务已启动: http://localhost:${PORT}`);
+  console.log(`\n📚 学习版（东东的小屋）: http://localhost:${PORT}/`);
+  console.log(`🐾 游戏版（福瑞小镇 · Steam预览）: http://localhost:${PORT}/steam/`);
 });

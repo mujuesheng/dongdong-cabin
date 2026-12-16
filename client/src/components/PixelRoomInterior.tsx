@@ -1,4 +1,5 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
+import { EDITION } from '../lib/editionConfig';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -914,7 +915,8 @@ export function PixelRoomInterior({
       soundEngine.playClick();
       onMarkExplored('desk');
       setDialogue(null);
-      setActiveModal('desk');
+      if (EDITION.hasStudyFeatures) setActiveModal('desk');
+      else setJournalOpen(true);
     } else if (act.propId === 'fireplace') {
       const next = !stateRef.current.fireOn;
       setFireOn(next);
@@ -1068,7 +1070,9 @@ export function PixelRoomInterior({
           propId: 'bookshelf',
         });
         interactionVfxRef.current.spawnSparkBurst(115, 134, '#fde047', 10, '📚 翻开书卷');
-        setActiveModal('bookshelf');
+        if (EDITION.hasStudyFeatures) setActiveModal('bookshelf');
+        else if (onOpenGuide) onOpenGuide();
+        else setJournalOpen(true);
         break;
       }
       case 'mirror':
@@ -1082,7 +1086,8 @@ export function PixelRoomInterior({
           soundEngine.playClick();
           onMarkExplored('desk');
           setDialogue(null);
-          setActiveModal('desk');
+          if (EDITION.hasStudyFeatures) setActiveModal('desk');
+          else setJournalOpen(true);
           break;
         }
         walkAndPerform(212, 218, walkFirst, () => {
@@ -1098,7 +1103,7 @@ export function PixelRoomInterior({
             startedAt: performance.now(),
             label: '🪑 正在书桌前小坐',
             propId: 'desk',
-            secondaryLabel: '📖 打开笔记',
+            secondaryLabel: EDITION.hasStudyFeatures ? '📖 打开笔记' : '📖 冒险手账',
           });
           interactionVfxRef.current.spawnSparkBurst(212, 168, '#fde047', 8, '🪑 落座书桌前');
         });
@@ -2772,30 +2777,34 @@ export function PixelRoomInterior({
                     <span>游艺厅</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    soundEngine.playClick();
-                    setActiveModal('desk');
-                  }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
-                >
-                  <span className="text-base">📝</span>
-                  <span>学习笔记</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    soundEngine.playClick();
-                    setActiveModal('bookshelf');
-                  }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
-                >
-                  <span className="text-base">📚</span>
-                  <span>书架资料</span>
-                </button>
+                {EDITION.hasStudyFeatures && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        soundEngine.playClick();
+                        setActiveModal('desk');
+                      }}
+                      className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                    >
+                      <span className="text-base">📝</span>
+                      <span>学习笔记</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        soundEngine.playClick();
+                        setActiveModal('bookshelf');
+                      }}
+                      className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                    >
+                      <span className="text-base">📚</span>
+                      <span>书架资料</span>
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -3021,18 +3030,20 @@ export function PixelRoomInterior({
                     <span>漫游指南</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    soundEngine.playClick();
-                    navigate('/admin');
-                  }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
-                >
-                  <span className="text-base">🔑</span>
-                  <span>屋主后台</span>
-                </button>
+                {EDITION.hasAdminFeatures && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      navigate('/admin');
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">🔑</span>
+                    <span>屋主后台</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

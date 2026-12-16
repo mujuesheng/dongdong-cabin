@@ -2,10 +2,22 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const isStaticMode = process.env.VITE_STATIC_MODE === 'true';
+const appTarget = (process.env.VITE_APP_TARGET || 'web').trim().toLowerCase();
+const isOfflineBundle =
+  process.env.VITE_STATIC_MODE === 'true' ||
+  appTarget === 'steam' ||
+  appTarget === 'mobile-game' ||
+  appTarget === 'mobile-study';
+
+const outDirByTarget: Record<string, string> = {
+  web: process.env.VITE_STATIC_MODE === 'true' ? 'dist-static' : 'dist',
+  steam: 'dist-steam',
+  'mobile-game': 'dist-mobile-game',
+  'mobile-study': 'dist-mobile-study',
+};
 
 export default defineConfig({
-  base: isStaticMode ? './' : '/',
+  base: isOfflineBundle ? './' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
@@ -17,7 +29,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: isStaticMode ? 'dist-static' : 'dist',
+    outDir: outDirByTarget[appTarget] ?? 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 900,
     rollupOptions: {

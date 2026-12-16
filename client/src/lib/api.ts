@@ -11,7 +11,11 @@ import type {
 } from '../types';
 import { resolveStaticAssetUrl, staticApi } from './staticApi';
 
-export const IS_STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true';
+export const IS_STATIC_MODE =
+  import.meta.env.VITE_STATIC_MODE === 'true' ||
+  import.meta.env.VITE_APP_TARGET === 'steam' ||
+  import.meta.env.VITE_APP_TARGET === 'mobile-game' ||
+  import.meta.env.VITE_APP_TARGET === 'mobile-study';
 
 export function getNoteDownloadUrl(noteId: number | string): string {
   if (IS_STATIC_MODE) {

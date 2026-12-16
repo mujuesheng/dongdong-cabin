@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { BrowserRouter, HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { IS_STATIC_MODE } from './lib/api';
+import { EDITION } from './lib/editionConfig';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';
@@ -56,7 +57,7 @@ function Footer() {
 
 function AppShell() {
   const location = useLocation();
-  const isFullscreenWorld = location.pathname === '/';
+  const isFullscreenWorld = EDITION.isPureGame || location.pathname === '/';
 
   if (isFullscreenWorld) {
     return (

@@ -3,6 +3,7 @@ import { Gamepad2, Sparkles, X } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 import { FurryLiarsBarModal } from './FurryLiarsBarModal';
 import { SpookyPacManModal } from './SpookyPacManModal';
 import { FurryLandlordModal } from './FurryLandlordModal';
@@ -468,8 +469,12 @@ export function FurryArcadeHubModal({
 
   if (!open) return null;
 
+  const STUDY_GAME_IDS = new Set(['gaokao', 'csquiz', 'demidovich', 'leetcode100']);
+  const availableGames = EDITION.hasStudyFeatures
+    ? ARCADE_GAMES
+    : ARCADE_GAMES.filter((g) => !STUDY_GAME_IDS.has(g.id));
   const visibleGames =
-    activeCat === 'all' ? ARCADE_GAMES : ARCADE_GAMES.filter((g) => g.category === activeCat);
+    activeCat === 'all' ? availableGames : availableGames.filter((g) => g.category === activeCat);
 
   const refreshCoins = () => setCoins(getTownHoneyCoins());
 

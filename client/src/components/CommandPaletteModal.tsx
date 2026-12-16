@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Search, X, Zap } from 'lucide-react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 
 export type CommandActionId =
   | 'arcade'
@@ -56,12 +57,9 @@ type CommandEntry =
   | (BaseCommandEntry & { kind: 'zone'; zone: WorldZone })
   | (BaseCommandEntry & { kind: 'action'; actionId: CommandActionId });
 
-const CATEGORY_ORDER: readonly CommandCategory[] = [
-  '地区传送',
-  '特色玩法',
-  '学习与资料',
-  '系统工具',
-];
+const CATEGORY_ORDER: readonly CommandCategory[] = EDITION.hasStudyFeatures
+  ? ['地区传送', '特色玩法', '学习与资料', '系统工具']
+  : ['地区传送', '特色玩法', '系统工具'];
 
 const CATEGORY_STYLE: Record<
   CommandCategory,
@@ -548,9 +546,25 @@ const ACTION_ENTRIES: CommandEntry[] = [
   },
 ];
 
-const ALL_ENTRIES: CommandEntry[] = [...ZONE_ENTRIES, ...ACTION_ENTRIES];
+const STUDY_ONLY_ACTIONS: ReadonlySet<CommandActionId> = new Set([
+  'csquiz',
+  'pomodoro',
+  'route_resources',
+  'route_notes',
+  'route_games',
+  'route_admin',
+]);
 
-const QUICK_HINTS = ['3D', '鱼', '花', '厨房', '番茄', '刷题', '地牢', '躺平', '扭蛋', '大三'] as const;
+const ALL_ENTRIES: CommandEntry[] = [...ZONE_ENTRIES, ...ACTION_ENTRIES].filter((entry) => {
+  if (entry.kind !== 'action' || !entry.actionId) return true;
+  if (!EDITION.hasStudyFeatures && STUDY_ONLY_ACTIONS.has(entry.actionId)) return false;
+  if (!EDITION.hasAdminFeatures && entry.actionId === 'route_admin') return false;
+  return true;
+});
+
+const QUICK_HINTS = EDITION.hasStudyFeatures
+  ? (['3D', '鱼', '花', '厨房', '番茄', '刷题', '地牢', '躺平', '扭蛋', '大三'] as const)
+  : (['地牢', '温泉', '夜市', '3D', '鱼', '花', '厨房', '躺平', '扭蛋', '拍立得'] as const);
 
 /**
  * Lightweight fuzzy subsequence scorer for instant Chinese & English lookup.
@@ -892,7 +906,11 @@ export function CommandPaletteModal({
                 setQuery(e.target.value);
                 setSelectedIndex(0);
               }}
-              placeholder="搜索地区、玩法、资料… 如 3D / 鱼 / 花 / 厨房 / 番茄 / 刷题 / 地牢 / 扭蛋"
+              placeholder={
+                EDITION.hasStudyFeatures
+                  ? '搜索地区、玩法、资料… 如 3D / 鱼 / 花 / 厨房 / 番茄 / 刷题 / 地牢 / 扭蛋'
+                  : '搜索地区、玩法、设施… 如 地牢 / 温泉 / 夜市 / 3D / 鱼 / 花 / 厨房 / 扭蛋'
+              }
               autoComplete="off"
               spellCheck={false}
               className="w-full rounded-xl border border-amber-400/35 bg-slate-950/85 py-2.5 pr-9 pl-9 text-sm font-medium text-amber-50 placeholder-slate-400/80 outline-none transition-colors focus:border-amber-300/80"

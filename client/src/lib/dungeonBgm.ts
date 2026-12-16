@@ -18,6 +18,7 @@ import {
   STUDIO_DUNGEON_TRACKS,
   STUDIO_MUSIC_ATTRIBUTION,
 } from './studioMusicCatalog';
+import { EDITION } from './editionConfig';
 
 export interface ActiveBgmStatus {
   biome: BiomeBackdropStyle | null;
@@ -237,12 +238,14 @@ class DungeonBgmEngine {
     }
 
     const customUrl = this.customTrackMap[key];
-    const primaryUrl = customUrl || studioTrack.remoteUrl;
-    const fallbackUrl = studioTrack.fallbackLocalPath;
+    const primaryUrl =
+      customUrl || (EDITION.allowExternalAudio ? studioTrack.remoteUrl : studioTrack.fallbackLocalPath);
+    const fallbackUrl =
+      customUrl || EDITION.allowExternalAudio ? studioTrack.fallbackLocalPath : undefined;
 
     this.currentBiome = biome;
     this.currentMood = mood;
-    this.usingOfflineFallback = false;
+    this.usingOfflineFallback = !customUrl && !EDITION.allowExternalAudio;
     this.isRunning = true;
 
     this.player.setVolume(this.volume, 0.1);

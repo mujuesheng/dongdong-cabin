@@ -18,6 +18,7 @@ import {
   type StudioWorldTrackDef,
 } from './studioMusicCatalog';
 import type { FurnitureStyleId } from './world';
+import { EDITION } from './editionConfig';
 
 export type WorldBgmZone =
   | 'yard'
@@ -609,7 +610,7 @@ class WorldBgmEngine {
         {
           id: playerTrackId,
           primaryUrl: track.localPath,
-          fallbackUrl: track.remoteUrl,
+          fallbackUrl: EDITION.allowExternalAudio ? track.remoteUrl : undefined,
         },
         CROSSFADE_SEC
       );
