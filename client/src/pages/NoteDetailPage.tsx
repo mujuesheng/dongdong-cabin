@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import rehypeHighlight from 'rehype-highlight';
 import {
   ArrowLeft,
@@ -226,6 +227,28 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   headings,
   onImageClick,
 }: StudyMarkdownRendererProps) {
+  const proseRef = useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const prose = proseRef.current;
+    if (!prose?.querySelector('.katex') || !document.fonts) return;
+    // Resolve layout first so the browser requests only the faces this note uses.
+    // Keep fallback glyph widths out of the first visible frame on a cold deep link.
+    void prose.offsetHeight;
+    if (document.fonts.status === 'loaded') return;
+    prose.style.visibility = 'hidden';
+    let active = true;
+    const reveal = () => {
+      if (!active) return;
+      active = false;
+      window.clearTimeout(timeout);
+      prose.style.removeProperty('visibility');
+    };
+    const timeout = window.setTimeout(reveal, 2500);
+    void document.fonts.ready.then(reveal, reveal);
+    return reveal;
+  }, [content]);
+
   let headingCursor = 0;
   const nextHeadingId = (level: 1 | 2 | 3, children: React.ReactNode): string | undefined => {
     const text = getNodeText(children).trim();
@@ -243,7 +266,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   };
 
   return (
-    <div className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
+    <div ref={proseRef} className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[

@@ -84,7 +84,7 @@ import {
   drawNb3Sprite,
   hasReady8fAction,
   preloadNb3Sprites,
-  preloadSpeciesWardrobeNb3,
+  preloadPlayerOutfit,
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
 
@@ -718,9 +718,10 @@ export function PixelRoomInterior({
   const [ddCuddleNote, setDdCuddleNote] = useState<string | null>(null);
 
   useEffect(() => {
-    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong']);
-    preloadSpeciesWardrobeNb3('cuicuisha');
-    preloadSpeciesWardrobeNb3('dongdong');
+    if (character.mode !== 'imageSprite') preloadPlayerOutfit(character.species, character.outfitStyle);
+  }, [character.mode, character.species, character.outfitStyle]);
+
+  useEffect(() => {
     const syncPartner = () => {
       const snap = getLivingWorldSnapshot(skyMode);
       const spot = getCuiCuiShaCabinRoomPlacement(room, snap);
@@ -729,6 +730,7 @@ export function PixelRoomInterior({
       cs.statusLabel = snap.cuicuishaStatusLabel;
       dd.statusLabel = snap.dongdongStatusLabel;
       if (spot) {
+        preloadNb3Sprites(character.species === 'dongdong' ? ['town_cuicuisha'] : ['town_cuicuisha', 'town_dongdong']);
         const colMap = INDOOR_COLLISIONS[room];
         if (!cs.active) {
           const safe = findNearestWalkable(spot.homeX, spot.y, colMap, 80) ?? { x: spot.homeX, y: spot.y };

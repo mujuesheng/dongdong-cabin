@@ -77,7 +77,7 @@ import {
   OUTDOOR_COLLISIONS,
   type WalkPoint,
 } from '../lib/collision';
-import { preloadSpeciesWardrobeNb3 } from '../lib/nb3SpriteEngine';
+import { preloadPlayerOutfit, preloadNb3Pose } from '../lib/nb3SpriteEngine';
 import {
   STAR_CONSTELLATIONS,
   addTownHoneyCoins,
@@ -1283,12 +1283,18 @@ export function PixelOutdoorWorld({
   };
 
   useEffect(() => {
+    if (character.mode === 'imageSprite') return;
+    preloadPlayerOutfit(character.species, character.outfitStyle);
+    if (zone === 'hotspring') {
+      preloadPlayerOutfit(character.species, 'none');
+      preloadNb3Pose(`player_${character.species}_none`, 'sit_a');
+    }
+  }, [zone, character.mode, character.species, character.outfitStyle]);
+
+  useEffect(() => {
     setSoaking(false);
     wasInOnsenWaterRef.current = false;
     setMarshmallowState('idle');
-    if (zone === 'hotspring') {
-      preloadSpeciesWardrobeNb3(character.species);
-    }
     treeShakeParticlesRef.current = [];
     const autoRes = tickAutoFarm(Date.now());
     setFarmState(autoRes.state);

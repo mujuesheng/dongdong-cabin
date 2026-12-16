@@ -7,7 +7,7 @@ import {
 import {
   getCustomizedNb3CharacterCanvas,
   getCustomizedNb3PetCanvas,
-  preloadNb3AccessorySheets,
+  resolvePlayerNb3SpriteId,
 } from './nb3Customization';
 
 /**
@@ -317,6 +317,7 @@ interface CachedSprite {
 const spriteCache = new Map<string, CachedSprite>();
 
 interface GaitState {
+  readyOutfit?: { id: string; config: CharacterConfig };
   lastX: number;
   lastY: number;
   lastMs: number;
@@ -337,6 +338,9 @@ const gaitTracker = new Map<string, GaitState>();
 
 function getOrLoadSprite(file: string): CachedSprite | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  // The default Dongdong walk and pose sheets are byte-identical to the hoodie versions.
+  if (file === 'player_dongdong') file = 'player_dongdong_hoodie';
+  if (file === 'player_dongdong_actions') file = 'player_dongdong_hoodie_actions';
   let entry = spriteCache.get(file);
   if (!entry) {
     const img = new Image();
@@ -367,74 +371,9 @@ export function preloadNb3Sprites(ids: readonly string[]): void {
   }
 }
 
-/** Pre-warm all 19 playable species (+ action sheets), all 8 companion pets, and native NB3 accessory sheets */
-export function preloadAllStudioNb3Sprites(): void {
-  preloadNb3AccessorySheets();
-  preloadNb3Sprites([
-    'player_fox',
-    'player_cat',
-    'player_bunny',
-    'player_wolf',
-    'player_bear',
-    'player_panda',
-    'player_dragon',
-    'player_deer',
-    'player_snowleopard',
-    'player_dragonwolf',
-    'player_tiger',
-    'player_owl',
-    'player_corgi',
-    'player_panther',
-    'player_shiba',
-    'player_raccoon',
-    'player_otter',
-    'town_ramian_bluepanda',
-    'player_rf_cui',
-    'town_rf_cuimingzhe',
-    'player_lingxun',
-    'town_lingxun',
-    'player_cuicuisha',
-    'town_cuicuisha',
-    'player_xiaoyu',
-    'town_xiaoyu',
-    'player_dongdong',
-    'town_dongdong',
-    'player_mingsu',
-    'town_mingsu',
-    'pet_cat',
-    'pet_shiba',
-    'pet_bunny',
-    'pet_fox',
-    'pet_duck',
-    'pet_dragon',
-    'pet_panda',
-    'pet_penguin',
-  ]);
-}
-
-/** Pre-warm all 7 native NB3 outfit sheets (none/onsen + 6 clothes) for a specific species */
-export function preloadSpeciesWardrobeNb3(species: CharacterSpecies): void {
-  preloadNb3AccessorySheets();
-  preloadNb3Sprites([
-    `player_${species}`,
-    `player_${species}_none`,
-    `player_${species}_hoodie`,
-    `player_${species}_overalls`,
-    `player_${species}_cloak`,
-    `player_${species}_plaid`,
-    `player_${species}_sweater`,
-    `player_${species}_cyber`,
-    ...(species === 'ramian' ? ['town_ramian_bluepanda'] : []),
-    ...(species === 'rf_cui' ? ['town_rf_cuimingzhe'] : []),
-    ...(species === 'lingxun' ? ['town_lingxun'] : []),
-  ]);
-  // Pre-warm any ready true 8-frame action strips for this species (ZERO 404s!)
-  const prefix = `${species}_`;
-  for (const key of READY_8F_ACTIONS) {
-    if (key.startsWith(prefix)) {
-      getOrLoadAction8f(key);
-    }
-  }
+// Keep the current static pose sheet ready while a requested animation downloads.
+export function preloadPlayerOutfit(species: CharacterSpecies, outfitStyle: OutfitStyle): void {
+  preloadNb3Sprites([resolvePlayerNb3SpriteId({ species, outfitStyle })]);
 }
 
 export type Nb3ActionPose =
@@ -535,6 +474,12 @@ function resolveAction8fSkinKey(id: string, characterConfig?: CharacterConfig): 
     return `${rest}_hoodie`;
   }
   return null;
+}
+
+export function preloadNb3Pose(id: string, pose: Nb3ActionPose): void {
+  const skin = resolveAction8fSkinKey(id);
+  const action = ACTION_POSE_TO_8F[pose];
+  if (skin && action) getOrLoadAction8f(`${skin}_${action}`);
 }
 
 /** Returns true if a dedicated true 8-frame action strip exists for this character/outfit + pose. */
@@ -871,7 +816,14 @@ export function drawNb3Sprite(
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
   const cached = getOrLoadSprite(meta.file);
-  if (!cached || cached.status !== 'ready') return false;
+  if (!cached || cached.status !== 'ready') {
+    // A cold outfit switch keeps this actor's last complete sheet and palette until ready.
+    const previous = opts.entityKey && opts.characterConfig && gaitTracker.get(opts.entityKey)?.readyOutfit;
+    if (cached?.status === 'loading' && previous && previous.id !== id) {
+      return drawNb3Sprite(ctx, previous.id, x, y, { ...opts, characterConfig: previous.config });
+    }
+    return false;
+  }
 
   const timeMs = opts.timeMs ?? 0;
   const scale = opts.scale ?? 1;
@@ -901,6 +853,10 @@ export function drawNb3Sprite(
       smoothSpeed: 0,
     };
     gaitTracker.set(trackKey, gait);
+  }
+  if (opts.entityKey && opts.characterConfig &&
+      (gait.readyOutfit?.id !== id || gait.readyOutfit.config !== opts.characterConfig)) {
+    gait.readyOutfit = { id, config: opts.characterConfig };
   }
   const dtMs = nowMs - gait.lastMs;
   const dtSec = dtMs > 0 && dtMs < 280 ? dtMs / 1000 : 1 / 60;

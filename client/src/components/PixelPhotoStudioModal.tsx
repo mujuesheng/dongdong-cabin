@@ -16,7 +16,7 @@ import type { CharacterConfig, CharacterSpecies, PetConfig } from '../lib/charac
 import {
   drawNb3ActionPose,
   drawNb3Sprite,
-  preloadSpeciesWardrobeNb3,
+  preloadNb3Sprites,
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
@@ -1450,11 +1450,8 @@ export function PixelPhotoStudioModal({
     setCoStars([]);
     setPoseFrozen(false);
     setIsSavedCurrent(false);
-    // Pre-warm player & all 7 friend wardrobes (including true 8-frame strips!) for instant group photos
-    preloadSpeciesWardrobeNb3(character.species);
-    for (const c of PHOTO_COSTAR_OPTIONS) {
-      preloadSpeciesWardrobeNb3(c.species);
-    }
+    // Only the outfits visible in this studio can be invited into the shot.
+    preloadNb3Sprites([resolvePlayerNb3SpriteId(character), ...PHOTO_COSTAR_OPTIONS.map((c) => c.townSpriteId)]);
 
     if (snapshotDataUrl) {
       setActiveTab('studio');

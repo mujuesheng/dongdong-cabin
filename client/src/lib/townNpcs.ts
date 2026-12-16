@@ -15,7 +15,8 @@ import {
   drawNb3ActionPose,
   drawNb3Sprite,
   hasReady8fAction,
-  preloadSpeciesWardrobeNb3,
+  preloadNb3Sprites,
+  preloadNb3Pose,
   type Nb3ActionPose,
 } from './nb3SpriteEngine';
 import {
@@ -117,6 +118,11 @@ export const NAMED_8F_NPC_SPECIES: Readonly<Partial<Record<TownNpcId, CharacterS
   lingxun: 'lingxun',
 };
 
+function townSpriteId(npc: TownNpcRuntime): string {
+  const species = NAMED_8F_NPC_SPECIES[npc.id];
+  return species && npc.zone === 'hotspring' ? `player_${species}_none` : `town_${npc.id}`;
+}
+
 function pickLivingPausePose(npc: TownNpcRuntime): Nb3ActionPose | null {
   if (!NAMED_8F_NPC_SPECIES[npc.id]) return null;
   const r = Math.random();
@@ -150,6 +156,7 @@ export function triggerTownNpcReaction(
   durationMs = 2400
 ): void {
   if (!NAMED_8F_NPC_SPECIES[npc.id]) return;
+  preloadNb3Pose(townSpriteId(npc), pose);
   npc.reactPose = pose;
   npc.reactUntilMs = performance.now() + durationMs;
   npc.pauseTimer = Math.max(npc.pauseTimer, durationMs / 1000 + 0.4);
@@ -800,13 +807,7 @@ export function createZoneNpcs(
     }
   }
 
-  // Pre-warm wardrobe & true 8-frame action strips (including Hot Spring swimwear!) for any named friends in this zone
-  for (const n of list) {
-    const sp = NAMED_8F_NPC_SPECIES[n.id];
-    if (sp) {
-      preloadSpeciesWardrobeNb3(sp);
-    }
-  }
+  preloadNb3Sprites(list.filter((npc) => NAMED_8F_NPC_SPECIES[npc.id]).map(townSpriteId));
   return list;
 }
 
@@ -940,6 +941,7 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
     if (dist < 4) {
       npc.walkPhase = 0;
       const rolledPose = pickLivingPausePose(npc);
+      if (rolledPose) preloadNb3Pose(townSpriteId(npc), rolledPose);
       npc.idlePose = rolledPose;
       npc.pauseTimer = rolledPose ? 2.4 + Math.random() * 2.8 : 1.3 + Math.random() * 2.2;
       continue;
@@ -4021,9 +4023,7 @@ export function drawTownNpc(
 
   // 3. Prefer NB3 studio_64 true-pixel sprite & true 8-frame living behaviors!
   // In Hot Spring (`hotspring`), all 7 named protagonists automatically switch to `none` swimwear!
-  const namedSp = NAMED_8F_NPC_SPECIES[npc.id];
-  const useOnsenSwimwear = Boolean(namedSp && npc.zone === 'hotspring');
-  const activeSpriteId = useOnsenSwimwear ? `player_${namedSp}_none` : `town_${npc.id}`;
+  const activeSpriteId = townSpriteId(npc);
   const isReacting = Boolean(npc.reactPose && npc.reactUntilMs && timeMs < npc.reactUntilMs);
   const livePose: Nb3ActionPose | null = isReacting
     ? (npc.reactPose ?? null)

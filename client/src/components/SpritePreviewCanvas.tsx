@@ -8,7 +8,7 @@ import {
   drawNb3Sprite,
   hasReady8fAction,
   preloadPetWardrobeNb3,
-  preloadSpeciesWardrobeNb3,
+  preloadPlayerOutfit,
   resolvePetNb3SpriteId,
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
@@ -52,8 +52,8 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
   const [previewMode, setPreviewMode] = useState<CharPreviewMode>('idle');
 
   useEffect(() => {
-    preloadSpeciesWardrobeNb3(config.species);
-  }, [config.species]);
+    if (config.mode !== 'imageSprite') preloadPlayerOutfit(config.species, config.outfitStyle);
+  }, [config.mode, config.species, config.outfitStyle]);
 
   useEffect(() => {
     let raf = 0;

@@ -207,7 +207,7 @@ export const PET_NB3_ANCHORS: Readonly<Record<PetSpecies, Nb3PetAnchor>> = {
  * directly to its native single-layer NB3 7-outfit sheet (`none`/onsen + 6 clothes),
  * preserving `player_fox`'s native 8-frame side-walk when wearing its classic hoodie!
  */
-export function resolvePlayerNb3SpriteId(config: CharacterConfig): string {
+export function resolvePlayerNb3SpriteId(config: Pick<CharacterConfig, 'species' | 'outfitStyle'>): string {
   if (config.outfitStyle === 'none') return `player_${config.species}_none`;
   if (config.species === 'fox' && config.outfitStyle === 'hoodie') return 'player_fox';
   return `player_${config.species}_${config.outfitStyle}`;

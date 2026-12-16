@@ -21,9 +21,8 @@ import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { SPECIES_NB3_ANCHORS, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import {
   isNb3SpriteReady,
-  preloadAllStudioNb3Sprites,
   preloadPetWardrobeNb3,
-  preloadSpeciesWardrobeNb3,
+  preloadPlayerOutfit,
   resolvePetNb3SpriteId,
 } from '../lib/nb3SpriteEngine';
 import { SPECIES_PROFILES } from '../lib/hiResCharacterSprites';
@@ -388,8 +387,6 @@ export function CharacterStudioModal({
   useEffect(() => {
     if (open) {
       setTab(initialTab);
-      preloadAllStudioNb3Sprites();
-      preloadSpeciesWardrobeNb3(character.species);
     }
   }, [open, initialTab, character.species]);
 
@@ -496,7 +493,7 @@ export function CharacterStudioModal({
     const meta = getSpeciesOutfitMeta(pickedSp.id, pickedOutfit);
 
     soundEngine.playSecretUnlock();
-    preloadSpeciesWardrobeNb3(pickedSp.id);
+    preloadPlayerOutfit(pickedSp.id, pickedOutfit);
     onChangeCharacter(
       applySpeciesSwitch(character, pickedSp.id, {
         mode: 'procedural',
@@ -805,8 +802,8 @@ export function CharacterStudioModal({
                             onClick={() => {
                               soundEngine.playClick();
                               setLastBlindBoxNote(null);
-                              preloadSpeciesWardrobeNb3(sp.id);
                               const native = SPECIES_NB3_ANCHORS[sp.id];
+                              preloadPlayerOutfit(sp.id, native.nativeOutfitStyle);
                               onChangeCharacter(
                                 applySpeciesSwitch(character, sp.id, {
                                   mode: 'procedural',
@@ -866,6 +863,8 @@ export function CharacterStudioModal({
                             key={o.id}
                             type="button"
                             data-active={active ? 'true' : undefined}
+                            onPointerEnter={() => preloadPlayerOutfit(character.species, o.id)}
+                            onFocus={() => preloadPlayerOutfit(character.species, o.id)}
                             onClick={() => {
                               soundEngine.playClick();
                               setLastBlindBoxNote(null);

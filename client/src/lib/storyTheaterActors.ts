@@ -526,6 +526,8 @@ function fillSculptedShape(
  * outlined in a single crisp 1px #21130d pass (zero double-thick outlines).
  */
 function stripOuterOutline(src: HTMLCanvasElement): HTMLCanvasElement {
+  const cached = cleanStoryBases.get(src);
+  if (cached) return cached;
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
@@ -543,6 +545,7 @@ function stripOuterOutline(src: HTMLCanvasElement): HTMLCanvasElement {
     }
   }
   oCtx.putImageData(img, 0, 0);
+  cleanStoryBases.set(src, out);
   return out;
 }
 
@@ -2008,6 +2011,7 @@ function applyExpressionOverlay72(
 // Offscreen 72x96 Sprite Cache (All 17 Species x WalkPhases x Expressions)
 // ============================================================================
 
+const cleanStoryBases = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const storyActorSpriteCache = new Map<string, HTMLCanvasElement>();
 
 function getStoryActorSprite72x96(
@@ -2025,7 +2029,10 @@ function getStoryActorSprite72x96(
   const raw = document.createElement('canvas');
   raw.width = HIRES_CHAR_W;
   raw.height = HIRES_CHAR_H;
-  const c = raw.getContext('2d')!;
+  // These four sprites read back both the ear tint and the final outline.
+  const recolorsEars = species === 'snow_fox' || species === 'fox_mom' ||
+    species === 'shiba_friend' || species === 'shiba_hero';
+  const c = raw.getContext('2d', { willReadFrequently: recolorsEars })!;
   c.imageSmoothingEnabled = false;
 
   if (meta.isAvian) {
