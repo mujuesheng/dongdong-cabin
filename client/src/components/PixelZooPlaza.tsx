@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DoorOpen, Map as MapIcon, Sparkles } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
@@ -1638,11 +1638,12 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             title="返回夜市广场"
             className="px-btn"
           >
-            <DoorOpen className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="door" size={14} />
             <span>← 夜市</span>
           </button>
-          <span className="px-plate truncate">
-            {zooCleared ? '✨ 404星海园' : '🦁 404动物园'}
+          <span className="px-plate inline-flex items-center gap-1 truncate">
+            <PixelUiIcon name={zooCleared ? 'sparkle' : 'paw'} size={13} />
+            <span className="truncate">{zooCleared ? '404星海园' : '404动物园'}</span>
           </span>
         </div>
 
@@ -1656,7 +1657,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             title="世界地图"
             className="px-btn"
           >
-            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="map" size={14} />
             <span>地图</span>
           </button>
         </div>
@@ -1687,7 +1688,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             }}
             className="px-btn px-btn-accent shrink-0 px-3 py-1"
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name={zooCleared ? 'sparkle' : 'door'} size={14} />
             <span>{zooCleared ? '游览星海园' : '踏入动物园'}</span>
           </button>
         </div>

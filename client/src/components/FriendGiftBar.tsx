@@ -11,6 +11,7 @@ import {
 } from '../lib/friendBonding';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FriendGiftBarProps {
   npcId: string;
@@ -26,7 +27,11 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
   const bondable = isBondableFriend(npcId);
   const [info, setInfo] = useState<FriendBondInfo>(() => getFriendBondInfo(npcId));
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
-  const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'gold' | 'warn' } | null>(null);
+  const [notice, setNotice] = useState<{
+    text: string;
+    tone: 'ok' | 'gold' | 'warn';
+    icon?: PixelUiIconName;
+  } | null>(null);
   const [showMaxQuote, setShowMaxQuote] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -59,8 +64,8 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
 
   if (!bondable) return null;
 
-  const flashNotice = (text: string, tone: 'ok' | 'gold' | 'warn') => {
-    setNotice({ text, tone });
+  const flashNotice = (text: string, tone: 'ok' | 'gold' | 'warn', icon?: PixelUiIconName) => {
+    setNotice({ text, tone, icon });
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
     }
@@ -86,16 +91,17 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
       soundEngine.playLevelUp();
       flashNotice(
         res.rewardTitle
-          ? `👑 满级解锁「${res.rewardTitle}」!`
-          : `✨ 羁绊升级 Lv.${res.newLevel}!`,
-        'gold'
+          ? `满级解锁「${res.rewardTitle}」!`
+          : `羁绊升级 Lv.${res.newLevel}!`,
+        'gold',
+        res.rewardTitle ? 'crown' : 'sparkle'
       );
     } else if (giftId === 'honey_cake') {
       soundEngine.playMagicSparkle();
-      flashNotice(`+${res.xpGained ?? 60} ❤️`, 'gold');
+      flashNotice(`+${res.xpGained ?? 60}`, 'gold', 'heart');
     } else {
       soundEngine.playTavernClink();
-      flashNotice(`+${res.xpGained ?? 15} ❤️`, 'ok');
+      flashNotice(`+${res.xpGained ?? 15}`, 'ok', 'heart');
     }
 
     onGiftGiven?.({
@@ -121,13 +127,14 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
       {/* Top Bond Level & Progress Row */}
       <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309]/50 bg-[#fde68a]/85 px-1.5 py-0.5 text-[10px] font-black text-[#7c2d12]">
-            ❤️ 羁绊 Lv.{info.level}
+          <span className="inline-flex shrink-0 items-center gap-1 border border-[#b45309]/50 bg-[#fde68a]/85 px-1.5 py-0.5 text-[10px] font-black text-[#7c2d12]">
+            <PixelUiIcon name="heart" size={11} />
+            <span>羁绊 Lv.{info.level}</span>
           </span>
 
-          {/* Tiny Pixel Progress Bar */}
+          {/* Segmented Pixel Progress Bar */}
           <div
-            className="h-1.5 w-16 overflow-hidden border border-[#7c4a1d]/65 bg-[#e7d3ad] sm:w-20"
+            className="px-bar h-2.5 w-16 sm:w-20"
             title={
               info.isMax
                 ? `已满级 Lv.5 (${info.xp} 羁绊值)`
@@ -135,10 +142,8 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
             }
           >
             <div
-              className={`h-full transition-all duration-300 ${
-                info.isMax
-                  ? 'bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#fde047]'
-                  : 'bg-gradient-to-r from-[#f43f5e] to-[#fb7185]'
+              className={`px-bar-fill transition-all duration-300 ${
+                info.isMax ? 'bg-[#f59e0b]' : 'bg-[#f43f5e]'
               }`}
               style={{ width: `${levelProgress}%` }}
             />
@@ -157,9 +162,10 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
                 setShowMaxQuote((prev) => !prev);
               }}
               title={info.maxBondQuote}
-              className="inline-flex items-center gap-0.5 border border-[#d97706] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f] hover:brightness-105"
+              className="inline-flex items-center gap-1 border border-[#d97706] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f] hover:brightness-105"
             >
-              👑 {info.maxBondTitle}
+              <PixelUiIcon name="crown" size={11} />
+              <span>{info.maxBondTitle}</span>
             </button>
           ) : (
             <span className="hidden text-[10px] font-bold text-[#9a5b25] sm:inline">
@@ -171,7 +177,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
         <div className="flex items-center gap-1.5 text-[10px] font-black">
           {notice && (
             <span
-              className={`px-1.5 py-0.5 ${
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 ${
                 notice.tone === 'warn'
                   ? 'bg-[#fee2e2] text-[#b91c1c]'
                   : notice.tone === 'gold'
@@ -179,19 +185,22 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
                     : 'bg-[#dcfce7] text-[#15803d]'
               }`}
             >
-              {notice.text}
+              {notice.icon && <PixelUiIcon name={notice.icon} size={11} />}
+              <span>{notice.text}</span>
             </span>
           )}
-          <span className="text-[#8c4a18]/85" title="当前持有蜜罐币">
-            🍯 {coins}
+          <span className="inline-flex items-center gap-1 text-[#8c4a18]/85" title="当前持有蜜罐币">
+            <PixelUiIcon name="honey" size={12} />
+            <span>{coins}</span>
           </span>
         </div>
       </div>
 
       {/* Lv.5 Golden Memory Note (click badge to toggle) */}
       {info.isMax && showMaxQuote && (
-        <div className="mt-1 border border-[#d97706]/55 bg-[#fef9c3]/95 px-2 py-1 text-[10px] leading-snug font-bold text-[#78350f]">
-          ✨ 金色纪念手札：{info.maxBondQuote}
+        <div className="mt-1 flex items-start gap-1 border border-[#d97706]/55 bg-[#fef9c3]/95 px-2 py-1 text-[10px] leading-snug font-bold text-[#78350f]">
+          <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
+          <span>金色纪念手札：{info.maxBondQuote}</span>
         </div>
       )}
 

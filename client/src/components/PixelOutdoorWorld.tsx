@@ -4419,7 +4419,7 @@ export function PixelOutdoorWorld({
 
             <div className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:520px)]:p-2">
               {hasMobileBadge && (
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
                     <span>待领提醒：</span>
@@ -4527,7 +4527,7 @@ export function PixelOutdoorWorld({
                     <PixelUiIcon name="fortune" size={20} />
                     <span>每日签筒</span>
                     {showFortuneBadge && (
-                      <span className="absolute -top-1.5 -right-1.5 flex h-4 items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black text-white animate-pulse">
+                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] leading-none font-black text-white animate-pulse">
                         免费
                       </span>
                     )}
@@ -5115,7 +5115,7 @@ export function PixelOutdoorWorld({
 
               {/* Train Skin Switcher Bar (Unlocked after K404 side-quest!) */}
               {cleared && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/35 px-3 py-2">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-fuchsia-400/50 bg-fuchsia-950/35 px-3 py-2">
                   <div className="text-[11px] font-bold text-fuchsia-100">
                     🚂 当前乘车涂装：
                     <span className="ml-1 text-amber-300">
@@ -5171,9 +5171,9 @@ export function PixelOutdoorWorld({
                       setStationBoardOpen(false);
                       onChangeZone('seaside');
                     }}
-                    className="flex items-start gap-2.5 rounded-xl border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-cyan-300 hover:brightness-110"
+                    className="flex items-start gap-2.5 border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-cyan-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-900/40 text-xl">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-cyan-400/40 bg-cyan-900/40 text-xl">
                       🌊
                     </span>
                     <div className="min-w-0 flex-1">
@@ -5197,9 +5197,9 @@ export function PixelOutdoorWorld({
                       setStationBoardOpen(false);
                       onChangeZone('aurora');
                     }}
-                    className="flex items-start gap-2.5 rounded-xl border-2 border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-sky-300 hover:brightness-110"
+                    className="flex items-start gap-2.5 border-2 border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-sky-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/40 bg-sky-900/40 text-xl">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-sky-400/40 bg-sky-900/40 text-xl">
                       ❄️
                     </span>
                     <div className="min-w-0 flex-1">
@@ -5223,9 +5223,9 @@ export function PixelOutdoorWorld({
                       setStationBoardOpen(false);
                       onChangeZone('maple_town');
                     }}
-                    className="flex items-start gap-2.5 rounded-xl border-2 border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 p-2.5 text-left transition hover:border-orange-300 hover:brightness-110"
+                    className="flex items-start gap-2.5 border-2 border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 p-2.5 text-left transition hover:border-orange-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-400/40 bg-orange-900/40 text-xl">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-orange-400/40 bg-orange-900/40 text-xl">
                       🍁
                     </span>
                     <div className="min-w-0 flex-1">
@@ -5249,9 +5249,9 @@ export function PixelOutdoorWorld({
                       setStationBoardOpen(false);
                       onChangeZone('coral_island');
                     }}
-                    className="flex items-start gap-2.5 rounded-xl border-2 border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 p-2.5 text-left transition hover:border-teal-300 hover:brightness-110"
+                    className="flex items-start gap-2.5 border-2 border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 p-2.5 text-left transition hover:border-teal-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal-400/40 bg-teal-900/40 text-xl">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-teal-400/40 bg-teal-900/40 text-xl">
                       🏝️
                     </span>
                     <div className="min-w-0 flex-1">
@@ -5277,9 +5277,9 @@ export function PixelOutdoorWorld({
                       setStationBoardOpen(false);
                       setK404LoungeOpen(true);
                     }}
-                    className="flex w-full items-start gap-3 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-violet-950/90 via-fuchsia-950/80 to-indigo-950/90 p-3 text-left transition hover:border-amber-300 hover:brightness-110"
+                    className="flex w-full items-start gap-3 border-2 border-amber-400/80 bg-gradient-to-r from-violet-950/90 via-fuchsia-950/80 to-indigo-950/90 p-3 text-left transition hover:border-amber-300 hover:brightness-110"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-violet-900/60 text-2xl">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-amber-300/60 bg-violet-900/60 text-2xl">
                       ✨
                     </span>
                     <div className="min-w-0 flex-1">
@@ -5306,9 +5306,9 @@ export function PixelOutdoorWorld({
                     setStationBoardOpen(false);
                     onChangeZone('train');
                   }}
-                  className="flex w-full items-start gap-3 rounded-xl border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 p-3 text-left transition hover:border-rose-400 hover:brightness-110"
+                  className="flex w-full items-start gap-3 border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 p-3 text-left transition hover:border-rose-400 hover:brightness-110"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-400/50 bg-rose-900/50 text-2xl">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-rose-400/50 bg-rose-900/50 text-2xl">
                     🚂
                   </span>
                   <div className="min-w-0 flex-1">

@@ -1,16 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Compass,
-  Map as MapIcon,
-  Moon,
-  Music,
-  Sparkles,
-  Sun,
-  Sunset,
-  TrainFront,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -1187,7 +1177,7 @@ export function PixelMapleTown({
             title="世界地图"
             className="px-btn"
           >
-            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="map" size={14} />
             <span>地图</span>
           </button>
 
@@ -1200,14 +1190,20 @@ export function PixelMapleTown({
             title="乘车返回东东森林车站"
             className="px-btn"
           >
-            <TrainFront className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="door" size={14} />
             <span>返回</span>
           </button>
 
           <span className="px-plate min-w-0">
-            <span className="truncate">🍁 赤枫镇</span>
+            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+              <PixelUiIcon name="autumn" size={13} />
+              <span className="truncate">赤枫镇</span>
+            </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="shrink-0">🍯 {coins}</span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <PixelUiIcon name="honey" size={13} />
+              <span>{coins}</span>
+            </span>
           </span>
         </div>
 
@@ -1222,13 +1218,10 @@ export function PixelMapleTown({
             aria-label={`切换天色（当前：${skyLabel}）`}
             className="px-btn px-btn-icon"
           >
-            {skyMode === 'day' ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : skyMode === 'sunset' ? (
-              <Sunset className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
+            <PixelUiIcon
+              name={skyMode === 'day' ? 'sun' : skyMode === 'sunset' ? 'sunset' : 'star'}
+              size={14}
+            />
           </button>
 
           <button
@@ -1242,7 +1235,7 @@ export function PixelMapleTown({
             aria-label={showAllTags ? '隐藏场景标签' : '显示场景标签'}
             className="px-btn px-btn-icon"
           >
-            <Compass className="h-3.5 w-3.5" />
+            <PixelUiIcon name="compass" size={14} />
           </button>
 
           <button
@@ -1256,7 +1249,11 @@ export function PixelMapleTown({
             aria-label={musicOn ? '静音音乐' : '开启背景音乐'}
             className="px-btn px-btn-icon"
           >
-            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+            <PixelUiIcon
+              name={musicOn ? 'music' : 'mute'}
+              size={14}
+              className={musicOn ? '' : 'opacity-75'}
+            />
           </button>
         </div>
       </div>
@@ -1331,9 +1328,10 @@ export function PixelMapleTown({
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  继续赏枫品茶 ✨
+                  <span>继续赏枫品茶</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                 </button>
               </div>
             </div>
@@ -1354,7 +1352,7 @@ export function PixelMapleTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
+                <PixelUiIcon name="sparkle" size={15} />
                 <span>
                   {mapleParadeCleared
                     ? '赤枫祈愿鸟居（已净化）· 《赤枫百鬼夜行》'
@@ -1381,15 +1379,33 @@ export function PixelMapleTown({
               <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
                 {mapleParadeCleared ? (
                   <>
-                    <div className="px-card px-2 py-2">✨ 暖灯祈愿</div>
-                    <div className="px-card px-2 py-2">🍁 澄澈古道</div>
-                    <div className="px-card px-2 py-2">🦊 绯樱守望</div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>暖灯祈愿</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="autumn" size={13} />
+                      <span>澄澈古道</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>绯樱守望</span>
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div className="px-card px-2 py-2">🏮 红灯古道</div>
-                    <div className="px-card px-2 py-2">📜 守则怪谈</div>
-                    <div className="px-card px-2 py-2">🦊 辨明真伪</div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="firework" size={13} />
+                      <span>红灯古道</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>守则怪谈</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>辨明真伪</span>
+                    </div>
                   </>
                 )}
               </div>
@@ -1412,9 +1428,10 @@ export function PixelMapleTown({
                     setActivePanel(null);
                     onOpenMapleParade();
                   }}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  <span>{mapleParadeCleared ? '✨ 重温百灯夜行' : '🏮 踏入朱红鸟居'}</span>
+                  <PixelUiIcon name={mapleParadeCleared ? 'sparkle' : 'door'} size={13} />
+                  <span>{mapleParadeCleared ? '重温百灯夜行' : '踏入朱红鸟居'}</span>
                 </button>
               </div>
             </div>
@@ -1434,7 +1451,7 @@ export function PixelMapleTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🚉</span>
+                <PixelUiIcon name="compass" size={15} />
                 <span>赤枫古巷车站</span>
               </div>
               <button
@@ -1465,9 +1482,10 @@ export function PixelMapleTown({
                     setActivePanel(null);
                     onReturnStation();
                   }}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  🚉 乘车返回
+                  <PixelUiIcon name="door" size={13} />
+                  <span>乘车返回</span>
                 </button>
               </div>
             </div>
@@ -1554,16 +1572,18 @@ export function PixelMapleTown({
                     soundEngine.playClick();
                     setNpcQuoteIdx((n) => (n + 1) % activeNpcProfile.quotes.length);
                   }}
-                  className="px-btn px-3 py-1.5 text-xs"
+                  className="px-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
-                  换句聊聊 💬
+                  <PixelUiIcon name="emote" size={13} />
+                  <span>换句聊聊</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  挥手告别 ✨
+                  <span>挥手告别</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                 </button>
               </div>
             </div>

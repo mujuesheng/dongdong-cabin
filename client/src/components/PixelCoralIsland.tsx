@@ -1,16 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Anchor,
-  Compass,
-  Map as MapIcon,
-  Moon,
-  Music,
-  Sparkles,
-  Sun,
-  Sunset,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -1243,7 +1233,7 @@ export function PixelCoralIsland({
             title="世界地图"
             className="px-btn"
           >
-            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="map" size={14} />
             <span>地图</span>
           </button>
 
@@ -1256,14 +1246,20 @@ export function PixelCoralIsland({
             title="乘船返回海滨镇"
             className="px-btn"
           >
-            <Anchor className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="door" size={14} />
             <span>返回</span>
           </button>
 
           <span className="px-plate min-w-0">
-            <span className="truncate">🏝️ 珊瑚岛</span>
+            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+              <PixelUiIcon name="summer" size={13} />
+              <span className="truncate">珊瑚岛</span>
+            </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="shrink-0">🍯 {coins}</span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <PixelUiIcon name="honey" size={13} />
+              <span>{coins}</span>
+            </span>
           </span>
         </div>
 
@@ -1278,13 +1274,10 @@ export function PixelCoralIsland({
             aria-label={`切换天色（当前：${skyLabel}）`}
             className="px-btn px-btn-icon"
           >
-            {skyMode === 'day' ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : skyMode === 'sunset' ? (
-              <Sunset className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
+            <PixelUiIcon
+              name={skyMode === 'day' ? 'sun' : skyMode === 'sunset' ? 'sunset' : 'star'}
+              size={14}
+            />
           </button>
 
           <button
@@ -1298,7 +1291,7 @@ export function PixelCoralIsland({
             aria-label={showAllTags ? '隐藏场景标签' : '显示场景标签'}
             className="px-btn px-btn-icon"
           >
-            <Compass className="h-3.5 w-3.5" />
+            <PixelUiIcon name="compass" size={14} />
           </button>
 
           <button
@@ -1312,7 +1305,11 @@ export function PixelCoralIsland({
             aria-label={musicOn ? '静音音乐' : '开启背景音乐'}
             className="px-btn px-btn-icon"
           >
-            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+            <PixelUiIcon
+              name={musicOn ? 'music' : 'mute'}
+              size={14}
+              className={musicOn ? '' : 'opacity-75'}
+            />
           </button>
         </div>
       </div>
@@ -1387,9 +1384,10 @@ export function PixelCoralIsland({
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  继续品椰汁 ✨
+                  <span>继续品椰汁</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                 </button>
               </div>
             </div>
@@ -1410,7 +1408,7 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
+                <PixelUiIcon name="sparkle" size={15} />
                 <span>
                   {ghostShipCleared
                     ? '星潮黄金帆船（已净化）· 《星潮幽灵船》'
@@ -1437,15 +1435,33 @@ export function PixelCoralIsland({
               <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
                 {ghostShipCleared ? (
                   <>
-                    <div className="px-card px-2 py-2">✨ 黄金星帆</div>
-                    <div className="px-card px-2 py-2">🧭 星辰罗盘</div>
-                    <div className="px-card px-2 py-2">🌊 碧海重游</div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>黄金星帆</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>星辰罗盘</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="summer" size={13} />
+                      <span>碧海重游</span>
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div className="px-card px-2 py-2">⛵ 月下古帆</div>
-                    <div className="px-card px-2 py-2">🧭 珍珠罗盘</div>
-                    <div className="px-card px-2 py-2">🦪 星潮探秘</div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>月下古帆</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="star" size={13} />
+                      <span>珍珠罗盘</span>
+                    </div>
+                    <div className="px-card inline-flex items-center justify-center gap-1 px-2 py-2">
+                      <PixelUiIcon name="treasure" size={13} />
+                      <span>星潮探秘</span>
+                    </div>
                   </>
                 )}
               </div>
@@ -1468,9 +1484,10 @@ export function PixelCoralIsland({
                     setActivePanel(null);
                     onOpenGhostShip();
                   }}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  <span>{ghostShipCleared ? '✨ 重登黄金星潮帆船' : '⛵ 登上幽灵帆船'}</span>
+                  <PixelUiIcon name={ghostShipCleared ? 'sparkle' : 'door'} size={13} />
+                  <span>{ghostShipCleared ? '重登黄金星潮帆船' : '登上幽灵帆船'}</span>
                 </button>
               </div>
             </div>
@@ -1490,7 +1507,7 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🚢</span>
+                <PixelUiIcon name="compass" size={15} />
                 <span>珊瑚帆船码头</span>
               </div>
               <button
@@ -1521,9 +1538,10 @@ export function PixelCoralIsland({
                     setActivePanel(null);
                     onReturnSeaside();
                   }}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  🚢 乘船返回
+                  <PixelUiIcon name="door" size={13} />
+                  <span>乘船返回</span>
                 </button>
               </div>
             </div>
@@ -1609,16 +1627,18 @@ export function PixelCoralIsland({
                     soundEngine.playClick();
                     setNpcQuoteIdx((n) => (n + 1) % activeNpcProfile.quotes.length);
                   }}
-                  className="px-btn px-3 py-1.5 text-xs"
+                  className="px-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
-                  换句聊聊 💬
+                  <PixelUiIcon name="emote" size={13} />
+                  <span>换句聊聊</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 px-4 py-1.5 text-xs"
                 >
-                  挥手告别 ✨
+                  <span>挥手告别</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                 </button>
               </div>
             </div>

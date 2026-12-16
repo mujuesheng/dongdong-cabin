@@ -1,20 +1,7 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Camera,
-  Compass,
-  Gamepad2,
-  Map as MapIcon,
-  Menu,
-  Moon,
-  Music,
-  Sparkles,
-  Sun,
-  Sunset,
-  TrainFront,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
@@ -1634,7 +1621,7 @@ export function PixelSeasideTown({
             />
             <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1.5 px-2.5 sm:bottom-5 sm:gap-2 sm:px-4">
               <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2">
-                <span className="shrink-0 text-sm sm:text-base">{trainSkin === 'k404_express' ? '⚡' : '🚂'}</span>
+                <PixelUiIcon name={trainSkin === 'k404_express' ? 'sparkle' : 'compass'} size={15} />
                 <div className="min-w-0 text-[11px] leading-snug font-black text-[var(--px-fg)] sm:text-xs md:text-sm">
                   {trainSkin === 'k404_express'
                     ? trainCutscene === 'arrival'
@@ -1655,9 +1642,10 @@ export function PixelSeasideTown({
                       onChangeZone('station');
                     }
                   }}
-                  className="px-btn px-btn-accent shrink-0"
+                  className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1"
                 >
-                  {trainCutscene === 'arrival' ? '跳过 ⏭️' : '立即返回 ⏭️'}
+                  <span>{trainCutscene === 'arrival' ? '跳过' : '立即返回'}</span>
+                  <PixelUiIcon name="play" size={12} />
                 </button>
               </div>
               <div className="h-1.5 w-40 overflow-hidden rounded-full bg-black/50 sm:w-48">
@@ -1695,9 +1683,10 @@ export function PixelSeasideTown({
                   setFishTab('play');
                   setActivePanel('fishing');
                 }}
-                className="px-btn px-btn-accent"
+                className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
-                🎣 深海垂钓
+                <PixelUiIcon name="compass" size={13} />
+                <span>深海垂钓</span>
               </button>
             )}
             {playerAction.durationMs === undefined && (
@@ -1737,7 +1726,7 @@ export function PixelSeasideTown({
             title="世界地图"
             className="px-btn"
           >
-            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="map" size={14} />
             <span>地图</span>
           </button>
 
@@ -1747,7 +1736,7 @@ export function PixelSeasideTown({
             title="乘观景专列回森林车站"
             className="px-btn"
           >
-            <TrainFront className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="door" size={14} />
             <span>返回</span>
           </button>
 
@@ -1755,9 +1744,15 @@ export function PixelSeasideTown({
             title={`当前位置 · 称号：${equippedTitleLabel || '海滨旅人'}`}
             className="px-plate min-w-0"
           >
-            <span className="truncate">🌊 灯塔镇</span>
+            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+              <PixelUiIcon name="compass" size={13} />
+              <span className="truncate">灯塔镇</span>
+            </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="shrink-0">🍯 {coins}</span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <PixelUiIcon name="honey" size={13} />
+              <span>{coins}</span>
+            </span>
           </span>
         </div>
 
@@ -1772,13 +1767,10 @@ export function PixelSeasideTown({
             aria-label={`切换天色（当前：${skyLabel}）`}
             className="px-btn px-btn-icon"
           >
-            {skyMode === 'day' ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : skyMode === 'sunset' ? (
-              <Sunset className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
+            <PixelUiIcon
+              name={skyMode === 'day' ? 'sun' : skyMode === 'sunset' ? 'sunset' : 'star'}
+              size={14}
+            />
           </button>
 
           <button
@@ -1792,7 +1784,7 @@ export function PixelSeasideTown({
             aria-label={showAllTags ? '隐藏场景标签' : '显示场景标签'}
             className="px-btn px-btn-icon"
           >
-            <Compass className="h-3.5 w-3.5" />
+            <PixelUiIcon name="compass" size={14} />
           </button>
 
           <button
@@ -1811,7 +1803,11 @@ export function PixelSeasideTown({
             aria-label="切换背景音乐或点唱机"
             className="px-btn px-btn-icon"
           >
-            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+            <PixelUiIcon
+              name={musicOn ? 'music' : 'mute'}
+              size={14}
+              className={musicOn ? '' : 'opacity-75'}
+            />
           </button>
 
           <button
@@ -1825,7 +1821,7 @@ export function PixelSeasideTown({
             aria-label={moreMenuOpen ? '收起菜单' : '更多工具'}
             className="px-btn px-btn-icon"
           >
-            {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+            {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           </button>
         </div>
       </div>
@@ -1841,7 +1837,10 @@ export function PixelSeasideTown({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
-              <span className="text-xs font-black">🎭 角色气泡表情</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                <PixelUiIcon name="emote" size={14} />
+                <span>角色气泡表情</span>
+              </span>
               <button
                 type="button"
                 onClick={() => setEmoteBarOpen(false)}
@@ -1880,8 +1879,8 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
-                <span>🌊 潮汐灯塔海滨镇 · 快捷工具</span>
+                <PixelUiIcon name="compass" size={15} />
+                <span>潮汐灯塔海滨镇 · 快捷工具</span>
               </div>
               <button
                 type="button"
@@ -1900,9 +1899,9 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel('beachcomb');
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">🦀</span>
+                <PixelUiIcon name="treasure" size={16} />
                 <span>赶海 ({discoveredTreasureCount}/12)</span>
               </button>
 
@@ -1914,9 +1913,9 @@ export function PixelSeasideTown({
                   setFishTab('play');
                   setActivePanel('fishing');
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">🎣</span>
+                <PixelUiIcon name="compass" size={16} />
                 <span>垂钓 ({caughtFishSpeciesCount}/10)</span>
               </button>
 
@@ -1927,9 +1926,9 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel('lighthouse');
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">🗼</span>
+                <PixelUiIcon name="star" size={16} />
                 <span>灯塔星愿</span>
               </button>
 
@@ -1940,9 +1939,9 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel('cafe');
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">☕</span>
+                <PixelUiIcon name="honey" size={16} />
                 <span>海獭小馆</span>
               </button>
 
@@ -1954,9 +1953,9 @@ export function PixelSeasideTown({
                   setSeason(next);
                   showToast(`已切换海滨季节：${getTownSeasonMeta(next).emoji} ${getTownSeasonMeta(next).label}`);
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">{seasonMeta.emoji}</span>
+                <PixelUiIcon name={season} size={16} />
                 <span>季节：{seasonMeta.shortLabel}</span>
               </button>
 
@@ -1967,9 +1966,9 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setEmoteBarOpen(true);
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">🎭</span>
+                <PixelUiIcon name="emote" size={16} />
                 <span>快捷表情</span>
               </button>
 
@@ -1980,9 +1979,9 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   onOpenStudio('character');
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">✨</span>
+                <PixelUiIcon name="dressup" size={16} />
                 <span>角色换装</span>
               </button>
 
@@ -1993,9 +1992,9 @@ export function PixelSeasideTown({
                   soundEngine.playCatMeow();
                   onOpenStudio('pet');
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">🐾</span>
+                <PixelUiIcon name="pet" size={16} />
                 <span>萌宠装扮</span>
               </button>
 
@@ -2008,7 +2007,7 @@ export function PixelSeasideTown({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <Camera className="h-4 w-4" />
+                  <PixelUiIcon name="camera" size={16} />
                   <span>海滨留影</span>
                 </button>
               )}
@@ -2020,9 +2019,9 @@ export function PixelSeasideTown({
                     setMoreMenuOpen(false);
                     handleToggleTrainSkin();
                   }}
-                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <span className="text-base">{trainSkin === 'k404_express' ? '⚡' : '🚂'}</span>
+                  <PixelUiIcon name={trainSkin === 'k404_express' ? 'sparkle' : 'decor'} size={16} />
                   <span>{trainSkin === 'k404_express' ? '切普通涂装' : '换K404涂装'}</span>
                 </button>
               )}
@@ -2037,7 +2036,7 @@ export function PixelSeasideTown({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <Gamepad2 className="h-4 w-4" />
+                  <PixelUiIcon name="arcade" size={16} />
                   <span>游艺厅</span>
                 </button>
               )}
@@ -2050,9 +2049,9 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     onOpenJukebox();
                   }}
-                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <span className="text-base">🎵</span>
+                  <PixelUiIcon name="jukebox" size={16} />
                   <span>点唱机</span>
                 </button>
               )}
@@ -2065,9 +2064,9 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     onOpenTrophyHall();
                   }}
-                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <span className="text-base">🏆</span>
+                  <PixelUiIcon name="trophy" size={16} />
                   <span>成就殿堂</span>
                 </button>
               )}
@@ -2080,9 +2079,9 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     onOpenGuide();
                   }}
-                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <span className="text-base">📖</span>
+                  <PixelUiIcon name="guide" size={16} />
                   <span>玩法指南</span>
                 </button>
               )}
@@ -2105,11 +2104,15 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2">
-                <span className="text-lg">🦀</span>
+                <PixelUiIcon name="treasure" size={16} />
                 <div>
                   <div className="text-sm font-black">潮汐赶海滩 · 贝壳寻宝图鉴</div>
-                  <div className="text-[11px] font-bold opacity-85">
-                    已收集 {discoveredTreasureCount} / {SEASIDE_TREASURES.length} 种 · 累计赶海 {seasideSave.totalBeachcombs} 次 · 🍯 {coins}
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold opacity-85">
+                    <span>
+                      已收集 {discoveredTreasureCount} / {SEASIDE_TREASURES.length} 种 · 累计赶海 {seasideSave.totalBeachcombs} 次 ·
+                    </span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>{coins}</span>
                   </div>
                 </div>
               </div>
@@ -2182,8 +2185,9 @@ export function PixelSeasideTown({
                             NEW 新发现!
                           </span>
                         )}
-                        <span className="ml-auto text-xs font-black text-amber-700">
-                          +{lastTreasure.coinsEarned} 🍯
+                        <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700">
+                          <span>+{lastTreasure.coinsEarned}</span>
+                          <PixelUiIcon name="honey" size={12} />
                         </span>
                       </div>
                       <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">{lastTreasure.item.lore}</p>
@@ -2194,8 +2198,11 @@ export function PixelSeasideTown({
 
               {/* 12-Item Shell & Treasure Collection Book */}
               <div>
-                <div className="mb-1.5 text-xs font-black text-[var(--px-fg)]">
-                  📖 海滨潮汐珍藏册 ({discoveredTreasureCount}/{SEASIDE_TREASURES.length})
+                <div className="mb-1.5 inline-flex items-center gap-1 text-xs font-black text-[var(--px-fg)]">
+                  <PixelUiIcon name="book" size={13} />
+                  <span>
+                    海滨潮汐珍藏册 ({discoveredTreasureCount}/{SEASIDE_TREASURES.length})
+                  </span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {SEASIDE_TREASURES.map((item) => {
@@ -2208,12 +2215,17 @@ export function PixelSeasideTown({
                         className={`px-card p-2 ${owned ? '' : 'opacity-65'}`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-base">{owned ? item.emoji : '❔'}</span>
+                          <span className="text-base">
+                            {owned ? item.emoji : <PixelUiIcon name="lock" size={13} />}
+                          </span>
                           <span
-                            className="rounded px-1.5 py-0.5 text-[9px] font-black"
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-black"
                             style={{ backgroundColor: meta.bgColor, color: meta.textColor }}
                           >
-                            {meta.label} · {item.coins}🍯
+                            <span>
+                              {meta.label} · {item.coins}
+                            </span>
+                            <PixelUiIcon name="honey" size={10} />
                           </span>
                         </div>
                         <div className="mt-1 truncate text-xs font-black text-[var(--px-fg)]">
@@ -2249,11 +2261,15 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head">
               <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="shrink-0 text-lg">🎣</span>
+                <PixelUiIcon name="compass" size={16} />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-black">深海灯塔栈桥 · 海钓挑战</div>
-                  <div className="truncate text-[11px] font-bold opacity-85">
-                    图鉴 {caughtFishSpeciesCount}/{SEASIDE_FISH.length} · 渔获 {seasideSave.totalCatches} · 🍯 {coins}
+                  <div className="inline-flex items-center gap-1 truncate text-[11px] font-bold opacity-85">
+                    <span>
+                      图鉴 {caughtFishSpeciesCount}/{SEASIDE_FISH.length} · 渔获 {seasideSave.totalCatches} ·
+                    </span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>{coins}</span>
                   </div>
                 </div>
               </div>
@@ -2264,15 +2280,19 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     setFishTab((t) => (t === 'play' ? 'codex' : 'play'));
                   }}
-                  className="px-btn"
+                  className="px-btn inline-flex items-center gap-1"
                 >
                   {fishTab === 'play' ? (
                     <>
-                      <span className="hidden sm:inline">📖 图鉴 ({caughtFishSpeciesCount}/10)</span>
-                      <span className="sm:hidden">📖 {caughtFishSpeciesCount}/10</span>
+                      <PixelUiIcon name="book" size={13} />
+                      <span className="hidden sm:inline">图鉴 ({caughtFishSpeciesCount}/10)</span>
+                      <span className="sm:hidden">{caughtFishSpeciesCount}/10</span>
                     </>
                   ) : (
-                    '🎣 垂钓'
+                    <>
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>垂钓</span>
+                    </>
                   )}
                 </button>
                 <button
@@ -2359,22 +2379,26 @@ export function PixelSeasideTown({
                         <button
                           type="button"
                           onClick={handleReelIn}
-                          className="px-btn px-btn-accent px-8 py-2.5 text-sm"
+                          className="px-btn px-btn-accent inline-flex items-center gap-1.5 px-8 py-2.5 text-sm"
                         >
-                          ⚡ 立刻拉杆收线！
+                          <PixelUiIcon name="sparkle" size={14} />
+                          <span>立刻拉杆收线！</span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           disabled={fishPhase === 'waiting'}
                           onClick={handleCastFishingLine}
-                          className="px-btn px-btn-accent px-7 py-2.5 text-sm disabled:opacity-55"
+                          className="px-btn px-btn-accent inline-flex items-center gap-1.5 px-7 py-2.5 text-sm disabled:opacity-55"
                         >
-                          {fishPhase === 'waiting'
-                            ? '🌊 等待鱼儿咬钩…'
-                            : fishPhase === 'idle'
-                              ? '🎣 抛竿垂钓'
-                              : '🎣 再抛一竿'}
+                          <PixelUiIcon name={fishPhase === 'waiting' ? 'clock' : 'play'} size={14} />
+                          <span>
+                            {fishPhase === 'waiting'
+                              ? '等待鱼儿咬钩…'
+                              : fishPhase === 'idle'
+                                ? '抛竿垂钓'
+                                : '再抛一竿'}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -2408,12 +2432,14 @@ export function PixelSeasideTown({
                               </span>
                             )}
                             {!lastCatch.isNew && lastCatch.isRecord && (
-                              <span className="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-black text-white">
-                                🏆 破纪录!
+                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-black text-white">
+                                <PixelUiIcon name="trophy" size={11} />
+                                <span>破纪录!</span>
                               </span>
                             )}
-                            <span className="ml-auto text-xs font-black text-amber-700">
-                              +{lastCatch.fish.coins} 🍯
+                            <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700">
+                              <span>+{lastCatch.fish.coins}</span>
+                              <PixelUiIcon name="honey" size={12} />
                             </span>
                           </div>
                           <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">{lastCatch.fish.lore}</p>
@@ -2436,13 +2462,18 @@ export function PixelSeasideTown({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="text-xl">{owned ? fish.emoji : '❔'}</span>
+                            <span className="text-xl">
+                              {owned ? fish.emoji : <PixelUiIcon name="lock" size={14} />}
+                            </span>
                             <div>
                               <div className="text-xs font-black text-[var(--px-fg)]">
                                 {owned ? fish.name : '未知深海鱼种'}
                               </div>
-                              <div className="text-[10px] font-bold text-[var(--px-muted)]">
-                                难度 {'★'.repeat(fish.difficulty)} · {fish.coins} 🍯
+                              <div className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                                <span>
+                                  难度 {'★'.repeat(fish.difficulty)} · {fish.coins}
+                                </span>
+                                <PixelUiIcon name="honey" size={10} />
                               </div>
                             </div>
                           </div>
@@ -2487,15 +2518,18 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2">
-                <span className="text-lg">{lighthouseCleared ? '✨' : '🗼'}</span>
+                <PixelUiIcon name={lighthouseCleared ? 'sparkle' : 'star'} size={16} />
                 <div>
                   <div className="text-sm font-black">
                     {lighthouseCleared ? '星光灯塔（已净化）· 顶层观景台' : '雾海灯塔（迷雾异象）· 顶层观景台'}
                   </div>
-                  <div className="text-[11px] font-bold opacity-85">
-                    {lighthouseCleared
-                      ? '温暖菲涅耳金光俯瞰晴朗海湾 · 每日星愿 +15 🍯'
-                      : '迷雾笼罩的古老灯塔 · 每日星愿 +15 🍯'}
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold opacity-85">
+                    <span>
+                      {lighthouseCleared
+                        ? '温暖菲涅耳金光俯瞰晴朗海湾 · 每日星愿 +15'
+                        : '迷雾笼罩的古老灯塔 · 每日星愿 +15'}
+                    </span>
+                    <PixelUiIcon name="honey" size={11} />
                   </div>
                 </div>
               </div>
@@ -2548,15 +2582,12 @@ export function PixelSeasideTown({
                       soundEngine.playClick();
                       onCycleSky();
                     }}
-                    className="px-btn px-3.5 py-1.5 text-xs"
+                    className="px-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
                   >
-                    {skyMode === 'day' ? (
-                      <Sunset className="h-3.5 w-3.5" />
-                    ) : skyMode === 'sunset' ? (
-                      <Moon className="h-3.5 w-3.5" />
-                    ) : (
-                      <Sun className="h-3.5 w-3.5" />
-                    )}
+                    <PixelUiIcon
+                      name={skyMode === 'day' ? 'sunset' : skyMode === 'sunset' ? 'star' : 'sun'}
+                      size={14}
+                    />
                     <span>切换天色（{skyLabel}）</span>
                   </button>
                 </div>
@@ -2566,7 +2597,10 @@ export function PixelSeasideTown({
               <div className="px-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-black text-[var(--px-fg)]">✨ 每日海风星愿</div>
+                    <div className="inline-flex items-center gap-1 text-xs font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>每日海风星愿</span>
+                    </div>
                     <div className="text-[11px] font-bold text-[var(--px-muted)]">
                       {wishedToday
                         ? '今日星愿奖励已领取（+15 🍯），仍可随时向海风许愿'
@@ -2576,17 +2610,28 @@ export function PixelSeasideTown({
                   <button
                     type="button"
                     onClick={handleMakeSeasideWish}
-                    className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs"
+                    className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 px-3.5 py-2 text-xs"
                   >
-                    {wishedToday ? '🌠 再许一愿' : '✨ 许愿 +15🍯'}
+                    <PixelUiIcon name={wishedToday ? 'star' : 'sparkle'} size={13} />
+                    <span>{wishedToday ? '再许一愿' : '许愿 +15'}</span>
+                    {!wishedToday && <PixelUiIcon name="honey" size={12} />}
                   </button>
                 </div>
 
                 {(wishBanner || seasideSave.lastWishFortune) && (
                   <div className="px-card mt-2.5 border-[var(--px-accent)] p-2.5 text-xs font-bold text-[var(--px-fg)]">
                     <div className="mb-1 flex items-center justify-between text-[11px] font-black text-[var(--px-accent)]">
-                      <span>📜 灯塔海风签诗</span>
-                      {wishBanner?.rewarded && <span>🎉 首次许愿 +15 🍯</span>}
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="fortune" size={12} />
+                        <span>灯塔海风签诗</span>
+                      </span>
+                      {wishBanner?.rewarded && (
+                        <span className="inline-flex items-center gap-1">
+                          <PixelUiIcon name="sparkle" size={12} />
+                          <span>首次许愿 +15</span>
+                          <PixelUiIcon name="honey" size={11} />
+                        </span>
+                      )}
                     </div>
                     <p className="leading-relaxed">
                       「{wishBanner?.fortune ?? seasideSave.lastWishFortune}」
@@ -2684,8 +2729,15 @@ export function PixelSeasideTown({
                               <div className="text-[10px] font-bold text-[var(--px-muted)]">{dish.tagline}</div>
                             </div>
                           </div>
-                          <span className="px-plate text-[10px]">
-                            {cafeRewardsLeft > 0 ? '+10🍯' : '免费'}
+                          <span className="px-plate inline-flex items-center gap-0.5 text-[10px]">
+                            {cafeRewardsLeft > 0 ? (
+                              <>
+                                <span>+10</span>
+                                <PixelUiIcon name="honey" size={11} />
+                              </>
+                            ) : (
+                              '免费'
+                            )}
                           </span>
                         </div>
                         <p className="mt-2 text-[11px] font-medium text-[var(--px-muted)]">{dish.tasteNote}</p>
@@ -2718,7 +2770,7 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🚉</span>
+                <PixelUiIcon name="compass" size={15} />
                 <span>东东观海车站 · 专列时刻表</span>
               </div>
               <button
@@ -2749,9 +2801,10 @@ export function PixelSeasideTown({
                   <button
                     type="button"
                     onClick={handleToggleTrainSkin}
-                    className="px-btn px-btn-accent shrink-0"
+                    className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1"
                   >
-                    {trainSkin === 'k404_express' ? '🚂 切回普通' : '⚡ 换装 K404'}
+                    <PixelUiIcon name={trainSkin === 'k404_express' ? 'decor' : 'sparkle'} size={13} />
+                    <span>{trainSkin === 'k404_express' ? '切回普通' : '换装 K404'}</span>
                   </button>
                 )}
               </div>
@@ -2771,9 +2824,10 @@ export function PixelSeasideTown({
                     setActivePanel(null);
                     setK404LoungeOpen(true);
                   }}
-                  className="px-btn px-btn-accent w-full py-2 text-xs"
+                  className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1.5 py-2 text-xs"
                 >
-                  <span>✨ 进入【K404 豪华观景车厢】</span>
+                  <PixelUiIcon name="crown" size={14} />
+                  <span>进入【K404 豪华观景车厢】</span>
                 </button>
               )}
 
@@ -2781,25 +2835,28 @@ export function PixelSeasideTown({
                 <button
                   type="button"
                   onClick={() => handleReturnToStation(true)}
-                  className="px-btn px-btn-accent flex-1 py-2 text-xs"
+                  className="px-btn px-btn-accent inline-flex flex-1 items-center justify-center gap-1 py-2 text-xs"
                 >
-                  {trainSkin === 'k404_express'
-                    ? '⚡ 乘 K404 回森林车站'
-                    : '🚂 乘观景专列回站'}
+                  <PixelUiIcon name={trainSkin === 'k404_express' ? 'sparkle' : 'door'} size={13} />
+                  <span>
+                    {trainSkin === 'k404_express' ? '乘 K404 回森林车站' : '乘观景专列回站'}
+                  </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleReturnToStation(false)}
-                  className="px-btn py-2 text-xs"
+                  className="px-btn inline-flex items-center gap-1 py-2 text-xs"
                 >
-                  ⚡ 瞬时返回
+                  <PixelUiIcon name="play" size={12} />
+                  <span>瞬时返回</span>
                 </button>
               </div>
 
               {/* Direct Federation Railway Transfers from Seaside Station */}
               <div className="px-card p-2.5">
-                <div className="mb-1.5 text-[10px] font-black text-[var(--px-muted)]">
-                  🚆 联运直达其他小镇站点（免费换乘）
+                <div className="mb-1.5 inline-flex items-center gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="compass" size={12} />
+                  <span>联运直达其他小镇站点（免费换乘）</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -2811,7 +2868,10 @@ export function PixelSeasideTown({
                     }}
                     className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    <span>❄️ 极光雪松镇</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="winter" size={13} />
+                      <span>极光雪松镇</span>
+                    </span>
                     <span className="text-[9px] font-bold opacity-80">北境雪国 · 暴风雪山庄</span>
                   </button>
                   <button
@@ -2823,7 +2883,10 @@ export function PixelSeasideTown({
                     }}
                     className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    <span>🍁 赤枫古镇</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="autumn" size={13} />
+                      <span>赤枫古镇</span>
+                    </span>
                     <span className="text-[9px] font-bold opacity-80">丹枫红灯 · 百鬼夜行</span>
                   </button>
                   <button
@@ -2835,7 +2898,10 @@ export function PixelSeasideTown({
                     }}
                     className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    <span>🏝️ 珊瑚珍珠岛</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="summer" size={13} />
+                      <span>珊瑚珍珠岛</span>
+                    </span>
                     <span className="text-[9px] font-bold opacity-80">跨海联运 · 星潮幽灵船</span>
                   </button>
                   <button
@@ -2847,7 +2913,10 @@ export function PixelSeasideTown({
                     }}
                     className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    <span>🚂 K404 午夜列车</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="dungeon" size={13} />
+                      <span>K404 午夜列车</span>
+                    </span>
                     <span className="text-[9px] font-bold opacity-80">规则怪谈支线</span>
                   </button>
                 </div>

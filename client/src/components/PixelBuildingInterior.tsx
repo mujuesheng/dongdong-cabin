@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Compass,
-  DoorOpen,
-  Map as MapIcon,
-  Music,
-  Smile,
-  Sparkles,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -1666,7 +1658,7 @@ export function PixelBuildingInterior({
             title={`走出建筑 · 返回${meta.returnZoneLabel}`}
             className="px-btn"
           >
-            <DoorOpen className="h-3.5 w-3.5 shrink-0" />
+            <PixelUiIcon name="door" size={14} />
             <span>出门</span>
           </button>
 
@@ -1680,7 +1672,7 @@ export function PixelBuildingInterior({
               title="世界地图"
               className="px-btn"
             >
-              <MapIcon className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="map" size={14} />
               <span>地图</span>
             </button>
           )}
@@ -1689,11 +1681,15 @@ export function PixelBuildingInterior({
             title={residentSummary ? `${meta.name} · 常驻：${residentSummary}` : meta.name}
             className="px-plate min-w-0"
           >
-            <span className="truncate">
-              {meta.emoji} {meta.shortName}
+            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+              <PixelUiIcon name="hall" size={13} />
+              <span className="truncate">{meta.shortName}</span>
             </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="shrink-0">🍯 {coins}</span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <PixelUiIcon name="honey" size={13} />
+              <span>{coins}</span>
+            </span>
           </span>
         </div>
 
@@ -1709,7 +1705,7 @@ export function PixelBuildingInterior({
             aria-label={showAllTags ? '隐藏室内标签' : '显示室内标签'}
             className="px-btn px-btn-icon"
           >
-            <Compass className="h-3.5 w-3.5" />
+            <PixelUiIcon name="compass" size={14} />
           </button>
 
           <button
@@ -1723,7 +1719,7 @@ export function PixelBuildingInterior({
             aria-label="角色气泡表情"
             className="px-btn px-btn-icon"
           >
-            <Smile className="h-3.5 w-3.5" />
+            <PixelUiIcon name="emote" size={14} />
           </button>
 
           {buildingId === 'tavern_interior' && (
@@ -1748,9 +1744,10 @@ export function PixelBuildingInterior({
                 setMagicShopModalTab('bard');
               }}
               title="点击找 RF崔铭哲 切换店铺吟唱背景音乐"
-              className="px-btn hidden max-w-[180px] truncate px-2 py-1 text-[10px] font-black text-emerald-200 sm:inline-flex"
+              className="px-btn hidden max-w-[180px] items-center gap-1 truncate px-2 py-1 text-[10px] font-black text-emerald-200 sm:inline-flex"
             >
-              🎵 {bardBgmStatus.title}
+              <PixelUiIcon name="music" size={13} />
+              <span className="truncate">{bardBgmStatus.title}</span>
             </button>
           )}
 
@@ -1777,7 +1774,11 @@ export function PixelBuildingInterior({
             aria-label={musicOn ? '静音背景音乐' : '开启背景音乐'}
             className="px-btn px-btn-icon"
           >
-            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+            <PixelUiIcon
+              name={musicOn ? 'music' : 'mute'}
+              size={14}
+              className={musicOn ? '' : 'opacity-75'}
+            />
           </button>
         </div>
       </div>
@@ -1793,7 +1794,10 @@ export function PixelBuildingInterior({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
-              <span className="text-xs font-black">🎭 角色气泡表情</span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                <PixelUiIcon name="emote" size={14} />
+                <span>角色气泡表情</span>
+              </span>
               <button
                 type="button"
                 onClick={() => setEmoteBarOpen(false)}
@@ -1855,9 +1859,11 @@ export function PixelBuildingInterior({
             <div className="space-y-3 p-4 text-[var(--px-fg)]">
               {activeNpcDialog.dailyGiftEarned > 0 && (
                 <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
-                  <span>
-                    每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned} 🍯 蜜罐币！
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span className="inline-flex items-center gap-1">
+                    <span>每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>蜜罐币！</span>
                   </span>
                 </div>
               )}
@@ -1897,9 +1903,10 @@ export function PixelBuildingInterior({
                 <button
                   type="button"
                   onClick={cycleNpcLine}
-                  className="px-btn px-3 py-1.5 text-xs"
+                  className="px-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                 >
-                  💬 继续聊聊
+                  <PixelUiIcon name="emote" size={13} />
+                  <span>继续聊聊</span>
                 </button>
 
                 <button
@@ -1948,7 +1955,7 @@ export function PixelBuildingInterior({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>📜</span>
+                <PixelUiIcon name="notes" size={15} />
                 <span>风语酒馆 · 委托悬赏板 & 活态客簿</span>
               </div>
               <button
@@ -1975,9 +1982,10 @@ export function PixelBuildingInterior({
                       setLivingSnapshot(getLivingWorldSnapshot(skyMode));
                       showToast('🌬️ 一阵清风拂过风语酒馆，镇民与凌巽各自换了新去处～');
                     }}
-                    className="px-btn px-2 py-0.5 text-[10px] font-black"
+                    className="px-btn inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-black"
                   >
-                    🌬️ 顺风换场
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>顺风换场</span>
                   </button>
                 </div>
                 <div className="border border-amber-900/25 bg-teal-50/90 px-2.5 py-1.5 text-xs font-black text-teal-950">
@@ -1993,7 +2001,10 @@ export function PixelBuildingInterior({
 
               {/* 4 Daily Claimable Lingxun Commissions */}
               <div className="space-y-2">
-                <div className="text-xs font-black text-amber-950">⚔️ 今日冒险者委托（点击接单即领蜜罐币）</div>
+                <div className="inline-flex items-center gap-1 text-xs font-black text-amber-950">
+                  <PixelUiIcon name="sword" size={13} />
+                  <span>今日冒险者委托（点击接单即领蜜罐币）</span>
+                </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {TAVERN_COMMISSIONS.map((c) => {
                     const done = Boolean(claimedCommissions[c.id]);
@@ -2026,11 +2037,23 @@ export function PixelBuildingInterior({
                             }
                             vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `📜 完成委托 +${c.reward}🍯！`);
                           }}
-                          className={`px-btn w-full py-1 text-[10px] font-black ${
+                          className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black ${
                             done ? 'opacity-55' : 'px-btn-accent'
                           }`}
                         >
-                          {done ? '✅ 今日已领赏' : `📜 承接委托 (+${c.reward} 🍯)`}
+                          {done ? (
+                            <>
+                              <PixelUiIcon name="check" size={12} />
+                              <span>今日已领赏</span>
+                            </>
+                          ) : (
+                            <>
+                              <PixelUiIcon name="notes" size={12} />
+                              <span>承接委托 (+{c.reward}</span>
+                              <PixelUiIcon name="honey" size={11} />
+                              <span>)</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     );
@@ -2046,9 +2069,10 @@ export function PixelBuildingInterior({
                     setTavernBoardOpen(false);
                     setTavernGachaOpen(true);
                   }}
-                  className="px-btn px-3 py-1.5 text-xs font-black"
+                  className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black"
                 >
-                  🎰 酒馆角落·幸运扭蛋机
+                  <PixelUiIcon name="fortune" size={14} />
+                  <span>酒馆角落·幸运扭蛋机</span>
                 </button>
                 <button
                   type="button"
@@ -2088,7 +2112,7 @@ export function PixelBuildingInterior({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🧭</span>
+                <PixelUiIcon name="compass" size={15} />
                 <span>《雾海守夜人航海志》</span>
               </div>
               <button
@@ -2113,9 +2137,10 @@ export function PixelBuildingInterior({
                       setLogbookModalOpen(false);
                       onTriggerSpecial('lighthouse_mystery');
                     }}
-                    className="px-btn px-btn-accent px-3.5 py-1.5 text-xs"
+                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3.5 py-1.5 text-xs"
                   >
-                    🗼 探索《雾海灯塔》
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>探索《雾海灯塔》</span>
                   </button>
                 )}
                 <button
