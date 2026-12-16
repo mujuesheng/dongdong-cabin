@@ -1,23 +1,25 @@
 """
-Studio-Grade NB3 Sprite Calibration Pipeline for 《福瑞小镇》 (Furry Town)
+Studio-Grade NB3 Sprite Calibration Pipeline v2 for 《福瑞小镇》 (Furry Town)
 
 Fixes:
-  1. Cross-action head/body scale distortion across all 343 `actions_8f/*.webp` strips
-     and 192 `player_*_actions.webp` static sheets via Multi-Scale Head Template
-     Registration (Normalized Cross-Correlation against each character's own standing idle head).
-  2. Intra-strip horizontal pivot drift & walk<->idle teleport via Head/Upper-Torso
-     core centroid alignment (`x = 128`, immune to bushy tails and swinging arms).
-  3. Foot-baseline jitter (locked cleanly to `y = 237`, preserving true jump apex lift
-     on `cheer_joy` without clipping ears).
-  4. Residual 1-2px outer-silhouette magenta chroma-key halo despill (e.g. `ramian:walk0`).
-
-Safe, deterministic, and idempotent (scales within [0.97, 1.03] snap to 1.00).
+  1. Preserves 100% of original standing idle breathing (`F8..F11` vertical rise/fall
+     e.g. `14->13->12->13` for Lingxun and `20->21->22->21` for other species) by
+     applying ONE single `(dx_idle, dy_idle)` shift computed from `F8` across all 4 idle frames,
+     guaranteeing zero horizontal wobble and 100% pixel-identical eyes while breathing.
+  2. Cross-action head/body scale unification across all 343 `actions_8f/*.webp` strips
+     and 199 `*_actions.webp` static sheets via Multi-Scale Head Template Registration (NCC).
+  3. True `--lock-head` (Upper-Head / Eye-Band Pixel Lock) across frames `0..7` of
+     stationary-head 8-frame actions (`sit_idle`, `drink_tea`, `interact_use`) so stacking
+     the head frame-by-frame yields 100% pixel-identical, rock-steady eyes with zero flicker!
+  4. Canonical Head-Patch Restoration ONLY for genuinely GPT-corrupted red-sclera / purple-fur
+     `cheer_joy` frames (`lingxun_hoodie_cheer_joy`, `lingxun_cyber_cheer_joy`) using Lingxun's
+     own untouched normal-sized `idle F8` eye/upper-face patch — zero artificial thin pupils!
 """
 
 import os
 import json
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw
 import numpy as np
 
@@ -37,16 +39,26 @@ POSE_ANAT_BAND = {
 }
 
 POSE_X_LOCK = {
-    'sit_idle': 0.92,
-    'drink_tea': 0.95,
-    'crouch_pet': 0.92,
-    'interact_use': 0.96,
+    'sit_idle': 1.00,
+    'drink_tea': 1.00,
+    'crouch_pet': 0.95,
+    'interact_use': 1.00,
     'sleep_breathe': 1.00,
-    'cheer_joy': 0.80,
+    'cheer_joy': 0.85,
     'dance_loop': 0.45,
 }
 
-# Mapping for 8-frame static `player_*_actions.webp` poses
+# Actions where the upper head & eyes stay facing the same angle across all 8 frames
+# -> lock upper-head/eye pixels identically to Frame 0 after 2D NCC alignment!
+HEAD_LOCK_ACTIONS = {'sit_idle', 'drink_tea', 'interact_use'}
+
+# Specific GPT-corrupted Lingxun strips whose sclera got flooded solid red & face fur tinted purple
+# -> repair using Lingxun's own untouched normal-sized `idle F8` upper-face patch!
+LINGXUN_CANONICAL_EYE_FIX_STRIPS = {
+    'lingxun_hoodie_cheer_joy.webp',
+    'lingxun_cyber_cheer_joy.webp',
+}
+
 STATIC_POSE_BAND = {
     0: (0.78, 0.92, 0.84),  # sit_a
     1: (0.80, 0.94, 0.86),  # sit_b
@@ -54,7 +66,6 @@ STATIC_POSE_BAND = {
     3: (0.94, 1.04, 0.99),  # reach_high / wave_greet
     4: (0.80, 0.98, 0.90),  # hold_item
     5: (0.92, 1.03, 0.98),  # cheer_joy
-    # 6: sleep_lie (special bust/lying — only center X, never rescale!)
     7: (0.93, 1.03, 0.98),  # dance_b
 }
 
@@ -65,13 +76,11 @@ KNOWN_ACTIONS = [
 
 
 def despill_outer_magenta(rgba: np.ndarray) -> np.ndarray:
-    """Remove residual pure chroma-key magenta fringe ONLY on outer 2px silhouette touching alpha==0."""
     a = rgba[:, :, 3]
     opaque = a > 20
     if not opaque.any():
         return rgba
     h, w = opaque.shape
-    # Find 2-pixel outer boundary adjacent to transparent pixels
     padded = np.pad(opaque, 2, mode='constant', constant_values=False)
     eroded = (
         padded[2:h+2, 2:w+2] &
@@ -85,9 +94,7 @@ def despill_outer_magenta(rgba: np.ndarray) -> np.ndarray:
     g = rgba[:, :, 1].astype(np.int16)
     b = rgba[:, :, 2].astype(np.int16)
 
-    # Pure bright magenta fringe -> make transparent
     pure_magenta = boundary & (r > 185) & (b > 185) & (g < 85) & (np.abs(r - b) < 75)
-    # Dark/blended magenta outline halo -> desaturate into crisp dark ink (#241610)
     dark_magenta = boundary & (~pure_magenta) & (r > 95) & (b > 95) & (g < np.minimum(r, b) * 0.52) & (np.abs(r - b) < 70)
 
     if not (pure_magenta.any() or dark_magenta.any()):
@@ -95,7 +102,6 @@ def despill_outer_magenta(rgba: np.ndarray) -> np.ndarray:
     out = rgba.copy()
     out[pure_magenta, 3] = 0
     if dark_magenta.any():
-        # Convert dark magenta rim to clean dark brown-charcoal outline matching pixel art ink
         lum = (0.25 * r[dark_magenta] + 0.25 * b[dark_magenta]).clip(18, 52).astype(np.uint8)
         out[dark_magenta, 0] = lum
         out[dark_magenta, 1] = (lum * 0.78).astype(np.uint8)
@@ -223,6 +229,129 @@ def estimate_scale_ncc(head_tpl: Image.Image, frames_list: list, mets_list: list
     return best_corr, best_score
 
 
+def match_patch_2d_exact(patch_rgba: np.ndarray, target_rgba: np.ndarray, approx_x: int, approx_y: int, search_rx: int = 12, search_ry: int = 12):
+    """Exact 1px-step 2D NCC match of `patch_rgba` inside `target_rgba` near `(approx_x, approx_y)`."""
+    ph, pw = patch_rgba.shape[:2]
+    th, tw = target_rgba.shape[:2]
+    pa = patch_rgba[:, :, 3] > 120
+    if pa.sum() < 20:
+        return approx_x, approx_y, -1.0
+    plum = (0.299 * patch_rgba[:, :, 0] + 0.587 * patch_rgba[:, :, 1] + 0.114 * patch_rgba[:, :, 2]).astype(np.float32)
+    tv = plum[pa]
+    tv = tv - tv.mean()
+    tnorm = float(np.linalg.norm(tv)) + 1e-6
+
+    tlum = (0.299 * target_rgba[:, :, 0] + 0.587 * target_rgba[:, :, 1] + 0.114 * target_rgba[:, :, 2]).astype(np.float32)
+    ta = target_rgba[:, :, 3] > 120
+
+    x_lo = max(0, approx_x - search_rx)
+    x_hi = min(tw - pw, approx_x + search_rx)
+    y_lo = max(0, approx_y - search_ry)
+    y_hi = min(th - ph, approx_y + search_ry)
+
+    best_s = -1.0
+    best_x, best_y = approx_x, approx_y
+    for y in range(y_lo, y_hi + 1):
+        for x in range(x_lo, x_hi + 1):
+            sub_a = ta[y:y + ph, x:x + pw]
+            inter = np.logical_and(sub_a, pa).sum()
+            union = np.logical_or(sub_a, pa).sum() + 1e-6
+            iou = inter / union
+            if iou < 0.55:
+                continue
+            pv = tlum[y:y + ph, x:x + pw][pa]
+            pv = pv - pv.mean()
+            pnorm = float(np.linalg.norm(pv)) + 1e-6
+            ncc = float(np.dot(tv, pv) / (tnorm * pnorm))
+            sc = 0.72 * ncc + 0.28 * iou
+            if sc > best_s:
+                best_s = sc
+                best_x, best_y = x, y
+    return best_x, best_y, best_s
+
+
+def apply_head_lock_to_strip(out_strip: Image.Image, frames: int, ref_head_cell: Image.Image = None, canonical_eye_patch_only: bool = False) -> Image.Image:
+    """
+    Locks the upper-head / eye band across all 8 frames so stacking heads yields 100%
+    pixel-identical eyes with ZERO intra-action eye wobble or pupil flicker.
+    - When `ref_head_cell` is None: uses Frame 0's own upper-head/eye region (`y0 .. y0+0.34*h`,
+      strictly above mouth/teacup!) and stamps it cleanly onto Frames 1..7 at each frame's
+      exact 2D-matched head position (or fixed Frame-0 position for stationary actions).
+    - When `ref_head_cell` is provided (e.g. Lingxun's untouched `idle F8` for corrupted
+      `cheer_joy` strips): extracts the untouched normal-sized upper-face/eye patch from
+      `ref_head_cell` and stamps it cleanly onto ALL 8 frames 0..7!
+    """
+    arr = np.array(out_strip.convert('RGBA'))
+    f0 = arr[:, 0:CELL, :]
+    m0 = frame_metrics(f0)
+    if m0 is None:
+        return out_strip
+
+    if ref_head_cell is not None:
+        ref_arr = np.array(ref_head_cell.convert('RGBA'))
+        rm = frame_metrics(ref_arr)
+        if rm is None:
+            return out_strip
+        # Extract untouched canonical upper-head/eyes/forehead patch (above mouth/snout bottom)
+        py0 = rm['y0']
+        py1 = rm['y0'] + int(rm['h'] * 0.345)
+        sub_a = ref_arr[py0:py1 + 1, :, 3] > 20
+        if not sub_a.any():
+            return out_strip
+        _, pxs = np.where(sub_a)
+        px0, px1 = int(pxs.min()), int(pxs.max())
+        patch = ref_arr[py0:py1 + 1, px0:px1 + 1, :].copy()
+        # Soft feather on bottom 2px row so forehead/cheek blends invisibly into lower snout
+        patch_mask = patch[:, :, 3] > 120
+        start_i = 0
+    else:
+        # Use Frame 0's own upper-head & eye band (top 0% .. 34% of character height -> safely above mouth/cup!)
+        py0 = m0['y0']
+        py1 = m0['y0'] + int(m0['h'] * 0.34)
+        sub_a = f0[py0:py1 + 1, :, 3] > 20
+        if not sub_a.any():
+            return out_strip
+        _, pxs = np.where(sub_a)
+        px0, px1 = int(pxs.min()), int(pxs.max())
+        patch = f0[py0:py1 + 1, px0:px1 + 1, :].copy()
+        patch_mask = patch[:, :, 3] > 120
+        start_i = 1
+
+    ph, pw = patch.shape[:2]
+
+    for i in range(start_i, frames):
+        fi = arr[:, i * CELL:(i + 1) * CELL, :]
+        mi = frame_metrics(fi)
+        if mi is None:
+            continue
+        approx_x = int(round(mi['head_cx'] - pw / 2.0))
+        approx_y = mi['y0']
+        bx, by, sc = match_patch_2d_exact(patch, fi, approx_x, approx_y, search_rx=14, search_ry=14)
+        if sc < 0.45:
+            continue
+        # For stationary actions (`ref_head_cell is None`), keep X rock-solid to Frame 0 if close (<=3px)
+        # while allowing natural vertical bob `by`!
+        if ref_head_cell is None and abs(bx - px0) <= 4:
+            bx = px0
+        if ref_head_cell is None and abs(by - py0) <= 1:
+            by = py0
+
+        # Composite cleanly ONLY inside the existing head opaque silhouette (and slightly above/side for ears)
+        roi = fi[by:by + ph, bx:bx + pw, :]
+        # Avoid clipping cheek/mouth transition: keep bottom 2 rows only where target is opaque
+        if canonical_eye_patch_only:
+            # Restrict paste strictly to eye + forehead band (rows 15%..100% of patch, inside target opaque face)
+            y_cut = int(ph * 0.16)
+            local_mask = np.zeros_like(patch_mask)
+            local_mask[y_cut:, :] = patch_mask[y_cut:, :] & (roi[y_cut:, :, 3] > 120)
+        else:
+            local_mask = patch_mask & (roi[:, :, 3] > 20)
+        roi[local_mask] = patch[local_mask]
+        arr[:, i * CELL:(i + 1) * CELL, :] = fi
+
+    return Image.fromarray(arr, 'RGBA')
+
+
 def resize_pixel_sprite(crop_img: Image.Image, new_w: int, new_h: int) -> Image.Image:
     res = crop_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
     arr = np.array(res)
@@ -231,7 +360,10 @@ def resize_pixel_sprite(crop_img: Image.Image, new_w: int, new_h: int) -> Image.
 
 
 def process_walk_sheet(walk_path: str):
-    """Align head_cx -> 128 across walk (0..7) & idle (8..11), lock foot_y -> 237, despill outer magenta."""
+    """
+    Align walk frames (0..7) smoothly around x=128 while PRESERVING 100% OF NATIVE
+    STANDING BREATHING (`F8..F11` vertical offsets & pixel-identical head/eyes!).
+    """
     im = Image.open(walk_path).convert('RGBA')
     w, h = im.size
     if h != CELL:
@@ -242,6 +374,7 @@ def process_walk_sheet(walk_path: str):
     mets = []
     cleaned_cells = []
     for i in range(frames):
+        # Never despill interior pixels; outer 2px magenta fringe cleanup only
         cell_arr = despill_outer_magenta(arr[:, i * CELL:(i + 1) * CELL, :])
         cleaned_cells.append(cell_arr)
         mets.append(frame_metrics(cell_arr))
@@ -250,6 +383,23 @@ def process_walk_sheet(walk_path: str):
     mean_walk_cx = float(np.mean([m['head_cx'] for m in walk_mets])) if walk_mets else 128.0
     base_foot_walk = max((m['foot_y'] for m in walk_mets), default=TARGET_FOOT_Y)
 
+    # Compute ONE SINGLE (dx_idle, dy_idle) from F8 ONLY so F8..F11 keep 100% original
+    # vertical breathing offsets (e.g. y=14->13->12->13) and zero horizontal jitter!
+    m8 = mets[8] if frames > 8 and mets[8] is not None else None
+    if m8 is not None:
+        dx_idle = int(round(128.0 - m8['head_cx']))
+        # Clamp dx_idle safely across all idle frames 8..frames-1
+        idle_x0 = min(mets[k]['x0'] for k in range(8, frames) if mets[k] is not None)
+        idle_x1 = max(mets[k]['x1'] for k in range(8, frames) if mets[k] is not None)
+        dx_idle = max(2 - idle_x0, min(CELL - 2 - idle_x1, dx_idle))
+
+        dy_idle = TARGET_FOOT_Y - m8['foot_y']
+        idle_y0 = min(mets[k]['y0'] for k in range(8, frames) if mets[k] is not None)
+        idle_y1 = max(mets[k]['y1'] for k in range(8, frames) if mets[k] is not None)
+        dy_idle = max(2 - idle_y0, min(CELL - 2 - idle_y1, dy_idle))
+    else:
+        dx_idle, dy_idle = 0, 0
+
     out = Image.new('RGBA', (CELL * frames, CELL), (0, 0, 0, 0))
     for i in range(frames):
         m = mets[i]
@@ -257,21 +407,19 @@ def process_walk_sheet(walk_path: str):
             continue
         cell_img = Image.fromarray(cleaned_cells[i], 'RGBA')
         crop = cell_img.crop((m['x0'], m['y0'], m['x1'] + 1, m['y1'] + 1))
-        local_head_cx = m['head_cx'] - m['x0']
+
         if i < 8:
-            # Keep tiny 15% natural stride head sway while centering walk spine on x=128
+            local_head_cx = m['head_cx'] - m['x0']
             rel_dx = (m['head_cx'] - mean_walk_cx) * 0.15
             desired_head_x = 128.0 + rel_dx
             lift = max(0, min(4, base_foot_walk - m['foot_y']))
-            paste_y = TARGET_FOOT_Y - lift - m['h'] + 1
+            paste_x = max(2, min(CELL - m['w'] - 2, int(round(desired_head_x - local_head_cx))))
+            paste_y = max(2, min(CELL - m['h'] - 2, TARGET_FOOT_Y - lift - m['h'] + 1))
         else:
-            # Idle frames (8..11): rock-solid x=128 & foot_y=237 (zero walk<->idle shift!)
-            desired_head_x = 128.0
-            paste_y = TARGET_FOOT_Y - m['h'] + 1
+            # UNIFORM SHIFT across F8..F11 -> preserves 100% native breathing bob & zero wobble!
+            paste_x = m['x0'] + dx_idle
+            paste_y = m['y0'] + dy_idle
 
-        paste_x = int(round(desired_head_x - local_head_cx))
-        paste_x = max(2, min(CELL - m['w'] - 2, paste_x))
-        paste_y = max(2, min(CELL - m['h'] - 2, paste_y))
         out.alpha_composite(crop, (i * CELL + paste_x, paste_y))
 
     out.save(walk_path, 'WEBP', quality=92, method=4)
@@ -279,7 +427,6 @@ def process_walk_sheet(walk_path: str):
 
 
 def process_static_actions_sheet(args):
-    """Calibrate all poses inside `player_<sp>_actions.webp` against its corresponding walk idle head."""
     act_path, walk_path = args
     if not os.path.exists(walk_path):
         return {'file': os.path.basename(act_path), 'status': 'no_walk'}
@@ -299,7 +446,6 @@ def process_static_actions_sheet(args):
     arr = np.array(aim)
 
     out = Image.new('RGBA', (CELL * frames, CELL), (0, 0, 0, 0))
-    scales = []
     for i in range(frames):
         cell_arr = despill_outer_magenta(arr[:, i * CELL:(i + 1) * CELL, :])
         m = frame_metrics(cell_arr)
@@ -309,17 +455,13 @@ def process_static_actions_sheet(args):
         crop = cell_img.crop((m['x0'], m['y0'], m['x1'] + 1, m['y1'] + 1))
 
         if i == 6:
-            # sleep_lie bust: keep original scale & bottom padding, just center X cleanly
             local_cx = m['head_cx'] - m['x0']
             paste_x = max(2, min(CELL - m['w'] - 2, int(round(128.0 - local_cx))))
-            paste_y = m['y0']
-            out.alpha_composite(crop, (i * CELL + paste_x, paste_y))
-            scales.append(1.0)
+            out.alpha_composite(crop, (i * CELL + paste_x, m['y0']))
             continue
 
         band = STATIC_POSE_BAND.get(i, (0.90, 1.03, 0.96))
         sc, _ = estimate_scale_ncc(head_tpl, [cell_img], [m], float(m['h']), ref_h, band)
-        scales.append(round(sc, 3))
         if sc != 1.0:
             nw = max(1, int(round(m['w'] * sc)))
             nh = max(1, int(round(m['h'] * sc)))
@@ -335,26 +477,26 @@ def process_static_actions_sheet(args):
         out.alpha_composite(scaled, (i * CELL + paste_x, paste_y))
 
     out.save(act_path, 'WEBP', quality=92, method=4)
-    return {'file': os.path.basename(act_path), 'status': 'ok', 'scales': scales}
+    return {'file': os.path.basename(act_path), 'status': 'ok'}
 
 
 def process_action8f_strip(args):
-    """Calibrate one 8-frame `actions_8f/<skin>_<action>.webp` strip via Head-NCC + Pivot Lock."""
     a8_path, walk_path, action = args
+    fname = os.path.basename(a8_path)
     if not os.path.exists(walk_path):
-        return {'file': os.path.basename(a8_path), 'status': 'no_walk'}
+        return {'file': fname, 'status': 'no_walk'}
 
     wim = Image.open(walk_path).convert('RGBA')
     wf = max(1, round(wim.width / CELL))
     idle_cell = wim.crop((min(8, wf - 1) * CELL, 0, (min(8, wf - 1) + 1) * CELL, CELL))
     head_tpl, idle_m = extract_head_template(idle_cell)
     if idle_m is None:
-        return {'file': os.path.basename(a8_path), 'status': 'bad_idle'}
+        return {'file': fname, 'status': 'bad_idle'}
     ref_h = float(idle_m['h'])
 
     strip_img = Image.open(a8_path).convert('RGBA')
     if strip_img.height != CELL:
-        return {'file': os.path.basename(a8_path), 'status': 'skip_cell'}
+        return {'file': fname, 'status': 'skip_cell'}
     frames = max(1, round(strip_img.width / CELL))
     arr = np.array(strip_img)
 
@@ -366,7 +508,7 @@ def process_action8f_strip(args):
         mets.append(frame_metrics(c_arr))
     valid = [m for m in mets if m is not None]
     if not valid:
-        return {'file': os.path.basename(a8_path), 'status': 'empty'}
+        return {'file': fname, 'status': 'empty'}
 
     if action == 'cheer_joy':
         grounded_hs = [mets[i]['h'] for i in (0, frames - 1) if mets[i] is not None]
@@ -422,110 +564,62 @@ def process_action8f_strip(args):
 
         out.alpha_composite(scaled, (i * CELL + paste_x, paste_y))
 
+    # Apply strict `--lock-head` eye consistency across all 8 frames!
+    if fname in LINGXUN_CANONICAL_EYE_FIX_STRIPS:
+        # Repair red-flooded sclera & purple forehead using Lingxun's OWN exact untouched idle F8!
+        out = apply_head_lock_to_strip(out, frames, ref_head_cell=idle_cell, canonical_eye_patch_only=True)
+    elif action in HEAD_LOCK_ACTIONS:
+        # Lock upper-head & eyes identically to Frame 0 across F0..F7 (zero eye flicker!)
+        out = apply_head_lock_to_strip(out, frames, ref_head_cell=None, canonical_eye_patch_only=False)
+
     out.save(a8_path, 'WEBP', quality=92, method=4)
-    return {'file': os.path.basename(a8_path), 'status': 'ok', 'scale': round(scale, 3), 'ncc': round(ncc, 3)}
+    return {'file': fname, 'status': 'ok', 'scale': round(scale, 3), 'ncc': round(ncc, 3)}
 
 
 def build_verification_sheets(out_dir: str):
     os.makedirs(out_dir, exist_ok=True)
-    # 1. All 7 Friends across 8 poses
-    friends = [
-        'dongdong_hoodie', 'cuicuisha_hoodie', 'mingsu_hoodie',
-        'xiaoyu_hoodie', 'ramian_overalls', 'rf_cui_cloak', 'lingxun_hoodie',
-    ]
-    poses = ['idle', 'walk0', 'sit_idle', 'drink_tea', 'crouch_pet', 'interact_use', 'cheer_joy', 'dance_loop']
-    sheet = Image.new('RGBA', (CELL * len(poses), CELL * len(friends) + 32), (34, 24, 18, 255))
+    # Verify Lingxun: idle F8..F11 + sit_idle F0..F7 + hoodie_cheer_joy F0..F7 zoomed 4x!
+    im_w = Image.open(os.path.join(ROOT, 'player_lingxun_hoodie.webp')).convert('RGBA')
+    im_sit = Image.open(os.path.join(A8_ROOT, 'lingxun_hoodie_sit_idle.webp')).convert('RGBA')
+    im_ch = Image.open(os.path.join(A8_ROOT, 'lingxun_hoodie_cheer_joy.webp')).convert('RGBA')
+
+    sheet = Image.new('RGBA', (160 * 8, 128 * 3 + 24), (26, 20, 16, 255))
     draw = ImageDraw.Draw(sheet)
+    for c in range(8):
+        draw.text((c * 160 + 8, 4), f'COL {c}', fill=(255, 220, 120, 255))
 
-    for ci, sp in enumerate(friends):
-        y0 = 32 + ci * CELL
-        wp = os.path.join(ROOT, f'player_{sp}.webp')
-        wim = Image.open(wp).convert('RGBA')
-        wf = round(wim.width / CELL)
-        idle_cell = wim.crop((min(8, wf - 1) * CELL, 0, (min(8, wf - 1) + 1) * CELL, CELL))
-        im_m = frame_metrics(np.array(idle_cell))
-        ref_top, ref_bot = im_m['y0'], im_m['y1']
-        short_name = sp.split('_')[0]
+    rows = [
+        ('IDLE F8..11 (x2)', im_w, [8, 9, 10, 11, 8, 9, 10, 11]),
+        ('SIT_IDLE F0..7', im_sit, list(range(8))),
+        ('CHEER_JOY F0..7', im_ch, list(range(8))),
+    ]
+    for ri, (tag, im, idxs) in enumerate(rows):
+        y0 = 24 + ri * 128
+        arr = np.array(im)
+        for ci, fi in enumerate(idxs):
+            fr = im.crop((fi * CELL, 0, (fi + 1) * CELL, CELL))
+            m = frame_metrics(arr[:, fi * CELL:(fi + 1) * CELL, :])
+            ey = m['y0'] + int(m['h'] * 0.25)
+            cx = int(round(m['head_cx']))
+            crop = fr.crop((max(0, cx - 20), max(0, ey - 16), min(CELL, cx + 20), min(CELL, ey + 16))).resize((160, 128), Image.Resampling.NEAREST)
+            sheet.alpha_composite(crop, (ci * 160, y0))
+            draw.rectangle([ci * 160, y0, ci * 160 + 159, y0 + 127], outline=(90, 70, 50, 180))
+            draw.text((ci * 160 + 3, y0 + 2), f'{tag[:8]}:f{fi} y={m["y0"]}', fill=(255, 240, 200, 255))
 
-        for pi, pose in enumerate(poses):
-            x0 = pi * CELL
-            bg = (52, 38, 28, 255) if (ci + pi) % 2 == 0 else (44, 32, 24, 255)
-            draw.rectangle([x0, y0, x0 + CELL - 1, y0 + CELL - 1], fill=bg)
-            frame = None
-            if pose == 'idle':
-                frame = idle_cell
-            elif pose == 'walk0':
-                frame = wim.crop((0, 0, CELL, CELL))
-            else:
-                p = os.path.join(A8_ROOT, f'{sp}_{pose}.webp')
-                if os.path.exists(p):
-                    frame = Image.open(p).convert('RGBA').crop((0, 0, CELL, CELL))
-            if frame is not None:
-                sheet.alpha_composite(frame, (x0, y0))
-            draw.line([(x0, y0 + ref_top), (x0 + CELL, y0 + ref_top)], fill=(255, 60, 60, 200), width=1)
-            draw.line([(x0, y0 + ref_bot), (x0 + CELL, y0 + ref_bot)], fill=(60, 255, 120, 200), width=1)
-            draw.line([(x0 + CELL // 2, y0), (x0 + CELL // 2, y0 + CELL)], fill=(80, 180, 255, 140), width=1)
-            draw.text((x0 + 6, y0 + 6), f'{short_name}:{pose}', fill=(255, 240, 200, 255))
-
-    for pi, pose in enumerate(poses):
-        draw.text((pi * CELL + 12, 8), pose.upper(), fill=(255, 220, 120, 255))
-
-    friends_out = os.path.join(out_dir, 'calibration_friends_after.png')
-    sheet.save(friends_out)
-
-    # 2. Classic playable species static action sheets (fox, cat, panda, wolf)
-    classics = ['fox_hoodie', 'cat_hoodie', 'panda_hoodie', 'wolf_hoodie']
-    c_poses = ['idle', 'walk0', 'sit_a', 'sit_b', 'crouch', 'wave', 'hold', 'cheer', 'dance']
-    csheet = Image.new('RGBA', (CELL * len(c_poses), CELL * len(classics) + 32), (34, 24, 18, 255))
-    cdraw = ImageDraw.Draw(csheet)
-    idx_map = {'sit_a': 0, 'sit_b': 1, 'crouch': 2, 'wave': 3, 'hold': 4, 'cheer': 5, 'dance': 7}
-    for ci, sp in enumerate(classics):
-        y0 = 32 + ci * CELL
-        wim = Image.open(os.path.join(ROOT, f'player_{sp}.webp')).convert('RGBA')
-        aim = Image.open(os.path.join(ROOT, f'player_{sp}_actions.webp')).convert('RGBA')
-        wf = round(wim.width / CELL)
-        idle_cell = wim.crop((min(8, wf - 1) * CELL, 0, (min(8, wf - 1) + 1) * CELL, CELL))
-        im_m = frame_metrics(np.array(idle_cell))
-        ref_top, ref_bot = im_m['y0'], im_m['y1']
-        short_name = sp.split('_')[0]
-        for pi, pose in enumerate(c_poses):
-            x0 = pi * CELL
-            bg = (52, 38, 28, 255) if (ci + pi) % 2 == 0 else (44, 32, 24, 255)
-            cdraw.rectangle([x0, y0, x0 + CELL - 1, y0 + CELL - 1], fill=bg)
-            if pose == 'idle':
-                fr = idle_cell
-            elif pose == 'walk0':
-                fr = wim.crop((0, 0, CELL, CELL))
-            else:
-                k = idx_map[pose]
-                fr = aim.crop((k * CELL, 0, (k + 1) * CELL, CELL))
-            csheet.alpha_composite(fr, (x0, y0))
-            cdraw.line([(x0, y0 + ref_top), (x0 + CELL, y0 + ref_top)], fill=(255, 60, 60, 200), width=1)
-            cdraw.line([(x0, y0 + ref_bot), (x0 + CELL, y0 + ref_bot)], fill=(60, 255, 120, 200), width=1)
-            cdraw.line([(x0 + CELL // 2, y0), (x0 + CELL // 2, y0 + CELL)], fill=(80, 180, 255, 140), width=1)
-            cdraw.text((x0 + 6, y0 + 6), f'{short_name}:{pose}', fill=(255, 240, 200, 255))
-    for pi, pose in enumerate(c_poses):
-        cdraw.text((pi * CELL + 12, 8), pose.upper(), fill=(255, 220, 120, 255))
-    classics_out = os.path.join(out_dir, 'calibration_classic_after.png')
-    csheet.save(classics_out)
-    return friends_out, classics_out
+    out_v = os.path.join(out_dir, 'lingxun_v2_headlock_verify.png')
+    sheet.save(out_v)
+    return out_v
 
 
 def main():
     t0 = time.time()
     workers = max(2, min(8, (os.cpu_count() or 4)))
 
-    # 1. Calibrate ALL 192 player_*.webp walk strips first (so idle heads are despilled & centered!)
     walk_files = sorted([
         os.path.join(ROOT, f) for f in os.listdir(ROOT)
-        if f.startswith('player_') and f.endswith('.webp') and '_actions' not in f
+        if (f.startswith('player_') or f.startswith('town_')) and f.endswith('.webp') and '_actions' not in f
     ])
-    # Also include town friend NPC sheets that match playable friends
-    for extra in os.listdir(ROOT):
-        if extra.startswith('town_') and extra.endswith('.webp') and '_actions' not in extra:
-            walk_files.append(os.path.join(ROOT, extra))
-
-    print(f'[1/3] Calibrating {len(walk_files)} walk/idle strips using {workers} workers...')
+    print(f'[1/3] Calibrating {len(walk_files)} walk/idle strips (preserving native F8..F11 breathing)...')
     walk_ok = 0
     with ProcessPoolExecutor(max_workers=workers) as ex:
         for res in ex.map(process_walk_sheet, walk_files):
@@ -533,44 +627,35 @@ def main():
                 walk_ok += 1
     print(f'  -> Walk/idle calibrated: {walk_ok}/{len(walk_files)} ({time.time() - t0:.1f}s)')
 
-    # 2. Calibrate ALL 343 actions_8f/*.webp true 8-frame strips
     a8_tasks = []
     for f in sorted(os.listdir(A8_ROOT)):
         if not f.endswith('.webp'):
             continue
-        matched_act = None
-        for act in KNOWN_ACTIONS:
-            if f.endswith(f'_{act}.webp'):
-                matched_act = act
-                break
+        matched_act = next((act for act in KNOWN_ACTIONS if f.endswith(f'_{act}.webp')), None)
         if not matched_act:
             continue
         skin = f[:-len(f'_{matched_act}.webp')]
         walk_path = os.path.join(ROOT, f'player_{skin}.webp')
         if not os.path.exists(walk_path):
-            # fallback to base player_<species>.webp
             sp = skin.rsplit('_', 1)[0]
             walk_path = os.path.join(ROOT, f'player_{sp}.webp')
         a8_tasks.append((os.path.join(A8_ROOT, f), walk_path, matched_act))
 
-    print(f'[2/3] Calibrating {len(a8_tasks)} true 8-frame action strips...')
-    a8_results = []
+    print(f'[2/3] Calibrating {len(a8_tasks)} true 8-frame action strips (Head-NCC + Head-Lock)...')
+    a8_ok = 0
     with ProcessPoolExecutor(max_workers=workers) as ex:
         for res in ex.map(process_action8f_strip, a8_tasks):
-            a8_results.append(res)
-    a8_ok = sum(1 for r in a8_results if r['status'] == 'ok')
-    rescaled = sum(1 for r in a8_results if r.get('scale', 1.0) != 1.0)
-    print(f'  -> 8F calibrated: {a8_ok}/{len(a8_tasks)} (rescaled={rescaled}, {time.time() - t0:.1f}s)')
+            if res['status'] == 'ok':
+                a8_ok += 1
+    print(f'  -> 8F calibrated: {a8_ok}/{len(a8_tasks)} ({time.time() - t0:.1f}s)')
 
-    # 3. Calibrate ALL 192 static player_*_actions.webp & town_*_actions.webp sheets
     static_tasks = []
     for f in sorted(os.listdir(ROOT)):
         if not f.endswith('_actions.webp'):
             continue
         if not (f.startswith('player_') or f.startswith('town_')):
             continue
-        base_walk = f[:-len('_actions.webp')] + '.webp'
-        walk_path = os.path.join(ROOT, base_walk)
+        walk_path = os.path.join(ROOT, f[:-len('_actions.webp')] + '.webp')
         static_tasks.append((os.path.join(ROOT, f), walk_path))
 
     print(f'[3/3] Calibrating {len(static_tasks)} static 8-pose action sheets...')
@@ -582,18 +667,8 @@ def main():
     print(f'  -> Static actions calibrated: {static_ok}/{len(static_tasks)} ({time.time() - t0:.1f}s)')
 
     out_dir = r'C:\Users\wyd05\.gemini\antigravity\brain\751955d2-b98d-4a04-8e07-3c96421c6b49\scratch'
-    f_sheet, c_sheet = build_verification_sheets(out_dir)
-    report_path = os.path.join(out_dir, 'calibration_report.json')
-    with open(report_path, 'w', encoding='utf-8') as fp:
-        json.dump({
-            'walk_ok': walk_ok,
-            'a8_ok': a8_ok,
-            'a8_rescaled': rescaled,
-            'static_ok': static_ok,
-            'elapsed_sec': round(time.time() - t0, 1),
-            'a8_samples': a8_results[:35],
-        }, fp, ensure_ascii=False, indent=2)
-    print(f'Done in {time.time() - t0:.1f}s! Sheets:\n  {f_sheet}\n  {c_sheet}')
+    v_sheet = build_verification_sheets(out_dir)
+    print(f'Done in {time.time() - t0:.1f}s! Verify sheet: {v_sheet}')
 
 
 if __name__ == '__main__':

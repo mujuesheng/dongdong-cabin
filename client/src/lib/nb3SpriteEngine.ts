@@ -352,7 +352,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.webp?v=20261217_cal_v2`;
+    img.src = `./sprites/nb3/${file}.webp?v=20261217_cal_v3`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -1014,15 +1014,9 @@ export function drawNb3Sprite(
         frameIdx = Math.floor(nowMs / 105) % 8;
       }
     } else if (hasAliveIdle4) {
-      // STOPPED -> Organic 4-beat breathing loop (F8 -> F9 -> F10 -> F9) + natural 140ms quick blink (F11) every ~4.2s!
-      const blinkPeriod = 3800 + (phaseOffsetMs % 1100);
-      const blinkPhase = (nowMs + phaseOffsetMs * 3) % blinkPeriod;
-      if (blinkPhase < 145) {
-        frameIdx = 11;
-      } else {
-        const breathSeq = [8, 9, 10, 9];
-        frameIdx = breathSeq[Math.floor((nowMs + phaseOffsetMs) / 460) % 4];
-      }
+      // STOPPED -> Native 4-frame smooth standing breathing loop (F8 -> F9 -> F10 -> F11, ~1.44s per breath)!
+      const idlePhase = Math.floor((nowMs + phaseOffsetMs) / 360) % 4;
+      frameIdx = 8 + idlePhase;
     } else {
       frameIdx = hasFrontIdleFrame ? 8 : 2;
     }
