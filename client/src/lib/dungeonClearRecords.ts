@@ -1,5 +1,6 @@
 import type { FurryClassId, FurryWeaponId, WeaponRarity } from './furryWeapons';
 import type { DungeonRelicId } from './dungeonRelics';
+import type { DungeonBindingId } from './dungeonBindings';
 import type { RunTalents } from '../components/InstructorUpgradeModal';
 
 export interface ClearedWeaponSnapshot {
@@ -27,6 +28,8 @@ export interface DungeonClearRecord {
   goldCollected: number;
   maxCombo: number;
   biomes: string[];
+  /** Active Godhome-style self-imposed bindings cleared on this run */
+  bindings?: DungeonBindingId[];
 }
 
 const CLEAR_RECORDS_STORAGE_KEY = 'dongdong_dungeon_clear_records_v1';

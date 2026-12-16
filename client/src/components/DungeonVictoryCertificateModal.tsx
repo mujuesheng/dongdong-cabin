@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Award, Clock, Coins, Crown, Flame, Home, Shield, Sparkles, Swords, Trophy, X } from 'lucide-react';
 import { RARITY_META } from '../lib/furryWeapons';
 import { getRelicDef } from '../lib/dungeonRelics';
+import { BINDING_MAP, resolveBindingRules } from '../lib/dungeonBindings';
 import type { TalentKey } from './InstructorUpgradeModal';
 import {
   formatClearDate,
@@ -145,6 +146,43 @@ export function DungeonVictoryCertificateModal({
               })}
             </div>
           )}
+
+          {/* ⛓️ Godhome Bindings Honor Seal Strip */}
+          {activeRecord.bindings && activeRecord.bindings.length > 0 && (() => {
+            const bRules = resolveBindingRules(activeRecord.bindings);
+            return (
+              <div
+                className={`px-card px-3 py-2 ${
+                  bRules.isMasteryGlow
+                    ? '!border-amber-300 bg-gradient-to-r from-amber-950/80 via-rose-950/70 to-amber-950/80'
+                    : '!border-amber-500/60 bg-[#1a1226]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-black text-amber-200">
+                    {bRules.isMasteryGlow ? '✨ 辐辉神居全锁印记' : '⛓️ 深渊束缚通关印记'}
+                    <span className="ml-1.5 font-mono text-[10px] text-amber-300">
+                      ({bRules.count} 锁 · 🍯 ×{bRules.honeyMult.toFixed(2)})
+                    </span>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {bRules.active.map((bid) => {
+                      const def = BINDING_MAP[bid];
+                      return (
+                        <span
+                          key={bid}
+                          style={{ borderColor: def.accentHex }}
+                          className="rounded-[2px] border bg-[#0e0a16] px-1.5 py-0.5 text-[10px] font-black text-white"
+                        >
+                          {def.emoji} {def.name}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Core Run Stats Strip */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

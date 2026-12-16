@@ -10,6 +10,14 @@ import {
 } from '../lib/furryWeapons';
 import { TOTAL_BIOME_COUNT } from '../lib/dungeonBiomes';
 import { DUNGEON_RELICS, loadDiscoveredRelics } from '../lib/dungeonRelics';
+import {
+  DUNGEON_BINDINGS,
+  loadSavedBindingPrefs,
+  resolveBindingRules,
+  saveBindingPrefs,
+  toggleDungeonBinding,
+  type DungeonBindingId,
+} from '../lib/dungeonBindings';
 import { soundEngine } from '../lib/sound';
 
 export interface SavedRoguelikeRunSummary {
@@ -29,17 +37,18 @@ export interface SavedRoguelikeRunSummary {
   weaponCount: number;
   relicCount: number;
   clearedRoomsCount: number;
+  bindings?: DungeonBindingId[];
 }
 
 interface FurryClassSelectModalProps {
   initialClass?: FurryClassId;
   savedRunSummary?: SavedRoguelikeRunSummary | null;
   onContinueRun?: () => void;
-  onStartRun: (classId: FurryClassId) => void;
+  onStartRun: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
   onStartParkour: (classId: FurryClassId) => void;
-  onStartBossRush?: (classId: FurryClassId) => void;
+  onStartBossRush?: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
   onStartTraining?: (classId: FurryClassId) => void;
-  onStartEndless?: (classId: FurryClassId) => void;
+  onStartEndless?: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
   clearRecordCount?: number;
   onOpenClearRecords?: () => void;
   onExitToCabin: () => void;
@@ -122,7 +131,19 @@ export function FurryClassSelectModal({
   onExitToCabin,
 }: FurryClassSelectModalProps) {
   const [selected, setSelected] = useState<FurryClassId>(initialClass);
+  const [selectedBindings, setSelectedBindings] = useState<DungeonBindingId[]>(() =>
+    loadSavedBindingPrefs()
+  );
+  const [bindingsExpanded, setBindingsExpanded] = useState<boolean>(
+    () => loadSavedBindingPrefs().length > 0
+  );
+  const bindingRules = resolveBindingRules(selectedBindings);
   const [careerStats, setCareerStats] = useState<AbyssCareerStats>(() => readAbyssCareerStats());
+
+  const updateBindings = (next: DungeonBindingId[]) => {
+    setSelectedBindings(next);
+    saveBindingPrefs(next);
+  };
   const modalRef = useRef<HTMLDivElement | null>(null);
   const onExitRef = useRef(onExitToCabin);
   onExitRef.current = onExitToCabin;
@@ -361,6 +382,119 @@ export function FurryClassSelectModal({
           })}
           </div>
 
+          {/* ⛓️ 深渊束缚契约 (Hollow Knight Godhome Self-Imposed Bindings) */}
+          <div className="border-t-2 border-[var(--px-ink)] bg-[#140e1d] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setBindingsExpanded((v) => !v);
+                }}
+                className="flex items-center gap-1.5 text-left text-xs font-black text-amber-200 hover:text-amber-100"
+              >
+                <span className="rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[10px]">
+                  ⛓️ 深渊束缚契约
+                </span>
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">
+                  {bindingRules.count > 0
+                    ? `已启 ${bindingRules.count} 锁 · 蜜罐币 ×${bindingRules.honeyMult.toFixed(2)}`
+                    : '空洞骑士神居式自选限制（可选 0~5 锁 · 叠加蜜罐币倍率）'}
+                </span>
+                <span className="text-[10px] text-amber-300/80">
+                  {bindingsExpanded ? '▲ 收起' : '▼ 展开自选'}
+                </span>
+              </button>
+
+              {bindingsExpanded && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      updateBindings(['nail', 'shell', 'noHeal', 'soul']);
+                    }}
+                    className="rounded-[2px] border border-amber-400/60 bg-amber-950/75 px-1.5 py-0.5 text-[10px] font-black text-amber-200 hover:brightness-125"
+                  >
+                    经典四锁
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playSecretUnlock();
+                      updateBindings(['nail', 'noHeal', 'soul', 'noRelics', 'radiant']);
+                    }}
+                    className="rounded-[2px] border border-yellow-300/80 bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-yellow-200 hover:brightness-125"
+                  >
+                    ✨ 辐辉全锁
+                  </button>
+                  {bindingRules.count > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        updateBindings([]);
+                      }}
+                      className="rounded-[2px] border border-slate-600 bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 hover:text-white"
+                    >
+                      清空
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {bindingsExpanded && (
+              <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+                {DUNGEON_BINDINGS.map((b) => {
+                  const active = selectedBindings.includes(b.id);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      title={`${b.name}（+${b.rewardBonusPct}% 蜜罐币）：${b.detail}`}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        updateBindings(toggleDungeonBinding(selectedBindings, b.id));
+                      }}
+                      style={
+                        active
+                          ? {
+                              borderColor: b.accentHex,
+                              boxShadow: `inset 0 0 0 1px ${b.accentHex}, 0 0 10px ${b.accentHex}33`,
+                            }
+                          : undefined
+                      }
+                      className={`flex flex-col rounded-[2px] border-2 px-2 py-1.5 text-left transition-all ${
+                        active
+                          ? 'bg-[#261838] text-white'
+                          : 'border-[var(--px-ink)] bg-[#1b1426] text-slate-300 opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-black">
+                          {b.emoji} {b.name}
+                        </span>
+                        <span
+                          className="rounded-[2px] px-1 text-[9px] font-mono font-black"
+                          style={{
+                            color: active ? '#09080f' : b.accentHex,
+                            backgroundColor: active ? b.accentHex : 'rgba(9,8,15,0.6)',
+                          }}
+                        >
+                          +{b.rewardBonusPct}%
+                        </span>
+                      </div>
+                      <span className="mt-0.5 text-[10px] leading-tight text-[var(--px-muted)]">
+                        {b.summary}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* 🏆 深渊荣耀战绩 Compact Live Record Bar */}
           <div className="border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -458,7 +592,7 @@ export function FurryClassSelectModal({
                 type="button"
                 onClick={() => {
                   soundEngine.playSecretUnlock();
-                  onStartBossRush(selected);
+                  onStartBossRush(selected, selectedBindings);
                 }}
                 className="px-btn shrink-0 !text-amber-200"
               >
@@ -471,7 +605,7 @@ export function FurryClassSelectModal({
                 type="button"
                 onClick={() => {
                   soundEngine.playSecretUnlock();
-                  onStartEndless(selected);
+                  onStartEndless(selected, selectedBindings);
                 }}
                 className="px-btn shrink-0 !text-violet-200"
               >
@@ -505,12 +639,14 @@ export function FurryClassSelectModal({
               title={savedRunSummary ? '开启新局将覆盖当前保存进度' : '以当前所选职业开启全新地牢冒险'}
               onClick={() => {
                 soundEngine.playSecretUnlock();
-                onStartRun(selected);
+                onStartRun(selected, selectedBindings);
               }}
               className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs sm:px-4 sm:text-sm [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
             >
               <Swords className="h-4 w-4" />
-              <span>开始新冒险</span>
+              <span>
+                {bindingRules.count > 0 ? `带 ${bindingRules.count} 锁出发` : '开始新冒险'}
+              </span>
             </button>
           </div>
         </div>

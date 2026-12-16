@@ -75,6 +75,12 @@ import {
   type DungeonRelicDef,
   type DungeonRelicId,
 } from '../lib/dungeonRelics';
+import {
+  BINDING_MAP,
+  normalizeBindings,
+  resolveBindingRules,
+  type DungeonBindingId,
+} from '../lib/dungeonBindings';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { earshotAudio } from '../lib/earshotAudio';
 import { resolveBossAIScript } from '../lib/dungeonBossCatalog24';
@@ -632,6 +638,7 @@ interface PersistedRoguelikeRunV1 {
   weaponUpgrades: Record<string, number>;
   talents: RunTalents;
   ownedRelics: DungeonRelicId[];
+  activeBindings?: DungeonBindingId[];
   trialWeaponIds: FurryWeaponId[];
   floorProgress: FloorProgress;
   clearedCombatRooms: string[];
@@ -1686,6 +1693,7 @@ export function HollowDungeonGame({
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
   const [ownedRelics, setOwnedRelics] = useState<DungeonRelicId[]>([]);
+  const [activeBindings, setActiveBindings] = useState<DungeonBindingId[]>([]);
   const [relicDraftChoices, setRelicDraftChoices] = useState<DungeonRelicDef[] | null>(null);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<ActiveBgmStatus>(() => dungeonBgmEngine.getStatus());
@@ -1946,6 +1954,9 @@ export function HollowDungeonGame({
   ownedRelicsRef.current = ownedRelics;
   const relicDraftRef = useRef<DungeonRelicDef[] | null>(relicDraftChoices);
   relicDraftRef.current = relicDraftChoices;
+  const activeBindingsRef = useRef<DungeonBindingId[]>(activeBindings);
+  activeBindingsRef.current = activeBindings;
+  const getBindingRules = () => resolveBindingRules(activeBindingsRef.current);
   const phoenixUsedRef = useRef(false);
   const talentsRef = useRef(talents);
   talentsRef.current = talents;
@@ -2489,6 +2500,11 @@ export function HollowDungeonGame({
     fxY: number
   ) => {
     const sim = simRef.current;
+    if (getBindingRules().lockStarterWeapon) {
+      sim.gold += 25;
+      spawnText(fxX, fxY - 36, '⛓️ 锈刃之锁：武器已封印 (+25G)', '#f59e0b');
+      return null;
+    }
     const clsId = classRef.current;
     const owned = inventoryRef.current;
     const depth = floorMapRef.current.floorDepth;
@@ -2570,6 +2586,11 @@ export function HollowDungeonGame({
     fxY: number
   ) => {
     const sim = simRef.current;
+    if (getBindingRules().lockStarterWeapon) {
+      sim.gold += 25;
+      spawnText(fxX, fxY - 36, '⛓️ 锈刃之锁：仅限初始武器 (+25G)', '#f59e0b');
+      return;
+    }
     const owned = inventoryRef.current;
     let nextInv: FurryWeaponId[];
     let newSlot: number;
@@ -2645,12 +2666,16 @@ export function HollowDungeonGame({
           true
         );
       } else if (cls === 'warrior') {
-        sim.maxHp = Math.min(12, sim.maxHp + 1);
-        sim.hp = Math.min(sim.maxHp, sim.hp + 1);
+        const bRules = getBindingRules();
+        const hpCap = bRules.maxHpCap ?? 12;
+        sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
+        if (!bRules.noHeal) {
+          sim.hp = Math.min(sim.maxHp, sim.hp + 1);
+        }
         spawnText(
           sim.px,
           sim.py - 44,
-          `🗡️ 狂刃横扫 Lv.${lv}/3！斩击范围 +${lv * 18}% · 剑伤 +${lv * 12}% · +1♥`,
+          `🗡️ 狂刃横扫 Lv.${lv}/3！斩击范围 +${lv * 18}% · 剑伤 +${lv * 12}%${bRules.maxHpCap !== null ? '（⛓️ 血限已封）' : ' · +1♥'}`,
           '#fb923c',
           true
         );
@@ -2679,9 +2704,21 @@ export function HollowDungeonGame({
       sim.critChance = Math.min(0.75, sim.critChance + 0.1);
       spawnText(sim.px, sim.py - 44, `🎯 致命直觉！暴击率 +10% & 暴伤提升`, '#facc15', true);
     } else if (key === 'vitality') {
-      sim.maxHp = Math.min(12, sim.maxHp + 1);
-      sim.hp = Math.min(sim.maxHp, sim.hp + 2);
-      spawnText(sim.px, sim.py - 44, `💖 铁壁体魄！+1最大生命 & 回复2心`, '#fb7185', true);
+      const bRules = getBindingRules();
+      const hpCap = bRules.maxHpCap ?? 12;
+      sim.maxHp = Math.min(hpCap, sim.maxHp + 1);
+      if (!bRules.noHeal) {
+        sim.hp = Math.min(sim.maxHp, sim.hp + 2);
+      }
+      spawnText(
+        sim.px,
+        sim.py - 44,
+        bRules.maxHpCap !== null || bRules.noHeal
+          ? '⛓️ 束缚生效：体魄加血/回血已被封印'
+          : '💖 铁壁体魄！+1最大生命 & 回复2心',
+        '#fb7185',
+        true
+      );
     } else if (key === 'agility') {
       spawnText(sim.px, sim.py - 44, `⚡ 迅捷步法！冲刺冷却降低 & 移速提升`, '#38bdf8', true);
     }
@@ -3440,6 +3477,7 @@ export function HollowDungeonGame({
       weaponCount: inventoryRef.current.length,
       relicCount: ownedRelicsRef.current.length,
       clearedRoomsCount: clearedArr.length,
+      bindings: [...activeBindingsRef.current],
     };
 
     const snapshot: PersistedRoguelikeRunV1 = {
@@ -3472,6 +3510,7 @@ export function HollowDungeonGame({
       weaponUpgrades: { ...upgradesRef.current },
       talents: { ...talentsRef.current },
       ownedRelics: [...ownedRelicsRef.current],
+      activeBindings: [...activeBindingsRef.current],
       trialWeaponIds: [...trialWeaponIdsRef.current],
       floorProgress: {
         visited: [...prog.visited],
@@ -3655,8 +3694,13 @@ export function HollowDungeonGame({
     relicDraftRef.current = null;
     phoenixUsedRef.current = Boolean(persisted.phoenixUsed);
 
-    setOwnedRelics(restoredRelics);
-    ownedRelicsRef.current = restoredRelics;
+    const restoredBindings = normalizeBindings(persisted.activeBindings);
+    setActiveBindings(restoredBindings);
+    activeBindingsRef.current = restoredBindings;
+    const restoredBindRules = resolveBindingRules(restoredBindings);
+
+    setOwnedRelics(restoredBindRules.noRelics ? [] : restoredRelics);
+    ownedRelicsRef.current = restoredBindRules.noRelics ? [] : restoredRelics;
     setTrialWeaponIds(restoredTrials);
     trialWeaponIdsRef.current = restoredTrials;
     setSelectedClass(clsId);
@@ -3664,8 +3708,8 @@ export function HollowDungeonGame({
     showClassSelectRef.current = false;
     setInventory(restoredInv);
     inventoryRef.current = restoredInv;
-    setWeaponUpgrades(restoredUpgrades);
-    upgradesRef.current = restoredUpgrades;
+    setWeaponUpgrades(restoredBindRules.lockStarterWeapon ? {} : restoredUpgrades);
+    upgradesRef.current = restoredBindRules.lockStarterWeapon ? {} : restoredUpgrades;
     setTalents(restoredTalents);
     talentsRef.current = restoredTalents;
     setActiveSlot(restoredSlot);
@@ -3680,11 +3724,12 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
-    const safeMaxHp = Math.max(2, Math.min(12, Math.round(persisted.maxHp || 6)));
+    const hpUpper = restoredBindRules.maxHpCap ?? 12;
+    const safeMaxHp = restoredBindRules.maxHpCap ?? Math.max(1, Math.min(hpUpper, Math.round(persisted.maxHp || 6)));
     const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
     sim.maxHp = safeMaxHp;
     sim.hp = safeHp;
-    sim.soul = Math.max(0, Math.min(100, Number(persisted.soul) || 0));
+    sim.soul = Math.max(0, Math.min(restoredBindRules.maxSoulCap, Number(persisted.soul) || 0));
     sim.gold = Math.max(0, Math.round(Number(persisted.gold) || 0));
     sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
     sim.minionTrackRange = Math.max(210, persisted.minionTrackRange || 210);
@@ -3814,15 +3859,22 @@ export function HollowDungeonGame({
     );
   };
 
-  const startNewRoguelikeRun = (clsId: FurryClassId) => {
+  const startNewRoguelikeRun = (clsId: FurryClassId, bindingsArg?: DungeonBindingId[]) => {
     runVictoryClearedRef.current = false;
     clearPersistedRoguelikeRun();
     setSavedRunSummary(null);
+    const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
+    setActiveBindings(nextBindings);
+    activeBindingsRef.current = nextBindings;
+    const bRules = resolveBindingRules(nextBindings);
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = 6 + (cls.maxHpBonus ?? 0);
-    const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
-      ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
-      : [cls.starterWeaponId];
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const starterInv: FurryWeaponId[] =
+      bRules.lockStarterWeapon && clsId !== 'summoner'
+        ? [cls.starterWeaponId]
+        : cls.secondaryStarterWeaponId
+          ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
+          : [cls.starterWeaponId];
 
     setIsParkourMode(false);
     isParkourModeRef.current = false;
@@ -3866,7 +3918,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
-    sim.soul = 60;
+    sim.soul = Math.min(bRules.maxSoulCap, 60);
     sim.gold = 0;
     sim.runElapsedMs = 0;
     sim.enemiesDefeated = 0;
@@ -3950,6 +4002,8 @@ export function HollowDungeonGame({
   };
 
   const startParkourChallenge = (clsId: FurryClassId, preserveSavedRun = false) => {
+    setActiveBindings([]);
+    activeBindingsRef.current = [];
     const cls = getFurryClassDef(clsId);
     const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
       ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
@@ -4141,18 +4195,31 @@ export function HollowDungeonGame({
     });
   };
 
-  const startBossRush = (clsId: FurryClassId) => {
+  const startBossRush = (clsId: FurryClassId, bindingsArg?: DungeonBindingId[]) => {
+    const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
+    setActiveBindings(nextBindings);
+    activeBindingsRef.current = nextBindings;
+    const bRules = resolveBindingRules(nextBindings);
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = 6 + (cls.maxHpBonus ?? 0);
-    const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
-      ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
-      : [cls.starterWeaponId];
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const starterInv: FurryWeaponId[] =
+      bRules.lockStarterWeapon && clsId !== 'summoner'
+        ? [cls.starterWeaponId]
+        : cls.secondaryStarterWeaponId
+          ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
+          : [cls.starterWeaponId];
     const starterSet = new Set<FurryWeaponId>(starterInv);
     const clsWeapons = getClassWeapons(clsId);
     const finePool = clsWeapons.filter((w) => w.rarity === 'fine' && !starterSet.has(w.id));
     const epicPool = clsWeapons.filter((w) => w.rarity === 'epic' && !starterSet.has(w.id));
-    const bonusRare = finePool.length > 0 ? finePool[Math.floor(Math.random() * finePool.length)] : null;
-    const bonusEpic = epicPool.length > 0 ? epicPool[Math.floor(Math.random() * epicPool.length)] : null;
+    const bonusRare =
+      !bRules.lockStarterWeapon && finePool.length > 0
+        ? finePool[Math.floor(Math.random() * finePool.length)]
+        : null;
+    const bonusEpic =
+      !bRules.lockStarterWeapon && epicPool.length > 0
+        ? epicPool[Math.floor(Math.random() * epicPool.length)]
+        : null;
     const rushInv: FurryWeaponId[] = [...starterInv];
     if (bonusRare && !rushInv.includes(bonusRare.id)) rushInv.push(bonusRare.id);
     if (bonusEpic && !rushInv.includes(bonusEpic.id)) rushInv.push(bonusEpic.id);
@@ -4492,16 +4559,26 @@ export function HollowDungeonGame({
     });
   };
 
-  const startEndlessTower = (clsId: FurryClassId) => {
+  const startEndlessTower = (clsId: FurryClassId, bindingsArg?: DungeonBindingId[]) => {
+    const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
+    setActiveBindings(nextBindings);
+    activeBindingsRef.current = nextBindings;
+    const bRules = resolveBindingRules(nextBindings);
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = 6 + (cls.maxHpBonus ?? 0);
-    const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
-      ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
-      : [cls.starterWeaponId];
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const starterInv: FurryWeaponId[] =
+      bRules.lockStarterWeapon && clsId !== 'summoner'
+        ? [cls.starterWeaponId]
+        : cls.secondaryStarterWeaponId
+          ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
+          : [cls.starterWeaponId];
     const starterSet = new Set<FurryWeaponId>(starterInv);
     const clsWeapons = getClassWeapons(clsId);
     const rarePool = clsWeapons.filter((w) => w.rarity === 'fine' && !starterSet.has(w.id));
-    const bonusRare = rarePool.length > 0 ? rarePool[Math.floor(Math.random() * rarePool.length)] : null;
+    const bonusRare =
+      !bRules.lockStarterWeapon && rarePool.length > 0
+        ? rarePool[Math.floor(Math.random() * rarePool.length)]
+        : null;
     const endlessInv: FurryWeaponId[] = [...starterInv];
     if (bonusRare && !endlessInv.includes(bonusRare.id)) endlessInv.push(bonusRare.id);
 
@@ -4676,6 +4753,8 @@ export function HollowDungeonGame({
   }, [pickerSearch, pickerClass, pickerRarity]);
 
   const startTrainingRange = (clsId: FurryClassId) => {
+    setActiveBindings([]);
+    activeBindingsRef.current = [];
     const cls = getFurryClassDef(clsId);
     const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
       ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
@@ -5398,15 +5477,28 @@ export function HollowDungeonGame({
 
       // Elite & Boss clears trigger a 3-choice Roguelike Relic Synergy Draft + Town Honey Coins!
       if (isElite || room.kind === 'boss') {
-        const rb = computeRelicBonuses(ownedRelicsRef.current);
-        const honeyReward = (room.kind === 'boss' ? 28 : 14) + (rb.hasHoneyBonus ? 12 : 0);
+        const bRules = getBindingRules();
+        const rb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        const baseHoney = (room.kind === 'boss' ? 28 : 14) + (rb.hasHoneyBonus ? 12 : 0);
+        const honeyReward = Math.round(baseHoney * bRules.honeyMult);
         addTownHoneyCoins(honeyReward);
-        spawnText(sim.px, sim.py - 54, `🍯 +${honeyReward} 全镇蜜罐币!`, '#fde047', true);
-        const choices = rollRelicChoices(ownedRelicsRef.current, 3);
-        if (choices.length > 0) {
-          sim.keys.clear();
-          sim.justPressed.clear();
-          setRelicDraftChoices(choices);
+        spawnText(
+          sim.px,
+          sim.py - 54,
+          `🍯 +${honeyReward} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+          '#fde047',
+          true
+        );
+        if (bRules.noRelics) {
+          sim.gold += 30;
+          spawnText(sim.px, sim.py - 36, '⛓️ 无符之锁：遗物已封印 (+30G)', '#c084fc');
+        } else {
+          const choices = rollRelicChoices(ownedRelicsRef.current, 3);
+          if (choices.length > 0) {
+            sim.keys.clear();
+            sim.justPressed.clear();
+            setRelicDraftChoices(choices);
+          }
         }
       }
     };
@@ -5541,7 +5633,7 @@ export function HollowDungeonGame({
         const wImp = (isCrit ? 0.24 : 0.14) * Math.max(0.45, Math.min(1.6, options?.knockScale ?? 1));
         en.dummyWobbleVel = Math.max(-0.55, Math.min(0.55, (en.dummyWobbleVel ?? 0) + knockDir * wImp));
       }
-      if (en.hp <= 0 && rBonus.lifestealOnKillChance > 0 && sim.hp < sim.maxHp && Math.random() < rBonus.lifestealOnKillChance) {
+      if (en.hp <= 0 && !getBindingRules().noHeal && rBonus.lifestealOnKillChance > 0 && sim.hp < sim.maxHp && Math.random() < rBonus.lifestealOnKillChance) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
         spawnText(sim.px, sim.py - 48, '+1♥', '#fb7185');
@@ -5644,7 +5736,7 @@ export function HollowDungeonGame({
         });
       }
 
-      if (options?.lifestealChance && Math.random() < options.lifestealChance && sim.hp < sim.maxHp) {
+      if (!getBindingRules().noHeal && options?.lifestealChance && Math.random() < options.lifestealChance && sim.hp < sim.maxHp) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
         spawnText(sim.px, sim.py - 48, '+1♥', '#fb7185');
@@ -5846,7 +5938,7 @@ export function HollowDungeonGame({
             spawnParticles(sim.px, sim.py - 22, '#f472b6', 8, 2.2, -0.04, 'heart', '#fef08a');
             spawnText(sim.px, sim.py - 48, '+14魂', '#f9a8d4');
           }
-          if (sim.sweetKillCount % 10 === 0 && sim.hp < sim.maxHp) {
+          if (sim.sweetKillCount % 10 === 0 && !getBindingRules().noHeal && sim.hp < sim.maxHp) {
             sim.hp = Math.min(sim.maxHp, sim.hp + 1);
             soundEngine.playHeal();
             pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.62, palette: 'heal' });
@@ -5913,20 +6005,36 @@ export function HollowDungeonGame({
         floorProgressRef.current = nextProg;
 
         if (bossRushRef.current.active) {
+          const bRules = getBindingRules();
           const curRound = bossRushRef.current.round;
-          const honeyReward = curRound === 1 ? 25 : curRound === 2 ? 45 : 80;
+          const baseHoney = curRound === 1 ? 25 : curRound === 2 ? 45 : 80;
+          const honeyReward = Math.round(baseHoney * bRules.honeyMult);
           addTownHoneyCoins(honeyReward);
-          spawnText(sim.px, sim.py - 56, `🍯 +${honeyReward} 蜜罐币!`, '#fde047', true);
+          spawnText(
+            sim.px,
+            sim.py - 56,
+            `🍯 +${honeyReward} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            '#fde047',
+            true
+          );
 
           if (curRound < 3) {
-            sim.hp = Math.min(sim.maxHp, sim.hp + 3);
-            sim.soul = 100;
-            spawnText(sim.px, sim.py - 36, '💚 +3♥ & 灵魂全满!', '#4ade80', true);
+            if (!bRules.noHeal) {
+              sim.hp = Math.min(sim.maxHp, sim.hp + 3);
+            }
+            sim.soul = Math.min(bRules.maxSoulCap, 100);
+            spawnText(
+              sim.px,
+              sim.py - 36,
+              bRules.noHeal ? '⛓️ 断泉之锁：轮间回血已封印!' : '💚 +3♥ & 灵魂全满!',
+              bRules.noHeal ? '#f87171' : '#4ade80',
+              true
+            );
             setBossRushInfo((prev) => ({
               ...prev,
               totalHoneyEarned: prev.totalHoneyEarned + honeyReward,
             }));
-            const choices = rollRelicChoices(ownedRelicsRef.current, 3);
+            const choices = bRules.noRelics ? [] : rollRelicChoices(ownedRelicsRef.current, 3);
             sim.keys.clear();
             sim.justPressed.clear();
             if (choices.length > 0) {
@@ -5937,7 +6045,9 @@ export function HollowDungeonGame({
             const bossName = en.biomeBoss?.name ?? en.displayName;
             showLootBanner(
               `👑 第 ${curRound}/3 战 · 击败 ${bossName}！（+${honeyReward} 🍯）`,
-              `生命回复 +3♥、灵魂全满！选择一枚遗物后立即进入 🔥 第 ${curRound + 1}/3 战！`
+              bRules.noRelics
+                ? `⛓️ 无符之锁生效，立即进入 🔥 第 ${curRound + 1}/3 战！`
+                : `选择一枚遗物后立即进入 🔥 第 ${curRound + 1}/3 战！`
             );
           } else {
             onBossDefeated();
@@ -6569,31 +6679,47 @@ export function HollowDungeonGame({
           palette: 'heal',
           speed: 1.1,
         });
-        sim.hp = sim.maxHp;
-        sim.soul = 100;
-        if (Math.random() < 0.45) {
-          sim.maxHp = Math.min(10, sim.maxHp + 1);
+        const bRules = getBindingRules();
+        if (!bRules.noHeal) {
           sim.hp = sim.maxHp;
+        }
+        sim.soul = Math.min(bRules.maxSoulCap, 100);
+        if (Math.random() < 0.45 && bRules.maxHpCap === null) {
+          sim.maxHp = Math.min(10, sim.maxHp + 1);
+          if (!bRules.noHeal) sim.hp = sim.maxHp;
           spawnText(shrine.x, shrine.y - 46, '⛲ 灵泉赐福：+1最大生命 & 状态全满!', '#38bdf8');
           showLootBanner('⛲ 许愿灵泉大吉！', '生命值与灵魂全满，并额外获得 +1 最大生命上限！');
         } else {
-          spawnText(shrine.x, shrine.y - 46, '⛲ 灵泉赐福：生命与灵魂全满!', '#38bdf8');
-          showLootBanner('⛲ 饮下许愿灵泉', '所有面具生命值与灵魂已完全恢复！');
+          spawnText(
+            shrine.x,
+            shrine.y - 46,
+            bRules.noHeal ? '⛓️ 断泉之锁：灵泉回血已封印（灵魂已充能）' : '⛲ 灵泉赐福：生命与灵魂全满!',
+            '#38bdf8'
+          );
+          showLootBanner(
+            '⛲ 饮下许愿灵泉',
+            bRules.noHeal ? '⛓️ 断泉之锁生效，仅恢复灵魂槽！' : '所有面具生命值与灵魂已完全恢复！'
+          );
         }
       } else if (shrine.kind === 'blacksmith') {
         spawnInteractAnim('blacksmith', shrine.x, shrine.y - 16, '#fb923c', 1200);
-        const wid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
-        const curLv = upgradesRef.current[wid] ?? 0;
-        const nextUp = { ...upgradesRef.current, [wid]: curLv + 1 };
-        setWeaponUpgrades(nextUp);
-        upgradesRef.current = nextUp;
-        const wDef = getFurryWeaponDef(wid);
-        spawnText(shrine.x, shrine.y - 46, `⚒️ ${wDef.name} +${curLv + 1} 锻造成功!`, '#fb923c');
-        showLootBanner(
-          `⚒️ 棕熊铁匠锻造：${wDef.emoji} ${wDef.name} +${curLv + 1}`,
-          '当前武器伤害永久提升 +20%！（可跨层叠加保留）',
-          wDef
-        );
+        if (getBindingRules().lockStarterWeapon) {
+          sim.gold += 35;
+          spawnText(shrine.x, shrine.y - 46, '⛓️ 锈刃之锁：武器锻造已封印 (+35G)', '#f59e0b');
+        } else {
+          const wid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
+          const curLv = upgradesRef.current[wid] ?? 0;
+          const nextUp = { ...upgradesRef.current, [wid]: curLv + 1 };
+          setWeaponUpgrades(nextUp);
+          upgradesRef.current = nextUp;
+          const wDef = getFurryWeaponDef(wid);
+          spawnText(shrine.x, shrine.y - 46, `⚒️ ${wDef.name} +${curLv + 1} 锻造成功!`, '#fb923c');
+          showLootBanner(
+            `⚒️ 棕熊铁匠锻造：${wDef.emoji} ${wDef.name} +${curLv + 1}`,
+            '当前武器伤害永久提升 +20%！（可跨层叠加保留）',
+            wDef
+          );
+        }
       } else if (shrine.kind === 'statue') {
         spawnInteractAnim('statue', shrine.x, shrine.y - 8, '#f43f5e', 1180);
         if (sim.hp > 1) sim.hp -= 1;
@@ -6610,9 +6736,21 @@ export function HollowDungeonGame({
           spawnText(shrine.x, shrine.y - 46, '🎰 幸运暴击祝福 +15%!', '#facc15');
           showLootBanner('🎰 幸运盲盒：暴击光环！', '本局所有武器暴击率永久 +15%（暴击造成 1.6 倍伤害）！');
         } else {
-          sim.maxHp = Math.min(10, sim.maxHp + 1);
-          sim.hp = sim.maxHp;
-          spawnText(shrine.x, shrine.y - 46, '🎰 幸运金心：+1最大生命 & 满血!', '#f472b6');
+          const bRules = getBindingRules();
+          if (bRules.maxHpCap === null) {
+            sim.maxHp = Math.min(10, sim.maxHp + 1);
+          }
+          if (!bRules.noHeal) {
+            sim.hp = sim.maxHp;
+          }
+          spawnText(
+            shrine.x,
+            shrine.y - 46,
+            bRules.maxHpCap !== null || bRules.noHeal
+              ? '⛓️ 束缚生效：幸运金心已被封印'
+              : '🎰 幸运金心：+1最大生命 & 满血!',
+            '#f472b6'
+          );
           showLootBanner('🎰 幸运盲盒：福瑞金心！', '最大生命值 +1 并回复全部生命！');
         }
       }
@@ -9633,18 +9771,23 @@ export function HollowDungeonGame({
       // Focus Soul Heal
       if (wantHeal && sim.soul >= 33 && sim.hp < sim.maxHp) {
         sim.healBufferMs = 0;
-        sim.soul -= 33;
-        sim.hp = Math.min(sim.maxHp, sim.hp + 1);
-        soundEngine.playHeal();
-        pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, {
-          scale: 0.68,
-          palette: 'heal',
-          speed: 1.1,
-        });
-        spawnRing(sim.px, sim.py - 18, 42, '#ffffff', 360);
-        spawnParticles(sim.px, sim.py - 18, '#ffffff', 22, 3.0, -0.04);
-        spawnInteractAnim('soulFocus', sim.px, sim.py - 18, '#e0f2fe', 620);
-        spawnText(sim.px, sim.py - 38, '+1 ♥', '#ffffff');
+        if (getBindingRules().noHeal) {
+          soundEngine.playClick();
+          spawnText(sim.px, sim.py - 38, '⛓️ 断泉之锁：禁止回血', '#f87171');
+        } else {
+          sim.soul -= 33;
+          sim.hp = Math.min(sim.maxHp, sim.hp + 1);
+          soundEngine.playHeal();
+          pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, {
+            scale: 0.68,
+            palette: 'heal',
+            speed: 1.1,
+          });
+          spawnRing(sim.px, sim.py - 18, 42, '#ffffff', 360);
+          spawnParticles(sim.px, sim.py - 18, '#ffffff', 22, 3.0, -0.04);
+          spawnInteractAnim('soulFocus', sim.px, sim.py - 18, '#e0f2fe', 620);
+          spawnText(sim.px, sim.py - 38, '+1 ♥', '#ffffff');
+        }
       }
 
       // INTERACT ([E]): Portal -> Chest -> Event Shrine -> Bench!
@@ -9787,6 +9930,7 @@ export function HollowDungeonGame({
             goldCollected: sim.gold,
             maxCombo: Math.max(sim.maxCombo, sim.comboCount),
             biomes: biomeNames,
+            bindings: [...activeBindingsRef.current],
           });
           setClearRecords(loadDungeonClearRecords());
           if (victoryCertTimerRef.current !== null) {
@@ -9813,6 +9957,13 @@ export function HollowDungeonGame({
             });
             if (bestIdx >= 0) {
               const picked = roomDrops[bestIdx];
+              if (getBindingRules().lockStarterWeapon) {
+                roomDrops.splice(bestIdx, 1);
+                sim.gold += 20;
+                soundEngine.playClick();
+                spawnText(picked.x, picked.y - 28, '⛓️ 锈刃之锁：已折算 +20G', '#f59e0b');
+                didInteract = true;
+              } else {
               const pickedDef = getFurryWeaponDef(picked.weaponId);
               const owned = inventoryRef.current;
 
@@ -9870,6 +10021,7 @@ export function HollowDungeonGame({
               );
               persistRunFnRef.current(false);
               didInteract = true;
+              }
             }
           }
         }
@@ -9952,8 +10104,11 @@ export function HollowDungeonGame({
           sim.vy = 0;
           sim.grounded = true;
           sim.facing = 1;
-          sim.hp = sim.maxHp;
-          sim.soul = Math.max(sim.soul, 60);
+          const benchBind = getBindingRules();
+          if (!benchBind.noHeal) {
+            sim.hp = sim.maxHp;
+          }
+          sim.soul = Math.min(benchBind.maxSoulCap, Math.max(sim.soul, 60));
           sim.checkpointRoom = room.id;
           sim.checkpointX = room.bench.x;
           sim.checkpointY = room.bench.y;
@@ -9968,7 +10123,14 @@ export function HollowDungeonGame({
           spawnRing(room.bench.x, room.bench.y - 16, 48, '#fef08a', 420);
           spawnInteractAnim('benchSit', room.bench.x, room.bench.y - 10, '#fef08a', 1120);
           spawnParticles(room.bench.x - 2, room.bench.y - 18, '#fef08a', 14, 1.8, -0.03, 'star', '#ffffff');
-          spawnText(room.bench.x, room.bench.y - 48, '🕯️ 坐上长椅休憩 · 状态回满 & 存档', '#fef08a');
+          spawnText(
+            room.bench.x,
+            room.bench.y - 48,
+            benchBind.noHeal
+              ? '🕯️ 长椅存档（⛓️ 断泉之锁：禁止回血）'
+              : '🕯️ 坐上长椅休憩 · 状态回满 & 存档',
+            '#fef08a'
+          );
           persistRunFnRef.current(false);
         }
       }
@@ -11892,10 +12054,11 @@ export function HollowDungeonGame({
           const curFloor = endlessTowerRef.current.floor;
           const curAffixId = endlessTowerRef.current.affixId;
           const curAffixName = endlessTowerRef.current.affixName;
+          const bRules = getBindingRules();
           const baseHoney = 10 + Math.min(40, curFloor * 4);
-          const rb = computeRelicBonuses(ownedRelicsRef.current);
+          const rb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const bonusHoney = (curAffixId === 'golden' ? 12 : 0) + (rb.hasHoneyBonus ? 8 : 0);
-          const totalHoney = baseHoney + bonusHoney;
+          const totalHoney = Math.round((baseHoney + bonusHoney) * bRules.honeyMult);
           addTownHoneyCoins(totalHoney);
           endlessTotalHoneyRef.current += totalHoney;
 
@@ -11905,17 +12068,31 @@ export function HollowDungeonGame({
           endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: newBest };
           setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: newBest }));
 
-          // Heal +2 HP & refill soul!
-          sim.hp = Math.min(sim.maxHp, sim.hp + 2);
-          sim.soul = 100;
+          // Heal +2 HP & refill soul (unless blocked by bindings)!
+          if (!bRules.noHeal) {
+            sim.hp = Math.min(sim.maxHp, sim.hp + 2);
+          }
+          sim.soul = Math.min(bRules.maxSoulCap, 100);
           soundEngine.playSecretUnlock();
           spawnRainbowConfetti(sim.px, sim.py - 20, 32, 4.4);
           spawnRing(sim.px, sim.py - 18, 74, '#a78bfa', 360);
-          spawnText(sim.px, sim.py - 58, `🍯 +${totalHoney} 蜜罐币!`, '#fde047', true);
-          spawnText(sim.px, sim.py - 36, '💚 +2♥ & 灵魂全满!', '#4ade80', true);
+          spawnText(
+            sim.px,
+            sim.py - 58,
+            `🍯 +${totalHoney} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            '#fde047',
+            true
+          );
+          spawnText(
+            sim.px,
+            sim.py - 36,
+            bRules.noHeal ? '⛓️ 断泉之锁：层间回血已封印!' : '💚 +2♥ & 灵魂全满!',
+            bRules.noHeal ? '#f87171' : '#4ade80',
+            true
+          );
 
-          // Roll 3 Relics + 1 High-Tier Class Weapon upgrade (guaranteed Epic+ on armored affix!)
-          const relicChoices = rollRelicChoices(ownedRelicsRef.current, 3);
+          // Roll 3 Relics + 1 High-Tier Class Weapon upgrade (suppressed if bound!)
+          const relicChoices = bRules.noRelics ? [] : rollRelicChoices(ownedRelicsRef.current, 3);
           const clsId = classRef.current;
           const owned = inventoryRef.current;
           const ownedSet = new Set<FurryWeaponId>(owned);
@@ -12381,6 +12558,16 @@ export function HollowDungeonGame({
       sim.camRenderX = camRes.renderX;
       sim.camRenderY = camRes.renderY;
       sim.cutsceneLabel = camRes.cutsceneLabel;
+
+      // Hard Godhome Binding Invariant Clamp every tick (100% leak-proof!)
+      const tickBindRules = getBindingRules();
+      if (tickBindRules.maxHpCap !== null) {
+        if (sim.maxHp > tickBindRules.maxHpCap) sim.maxHp = tickBindRules.maxHpCap;
+        if (sim.hp > sim.maxHp) sim.hp = sim.maxHp;
+      }
+      if (sim.soul > tickBindRules.maxSoulCap) {
+        sim.soul = tickBindRules.maxSoulCap;
+      }
 
       hudSyncTimer += dt;
       if (hudSyncTimer > 75) {
@@ -14071,6 +14258,27 @@ export function HollowDungeonGame({
                     />
                   </span>
                 )}
+                {activeBindings.length > 0 && (() => {
+                  const hudBind = resolveBindingRules(activeBindings);
+                  return (
+                    <span
+                      title={`深渊束缚契约 (${hudBind.count} 锁 · 🍯 ×${hudBind.honeyMult.toFixed(2)})：${hudBind.active.map((id) => `${BINDING_MAP[id].emoji}${BINDING_MAP[id].name}`).join(' / ')}`}
+                      className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${
+                        hudBind.isMasteryGlow
+                          ? 'border-yellow-300 bg-gradient-to-r from-amber-950/90 to-rose-950/90 text-yellow-200'
+                          : 'border-amber-400/70 bg-amber-950/80 text-amber-200'
+                      }`}
+                    >
+                      <span>⛓️</span>
+                      {hudBind.active.map((id) => (
+                        <span key={id}>{BINDING_MAP[id].emoji}</span>
+                      ))}
+                      <span className="ml-0.5 font-mono text-[9px] text-amber-300">
+                        ×{hudBind.honeyMult.toFixed(2)}
+                      </span>
+                    </span>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -14981,7 +15189,7 @@ export function HollowDungeonGame({
           activeWeaponEmoji={
             inventory[activeSlot] ? getFurryWeaponDef(inventory[activeSlot]).emoji : undefined
           }
-          canHeal={hud.soul >= 33 && hud.hp < hud.maxHp}
+          canHeal={!resolveBindingRules(activeBindings).noHeal && hud.soul >= 33 && hud.hp < hud.maxHp}
           canSpell={hud.soul >= 25}
           hasMultipleWeapons={inventory.length > 1}
           editMode={editingTouchLayout}
@@ -15495,6 +15703,19 @@ export function HollowDungeonGame({
                     disabled={endlessIntermission.claimed}
                     onClick={() => {
                       if (endlessIntermission.claimed) return;
+                      if (getBindingRules().lockStarterWeapon) {
+                        soundEngine.playClick();
+                        simRef.current.gold += 40;
+                        spawnText(simRef.current.px, simRef.current.py - 44, '⛓️ 锈刃之锁：锻造已封印 (+40G)', '#f59e0b', true);
+                        const updated: EndlessIntermissionState = {
+                          ...endlessIntermission,
+                          claimed: true,
+                          claimedSummary: '⛓️ 锈刃之锁生效（折算 +40G）',
+                        };
+                        endlessIntermissionRef.current = updated;
+                        setEndlessIntermission(updated);
+                        return;
+                      }
                       soundEngine.playSecretUnlock();
                       const curWid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
                       const curW = getFurryWeaponDef(curWid);
