@@ -48,16 +48,7 @@ POSE_X_LOCK = {
     'dance_loop': 0.45,
 }
 
-# Actions where the upper head & eyes stay facing the same angle across all 8 frames
-# -> lock upper-head/eye pixels identically to Frame 0 after 2D NCC alignment!
-HEAD_LOCK_ACTIONS = {'sit_idle', 'drink_tea', 'interact_use'}
-
-# Specific GPT-corrupted Lingxun strips whose sclera got flooded solid red & face fur tinted purple
-# -> repair using Lingxun's own untouched normal-sized `idle F8` upper-face patch!
-LINGXUN_CANONICAL_EYE_FIX_STRIPS = {
-    'lingxun_hoodie_cheer_joy.webp',
-    'lingxun_cyber_cheer_joy.webp',
-}
+# Strict whole-frame rigid calibration ONLY — never slice/paste partial head patches across frames!
 
 STATIC_POSE_BAND = {
     0: (0.78, 0.92, 0.84),  # sit_a
@@ -563,14 +554,6 @@ def process_action8f_strip(args):
             paste_y = max(3, TARGET_FOOT_Y - int(round(raw_lift * scale)) - nh + 1)
 
         out.alpha_composite(scaled, (i * CELL + paste_x, paste_y))
-
-    # Apply strict `--lock-head` eye consistency across all 8 frames!
-    if fname in LINGXUN_CANONICAL_EYE_FIX_STRIPS:
-        # Repair red-flooded sclera & purple forehead using Lingxun's OWN exact untouched idle F8!
-        out = apply_head_lock_to_strip(out, frames, ref_head_cell=idle_cell, canonical_eye_patch_only=True)
-    elif action in HEAD_LOCK_ACTIONS:
-        # Lock upper-head & eyes identically to Frame 0 across F0..F7 (zero eye flicker!)
-        out = apply_head_lock_to_strip(out, frames, ref_head_cell=None, canonical_eye_patch_only=False)
 
     out.save(a8_path, 'WEBP', quality=92, method=4)
     return {'file': fname, 'status': 'ok', 'scale': round(scale, 3), 'ncc': round(ncc, 3)}
