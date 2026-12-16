@@ -55,6 +55,8 @@ import {
   INITIAL_RUN_TALENTS,
   InstructorUpgradeModal,
   SUMMON_SLOT_STEPS,
+  UNIVERSAL_TALENT_KEYS,
+  getTalentDisplayMeta,
   type RunTalents,
   type TalentKey,
 } from './InstructorUpgradeModal';
@@ -234,6 +236,7 @@ import {
   DUNGEON_BIOMES,
   drawBiomeParallaxBackdrop,
   getBiomeById,
+  getStageBiomes,
   rollBiomeForStage,
   rollRunBiomes,
   type BiomeDef,
@@ -1612,13 +1615,26 @@ export function HollowDungeonGame({
   const [pickerClass, setPickerClass] = useState<'all' | FurryClassId>('all');
   const [pickerRarity, setPickerRarity] = useState<'all' | WeaponRarity>('all');
   const [pickerAutoClose, setPickerAutoClose] = useState(true);
+  const BOSS_RUSH_TOTAL_ROUNDS = 5;
   const [bossRushInfo, setBossRushInfo] = useState<{
     active: boolean;
     round: number;
     totalRounds: number;
     cleared: boolean;
     totalHoneyEarned: number;
-  }>({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+  }>({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+  const [bossPostDraft, setBossPostDraft] = useState<{
+    source: 'boss_rush' | 'roguelike';
+    bossName: string;
+    round?: number;
+    totalRounds?: number;
+    honeyEarned?: number;
+    talentChoices: TalentKey[];
+    weaponChoices: FurryWeaponDef[];
+    talentPicked: TalentKey | null;
+    weaponPicked: FurryWeaponId | 'skip' | null;
+    replaceSlotIdx: number;
+  } | null>(null);
   const [endlessTowerInfo, setEndlessTowerInfo] = useState<EndlessTowerState>(() => ({
     active: false,
     floor: 0,
@@ -1924,9 +1940,12 @@ export function HollowDungeonGame({
   const bossRushRef = useRef<{ active: boolean; round: number; totalRounds: number }>({
     active: false,
     round: 0,
-    totalRounds: 3,
+    totalRounds: 5,
   });
+  const bossRushBiomesRef = useRef<BiomeDef[]>([]);
   const bossRushClearedRef = useRef(false);
+  const bossPostDraftRef = useRef(bossPostDraft);
+  bossPostDraftRef.current = bossPostDraft;
   const endlessTowerRef = useRef<EndlessTowerState>({
     active: false,
     floor: 0,
@@ -2198,6 +2217,7 @@ export function HollowDungeonGame({
     mapExpanded ||
     trainingPickerOpen ||
     (relicDraftChoices !== null && relicDraftChoices.length > 0) ||
+    bossPostDraft !== null ||
     bossRushInfo.cleared ||
     endlessIntermission !== null ||
     endlessGameOver !== null ||
@@ -2695,14 +2715,14 @@ export function HollowDungeonGame({
 
     if (key === 'summonMastery') {
       const cls = classRef.current;
-      const lv = Math.min(3, next.summonMastery);
+      const lv = Math.min(SUMMON_SLOT_STEPS.length - 1, next.summonMastery);
       if (cls === 'summoner') {
         sim.maxSummonSlots = SUMMON_SLOT_STEPS[lv];
         sim.minionTrackRange = 210 + lv * 100;
         spawnText(
           sim.px,
           sim.py - 44,
-          `🐾 灵契扩容 Lv.${lv}/3！上限 ${sim.maxSummonSlots} · 索敌 ${sim.minionTrackRange}px`,
+          `🐾 灵契扩容 Lv.${lv}！上限 ${sim.maxSummonSlots} · 索敌 ${sim.minionTrackRange}px`,
           '#34d399',
           true
         );
@@ -2710,7 +2730,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🏹 疾风连射 Lv.${lv}/3！攻速 +${lv * 18}% · 弹速 +${lv * 12}%`,
+          `🏹 疾风连射 Lv.${lv}！攻速 +${lv * 18}% · 弹速 +${lv * 12}%`,
           '#38bdf8',
           true
         );
@@ -2724,7 +2744,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🗡️ 狂刃横扫 Lv.${lv}/3！斩击范围 +${lv * 18}% · 剑伤 +${lv * 12}%${bRules.maxHpCap !== null ? '（⛓️ 血限已封）' : ' · +1♥'}`,
+          `🗡️ 狂刃横扫 Lv.${lv}！斩击范围 +${lv * 18}% · 剑伤 +${lv * 12}%${bRules.maxHpCap !== null ? '（⛓️ 血限已封）' : ' · +1♥'}`,
           '#fb923c',
           true
         );
@@ -2734,7 +2754,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🎓 全科状元 Lv.${lv}/3！攻速 +${lv * 12}% · 召唤栏 ${sim.maxSummonSlots} · 斩距 +${lv * 12}%`,
+          `🎓 全科状元 Lv.${lv}！攻速 +${lv * 12}% · 召唤栏 ${sim.maxSummonSlots} · 斩距 +${lv * 12}%`,
           '#fbbf24',
           true
         );
@@ -2742,7 +2762,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🔮 奥术洪流 Lv.${lv}/3！施法攻速 +${lv * 15}% · 吸魂 +${lv * 35}%`,
+          `🔮 奥术洪流 Lv.${lv}！施法攻速 +${lv * 15}% · 吸魂 +${lv * 35}%`,
           '#c084fc',
           true
         );
@@ -3750,10 +3770,11 @@ export function HollowDungeonGame({
     trainingPickerOpenRef.current = false;
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
-    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+    setBossPostDraft(null);
     resetEndlessTower();
     savedRunRef.current = null;
     setSavedFloorCode(null);
@@ -3951,10 +3972,11 @@ export function HollowDungeonGame({
     trainingPickerOpenRef.current = false;
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
-    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+    setBossPostDraft(null);
     resetEndlessTower();
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
@@ -4097,10 +4119,11 @@ export function HollowDungeonGame({
     trainingPickerOpenRef.current = false;
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
-    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+    setBossPostDraft(null);
     resetEndlessTower();
     if (!preserveSavedRun) {
       setOwnedRelics([]);
@@ -4183,9 +4206,114 @@ export function HollowDungeonGame({
     });
   };
 
-  const loadBossRushRound = (round: 1 | 2 | 3) => {
-    const stage = round as DungeonStage;
-    const biome = runBiomesRef.current[stage];
+  const rollBossRushBiomes5 = (): BiomeDef[] => {
+    const pickUnique = (pool: BiomeDef[], count: number, used: Set<string>): BiomeDef[] => {
+      const avail = pool.filter((b) => !used.has(b.id));
+      for (let i = avail.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [avail[i], avail[j]] = [avail[j], avail[i]];
+      }
+      const picked = avail.slice(0, count);
+      for (const b of picked) used.add(b.id);
+      return picked;
+    };
+    const used = new Set<string>();
+    const s1 = pickUnique(getStageBiomes(1), 2, used);
+    const s2 = pickUnique(getStageBiomes(2), 2, used);
+    const s3 = pickUnique(getStageBiomes(3), 1, used);
+    const list = [...s1, ...s2, ...s3];
+    if (list.length < BOSS_RUSH_TOTAL_ROUNDS) {
+      list.push(...pickUnique(DUNGEON_BIOMES, BOSS_RUSH_TOTAL_ROUNDS - list.length, used));
+    }
+    return list.slice(0, BOSS_RUSH_TOTAL_ROUNDS);
+  };
+
+  const openBossPostDraft = (opts: {
+    source: 'boss_rush' | 'roguelike';
+    bossName: string;
+    round?: number;
+    totalRounds?: number;
+    honeyEarned?: number;
+  }) => {
+    const clsId = classRef.current;
+    const bRules = getBindingRules();
+    const vitalitySealed = bRules.maxHpCap !== null && bRules.noHeal;
+
+    // 1) Talent 3-Choice: Slot 0 is ALWAYS class-exclusive mastery ('summonMastery')!
+    const uniPool = [...UNIVERSAL_TALENT_KEYS].filter((k) => !(vitalitySealed && k === 'vitality'));
+    for (let i = uniPool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [uniPool[i], uniPool[j]] = [uniPool[j], uniPool[i]];
+    }
+    const talentChoices: TalentKey[] = ['summonMastery', ...uniPool.slice(0, 2)];
+
+    // 2) Weapon 3-Choice: Slot 0 is ALWAYS a Legendary (金武) for current class!
+    const clsWeapons = getClassWeapons(clsId);
+    const ownedSet = new Set<FurryWeaponId>(inventoryRef.current);
+    const shuffleCopy = <T,>(arr: T[]): T[] => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+    const unownedLeg = shuffleCopy(clsWeapons.filter((w) => w.rarity === 'legendary' && !ownedSet.has(w.id)));
+    const allLeg = shuffleCopy(clsWeapons.filter((w) => w.rarity === 'legendary'));
+    const guaranteedLeg = unownedLeg[0] ?? allLeg[0] ?? clsWeapons[0];
+
+    const usedW = new Set<FurryWeaponId>(guaranteedLeg ? [guaranteedLeg.id] : []);
+    const otherCandidates = [
+      ...shuffleCopy(clsWeapons.filter((w) => w.rarity === 'epic' && !ownedSet.has(w.id) && !usedW.has(w.id))),
+      ...shuffleCopy(clsWeapons.filter((w) => w.rarity === 'fine' && !ownedSet.has(w.id) && !usedW.has(w.id))),
+      ...shuffleCopy(clsWeapons.filter((w) => w.rarity === 'legendary' && !ownedSet.has(w.id) && !usedW.has(w.id))),
+      ...shuffleCopy(clsWeapons.filter((w) => (w.rarity === 'epic' || w.rarity === 'fine') && !usedW.has(w.id))),
+      ...shuffleCopy(clsWeapons.filter((w) => !usedW.has(w.id))),
+    ];
+    const weaponChoices: FurryWeaponDef[] = guaranteedLeg ? [guaranteedLeg] : [];
+    for (const w of otherCandidates) {
+      if (weaponChoices.length >= 3) break;
+      if (usedW.has(w.id)) continue;
+      usedW.add(w.id);
+      weaponChoices.push(w);
+    }
+
+    // Smart default replacement slot: weakest rarity in current 6-slot bar so we never accidentally overwrite a Legendary!
+    const rarityScore: Record<WeaponRarity, number> = { common: 0, fine: 1, epic: 2, legendary: 3 };
+    let defaultReplaceIdx = activeSlotRef.current;
+    const curInv = inventoryRef.current;
+    if (curInv.length >= 6) {
+      let bestScore = Infinity;
+      for (let idx = 0; idx < curInv.length; idx++) {
+        const sc = rarityScore[getFurryWeaponDef(curInv[idx]).rarity];
+        if (sc < bestScore) {
+          bestScore = sc;
+          defaultReplaceIdx = idx;
+        }
+      }
+    }
+
+    setBossPostDraft({
+      source: opts.source,
+      bossName: opts.bossName,
+      round: opts.round,
+      totalRounds: opts.totalRounds,
+      honeyEarned: opts.honeyEarned,
+      talentChoices,
+      weaponChoices,
+      talentPicked: null,
+      weaponPicked: null,
+      replaceSlotIdx: defaultReplaceIdx,
+    });
+  };
+
+  const loadBossRushRound = (round: number) => {
+    const clampedRound = Math.max(1, Math.min(BOSS_RUSH_TOTAL_ROUNDS, round));
+    const stage: DungeonStage = clampedRound <= 2 ? 1 : clampedRound <= 4 ? 2 : 3;
+    if (bossRushBiomesRef.current.length < BOSS_RUSH_TOTAL_ROUNDS) {
+      bossRushBiomesRef.current = rollBossRushBiomes5();
+    }
+    const biome = bossRushBiomesRef.current[clampedRound - 1] ?? runBiomesRef.current[stage];
     const rawMap = generateFloorMap(stage, 5, undefined, biome);
     const rawBossRoom =
       rawMap.rooms[rawMap.bossOrPortalRoomId] ??
@@ -4201,7 +4329,7 @@ export function HollowDungeonGame({
     };
     const rushMap: FloorMap = {
       ...rawMap,
-      floorCode: `BOSS ${round}/3`,
+      floorCode: `BOSS ${clampedRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
       startRoomId: arenaRoom.id,
       bossOrPortalRoomId: arenaRoom.id,
       rooms: { [arenaRoom.id]: arenaRoom },
@@ -4218,13 +4346,13 @@ export function HollowDungeonGame({
       clearedBossRooms: [],
     };
 
-    bossRushRef.current = { active: true, round, totalRounds: 3 };
+    bossRushRef.current = { active: true, round: clampedRound, totalRounds: BOSS_RUSH_TOTAL_ROUNDS };
     bossRushClearedRef.current = false;
     setBossRushInfo((prev) => ({
       ...prev,
       active: true,
-      round,
-      totalRounds: 3,
+      round: clampedRound,
+      totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
       cleared: false,
     }));
     setFloorMap(rushMap);
@@ -4250,15 +4378,19 @@ export function HollowDungeonGame({
 
   const advanceBossRushNextRound = () => {
     const curRound = bossRushRef.current.round;
-    if (!bossRushRef.current.active || curRound >= 3) return;
-    const nextRound = (curRound + 1) as 2 | 3;
-    const nextBiome = runBiomesRef.current[nextRound];
+    if (!bossRushRef.current.active || curRound >= BOSS_RUSH_TOTAL_ROUNDS) return;
+    const nextRound = curRound + 1;
+    const nextStage: DungeonStage = nextRound <= 2 ? 1 : nextRound <= 4 ? 2 : 3;
+    const nextBiome = bossRushBiomesRef.current[nextRound - 1] ?? runBiomesRef.current[nextStage];
     triggerFloorTransition({
-      headline: `🔥 进入第 ${nextRound}/3 战 · BOSS RUSH`,
-      fromCode: `BOSS ${curRound}/3`,
-      toCode: `BOSS ${nextRound}/3`,
+      headline: `🔥 进入第 ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · BOSS RUSH`,
+      fromCode: `BOSS ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
+      toCode: `BOSS ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
       toTitle: `${nextBiome.emoji} ${nextBiome.name}`,
-      toSubtitle: `第 ${nextRound} 大层首领圣殿 · 迎战强敌！`,
+      toSubtitle:
+        nextRound === BOSS_RUSH_TOTAL_ROUNDS
+          ? '最终首领圣殿 · 终局决战！'
+          : `第 ${nextRound} 位随机首领圣殿 · 迎战强敌！`,
       accentHex: '#f59e0b',
       onSwap: () => loadBossRushRound(nextRound),
     });
@@ -4349,15 +4481,17 @@ export function HollowDungeonGame({
     ownedRelicsRef.current = [];
     setRelicDraftChoices(null);
     relicDraftRef.current = null;
+    setBossPostDraft(null);
     phoenixUsedRef.current = false;
 
-    // Pick 3 distinct biomes (1 from Stage 1, 1 from Stage 2, 1 from Stage 3)
+    // Pick 5 distinct biomes (2× Stage 1, 2× Stage 2, 1× Stage 3 Finale)
     runBiomesRef.current = rollRunBiomes();
+    bossRushBiomesRef.current = rollBossRushBiomes5();
     resetEndlessTower();
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
-    bossRushRef.current = { active: true, round: 1, totalRounds: 3 };
+    bossRushRef.current = { active: true, round: 1, totalRounds: BOSS_RUSH_TOTAL_ROUNDS };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: true, round: 1, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: true, round: 1, totalRounds: BOSS_RUSH_TOTAL_ROUNDS, cleared: false, totalHoneyEarned: 0 });
 
     setSelectedClass(clsId);
     classRef.current = clsId;
@@ -4447,9 +4581,9 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      '👑 Boss 车轮战 · 第 1/3 战开启！',
+      `👑 Boss 车轮战 · 第 1/${BOSS_RUSH_TOTAL_ROUNDS} 战开启！`,
       bRules.lockStarterWeapon
-        ? '⛓️ 古钉之锁生效：仅携初始武器迎战三大层首领！'
+        ? `⛓️ 古钉之锁生效：仅携初始武器连战 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！`
         : `已配发满槽战备（1金·2紫·2蓝·1白）：${bonusLegendary ? `${bonusLegendary.emoji}${bonusLegendary.name}` : ''}${bonusEpics.length > 0 ? ` + ${bonusEpics.map((w) => `${w.emoji}${w.name}`).join('、')}` : ''}${bonusFines.length > 0 ? ` + 2蓝1白` : ''}（按 1-${rushInv.length} 自由切换）`,
       bonusLegendary ?? bonusEpics[0] ?? bonusFines[0] ?? undefined
     );
@@ -4496,9 +4630,10 @@ export function HollowDungeonGame({
     trainingModeRef.current = false;
     setTrainingPickerOpen(false);
     trainingPickerOpenRef.current = false;
-    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+    setBossPostDraft(null);
     resetEndlessTower();
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
@@ -4893,10 +5028,11 @@ export function HollowDungeonGame({
     trainingPickerOpenRef.current = false;
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
-    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+    setBossPostDraft(null);
     savedRunRef.current = null;
     setSavedFloorCode(null);
     setTrialWeaponIds([]);
@@ -5159,10 +5295,11 @@ export function HollowDungeonGame({
     trainingModeRef.current = true;
     setTrainingPickerOpen(false);
     trainingPickerOpenRef.current = false;
-    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushRef.current = { active: false, round: 0, totalRounds: 5 };
     hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
-    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    setBossRushInfo({ active: false, round: 0, totalRounds: 5, cleared: false, totalHoneyEarned: 0 });
+    setBossPostDraft(null);
     resetEndlessTower();
     setOwnedRelics([]);
     ownedRelicsRef.current = [];
@@ -5466,6 +5603,7 @@ export function HollowDungeonGame({
         showInstructorRef.current ||
         showAdminRef.current ||
         relicDraftRef.current !== null ||
+        bossPostDraftRef.current !== null ||
         bossRushClearedRef.current ||
         victoryCertRef.current !== null ||
         menuOpenRef.current ||
@@ -6353,7 +6491,8 @@ export function HollowDungeonGame({
         if (bossRushRef.current.active) {
           const bRules = getBindingRules();
           const curRound = bossRushRef.current.round;
-          const baseHoney = curRound === 1 ? 25 : curRound === 2 ? 45 : 80;
+          const roundHoneyTable = [20, 30, 45, 65, 100];
+          const baseHoney = roundHoneyTable[Math.max(0, Math.min(roundHoneyTable.length - 1, curRound - 1))] ?? 45;
           const honeyReward = Math.round(baseHoney * bRules.honeyMult);
           addTownHoneyCoins(honeyReward);
           spawnText(
@@ -6364,7 +6503,7 @@ export function HollowDungeonGame({
             true
           );
 
-          if (curRound < 3) {
+          if (curRound < BOSS_RUSH_TOTAL_ROUNDS) {
             if (!bRules.noHeal) {
               sim.hp = Math.min(sim.maxHp, sim.hp + 3);
             }
@@ -6380,20 +6519,19 @@ export function HollowDungeonGame({
               ...prev,
               totalHoneyEarned: prev.totalHoneyEarned + honeyReward,
             }));
-            const choices = bRules.noRelics ? [] : rollRelicChoices(ownedRelicsRef.current, 3);
             sim.keys.clear();
             sim.justPressed.clear();
-            if (choices.length > 0) {
-              setRelicDraftChoices(choices);
-            } else {
-              advanceBossRushNextRound();
-            }
             const bossName = en.biomeBoss?.name ?? en.displayName;
+            openBossPostDraft({
+              source: 'boss_rush',
+              bossName,
+              round: curRound,
+              totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
+              honeyEarned: honeyReward,
+            });
             showLootBanner(
-              `👑 第 ${curRound}/3 战 · 击败 ${bossName}！（+${honeyReward} 🍯）`,
-              bRules.noRelics
-                ? `⛓️ 无符之锁生效，立即进入 🔥 第 ${curRound + 1}/3 战！`
-                : `选择一枚遗物后立即进入 🔥 第 ${curRound + 1}/3 战！`
+              `👑 第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${honeyReward} 🍯）`,
+              `挑选【本职业专属天赋三选一】与【必出金武三选一】后迎战第 ${curRound + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战！`
             );
           } else {
             onBossDefeated();
@@ -6409,14 +6547,14 @@ export function HollowDungeonGame({
             setBossRushInfo((prev) => ({
               ...prev,
               active: true,
-              round: 3,
-              totalRounds: 3,
+              round: BOSS_RUSH_TOTAL_ROUNDS,
+              totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
               cleared: true,
               totalHoneyEarned: prev.totalHoneyEarned + honeyReward,
             }));
             showLootBanner(
-              '👑 Boss 车轮战 3/3 全通！共赢取 +150 🍯 蜜罐币！',
-              '你以惊人操作连续击溃三大层首领！点击弹窗再战一轮或返回职业选择！'
+              `👑 Boss 车轮战 ${BOSS_RUSH_TOTAL_ROUNDS}/${BOSS_RUSH_TOTAL_ROUNDS} 全通！`,
+              `你以惊人操作连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！点击弹窗再战一轮或返回职业选择！`
             );
           }
         } else if (endlessTowerRef.current.active) {
@@ -6431,10 +6569,18 @@ export function HollowDungeonGame({
             onBossDefeated();
           }
           const bossName = en.biomeBoss?.name ?? en.displayName;
+          if (!(map.stage === 3 && map.subFloor === 5)) {
+            sim.keys.clear();
+            sim.justPressed.clear();
+            openBossPostDraft({
+              source: 'roguelike',
+              bossName,
+            });
+          }
           showLootBanner(
-            `🏆 击败 ${bossName}！阶段传奇宝箱与传送门已解锁`,
+            `🏆 击败 ${bossName}！首领战利品三选一 & 传送门已解锁`,
             map.stage < 3
-              ? `开启右侧传奇宝箱，然后进入传送门迈向第 ${map.stage + 1}-1 层！`
+              ? `挑选【专属天赋 + 必出金武】并开启传奇宝箱，随后进入传送门迈向第 ${map.stage + 1}-1 层！`
               : '恭喜击溃最终 Boss！开启终极宝箱并踏入金色胜利传送门！'
           );
         }
@@ -7138,6 +7284,7 @@ export function HollowDungeonGame({
         hallOfGodsOpenRef.current ||
         trainingPickerOpenRef.current ||
         relicDraftRef.current !== null ||
+        bossPostDraftRef.current !== null ||
         bossRushClearedRef.current ||
         menuOpenRef.current ||
         popupRef.current !== null ||
@@ -11960,7 +12107,7 @@ export function HollowDungeonGame({
             }
           } else if (bossRushRef.current.active) {
             sim.soul = Math.min(getBindingRules().maxSoulCap, 100);
-            loadBossRushRound(bossRushRef.current.round as 1 | 2 | 3);
+            loadBossRushRound(bossRushRef.current.round);
             spawnRing(sim.px, sim.py - 16, 48, '#f59e0b', 320);
             spawnText(sim.px, sim.py - 46, '👑 车轮战重聚 · 满血再战当前首领!', '#fde047', true);
             if (deathCause) {
@@ -16398,22 +16545,22 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Celebratory Boss Rush 3/3 Clear Banner Modal */}
+      {/* Celebratory Boss Rush 5/5 Clear Banner Modal */}
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
             <div className="px-modal-head justify-center">
               <h3 className="text-base font-black text-[var(--px-head-fg)]">
-                👑 Boss 车轮战 3/3 全通！
+                👑 Boss 车轮战 {BOSS_RUSH_TOTAL_ROUNDS}/{BOSS_RUSH_TOTAL_ROUNDS} 全通！
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
               <div className="text-4xl">👑🏆🍯</div>
               <div className="mt-2 font-mono text-sm font-black text-amber-300">
-                共赢取 +{bossRushInfo.totalHoneyEarned || 150} 🍯 蜜罐币！
+                共赢取 +{bossRushInfo.totalHoneyEarned || 260} 🍯 蜜罐币！
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">
-                连续击溃三大层随机首领（+25 / +45 / +80 🍯），已自动存入全镇蜜罐币账户！
+                连续击溃 {BOSS_RUSH_TOTAL_ROUNDS} 位随机生态首领（+20 / +30 / +45 / +65 / +100 🍯），已自动存入全镇蜜罐币账户！
               </p>
               {ownedRelics.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
@@ -16459,6 +16606,305 @@ export function HollowDungeonGame({
         </div>
       )}
 
+      {/* Post-Boss Victory Dual 3-Choice Draft Modal: Guaranteed Class Mastery Talent + Guaranteed Legendary Weapon */}
+      {selectedClass && bossPostDraft && (() => {
+        const bRules = resolveBindingRules(activeBindings);
+        const talentDone = bossPostDraft.talentPicked !== null;
+        const weaponDone = bossPostDraft.weaponPicked !== null;
+        const bothReady = talentDone && weaponDone;
+        const isRush = bossPostDraft.source === 'boss_rush';
+        const invFull = inventory.length >= 6;
+        const replaceDef = invFull && inventory[bossPostDraft.replaceSlotIdx]
+          ? getFurryWeaponDef(inventory[bossPostDraft.replaceSlotIdx])
+          : null;
+
+        return (
+          <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-black/80 p-2.5 backdrop-blur-xs sm:p-4">
+            <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl text-center">
+              <div className="px-modal-head flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">👑</span>
+                  <h3 className="text-sm font-black text-[var(--px-head-fg)] sm:text-base">
+                    {isRush
+                      ? `Boss 车轮战 ${bossPostDraft.round}/${bossPostDraft.totalRounds ?? BOSS_RUSH_TOTAL_ROUNDS} 胜利 · ${bossPostDraft.bossName} 已击破`
+                      : `首领讨伐胜利 · ${bossPostDraft.bossName} 战利品三选一`}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px]">
+                  {bossPostDraft.honeyEarned ? (
+                    <span className="px-plate font-mono text-amber-200">
+                      🍯 +{bossPostDraft.honeyEarned}
+                    </span>
+                  ) : null}
+                  {isRush && (
+                    <span className="px-plate text-emerald-200">
+                      {bRules.noHeal ? '⛓️ 断泉锁 · 满魂' : '💚 +3♥ · 满魂'}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4 overflow-y-auto p-3.5 text-left sm:p-5">
+                {/* SECTION 1: TALENT 3-CHOICE (Slot 0 GUARANTEED Class-Exclusive Mastery!) */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 sm:text-sm">
+                      <span>✨ 一、天赋三选一</span>
+                      <span className="rounded-[2px] border border-amber-400/60 bg-amber-950/70 px-1.5 py-0.5 text-[10px] text-amber-200">
+                        必含本职业专属加强
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-bold text-emerald-300">
+                      {talentDone ? '✅ 已选择天赋' : '请选择 1 项免费强化'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {bossPostDraft.talentChoices.map((tKey) => {
+                      const meta = getTalentDisplayMeta(selectedClass, tKey);
+                      const curLv = talents[tKey];
+                      const isExclusive = tKey === 'summonMastery';
+                      const picked = bossPostDraft.talentPicked === tKey;
+                      const disabled = talentDone;
+                      return (
+                        <button
+                          key={tKey}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            if (talentDone) return;
+                            soundEngine.playSecretUnlock();
+                            handleInstructorUpgrade(tKey, 0);
+                            setBossPostDraft((prev) => (prev ? { ...prev, talentPicked: tKey } : prev));
+                          }}
+                          style={{
+                            borderColor: picked ? '#4ade80' : isExclusive ? '#facc15' : meta.accentHex,
+                          }}
+                          className={`px-card flex flex-col justify-between p-3 text-left transition ${
+                            picked
+                              ? 'ring-2 ring-emerald-400 brightness-110'
+                              : disabled
+                                ? 'cursor-not-allowed opacity-45'
+                                : 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-2xl">{meta.emoji}</span>
+                              {isExclusive ? (
+                                <span className="rounded-[2px] border border-yellow-300 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-black text-yellow-200">
+                                  ★ 职业专属
+                                </span>
+                              ) : (
+                                <span className="rounded-[2px] border border-slate-500/60 bg-slate-900/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
+                                  Lv.{curLv} → {curLv + 1}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1.5 text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
+                              {meta.name}
+                            </div>
+                            <div className="mt-0.5 text-[11px] font-bold text-amber-300">
+                              {meta.getNextDelta(curLv)}
+                            </div>
+                            <p className="mt-1 text-[10px] leading-relaxed text-[var(--px-fg)]/80">
+                              {meta.subtitle}
+                            </p>
+                          </div>
+                          <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-1.5 font-mono text-[10px] text-slate-300">
+                            <span>当前 Lv.{curLv}</span>
+                            <span className={picked ? 'font-black text-emerald-300' : 'text-amber-200'}>
+                              {picked ? '✅ 已强化' : '免费领取 →'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* SECTION 2: WEAPON 3-CHOICE (Slot 0 GUARANTEED Legendary 金武!) */}
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 sm:text-sm">
+                      <span>⚔️ 二、武器三选一</span>
+                      <span className="rounded-[2px] border border-yellow-400/70 bg-yellow-950/75 px-1.5 py-0.5 text-[10px] text-yellow-200">
+                        必出一把金色传奇武器
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-emerald-300">
+                        {weaponDone
+                          ? bossPostDraft.weaponPicked === 'skip'
+                            ? '✅ 已保留原配装'
+                            : '✅ 已装备新武器'
+                          : bRules.lockStarterWeapon
+                            ? '⛓️ 古钉之锁生效'
+                            : '请选择 1 把新武器'}
+                      </span>
+                      {!weaponDone && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: 'skip' } : prev));
+                          }}
+                          className="rounded-[2px] border border-slate-500/70 bg-slate-900/80 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:border-amber-300 hover:text-amber-200"
+                        >
+                          保留现有武器
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* When 6/6 full, let player pick which slot to replace (defaults to weakest rarity!) */}
+                  {invFull && !weaponDone && !bRules.lockStarterWeapon && (
+                    <div className="mb-2 flex flex-wrap items-center gap-1 rounded-[4px] border border-amber-500/35 bg-black/35 px-2.5 py-1.5 text-[10px]">
+                      <span className="mr-1 font-bold text-amber-200">
+                        武器栏已满 (6/6)，选择替换槽位（默认最弱槽）：
+                      </span>
+                      {inventory.map((wid, idx) => {
+                        const w = getFurryWeaponDef(wid);
+                        const rm = RARITY_META[w.rarity];
+                        const isTarget = bossPostDraft.replaceSlotIdx === idx;
+                        return (
+                          <button
+                            key={`${wid}_${idx}`}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setBossPostDraft((prev) => (prev ? { ...prev, replaceSlotIdx: idx } : prev));
+                            }}
+                            style={{ borderColor: isTarget ? '#fde047' : rm.hex }}
+                            className={`rounded-[2px] border px-1.5 py-0.5 font-bold transition ${
+                              isTarget
+                                ? 'bg-amber-500/30 text-yellow-100 ring-1 ring-yellow-300'
+                                : 'bg-slate-900/80 text-slate-300 opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            [{idx + 1}] {w.emoji}{w.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {bRules.lockStarterWeapon ? (
+                    <div className="px-card flex flex-wrap items-center justify-between gap-2 border-amber-500/60 p-3 text-xs">
+                      <span className="font-bold text-amber-200">
+                        ⛓️ 古钉之锁生效：无法更换初始武器，可将本次武器奖励折算为 +35 金币。
+                      </span>
+                      <button
+                        type="button"
+                        disabled={weaponDone}
+                        onClick={() => {
+                          if (weaponDone) return;
+                          soundEngine.playClick();
+                          simRef.current.gold += 35;
+                          setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: 'skip' } : prev));
+                        }}
+                        className={`px-btn px-3 py-1 text-xs ${weaponDone ? 'opacity-50' : 'px-btn-accent'}`}
+                      >
+                        {weaponDone ? '✅ 已折算 +35G' : '领取折算 +35 金币'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      {bossPostDraft.weaponChoices.map((w, wIdx) => {
+                        const rm = RARITY_META[w.rarity];
+                        const isGold = w.rarity === 'legendary';
+                        const picked = bossPostDraft.weaponPicked === w.id;
+                        const disabled = weaponDone;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => {
+                              if (weaponDone) return;
+                              soundEngine.playSecretUnlock();
+                              if (inventoryRef.current.length >= 6) {
+                                setActiveSlot(bossPostDraft.replaceSlotIdx);
+                                activeSlotRef.current = bossPostDraft.replaceSlotIdx;
+                              }
+                              const sim = simRef.current;
+                              equipOrDropWeapon(w, `首领战利品`, sim.px, sim.py);
+                              setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: w.id } : prev));
+                            }}
+                            style={{ borderColor: picked ? '#4ade80' : rm.hex }}
+                            className={`px-card flex flex-col justify-between p-3 text-left transition ${
+                              picked
+                                ? 'ring-2 ring-emerald-400 brightness-110'
+                                : disabled
+                                  ? 'cursor-not-allowed opacity-45'
+                                  : 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-2xl">{w.emoji}</span>
+                                <span className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                                  {isGold && wIdx === 0 ? '★ 必出金武' : rm.label}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
+                                {w.name}
+                              </div>
+                              <div className="mt-0.5 font-mono text-[11px] font-bold text-amber-300">
+                                伤害 {w.damage} · 射程 {w.range}
+                              </div>
+                              <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-[var(--px-fg)]/80">
+                                {w.desc}
+                              </p>
+                            </div>
+                            <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-1.5 text-[10px] text-slate-300">
+                              <span className="truncate">
+                                {invFull && replaceDef ? `替换[${bossPostDraft.replaceSlotIdx + 1}]${replaceDef.name}` : '加入武器栏'}
+                              </span>
+                              <span className={`shrink-0 ${picked ? 'font-black text-emerald-300' : 'text-amber-200'}`}>
+                                {picked ? '✅ 已装备' : '选用 →'}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* CONFIRM / NEXT BOSS ACTION */}
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    disabled={!bothReady}
+                    onClick={() => {
+                      if (!bothReady) return;
+                      soundEngine.playSecretUnlock();
+                      const src = bossPostDraft.source;
+                      setBossPostDraft(null);
+                      if (src === 'boss_rush') {
+                        advanceBossRushNextRound();
+                      } else {
+                        persistRunFnRef.current(false);
+                      }
+                    }}
+                    className={`px-btn px-6 py-2 text-xs font-black sm:text-sm ${
+                      bothReady ? 'px-btn-accent animate-pulse' : 'cursor-not-allowed opacity-45'
+                    }`}
+                  >
+                    {bothReady
+                      ? isRush
+                        ? `🔥 迎战第 ${(bossPostDraft.round ?? 1) + 1}/${bossPostDraft.totalRounds ?? BOSS_RUSH_TOTAL_ROUNDS} 位首领 →`
+                        : '✅ 收下强化 · 继续探索地牢 →'
+                      : `请先完成上方【${!talentDone ? '天赋' : ''}${!talentDone && !weaponDone ? ' + ' : ''}${!weaponDone ? '武器' : ''}】选择`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
       {relicDraftChoices && relicDraftChoices.length > 0 && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
@@ -16466,14 +16912,14 @@ export function HollowDungeonGame({
             <div className="px-modal-head justify-center">
               <h3 className="text-base font-black text-[var(--px-head-fg)]">
                 {bossRushInfo.active
-                  ? `👑 车轮战 ${bossRushInfo.round}/3 胜利 · 圣物三选一`
+                  ? `👑 车轮战 ${bossRushInfo.round}/${BOSS_RUSH_TOTAL_ROUNDS} 胜利 · 圣物三选一`
                   : '✨ 战利品祝福 · 圣物三选一'}
               </h3>
             </div>
             <div className="overflow-y-auto p-4 sm:p-5">
               <p className="text-xs font-bold text-[var(--px-muted)]">
-                {bossRushInfo.active && bossRushInfo.round < 3
-                  ? `选择一枚圣物后进入第 ${bossRushInfo.round + 1}/3 战（已回复 +3♥ 与满魂）`
+                {bossRushInfo.active && bossRushInfo.round < BOSS_RUSH_TOTAL_ROUNDS
+                  ? `选择一枚圣物后进入第 ${bossRushInfo.round + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战（已回复 +3♥ 与满魂）`
                   : '选择一枚圣物永久生效于本局探险'}
               </p>
               <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -16507,7 +16953,7 @@ export function HollowDungeonGame({
                         }
                         setRelicDraftChoices(null);
                         spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
-                        if (bossRushRef.current.active && bossRushRef.current.round < 3) {
+                        if (bossRushRef.current.active && bossRushRef.current.round < BOSS_RUSH_TOTAL_ROUNDS) {
                           advanceBossRushNextRound();
                         } else {
                           persistRunFnRef.current(false);

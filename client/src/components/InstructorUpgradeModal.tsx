@@ -22,7 +22,7 @@ export const INITIAL_RUN_TALENTS: RunTalents = {
 
 export type TalentKey = keyof RunTalents;
 
-export const SUMMON_SLOT_STEPS = [2, 4, 7, 10] as const;
+export const SUMMON_SLOT_STEPS = [2, 4, 7, 10, 12, 14] as const;
 
 const TALENT_MAX_LEVELS: Record<TalentKey, number> = {
   summonMastery: 3,
@@ -51,7 +51,7 @@ export function getTalentCost(key: TalentKey, currentLevel: number): number {
   return curve[curve.length - 1] + (currentLevel - curve.length + 1) * 60;
 }
 
-interface TalentDisplayMeta {
+export interface TalentDisplayMeta {
   key: TalentKey;
   emoji: string;
   name: string;
@@ -63,7 +63,7 @@ interface TalentDisplayMeta {
   getNextDelta: (lv: number) => string;
 }
 
-function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
+export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
   if (classId === 'ranger') {
     return {
       key: 'summonMastery',
@@ -149,16 +149,18 @@ function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
     pillClass: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
     pipActiveClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]',
     getStatPreview: (lv, maxLv) => {
-      const curSlots = SUMMON_SLOT_STEPS[Math.min(3, lv)];
+      const curSlots = SUMMON_SLOT_STEPS[Math.min(SUMMON_SLOT_STEPS.length - 1, lv)];
       const curRange = 210 + lv * 100;
       if (lv >= maxLv) {
-        return `召唤上限 ${curSlots} 栏（已满 3 层） · 追踪距离 ${curRange}px`;
+        return `召唤上限 ${curSlots} 栏（已满） · 追踪距离 ${curRange}px`;
       }
-      const nextSlots = SUMMON_SLOT_STEPS[Math.min(3, lv + 1)];
+      const nextSlots = SUMMON_SLOT_STEPS[Math.min(SUMMON_SLOT_STEPS.length - 1, lv + 1)];
       return `召唤上限 ${curSlots} → ${nextSlots} · 追踪距离 ${curRange} → ${curRange + 100}px`;
     },
     getNextDelta: (lv) => {
-      const add = SUMMON_SLOT_STEPS[Math.min(3, lv + 1)] - SUMMON_SLOT_STEPS[Math.min(3, lv)];
+      const nextIdx = Math.min(SUMMON_SLOT_STEPS.length - 1, lv + 1);
+      const curIdx = Math.min(SUMMON_SLOT_STEPS.length - 1, lv);
+      const add = Math.max(2, SUMMON_SLOT_STEPS[nextIdx] - SUMMON_SLOT_STEPS[curIdx]);
       return `+${add} 召唤上限 · +100px 索敌范围`;
     },
   };
@@ -236,6 +238,18 @@ const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
     getNextDelta: () => '-15% 冲刺冷却 · +8% 移动速度',
   },
 ];
+
+export const UNIVERSAL_TALENT_KEYS: readonly TalentKey[] = [
+  'weaponPower',
+  'critFocus',
+  'vitality',
+  'agility',
+];
+
+export function getTalentDisplayMeta(classId: FurryClassId, key: TalentKey): TalentDisplayMeta {
+  if (key === 'summonMastery') return getClassMasteryMeta(classId);
+  return UNIVERSAL_TALENT_LIST.find((t) => t.key === key) ?? UNIVERSAL_TALENT_LIST[0];
+}
 
 export function InstructorUpgradeModal({
   gold,
