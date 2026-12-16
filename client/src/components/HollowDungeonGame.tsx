@@ -193,7 +193,7 @@ import {
 import {
   VIEW_H,
   VIEW_W,
-  addShake,
+  addShake as addCameraShake,
   createCameraState,
   isCutsceneActive,
   setCameraShakeStrength,
@@ -1375,21 +1375,21 @@ function drawSilhouetteAfterimage(
     false,
     af.nowSnap ?? 0
   );
-  // Recolor exact NB3 character silhouette with a 3-stop SpriteTrail gradient ramp!
+  // Recolor exact NB3 character silhouette with a crisp 2-tone stepped pixel tint (zero shadowBlur!)
   sCtx.globalCompositeOperation = 'source-in';
-  const grad = sCtx.createLinearGradient(0, 14, 0, 60);
-  grad.addColorStop(0, af.coreColor || '#f8fafc');
-  grad.addColorStop(0.45, af.color);
-  grad.addColorStop(1, '#312e81');
-  sCtx.fillStyle = grad;
+  sCtx.fillStyle = af.color;
   sCtx.fillRect(0, 0, 64, 64);
+  sCtx.fillStyle = af.coreColor || '#e0f2fe';
+  sCtx.fillRect(0, 14, 64, 14);
   sCtx.restore();
 
   const sx = af.scaleX ?? 1;
   const sy = af.scaleY ?? 1;
+  // Crisp 3-tier alpha-stepped ghost decay (authentic 16-bit dash afterimage readout!)
+  const steppedAlpha = frac > 0.66 ? 0.62 : frac > 0.33 ? 0.38 : 0.18;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = Math.pow(frac, 1.3) * 0.72;
+  ctx.globalAlpha = steppedAlpha;
   ctx.translate(Math.round(af.x), Math.round(af.y));
   if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
   ctx.drawImage(spriteTrailScratchCanvas, -32, -58);
@@ -1452,6 +1452,7 @@ function createInitialSim() {
     scaleStartY: 1,
     grazeCdMs: 0,
     dashTrailCdMs: 0,
+    dashGhostsLeft: 0,
     enemyHitPopMap: new Map<string, number>(),
     jumpsLeft: 1, // Native Double Jump unlocked by default!
     uppercutsUsedInAir: 0,
@@ -1537,6 +1538,10 @@ function createInitialSim() {
     cam,
     camRenderX: 0,
     camRenderY: 0,
+    shakeTrauma: 0,
+    shakeOscTime: 0,
+    shakeOffsetX: 0,
+    shakeOffsetY: 0,
     cutsceneLabel: null as string | null,
     roomProps: [] as RoomProp[],
     droppedWeaponsByRoom: {} as Record<string, DroppedWeapon[]>,
@@ -1697,6 +1702,11 @@ export function HollowDungeonGame({
   };
   useEffect(() => {
     setCameraShakeStrength(simRef.current.cam, shakeStrength);
+    if (shakeStrength <= 0) {
+      simRef.current.shakeTrauma = 0;
+      simRef.current.shakeOffsetX = 0;
+      simRef.current.shakeOffsetY = 0;
+    }
     try {
       localStorage.setItem(
         DUNGEON_FEEL_STORAGE_KEY,
@@ -1706,6 +1716,59 @@ export function HollowDungeonGame({
       // ignore storage quota errors
     }
   }, [shakeStrength, reduceFlash]);
+
+  // Commercial Combat Game Feel: Trauma² Summed-Sine Camera Shake + Safe Overlapping Hit-Stop (<= 0.12s)
+  const MAX_HITSTOP_MS = 120;
+  const triggerHitstop = (durationMs: number): void => {
+    if (durationMs <= 0) return;
+    const s = simRef.current;
+    s.hitstopMs = Math.min(MAX_HITSTOP_MS, Math.max(s.hitstopMs, durationMs));
+  };
+
+  const addShake = (
+    cam: CameraState,
+    power: number,
+    durationMs: number,
+    dirX?: number,
+    dirY?: number
+  ): void => {
+    if (power <= 0 || durationMs <= 0 || cam.shakeStrength <= 0) return;
+    const s = simRef.current;
+    const durScale = Math.min(1.25, Math.max(0.45, durationMs / 160));
+    const deltaTrauma = Math.min(0.62, (power / 12) * durScale);
+    s.shakeTrauma = Math.min(1, s.shakeTrauma + deltaTrauma);
+    // Preserve directional kick impulse while quadratic Trauma² summed-sine owns smooth rumble
+    if (dirX !== undefined || dirY !== undefined) {
+      addCameraShake(cam, power * 0.48, durationMs, dirX, dirY);
+    }
+  };
+
+  const stepTraumaShake = (dtMs: number): { ox: number; oy: number } => {
+    const s = simRef.current;
+    const safeDtSec = Math.max(0, Math.min(0.1, dtMs / 1000));
+    if (s.cam.shakeStrength <= 0 || s.shakeTrauma <= 0.005) {
+      s.shakeTrauma = 0;
+      s.shakeOffsetX = 0;
+      s.shakeOffsetY = 0;
+      return { ox: 0, oy: 0 };
+    }
+    s.shakeOscTime += safeDtSec;
+    s.shakeTrauma = Math.max(0, s.shakeTrauma - safeDtSec * 1.95);
+    if (s.shakeTrauma <= 0.005) {
+      s.shakeTrauma = 0;
+      s.shakeOffsetX = 0;
+      s.shakeOffsetY = 0;
+      return { ox: 0, oy: 0 };
+    }
+    const maxPx = 11.5 * s.cam.shakeStrength;
+    const shakeAmp = s.shakeTrauma * s.shakeTrauma * maxPx;
+    const t = s.shakeOscTime;
+    const ox = Math.round(shakeAmp * Math.sin(t * 37.3 + 0.7));
+    const oy = Math.round(shakeAmp * Math.cos(t * 43.1 + 1.9));
+    s.shakeOffsetX = ox;
+    s.shakeOffsetY = oy;
+    return { ox, oy };
+  };
   const [savedFloorCode, setSavedFloorCode] = useState<string | null>(null);
   const [trialWeaponIds, setTrialWeaponIds] = useState<FurryWeaponId[]>([]);
   const [floorMap, setFloorMap] = useState<FloorMap>(() => generateFloorMap(1, 1));
@@ -2414,6 +2477,33 @@ export function HollowDungeonGame({
     }
   };
 
+  // Crisp 4-pixel horizontal ground-skimming landing dust burst (left & right puffs, zero shadowBlur!)
+  const spawnLandingDustBurst = (x: number, y: number, heavy: boolean) => {
+    const arr = simRef.current.particles;
+    const perSide = heavy ? 4 : 2;
+    const roomLeft = Math.max(0, 240 - arr.length);
+    const total = Math.min(perSide * 2, roomLeft);
+    for (let i = 0; i < total; i++) {
+      const dir = i % 2 === 0 ? -1 : 1;
+      const rank = Math.floor(i / 2);
+      const speed = (heavy ? 1.8 : 1.3) + rank * 0.65 + Math.random() * 0.4;
+      arr.push({
+        x: Math.round(x + dir * (4 + rank * 3)),
+        y: Math.round(y - 2 - (rank % 2)),
+        vx: dir * speed,
+        vy: -(0.35 + Math.random() * 0.55),
+        size: 4,
+        color: rank === 0 ? '#f1f5f9' : '#cbd5e1',
+        color2: '#94a3b8',
+        life: 170 + rank * 40 + Math.random() * 60,
+        maxLife: 290,
+        gravity: 0.025,
+        shape: 'square',
+        spin: 0,
+      });
+    }
+  };
+
   const spawnWeaponBurst = (
     x: number,
     y: number,
@@ -2996,6 +3086,10 @@ export function HollowDungeonGame({
     sim.goldCoins = [];
     sim.afterimages = [];
     sim.dashBombs = [];
+    sim.dashGhostsLeft = 0;
+    sim.shakeTrauma = 0;
+    sim.shakeOffsetX = 0;
+    sim.shakeOffsetY = 0;
     sim.benchSitting = false;
     sim.benchSitTimeMs = 0;
     sim.interactAnims = [];
@@ -6170,7 +6264,7 @@ export function HollowDungeonGame({
       sim.jumpsLeft = 1; // Native Double Jump restored on pogo!
       sim.dashCooldownMs = 0; // Native Shadow Dash restored on pogo!
       sim.pogoGraceMs = 175;
-      sim.hitstopMs = Math.max(sim.hitstopMs, 34);
+      triggerHitstop(34);
       addShake(sim.cam, 3.2, 95, 0, -1);
       const pogoWId =
         inventoryRef.current[activeSlotRef.current] ??
@@ -6436,7 +6530,7 @@ export function HollowDungeonGame({
         dmg = shieldRes.hpDmg;
         if (shieldRes.shieldShattered) {
           addShake(sim.cam, 10.5, 360);
-          sim.hitstopMs = Math.max(sim.hitstopMs, 110);
+          triggerHitstop(110);
           sim.soul = Math.min(100, sim.soul + 25);
           spawnRing(en.x, en.y - en.h * 0.5, 78, '#38bdf8', 380);
           spawnRing(en.x, en.y - en.h * 0.5, 52, '#fde047', 300);
@@ -6625,7 +6719,7 @@ export function HollowDungeonGame({
       // Differentiated Dead Cells Hitstop & Directional Camera Kick + Enemy Hit-Pop + Eye-Friendly Local Flash!
       sim.enemyHitPopMap.set(en.id, killed || isCrit || heavyHit ? 155 : 115);
       if (killed) {
-        if (!quietHit) sim.hitstopMs = Math.min(115, Math.max(sim.hitstopMs, en.kind === 'boss' ? 98 : 54));
+        if (!quietHit) triggerHitstop(en.kind === 'boss' ? 98 : 54);
         spawnPixelfx(
           'weaponExplosion',
           hitX,
@@ -6648,7 +6742,7 @@ export function HollowDungeonGame({
         }
         addShake(sim.cam, en.kind === 'boss' ? 9.5 : 5.8, en.kind === 'boss' ? 380 : 185, knockDir, -0.2);
       } else if (!quietHit && isCrit) {
-        if (sim.hitstopMs <= 0) sim.hitstopMs = Math.min(115, 44);
+        triggerHitstop(44);
         spawnPixelfx(
           'critImpact',
           hitX,
@@ -6671,10 +6765,10 @@ export function HollowDungeonGame({
         }
         addShake(sim.cam, 4.4, 120, knockDir, 0);
       } else if (!quietHit && heavyHit) {
-        if (sim.hitstopMs <= 0) sim.hitstopMs = 34;
+        triggerHitstop(34);
         addShake(sim.cam, 3.4, 100, knockDir, 0);
       } else if (!quietHit && !lightHit) {
-        if (sim.hitstopMs <= 0) sim.hitstopMs = 22;
+        triggerHitstop(22);
         addShake(sim.cam, 2.3, 80, knockDir, 0);
       } else if (!quietHit) {
         addShake(sim.cam, 1.3, 42, knockDir, 0);
@@ -7016,7 +7110,7 @@ export function HollowDungeonGame({
       }
       if (mat === 'stone') {
         addShake(sim.cam, 2.6, 95);
-        if (sim.hitstopMs <= 0) sim.hitstopMs = 18;
+        triggerHitstop(18);
         spawnRing(d.x, midY, 26, c2, 180);
         spawnParticles(d.x, midY, c1, 10, 3.4, 0.14, 'square', c2);
         spawnParticles(d.x, midY - 6, c2, 5, 2.8, 0.11, 'shard', '#ffffff');
@@ -7726,7 +7820,7 @@ export function HollowDungeonGame({
       }
 
       if (sim.hitstopMs > 0) {
-        sim.hitstopMs = Math.max(0, sim.hitstopMs - dt);
+        sim.hitstopMs = Math.max(0, Math.min(MAX_HITSTOP_MS, sim.hitstopMs) - dt);
         // Buffer discrete player inputs THROUGH hit-stop so presses during impact never feel dropped!
         const kbFreeze = keybindsRef.current;
         if (isActionInSet(kbFreeze, 'jump', sim.justPressed)) sim.jumpBufferMs = 150;
@@ -7735,10 +7829,11 @@ export function HollowDungeonGame({
         if (isActionInSet(kbFreeze, 'spell', sim.justPressed)) sim.spellBufferMs = 135;
         if (isActionInSet(kbFreeze, 'heal', sim.justPressed)) sim.healBufferMs = 135;
         sim.justPressed.clear();
-        // Keep camera shake decaying smoothly in real time during hit-stop (never freezes off-center!)
+        // Keep directional kick + Trauma² summed-sine camera shake decaying smoothly in real time during hit-stop!
         const sh = stepCameraShakeOnly(sim.cam, dt);
-        sim.camRenderX = sh.renderX;
-        sim.camRenderY = sh.renderY;
+        const tShake = stepTraumaShake(dt);
+        sim.camRenderX = sh.renderX + tShake.ox;
+        sim.camRenderY = sh.renderY + tShake.oy;
         renderFrame(now);
         scheduleNextFrame();
         return;
@@ -8077,6 +8172,21 @@ export function HollowDungeonGame({
         sim.dashCooldownMs = Math.max(140, Math.round(420 * Math.pow(0.85, agiLv) * moveRelic.dashCdMult));
         sim.vy = 0;
         sim.vx = dashDir * 9.4;
+        // Emit 1st of 3 crisp fading pixel silhouette dash ghosts immediately at origin
+        sim.afterimages.push({
+          x: Math.round(dashOriginX),
+          y: Math.round(sim.py),
+          color: curWeapon.colorOuter,
+          coreColor: curWeapon.colorCore,
+          facing: dashDir,
+          scaleX: 1.24,
+          scaleY: 0.8,
+          nowSnap: now,
+          life: 210,
+          maxLife: 210,
+        });
+        sim.dashGhostsLeft = 2;
+        sim.dashTrailCdMs = 52;
         if (moveRelic.hasDashBomb) {
           sim.dashBombs.push({
             x: dashOriginX,
@@ -8152,19 +8262,20 @@ export function HollowDungeonGame({
           sim.vx *= Math.pow(sim.grounded ? 0.68 : 0.84, step);
           if (Math.abs(sim.vx) < 0.1) sim.vx = 0;
         }
-      } else if (sim.dashTrailCdMs <= 0) {
-        sim.dashTrailCdMs = 24;
+      } else if (sim.dashGhostsLeft > 0 && sim.dashTrailCdMs <= 0) {
+        sim.dashTrailCdMs = 52;
+        sim.dashGhostsLeft -= 1;
         sim.afterimages.push({
-          x: sim.px,
-          y: sim.py,
+          x: Math.round(sim.px),
+          y: Math.round(sim.py),
           color: curWeapon.colorOuter,
           coreColor: curWeapon.colorCore,
           facing: sim.facing,
           scaleX: sim.playerScaleX,
           scaleY: sim.playerScaleY,
           nowSnap: now,
-          life: 215,
-          maxLife: 215,
+          life: 195,
+          maxLife: 195,
         });
       }
 
@@ -11254,9 +11365,11 @@ export function HollowDungeonGame({
         );
         if (heavyLand) {
           addShake(sim.cam, 1.9, 75, 0, 1);
-          spawnParticles(sim.px, sim.py, '#e2e8f0', 8, 2.2, 0.05);
+          spawnLandingDustBurst(sim.px, sim.py, true);
+          spawnParticles(sim.px, sim.py, '#e2e8f0', 6, 2.0, 0.05);
         } else if (medLand) {
-          spawnParticles(sim.px, sim.py, '#cbd5e1', 5, 1.5, 0.05);
+          spawnLandingDustBurst(sim.px, sim.py, false);
+          spawnParticles(sim.px, sim.py, '#cbd5e1', 4, 1.4, 0.05);
         }
         if (medLand) {
           spawnPixelfx(
@@ -12489,7 +12602,7 @@ export function HollowDungeonGame({
         }
         addShake(sim.cam, 6.2, 230, sim.px < sourceX ? -1 : 1, -0.4);
         triggerPlayerSquash(1.28, 0.74, 190);
-        sim.hitstopMs = Math.min(115, Math.max(sim.hitstopMs, 48));
+        triggerHitstop(48);
         soundEngine.playHurt();
         spawnRing(sim.px, sim.py - 18, 34, '#f43f5e', 260);
         spawnParticles(sim.px, sim.py - 18, '#f43f5e', 16, 3.2);
@@ -13620,8 +13733,9 @@ export function HollowDungeonGame({
         dtMs: dt,
         verticalBias: -14 + sim.cameraPeekOffsetY,
       });
-      sim.camRenderX = camRes.renderX;
-      sim.camRenderY = camRes.renderY;
+      const tShake = stepTraumaShake(dt);
+      sim.camRenderX = camRes.renderX + tShake.ox;
+      sim.camRenderY = camRes.renderY + tShake.oy;
       sim.cutsceneLabel = camRes.cutsceneLabel;
 
       // Hard Godhome Binding Invariant Clamp every tick (100% leak-proof!)
@@ -13722,8 +13836,10 @@ export function HollowDungeonGame({
       const camX = sim.camRenderX;
       const camY = sim.camRenderY;
 
-      // 24-Biome Custom Parallax Backdrop + Soft Atmospheric Dim Veil (keeps enemy bullets 100% readable!)
-      drawBiomeParallaxBackdrop(ctx, map.biome, camX, camY, now);
+      // 24-Biome Cached Parallax Backdrop + Live Boss Aura Pulse + Soft Atmospheric Dim Veil (keeps enemy bullets 100% readable!)
+      const activeBoss = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
+      const bossAuraCol = activeBoss?.biomeBoss?.accentColor ?? activeBoss?.biomeBoss?.projectileColor;
+      drawBiomeParallaxBackdrop(ctx, map.biome, camX, camY, now, bossAuraCol);
       ctx.save();
       ctx.fillStyle = trainingModeRef.current ? 'rgba(7, 18, 24, 0.16)' : 'rgba(7, 10, 20, 0.48)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);

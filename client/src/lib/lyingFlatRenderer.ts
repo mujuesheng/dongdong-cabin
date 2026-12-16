@@ -2,8 +2,9 @@
  * Crisp 60 FPS Terraria / Dead Cells pixel-art renderer for
  * 《躺平发育：福瑞猛鬼宿舍》 (Lying Flat: Furry Haunted Dormitory).
  *
- * Strictly zero `shadowBlur` — uses 2px pixel geometry, beveled blocks,
- * deterministic tile textures, and translucent layered pixel halos.
+ * Strictly zero Gaussian blur — uses an offscreen static dormitory map cache,
+ * 2px pixel geometry, 3D beveled stone/timber walls with contact AO,
+ * deterministic tile textures, and stepped translucent pixel halos.
  */
 
 import { drawNb3SleepingHead } from './nb3SpriteEngine';
@@ -247,6 +248,87 @@ function getRoomNumberCode(room: DormRoomState): string {
   return room.id.replace('room_', '').toUpperCase();
 }
 
+/**
+ * Draws a crisp, flat-topped pixel ellipse using 5 non-overlapping horizontal scan bands.
+ * Zero Gaussian blur, zero radial gradient allocation, zero alpha overdraw seams.
+ */
+function fillPixelEllipse(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string
+) {
+  const rxi = Math.max(2, Math.round(rx));
+  const ryi = Math.max(2, Math.round(ry));
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const wTop = Math.max(2, Math.round(rxi * 0.52));
+  const wMid = Math.max(2, Math.round(rxi * 0.82));
+  const hCap = Math.max(1, Math.floor(ryi * 0.22));
+  const hSh = Math.max(1, Math.floor(ryi * 0.26));
+  const y0 = y - ryi;
+  const y1 = y0 + hCap;
+  const y2 = y1 + hSh;
+  const y3 = y + ryi - hCap - hSh;
+  const y4 = y + ryi - hCap;
+  const y5 = y + ryi;
+
+  ctx.fillStyle = color;
+  if (y1 > y0) ctx.fillRect(x - wTop, y0, wTop * 2, y1 - y0);
+  if (y2 > y1) ctx.fillRect(x - wMid, y1, wMid * 2, y2 - y1);
+  if (y3 > y2) ctx.fillRect(x - rxi, y2, rxi * 2, y3 - y2);
+  if (y4 > y3) ctx.fillRect(x - wMid, y3, wMid * 2, y4 - y3);
+  if (y5 > y4) ctx.fillRect(x - wTop, y4, wTop * 2, y5 - y4);
+}
+
+/**
+ * Draws a 2–3 tier concentric stepped translucent pixel halo (zero blur, locked 60 FPS).
+ */
+function drawSteppedPixelHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  tiers: ReadonlyArray<readonly [number, string]>
+) {
+  for (let i = 0; i < tiers.length; i++) {
+    const [scale, color] = tiers[i];
+    fillPixelEllipse(ctx, cx, cy, rx * scale, ry * scale, color);
+  }
+}
+
+/**
+ * Draws a crisp downward stepped pixel light cone using non-overlapping horizontal bands.
+ */
+function drawSteppedLightCone(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  totalH: number,
+  topHalfW: number,
+  botHalfW: number,
+  bands: ReadonlyArray<string>
+) {
+  const count = bands.length;
+  if (count === 0 || totalH <= 0) return;
+  const x = Math.round(cx);
+  let curY = Math.round(topY);
+  const endY = Math.round(topY + totalH);
+  for (let i = 0; i < count; i++) {
+    const nextY = i === count - 1 ? endY : Math.round(topY + (totalH * (i + 1)) / count);
+    const h = nextY - curY;
+    if (h <= 0) continue;
+    const t = (i + 0.5) / count;
+    const halfW = Math.max(2, Math.round(topHalfW + (botHalfW - topHalfW) * t));
+    ctx.fillStyle = bands[i];
+    ctx.fillRect(x - halfW, curY, halfW * 2, h);
+    curY = nextY;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 3. Environment Layer: Hallways, Runner Rugs, Walls, Sconces, Room Floors
 // ---------------------------------------------------------------------------
@@ -319,48 +401,129 @@ function isRunnerRugTile(
   return null;
 }
 
+function getWallSconcePositions(
+  mapId: DormMapId = 'classic_dorm'
+): ReadonlyArray<{ x: number; y: number }> {
+  if (mapId === 'twin_manor') {
+    return [
+      { x: 6.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
+      { x: 11.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
+      { x: 22.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
+      { x: 27.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
+      { x: 16.5 * TILE_SIZE, y: 4.72 * TILE_SIZE },
+      { x: 17.5 * TILE_SIZE, y: 4.72 * TILE_SIZE },
+      { x: 16.5 * TILE_SIZE, y: 19.72 * TILE_SIZE },
+      { x: 17.5 * TILE_SIZE, y: 19.72 * TILE_SIZE },
+      { x: 6.5 * TILE_SIZE, y: 14.25 * TILE_SIZE },
+      { x: 27.5 * TILE_SIZE, y: 14.25 * TILE_SIZE },
+    ];
+  }
+  if (mapId === 'grand_campus') {
+    return [
+      { x: 6.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+      { x: 14.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+      { x: 19.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+      { x: 27.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+      { x: 11.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
+      { x: 22.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
+      { x: 6.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+      { x: 15.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+      { x: 18.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+      { x: 27.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+    ];
+  }
+  return [
+    { x: 6.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+    { x: 14.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+    { x: 19.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+    { x: 27.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
+    { x: 7.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
+    { x: 26.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
+    { x: 6.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+    { x: 15.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+    { x: 18.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+    { x: 27.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
+  ];
+}
+
 function drawHallwayTile(
   ctx: CanvasRenderingContext2D,
   tx: number,
   ty: number,
+  grid: DormTileType[][],
   mapId: DormMapId = 'classic_dorm'
 ) {
   const x = tx * TILE_SIZE;
   const y = ty * TILE_SIZE;
   const isAlt = (tx + ty) % 2 === 0;
-  const base = isAlt ? '#1a1f36' : '#15192d';
-  const hi = isAlt ? '#232946' : '#1d223b';
-  const grout = '#0d101e';
+  const base = isAlt ? '#1b2038' : '#15192e';
+  const hi = isAlt ? '#262d4c' : '#1f2540';
+  const grainDark = isAlt ? '#14182b' : '#101426';
+  const grainLight = isAlt ? '#232946' : '#1c213a';
+  const grout = '#0c0f1d';
 
   rect(ctx, x, y, TILE_SIZE, TILE_SIZE, base);
-  // Subtle grout border on bottom/right
+  // Subtle recessed grout border on bottom/right + dark mortar corner knot
   rect(ctx, x, y + TILE_SIZE - 1, TILE_SIZE, 1, grout);
   rect(ctx, x + TILE_SIZE - 1, y, 1, TILE_SIZE, grout);
-  // Subtle top-left bevel catchlight
+  px(ctx, x + TILE_SIZE - 1, y + TILE_SIZE - 1, '#070912');
+  // Subtle top-left stone bevel catchlight
   rect(ctx, x, y, TILE_SIZE - 1, 1, hi);
   rect(ctx, x, y, 1, TILE_SIZE - 1, hi);
 
-  // Deterministic stone texture flecks & hairline crack
-  const h = hash2d(tx * 13 + 7, ty * 17 + 3);
-  if (h > 0.72) {
-    rect(ctx, x + 6, y + 8, 2, 2, '#101325');
-    rect(ctx, x + 22, y + 20, 2, 2, hi);
-  } else if (h < 0.16) {
-    rect(ctx, x + 10, y + 14, 6, 1, '#0e1120');
-    rect(ctx, x + 15, y + 15, 4, 1, '#0e1120');
+  // Subtle tiled stone checkerboard micro-grain & corner wear/cracks
+  const h1 = hash2d(tx * 13 + 7, ty * 17 + 3);
+  const h2 = hash2d(tx * 29 + 11, ty * 37 + 5);
+  // Checkerboard mineral grain flecks
+  if (h2 > 0.35) {
+    const gx1 = 4 + Math.floor(h1 * 18);
+    const gy1 = 4 + Math.floor(h2 * 16);
+    rect(ctx, x + gx1, y + gy1, 2, 1, grainLight);
+    rect(ctx, x + ((gx1 + 11) % 24) + 3, y + ((gy1 + 9) % 22) + 4, 2, 2, grainDark);
+  }
+  if (h1 > 0.70) {
+    // Subtle chipped stone corner wear
+    rect(ctx, x + 2, y + 2, 3, 2, grainDark);
+    px(ctx, x + 5, y + 3, hi);
+    rect(ctx, x + 22, y + 21, 3, 2, grainLight);
+  } else if (h1 < 0.20) {
+    // Stepped hairline floor crack
+    rect(ctx, x + 8, y + 12, 6, 1, '#0d101f');
+    rect(ctx, x + 13, y + 13, 5, 1, '#0d101f');
+    rect(ctx, x + 17, y + 14, 3, 2, '#0d101f');
+    px(ctx, x + 10, y + 11, grainLight);
+  } else if (h2 < 0.18) {
+    // Subtle worn bottom-right slab chip
+    rect(ctx, x + TILE_SIZE - 5, y + TILE_SIZE - 4, 3, 2, '#0d101f');
+    px(ctx, x + TILE_SIZE - 6, y + TILE_SIZE - 3, hi);
+  }
+
+  // Subtle dust/cobble pebbles along adjacent corridor wall edges
+  const upWall = ty > 0 && grid[ty - 1]?.[tx] === 'wall';
+  const downWall = ty < grid.length - 1 && grid[ty + 1]?.[tx] === 'wall';
+  if (upWall && h2 > 0.62) {
+    rect(ctx, x + 6, y + 6, 2, 1, '#2a3152');
+    px(ctx, x + 23, y + 7, '#222845');
+  } else if (downWall && h1 > 0.6) {
+    rect(ctx, x + 12, y + TILE_SIZE - 4, 3, 1, '#242a47');
   }
 
   // Corridor woven runner rug
   const rug = isRunnerRugTile(tx, ty, mapId);
   if (rug === 'horiz') {
+    // Soft woven rug ground shadow
+    rect(ctx, x, y + 27, TILE_SIZE, 2, 'rgba(8, 6, 18, 0.28)');
     rect(ctx, x, y + 5, TILE_SIZE, 22, '#3d1633');
-    rect(ctx, x, y + 6, TILE_SIZE, 2, '#b98338');
+    rect(ctx, x, y + 6, TILE_SIZE, 2, '#c8903e');
     rect(ctx, x, y + 24, TILE_SIZE, 2, '#b98338');
     rect(ctx, x, y + 9, TILE_SIZE, 14, '#541e44');
+    // Subtle rug weave stitch texture
+    rect(ctx, x + 4, y + 10, 2, 1, '#662452');
+    rect(ctx, x + 26, y + 21, 2, 1, '#441737');
     // Woven diamond motif
     rect(ctx, x + 14, y + 12, 4, 8, '#742859');
     rect(ctx, x + 12, y + 14, 8, 4, '#742859');
-    rect(ctx, x + 15, y + 15, 2, 2, '#d9a441');
+    rect(ctx, x + 15, y + 15, 2, 2, '#e2b14a');
     // End fringes
     if (tx === 3) {
       for (let fy = 6; fy <= 24; fy += 3) rect(ctx, x, y + fy, 2, 2, '#d9a441');
@@ -368,101 +531,112 @@ function drawHallwayTile(
       for (let fy = 6; fy <= 24; fy += 3) rect(ctx, x + TILE_SIZE - 2, y + fy, 2, 2, '#d9a441');
     }
   } else if (rug === 'vert') {
+    rect(ctx, x + 27, y, 2, TILE_SIZE, 'rgba(8, 6, 18, 0.25)');
     rect(ctx, x + 5, y, 22, TILE_SIZE, '#3d1633');
-    rect(ctx, x + 6, y, 2, TILE_SIZE, '#b98338');
+    rect(ctx, x + 6, y, 2, TILE_SIZE, '#c8903e');
     rect(ctx, x + 24, y, 2, TILE_SIZE, '#b98338');
     rect(ctx, x + 9, y, 14, TILE_SIZE, '#541e44');
     rect(ctx, x + 12, y + 14, 8, 4, '#742859');
     rect(ctx, x + 14, y + 12, 4, 8, '#742859');
-    rect(ctx, x + 15, y + 15, 2, 2, '#d9a441');
+    rect(ctx, x + 15, y + 15, 2, 2, '#e2b14a');
   } else if (rug === 'corner') {
+    rect(ctx, x, y + 27, TILE_SIZE, 2, 'rgba(8, 6, 18, 0.26)');
     rect(ctx, x, y + 5, TILE_SIZE, 22, '#3d1633');
     rect(ctx, x + 5, y, 22, TILE_SIZE, '#3d1633');
     rect(ctx, x + 8, y + 8, 16, 16, '#541e44');
-    rect(ctx, x + 10, y + 10, 12, 12, '#b98338');
+    rect(ctx, x + 10, y + 10, 12, 12, '#c8903e');
     rect(ctx, x + 12, y + 12, 8, 8, '#6e2554');
     rect(ctx, x + 15, y + 15, 2, 2, '#fde047');
   }
 }
 
-function drawRoomFloorTile(
+function drawRoomFloorTileStatic(
   ctx: CanvasRenderingContext2D,
   tx: number,
   ty: number,
-  room: DormRoomState,
   isPlayerRoom: boolean,
   grid: DormTileType[][],
-  skin?: DormSkinId,
-  now = 0
+  skin?: DormSkinId
 ) {
   const x = tx * TILE_SIZE;
   const y = ty * TILE_SIZE;
   const h = hash2d(tx * 29 + 3, ty * 31 + 11);
+  const h2 = hash2d(tx * 43 + 7, ty * 19 + 13);
+  const gridRows = grid.length;
+  const gridCols = grid[0]?.length ?? MAP_COLS;
 
   // Warm cozy dormitory wooden floorboards (4 horizontal planks per 32px tile)
-  const plankColors = ['#715039', '#7d5a40', '#684832', '#77553c'];
+  const plankColors = ['#75523a', '#815c41', '#6a4933', '#7b573e'];
   for (let p = 0; p < 4; p++) {
     const py = y + p * 8;
-    const col = plankColors[(tx + ty + p) % plankColors.length];
+    const col = plankColors[(tx * 3 + ty + p) % plankColors.length];
     rect(ctx, x, py, TILE_SIZE, 7, col);
-    rect(ctx, x, py, TILE_SIZE, 1, shadeHex(col, 0.12));
-    rect(ctx, x, py + 7, TILE_SIZE, 1, '#472f20');
-    // Staggered vertical plank butt seam
-    const seamX = x + (((tx * 11 + ty * 7 + p * 9) % 24) + 4);
-    rect(ctx, seamX, py, 1, 7, '#4e3423');
+    // Warm top-edge plank catchlight
+    rect(ctx, x, py, TILE_SIZE, 1, shadeHex(col, 0.14));
+    // Crisp dark horizontal plank seam groove
+    rect(ctx, x, py + 7, TILE_SIZE, 1, '#442c1d');
+    // Staggered vertical plank butt seam + twin iron floorboard nails
+    const seamX = x + (((tx * 11 + ty * 7 + p * 9) % 22) + 5);
+    rect(ctx, seamX, py, 1, 7, '#4c3221');
+    px(ctx, seamX + 1, py + 1, shadeHex(col, 0.1));
+    px(ctx, seamX - 2, py + 2, '#3a2417');
+    px(ctx, seamX - 2, py + 5, '#3a2417');
+    px(ctx, seamX + 2, py + 2, '#3a2417');
+    px(ctx, seamX + 2, py + 5, '#3a2417');
   }
 
-  // Subtle woodgrain fleck
-  if (h > 0.55) {
-    rect(ctx, x + 6, y + 3, 5, 1, '#5d3f2b');
-    rect(ctx, x + 18, y + 19, 6, 1, '#8c664a');
+  // Hand-pixelled woodgrain streaks & warm timber knot detail
+  if (h > 0.52) {
+    rect(ctx, x + 5, y + 3, 6, 1, '#5e3f2a');
+    rect(ctx, x + 17, y + 19, 7, 1, '#8f684c');
+  }
+  if (h2 < 0.26) {
+    rect(ctx, x + 12, y + 11, 3, 2, '#583926');
+    px(ctx, x + 13, y + 11, '#452b1b');
   }
 
-  // Room baseboards where adjacent to walls
-  const upWall = ty > 0 && grid[ty - 1][tx] === 'wall';
-  const downWall = ty < MAP_ROWS - 1 && grid[ty + 1][tx] === 'wall';
-  const leftWall = tx > 0 && grid[ty][tx - 1] === 'wall';
-  const rightWall = tx < MAP_COLS - 1 && grid[ty][tx + 1] === 'wall';
+  // Room baseboards where adjacent to walls (moulded timber trim)
+  const upWall = ty > 0 && grid[ty - 1]?.[tx] === 'wall';
+  const downWall = ty < gridRows - 1 && grid[ty + 1]?.[tx] === 'wall';
+  const leftWall = tx > 0 && grid[ty]?.[tx - 1] === 'wall';
+  const rightWall = tx < gridCols - 1 && grid[ty]?.[tx + 1] === 'wall';
 
   if (upWall) {
-    rect(ctx, x, y, TILE_SIZE, 3, '#3b2417');
-    rect(ctx, x, y + 3, TILE_SIZE, 2, 'rgba(12, 8, 6, 0.25)');
+    // Rich 4px moulded walnut baseboard along north walls
+    rect(ctx, x, y, TILE_SIZE, 1, '#26160e');
+    rect(ctx, x, y + 1, TILE_SIZE, 2, '#533522');
+    rect(ctx, x, y + 1, TILE_SIZE, 1, '#6c4730');
+    rect(ctx, x, y + 3, TILE_SIZE, 1, '#311e13');
   }
-  if (downWall) rect(ctx, x, y + TILE_SIZE - 2, TILE_SIZE, 2, '#3b2417');
-  if (leftWall) rect(ctx, x, y, 2, TILE_SIZE, '#3b2417');
-  if (rightWall) rect(ctx, x + TILE_SIZE - 2, y, 2, TILE_SIZE, '#3b2417');
+  if (downWall) {
+    rect(ctx, x, y + TILE_SIZE - 2, TILE_SIZE, 2, '#382215');
+    rect(ctx, x, y + TILE_SIZE - 3, TILE_SIZE, 1, '#523422');
+  }
+  if (leftWall) {
+    rect(ctx, x, y, 2, TILE_SIZE, '#3b2417');
+    rect(ctx, x + 2, y, 1, TILE_SIZE, '#543523');
+  }
+  if (rightWall) {
+    rect(ctx, x + TILE_SIZE - 2, y, 2, TILE_SIZE, '#311d12');
+  }
 
-  // Subtle cozy warm sheen (or equipped Dormitory Skin floor aura) for player's own room
-  if (isPlayerRoom && !room.isBreached) {
+  // Inner corner baseboard joinery pegs
+  if (upWall && leftWall) rect(ctx, x, y, 3, 4, '#2b190f');
+  if (upWall && rightWall) rect(ctx, x + TILE_SIZE - 3, y, 3, 4, '#2b190f');
+
+  // Static cozy warm sheen (or equipped Dormitory Skin floor tint) for player's own room
+  if (isPlayerRoom) {
     const skinPal = getSkinPalette(skin);
     if (skinPal) {
       ctx.fillStyle = skinPal.floorSheen;
       ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-      if (skin === 'sakura') {
-        // Gentle fallen sakura petals & blossom aura flecks
-        if (h > 0.56) {
-          const drift = Math.round(Math.sin(now * 0.002 + tx + ty) * 1.5);
-          rect(ctx, x + 7 + drift, y + 6, 3, 2, skinPal.floorSpeckA);
-          px(ctx, x + 9 + drift, y + 7, '#f472b6');
-        }
-        if (h < 0.34) {
-          rect(ctx, x + 21, y + 22, 2, 2, skinPal.floorSpeckB);
-          px(ctx, x + 23, y + 21, skinPal.floorSpeckA);
-        }
-      } else if (skin === 'cyber') {
-        // Crisp neon cyan/magenta circuit trace corners
+      if (skin === 'cyber') {
+        // Static crisp neon cyan/magenta circuit trace corners
         rect(ctx, x + 2, y + 2, 4, 1, 'rgba(34, 211, 238, 0.42)');
         rect(ctx, x + 2, y + 2, 1, 4, 'rgba(34, 211, 238, 0.42)');
         if ((tx + ty) % 2 === 0) {
           rect(ctx, x + TILE_SIZE - 6, y + TILE_SIZE - 3, 4, 1, 'rgba(232, 121, 249, 0.42)');
           px(ctx, x + TILE_SIZE - 3, y + TILE_SIZE - 4, skinPal.floorSpeckB);
-        }
-      } else if (skin === 'magma') {
-        // Warm obsidian-gold ember flecks along floor seams
-        if (h > 0.5) {
-          const glowOn = Math.floor(now / 360 + tx * 3 + ty) % 2 === 0;
-          rect(ctx, x + 9, y + 15, 5, 1, glowOn ? skinPal.floorSpeckB : skinPal.floorSpeckA);
-          px(ctx, x + 11, y + 14, '#ef4444');
         }
       }
     } else {
@@ -470,24 +644,645 @@ function drawRoomFloorTile(
       ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
     }
   }
+}
 
-  // Breached room: dimmed, cracked floorboards & spooky corner cobwebs
-  if (room.isBreached) {
-    ctx.fillStyle = 'rgba(13, 9, 26, 0.56)';
-    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-    if (h > 0.42) {
-      rect(ctx, x + 8, y + 10, 6, 1, '#0b0816');
-      rect(ctx, x + 13, y + 11, 5, 1, '#0b0816');
-      rect(ctx, x + 17, y + 12, 4, 2, '#0b0816');
+interface BedsideRugPalette {
+  outer: string;
+  trim: string;
+  inner: string;
+  motif: string;
+  accent: string;
+  fringe: string;
+}
+
+const BEDSIDE_RUG_PALETTES: readonly BedsideRugPalette[] = [
+  { outer: '#6b2737', trim: '#d4a359', inner: '#8a3448', motif: '#a9485e', accent: '#f6dfb2', fringe: '#e7d2aa' },
+  { outer: '#2a4747', trim: '#c7a45c', inner: '#395e5c', motif: '#4e7a76', accent: '#f2e0b6', fringe: '#dfd0ae' },
+  { outer: '#3a345c', trim: '#c99b52', inner: '#4d4578', motif: '#665c96', accent: '#f4dfaf', fringe: '#e4d3b0' },
+  { outer: '#6e3d28', trim: '#d8aa5b', inner: '#8b4e34', motif: '#a86245', accent: '#faebd0', fringe: '#e7d5b5' },
+  { outer: '#522c4c', trim: '#d49a6a', inner: '#6b3b63', motif: '#854c7b', accent: '#f8e2c4', fringe: '#e5cfb3' },
+];
+
+function drawRoomBedsideRug(
+  ctx: CanvasRenderingContext2D,
+  room: DormRoomState,
+  roomIndex: number,
+  isPlayerRoom: boolean,
+  skin?: DormSkinId
+) {
+  const floorSet = new Set<string>();
+  for (const t of room.tiles) {
+    if (t.tx === room.doorTx && t.ty === room.doorTy) continue;
+    floorSet.add(`${t.tx},${t.ty}`);
+  }
+
+  const bedX = room.bedTx * TILE_SIZE;
+  const bedY = room.bedTy * TILE_SIZE;
+  let rx = 0;
+  let ry = 0;
+  let rw = 0;
+  let rh = 0;
+  let horiz = true;
+
+  if (floorSet.has(`${room.bedTx + 1},${room.bedTy}`)) {
+    rx = bedX + 20;
+    ry = bedY + 6;
+    rw = 36;
+    rh = 20;
+    horiz = true;
+  } else if (floorSet.has(`${room.bedTx},${room.bedTy + 1}`)) {
+    rx = bedX + 5;
+    ry = bedY + 20;
+    rw = 22;
+    rh = 36;
+    horiz = false;
+  } else if (floorSet.has(`${room.bedTx - 1},${room.bedTy}`)) {
+    rx = (room.bedTx - 1) * TILE_SIZE + 8;
+    ry = bedY + 6;
+    rw = 36;
+    rh = 20;
+    horiz = true;
+  } else if (floorSet.has(`${room.bedTx},${room.bedTy - 1}`)) {
+    rx = bedX + 5;
+    ry = (room.bedTy - 1) * TILE_SIZE + 10;
+    rw = 22;
+    rh = 34;
+    horiz = false;
+  } else {
+    return;
+  }
+
+  let pal: BedsideRugPalette = BEDSIDE_RUG_PALETTES[roomIndex % BEDSIDE_RUG_PALETTES.length];
+  if (isPlayerRoom && skin === 'sakura') {
+    pal = { outer: '#831843', trim: '#f9a8d4', inner: '#9d174d', motif: '#be185d', accent: '#fef08a', fringe: '#fbcfe8' };
+  } else if (isPlayerRoom && skin === 'cyber') {
+    pal = { outer: '#0f172a', trim: '#22d3ee', inner: '#1e1b4b', motif: '#312e81', accent: '#e879f9', fringe: '#67e8f9' };
+  } else if (isPlayerRoom && skin === 'magma') {
+    pal = { outer: '#431407', trim: '#f59e0b', inner: '#7c2d12', motif: '#9a3412', accent: '#fde047', fringe: '#fb923c' };
+  }
+
+  // Subtle woven rug ground contact shadow
+  rect(ctx, rx + 1, ry + 1, rw, rh, 'rgba(18, 10, 8, 0.30)');
+  // Outer hem + gold/woven inner frame
+  rect(ctx, rx, ry, rw, rh, pal.outer);
+  rect(ctx, rx + 2, ry + 2, rw - 4, rh - 4, pal.trim);
+  rect(ctx, rx + 3, ry + 3, rw - 6, rh - 6, pal.inner);
+
+  // Geometric pixel diamond weave motif
+  const mcx = Math.floor(rx + rw / 2);
+  const mcy = Math.floor(ry + rh / 2);
+  rect(ctx, mcx - 4, mcy - 2, 8, 4, pal.motif);
+  rect(ctx, mcx - 2, mcy - 4, 4, 8, pal.motif);
+  rect(ctx, mcx - 1, mcy - 1, 2, 2, pal.accent);
+
+  if (horiz) {
+    // Side woven stripes & cream tassel fringes on left/right edges
+    rect(ctx, rx + 6, ry + 5, 2, rh - 10, pal.motif);
+    rect(ctx, rx + rw - 8, ry + 5, 2, rh - 10, pal.motif);
+    for (let fy = ry + 2; fy <= ry + rh - 4; fy += 3) {
+      rect(ctx, rx - 2, fy, 2, 1, pal.fringe);
+      rect(ctx, rx + rw, fy, 2, 1, pal.fringe);
     }
-    if (upWall && leftWall) {
-      drawCobwebCorner(ctx, x + 2, y + 3, 1, 1);
-    } else if (upWall && rightWall) {
-      drawCobwebCorner(ctx, x + TILE_SIZE - 2, y + 3, -1, 1);
-    } else if (downWall && leftWall) {
-      drawCobwebCorner(ctx, x + 2, y + TILE_SIZE - 2, 1, -1);
-    } else if (downWall && rightWall) {
-      drawCobwebCorner(ctx, x + TILE_SIZE - 2, y + TILE_SIZE - 2, -1, -1);
+  } else {
+    rect(ctx, rx + 5, ry + 6, rw - 10, 2, pal.motif);
+    rect(ctx, rx + 5, ry + rh - 8, rw - 10, 2, pal.motif);
+    for (let fx = rx + 2; fx <= rx + rw - 4; fx += 3) {
+      rect(ctx, fx, ry - 2, 1, 2, pal.fringe);
+      rect(ctx, fx, ry + rh, 1, 2, pal.fringe);
+    }
+  }
+}
+
+function drawCorridorMoonlightPools(
+  ctx: CanvasRenderingContext2D,
+  grid: DormTileType[][],
+  rooms: DormRoomState[],
+  mapId: DormMapId
+): Set<string> {
+  const windowWallTiles = new Set<string>();
+  const blockedWalls = new Set<string>();
+
+  // Avoid colliding with room plaques or wall sconces
+  for (const room of rooms) {
+    const isVert = room.doorSide === 'left' || room.doorSide === 'right';
+    const ptx = isVert ? room.doorTx : room.doorTx - 1;
+    const pty = isVert ? room.doorTy - 1 : room.doorTy;
+    blockedWalls.add(`${ptx},${pty}`);
+    blockedWalls.add(`${room.doorTx},${room.doorTy}`);
+  }
+  for (const s of getWallSconcePositions(mapId)) {
+    const stx = Math.floor(s.x / TILE_SIZE);
+    const sty = Math.floor(s.y / TILE_SIZE);
+    blockedWalls.add(`${stx},${sty}`);
+    blockedWalls.add(`${stx},${sty - 1}`);
+  }
+
+  const gridRows = grid.length;
+  const gridCols = grid[0]?.length ?? MAP_COLS;
+
+  for (let ty = 1; ty < gridRows - 1; ty++) {
+    for (let tx = 2; tx < gridCols - 2; tx++) {
+      if (grid[ty]?.[tx] !== 'hallway') continue;
+      if (grid[ty - 1]?.[tx] !== 'wall') continue;
+      // Only place spaced gothic clerestory moonlight shafts along calm corridor runs
+      if ((tx * 5 + ty * 3) % 6 !== 1) continue;
+      // Keep clear of central blood fountain courtyard
+      if (
+        tx >= FOUNTAIN_BOUNDS.minTx - 1 &&
+        tx <= FOUNTAIN_BOUNDS.maxTx + 1 &&
+        ty >= FOUNTAIN_BOUNDS.minTy - 1 &&
+        ty <= FOUNTAIN_BOUNDS.maxTy + 1
+      ) {
+        continue;
+      }
+      // Keep clear of doors, plaques & sconces
+      const wallKey = `${tx},${ty - 1}`;
+      if (blockedWalls.has(wallKey)) continue;
+      if (
+        grid[ty - 1]?.[tx - 1] === 'door' ||
+        grid[ty - 1]?.[tx + 1] === 'door' ||
+        grid[ty]?.[tx - 1] === 'door' ||
+        grid[ty]?.[tx + 1] === 'door'
+      ) {
+        continue;
+      }
+
+      windowWallTiles.add(wallKey);
+
+      const x = tx * TILE_SIZE;
+      const y = ty * TILE_SIZE;
+      // Soft slanted cool-blue moonlight shaft landing on the corridor tiles
+      ctx.fillStyle = 'rgba(147, 197, 253, 0.065)';
+      ctx.fillRect(x + 4, y + 3, 24, 10);
+      ctx.fillRect(x + 6, y + 13, 24, 10);
+      ctx.fillRect(x + 8, y + 23, 24, 8);
+      if (grid[ty + 1]?.[tx] === 'hallway') {
+        ctx.fillStyle = 'rgba(147, 197, 253, 0.04)';
+        ctx.fillRect(x + 10, y + 31, 22, 8);
+      }
+
+      // Crisp 2x2 leaded-glass moonlight window panes projected onto the slate floor
+      ctx.fillStyle = 'rgba(191, 219, 254, 0.095)';
+      // Upper-left & upper-right panes
+      ctx.fillRect(x + 7, y + 6, 8, 7);
+      ctx.fillRect(x + 17, y + 6, 8, 7);
+      // Lower-left & lower-right panes (slightly slanted east for angled moonlight)
+      ctx.fillRect(x + 9, y + 15, 8, 8);
+      ctx.fillRect(x + 19, y + 15, 8, 8);
+
+      // Faint pale moonlight dust glints
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+      ctx.fillRect(x + 10, y + 9, 2, 1);
+      ctx.fillRect(x + 21, y + 18, 2, 1);
+    }
+  }
+
+  return windowWallTiles;
+}
+
+function drawWallTile(
+  ctx: CanvasRenderingContext2D,
+  tx: number,
+  ty: number,
+  grid: DormTileType[][],
+  hasClerestoryWindow = false
+) {
+  const x = tx * TILE_SIZE;
+  const y = ty * TILE_SIZE;
+  const gridRows = grid.length;
+  const gridCols = grid[0]?.length ?? MAP_COLS;
+  const upIsWall = ty > 0 && grid[ty - 1]?.[tx] === 'wall';
+  const downIsWall = ty < gridRows - 1 && grid[ty + 1]?.[tx] === 'wall';
+  const leftIsWall = tx > 0 && grid[ty]?.[tx - 1] === 'wall';
+  const rightIsWall = tx < gridCols - 1 && grid[ty]?.[tx + 1] === 'wall';
+  const southTile = ty < gridRows - 1 ? grid[ty + 1]?.[tx] : undefined;
+  const southIsRoomFloor = southTile === 'floor' || southTile === 'bed';
+
+  // Top cap stone body
+  const capH = downIsWall ? TILE_SIZE : 20;
+  rect(ctx, x, y, TILE_SIZE, capH, '#292d46');
+
+  // Staggered stone masonry blocks on top surface with 1px inner catchlights
+  const brickSeed = hash2d(tx * 19 + 5, ty * 23 + 1);
+  const brickColorA = brickSeed > 0.5 ? '#363b5a' : '#313652';
+  const brickColorB = '#272b43';
+  const brickHi = '#474e78';
+
+  rect(ctx, x + 2, y + 2, 13, 7, brickColorA);
+  rect(ctx, x + 2, y + 2, 13, 1, brickHi);
+  rect(ctx, x + 17, y + 2, 13, 7, brickColorB);
+  rect(ctx, x + 17, y + 2, 13, 1, '#3b4163');
+
+  if (capH >= 18) {
+    rect(ctx, x + 2, y + 11, 7, 7, brickColorB);
+    rect(ctx, x + 11, y + 11, 13, 7, brickColorA);
+    rect(ctx, x + 11, y + 11, 13, 1, brickHi);
+    rect(ctx, x + 26, y + 11, 4, 7, brickColorB);
+  }
+  if (capH > 20) {
+    rect(ctx, x + 2, y + 20, 14, 9, brickColorA);
+    rect(ctx, x + 2, y + 20, 14, 1, brickHi);
+    rect(ctx, x + 18, y + 20, 12, 9, brickColorB);
+    rect(ctx, x + 18, y + 20, 12, 1, '#3b4163');
+  }
+
+  // Deep recessed mortar lines
+  rect(ctx, x, y + 9, TILE_SIZE, 2, '#181a2c');
+  if (capH >= 20) rect(ctx, x, y + 18, TILE_SIZE, 2, '#181a2c');
+
+  // Subtle deterministic stone weathering / moss fleck on cap
+  if (brickSeed > 0.82) {
+    rect(ctx, x + 6, y + 5, 3, 2, '#23323e');
+    px(ctx, x + 8, y + 5, '#3b5163');
+  } else if (brickSeed < 0.14) {
+    rect(ctx, x + 20, y + 14, 4, 1, '#1a1d30');
+  }
+
+  // Crisp 3D stone/timber outer perimeter bevel coping
+  if (!upIsWall) {
+    rect(ctx, x, y, TILE_SIZE, 1, '#6f78ab');
+    rect(ctx, x, y + 1, TILE_SIZE, 2, '#4d5480');
+  }
+  if (!leftIsWall) {
+    rect(ctx, x, y, 2, capH, '#515885');
+    rect(ctx, x + 2, y, 1, capH, '#393f63');
+  }
+  if (!rightIsWall) {
+    rect(ctx, x + TILE_SIZE - 2, y, 2, capH, '#161829');
+    rect(ctx, x + TILE_SIZE - 3, y, 1, capH, '#20243b');
+  }
+  // Carved corner stone quoin highlights
+  if (!upIsWall && !leftIsWall) rect(ctx, x, y, 3, 3, '#808ac2');
+  if (!upIsWall && !rightIsWall) rect(ctx, x + TILE_SIZE - 3, y, 3, 3, '#42486e');
+
+  // 3D front brick face skirt when south side exposes floor/hallway
+  if (!downIsWall) {
+    const faceY = y + 20;
+    rect(ctx, x, faceY, TILE_SIZE, 12, '#1c1e33');
+    // Crisp 3D stone/timber cornice molding lip
+    rect(ctx, x, faceY, TILE_SIZE, 1, '#6871a3');
+    rect(ctx, x, faceY + 1, TILE_SIZE, 2, southIsRoomFloor ? '#543c2c' : '#3d4368');
+    // Two staggered ashlar stone courses on front wall face
+    rect(ctx, x + 2, faceY + 4, 12, 3, '#292d47');
+    rect(ctx, x + 16, faceY + 4, 14, 3, '#242840');
+    rect(ctx, x + 7, faceY + 8, 13, 2, '#262a42');
+    rect(ctx, x + 22, faceY + 8, 8, 2, '#2c314d');
+    // Warm interior timber wainscoting strip for dorm-facing walls
+    if (southIsRoomFloor) {
+      rect(ctx, x, y + TILE_SIZE - 3, TILE_SIZE, 1, '#4c3222');
+    }
+    // Deep plinth grounding edge
+    rect(ctx, x, y + TILE_SIZE - 2, TILE_SIZE, 2, '#0e101e');
+
+    // Recessed gothic moonlit clerestory window above corridor moonlight shafts
+    if (hasClerestoryWindow) {
+      rect(ctx, x + 8, faceY + 2, 16, 8, '#0c1020');
+      rect(ctx, x + 9, faceY + 3, 14, 6, '#1e3a5f');
+      // 2x2 glowing pale-blue leaded panes
+      rect(ctx, x + 10, faceY + 4, 5, 2, '#93c5fd');
+      rect(ctx, x + 17, faceY + 4, 5, 2, '#bfdbfe');
+      rect(ctx, x + 10, faceY + 7, 5, 2, '#60a5fa');
+      rect(ctx, x + 17, faceY + 7, 5, 2, '#93c5fd');
+      // Stone window sill catchlight
+      rect(ctx, x + 7, faceY + 10, 18, 1, '#64748b');
+    }
+  }
+}
+
+/**
+ * Casts crisp 3D wall-to-floor Contact Ambient Occlusion drop shadows onto the static cache:
+ * - South-facing 5px horizontal drop shadow (`rgba(8, 6, 18, 0.34)`) + tight crease + soft penumbra
+ * - Subtle east-facing vertical wall shadow & south-wall base grounding lip
+ */
+function drawWallContactShadows(ctx: CanvasRenderingContext2D, grid: DormTileType[][]) {
+  const gridRows = grid.length;
+  const gridCols = grid[0]?.length ?? MAP_COLS;
+
+  for (let ty = 0; ty < gridRows; ty++) {
+    const row = grid[ty];
+    if (!row) continue;
+    for (let tx = 0; tx < gridCols; tx++) {
+      if (row[tx] !== 'wall') continue;
+      const x = tx * TILE_SIZE;
+      const y = ty * TILE_SIZE;
+
+      // 1. South-facing horizontal wall Contact AO drop shadow onto floor/hallway below
+      const southTile = ty + 1 < gridRows ? grid[ty + 1]?.[tx] : undefined;
+      if (southTile && southTile !== 'wall') {
+        const sy = y + TILE_SIZE;
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.34)';
+        ctx.fillRect(x, sy, TILE_SIZE, 5);
+        // Tight contact crease directly under plinth
+        ctx.fillStyle = 'rgba(5, 4, 14, 0.24)';
+        ctx.fillRect(x, sy, TILE_SIZE, 2);
+        // Soft stepped penumbra
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.13)';
+        ctx.fillRect(x, sy + 5, TILE_SIZE, 2);
+      }
+
+      // 2. East-facing vertical wall Contact AO drop shadow (upper-left moonlight key light)
+      const eastTile = tx + 1 < gridCols ? row[tx + 1] : undefined;
+      if (eastTile && eastTile !== 'wall') {
+        const ex = x + TILE_SIZE;
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.22)';
+        ctx.fillRect(ex, y, 3, TILE_SIZE);
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.10)';
+        ctx.fillRect(ex + 3, y, 2, TILE_SIZE);
+      }
+
+      // 3. Subtle grounding shadow lip along floor immediately north of a wall
+      const northTile = ty > 0 ? grid[ty - 1]?.[tx] : undefined;
+      if (northTile && northTile !== 'wall') {
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.16)';
+        ctx.fillRect(x, y - 2, TILE_SIZE, 2);
+      }
+    }
+  }
+}
+
+function drawFountainCourtyardStaticTiles(ctx: CanvasRenderingContext2D) {
+  for (let ty = FOUNTAIN_BOUNDS.minTy; ty <= FOUNTAIN_BOUNDS.maxTy; ty++) {
+    for (let tx = FOUNTAIN_BOUNDS.minTx; tx <= FOUNTAIN_BOUNDS.maxTx; tx++) {
+      const txPx = tx * TILE_SIZE;
+      const tyPx = ty * TILE_SIZE;
+      const isAlt = (tx + ty) % 2 === 0;
+      rect(ctx, txPx, tyPx, TILE_SIZE, TILE_SIZE, isAlt ? '#1d1529' : '#161021');
+      rect(ctx, txPx, tyPx, TILE_SIZE - 1, 1, isAlt ? '#2a1f3b' : '#211830');
+      rect(ctx, txPx, tyPx, 1, TILE_SIZE - 1, isAlt ? '#2a1f3b' : '#211830');
+      rect(ctx, txPx, tyPx + TILE_SIZE - 1, TILE_SIZE, 1, '#0c0814');
+      rect(ctx, txPx + TILE_SIZE - 1, tyPx, 1, TILE_SIZE, '#0c0814');
+      // Subtle obsidian border filigree on outer ring of courtyard
+      if (
+        tx === FOUNTAIN_BOUNDS.minTx ||
+        tx === FOUNTAIN_BOUNDS.maxTx ||
+        ty === FOUNTAIN_BOUNDS.minTy ||
+        ty === FOUNTAIN_BOUNDS.maxTy
+      ) {
+        rect(ctx, txPx + 4, tyPx + 4, 2, 2, '#332248');
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3.5 Offscreen Static Dormitory Map Layer Cache (1 drawImage blit per frame!)
+// ---------------------------------------------------------------------------
+
+interface StaticDormMapCache {
+  key: string;
+  width: number;
+  height: number;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+}
+
+let staticDormMapCache: StaticDormMapCache | null = null;
+
+function computeStaticMapFingerprint(
+  grid: DormTileType[][],
+  rooms: DormRoomState[]
+): number {
+  let h = 2166136261;
+  const rows = grid.length;
+  h ^= rows;
+  h = Math.imul(h, 16777619);
+  for (let ty = 0; ty < rows; ty++) {
+    const row = grid[ty];
+    if (!row) continue;
+    const cols = row.length;
+    for (let tx = 0; tx < cols; tx++) {
+      const tile = row[tx];
+      h ^= tile ? tile.charCodeAt(0) : 0;
+      h = Math.imul(h, 16777619);
+    }
+  }
+  for (let i = 0; i < rooms.length; i++) {
+    const r = rooms[i];
+    h ^= (r.bedTx << 8) ^ r.bedTy ^ (r.doorTx << 16) ^ (r.doorTy << 24) ^ r.tiles.length;
+    h = Math.imul(h, 16777619);
+    for (let j = 0; j < r.id.length; j++) {
+      h ^= r.id.charCodeAt(j);
+      h = Math.imul(h, 16777619);
+    }
+  }
+  return h >>> 0;
+}
+
+function renderStaticDormitoryArchitecture(
+  ctx: CanvasRenderingContext2D,
+  grid: DormTileType[][],
+  rooms: DormRoomState[],
+  roomByTile: Map<string, DormRoomState>,
+  mapId: DormMapId,
+  playerRoomId: string | null,
+  playerSkin: DormSkinId | undefined,
+  worldW: number,
+  worldH: number
+) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, worldW, worldH);
+  rect(ctx, 0, 0, worldW, worldH, '#0a0b16');
+
+  const gridRows = grid.length;
+  const gridCols = grid[0]?.length ?? MAP_COLS;
+
+  // Pass 1: Hallway stone tiles & cozy dormitory room wooden floorboards
+  for (let ty = 0; ty < gridRows; ty++) {
+    const row = grid[ty];
+    if (!row) continue;
+    for (let tx = 0; tx < gridCols; tx++) {
+      const tile = row[tx];
+      if (tile === 'hallway') {
+        drawHallwayTile(ctx, tx, ty, grid, mapId);
+      } else if (tile === 'floor' || tile === 'bed') {
+        const room = roomByTile.get(`${tx},${ty}`);
+        if (room) {
+          drawRoomFloorTileStatic(
+            ctx,
+            tx,
+            ty,
+            room.id === playerRoomId,
+            grid,
+            playerSkin
+          );
+        } else {
+          drawHallwayTile(ctx, tx, ty, grid, mapId);
+        }
+      } else if (tile === 'door') {
+        // Under-threshold slate backing so door jambs blend cleanly
+        rect(ctx, tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, TILE_SIZE, '#1b1829');
+      }
+    }
+  }
+
+  // Pass 2: Cozy woven pixel bedside rugs inside every dormitory room
+  for (let i = 0; i < rooms.length; i++) {
+    const room = rooms[i];
+    drawRoomBedsideRug(ctx, room, i, room.id === playerRoomId, playerSkin);
+  }
+
+  // Pass 3: Obsidian courtyard floor tiles under the central Blood Fountain
+  drawFountainCourtyardStaticTiles(ctx);
+
+  // Pass 4: Cool-blue moonlight window projections onto haunted corridor floors
+  const windowWallTiles = drawCorridorMoonlightPools(ctx, grid, rooms, mapId);
+
+  // Pass 5: 3D beveled stone/timber walls & moonlit clerestory windows
+  for (let ty = 0; ty < gridRows; ty++) {
+    const row = grid[ty];
+    if (!row) continue;
+    for (let tx = 0; tx < gridCols; tx++) {
+      if (row[tx] === 'wall') {
+        drawWallTile(ctx, tx, ty, grid, windowWallTiles.has(`${tx},${ty}`));
+      }
+    }
+  }
+
+  // Pass 6: South-facing & east-facing wall-to-floor Contact Ambient Occlusion drop shadows
+  drawWallContactShadows(ctx, grid);
+}
+
+function getOrBuildStaticDormMapCache(
+  grid: DormTileType[][],
+  rooms: DormRoomState[],
+  roomByTile: Map<string, DormRoomState>,
+  mapId: DormMapId,
+  playerRoomId: string | null,
+  playerSkin: DormSkinId | undefined
+): StaticDormMapCache | null {
+  if (typeof document === 'undefined') return null;
+
+  const gridRows = grid.length || MAP_ROWS;
+  const gridCols = grid[0]?.length || MAP_COLS;
+  const worldW = gridCols * TILE_SIZE;
+  const worldH = gridRows * TILE_SIZE;
+  const fingerprint = computeStaticMapFingerprint(grid, rooms);
+  const skinKey = playerSkin ?? 'default';
+  const key = `${mapId}:${skinKey}:${gridCols}x${gridRows}:${playerRoomId ?? 'none'}:${fingerprint.toString(36)}`;
+
+  if (
+    staticDormMapCache &&
+    staticDormMapCache.key === key &&
+    staticDormMapCache.width === worldW &&
+    staticDormMapCache.height === worldH
+  ) {
+    return staticDormMapCache;
+  }
+
+  let canvas = staticDormMapCache?.canvas;
+  let cacheCtx = staticDormMapCache?.ctx;
+  if (!canvas || !cacheCtx) {
+    canvas = document.createElement('canvas');
+    const createdCtx = canvas.getContext('2d');
+    if (!createdCtx) return null;
+    cacheCtx = createdCtx;
+  }
+
+  if (canvas.width !== worldW || canvas.height !== worldH) {
+    canvas.width = worldW;
+    canvas.height = worldH;
+  }
+
+  renderStaticDormitoryArchitecture(
+    cacheCtx,
+    grid,
+    rooms,
+    roomByTile,
+    mapId,
+    playerRoomId,
+    playerSkin,
+    worldW,
+    worldH
+  );
+
+  staticDormMapCache = {
+    key,
+    width: worldW,
+    height: worldH,
+    canvas,
+    ctx: cacheCtx,
+  };
+  return staticDormMapCache;
+}
+
+/**
+ * Lightweight per-frame dynamic floor overlay (only runs on breached rooms & animated player skin flecks)
+ * so the 816-tile static map cache stays 100% in sync without ever rebuilding per frame.
+ */
+function drawDynamicRoomFloorOverlays(
+  ctx: CanvasRenderingContext2D,
+  state: LyingFlatRenderState,
+  now: number
+) {
+  const grid = state.grid;
+  const gridRows = grid.length || MAP_ROWS;
+  const gridCols = grid[0]?.length || MAP_COLS;
+  const skinPal = getSkinPalette(state.playerSkin);
+
+  for (const room of state.rooms) {
+    const isPlayerRoom = room.id === state.playerRoomId;
+
+    if (room.isBreached) {
+      // Dimmed cracked floorboards & spooky corner cobwebs for breached rooms only
+      const drawBreachedTile = (tx: number, ty: number) => {
+        const x = tx * TILE_SIZE;
+        const y = ty * TILE_SIZE;
+        const h = hash2d(tx * 29 + 3, ty * 31 + 11);
+        ctx.fillStyle = 'rgba(13, 9, 26, 0.56)';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        if (h > 0.42) {
+          rect(ctx, x + 8, y + 10, 6, 1, '#0b0816');
+          rect(ctx, x + 13, y + 11, 5, 1, '#0b0816');
+          rect(ctx, x + 17, y + 12, 4, 2, '#0b0816');
+        }
+        const upWall = ty > 0 && grid[ty - 1]?.[tx] === 'wall';
+        const downWall = ty < gridRows - 1 && grid[ty + 1]?.[tx] === 'wall';
+        const leftWall = tx > 0 && grid[ty]?.[tx - 1] === 'wall';
+        const rightWall = tx < gridCols - 1 && grid[ty]?.[tx + 1] === 'wall';
+        if (upWall && leftWall) {
+          drawCobwebCorner(ctx, x + 2, y + 3, 1, 1);
+        } else if (upWall && rightWall) {
+          drawCobwebCorner(ctx, x + TILE_SIZE - 2, y + 3, -1, 1);
+        } else if (downWall && leftWall) {
+          drawCobwebCorner(ctx, x + 2, y + TILE_SIZE - 2, 1, -1);
+        } else if (downWall && rightWall) {
+          drawCobwebCorner(ctx, x + TILE_SIZE - 2, y + TILE_SIZE - 2, -1, -1);
+        }
+      };
+
+      drawBreachedTile(room.bedTx, room.bedTy);
+      for (const t of room.tiles) {
+        drawBreachedTile(t.tx, t.ty);
+      }
+      continue;
+    }
+
+    // Animated sakura petals / magma ember flecks ONLY on player's intact room
+    if (isPlayerRoom && skinPal && (state.playerSkin === 'sakura' || state.playerSkin === 'magma')) {
+      for (const t of room.tiles) {
+        const tx = t.tx;
+        const ty = t.ty;
+        const x = tx * TILE_SIZE;
+        const y = ty * TILE_SIZE;
+        const h = hash2d(tx * 29 + 3, ty * 31 + 11);
+        if (state.playerSkin === 'sakura') {
+          if (h > 0.56) {
+            const drift = Math.round(Math.sin(now * 0.002 + tx + ty) * 1.5);
+            rect(ctx, x + 7 + drift, y + 6, 3, 2, skinPal.floorSpeckA);
+            px(ctx, x + 9 + drift, y + 7, '#f472b6');
+          }
+          if (h < 0.34) {
+            rect(ctx, x + 21, y + 22, 2, 2, skinPal.floorSpeckB);
+            px(ctx, x + 23, y + 21, skinPal.floorSpeckA);
+          }
+        } else if (state.playerSkin === 'magma') {
+          if (h > 0.5) {
+            const glowOn = Math.floor(now / 360 + tx * 3 + ty) % 2 === 0;
+            rect(ctx, x + 9, y + 15, 5, 1, glowOn ? skinPal.floorSpeckB : skinPal.floorSpeckA);
+            px(ctx, x + 11, y + 14, '#ef4444');
+          }
+        }
+      }
     }
   }
 }
@@ -511,150 +1306,33 @@ function drawCobwebCorner(
   ctx.fillRect(Math.round(ox + dx * 3), Math.round(oy + dy * 9), 1, 1);
 }
 
-function drawWallTile(
-  ctx: CanvasRenderingContext2D,
-  tx: number,
-  ty: number,
-  grid: DormTileType[][]
-) {
-  const x = tx * TILE_SIZE;
-  const y = ty * TILE_SIZE;
-  const upIsWall = ty > 0 && grid[ty - 1][tx] === 'wall';
-  const downIsWall = ty < MAP_ROWS - 1 && grid[ty + 1][tx] === 'wall';
-  const leftIsWall = tx > 0 && grid[ty][tx - 1] === 'wall';
-  const rightIsWall = tx < MAP_COLS - 1 && grid[ty][tx + 1] === 'wall';
-
-  // Top cap stone body
-  const capH = downIsWall ? TILE_SIZE : 20;
-  rect(ctx, x, y, TILE_SIZE, capH, '#2c2f48');
-
-  // Staggered stone masonry blocks on top surface
-  const brickSeed = hash2d(tx * 19 + 5, ty * 23 + 1);
-  const brickColorA = brickSeed > 0.5 ? '#353957' : '#303450';
-  const brickColorB = '#272a41';
-  rect(ctx, x + 2, y + 2, 13, 7, brickColorA);
-  rect(ctx, x + 17, y + 2, 13, 7, brickColorB);
-  if (capH >= 18) {
-    rect(ctx, x + 2, y + 11, 7, 7, brickColorB);
-    rect(ctx, x + 11, y + 11, 13, 7, brickColorA);
-    rect(ctx, x + 26, y + 11, 4, 7, brickColorB);
-  }
-  if (capH > 20) {
-    rect(ctx, x + 2, y + 20, 14, 9, brickColorA);
-    rect(ctx, x + 18, y + 20, 12, 9, brickColorB);
-  }
-
-  // Mortar lines
-  rect(ctx, x, y + 9, TILE_SIZE, 2, '#1b1d30');
-  if (capH >= 20) rect(ctx, x, y + 18, TILE_SIZE, 2, '#1b1d30');
-
-  // Outer perimeter bevel highlights
-  if (!upIsWall) {
-    rect(ctx, x, y, TILE_SIZE, 2, '#5a608a');
-    rect(ctx, x, y + 2, TILE_SIZE, 1, '#44496e');
-  }
-  if (!leftIsWall) rect(ctx, x, y, 2, capH, '#484d73');
-  if (!rightIsWall) rect(ctx, x + TILE_SIZE - 2, y, 2, capH, '#191b2c');
-
-  // 3D front brick face skirt when bottom exposes floor/hallway
-  if (!downIsWall) {
-    const faceY = y + 20;
-    rect(ctx, x, faceY, TILE_SIZE, 12, '#1d1f33');
-    rect(ctx, x, faceY, TILE_SIZE, 2, '#4c527a'); // crisp cornice lip
-    // Two mini brick courses on front face
-    rect(ctx, x + 2, faceY + 3, 12, 3, '#282c45');
-    rect(ctx, x + 16, faceY + 3, 14, 3, '#24273e');
-    rect(ctx, x + 7, faceY + 7, 13, 3, '#252940');
-    rect(ctx, x + 22, faceY + 7, 8, 3, '#2a2e48');
-    rect(ctx, x, y + TILE_SIZE - 2, TILE_SIZE, 2, '#101220');
-  }
-}
-
 function drawWallSconces(
   ctx: CanvasRenderingContext2D,
   now: number,
   mapId: DormMapId = 'classic_dorm'
 ) {
-  // Hand-placed corridor sconces along walls & courtyard pillars
-  const sconces: ReadonlyArray<{ x: number; y: number }> =
-    mapId === 'twin_manor'
-      ? [
-          { x: 6.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
-          { x: 11.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
-          { x: 22.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
-          { x: 27.5 * TILE_SIZE, y: 9.72 * TILE_SIZE },
-          { x: 16.5 * TILE_SIZE, y: 4.72 * TILE_SIZE },
-          { x: 17.5 * TILE_SIZE, y: 4.72 * TILE_SIZE },
-          { x: 16.5 * TILE_SIZE, y: 19.72 * TILE_SIZE },
-          { x: 17.5 * TILE_SIZE, y: 19.72 * TILE_SIZE },
-          { x: 6.5 * TILE_SIZE, y: 14.25 * TILE_SIZE },
-          { x: 27.5 * TILE_SIZE, y: 14.25 * TILE_SIZE },
-        ]
-      : mapId === 'grand_campus'
-        ? [
-            { x: 6.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-            { x: 14.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-            { x: 19.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-            { x: 27.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-            { x: 11.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
-            { x: 22.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
-            { x: 6.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-            { x: 15.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-            { x: 18.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-            { x: 27.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-          ]
-        : [
-          { x: 6.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-          { x: 14.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-          { x: 19.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-          { x: 27.5 * TILE_SIZE, y: 6.72 * TILE_SIZE },
-          { x: 7.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
-          { x: 26.5 * TILE_SIZE, y: 12.75 * TILE_SIZE },
-          { x: 6.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-          { x: 15.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-          { x: 18.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-          { x: 27.5 * TILE_SIZE, y: 17.25 * TILE_SIZE },
-        ];
+  const sconces = getWallSconcePositions(mapId);
 
   for (let i = 0; i < sconces.length; i++) {
     const s = sconces[i];
     const flick = Math.sin(now * 0.011 + i * 2.1) * 0.5 + Math.sin(now * 0.023 + i) * 0.5;
-    const haloR = Math.round(48 + flick * 5);
+    const haloR = Math.round(44 + flick * 4);
     const sx = Math.round(s.x);
     const sy = Math.round(s.y);
 
-    // Subtle downward-casting warm corridor light cone (zero shadowBlur!)
-    const coneTopY = sy - 2;
-    const coneBotY = sy + 56 + Math.round(flick * 4);
-    const coneGrad = ctx.createLinearGradient(sx, coneTopY, sx, coneBotY);
-    coneGrad.addColorStop(0, 'rgba(253, 186, 116, 0.16)');
-    coneGrad.addColorStop(0.55, 'rgba(251, 146, 60, 0.07)');
-    coneGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
-    ctx.fillStyle = coneGrad;
-    ctx.beginPath();
-    ctx.moveTo(sx - 6, coneTopY);
-    ctx.lineTo(sx + 6, coneTopY);
-    ctx.lineTo(sx + 34, coneBotY);
-    ctx.lineTo(sx - 34, coneBotY);
-    ctx.closePath();
-    ctx.fill();
+    // Downward-casting warm stepped pixel light cone (zero blur, zero gradient allocation)
+    drawSteppedLightCone(ctx, sx, sy - 2, 54 + Math.round(flick * 4), 6, 30, [
+      'rgba(253, 186, 116, 0.13)',
+      'rgba(251, 146, 60, 0.08)',
+      'rgba(234, 88, 12, 0.04)',
+    ]);
 
-    // Layered warm radial torch light pool (zero shadowBlur!)
-    const poolGrad = ctx.createRadialGradient(sx, sy - 2, 3, sx, sy + 2, haloR);
-    poolGrad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
-    poolGrad.addColorStop(0.35, 'rgba(251, 146, 60, 0.12)');
-    poolGrad.addColorStop(0.7, 'rgba(234, 88, 12, 0.04)');
-    poolGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
-    ctx.fillStyle = poolGrad;
-    ctx.beginPath();
-    ctx.arc(sx, sy + 2, haloR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp inner pixel halo ring
-    ctx.fillStyle = 'rgba(253, 186, 116, 0.11)';
-    ctx.beginPath();
-    ctx.arc(sx, sy - 2, Math.round(14 + flick * 1.5), 0, Math.PI * 2);
-    ctx.fill();
+    // 3-tier concentric stepped translucent pixel torch halo
+    drawSteppedPixelHalo(ctx, sx, sy + 1, haloR, Math.round(haloR * 0.86), [
+      [1.0, 'rgba(234, 88, 12, 0.06)'],
+      [0.64, 'rgba(251, 146, 60, 0.11)'],
+      [0.34, 'rgba(254, 240, 138, 0.18)'],
+    ]);
 
     // Iron bracket + torch cup
     rect(ctx, sx - 2, sy, 4, 5, '#475569');
@@ -718,27 +1396,14 @@ function drawBloodFountain(
   const cx = x0 + w / 2;
   const cy = y0 + h / 2;
 
-  // Dark obsidian courtyard tiles underneath
-  for (let ty = FOUNTAIN_BOUNDS.minTy; ty <= FOUNTAIN_BOUNDS.maxTy; ty++) {
-    for (let tx = FOUNTAIN_BOUNDS.minTx; tx <= FOUNTAIN_BOUNDS.maxTx; tx++) {
-      const txPx = tx * TILE_SIZE;
-      const tyPx = ty * TILE_SIZE;
-      rect(ctx, txPx, tyPx, TILE_SIZE, TILE_SIZE, (tx + ty) % 2 === 0 ? '#1c1526' : '#161120');
-      rect(ctx, txPx, tyPx + TILE_SIZE - 1, TILE_SIZE, 1, '#0d0914');
-      rect(ctx, txPx + TILE_SIZE - 1, tyPx, 1, TILE_SIZE, '#0d0914');
-    }
-  }
-
-  // Pulsing crimson radial light pool radiating across the courtyard (zero shadowBlur!)
+  // 3-tier pulsing stepped pixel crimson halo radiating across the obsidian courtyard
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.004);
-  const fPool = ctx.createRadialGradient(cx, cy, 12, cx, cy, 92 + pulse * 10);
-  fPool.addColorStop(0, `rgba(244, 63, 94, ${(0.22 + pulse * 0.08).toFixed(2)})`);
-  fPool.addColorStop(0.55, `rgba(190, 18, 60, ${(0.09 + pulse * 0.04).toFixed(2)})`);
-  fPool.addColorStop(1, 'rgba(190, 18, 60, 0)');
-  ctx.fillStyle = fPool;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 92 + pulse * 10, 0, Math.PI * 2);
-  ctx.fill();
+  const haloR = Math.round(86 + pulse * 10);
+  drawSteppedPixelHalo(ctx, cx, cy, haloR, haloR, [
+    [1.0, `rgba(190, 18, 60, ${(0.07 + pulse * 0.03).toFixed(2)})`],
+    [0.68, `rgba(225, 29, 72, ${(0.11 + pulse * 0.04).toFixed(2)})`],
+    [0.38, `rgba(244, 63, 94, ${(0.17 + pulse * 0.06).toFixed(2)})`],
+  ]);
 
   // Pulsing crimson rune circle surrounding the basin
   const ringAlpha = countdownSec > 0 ? 0.35 + pulse * 0.3 : 0.18 + pulse * 0.16;
@@ -1134,12 +1799,14 @@ function drawRoomDoor(
       rect(ctx, slabX + 5, slabY + 5, 4, slabH - 10, coreColor);
       rect(ctx, slabX + 3, slabY + Math.floor(slabH / 2) - 2, slabW - 6, 4, '#ffffff');
     }
-    // Pulsing outer crystal halo
-    ctx.fillStyle = `${glow}33`;
+    // Pulsing 2-tier outer crystal stepped pixel halo
+    ctx.fillStyle = `${glow}24`;
+    ctx.fillRect(slabX - 2, slabY - 2, slabW + 4, slabH + 4);
+    ctx.fillStyle = `${glow}38`;
     ctx.fillRect(slabX - 1, slabY - 1, slabW + 2, slabH + 2);
   }
 
-  // Equipped Dormitory Skin signature door motifs (zero shadowBlur!)
+  // Equipped Dormitory Skin signature door motifs (zero Gaussian blur, stepped pixel trim)
   if (skinPal) {
     const midX = Math.round(slabX + slabW / 2);
     const midY = Math.round(slabY + slabH / 2);
@@ -1399,7 +2066,7 @@ function drawRoomBed(
     rect(ctx, bx + 4, blY + 7, bw - 8, 2, blanketSh);
   }
 
-  // Equipped Dormitory Skin bed trim & crest ornaments (zero shadowBlur!)
+  // Equipped Dormitory Skin bed trim & crest ornaments (crisp pixel geometry)
   if (skinPal) {
     // Crisp side trim rails & headboard emblem
     rect(ctx, bx, by + 1, 2, bh - 2, skinPal.bedTrim);
@@ -1597,13 +2264,13 @@ function drawWalkingOccupant(
   const shirtHi = shadeHex(shirt, 0.24);
   const outline = isMinion ? '#1e0536' : '#1b110d';
 
-  // Ground shadow or spooky minion aura
+  // Ground shadow or spooky minion stepped pixel aura
   if (isMinion) {
-    const pulse = 1 + 0.15 * Math.sin(now * 0.01);
-    ctx.fillStyle = 'rgba(139, 92, 246, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 5, Math.round(13 * pulse), Math.round(6 * pulse), 0, 0, Math.PI * 2);
-    ctx.fill();
+    const pulse = 1 + 0.14 * Math.sin(now * 0.01);
+    drawSteppedPixelHalo(ctx, cx, cy + 5, Math.round(14 * pulse), Math.round(6 * pulse), [
+      [1.0, 'rgba(139, 92, 246, 0.20)'],
+      [0.65, 'rgba(168, 85, 247, 0.30)'],
+    ]);
     // Floating purple wisps
     const wy = cy - 14 - ((now * 0.02 + cx) % 10);
     rect(ctx, cx - 9, wy, 2, 2, '#c084fc');
@@ -1834,22 +2501,21 @@ function drawDreamHunter(
     ctx.globalAlpha = Math.max(0.22, 0.65 - countdownSec * 0.02);
   }
 
-  // Dynamic 2D ambient radial light pool around the Dream Hunter (zero shadowBlur!)
-  const hunterPoolR = enraged ? 64 : 46;
-  const hunterPool = ctx.createRadialGradient(cx, cy, 4, cx, cy, hunterPoolR);
+  // 3-tier dynamic stepped translucent pixel halo around the Dream Hunter (zero blur!)
+  const hunterPoolR = enraged ? 62 : 46;
   if (enraged) {
-    hunterPool.addColorStop(0, 'rgba(251, 146, 60, 0.30)');
-    hunterPool.addColorStop(0.5, 'rgba(225, 29, 72, 0.14)');
-    hunterPool.addColorStop(1, 'rgba(225, 29, 72, 0)');
+    drawSteppedPixelHalo(ctx, cx, cy, hunterPoolR, Math.round(hunterPoolR * 0.88), [
+      [1.0, 'rgba(225, 29, 72, 0.10)'],
+      [0.66, 'rgba(244, 63, 94, 0.16)'],
+      [0.36, 'rgba(251, 146, 60, 0.24)'],
+    ]);
   } else {
-    hunterPool.addColorStop(0, 'rgba(190, 18, 60, 0.22)');
-    hunterPool.addColorStop(0.55, 'rgba(88, 28, 135, 0.11)');
-    hunterPool.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    drawSteppedPixelHalo(ctx, cx, cy, hunterPoolR, Math.round(hunterPoolR * 0.88), [
+      [1.0, 'rgba(88, 28, 135, 0.09)'],
+      [0.66, 'rgba(159, 18, 57, 0.14)'],
+      [0.36, 'rgba(190, 18, 60, 0.20)'],
+    ]);
   }
-  ctx.fillStyle = hunterPool;
-  ctx.beginPath();
-  ctx.arc(cx, cy, hunterPoolR, 0, Math.PI * 2);
-  ctx.fill();
 
   // Player-controlled Hunter Mode selector ring beneath feet
   if (isHunterMode && !isMaterializing) {
@@ -1884,16 +2550,20 @@ function drawDreamHunter(
     ctx.stroke();
   }
 
-  // Pulsing dark aura beneath Dream Hunter
+  // Pulsing stepped pixel dark aura beneath Dream Hunter
   const auraPulse = 1 + 0.14 * Math.sin(now * 0.01);
-  ctx.fillStyle = enraged
-    ? 'rgba(225, 29, 72, 0.38)'
-    : slowed
-      ? 'rgba(34, 211, 238, 0.28)'
-      : 'rgba(88, 28, 135, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 12, Math.round(22 * auraPulse), Math.round(10 * auraPulse), 0, 0, Math.PI * 2);
-  ctx.fill();
+  fillPixelEllipse(
+    ctx,
+    cx,
+    cy + 12,
+    Math.round(22 * auraPulse),
+    Math.round(10 * auraPulse),
+    enraged
+      ? 'rgba(225, 29, 72, 0.34)'
+      : slowed
+        ? 'rgba(34, 211, 238, 0.26)'
+        : 'rgba(88, 28, 135, 0.34)'
+  );
 
   // Fiery rage trail rings & rising flames when enragedMs > 0
   if (enraged) {
@@ -2419,50 +3089,73 @@ export function drawLyingFlatWorld(
 
   // 2. Camera transform
   const zoom = Math.max(0.25, state.zoom);
+  const camX = Math.round(state.camX);
+  const camY = Math.round(state.camY);
+  const shakeX = Math.round(state.shakeX);
+  const shakeY = Math.round(state.shakeY);
   ctx.save();
   ctx.translate(
-    Math.round(viewW / 2 + state.shakeX),
-    Math.round(viewH / 2 + state.shakeY)
+    Math.round(viewW / 2 + shakeX),
+    Math.round(viewH / 2 + shakeY)
   );
   ctx.scale(zoom, zoom);
-  ctx.translate(-Math.round(state.camX), -Math.round(state.camY));
+  ctx.translate(-camX, -camY);
 
   // Soft outer frame shadow around the dormitory footprint
   rect(ctx, -6, -6, WORLD_WIDTH + 12, WORLD_HEIGHT + 12, '#05060d');
 
   const lookups = buildLookups(state.rooms, state.occupants);
-
   const activeMapId: DormMapId = state.mapId ?? 'classic_dorm';
 
-  // 3. Tilemap Base Layer (Hallways, Room Wooden Floors, Stone Masonry Walls)
-  for (let ty = 0; ty < MAP_ROWS; ty++) {
-    const row = state.grid[ty];
-    if (!row) continue;
-    for (let tx = 0; tx < MAP_COLS; tx++) {
-      const tile = row[tx];
-      if (tile === 'hallway') {
-        drawHallwayTile(ctx, tx, ty, activeMapId);
-      } else if (tile === 'floor' || tile === 'bed') {
-        const room = lookups.roomByTile.get(`${tx},${ty}`);
-        if (room) {
-          drawRoomFloorTile(
-            ctx,
-            tx,
-            ty,
-            room,
-            room.id === state.playerRoomId,
-            state.grid,
-            state.playerSkin,
-            now
-          );
-        } else {
-          drawHallwayTile(ctx, tx, ty, activeMapId);
-        }
-      } else if (tile === 'wall') {
-        drawWallTile(ctx, tx, ty, state.grid);
-      }
+  // 3. Cached Static Dormitory Architecture Layer (1 single integer viewport drawImage blit!)
+  const staticCache = getOrBuildStaticDormMapCache(
+    state.grid,
+    state.rooms,
+    lookups.roomByTile,
+    activeMapId,
+    state.playerRoomId,
+    state.playerSkin
+  );
+  if (staticCache) {
+    const padX = Math.ceil(Math.abs(shakeX) / zoom) + 4;
+    const padY = Math.ceil(Math.abs(shakeY) / zoom) + 4;
+    const halfViewWorldW = viewW / (2 * zoom);
+    const halfViewWorldH = viewH / (2 * zoom);
+    const sliceX = Math.max(0, Math.floor(camX - halfViewWorldW - padX));
+    const sliceY = Math.max(0, Math.floor(camY - halfViewWorldH - padY));
+    const sliceMaxX = Math.min(staticCache.width, Math.ceil(camX + halfViewWorldW + padX));
+    const sliceMaxY = Math.min(staticCache.height, Math.ceil(camY + halfViewWorldH + padY));
+    const sliceW = sliceMaxX - sliceX;
+    const sliceH = sliceMaxY - sliceY;
+    if (sliceW > 0 && sliceH > 0) {
+      ctx.drawImage(
+        staticCache.canvas,
+        sliceX,
+        sliceY,
+        sliceW,
+        sliceH,
+        sliceX,
+        sliceY,
+        sliceW,
+        sliceH
+      );
     }
+  } else {
+    renderStaticDormitoryArchitecture(
+      ctx,
+      state.grid,
+      state.rooms,
+      lookups.roomByTile,
+      activeMapId,
+      state.playerRoomId,
+      state.playerSkin,
+      WORLD_WIDTH,
+      WORLD_HEIGHT
+    );
   }
+
+  // 3.5 Live Dynamic Floor Overlays (breached room cracks/cobwebs & animated sakura/magma flecks)
+  drawDynamicRoomFloorOverlays(ctx, state, now);
 
   // 4. Central Blood Fountain Courtyard
   drawBloodFountain(ctx, state.countdownSec, now);

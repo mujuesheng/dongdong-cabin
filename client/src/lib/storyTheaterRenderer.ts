@@ -279,9 +279,8 @@ function drawStarField(
 // 17 Bespoke Koi-Density Stage Backdrops
 // ============================================================================
 
-function drawBedroomNightStage(
+function drawBedroomNightStageBase(
   ctx: CanvasRenderingContext2D,
-  time: number,
   bookId?: StoryBookId,
   screenDisplayText?: string
 ): void {
@@ -303,19 +302,8 @@ function drawBedroomNightStage(
   // Wooden floorboards
   drawWoodFloor(ctx, 199, '#3e2934', '#37242f', '#251721');
 
-  // Moonlit Bedroom Window (left-center)
+  // Moonlit Bedroom Window frame & curtains (stars + moon rendered at 60 FPS in live pass)
   outlinedRect(ctx, 114, 30, 118, 98, '#0b1026', '#4a355b', '#6d5082');
-  drawStarField(ctx, 118, 34, 110, 90, 22, time, 11);
-  // Crescent Moon + layered moonlight halo
-  drawLayeredHalo(ctx, 188, 60, 26, 26, 186, 230, 253, 0.24, 4);
-  ctx.fillStyle = '#fef08a';
-  ctx.beginPath();
-  ctx.arc(188, 60, 11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0b1026';
-  ctx.beginPath();
-  ctx.arc(193, 57, 9, 0, Math.PI * 2);
-  ctx.fill();
   // Window panes
   rect(ctx, 171, 30, 4, 98, '#4a355b');
   rect(ctx, 114, 78, 118, 4, '#4a355b');
@@ -368,43 +356,10 @@ function drawBedroomNightStage(
   rect(ctx, 196, 252, 176, 38, '#6b21a8');
   rect(ctx, 204, 258, 160, 26, '#4c1d95');
 
-  // Right-side wooden door: eerie violet pact crack ONLY for 《重启高三》; cozy closed door + countdown clock for 《末世重生》!
+  // Right-side wooden door frame
   const doorX = 468;
   outlinedRect(ctx, doorX - 8, 52, 96, 148, '#3d251e', OUTLINE, '#613c31');
-  if (!bookId || bookId === 'gaokao') {
-    // Eerie dark void behind ajar crack (x = 468..486)
-    rect(ctx, doorX, 58, 22, 140, '#130624');
-    // Pulsing violet pact glow leaking through the crack
-    const pactPulse = 0.55 + 0.45 * Math.sin(time * 5.2);
-    drawLayeredHalo(ctx, doorX + 6, 126, 34 + pactPulse * 10, 74, 168, 85, 247, 0.34, 4);
-    drawLayeredHalo(ctx, doorX + 4, 126, 16, 62, 232, 121, 249, 0.42, 3);
-    // Glitching violet static scanlines leaking out of the crack
-    for (let i = 0; i < 12; i++) {
-      const gy = 64 + ((i * 11 + Math.floor(time * 24)) % 128);
-      const gw = 10 + Math.floor(hash1(i + Math.floor(time * 8)) * 26);
-      const gx = doorX - 8 + Math.floor(hash1(i * 7 + Math.floor(time * 10)) * 22);
-      rect(ctx, gx, gy, gw, 2, i % 2 === 0 ? 'rgba(192,132,252,0.85)' : 'rgba(244,63,94,0.75)');
-    }
-    // Eerie violet light spill cone onto the wooden floor
-    ctx.fillStyle = `rgba(168,85,247,${(0.14 + pactPulse * 0.09).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(doorX, 198);
-    ctx.lineTo(doorX + 20, 198);
-    ctx.lineTo(doorX - 18, 292);
-    ctx.lineTo(doorX - 78, 272);
-    ctx.closePath();
-    ctx.fill();
-    // Slightly ajar wooden door leaf on the right of the crack
-    outlinedRect(ctx, doorX + 18, 58, 66, 140, '#69402e', OUTLINE, '#8c5840');
-    outlinedRect(ctx, doorX + 28, 72, 46, 48, '#543224', '#3b2218', '#7d4d38');
-    outlinedRect(ctx, doorX + 28, 132, 46, 52, '#543224', '#3b2218', '#7d4d38');
-    outlinedRect(ctx, doorX + 22, 124, 6, 6, '#fbbf24', OUTLINE, '#fef08a');
-    for (let i = 0; i < 8; i++) {
-      const mx = doorX - 6 + Math.sin(time * 2.1 + i * 1.4) * 18;
-      const my = 186 - ((time * 18 + i * 22) % 120);
-      rect(ctx, mx, my, 2, 2, i % 2 === 0 ? '#e879f9' : '#c084fc');
-    }
-  } else {
+  if (bookId && bookId !== 'gaokao') {
     // Solid closed wooden bedroom door + glowing wall emergency countdown display (zero Gaokao violet magic!)
     outlinedRect(ctx, doorX, 58, 84, 140, '#69402e', OUTLINE, '#8c5840');
     outlinedRect(ctx, doorX + 12, 72, 60, 48, '#543224', '#3b2218', '#7d4d38');
@@ -425,7 +380,61 @@ function drawBedroomNightStage(
   rect(ctx, 30, 90, 32, 4, '#64748b');
 }
 
-function drawSchoolGateStage(ctx: CanvasRenderingContext2D, time: number): void {
+function drawBedroomNightStageLive(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  bookId?: StoryBookId
+): void {
+  // 60 FPS twinkling night sky & crescent moon inside the exposed window glass (between curtains x:124..220)
+  rect(ctx, 124, 34, 96, 90, '#0b1026');
+  drawStarField(ctx, 124, 34, 96, 90, 20, time, 11);
+  drawLayeredHalo(ctx, 188, 60, 26, 26, 186, 230, 253, 0.24, 4);
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath();
+  ctx.arc(188, 60, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0b1026';
+  ctx.beginPath();
+  ctx.arc(193, 57, 9, 0, Math.PI * 2);
+  ctx.fill();
+  // Re-stamp exposed window muntins cleanly over moon & stars
+  rect(ctx, 171, 34, 4, 90, '#4a355b');
+  rect(ctx, 124, 78, 96, 4, '#4a355b');
+
+  // 60 FPS eerie violet pact door crack, glitch scanlines & rising motes for 《重启高三》
+  if (!bookId || bookId === 'gaokao') {
+    const doorX = 468;
+    rect(ctx, doorX, 58, 22, 140, '#130624');
+    const pactPulse = 0.55 + 0.45 * Math.sin(time * 5.2);
+    drawLayeredHalo(ctx, doorX + 6, 126, 34 + pactPulse * 10, 74, 168, 85, 247, 0.34, 4);
+    drawLayeredHalo(ctx, doorX + 4, 126, 16, 62, 232, 121, 249, 0.42, 3);
+    for (let i = 0; i < 12; i++) {
+      const gy = 64 + ((i * 11 + Math.floor(time * 24)) % 128);
+      const gw = 10 + Math.floor(hash1(i + Math.floor(time * 8)) * 26);
+      const gx = doorX - 8 + Math.floor(hash1(i * 7 + Math.floor(time * 10)) * 22);
+      rect(ctx, gx, gy, gw, 2, i % 2 === 0 ? 'rgba(192,132,252,0.85)' : 'rgba(244,63,94,0.75)');
+    }
+    ctx.fillStyle = `rgba(168,85,247,${(0.14 + pactPulse * 0.09).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(doorX, 198);
+    ctx.lineTo(doorX + 20, 198);
+    ctx.lineTo(doorX - 18, 292);
+    ctx.lineTo(doorX - 78, 272);
+    ctx.closePath();
+    ctx.fill();
+    outlinedRect(ctx, doorX + 18, 58, 66, 140, '#69402e', OUTLINE, '#8c5840');
+    outlinedRect(ctx, doorX + 28, 72, 46, 48, '#543224', '#3b2218', '#7d4d38');
+    outlinedRect(ctx, doorX + 28, 132, 46, 52, '#543224', '#3b2218', '#7d4d38');
+    outlinedRect(ctx, doorX + 22, 124, 6, 6, '#fbbf24', OUTLINE, '#fef08a');
+    for (let i = 0; i < 8; i++) {
+      const mx = doorX - 6 + Math.sin(time * 2.1 + i * 1.4) * 18;
+      const my = 186 - ((time * 18 + i * 22) % 120);
+      rect(ctx, mx, my, 2, 2, i % 2 === 0 ? '#e879f9' : '#c084fc');
+    }
+  }
+}
+
+function drawSchoolGateStageBase(ctx: CanvasRenderingContext2D, time: number): void {
   // Crisp autumn sky
   const skyBands = ['#38bdf8', '#60a5fa', '#93c5fd', '#fed7aa', '#fde68a'];
   for (let i = 0; i < skyBands.length; i++) {
@@ -526,8 +535,10 @@ function drawSchoolGateStage(ctx: CanvasRenderingContext2D, time: number): void 
   };
   drawMapleTree(56);
   drawMapleTree(584);
+}
 
-  // Fluttering autumn maple petals
+function drawSchoolGateStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS fluttering autumn maple petals
   for (let i = 0; i < 18; i++) {
     const px = ((i * 53 + time * (22 + (i % 4) * 7)) % (STAGE_W + 40)) - 20;
     const py = ((i * 31 + time * (15 + (i % 3) * 5) + Math.sin(time * 2 + i) * 14) % (STAGE_H - 40)) + 20;
@@ -723,9 +734,8 @@ function drawComputerMidnightStage(
   drawLayeredHalo(ctx, 320, 240, 130, 42, 56, 189, 248, 0.14, 3);
 }
 
-function drawRainyStreetStage(
+function drawRainyStreetStageBase(
   ctx: CanvasRenderingContext2D,
-  time: number,
   bookId?: StoryBookId
 ): void {
   // Stormy midnight sky
@@ -791,8 +801,10 @@ function drawRainyStreetStage(
   rect(ctx, 548, 128, 56, 4, '#451a03');
   // Warm light spill onto wet street
   drawLayeredCone(ctx, 510, 200, 26, 286, 72, 251, 191, 36, 0.2, 3);
+}
 
-  // Expanding Rain Puddle Ripples
+function drawRainyStreetStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS Expanding Rain Puddle Ripples
   const puddles = [
     { x: 145, y: 266 },
     { x: 280, y: 284 },
@@ -811,7 +823,7 @@ function drawRainyStreetStage(
     ctx.stroke();
   }
 
-  // Animated Slanted Pixel Rain Streaks
+  // 60 FPS Animated Slanted Pixel Rain Streaks
   ctx.strokeStyle = 'rgba(186,230,253,0.48)';
   ctx.lineWidth = 1;
   for (let i = 0; i < 68; i++) {
@@ -1074,7 +1086,7 @@ function drawAirportDawnStage(ctx: CanvasRenderingContext2D, time: number): void
   }
 }
 
-function drawMansionLivingStage(ctx: CanvasRenderingContext2D, time: number): void {
+function drawMansionLivingStageBase(ctx: CanvasRenderingContext2D): void {
   // Warm champagne-cream luxury villa wall with gilded wainscoting
   rect(ctx, 0, 0, STAGE_W, 198, '#f3e5d0');
   for (let x = 0; x < STAGE_W; x += 20) {
@@ -1113,9 +1125,8 @@ function drawMansionLivingStage(ctx: CanvasRenderingContext2D, time: number): vo
 
   // Sweeping Velvet Staircase & Mahogany Railings (left side)
   outlinedRect(ctx, 0, 56, 174, 142, '#5c2d20', OUTLINE, '#854634');
-  // Upper landing arch window behind stairs
+  // Upper landing arch window behind stairs (live stars rendered at 60 FPS in live pass)
   outlinedRect(ctx, 20, 22, 68, 62, '#1e293b', '#b45309', '#fbbf24');
-  drawStarField(ctx, 24, 26, 60, 54, 10, time, 61);
   rect(ctx, 52, 22, 4, 62, '#b45309');
   rect(ctx, 20, 52, 68, 4, '#b45309');
   // Descending marble steps with plush crimson velvet carpet & brass stair rods
@@ -1165,16 +1176,13 @@ function drawMansionLivingStage(ctx: CanvasRenderingContext2D, time: number): vo
   drawPortrait(206, 36, 56, 68, '#451a03');
   drawPortrait(376, 36, 56, 68, '#1e3a8a');
 
-  // Grand Glowing Crystal Chandelier (center top)
+  // Grand Glowing Crystal Chandelier (center top — candle wax static, flames animated at 60 FPS)
   rect(ctx, 318, 10, 4, 20, '#d97706');
   outlinedRect(ctx, 276, 28, 88, 8, '#b45309', OUTLINE, '#fef08a');
   outlinedRect(ctx, 290, 36, 60, 8, '#fbbf24', OUTLINE, '#ffffff');
   drawLayeredHalo(ctx, 320, 44, 112, 62, 254, 240, 138, 0.28, 4);
   for (let dx = -36; dx <= 36; dx += 12) {
-    const flicker = 0.72 + 0.28 * Math.sin(time * 7 + dx);
     rect(ctx, 320 + dx - 1, 22, 3, 6, '#fffbeb');
-    rect(ctx, 320 + dx - 1, 18, 3, 4, `rgba(253,224,71,${flicker.toFixed(2)})`);
-    rect(ctx, 320 + dx, 44, 2, 7, `rgba(255,255,255,${flicker.toFixed(2)})`);
   }
 
   // Grand Carved Marble Fireplace (right side)
@@ -1190,23 +1198,9 @@ function drawMansionLivingStage(ctx: CanvasRenderingContext2D, time: number): vo
   rect(ctx, 535, 56, 5, 2, '#1e293b');
   outlinedRect(ctx, 476, 48, 14, 22, '#2563eb', OUTLINE, '#93c5fd');
   outlinedRect(ctx, 580, 48, 14, 22, '#2563eb', OUTLINE, '#93c5fd');
-  // Hearth firebox + animated roaring fire
+  // Hearth firebox frame (flames & embers drawn at 60 FPS in live overlay)
   outlinedRect(ctx, 492, 122, 86, 74, '#1c1917', '#78350f');
   rect(ctx, 498, 182, 74, 8, '#57534e'); // hearth logs grate
-  const f1 = Math.sin(time * 9) * 3;
-  const f2 = Math.cos(time * 12) * 3;
-  drawLayeredHalo(ctx, 535, 174, 96, 64, 251, 146, 60, 0.3, 4);
-  drawLayeredHalo(ctx, 535, 220, 88, 30, 251, 146, 60, 0.16, 3);
-  outlinedRect(ctx, 512, 154 + f1 * 0.4, 46, 28, '#dc2626', '#7f1d1d');
-  rect(ctx, 520, 158 + f2 * 0.5, 30, 24, '#f97316');
-  rect(ctx, 527, 165 - f1 * 0.4, 16, 16, '#fde047');
-  rect(ctx, 532, 171, 6, 9, '#fffbeb');
-  // Rising fireplace ember pixels
-  for (let i = 0; i < 5; i++) {
-    const ey = 172 - ((time * 24 + i * 11) % 38);
-    const ex = 524 + i * 6 + Math.sin(time * 5 + i) * 4;
-    rect(ctx, ex, ey, 2, 2, '#fde047');
-  }
 
   // Ornate Burgundy & Gold Rug on Marble Floor
   outlinedRect(ctx, 188, 248, 254, 62, '#7f1d1d', '#fbbf24', '#991b1b');
@@ -1240,7 +1234,40 @@ function drawMansionLivingStage(ctx: CanvasRenderingContext2D, time: number): vo
   rect(ctx, 286, 200, 5, 2, '#2563eb');
   outlinedRect(ctx, 336, 197, 9, 7, '#f8fafc', OUTLINE);
   rect(ctx, 338, 200, 5, 2, '#2563eb');
-  // Delicate rising tea steam pixels
+}
+
+function drawMansionLivingStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS twinkling stars strictly in upper arch window (above staircase banister y < 74)
+  rect(ctx, 24, 26, 60, 44, '#1e293b');
+  drawStarField(ctx, 24, 26, 60, 44, 10, time, 61);
+  rect(ctx, 52, 26, 4, 44, '#b45309');
+  rect(ctx, 24, 52, 60, 4, '#b45309');
+
+  // 60 FPS crystal chandelier candle flame & prism twinkle
+  for (let dx = -36; dx <= 36; dx += 12) {
+    const flicker = 0.72 + 0.28 * Math.sin(time * 7 + dx);
+    rect(ctx, 320 + dx - 1, 18, 3, 4, `rgba(253,224,71,${flicker.toFixed(2)})`);
+    rect(ctx, 320 + dx, 44, 2, 7, `rgba(255,255,255,${flicker.toFixed(2)})`);
+  }
+
+  // 60 FPS roaring hearth fire, warm floor bounce & rising embers
+  rect(ctx, 495, 125, 80, 57, '#1c1917');
+  rect(ctx, 498, 182, 74, 8, '#57534e');
+  const f1 = Math.sin(time * 9) * 3;
+  const f2 = Math.cos(time * 12) * 3;
+  drawLayeredHalo(ctx, 535, 174, 96, 64, 251, 146, 60, 0.3, 4);
+  drawLayeredHalo(ctx, 535, 220, 88, 30, 251, 146, 60, 0.16, 3);
+  outlinedRect(ctx, 512, 154 + f1 * 0.4, 46, 28, '#dc2626', '#7f1d1d');
+  rect(ctx, 520, 158 + f2 * 0.5, 30, 24, '#f97316');
+  rect(ctx, 527, 165 - f1 * 0.4, 16, 16, '#fde047');
+  rect(ctx, 532, 171, 6, 9, '#fffbeb');
+  for (let i = 0; i < 5; i++) {
+    const ey = 172 - ((time * 24 + i * 11) % 38);
+    const ex = 524 + i * 6 + Math.sin(time * 5 + i) * 4;
+    rect(ctx, ex, ey, 2, 2, '#fde047');
+  }
+
+  // 60 FPS delicate rising porcelain tea steam pixels
   for (let i = 0; i < 3; i++) {
     const sy = 190 - ((time * 12 + i * 6) % 16);
     const sx = 313 + Math.sin(time * 3 + i) * 3;
@@ -1777,7 +1804,7 @@ function drawSupermarketRushStage(ctx: CanvasRenderingContext2D, time: number): 
   drawCart(548, 294, -1);
 }
 
-function drawHomesteadYardStage(ctx: CanvasRenderingContext2D, time: number): void {
+function drawHomesteadYardStageBase(ctx: CanvasRenderingContext2D, time: number): void {
   // Ominous Fog Ridge Overcast Sky
   const skyBands = ['#0f172a', '#1e293b', '#2b394e', '#3c4c63'];
   for (let i = 0; i < skyBands.length; i++) {
@@ -1897,20 +1924,6 @@ function drawHomesteadYardStage(ctx: CanvasRenderingContext2D, time: number): vo
   outlinedRect(ctx, 464, 128, 80, 20, '#facc15', OUTLINE, '#fef08a');
   drawPixelTextOutlined(ctx, '雾岭安全堡垒', 504, 138, '#1e293b', 9, 'center', '#fef08a');
 
-  // Animated Glowing Welding Sparks near the I-Beam Gate!
-  const sparkBurst = Math.sin(time * 9) > 0.2;
-  if (sparkBurst) {
-    const sx = 504;
-    const sy = 166;
-    drawLayeredHalo(ctx, sx, sy, 26, 20, 251, 146, 60, 0.42, 3);
-    drawLayeredHalo(ctx, sx, sy, 10, 10, 255, 255, 255, 0.65, 2);
-    for (let i = 0; i < 8; i++) {
-      const ang = hash1(i * 19 + Math.floor(time * 24)) * Math.PI * 2;
-      const dist = 6 + hash1(i * 37 + Math.floor(time * 24)) * 22;
-      rect(ctx, sx + Math.cos(ang) * dist, sy + Math.sin(ang) * dist, 2, 2, i % 2 === 0 ? '#fef08a' : '#fb923c');
-    }
-  }
-
   // Stacked Wooden Supply Crates & Blue Water Barrels
   const drawCrate = (x: number, y: number, w: number, h: number, tag: string) => {
     outlinedRect(ctx, x, y, w, h, '#92400e', OUTLINE, '#b45309');
@@ -1934,7 +1947,23 @@ function drawHomesteadYardStage(ctx: CanvasRenderingContext2D, time: number): vo
   }
 }
 
-function drawFortressRooftopStage(ctx: CanvasRenderingContext2D, time: number): void {
+function drawHomesteadYardStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS Crackling Glowing Welding Sparks near the I-Beam Gate!
+  const sparkBurst = Math.sin(time * 9) > 0.2;
+  if (sparkBurst) {
+    const sx = 504;
+    const sy = 166;
+    drawLayeredHalo(ctx, sx, sy, 26, 20, 251, 146, 60, 0.42, 3);
+    drawLayeredHalo(ctx, sx, sy, 10, 10, 255, 255, 255, 0.65, 2);
+    for (let i = 0; i < 8; i++) {
+      const ang = hash1(i * 19 + Math.floor(time * 24)) * Math.PI * 2;
+      const dist = 6 + hash1(i * 37 + Math.floor(time * 24)) * 22;
+      rect(ctx, sx + Math.cos(ang) * dist, sy + Math.sin(ang) * dist, 2, 2, i % 2 === 0 ? '#fef08a' : '#fb923c');
+    }
+  }
+}
+
+function drawFortressRooftopStageBase(ctx: CanvasRenderingContext2D, time: number): void {
   // High-Altitude Misty Apocalyptic Dawn / Aurora Sky
   const skyBands = ['#0b132b', '#1c2541', '#2b4162', '#475569', '#64748b'];
   for (let i = 0; i < skyBands.length; i++) {
@@ -2094,8 +2123,10 @@ function drawFortressRooftopStage(ctx: CanvasRenderingContext2D, time: number): 
   for (let gx = 382; gx <= 550; gx += 56) {
     rect(ctx, gx, 108, 3, 92, 'rgba(226,232,240,0.72)');
   }
+}
 
-  // Distant Drifting Ash / Snow Flakes
+function drawFortressRooftopStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS Distant Drifting Ash / Snow Flakes
   for (let i = 0; i < 24; i++) {
     const ax = ((hash1(i * 19) * STAGE_W + time * (16 + (i % 3) * 6)) % STAGE_W);
     const ay = ((hash1(i * 31) * 188 + time * (10 + (i % 4) * 4)) % 188);
@@ -2103,7 +2134,7 @@ function drawFortressRooftopStage(ctx: CanvasRenderingContext2D, time: number): 
   }
 }
 
-function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void {
+function drawWinterWatchStageBase(ctx: CanvasRenderingContext2D): void {
   // Insulated Dark Timber & Riveted Steel Shelter Interior Wall
   rect(ctx, 0, 0, STAGE_W, 198, '#2b2025');
   for (let y = 0; y < 198; y += 16) {
@@ -2116,38 +2147,76 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
   outlinedRect(ctx, 294, 242, 232, 66, '#7f1d1d', '#f59e0b', '#991b1b');
   rect(ctx, 304, 250, 212, 50, '#991b1b');
 
-  // Left Wall Bunker Biohazard / Perimeter Alert Panel (警戒 LV.4)
+  // Left Wall Bunker Biohazard / Perimeter Alert Panel Frame (animated LEDs/bar in 60 FPS live pass)
   outlinedRect(ctx, 8, 54, 30, 78, '#1e293b', OUTLINE, '#475569');
+  rect(ctx, 11, 75, 24, 13, '#0f172a');
+  drawPixelTextOutlined(ctx, 'LV.4', 23, 82, '#fbbf24', 7, 'center', '#09040a');
+
+  // Panoramic Reinforced Steel Bunker Window Frame + Rivets (storm sky & rain rendered at 60 FPS in live pass)
+  outlinedRect(ctx, 44, 24, 348, 130, '#334155', OUTLINE, '#64748b');
+  for (let rx = 50; rx <= 384; rx += 28) {
+    rect(ctx, rx, 26, 3, 3, '#94a3b8');
+    rect(ctx, rx, 149, 3, 3, '#94a3b8');
+  }
+
+  // Cozy Roaring Cast-Iron Furnace (right side)
+  // Stovepipe rising to ceiling
+  outlinedRect(ctx, 524, 0, 24, 88, '#1f2937', OUTLINE, '#4b5563');
+  rect(ctx, 520, 42, 32, 5, '#374151');
+  // Stacked firewood logs beside stove
+  for (let ly = 170; ly <= 190; ly += 10) {
+    outlinedRect(ctx, 434, ly, 36, 9, '#78350f', OUTLINE, '#b45309');
+    rect(ctx, 437, ly + 2, 6, 5, '#fde68a');
+  }
+  // Heavy Cast-Iron Furnace Body + Firebox recess
+  outlinedRect(ctx, 476, 86, 118, 114, '#1f2937', OUTLINE, '#4b5563');
+  outlinedRect(ctx, 470, 80, 130, 10, '#374151', OUTLINE, '#6b7280');
+  outlinedRect(ctx, 496, 112, 78, 62, '#450a0a', '#111827');
+  // Kettle warming on top of stove
+  outlinedRect(ctx, 486, 64, 22, 16, '#94a3b8', OUTLINE, '#e2e8f0');
+  rect(ctx, 492, 58, 10, 6, '#475569');
+
+  // Bubbling Hotpot Table (center-right)
+  ctx.fillStyle = OUTLINE;
+  ctx.beginPath();
+  ctx.ellipse(376, 218, 52, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath();
+  ctx.ellipse(376, 218, 49, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Copper dual-broth hotpot
+  outlinedRect(ctx, 356, 202, 40, 18, '#d97706', OUTLINE, '#fef08a');
+  rect(ctx, 360, 205, 16, 10, '#dc2626'); // spicy broth
+  rect(ctx, 376, 205, 16, 10, '#fef3c7'); // bone broth
+  // Small bowls beside hotpot
+  outlinedRect(ctx, 336, 214, 12, 7, '#f8fafc', OUTLINE);
+  outlinedRect(ctx, 404, 214, 12, 7, '#f8fafc', OUTLINE);
+}
+
+function drawWinterWatchStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS Perimeter Alert Panel blink & threat bar
   rect(ctx, 11, 58, 24, 15, '#2a0a12');
   const alertBlink = Math.sin(time * 6) > -0.2;
   drawPixelTextOutlined(ctx, '警戒', 23, 66, alertBlink ? '#fca5a5' : '#ef4444', 7, 'center', '#09040a');
-  rect(ctx, 11, 75, 24, 13, '#0f172a');
-  drawPixelTextOutlined(ctx, 'LV.4', 23, 82, '#fbbf24', 7, 'center', '#09040a');
-  // Pulsing amber/crimson perimeter threat bar
   rect(ctx, 13, 92, 20, 31, '#090d16');
   const barPulse = 0.72 + 0.28 * Math.sin(time * 7.5);
   const barFillH = Math.round(25 * barPulse);
   rect(ctx, 16, 121 - barFillH, 14, barFillH, '#dc2626');
   rect(ctx, 16, 121 - barFillH, 14, Math.max(2, Math.round(barFillH * 0.36)), '#f59e0b');
-  // Perimeter status micro-LEDs
   rect(ctx, 13, 125, 4, 3, alertBlink ? '#ef4444' : '#7f1d1d');
   rect(ctx, 21, 125, 4, 3, !alertBlink ? '#fbbf24' : '#78350f');
   rect(ctx, 29, 125, 4, 3, '#22c55e');
 
-  // Panoramic Reinforced Steel Bunker Window Showing Dark Stormy Apocalypse Night
-  outlinedRect(ctx, 44, 24, 348, 130, '#334155', OUTLINE, '#64748b');
-  // Window interior clipping via explicit coordinates (x: 52..384, y: 32..146)
+  // 60 FPS Panoramic Bunker Window Storm Night, Clouds, Lightning & Pouring Rain
   rect(ctx, 52, 32, 332, 114, '#0c1024');
   rect(ctx, 52, 68, 332, 78, '#171936');
-  // Soft pulsing crimson horizon glow (apocalypse blood-moon storm haze, zero blur!)
   const horizonPulse = 0.78 + 0.22 * Math.sin(time * 2.2);
   rect(ctx, 52, 92, 332, 54, `rgba(127,29,29,${(0.22 * horizonPulse).toFixed(3)})`);
   rect(ctx, 52, 110, 332, 36, `rgba(185,28,28,${(0.18 * horizonPulse).toFixed(3)})`);
-  // Occasional brief distant storm lightning flicker in upper clouds
   if (Math.sin(time * 3.7) > 0.96) {
     rect(ctx, 52, 32, 332, 46, 'rgba(199,210,254,0.18)');
   }
-  // Billowing dark indigo storm clouds drifting across upper pane
   for (let c = 0; c < 6; c++) {
     const cx = 52 + (((c * 68 + time * (10 + (c % 3) * 4)) % 350) - 24);
     const cy = 36 + (c % 3) * 10;
@@ -2159,7 +2228,6 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
       rect(ctx, rx + 2, cy + 2, Math.max(2, rw - 4), 6, '#272f56');
     }
   }
-  // Distant dark ridge & silhouette pines (pure dark storm night, zero snow!)
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
   ctx.moveTo(52, 146);
@@ -2179,7 +2247,6 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
     ctx.closePath();
     ctx.fill();
   }
-  // Diagonal Pouring Storm Rain Streaks inside window!
   ctx.strokeStyle = 'rgba(147,197,253,0.52)';
   ctx.lineWidth = 1.25;
   for (let i = 0; i < 52; i++) {
@@ -2192,37 +2259,20 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
     ctx.lineTo(ex, ey);
     ctx.stroke();
   }
-  // Steel reinforcement mullions & bolted rivets
+  // Re-stamp steel window mullions cleanly in front of pouring rain
   rect(ctx, 162, 32, 6, 114, '#334155');
   rect(ctx, 272, 32, 6, 114, '#334155');
   rect(ctx, 52, 86, 332, 5, '#334155');
-  for (let rx = 50; rx <= 384; rx += 28) {
-    rect(ctx, rx, 26, 3, 3, '#94a3b8');
-    rect(ctx, rx, 149, 3, 3, '#94a3b8');
-  }
   // Subtle stormy night window reflection & faint crimson alert spill beneath window
   drawLayeredHalo(ctx, 218, 174, 150, 26, 99, 102, 241, 0.11, 3);
   drawLayeredHalo(ctx, 96, 168, 64, 20, 220, 38, 38, 0.08 * horizonPulse, 2);
 
-  // Cozy Roaring Cast-Iron Furnace (right side)
-  // Stovepipe rising to ceiling
-  outlinedRect(ctx, 524, 0, 24, 88, '#1f2937', OUTLINE, '#4b5563');
-  rect(ctx, 520, 42, 32, 5, '#374151');
-  // Stacked firewood logs beside stove
-  for (let ly = 170; ly <= 190; ly += 10) {
-    outlinedRect(ctx, 434, ly, 36, 9, '#78350f', OUTLINE, '#b45309');
-    rect(ctx, 437, ly + 2, 6, 5, '#fde68a');
-  }
-  // Heavy Cast-Iron Furnace Body
-  outlinedRect(ctx, 476, 86, 118, 114, '#1f2937', OUTLINE, '#4b5563');
-  outlinedRect(ctx, 470, 80, 130, 10, '#374151', OUTLINE, '#6b7280');
-  // Warm Orange Firelight Layered Halos (zero blur filters!)
+  // 60 FPS Roaring Furnace Flames, Iron Grate & Pulsing Firelight Halos
   const fPulse = 0.85 + 0.15 * Math.sin(time * 10);
   drawLayeredHalo(ctx, 535, 148, 145 * fPulse, 96 * fPulse, 251, 146, 60, 0.34, 4);
   drawLayeredHalo(ctx, 535, 148, 72 * fPulse, 52 * fPulse, 253, 224, 71, 0.28, 3);
   drawLayeredHalo(ctx, 512, 238, 126, 42, 251, 146, 60, 0.22, 3);
-  // Firebox with roaring animated flames & iron grate bars
-  outlinedRect(ctx, 496, 112, 78, 62, '#450a0a', '#111827');
+  rect(ctx, 498, 114, 74, 58, '#450a0a');
   const fl = Math.sin(time * 13) * 4;
   rect(ctx, 504, 134 + fl * 0.4, 62, 38, '#dc2626');
   rect(ctx, 512, 138 - fl * 0.5, 46, 34, '#f97316');
@@ -2231,35 +2281,16 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
   for (let gx = 508; gx <= 562; gx += 12) {
     rect(ctx, gx, 112, 3, 62, '#1f2937');
   }
-  // Kettle warming on top of stove
-  outlinedRect(ctx, 486, 64, 22, 16, '#94a3b8', OUTLINE, '#e2e8f0');
-  rect(ctx, 492, 58, 10, 6, '#475569');
 
-  // Bubbling Hotpot Table (center-right)
-  ctx.fillStyle = OUTLINE;
-  ctx.beginPath();
-  ctx.ellipse(376, 218, 52, 20, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#78350f';
-  ctx.beginPath();
-  ctx.ellipse(376, 218, 49, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Copper dual-broth hotpot
-  outlinedRect(ctx, 356, 202, 40, 18, '#d97706', OUTLINE, '#fef08a');
-  rect(ctx, 360, 205, 16, 10, '#dc2626'); // spicy broth
-  rect(ctx, 376, 205, 16, 10, '#fef3c7'); // bone broth
-  // Simmering bubbles & rising cozy steam curls
+  // 60 FPS Simmering Hotpot Steam Curls
   for (let i = 0; i < 6; i++) {
     const sy = 202 - ((time * 16 + i * 7) % 34);
     const sx = 362 + i * 5 + Math.sin(time * 4 + i) * 3;
     rect(ctx, sx, sy, 3, 3, 'rgba(255,255,255,0.62)');
   }
-  // Small bowls beside hotpot
-  outlinedRect(ctx, 336, 214, 12, 7, '#f8fafc', OUTLINE);
-  outlinedRect(ctx, 404, 214, 12, 7, '#f8fafc', OUTLINE);
 }
 
-function drawSpringDawnStage(ctx: CanvasRenderingContext2D, time: number): void {
+function drawSpringDawnStageBase(ctx: CanvasRenderingContext2D): void {
   // Radiant Golden-Peach Sunrise Sky
   const skyBands = ['#38bdf8', '#7dd3fc', '#bae6fd', '#fbcfe8', '#fed7aa', '#fef08a'];
   for (let i = 0; i < skyBands.length; i++) {
@@ -2272,20 +2303,6 @@ function drawSpringDawnStage(ctx: CanvasRenderingContext2D, time: number): void 
   ctx.beginPath();
   ctx.arc(378, 150, 28, 0, Math.PI * 2);
   ctx.fill();
-
-  // Blue Sky Birds Gliding Overhead
-  ctx.strokeStyle = '#1e3a8a';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 5; i++) {
-    const bx = ((i * 95 + time * 26) % (STAGE_W + 60)) - 30;
-    const by = 28 + (i % 3) * 18 + Math.sin(time * 3 + i) * 4;
-    const flap = Math.sin(time * 9 + i * 1.4) * 3;
-    ctx.beginPath();
-    ctx.moveTo(bx - 6, by + flap);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(bx + 6, by + flap);
-    ctx.stroke();
-  }
 
   // Melting Snow Hills transitioning into Lush Spring Green
   ctx.fillStyle = '#86efac';
@@ -2340,7 +2357,7 @@ function drawSpringDawnStage(ctx: CanvasRenderingContext2D, time: number): void 
   }
   outlinedRect(ctx, 114, 166, 28, 32, '#475569', OUTLINE, '#94a3b8');
 
-  // Fluttering Colorful Hope Banners strung from Homestead to Courtyard Post!
+  // Hope Banner Post & String (swaying flags rendered at 60 FPS in live pass)
   outlinedRect(ctx, 396, 114, 8, 86, '#78350f', OUTLINE, '#b45309');
   ctx.strokeStyle = '#fef3c7';
   ctx.lineWidth = 1.5;
@@ -2348,20 +2365,6 @@ function drawSpringDawnStage(ctx: CanvasRenderingContext2D, time: number): void 
   ctx.moveTo(228, 96);
   ctx.quadraticCurveTo(312, 134, 400, 118);
   ctx.stroke();
-  const flagCols = ['#ef4444', '#fbbf24', '#38bdf8', '#34d399', '#f472b6'];
-  for (let i = 0; i < 8; i++) {
-    const t = (i + 0.6) / 8.5;
-    const fx = 228 + (400 - 228) * t;
-    const fy = (1 - t) * (1 - t) * 96 + 2 * (1 - t) * t * 134 + t * t * 118;
-    const sway = Math.sin(time * 5 + i) * 2.5;
-    ctx.fillStyle = flagCols[i % flagCols.length];
-    ctx.beginPath();
-    ctx.moveTo(fx - 5, fy);
-    ctx.lineTo(fx + 5, fy);
-    ctx.lineTo(fx + sway, fy + 13);
-    ctx.closePath();
-    ctx.fill();
-  }
 
   // Sunlit Courtyard Stone Path & Fresh Green Meadow Ground
   rect(ctx, 0, 198, STAGE_W, STAGE_H - 198, '#4ade80');
@@ -2411,8 +2414,40 @@ function drawSpringDawnStage(ctx: CanvasRenderingContext2D, time: number): void 
     ctx.arc(552 + cl.dx, cl.dy, cl.r, 0, Math.PI * 2);
     ctx.fill();
   }
+}
 
-  // Gently Drifting Cherry Blossom Petals
+function drawSpringDawnStageLive(ctx: CanvasRenderingContext2D, time: number): void {
+  // 60 FPS Blue Sky Birds Gliding Overhead (strictly in open upper sky above roofline)
+  ctx.strokeStyle = '#1e3a8a';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 5; i++) {
+    const bx = ((i * 95 + time * 26) % (STAGE_W + 60)) - 30;
+    const by = 22 + (i % 3) * 12 + Math.sin(time * 3 + i) * 3;
+    const flap = Math.sin(time * 9 + i * 1.4) * 3;
+    ctx.beginPath();
+    ctx.moveTo(bx - 6, by + flap);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bx + 6, by + flap);
+    ctx.stroke();
+  }
+
+  // 60 FPS Fluttering Colorful Hope Banner Flags
+  const flagCols = ['#ef4444', '#fbbf24', '#38bdf8', '#34d399', '#f472b6'];
+  for (let i = 0; i < 8; i++) {
+    const t = (i + 0.6) / 8.5;
+    const fx = 228 + (400 - 228) * t;
+    const fy = (1 - t) * (1 - t) * 96 + 2 * (1 - t) * t * 134 + t * t * 118;
+    const sway = Math.sin(time * 5 + i) * 2.5;
+    ctx.fillStyle = flagCols[i % flagCols.length];
+    ctx.beginPath();
+    ctx.moveTo(fx - 5, fy);
+    ctx.lineTo(fx + 5, fy);
+    ctx.lineTo(fx + sway, fy + 13);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 60 FPS Gently Drifting Cherry Blossom Petals
   for (let i = 0; i < 20; i++) {
     const px = ((STAGE_W - ((i * 47 + time * (20 + (i % 4) * 6)) % (STAGE_W + 40))) + 20);
     const py = ((i * 29 + time * (14 + (i % 3) * 4) + Math.sin(time * 2.2 + i) * 12) % (STAGE_H - 30)) + 15;
@@ -4074,7 +4109,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientRgb: '12, 10, 30',
         ambientAlpha: 0.10,
         edgeVignetteAlpha: 0.14,
-        crevices: [{ y: 198, thickness: 3, alpha: 0.36 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.36 },
+          { y: 148, thickness: 2, alpha: 0.22 },
+        ],
         shafts: [
           {
             x: 122,
@@ -4110,6 +4148,9 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         speculars: [
           { x: 144, y: 248, width: 78, height: 16, rgb: '164, 212, 255', alpha: 0.11, seed: 10.5 },
           { x: 356, y: 234, width: 58, height: 14, rgb: '255, 206, 112', alpha: 0.10, seed: 10.6 },
+          ...(isGaokaoPact
+            ? [{ x: 454, y: 258, width: 64, height: 14, rgb: '192, 112, 255', alpha: 0.12, seed: 10.7 }]
+            : []),
         ],
         framing: 'timber_eaves',
       };
@@ -4120,7 +4161,11 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientAlpha: 0.0,
         edgeVignetteAlpha: 0.14,
         edgeVignetteRgb: '20, 14, 24',
-        crevices: [{ y: 198, thickness: 3, alpha: 0.26 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.28 },
+          { y: 201, x0: 122, x1: 178, thickness: 2, alpha: 0.22 },
+          { y: 201, x0: 462, x1: 518, thickness: 2, alpha: 0.22 },
+        ],
         shafts: [
           {
             x: 166,
@@ -4148,6 +4193,9 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           },
         ],
         pools: [{ x: 320, y: 74, radius: 74, rgb: '255, 228, 142', intensity: 0.12, aspect: 0.42, seed: 11.3 }],
+        speculars: [
+          { x: 320, y: 264, width: 118, height: 16, rgb: '255, 236, 182', alpha: 0.10, seed: 11.4 },
+        ],
         framing: 'maple_twigs',
       };
 
@@ -4156,7 +4204,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientAlpha: 0.0,
         edgeVignetteAlpha: 0.14,
         edgeVignetteRgb: '24, 20, 26',
-        crevices: [{ y: 198, thickness: 3, alpha: 0.24 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.26 },
+          { y: 145, thickness: 2, alpha: 0.15 },
+        ],
         shafts: [
           {
             x: 20,
@@ -4172,7 +4223,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           },
         ],
         pools: [{ x: 186, y: 244, radius: 84, rgb: '255, 242, 196', intensity: 0.11, aspect: 0.34, seed: 12.2 }],
-        speculars: [{ x: 224, y: 274, width: 96, height: 16, rgb: '255, 246, 208', alpha: 0.11, seed: 12.3 }],
+        speculars: [
+          { x: 224, y: 274, width: 96, height: 16, rgb: '255, 246, 208', alpha: 0.11, seed: 12.3 },
+          { x: 382, y: 254, width: 76, height: 14, rgb: '214, 236, 255', alpha: 0.08, seed: 12.4 },
+        ],
         framing: 'none',
       };
 
@@ -4187,7 +4241,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientRgb: '8, 12, 30',
         ambientAlpha: 0.12,
         edgeVignetteAlpha: 0.14,
-        crevices: [{ y: 198, thickness: 3, alpha: 0.38 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.38 },
+          { y: 148, thickness: 2, alpha: 0.22 },
+        ],
         shafts: [
           {
             x: 34,
@@ -4206,7 +4263,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           { x: 320, y: 94, radius: 112, rgb: screenRgb, intensity: 0.24, aspect: 0.65, flicker: 0.04, seed: 13.2 },
           { x: 320, y: 236, radius: 108, rgb: screenRgb, intensity: 0.16, aspect: 0.32, flicker: 0.04, seed: 13.3 },
         ],
-        speculars: [{ x: 320, y: 256, width: 104, height: 18, rgb: screenRgb, alpha: 0.13, seed: 13.4 }],
+        speculars: [
+          { x: 320, y: 256, width: 104, height: 18, rgb: screenRgb, alpha: 0.13, seed: 13.4 },
+          { x: 112, y: 268, width: 72, height: 14, rgb: '148, 198, 255', alpha: 0.10, seed: 13.5 },
+        ],
         framing: 'none',
       };
     }
@@ -4265,7 +4325,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientRgb: '28, 10, 26',
         ambientAlpha: 0.08,
         edgeVignetteAlpha: 0.14,
-        crevices: [{ y: 198, thickness: 3, alpha: 0.34 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.36 },
+          { y: 146, thickness: 2, alpha: 0.20 },
+        ],
         shafts: [
           {
             x: 248,
@@ -4284,6 +4347,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           { x: 224, y: 90, radius: 66, rgb: '255, 226, 138', intensity: 0.22, aspect: 0.8, flicker: 0.03, seed: 15.2 },
           { x: 416, y: 90, radius: 66, rgb: '255, 226, 138', intensity: 0.22, aspect: 0.8, flicker: 0.03, seed: 15.3 },
           { x: 320, y: 174, radius: 88, rgb: '255, 232, 168', intensity: 0.14, aspect: 0.34, seed: 15.4 },
+        ],
+        speculars: [
+          { x: 320, y: 252, width: 106, height: 16, rgb: '255, 224, 152', alpha: 0.12, seed: 15.5 },
+          { x: 188, y: 274, width: 64, height: 12, rgb: '216, 164, 255', alpha: 0.09, seed: 15.6 },
         ],
         framing: 'gothic_iron',
       };
@@ -4333,7 +4400,11 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
             seed: 16.5,
           },
         ],
-        speculars: [{ x: 320, y: 248, width: 124, height: 18, rgb: '255, 224, 142', alpha: 0.12, seed: 16.6 }],
+        speculars: [
+          { x: 320, y: 248, width: 124, height: 18, rgb: revealed ? '112, 216, 255' : '255, 224, 142', alpha: 0.13, seed: 16.6 },
+          { x: 164, y: 274, width: 76, height: 14, rgb: '255, 220, 148', alpha: 0.10, seed: 16.7 },
+          { x: 476, y: 274, width: 76, height: 14, rgb: '255, 220, 148', alpha: 0.10, seed: 16.8 },
+        ],
         framing: 'none',
       };
 
@@ -4370,7 +4441,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientRgb: '28, 16, 18',
         ambientAlpha: 0.05,
         edgeVignetteAlpha: 0.14,
-        crevices: [{ y: 198, thickness: 3, alpha: 0.30 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.32 },
+          { y: 145, x0: 174, x1: 464, thickness: 2, alpha: 0.18 },
+        ],
         shafts: [
           {
             x: 274,
@@ -4393,6 +4467,7 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         speculars: [
           { x: 520, y: 244, width: 82, height: 16, rgb: '255, 188, 108', alpha: 0.14, seed: 18.5 },
           { x: 320, y: 278, width: 96, height: 16, rgb: '255, 234, 168', alpha: 0.11, seed: 18.6 },
+          { x: 96, y: 256, width: 74, height: 14, rgb: '164, 206, 255', alpha: 0.09, seed: 18.7 },
         ],
         framing: 'none',
       };
@@ -4421,7 +4496,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           { x: 448, y: 118, radius: 64, rgb: '255, 198, 92', intensity: 0.26, aspect: 0.78, flicker: 0.14, seed: 19.2 },
           { x: 502, y: 128, radius: 42, rgb: '86, 206, 255', intensity: 0.20, aspect: 0.65, flicker: 0.05, seed: 19.3 },
         ],
-        speculars: [{ x: 266, y: 266, width: 88, height: 16, rgb: '176, 218, 255', alpha: 0.12, seed: 19.4 }],
+        speculars: [
+          { x: 266, y: 266, width: 88, height: 16, rgb: '176, 218, 255', alpha: 0.12, seed: 19.4 },
+          { x: 456, y: 244, width: 66, height: 14, rgb: '255, 204, 112', alpha: 0.11, seed: 19.5 },
+        ],
         framing: 'timber_eaves',
       };
 
@@ -4570,6 +4648,7 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         speculars: [
           { x: 196, y: 264, width: 88, height: 14, rgb: '224, 242, 254', alpha: 0.12, seed: 22.6 },
           { x: 444, y: 264, width: 88, height: 14, rgb: '224, 242, 254', alpha: 0.12, seed: 22.7 },
+          { x: 320, y: 242, width: 72, height: 12, rgb: '255, 112, 112', alpha: 0.09, seed: 22.8 },
         ],
         framing: 'none',
       };
@@ -4579,7 +4658,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientRgb: '12, 16, 30',
         ambientAlpha: 0.11,
         edgeVignetteAlpha: 0.14,
-        crevices: [{ y: 198, thickness: 3, alpha: 0.36 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.36 },
+          { y: 204, x0: 360, x1: 640, thickness: 2, alpha: 0.20 },
+        ],
         shafts: [
           {
             x: 340,
@@ -4599,7 +4681,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           { x: 112, y: 128, radius: 66, rgb: '255, 194, 88', intensity: 0.18, aspect: 0.78, flicker: 0.04, seed: 23.3 },
           { x: 504, y: 166, radius: 58, rgb: '255, 152, 68', intensity: 0.26, aspect: 0.72, flicker: 0.20, seed: 23.4 },
         ],
-        speculars: [{ x: 196, y: 234, width: 82, height: 14, rgb: '255, 206, 118', alpha: 0.12, seed: 23.5 }],
+        speculars: [
+          { x: 196, y: 234, width: 82, height: 14, rgb: '255, 206, 118', alpha: 0.12, seed: 23.5 },
+          { x: 496, y: 242, width: 68, height: 14, rgb: '255, 168, 88', alpha: 0.11, seed: 23.6 },
+        ],
         framing: 'timber_eaves',
       };
 
@@ -4672,7 +4757,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           { x: 376, y: 212, radius: 58, rgb: '255, 188, 96', intensity: 0.15, aspect: 0.52, flicker: 0.05, seed: 25.4 },
           { x: 24, y: 96, radius: 42, rgb: '244, 63, 94', intensity: 0.20, aspect: 0.9, flicker: 0.14, seed: 25.5 },
         ],
-        speculars: [{ x: 496, y: 256, width: 92, height: 18, rgb: '255, 178, 92', alpha: 0.14, seed: 25.6 }],
+        speculars: [
+          { x: 496, y: 256, width: 92, height: 18, rgb: '255, 178, 92', alpha: 0.14, seed: 25.6 },
+          { x: 196, y: 248, width: 96, height: 16, rgb: '132, 174, 255', alpha: 0.10, seed: 25.7 },
+        ],
         framing: 'timber_eaves',
       };
 
@@ -4682,7 +4770,10 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
         ambientAlpha: 0.0,
         edgeVignetteAlpha: 0.14,
         edgeVignetteRgb: '20, 22, 32',
-        crevices: [{ y: 198, thickness: 3, alpha: 0.24 }],
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.26 },
+          { y: 201, x0: 492, x1: 640, thickness: 2, alpha: 0.18 },
+        ],
         shafts: [
           {
             x: 332,
@@ -4701,9 +4792,248 @@ function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLi
           { x: 378, y: 148, radius: 92, rgb: '255, 236, 158', intensity: 0.18, aspect: 0.72, seed: 26.2 },
           { x: 280, y: 268, radius: 108, rgb: '255, 240, 176', intensity: 0.12, aspect: 0.34, seed: 26.3 },
         ],
+        speculars: [
+          { x: 332, y: 262, width: 124, height: 16, rgb: '255, 240, 178', alpha: 0.11, seed: 26.4 },
+        ],
         framing: 'foliage_boughs',
       };
   }
+}
+
+// ============================================================================
+// Bounded LRU Offscreen Stage Backdrop Cache (1280×720 HiDPI, Max 6 Stages)
+// Eliminates redundant per-frame architectural wall/floor/furniture redraws
+// while keeping rain, storm, fire, sparks, petals, actors & lighting at 60 FPS.
+// ============================================================================
+
+const STAGE_BACKDROP_CACHE_MAX = 6;
+
+interface StageBackdropCacheEntry {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  contentKey: string;
+  bakedTick: number;
+  lastUsedSeq: number;
+}
+
+const stageBackdropCache = new Map<StoryStageTheme, StageBackdropCacheEntry>();
+let stageBackdropLruSeq = 0;
+
+/**
+ * Per-stage backdrop re-bake cadence:
+ *  - 0 = pure static architectural base baked ONCE per contentKey (60 FPS live overlay handles motion)
+ *  - >0 = quantized ambient Hz for slow background shimmer/clouds/clocks (4×–7.5× fewer redraws)
+ */
+function getStageBackdropBakeHz(stage: StoryStageTheme): number {
+  switch (stage) {
+    case 'bedroom_night':
+    case 'rainy_street':
+    case 'mansion_living':
+    case 'winter_watch':
+    case 'spring_dawn':
+      return 0;
+    case 'school_gate':
+    case 'exam_hall':
+    case 'homestead_yard':
+      return 10;
+    case 'attic_guestroom':
+    case 'fortress_rooftop':
+      return 12;
+    case 'airport_dawn':
+      return 15;
+    case 'computer_midnight':
+    case 'backstage_mirror':
+    case 'banquet_hall':
+    case 'boardroom_glass':
+    case 'crystal_ballroom':
+    case 'supermarket_rush':
+    default:
+      return 8;
+  }
+}
+
+function acquireStageBackdropEntry(stage: StoryStageTheme): StageBackdropCacheEntry | null {
+  if (typeof document === 'undefined') return null;
+  const existing = stageBackdropCache.get(stage);
+  if (existing) {
+    existing.lastUsedSeq = ++stageBackdropLruSeq;
+    return existing;
+  }
+  if (stageBackdropCache.size >= STAGE_BACKDROP_CACHE_MAX) {
+    let oldestKey: StoryStageTheme | null = null;
+    let oldestSeq = Infinity;
+    for (const [k, v] of stageBackdropCache.entries()) {
+      if (v.lastUsedSeq < oldestSeq) {
+        oldestSeq = v.lastUsedSeq;
+        oldestKey = k;
+      }
+    }
+    if (oldestKey !== null) {
+      stageBackdropCache.delete(oldestKey);
+    }
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = STAGE_W * 2;
+  canvas.height = STAGE_H * 2;
+  const bctx = canvas.getContext('2d');
+  if (!bctx) return null;
+  bctx.imageSmoothingEnabled = false;
+  const entry: StageBackdropCacheEntry = {
+    canvas,
+    ctx: bctx,
+    contentKey: '',
+    bakedTick: Number.NaN,
+    lastUsedSeq: ++stageBackdropLruSeq,
+  };
+  stageBackdropCache.set(stage, entry);
+  return entry;
+}
+
+function drawStoryStageBase(
+  ctx: CanvasRenderingContext2D,
+  state: StoryStageRenderState,
+  bakeTime: number
+): void {
+  switch (state.stage) {
+    case 'bedroom_night':
+      drawBedroomNightStageBase(ctx, state.bookId, state.screenDisplayText);
+      break;
+    case 'school_gate':
+      drawSchoolGateStageBase(ctx, bakeTime);
+      break;
+    case 'exam_hall':
+      drawExamHallStage(ctx, bakeTime);
+      break;
+    case 'computer_midnight':
+      drawComputerMidnightStage(ctx, bakeTime, state.screenDisplayText, state.bookId);
+      break;
+    case 'rainy_street':
+      drawRainyStreetStageBase(ctx, state.bookId);
+      break;
+    case 'backstage_mirror':
+      drawBackstageMirrorStage(ctx, bakeTime);
+      break;
+    case 'banquet_hall':
+      drawBanquetHallStage(
+        ctx,
+        bakeTime,
+        state.screenDisplayText,
+        state.projectorRevealed,
+        state.activeFx
+      );
+      break;
+    case 'airport_dawn':
+      drawAirportDawnStage(ctx, bakeTime);
+      break;
+    case 'mansion_living':
+      drawMansionLivingStageBase(ctx);
+      break;
+    case 'attic_guestroom':
+      drawAtticGuestroomStage(ctx, bakeTime);
+      break;
+    case 'boardroom_glass':
+      drawBoardroomGlassStage(
+        ctx,
+        bakeTime,
+        state.screenDisplayText,
+        state.projectorRevealed,
+        state.activeFx
+      );
+      break;
+    case 'crystal_ballroom':
+      drawCrystalBallroomStage(
+        ctx,
+        bakeTime,
+        state.screenDisplayText,
+        state.projectorRevealed,
+        state.activeFx
+      );
+      break;
+    case 'supermarket_rush':
+      drawSupermarketRushStage(ctx, bakeTime);
+      break;
+    case 'homestead_yard':
+      drawHomesteadYardStageBase(ctx, bakeTime);
+      break;
+    case 'fortress_rooftop':
+      drawFortressRooftopStageBase(ctx, bakeTime);
+      break;
+    case 'winter_watch':
+      drawWinterWatchStageBase(ctx);
+      break;
+    case 'spring_dawn':
+      drawSpringDawnStageBase(ctx);
+      break;
+  }
+}
+
+function drawStoryStageLiveOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: StoryStageRenderState
+): void {
+  switch (state.stage) {
+    case 'bedroom_night':
+      drawBedroomNightStageLive(ctx, state.time, state.bookId);
+      break;
+    case 'school_gate':
+      drawSchoolGateStageLive(ctx, state.time);
+      break;
+    case 'rainy_street':
+      drawRainyStreetStageLive(ctx, state.time);
+      break;
+    case 'mansion_living':
+      drawMansionLivingStageLive(ctx, state.time);
+      break;
+    case 'homestead_yard':
+      drawHomesteadYardStageLive(ctx, state.time);
+      break;
+    case 'fortress_rooftop':
+      drawFortressRooftopStageLive(ctx, state.time);
+      break;
+    case 'winter_watch':
+      drawWinterWatchStageLive(ctx, state.time);
+      break;
+    case 'spring_dawn':
+      drawSpringDawnStageLive(ctx, state.time);
+      break;
+    default:
+      break;
+  }
+}
+
+function drawCachedStoryStageBackdrop(
+  ctx: CanvasRenderingContext2D,
+  state: StoryStageRenderState
+): void {
+  const entry = acquireStageBackdropEntry(state.stage);
+  if (!entry) {
+    drawStoryStageBase(ctx, state, state.time);
+    drawStoryStageLiveOverlay(ctx, state);
+    return;
+  }
+
+  const hz = getStageBackdropBakeHz(state.stage);
+  const targetTick = hz > 0 ? Math.floor(state.time * hz) : 0;
+  const isRevealed = Boolean(state.projectorRevealed || state.activeFx === 'projector_reveal');
+  const contentKey = `${state.bookId ?? ''}|${isRevealed ? 1 : 0}|${state.screenDisplayText ?? ''}`;
+
+  if (entry.contentKey !== contentKey || entry.bakedTick !== targetTick) {
+    const bctx = entry.ctx;
+    bctx.save();
+    bctx.setTransform(2, 0, 0, 2, 0, 0);
+    bctx.imageSmoothingEnabled = false;
+    bctx.clearRect(0, 0, STAGE_W, STAGE_H);
+    const bakeTime = hz > 0 ? targetTick / hz : 0;
+    drawStoryStageBase(bctx, state, bakeTime);
+    bctx.restore();
+    entry.contentKey = contentKey;
+    entry.bakedTick = targetTick;
+  }
+
+  // Blit cached 1280×720 offscreen backing store 1:1 into logical 640×360 stage coordinates
+  ctx.drawImage(entry.canvas, 0, 0, STAGE_W, STAGE_H);
+  // Layer silky 60 FPS animated stage details on top
+  drawStoryStageLiveOverlay(ctx, state);
 }
 
 export function renderStoryStage(
@@ -4736,78 +5066,8 @@ export function renderStoryStage(
     }
   }
 
-  // 1. Bespoke Koi-Density Backdrop
-  switch (state.stage) {
-    case 'bedroom_night':
-      drawBedroomNightStage(ctx, state.time, state.bookId, state.screenDisplayText);
-      break;
-    case 'school_gate':
-      drawSchoolGateStage(ctx, state.time);
-      break;
-    case 'exam_hall':
-      drawExamHallStage(ctx, state.time);
-      break;
-    case 'computer_midnight':
-      drawComputerMidnightStage(ctx, state.time, state.screenDisplayText, state.bookId);
-      break;
-    case 'rainy_street':
-      drawRainyStreetStage(ctx, state.time, state.bookId);
-      break;
-    case 'backstage_mirror':
-      drawBackstageMirrorStage(ctx, state.time);
-      break;
-    case 'banquet_hall':
-      drawBanquetHallStage(
-        ctx,
-        state.time,
-        state.screenDisplayText,
-        state.projectorRevealed,
-        state.activeFx
-      );
-      break;
-    case 'airport_dawn':
-      drawAirportDawnStage(ctx, state.time);
-      break;
-    case 'mansion_living':
-      drawMansionLivingStage(ctx, state.time);
-      break;
-    case 'attic_guestroom':
-      drawAtticGuestroomStage(ctx, state.time);
-      break;
-    case 'boardroom_glass':
-      drawBoardroomGlassStage(
-        ctx,
-        state.time,
-        state.screenDisplayText,
-        state.projectorRevealed,
-        state.activeFx
-      );
-      break;
-    case 'crystal_ballroom':
-      drawCrystalBallroomStage(
-        ctx,
-        state.time,
-        state.screenDisplayText,
-        state.projectorRevealed,
-        state.activeFx
-      );
-      break;
-    case 'supermarket_rush':
-      drawSupermarketRushStage(ctx, state.time);
-      break;
-    case 'homestead_yard':
-      drawHomesteadYardStage(ctx, state.time);
-      break;
-    case 'fortress_rooftop':
-      drawFortressRooftopStage(ctx, state.time);
-      break;
-    case 'winter_watch':
-      drawWinterWatchStage(ctx, state.time);
-      break;
-    case 'spring_dawn':
-      drawSpringDawnStage(ctx, state.time);
-      break;
-  }
+  // 1. Bespoke Koi-Density Backdrop (Bounded LRU 1280×720 Offscreen Cache + 60 FPS Live Stage FX)
+  drawCachedStoryStageBackdrop(ctx, state);
 
   // 1.25 Layer 1.25 — 16+ Horror Grime Details (Dried Crimson Stains, Claw Scratches, Cobwebs, Shadow Eyes)
   const grimeCfg = getStoryHorrorGrimeConfig(state);

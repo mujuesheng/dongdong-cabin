@@ -698,7 +698,7 @@ export function CabinPage() {
   const isOutdoor = OUTDOOR_SET.has(zone);
 
   return (
-    <div className="pixel-ui-scope">
+    <div className="pixel-ui-scope h-full w-full">
       {zone === 'dungeon' ? (
         <ErrorBoundary
           label="福瑞地牢冒险"

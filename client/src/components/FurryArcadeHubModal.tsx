@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -61,10 +62,22 @@ const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; icon
   { id: 'puzzle', label: '益智/刷题/消消', icon: 'book' },
 ];
 
+function renderPixelCopy(text: string) {
+  if (!text.includes('{honey}')) return text;
+  const parts = text.split('{honey}');
+  return parts.map((part, idx) => (
+    <span key={idx}>
+      {part}
+      {idx < parts.length - 1 && (
+        <PixelUiIcon name="honey" size={12} className="-mt-0.5 ml-0.5" />
+      )}
+    </span>
+  ));
+}
+
 const ARCADE_GAMES: Array<{
-  id: 'dungeon' | 'dorm' | 'train' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'leetcode100' | 'gaokao' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
+  id: PixelArcadeIconId;
   category: Exclude<ArcadeCategory, 'all'>;
-  emoji: string;
   title: string;
   tag: string;
   difficulty: string;
@@ -75,7 +88,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'dungeon',
     category: 'flagship',
-    emoji: '🐾',
     title: '福瑞的地牢冒险',
     tag: '大型肉鸽',
     difficulty: '难度：1-1 → 3-5 渐进',
@@ -86,7 +98,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'dorm',
     category: 'flagship',
-    emoji: '🌙',
     title: '躺平发育·猛鬼宿舍',
     tag: '塔防/扮演鬼',
     difficulty: '难度：经典 / 无尽 / 猎梦者模式',
@@ -97,18 +108,16 @@ const ARCADE_GAMES: Array<{
   {
     id: 'train',
     category: 'flagship',
-    emoji: '🚂',
     title: 'K404 午夜规则怪谈列车',
     tag: '规则怪谈主线',
     difficulty: '难度：6节高精车厢 · 真假规则 · 3重结局',
-    desc: '中式微恐规则怪谈（无贴脸吓人）！穿行硬座/餐车/软卧/洗手间/行李车/驾驶舱，通关永久解锁【🌊 潮汐灯塔海滨镇】！',
+    desc: '中式微恐规则怪谈（无贴脸吓人）！穿行硬座/餐车/软卧/洗手间/行李车/驾驶舱，通关永久解锁【潮汐灯塔海滨镇】！',
     gradient: 'from-rose-950/95 to-slate-950/95',
     border: 'border-rose-400/80',
   },
   {
     id: 'skyrunner3d',
     category: 'flagship',
-    emoji: '🌌',
     title: '3D 星穹滑翔跑酷',
     tag: 'Three.js 3D',
     difficulty: '难度：5大宇宙生态渐进加速',
@@ -119,7 +128,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'rhythm',
     category: 'action',
-    emoji: '🎵',
     title: '福瑞像素节奏大师',
     tag: '4键音游',
     difficulty: '难度：樱花漫步 → 夜市爵士 → 星穹终曲',
@@ -130,7 +138,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'breakout',
     category: 'action',
-    emoji: '🧱',
     title: '霓虹像素打砖块',
     tag: '街机爽游',
     difficulty: '难度：5大关卡 + 机甲Boss墙 + 无尽',
@@ -141,7 +148,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'pinball',
     category: 'action',
-    emoji: '⚡',
     title: '福瑞霓虹像素弹珠台',
     tag: '物理弹珠',
     difficulty: '难度：3大主题台面 + 3球狂欢 Multiball',
@@ -152,7 +158,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'cipher',
     category: 'puzzle',
-    emoji: '🔐',
     title: '福瑞星穹机关密室',
     tag: '6室硬核解谜',
     difficulty: '难度：★点灯 → ★★★激光折射 → ★★★★★传送棱镜',
@@ -163,7 +168,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'liarsBar',
     category: 'board',
-    emoji: '🦊',
     title: '福瑞骗子酒馆',
     tag: '心理博弈',
     difficulty: '难度：新手桌 → 老千 → 赌王厅',
@@ -174,7 +178,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'landlord',
     category: 'board',
-    emoji: '🃏',
     title: '福瑞欢乐斗地主',
     tag: '经典牌局',
     difficulty: '难度：茶馆 → 精英 → 雀神擂台',
@@ -185,7 +188,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'pacman',
     category: 'action',
-    emoji: '👻',
     title: '光追恐怖吃豆人',
     tag: '2D光追',
     difficulty: '难度：5阶迷宫递进 + 无尽',
@@ -196,7 +198,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'minesweeper',
     category: 'puzzle',
-    emoji: '💣',
     title: '福瑞像素扫雷',
     tag: '益智解谜',
     difficulty: '难度：萌新 → 森林 → 专家 → 噩梦',
@@ -207,7 +208,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'gomoku',
     category: 'board',
-    emoji: '♟️',
     title: '福瑞星辰五子棋',
     tag: '棋圣AI',
     difficulty: '难度：柴犬学徒 → 银狐 → 玄猫棋圣',
@@ -218,7 +218,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'furry2048',
     category: 'puzzle',
-    emoji: '🦊',
     title: '福瑞萌宠 2048',
     tag: '进化合成',
     difficulty: '难度：仓鼠 → 柯基 → 九尾狐(2048) → 无尽',
@@ -229,7 +228,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'neonsnake',
     category: 'action',
-    emoji: '🐍',
     title: '霓虹星穹贪吃蛇',
     tag: '传送狂飙',
     difficulty: '难度：绒草牧场 → 传送门 → 赛博迷宫 → 星穹狂飙',
@@ -240,7 +238,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'memory',
     category: 'puzzle',
-    emoji: '🃏',
     title: '福瑞记忆翻牌大挑战',
     tag: '3D翻牌',
     difficulty: '难度：4×3 → 4×4 → 6×4 → 6×6 深渊',
@@ -251,7 +248,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'galaga',
     category: 'action',
-    emoji: '🛸',
     title: '星穹像素弹幕防御战',
     tag: '弹幕射击',
     difficulty: '难度：5大舰队波次 + 暗影母舰 Boss',
@@ -262,18 +258,16 @@ const ARCADE_GAMES: Array<{
   {
     id: 'tetris',
     category: 'puzzle',
-    emoji: '🧩',
     title: '霓虹像素俄罗斯方块',
     tag: '经典消除',
     difficulty: '难度：Lv.1 休闲 → Lv.15 狂飙',
-    desc: '现代 7-Bag + SRS 踢墙 + Hold 暂存 + 幽灵落点！四行连消触发星穹爆破 +8🍯',
+    desc: '现代 7-Bag + SRS 踢墙 + Hold 暂存 + 幽灵落点！四行连消触发星穹爆破 +8{honey}',
     gradient: 'from-violet-950/95 to-fuchsia-950/90',
     border: 'border-violet-300/80',
   },
   {
     id: 'archery',
     category: 'action',
-    emoji: '🏹',
     title: '福瑞像素箭术大赛',
     tag: '物理弹道',
     difficulty: '难度：5轮风力递增 · 移动靶 & 气球',
@@ -284,7 +278,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'monopoly',
     category: 'board',
-    emoji: '🎲',
     title: '福瑞大富翁·小镇环游',
     tag: '棋盘策略',
     difficulty: '难度：轻松12轮 → 经典16轮 → 大亨20轮',
@@ -295,7 +288,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'whack',
     category: 'action',
-    emoji: '🔨',
     title: '福瑞像素疾风打地鼠',
     tag: '反应狂潮',
     difficulty: '难度：悠闲草地 → 夜市嘉年华 → 极速狂潮',
@@ -306,7 +298,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'mahjong',
     category: 'puzzle',
-    emoji: '🀄',
     title: '福瑞麻将连连看',
     tag: '立体消消',
     difficulty: '难度：樱花40张 → 夜市64张 → 皇宫88张',
@@ -317,7 +308,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'racer',
     category: 'flagship',
-    emoji: '🏎️',
     title: '霓虹星穹像素赛车',
     tag: 'OutRun伪3D',
     difficulty: '难度：日落海滨 → 樱花山谷 → 赛博高架',
@@ -328,7 +318,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'gaokao',
     category: 'puzzle',
-    emoji: '🎓',
     title: '高考六科 · 零基础学院',
     tag: '6科85讲·趣味刷题',
     difficulty: '数·物·化·生·英·语 全6科 · 85讲大白话 + 180题RPG打怪',
@@ -339,7 +328,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'csquiz',
     category: 'puzzle',
-    emoji: '🧠',
     title: '东东计科·刷题像素擂台',
     tag: '100道期末真题',
     difficulty: '10大科目：OS / 计网 / C++ / 数逻 / 离散 / 高数线代等',
@@ -350,7 +338,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'demidovich',
     category: 'puzzle',
-    emoji: '📐',
     title: '吉米多维奇 · LaTeX刷题',
     tag: '数学分析·AI评阅',
     difficulty: '全8章60道经典名题 · ★1 基础 → ★5 费曼大师',
@@ -361,7 +348,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'leetcode100',
     category: 'puzzle',
-    emoji: '💻',
     title: '力扣热题 100 · 在线刷题',
     tag: '算法·在线判题',
     difficulty: '全15大算法专题 100 题 · 简单 / 中等 / 困难',
@@ -372,10 +358,9 @@ const ARCADE_GAMES: Array<{
   {
     id: 'blackjack',
     category: 'board',
-    emoji: '🃏',
     title: '福瑞幸运 21 点茶馆',
     tag: '狐狸荷官',
-    difficulty: '场次：免费练习 / 10 / 25 / 50 🍯',
+    difficulty: '场次：免费练习 / 10 / 25 / 50 {honey}',
     desc: '6副牌茶馆牌局！要牌/停牌/双倍下注，自然黑杰克 2.5× 爆奖与狐狸阿东趣味互动',
     gradient: 'from-emerald-950/95 to-green-950/90',
     border: 'border-emerald-300/80',
@@ -383,7 +368,6 @@ const ARCADE_GAMES: Array<{
   {
     id: 'bubble',
     category: 'puzzle',
-    emoji: '🫧',
     title: '福瑞星光泡泡龙',
     tag: '折射连消',
     difficulty: '关卡：樱花 → 蜂巢 → 晶塔 → 城堡 + 无尽',
@@ -518,7 +502,7 @@ export function FurryArcadeHubModal({
                   福瑞像素游艺厅
                 </h2>
                 <span className="px-plate text-[10px] sm:text-[11px]">
-                  {ARCADE_GAMES.length} 款机台
+                  {availableGames.length} 款机台
                 </span>
               </div>
 
@@ -570,13 +554,19 @@ export function FurryArcadeHubModal({
             </div>
 
             {/* Category Filter Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2">
+            <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2">
               {ARCADE_CATEGORIES.map((cat) => {
                 const isActive = activeCat === cat.id;
                 const count =
                   cat.id === 'all'
-                    ? ARCADE_GAMES.length
-                    : ARCADE_GAMES.filter((g) => g.category === cat.id).length;
+                    ? availableGames.length
+                    : availableGames.filter((g) => g.category === cat.id).length;
+                const displayLabel =
+                  cat.id === 'all'
+                    ? `全部 ${availableGames.length}`
+                    : cat.id === 'puzzle' && !EDITION.hasStudyFeatures
+                      ? '益智/解谜/消消'
+                      : cat.label;
                 return (
                   <button
                     key={cat.id}
@@ -589,7 +579,7 @@ export function FurryArcadeHubModal({
                     className={`px-btn shrink-0 ${isActive ? 'px-btn-accent' : ''}`}
                   >
                     <PixelUiIcon name={cat.icon} size={15} />
-                    <span>{cat.label}</span>
+                    <span>{displayLabel}</span>
                     {cat.id !== 'all' && (
                       <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[10px] opacity-90">{count}</span>
                     )}
@@ -609,7 +599,7 @@ export function FurryArcadeHubModal({
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-3xl leading-none">{g.emoji}</span>
+                      <PixelArcadeCartridgeIcon id={g.id} size={28} />
                       <span className="px-plate text-[10px]">
                         {g.tag}
                       </span>
@@ -617,8 +607,12 @@ export function FurryArcadeHubModal({
                     <h3 className="mt-2.5 text-base font-black text-white group-hover:text-cyan-200">
                       {g.title}
                     </h3>
-                    <div className="mt-0.5 text-[10px] font-bold text-cyan-300/90">{g.difficulty}</div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--px-fg)]/85">{g.desc}</p>
+                    <div className="mt-0.5 text-[10px] font-bold text-cyan-300/90">
+                      {renderPixelCopy(g.difficulty)}
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--px-fg)]/85">
+                      {renderPixelCopy(g.desc)}
+                    </p>
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2 text-[11px] font-black text-amber-300">
                     <span className="inline-flex items-center gap-1">

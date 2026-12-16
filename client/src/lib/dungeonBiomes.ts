@@ -1491,13 +1491,193 @@ function lerpHex(a: string, b: string, t: number): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${bl.toString(16).padStart(2, '0')}`;
 }
 
-function drawSteppedSky(ctx: CanvasRenderingContext2D, pal: BiomePalette): void {
-  const bands = 14;
+/** 4×4 Bayer ordered dithering matrix for authentic 16-bit sky & mist banding (zero shadowBlur). */
+const BAYER_4X4: readonly (readonly number[])[] = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+const PARALLAX_TILE_W = 960; // > W (800), evenly divisible by 3, 4, 5, 6, 8, 10, 12, 15, 16
+const PARALLAX_PAD_TOP = 24;
+const PARALLAX_PAD_BOT = 96;
+const PARALLAX_LAYER_H = H + PARALLAX_PAD_TOP + PARALLAX_PAD_BOT;
+const MAX_BIOME_BACKDROP_CACHE = 6;
+
+interface BiomeBackdropCacheEntry {
+  skyCanvas: HTMLCanvasElement;
+  farCanvas: HTMLCanvasElement;
+  midCanvas: HTMLCanvasElement;
+}
+
+const biomeBackdropCache = new Map<string, BiomeBackdropCacheEntry>();
+
+/** Stamps a drawing callback seamlessly across a periodic horizontal tile of width `tileW`. */
+function stampTiled(
+  tileW: number,
+  x: number,
+  margin: number,
+  drawAt: (px: number) => void
+): void {
+  const wx = Math.round(wrap(x, tileW));
+  drawAt(wx);
+  if (wx < margin) drawAt(wx + tileW);
+  if (wx > tileW - margin) drawAt(wx - tileW);
+}
+
+/** Computes exact pixel-locked screen X coordinate(s) matching a baked `PARALLAX_TILE_W` layer. */
+function tileScreenX(tileX: number, scrollX: number, margin = 120): number[] {
+  const tw = PARALLAX_TILE_W;
+  const sx = Math.round(wrap(scrollX, tw));
+  const out: number[] = [];
+  const x0 = Math.round(tileX) - sx;
+  if (x0 >= -margin && x0 <= W + margin) out.push(x0);
+  const x1 = x0 + tw;
+  if (x1 >= -margin && x1 <= W + margin) out.push(x1);
+  return out;
+}
+
+/** Blits a horizontally seamless offscreen parallax canvas onto the viewport without clipping or gaps. */
+function blitTiledLayer(
+  ctx: CanvasRenderingContext2D,
+  tile: HTMLCanvasElement,
+  scrollX: number,
+  offsetY: number
+): void {
+  const tw = tile.width;
+  const sx = Math.round(wrap(scrollX, tw));
+  const x0 = -sx;
+  const y0 = Math.round(offsetY);
+  ctx.drawImage(tile, x0, y0);
+  if (x0 + tw < W) {
+    ctx.drawImage(tile, x0 + tw, y0);
+  }
+}
+
+/** Draws a 2px-stepped 4×4 Bayer ordered dithering transition strip between two colors. */
+function drawBayerDitherBand(
+  ctx: CanvasRenderingContext2D,
+  yStart: number,
+  rows: number,
+  colLower: string,
+  cellSize = 2
+): void {
+  ctx.fillStyle = colLower;
+  for (let row = 0; row < rows; row++) {
+    const threshold = Math.round(((row + 1) / (rows + 1)) * 16);
+    const py = yStart + row * cellSize;
+    if (py < 0 || py >= H) continue;
+    const bRow = BAYER_4X4[row & 3];
+    for (let x = 0; x < W; x += cellSize) {
+      const bx = (x / cellSize) & 3;
+      if (bRow[bx] < threshold) {
+        ctx.fillRect(x, py, cellSize, cellSize);
+      }
+    }
+  }
+}
+
+/** Crisp stepped pixel glowing lantern / window / crystal pin (zero shadowBlur). */
+function drawPixelGlowPin(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  coreCol: string,
+  haloCol: string,
+  radius = 3
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  rect(ctx, ix - radius - 2, iy - radius - 2, (radius + 2) * 2, (radius + 2) * 2, haloCol);
+  ctx.globalAlpha = 0.42;
+  rect(ctx, ix - radius, iy - radius, radius * 2, radius * 2, haloCol);
+  ctx.globalAlpha = 1;
+  rect(ctx, ix - 1, iy - 1, 2, 2, coreCol);
+  ctx.restore();
+}
+
+function drawSteppedSky(
+  ctx: CanvasRenderingContext2D,
+  pal: BiomePalette,
+  style?: BiomeBackdropStyle
+): void {
+  const bands = 10;
   const bh = Math.ceil(H / bands);
+  const bandCols: string[] = [];
   for (let i = 0; i < bands; i++) {
     const t = i / (bands - 1);
-    const col = t < 0.5 ? lerpHex(pal.skyTop, pal.skyMid, t * 2) : lerpHex(pal.skyMid, pal.skyBot, (t - 0.5) * 2);
+    const col =
+      t < 0.5
+        ? lerpHex(pal.skyTop, pal.skyMid, t * 2)
+        : lerpHex(pal.skyMid, pal.skyBot, (t - 0.5) * 2);
+    bandCols.push(col);
     rect(ctx, 0, i * bh, W, bh + 1, col);
+  }
+  // 2px stepped 4×4 Bayer dithering transition rows between every sky color band
+  for (let i = 0; i < bands - 1; i++) {
+    const seamY = (i + 1) * bh - 4;
+    drawBayerDitherBand(ctx, seamY, 4, bandCols[i + 1], 2);
+  }
+
+  // Subtle 16-bit atmospheric horizon mist band near lower sky (Bayer-dithered edge)
+  const mistY = H - 104;
+  const mistCol = lerpHex(pal.skyBot, pal.farHi, 0.18);
+  drawBayerDitherBand(ctx, mistY, 5, mistCol, 2);
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  rect(ctx, 0, mistY + 10, W, H - (mistY + 10), mistCol);
+  ctx.restore();
+
+  // Static distant pixel stars / upper-sky atmosphere baked into skyCanvas (zero per-frame cost!)
+  const hasStars =
+    style === 'forest' ||
+    style === 'snow' ||
+    style === 'sakura' ||
+    style === 'castle' ||
+    style === 'office' ||
+    style === 'pyramid' ||
+    style === 'cyber' ||
+    style === 'astral' ||
+    style === 'graveyard' ||
+    style === 'palace' ||
+    style === 'candy';
+  if (hasStars) {
+    const starCount = style === 'astral' ? 46 : style === 'snow' || style === 'graveyard' ? 30 : 20;
+    for (let s = 0; s < starCount; s++) {
+      const sx = Math.round(hash2d(s, 173) * (W - 8)) + 4;
+      const sy = Math.round(hash2d(s, 389) * (H * 0.52)) + 6;
+      const bright = hash2d(s, 701) > 0.68;
+      const col = bright ? '#ffffff' : pal.sporeA;
+      ctx.save();
+      ctx.globalAlpha = bright ? 0.68 : 0.36;
+      rect(ctx, sx, sy, 2, 2, col);
+      if (bright && s % 3 === 0) {
+        ctx.globalAlpha = 0.28;
+        rect(ctx, sx - 2, sy, 6, 2, pal.sporeB);
+        rect(ctx, sx, sy - 2, 2, 6, pal.sporeB);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Indoor / architectural static backdrop patterns baked into skyCanvas
+  if (style === 'prison') {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < H; y += 20) {
+      ctx.fillRect(0, y, W, 2);
+      const offset = (Math.floor(y / 20) % 2) * 20;
+      for (let x = offset; x < W; x += 40) {
+        ctx.fillRect(x, y, 2, 20);
+      }
+    }
+  } else if (style === 'matrix') {
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
+    for (let y = 0; y < H; y += 24) {
+      ctx.fillRect(0, y, W, 1);
+    }
   }
 }
 
@@ -1518,6 +1698,23 @@ function drawLightBeams(ctx: CanvasRenderingContext2D, beamRgba: string, camX: n
     ctx.closePath();
     ctx.fill();
   }
+  ctx.restore();
+}
+
+/** Subtle stepped pixel boss aura atmospheric pulse (zero shadowBlur). */
+function drawBossAuraPulse(ctx: CanvasRenderingContext2D, auraColor: string, now: number): void {
+  const pulse = 0.08 + 0.07 * Math.sin(now * 0.0045);
+  ctx.save();
+  ctx.fillStyle = auraColor;
+  // Stepped corner & top vignette atmospheric bands
+  ctx.globalAlpha = pulse * 0.85;
+  ctx.fillRect(0, 0, W, 14);
+  ctx.fillRect(0, H - 18, W, 18);
+  ctx.globalAlpha = pulse * 0.45;
+  ctx.fillRect(0, 14, W, 14);
+  ctx.fillRect(0, H - 34, W, 16);
+  ctx.fillRect(0, 0, 18, H);
+  ctx.fillRect(W - 18, 0, 18, H);
   ctx.restore();
 }
 
@@ -2140,14 +2337,1185 @@ function drawPixelStarRing(
 }
 
 // ============================================================================
-// 5. Rich 24-Theme Parallax Backdrop Renderer (640×360)
+// 5. Offscreen Multi-Layer Parallax Cache + Rich 24-Theme Backdrop Renderer
 // ============================================================================
+
+/** Bakes static Far Silhouette Layer (0.22x parallax) once per biome onto a seamless 960px tile. */
+function bakeFarLayer(
+  ctx: CanvasRenderingContext2D,
+  pal: BiomePalette,
+  style: BiomeBackdropStyle
+): void {
+  const TW = PARALLAX_TILE_W;
+  const BOT = H + PARALLAX_PAD_BOT;
+
+  switch (style) {
+    case 'forest': {
+      // Far misty serrated conifer ridges + rim highlights + glowing woodland firefly lanterns
+      for (let i = 0; i < 15; i++) {
+        const h = 92 + Math.floor(hash2d(i, 11) * 76);
+        const baseY = H - 24;
+        stampTiled(TW, i * 64 + 24, 60, (sx) => {
+          drawPixelNotchedTree(ctx, sx, baseY, h, pal.farCol, pal.farHi);
+          // Crisp 1px apex rim highlight & distant glowing lantern nestled in foliage
+          rect(ctx, sx - 1, baseY - h - 4, 2, 4, pal.midAccent);
+          if (i % 3 === 1) {
+            drawPixelGlowPin(ctx, sx + 8, baseY - Math.round(h * 0.45), '#fef08a', pal.sporeA, 2);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'temple': {
+      // Far stepped ziggurat silhouettes with gold top rims & glowing sanctuary torches
+      for (let i = 0; i < 4; i++) {
+        stampTiled(TW, i * 240 + 120, 90, (zx) => {
+          for (let step = 0; step < 5; step++) {
+            const sw = 128 - step * 20;
+            const sy = H - 36 - step * 24;
+            rect(ctx, zx - (sw >> 1), sy, sw, 26, pal.farCol);
+            // 1px sunlit sandstone rim + carved trim line
+            rect(ctx, zx - (sw >> 1), sy, sw, 2, pal.farHi);
+            rect(ctx, zx - (sw >> 1) + 4, sy + 2, sw - 8, 1, pal.midAccent);
+            // Recessed sanctuary doorway with glowing torch pin
+            rect(ctx, zx - 7, sy + 6, 14, 20, pal.skyMid);
+            if (step === 0 || step === 4) {
+              drawPixelGlowPin(ctx, zx, sy + 14, '#fef08a', '#f59e0b', 3);
+            }
+          }
+          // Stepped summit altar spire
+          rect(ctx, zx - 10, H - 164, 20, 8, pal.farCol);
+          rect(ctx, zx - 10, H - 164, 20, 2, pal.rockTrim);
+        });
+      }
+      break;
+    }
+
+    case 'snow': {
+      // Far snowy alpine peaks with crisp sunlit/shadowed ridges & distant glowing mountain watchtowers
+      for (let i = 0; i < 6; i++) {
+        const mh = 118 + (i % 3) * 32;
+        stampTiled(TW, i * 160 + 70, 110, (mx) => {
+          for (let step = 0; step < 15; step++) {
+            const sw = 8 + step * 13;
+            const sy = H - mh + step * 9;
+            rect(ctx, mx - (sw >> 1), sy, sw, 10, pal.farCol);
+            if (step < 5) {
+              rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.58), 10, '#e0f2fe');
+              rect(ctx, mx, sy, Math.round(sw * 0.42), 10, '#bae6fd');
+              rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.55), 1, '#ffffff');
+            } else {
+              rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.35), 4, pal.farHi);
+            }
+          }
+          // Warm glowing alpine watchtower window on alternating foothill ridges
+          if (i % 2 === 0) {
+            const wx = mx + 26;
+            const wy = H - 56;
+            rect(ctx, wx - 6, wy - 14, 12, 22, pal.farCol);
+            rect(ctx, wx - 8, wy - 16, 16, 3, '#e0f2fe');
+            drawPixelGlowPin(ctx, wx, wy - 6, '#fef08a', '#f59e0b', 2);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'fungal': {
+      // Far colossal domed bioluminescent mushrooms with glowing rim caps & mycelium veins
+      for (let i = 0; i < 8; i++) {
+        const h = 112 + (i % 3) * 34;
+        const capRx = 30 + (i % 2) * 12;
+        const capRy = 18 + (i % 2) * 6;
+        const spotCol = i % 2 === 0 ? pal.sporeA : pal.sporeB;
+        stampTiled(TW, i * 120 + 50, 65, (mx) => {
+          drawPixelMushroom(
+            ctx,
+            mx,
+            H - h,
+            BOT,
+            capRx,
+            capRy,
+            pal.farCol,
+            pal.skyBot,
+            pal.farCol,
+            pal.farHi,
+            spotCol
+          );
+          // Crisp bioluminescent mycelium veins climbing stalk
+          rect(ctx, mx - 2, H - h + 18, 2, 28, pal.midAccent);
+          drawPixelGlowPin(ctx, mx - Math.round(capRx * 0.3), H - h - Math.round(capRy * 0.45), '#ffffff', spotCol, 2);
+        });
+      }
+      break;
+    }
+
+    case 'swamp': {
+      // Far crooked forked dead cypress trees + eerie will-o'-wisp pixel lanterns
+      for (let i = 0; i < 10; i++) {
+        const topY = 62 + (i % 3) * 18;
+        stampTiled(TW, i * 96 + 44, 60, (tx) => {
+          drawPixelGnarledTree(ctx, tx, topY, H + 12, pal.farCol, pal.farHi, i);
+          if (i % 2 === 0) {
+            drawPixelGlowPin(ctx, tx + (i % 4 === 0 ? 16 : -16), topY + 46, '#ecfccb', pal.midAccent, 3);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'candy': {
+      // Far pastel frosting hills + crisp circular swirl lollipops (upgraded from boxy octagons!)
+      for (let i = 0; i < 6; i++) {
+        const ly = 132 + (i % 2) * 32;
+        const popCol = i % 3 === 0 ? '#f472b6' : i % 3 === 1 ? '#38bdf8' : '#fde047';
+        const hiCol = i % 3 === 0 ? '#fbcfe8' : i % 3 === 1 ? '#bae6fd' : '#fef9c3';
+        stampTiled(TW, i * 160 + 70, 80, (lx) => {
+          // Soft frosting hill dome behind lollipop
+          drawPixelEllipse(ctx, lx + 40, H + 10, 68, 56, pal.farCol, 2, true);
+          drawPixelEllipse(ctx, lx + 36, H + 10, 56, 48, pal.farHi, 2, true);
+          // Lollipop stick + crisp circular candy head + glossy rim & spiral
+          rect(ctx, lx - 2, ly, 4, BOT - ly, '#fce7f3');
+          drawPixelDisc(ctx, lx, ly - 4, 24, popCol, 2);
+          drawPixelRing(ctx, lx, ly - 4, 24, 22, hiCol, 2);
+          drawPixelRing(ctx, lx, ly - 4, 15, 11, '#ffffff', 2);
+          drawPixelDisc(ctx, lx, ly - 4, 5, '#ffffff', 2);
+          rect(ctx, lx - 14, ly - 18, 6, 3, '#ffffff');
+        });
+      }
+      break;
+    }
+
+    case 'sakura': {
+      // Far tiered pagoda silhouettes with upturned rim eaves & glowing warm paper-lantern windows
+      for (let i = 0; i < 3; i++) {
+        stampTiled(TW, i * 320 + 130, 80, (px) => {
+          for (let t = 0; t < 4; t++) {
+            const rw = 76 - t * 12;
+            const ry = H - 56 - t * 34;
+            rect(ctx, px - (rw >> 1), ry, rw, 8, pal.farCol);
+            rect(ctx, px - (rw >> 1) - 6, ry - 4, 8, 6, pal.farCol);
+            rect(ctx, px + (rw >> 1) - 2, ry - 4, 8, 6, pal.farCol);
+            // Crisp moonlight pink eave rim highlight
+            rect(ctx, px - (rw >> 1) - 5, ry - 4, 6, 1, '#fda4af');
+            rect(ctx, px + (rw >> 1) - 1, ry - 4, 6, 1, '#fda4af');
+            rect(ctx, px - (rw >> 1), ry, rw, 1, pal.farHi);
+            rect(ctx, px - ((rw - 18) >> 1), ry + 8, rw - 18, 26, pal.farCol);
+            // Warm glowing paper lantern window
+            rect(ctx, px - 4, ry + 14, 8, 10, '#fda4af');
+            drawPixelGlowPin(ctx, px, ry + 19, '#fef08a', '#fb7185', 2);
+          }
+          // Pagoda finial spire
+          rect(ctx, px - 2, H - 56 - 4 * 34 - 16, 4, 18, pal.farCol);
+          rect(ctx, px - 1, H - 56 - 4 * 34 - 18, 2, 4, '#fda4af');
+        });
+      }
+      break;
+    }
+
+    case 'toybox': {
+      // Playroom checkered wall + stacked colorful LEGO towers with specular stud rim highlights
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+      for (let r = 0; r < 12; r++) {
+        for (let c = 0; c < 20; c++) {
+          if ((r + c) % 2 === 0) {
+            ctx.fillRect(c * 48, r * 48, 48, 48);
+          }
+        }
+      }
+      const brickCols = ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#f97316'];
+      for (let i = 0; i < 8; i++) {
+        const stacks = 3 + (i % 4);
+        stampTiled(TW, i * 120 + 54, 60, (bx) => {
+          for (let s = 0; s < stacks; s++) {
+            const col = brickCols[(i + s) % brickCols.length];
+            const by = H - 34 - s * 32;
+            bevelRect(ctx, bx - 24, by, 48, 30, col, '#172554');
+            // Glossy 1px top highlight + LEGO studs
+            rect(ctx, bx - 22, by + 1, 44, 2, 'rgba(255,255,255,0.35)');
+            rect(ctx, bx - 18, by - 5, 10, 5, col);
+            rect(ctx, bx + 8, by - 5, 10, 5, col);
+            rect(ctx, bx - 17, by - 5, 8, 1, '#ffffff');
+            rect(ctx, bx + 9, by - 5, 8, 1, '#ffffff');
+            if (s === stacks - 1) {
+              // Tiny glowing toy-castle window sticker
+              rect(ctx, bx - 4, by + 9, 8, 12, '#fef08a');
+              rect(ctx, bx - 2, by + 11, 4, 8, '#ffffff');
+            }
+          }
+        });
+      }
+      break;
+    }
+
+    case 'castle': {
+      // Far gothic castle spires, pointed turrets, silver moonlight rims & glowing lancet windows
+      for (let i = 0; i < 8; i++) {
+        const h = 130 + (i % 3) * 44;
+        stampTiled(TW, i * 120 + 50, 60, (cx) => {
+          rect(ctx, cx - 26, H - h, 52, h + PARALLAX_PAD_BOT, pal.farCol);
+          rect(ctx, cx - 26, H - h, 2, h + PARALLAX_PAD_BOT, pal.farHi);
+          if (i % 2 === 0) {
+            for (let s = 0; s < 14; s++) {
+              const tw = 2 + s * 4;
+              rect(ctx, cx - (tw >> 1), H - h - 28 + s * 2, tw, 2, pal.farCol);
+              rect(ctx, cx - (tw >> 1), H - h - 28 + s * 2, 2, 2, pal.farHi);
+            }
+            rect(ctx, cx - 1, H - h - 34, 2, 8, '#cbd5e1');
+          } else {
+            for (let b = 0; b < 4; b++) {
+              rect(ctx, cx - 26 + b * 14, H - h - 10, 8, 10, pal.farCol);
+              rect(ctx, cx - 26 + b * 14, H - h - 10, 8, 2, pal.farHi);
+            }
+          }
+          // Glowing pointed tower lancet window + soft stepped amber halo
+          rect(ctx, cx - 4, H - h + 24, 8, 18, '#fbbf24');
+          rect(ctx, cx - 2, H - h + 20, 4, 4, '#fef08a');
+          drawPixelGlowPin(ctx, cx, H - h + 32, '#ffffff', '#fbbf24', 4);
+        });
+      }
+      break;
+    }
+
+    case 'crystal': {
+      // Far massive faceted crystal spires with specular edges & glowing crystal base pins
+      for (let i = 0; i < 10; i++) {
+        const h = 104 + (i % 3) * 44;
+        const w = 24 + (i % 2) * 8;
+        stampTiled(TW, i * 96 + 44, 60, (cx) => {
+          drawPixelCrystalSpire(ctx, cx, H + 28, w, h, pal.farCol, pal.farHi, pal.skyBot, false);
+          drawPixelGlowPin(
+            ctx,
+            cx - 2,
+            H - Math.round(h * 0.55),
+            '#ffffff',
+            i % 2 === 0 ? pal.sporeA : pal.sporeB,
+            3
+          );
+        });
+      }
+      break;
+    }
+
+    case 'school': {
+      // Classroom wall seams + glowing evening classroom windows with moon, blinds & crisp sill highlights
+      for (let x = 0; x < TW; x += 32) {
+        rect(ctx, x, -PARALLAX_PAD_TOP, 1, PARALLAX_LAYER_H, 'rgba(255,255,255,0.04)');
+      }
+      for (let i = 0; i < 5; i++) {
+        stampTiled(TW, i * 192 + 50, 96, (wx) => {
+          const wy = 46;
+          bevelRect(ctx, wx, wy, 74, 96, '#475569', '#0f172a');
+          rect(ctx, wx, wy, 74, 2, '#94a3b8');
+          rect(ctx, wx + 4, wy + 4, 66, 88, '#1e3a8a');
+          rect(ctx, wx + 4, wy + 52, 66, 40, '#3b5ba5');
+          if (i % 2 === 0) {
+            drawPixelDisc(ctx, wx + 52, wy + 20, 6, '#fef08a', 2);
+            rect(ctx, wx + 18, wy + 16, 2, 2, '#ffffff');
+            rect(ctx, wx + 28, wy + 28, 2, 2, '#e0f2fe');
+          }
+          rect(ctx, wx + 35, wy + 4, 4, 88, '#334155');
+          rect(ctx, wx + 4, wy + 44, 66, 4, '#334155');
+          for (let b = 0; b < 4; b++) {
+            rect(ctx, wx + 4, wy + 6 + b * 6, 66, 2, 'rgba(226,232,240,0.45)');
+          }
+          // Glowing sunset sill rim
+          rect(ctx, wx - 2, wy + 94, 78, 3, '#cbd5e1');
+        });
+      }
+      break;
+    }
+
+    case 'office': {
+      // Far towering midnight city skyline silhouettes with rooftop aviation beacons & lit windows
+      for (let i = 0; i < 12; i++) {
+        const bw = 46 + (i % 3) * 14;
+        const bh = 120 + Math.floor(hash2d(i, 71) * 130);
+        const by = H - bh;
+        stampTiled(TW, i * 80 + 16, 80, (bx) => {
+          rect(ctx, bx, by, bw, bh + PARALLAX_PAD_BOT, pal.farCol);
+          rect(ctx, bx, by, bw, 2, '#475569');
+          rect(ctx, bx, by, 2, bh, '#334155');
+          // Rooftop spire & glowing red aviation beacon on tall skyscrapers
+          if (bh > 180) {
+            rect(ctx, bx + (bw >> 1) - 1, by - 16, 2, 16, '#475569');
+            drawPixelGlowPin(ctx, bx + (bw >> 1), by - 16, '#fecaca', '#ef4444', 2);
+          }
+          for (let wy = by + 10; wy < H - 30; wy += 14) {
+            for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
+              const h = hash2d((wx - bx) + i * 17, wy);
+              if (h > 0.42) {
+                const winCol = h > 0.8 ? '#fef08a' : h > 0.62 ? '#38bdf8' : '#94a3b8';
+                rect(ctx, wx, wy, 5, 6, winCol);
+              }
+            }
+          }
+        });
+      }
+      break;
+    }
+
+    case 'prison': {
+      // Far high barred cellar windows with cold moonlight rims & iron bars
+      for (let i = 0; i < 4; i++) {
+        stampTiled(TW, i * 240 + 100, 60, (wx) => {
+          rect(ctx, wx - 24, 40, 48, 56, '#1e293b');
+          rect(ctx, wx - 22, 42, 44, 52, '#334155');
+          rect(ctx, wx - 18, 46, 36, 44, '#64748b');
+          rect(ctx, wx - 18, 46, 36, 4, '#cbd5e1');
+          for (let b = -12; b <= 12; b += 8) {
+            rect(ctx, wx + b, 44, 3, 48, '#0f172a');
+          }
+          rect(ctx, wx - 24, 92, 48, 3, '#475569');
+        });
+      }
+      break;
+    }
+
+    case 'pyramid': {
+      // Far colossal Great Pyramids with sunlit gold left rim & glowing turquoise scarab shrine niches
+      for (let i = 0; i < 4; i++) {
+        stampTiled(TW, i * 240 + 120, 140, (px) => {
+          const tiers = 16;
+          for (let t = 0; t < tiers; t++) {
+            const w = 10 + t * 16;
+            const py = 108 + t * 14;
+            rect(ctx, px - (w >> 1), py, w, 15, pal.farCol);
+            rect(ctx, px - (w >> 1), py, w >> 1, 15, pal.farHi);
+            rect(ctx, px - (w >> 1), py, 3, 15, '#f59e0b');
+          }
+          // Glowing pyramid entrance sanctuary pin
+          drawPixelGlowPin(ctx, px, 290, '#67e8f9', '#06b6d4', 3);
+        });
+      }
+      break;
+    }
+
+    case 'steampunk': {
+      // Far smokestacks & rounded brass boiler domes with specular rims & glowing orange furnace sight-glasses
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 70, 70, (sx) => {
+          rect(ctx, sx - 28, 152, 56, BOT - 152, pal.farCol);
+          drawPixelEllipse(ctx, sx, 152, 28, 18, pal.farCol, 2, true);
+          // Specular brass dome rim
+          rect(ctx, sx - 20, 142, 12, 3, pal.farHi);
+          rect(ctx, sx - 28, 152, 56, 2, pal.farHi);
+          rect(ctx, sx + 12, 58, 14, 96, pal.farCol);
+          rect(ctx, sx + 10, 56, 18, 4, pal.farHi);
+          // Glowing orange furnace porthole
+          drawPixelDisc(ctx, sx - 6, 198, 7, '#7c2d12', 2);
+          drawPixelGlowPin(ctx, sx - 6, 198, '#fef08a', '#f97316', 3);
+        });
+      }
+      break;
+    }
+
+    case 'library': {
+      // Far towering infinite mahogany bookshelves with gilded book glints & arched cornice rims
+      const spineCols = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#9333ea', '#e11d48'];
+      for (let i = 0; i < 8; i++) {
+        stampTiled(TW, i * 120 + 18, 96, (bx) => {
+          rect(ctx, bx, -PARALLAX_PAD_TOP, 88, PARALLAX_LAYER_H, pal.farCol);
+          rect(ctx, bx, -PARALLAX_PAD_TOP, 3, PARALLAX_LAYER_H, pal.farHi);
+          rect(ctx, bx + 85, -PARALLAX_PAD_TOP, 3, PARALLAX_LAYER_H, '#1e1008');
+          for (let shelf = 0; shelf < 10; shelf++) {
+            const sy = 16 + shelf * 44;
+            rect(ctx, bx + 4, sy + 28, 80, 5, '#4a2c17');
+            rect(ctx, bx + 4, sy + 28, 80, 1, pal.farHi);
+            for (let bk = 0; bk < 8; bk++) {
+              const bh = 16 + Math.floor(hash2d(i * 11 + bk, shelf) * 11);
+              const col = spineCols[(i + shelf + bk) % spineCols.length];
+              rect(ctx, bx + 6 + bk * 9, sy + 28 - bh, 7, bh, col);
+              // Tiny gilded gold-foil spine accent
+              if ((i + bk + shelf) % 3 === 0) {
+                rect(ctx, bx + 7 + bk * 9, sy + 28 - bh + 3, 5, 2, '#fde047');
+              }
+            }
+          }
+        });
+      }
+      break;
+    }
+
+    case 'volcano': {
+      // Far volcanic caldera peaks with incandescent orange rim-glow & magma fissures
+      for (let i = 0; i < 5; i++) {
+        stampTiled(TW, i * 192 + 96, 120, (vx) => {
+          for (let t = 0; t < 11; t++) {
+            const w = 36 + t * 18;
+            const py = 118 + t * 18;
+            rect(ctx, vx - (w >> 1), py, w, 19, pal.farCol);
+            // Hot rim highlight along upper slopes
+            if (t < 6) {
+              rect(ctx, vx - (w >> 1), py, 4, 4, '#ea580c');
+              rect(ctx, vx + (w >> 1) - 4, py, 4, 4, '#ea580c');
+            }
+          }
+          // Glowing magma fissures running down volcano face
+          rect(ctx, vx - 6, 124, 3, 38, '#f97316');
+          rect(ctx, vx - 4, 162, 3, 44, '#ea580c');
+          rect(ctx, vx + 8, 132, 2, 32, '#f97316');
+          rect(ctx, vx - 18, 116, 36, 6, '#f97316');
+          rect(ctx, vx - 10, 114, 20, 4, '#fde047');
+          drawPixelGlowPin(ctx, vx, 114, '#ffffff', '#f97316', 5);
+        });
+      }
+      break;
+    }
+
+    case 'alien': {
+      // Far deep-space observation portholes with crisp circular ringed planets & glowing bulkhead conduits
+      for (let i = 0; i < 4; i++) {
+        stampTiled(TW, i * 240 + 110, 80, (px) => {
+          const py = 74;
+          bevelRect(ctx, px - 44, py - 34, 88, 68, '#1e3a42', '#041214');
+          rect(ctx, px - 42, py - 34, 84, 2, '#2dd4bf');
+          rect(ctx, px - 38, py - 28, 76, 56, '#020617');
+          for (let s = 0; s < 10; s++) {
+            const sx = px - 34 + Math.floor(hash2d(i, s * 3) * 68);
+            const sy = py - 24 + Math.floor(hash2d(s * 7, i) * 48);
+            rect(ctx, sx, sy, 2, 2, s % 2 === 0 ? '#a7f3d0' : '#ffffff');
+          }
+          if (i % 2 === 1) {
+            drawPixelRingedPlanet(ctx, px, py, 10, '#065f46', '#10b981', '#6ee7b7', '#2dd4bf', '#a7f3d0');
+          }
+          // Bulkhead diagnostic LED conduit below porthole
+          rect(ctx, px - 36, py + 44, 72, 4, '#0f2930');
+          drawPixelGlowPin(ctx, px - 22, py + 46, '#6ee7b7', '#10b981', 2);
+          drawPixelGlowPin(ctx, px + 22, py + 46, '#fde047', '#f59e0b', 2);
+        });
+      }
+      break;
+    }
+
+    case 'cyber': {
+      // Far megacity skyline towers with cyan/magenta neon rims, antennas & glowing pixel window grids
+      for (let i = 0; i < 12; i++) {
+        const tw = 46 + (i % 3) * 14;
+        const th = 140 + Math.floor(hash2d(i, 33) * 140);
+        const ty = H - th;
+        const rim = i % 3 === 0 ? '#06b6d4' : i % 3 === 1 ? '#ec4899' : '#facc15';
+        stampTiled(TW, i * 80 + 12, 80, (tx) => {
+          rect(ctx, tx, ty, tw, th + PARALLAX_PAD_BOT, pal.farCol);
+          rect(ctx, tx, ty, tw, 3, rim);
+          rect(ctx, tx + tw - 2, ty, 2, th, rim);
+          // Neon antenna mast
+          rect(ctx, tx + (tw >> 1) - 1, ty - 18, 2, 18, '#334155');
+          drawPixelGlowPin(ctx, tx + (tw >> 1), ty - 18, '#ffffff', rim, 2);
+          // Cyberpunk lit pixel windows
+          for (let wy = ty + 14; wy < H - 30; wy += 16) {
+            for (let wx = tx + 6; wx < tx + tw - 8; wx += 10) {
+              const h = hash2d(i * 19 + (wx - tx), wy);
+              if (h > 0.56) {
+                rect(ctx, wx, wy, 4, 4, h > 0.82 ? rim : '#38bdf8');
+              }
+            }
+          }
+        });
+      }
+      break;
+    }
+
+    case 'ocean': {
+      // Far sunken fluted marble Atlantis arches, branching coral fans & glowing pearl sea-anemones
+      for (let i = 0; i < 6; i++) {
+        const topY = 104 + (i % 2) * 14;
+        stampTiled(TW, i * 160 + 50, 96, (ax) => {
+          rect(ctx, ax - 10, topY + 10, 18, BOT - topY, pal.farCol);
+          rect(ctx, ax - 8, topY + 10, 3, BOT - topY, pal.farHi);
+          rect(ctx, ax + 34, topY + 18, 18, BOT - topY, pal.farCol);
+          rect(ctx, ax + 36, topY + 18, 3, BOT - topY, pal.farHi);
+          rect(ctx, ax - 14, topY + 4, 70, 8, pal.farCol);
+          rect(ctx, ax - 12, topY + 2, 66, 3, pal.farHi);
+          rect(ctx, ax - 12, topY + 1, 66, 1, '#bae6fd');
+          drawPixelEllipse(ctx, ax + 21, topY + 26, 14, 12, pal.skyMid, 2, true);
+          // Branching far coral fan + glowing pearl lantern
+          drawPixelLimb(ctx, ax + 72, H - 24, ax + 64, H - 56, 5, 2, pal.farHi);
+          drawPixelLimb(ctx, ax + 72, H - 24, ax + 82, H - 50, 5, 2, pal.farHi);
+          drawPixelGlowPin(ctx, ax + 21, topY + 34, '#e0f2fe', '#38bdf8', 3);
+        });
+      }
+      break;
+    }
+
+    case 'astral': {
+      // Subtle golden constellation lines & distant floating celestial obelisks
+      for (let i = 0; i < 6; i++) {
+        const x1 = i * 160 + 40;
+        const y1 = 70 + (i % 3) * 32;
+        const x2 = x1 + 92;
+        const y2 = 54 + ((i + 1) % 3) * 36;
+        stampTiled(TW, x1, 110, (px) => {
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          drawPixelLimb(ctx, px, y1, px + (x2 - x1), y2, 1, 1, '#a5b4fc');
+          ctx.restore();
+          drawPixelGlowPin(ctx, px, y1, '#ffffff', '#fde047', 2);
+          // Far slender observatory spire
+          const sh = 110 + (i % 2) * 38;
+          rect(ctx, px + 30, H - sh, 16, sh + PARALLAX_PAD_BOT, pal.farCol);
+          rect(ctx, px + 30, H - sh, 2, sh, pal.farHi);
+          rect(ctx, px + 36, H - sh - 12, 4, 12, pal.farHi);
+        });
+      }
+      break;
+    }
+
+    case 'graveyard': {
+      // Far gothic mausoleums with moonlit gables, glowing crypt windows & crooked dead trees
+      for (let i = 0; i < 8; i++) {
+        stampTiled(TW, i * 120 + 50, 65, (tx) => {
+          if (i % 2 === 0) {
+            drawPixelGnarledTree(ctx, tx, 102, H + 12, pal.farCol, pal.farHi, i + 3);
+          } else {
+            rect(ctx, tx - 22, 164, 44, BOT - 164, pal.farCol);
+            rect(ctx, tx - 22, 164, 2, BOT - 164, pal.farHi);
+            for (let g = 0; g < 11; g++) {
+              const gw = 4 + g * 4;
+              rect(ctx, tx - (gw >> 1), 142 + g * 2, gw, 2, pal.farCol);
+              rect(ctx, tx - (gw >> 1), 142 + g * 2, 2, 2, pal.farHi);
+            }
+            rect(ctx, tx - 2, 124, 4, 20, pal.farCol);
+            rect(ctx, tx - 8, 130, 16, 4, pal.farCol);
+            // Eerie teal glowing crypt window
+            drawPixelGlowPin(ctx, tx, 196, '#ccfbf1', '#2dd4bf', 3);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'palace': {
+      // Far towering pale-ivory cathedral spires with needle finials & luminous lancet cutouts
+      for (let i = 0; i < 8; i++) {
+        const h = 150 + (i % 3) * 44;
+        stampTiled(TW, i * 120 + 52, 60, (sx) => {
+          rect(ctx, sx - 18, H - h, 36, h + PARALLAX_PAD_BOT, pal.farCol);
+          rect(ctx, sx - 18, H - h, 2, h, '#f8fafc');
+          for (let st = 0; st < 16; st++) {
+            const sw = 2 + st * 2;
+            rect(ctx, sx - (sw >> 1), H - h - 46 + st * 3, sw, 3, st < 5 ? '#f8fafc' : pal.farCol);
+          }
+          drawPixelGothicWindow(ctx, sx, H - h + 16, 14, 46, pal.farCol, '#cbd5e1', '#e2e8f0', '#ffffff', pal.farCol);
+          drawPixelGlowPin(ctx, sx, H - h + 30, '#ffffff', '#bae6fd', 3);
+        });
+      }
+      break;
+    }
+
+    case 'matrix': {
+      // Terminal vertical perspective grid + far glowing emerald server-rack monoliths
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.09)';
+      for (let x = 0; x < TW; x += 32) {
+        ctx.fillRect(x, -PARALLAX_PAD_TOP, 1, PARALLAX_LAYER_H);
+      }
+      for (let i = 0; i < 10; i++) {
+        const mh = 140 + (i % 3) * 48;
+        stampTiled(TW, i * 96 + 24, 60, (mx) => {
+          rect(ctx, mx, H - mh, 38, mh + PARALLAX_PAD_BOT, pal.farCol);
+          rect(ctx, mx, H - mh, 38, 2, '#22c55e');
+          rect(ctx, mx, H - mh, 2, mh, '#15803d');
+          // Status LED server blade rows
+          for (let row = 0; row < 6; row++) {
+            const ry = H - mh + 14 + row * 20;
+            rect(ctx, mx + 6, ry, 18, 2, '#14532d');
+            if ((i + row) % 2 === 0) {
+              drawPixelGlowPin(ctx, mx + 30, ry + 1, '#dcfce7', '#4ade80', 2);
+            }
+          }
+        });
+      }
+      break;
+    }
+  }
+}
+
+/** Bakes static Mid Architectural / Foliage Layer (0.5x parallax) once per biome onto a seamless 960px tile. */
+function bakeMidLayer(
+  ctx: CanvasRenderingContext2D,
+  pal: BiomePalette,
+  style: BiomeBackdropStyle
+): void {
+  const TW = PARALLAX_TILE_W;
+  const BOT = H + PARALLAX_PAD_BOT;
+
+  switch (style) {
+    case 'forest': {
+      // Mid ancient oak trunks with layered multi-cluster canopies & mossy stone arches
+      for (let i = 0; i < 6; i++) {
+        const archY = 122 + (i % 2) * 26;
+        stampTiled(TW, i * 160 + 70, 96, (mx) => {
+          if (i % 2 === 0) {
+            rect(ctx, mx - 13, 46, 26, BOT - 46, pal.midCol);
+            rect(ctx, mx - 11, 46, 4, BOT - 46, pal.farHi);
+            drawPixelLimb(ctx, mx - 10, H - 52, mx - 28, H - 14, 8, 4, pal.midCol);
+            drawPixelLimb(ctx, mx + 10, H - 52, mx + 26, H - 14, 8, 4, pal.midCol);
+            drawPixelLimb(ctx, mx - 6, 62, mx - 28, 38, 7, 4, pal.midCol);
+            drawPixelLimb(ctx, mx + 6, 58, mx + 26, 36, 7, 4, pal.midCol);
+            drawPixelCanopy(ctx, mx, 32, 1.25, 1.15, pal.farCol, pal.midCol, pal.farHi);
+            // Tiny glowing forest lantern suspended on oak branch
+            drawPixelGlowPin(ctx, mx + 18, 78, '#fef08a', pal.midAccent, 3);
+          } else {
+            rect(ctx, mx - 34, archY, 12, BOT - archY, pal.rockDark);
+            rect(ctx, mx + 22, archY, 12, BOT - archY, pal.rockDark);
+            rect(ctx, mx - 32, archY, 3, BOT - archY, pal.rock);
+            for (let dy = 0; dy < 16; dy += 2) {
+              const span = Math.round(38 - dy * 0.6);
+              rect(ctx, mx - span, archY - 16 + dy, span * 2, 2, dy < 4 ? pal.rockTop : pal.rock);
+            }
+            drawPixelEllipse(ctx, mx, archY + 8, 20, 14, pal.skyMid, 2, true);
+            rect(ctx, mx - 30, archY - 12, 10, 6, pal.midAccent);
+            rect(ctx, mx + 14, archY - 14, 12, 5, pal.midAccent);
+            rect(ctx, mx - 28, archY - 6, 4, 8, pal.midAccent);
+            // Glowing moss rune carved on keystone
+            drawPixelGlowPin(ctx, mx, archY - 8, '#bbf7d0', pal.midAccent, 2);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'temple': {
+      // Mid carved sandstone pillars with turquoise/gold hieroglyphs & circular golden sun-disc medallions
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 50, 96, (px) => {
+          rect(ctx, px - 14, 24, 28, BOT - 24, pal.midCol);
+          rect(ctx, px - 12, 24, 3, BOT - 24, pal.farHi);
+          rect(ctx, px - 18, 20, 36, 12, pal.rock);
+          rect(ctx, px - 16, 20, 32, 3, pal.rockTrim);
+          for (let row = 0; row < 6; row++) {
+            const gy = 56 + row * 42;
+            rect(ctx, px - 8, gy, 16, 2, pal.farHi);
+            rect(ctx, px - 6 + (row % 2) * 4, gy + 5, 6, 6, pal.midAccent);
+            rect(ctx, px + 2 - (row % 2) * 4, gy + 7, 4, 4, pal.rockTrim);
+          }
+          if (i % 2 === 0) {
+            const sx = px + 76;
+            const sy = 96;
+            for (let ray = 0; ray < 8; ray++) {
+              const a = (ray * Math.PI) / 4;
+              const rx = sx + Math.round(Math.cos(a) * 20);
+              const ry = sy + Math.round(Math.sin(a) * 20);
+              drawPixelLimb(ctx, sx, sy, rx, ry, 4, 2, pal.rockTrim);
+            }
+            drawPixelDisc(ctx, sx, sy, 16, pal.midCol, 2);
+            drawPixelRing(ctx, sx, sy, 14, 10, pal.midAccent, 2);
+            drawPixelDisc(ctx, sx, sy, 8, pal.rockTrim, 2);
+            drawPixelGlowPin(ctx, sx, sy, '#ffffff', '#fef08a', 3);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'snow': {
+      // Mid serrated snow-capped conifer silhouettes with frosted rim tips
+      for (let i = 0; i < 10; i++) {
+        const th = 76 + (i % 3) * 26;
+        stampTiled(TW, i * 96 + 44, 60, (tx) => {
+          drawPixelNotchedTree(ctx, tx, H - 14, th, pal.midCol, pal.farHi, '#e0f2fe');
+          if (i % 3 === 0) {
+            drawPixelGlowPin(ctx, tx, H - 14 - th - 4, '#ffffff', '#bae6fd', 2);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'fungal': {
+      // Mid luminous domed spotted mushrooms
+      for (let i = 0; i < 6; i++) {
+        const glow = i % 2 === 0 ? pal.sporeA : pal.sporeB;
+        const my = 158 + (i % 3) * 26;
+        stampTiled(TW, i * 160 + 60, 70, (mx) => {
+          drawPixelMushroom(ctx, mx, my, BOT, 36, 24, pal.midCol, pal.farCol, pal.midCol, pal.rockTop, glow);
+          drawPixelGlowPin(ctx, mx + 10, my - 10, '#ffffff', glow, 3);
+        });
+      }
+      break;
+    }
+
+    case 'swamp': {
+      // Mid gnarled willow trunks, arched mangrove roots & eerie glowing hollow eyes
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 60, 80, (mx) => {
+          rect(ctx, mx - 11, -PARALLAX_PAD_TOP, 22, PARALLAX_LAYER_H, pal.midCol);
+          rect(ctx, mx - 9, -PARALLAX_PAD_TOP, 3, PARALLAX_LAYER_H, pal.farHi);
+          drawPixelLimb(ctx, mx - 6, H - 72, mx - 34, H - 18, 9, 4, pal.midCol);
+          drawPixelLimb(ctx, mx + 6, H - 68, mx + 34, H - 18, 9, 4, pal.midCol);
+          drawPixelLimb(ctx, mx - 4, H - 50, mx - 20, H - 12, 6, 3, pal.farCol);
+          drawPixelLimb(ctx, mx + 4, H - 48, mx + 22, H - 12, 6, 3, pal.farCol);
+          if (i % 2 === 1) {
+            // Tiny glowing firefly eyes peeking out of trunk knot
+            rect(ctx, mx - 5, 198, 10, 12, '#07120c');
+            rect(ctx, mx - 3, 202, 2, 2, '#bef264');
+            rect(ctx, mx + 1, 202, 2, 2, '#bef264');
+          }
+        });
+      }
+      break;
+    }
+
+    case 'candy': {
+      // Mid striped candy-cane columns with frosted rim icing & pastel gumdrop lights
+      for (let i = 0; i < 5; i++) {
+        stampTiled(TW, i * 192 + 80, 70, (cx) => {
+          rect(ctx, cx - 10, 36, 20, BOT - 36, '#fff1f2');
+          for (let s = 0; s < 18; s++) {
+            const sy = 40 + s * 22;
+            rect(ctx, cx - 10, sy, 20, 8, i % 2 === 0 ? '#f43f5e' : '#38bdf8');
+          }
+          // Specular vertical glaze highlight
+          rect(ctx, cx - 7, 36, 3, BOT - 36, 'rgba(255,255,255,0.55)');
+          rect(ctx, cx - 10, 22, 34, 14, '#fff1f2');
+          rect(ctx, cx - 10, 22, 34, 2, '#ffffff');
+          rect(ctx, cx + 14, 28, 12, 22, '#f43f5e');
+          drawPixelGlowPin(ctx, cx + 20, 52, '#ffffff', '#fef08a', 3);
+        });
+      }
+      break;
+    }
+
+    case 'sakura': {
+      // Mid dark crimson torii gates with hanging lanterns & layered cherry-blossom trees
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 80, 96, (gx) => {
+          if (i % 2 === 0) {
+            rect(ctx, gx - 34, 128, 10, BOT - 128, '#9f1239');
+            rect(ctx, gx + 24, 128, 10, BOT - 128, '#9f1239');
+            rect(ctx, gx - 32, 128, 2, BOT - 128, '#fb7185');
+            rect(ctx, gx - 48, 120, 96, 10, '#be123c');
+            rect(ctx, gx - 54, 114, 108, 6, '#1f1024');
+            rect(ctx, gx - 54, 113, 108, 1, '#fda4af');
+            rect(ctx, gx - 58, 110, 10, 6, '#1f1024');
+            rect(ctx, gx + 48, 110, 10, 6, '#1f1024');
+            rect(ctx, gx - 38, 146, 76, 8, '#9f1239');
+            rect(ctx, gx - 5, 130, 10, 18, '#facc15');
+            // Hanging red shrine lanterns under crossbeam
+            drawPixelGlowPin(ctx, gx - 20, 158, '#fef08a', '#fb7185', 3);
+            drawPixelGlowPin(ctx, gx + 20, 158, '#fef08a', '#fb7185', 3);
+          } else {
+            drawPixelLimb(ctx, gx - 2, BOT, gx + 4, 152, 14, 9, '#2e1a2b');
+            drawPixelLimb(ctx, gx + 4, 156, gx - 24, 116, 7, 4, '#2e1a2b');
+            drawPixelLimb(ctx, gx + 4, 152, gx + 26, 114, 7, 4, '#2e1a2b');
+            drawPixelCanopy(ctx, gx, 106, 1.18, 1.05, '#be185d', '#f472b6', '#fce7f3');
+          }
+        });
+      }
+      break;
+    }
+
+    case 'toybox': {
+      // Mid static wooden toy shelf rails & pastel bunting pennants (bobbing dice animate live on top!)
+      rect(ctx, 0, 254, TW, 8, '#92400e');
+      rect(ctx, 0, 254, TW, 2, '#f59e0b');
+      const flagCols = ['#ef4444', '#facc15', '#38bdf8', '#4ade80', '#f472b6'];
+      for (let f = 0; f < 16; f++) {
+        const fx = f * 60 + 20;
+        const col = flagCols[f % flagCols.length];
+        rect(ctx, fx, 14, 16, 4, col);
+        rect(ctx, fx + 3, 18, 10, 4, col);
+        rect(ctx, fx + 6, 22, 4, 4, col);
+      }
+      break;
+    }
+
+    case 'castle': {
+      // Mid stone colonnade + pointed Gothic arched stained-glass windows + sconce brackets (banners wave live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 40, 110, (px) => {
+          rect(ctx, px - 14, -PARALLAX_PAD_TOP, 28, PARALLAX_LAYER_H, pal.midCol);
+          rect(ctx, px - 12, -PARALLAX_PAD_TOP, 3, PARALLAX_LAYER_H, pal.farHi);
+          // Stone capital ring & glowing torch sconce
+          rect(ctx, px - 18, 76, 36, 8, pal.rock);
+          rect(ctx, px - 18, 76, 36, 2, pal.farHi);
+          drawPixelGlowPin(ctx, px + 18, 144, '#fef08a', '#f97316', 4);
+          // Pointed Gothic arched stained-glass window between columns
+          const wx = px + 80;
+          drawPixelGothicWindow(
+            ctx,
+            wx,
+            52,
+            32,
+            82,
+            '#1e1b4b',
+            '#881337',
+            '#be123c',
+            '#fda4af',
+            '#0f172a'
+          );
+        });
+      }
+      break;
+    }
+
+    case 'crystal': {
+      // Mid glittering faceted amethyst & cyan ceiling stalactites + floor crystal clusters
+      for (let i = 0; i < 8; i++) {
+        const colA = i % 2 === 0 ? '#a855f7' : '#ec4899';
+        const colHi = i % 2 === 0 ? '#e9d5ff' : '#fbcfe8';
+        const colDark = i % 2 === 0 ? '#6b21a8' : '#9d174d';
+        stampTiled(TW, i * 120 + 48, 80, (cx) => {
+          drawPixelCrystalSpire(ctx, cx, -PARALLAX_PAD_TOP, 22, 62 + PARALLAX_PAD_TOP + (i % 3) * 18, colA, colHi, colDark, true);
+          drawPixelCrystalSpire(ctx, cx - 14, -PARALLAX_PAD_TOP, 12, 34 + PARALLAX_PAD_TOP + (i % 2) * 14, '#06b6d4', '#cffafe', '#155e75', true);
+          const baseY = H + 26;
+          drawPixelCrystalSpire(ctx, cx + 38, baseY, 24, 114 + (i % 2) * 26, colA, colHi, colDark, false);
+          drawPixelCrystalSpire(ctx, cx + 20, baseY, 16, 78 + (i % 3) * 14, '#38bdf8', '#e0f2fe', '#0369a1', false);
+          drawPixelCrystalSpire(ctx, cx + 54, baseY, 14, 62, colA, colHi, colDark, false);
+          drawPixelGlowPin(ctx, cx + 38, baseY - 96, '#ffffff', colHi, 3);
+        });
+      }
+      break;
+    }
+
+    case 'school': {
+      // Classroom tiled wainscoting + green chalkboards + wall clocks + steel hallway lockers
+      rect(ctx, 0, 232, TW, BOT - 232, '#2a374f');
+      rect(ctx, 0, 228, TW, 6, '#92673d');
+      rect(ctx, 0, 228, TW, 2, '#d97706');
+      for (let i = 0; i < 4; i++) {
+        stampTiled(TW, i * 240 + 36, 140, (bx) => {
+          if (i % 2 === 0) {
+            const by = 92;
+            bevelRect(ctx, bx, by, 128, 72, '#925c33', '#1c1917');
+            rect(ctx, bx + 5, by + 5, 118, 60, '#14532d');
+            rect(ctx, bx + 7, by + 7, 114, 56, '#166534');
+            rect(ctx, bx + 14, by + 16, 38, 2, '#f8fafc');
+            rect(ctx, bx + 14, by + 23, 52, 2, '#e2e8f0');
+            rect(ctx, bx + 14, by + 30, 30, 2, '#fef08a');
+            rect(ctx, bx + 74, by + 16, 36, 2, '#f8fafc');
+            rect(ctx, bx + 74, by + 24, 24, 2, '#fda4af');
+            rect(ctx, bx + 80, by + 36, 20, 2, '#67e8f9');
+            rect(ctx, bx + 80, by + 36, 2, 16, '#67e8f9');
+            rect(ctx, bx + 82, by + 50, 18, 2, '#67e8f9');
+            rect(ctx, bx + 2, by + 68, 124, 5, '#b45309');
+            rect(ctx, bx + 18, by + 65, 10, 3, '#ffffff');
+            rect(ctx, bx + 34, by + 65, 14, 4, '#f59e0b');
+            // Round classroom clock above chalkboard
+            drawPixelDisc(ctx, bx + 64, by - 18, 11, '#f8fafc', 2);
+            drawPixelDisc(ctx, bx + 64, by - 18, 8, '#e2e8f0', 2);
+            rect(ctx, bx + 63, by - 23, 2, 6, '#0f172a');
+            rect(ctx, bx + 63, by - 18, 6, 2, '#ef4444');
+          } else {
+            const ly = 112;
+            for (let l = 0; l < 3; l++) {
+              const lx = bx + l * 30;
+              bevelRect(ctx, lx, ly, 28, 124, '#475569', '#0f172a');
+              rect(ctx, lx + 2, ly + 1, 24, 2, '#94a3b8');
+              rect(ctx, lx + 6, ly + 10, 16, 2, '#1e293b');
+              rect(ctx, lx + 6, ly + 15, 16, 2, '#1e293b');
+              rect(ctx, lx + 6, ly + 20, 16, 2, '#1e293b');
+              rect(ctx, lx + 20, ly + 56, 3, 10, '#cbd5e1');
+              rect(ctx, lx + 9, ly + 30, 10, 4, '#fef08a');
+            }
+          }
+        });
+      }
+      break;
+    }
+
+    case 'office': {
+      // Mid cubicle dividers, desks, glowing computer monitors & ceiling fluorescent fixtures
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 20, 130, (cx) => {
+          // Ceiling fixture housing (tube flickers live)
+          rect(ctx, cx + 20, 16, 78, 8, '#334155');
+          const cy = 178;
+          bevelRect(ctx, cx, cy, 118, 92, '#334155', '#0f172a');
+          rect(ctx, cx + 2, cy + 2, 114, 6, '#64748b');
+          rect(ctx, cx + 2, cy + 2, 114, 1, '#94a3b8');
+          rect(ctx, cx + 6, cy + 54, 106, 8, '#94a3b8');
+          bevelRect(ctx, cx + 22, cy + 22, 36, 26, '#0f172a', '#020617');
+          const screenCol = i % 2 === 0 ? '#0ea5e9' : '#10b981';
+          rect(ctx, cx + 25, cy + 25, 30, 20, screenCol);
+          rect(ctx, cx + 28, cy + 29, 18, 2, '#e0f2fe');
+          rect(ctx, cx + 28, cy + 34, 22, 2, '#bae6fd');
+          rect(ctx, cx + 28, cy + 39, 14, 2, '#fef08a');
+          rect(ctx, cx + 37, cy + 48, 6, 6, '#475569');
+          drawPixelGlowPin(ctx, cx + 40, cy + 34, '#e0f2fe', screenCol, 5);
+          rect(ctx, cx + 74, cy + 44, 8, 10, '#f8fafc');
+          rect(ctx, cx + 82, cy + 46, 3, 5, '#f8fafc');
+          rect(ctx, cx + 74, cy + 16, 9, 9, '#fde047');
+          rect(ctx, cx + 86, cy + 20, 9, 9, '#f472b6');
+          rect(ctx, cx + 98, cy + 15, 9, 9, '#67e8f9');
+        });
+      }
+      break;
+    }
+
+    case 'prison': {
+      // Mid stone pillars, iron cell-bar archways & glowing wall braziers (chains sway live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 40, 110, (cx) => {
+          rect(ctx, cx - 12, -PARALLAX_PAD_TOP, 24, PARALLAX_LAYER_H, pal.midCol);
+          rect(ctx, cx - 10, -PARALLAX_PAD_TOP, 3, PARALLAX_LAYER_H, pal.farHi);
+          // Glowing wall torch brazier on pillar
+          rect(ctx, cx + 10, 156, 8, 4, '#1e293b');
+          drawPixelGlowPin(ctx, cx + 14, 150, '#fef08a', '#f97316', 4);
+          // Iron cell-bar archway
+          const gx = cx + 76;
+          rect(ctx, gx - 34, 118, 68, 10, '#1e293b');
+          rect(ctx, gx - 34, 118, 68, 2, '#475569');
+          for (let b = -28; b <= 28; b += 11) {
+            rect(ctx, gx + b, 124, 4, BOT - 124, '#334155');
+            rect(ctx, gx + b, 124, 1, BOT - 124, '#64748b');
+          }
+        });
+      }
+      break;
+    }
+
+    case 'pyramid': {
+      // Mid sandstone hieroglyph pillars with lapis lazuli trims & glowing golden braziers
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 70, 60, (cx) => {
+          rect(ctx, cx - 16, 20, 32, BOT - 20, pal.midCol);
+          rect(ctx, cx - 14, 20, 4, BOT - 20, pal.farHi);
+          rect(ctx, cx - 22, 16, 44, 14, '#ca8a04');
+          rect(ctx, cx - 22, 16, 44, 2, '#fef08a');
+          rect(ctx, cx - 20, 30, 40, 4, '#2563eb');
+          for (let r = 0; r < 5; r++) {
+            const ry = 54 + r * 46;
+            rect(ctx, cx - 10, ry, 20, 3, '#facc15');
+            rect(ctx, cx - 6, ry + 7, 12, 8, '#eab308');
+            rect(ctx, cx - 2, ry + 9, 4, 4, '#22d3ee');
+          }
+          if (i % 2 === 0) {
+            drawPixelGlowPin(ctx, cx, 108, '#ffffff', '#22d3ee', 3);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'steampunk': {
+      // Mid riveted copper pipes, flange rings & pressure gauges (rotating pixel gears render live on top!)
+      for (let i = 0; i < 6; i++) {
+        const gy = 112 + (i % 2) * 76;
+        stampTiled(TW, i * 160 + 80, 90, (gx) => {
+          rect(ctx, gx - 80, gy - 6, 160, 12, '#78350f');
+          rect(ctx, gx - 80, gy - 4, 160, 3, '#d97706');
+          rect(ctx, gx - 80, gy - 5, 160, 1, '#fde68a');
+          rect(ctx, gx - 50, gy - 8, 6, 16, '#92400e');
+          rect(ctx, gx + 44, gy - 8, 6, 16, '#92400e');
+          // Brass pressure gauge dial on alternating pipes
+          if (i % 2 === 0) {
+            drawPixelDisc(ctx, gx + 62, gy - 14, 7, '#b45309', 2);
+            drawPixelDisc(ctx, gx + 62, gy - 14, 5, '#fef3c7', 2);
+            rect(ctx, gx + 62, gy - 17, 2, 4, '#dc2626');
+          }
+        });
+      }
+      break;
+    }
+
+    case 'library': {
+      // Mid warm hanging golden reading lanterns & arched gothic wooden gallery ribs (spellbooks bob live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 100, 60, (lx) => {
+          rect(ctx, lx, -PARALLAX_PAD_TOP, 2, 62 + PARALLAX_PAD_TOP, '#d97706');
+          rect(ctx, lx - 6, 62, 14, 16, '#facc15');
+          rect(ctx, lx - 8, 60, 18, 3, '#92400e');
+          rect(ctx, lx - 3, 66, 8, 8, '#ffffff');
+          drawPixelGlowPin(ctx, lx + 1, 70, '#ffffff', '#facc15', 6);
+        });
+      }
+      break;
+    }
+
+    case 'volcano': {
+      // Mid obsidian pillars flanking molten lava waterfalls with glowing fissure rims (molten streaks flow live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 80, 60, (lx) => {
+          rect(ctx, lx - 36, -PARALLAX_PAD_TOP, 22, PARALLAX_LAYER_H, '#1c1010');
+          rect(ctx, lx + 14, -PARALLAX_PAD_TOP, 22, PARALLAX_LAYER_H, '#1c1010');
+          // Incandescent magma reflection rim on inner obsidian walls
+          rect(ctx, lx - 16, -PARALLAX_PAD_TOP, 2, PARALLAX_LAYER_H, '#ea580c');
+          rect(ctx, lx + 14, -PARALLAX_PAD_TOP, 2, PARALLAX_LAYER_H, '#ea580c');
+          // Lava waterfall base core
+          rect(ctx, lx - 14, -PARALLAX_PAD_TOP, 28, PARALLAX_LAYER_H, '#dc2626');
+          rect(ctx, lx - 8, -PARALLAX_PAD_TOP, 16, PARALLAX_LAYER_H, '#f97316');
+        });
+      }
+      break;
+    }
+
+    case 'alien': {
+      // Mid metallic UFO hull ribs & glowing emerald stasis pod housings (floating alien + radar animate live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 40, 100, (ux) => {
+          rect(ctx, ux - 10, -PARALLAX_PAD_TOP, 20, PARALLAX_LAYER_H, '#163138');
+          rect(ctx, ux - 8, -PARALLAX_PAD_TOP, 4, PARALLAX_LAYER_H, '#2dd4bf');
+          const sx = ux + 60;
+          const sy = 136;
+          bevelRect(ctx, sx - 20, sy - 14, 40, 12, '#334155', '#041214');
+          bevelRect(ctx, sx - 20, sy + 76, 40, 14, '#334155', '#041214');
+          rect(ctx, sx - 16, sy - 2, 32, 78, '#065f46');
+          rect(ctx, sx - 12, sy + 2, 24, 70, '#10b981');
+          rect(ctx, sx - 10, sy + 4, 3, 64, '#6ee7b7');
+        });
+      }
+      break;
+    }
+
+    case 'cyber': {
+      // Mid skybridge girder + neon billboard frames (blinking neon bars & rain animate live!)
+      rect(ctx, 0, 218, TW, 12, '#1e1b4b');
+      rect(ctx, 0, 218, TW, 2, '#f472b6');
+      rect(ctx, 0, 222, TW, 3, '#22d3ee');
+      for (let i = 0; i < 6; i++) {
+        const by = 56 + (i % 3) * 38;
+        const neon = i % 3 === 0 ? '#22d3ee' : i % 3 === 1 ? '#f472b6' : '#fde047';
+        stampTiled(TW, i * 160 + 48, 80, (bx) => {
+          bevelRect(ctx, bx, by, 58, 36, '#0f172a', neon);
+          rect(ctx, bx + 28, by + 36, 4, 218 - (by + 36), '#1e293b');
+        });
+      }
+      break;
+    }
+
+    case 'ocean': {
+      // Mid sunken seabed coral shelves & glowing pearl clusters (swaying kelp & bubbles animate live!)
+      for (let i = 0; i < 8; i++) {
+        stampTiled(TW, i * 120 + 40, 70, (ox) => {
+          drawPixelEllipse(ctx, ox, H + 12, 54, 26, pal.midCol, 2, true);
+          drawPixelEllipse(ctx, ox - 8, H + 10, 38, 16, pal.farHi, 2, true);
+          if (i % 2 === 0) {
+            drawPixelGlowPin(ctx, ox + 12, H - 14, '#ffffff', '#5eead4', 3);
+          }
+        });
+      }
+      break;
+    }
+
+    case 'astral': {
+      // Mid celestial observatory pillars & stained-glass lancets (floating star rings bob live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 40, 80, (ox) => {
+          rect(ctx, ox - 12, 56, 24, BOT - 56, pal.midCol);
+          rect(ctx, ox - 10, 56, 3, BOT - 56, pal.farHi);
+          rect(ctx, ox - 16, 52, 32, 6, pal.farHi);
+          rect(ctx, ox - 16, 52, 32, 2, '#e0e7ff');
+          drawPixelGothicWindow(ctx, ox, 76, 12, 54, pal.midCol, '#312e81', '#6366f1', '#c7d2fe', pal.midCol);
+        });
+      }
+      break;
+    }
+
+    case 'graveyard': {
+      // Mid wrought-iron spear-tipped fence & rounded-arch glowing-cross tombstones
+      for (let f = 0; f < 40; f++) {
+        const fx = f * 24 + 6;
+        rect(ctx, fx, 232, 3, 120, '#181526');
+        rect(ctx, fx - 1, 228, 5, 4, '#475569');
+        rect(ctx, fx, 224, 3, 4, '#94a3b8');
+      }
+      rect(ctx, 0, 246, TW, 4, '#181526');
+      for (let i = 0; i < 6; i++) {
+        const gy = 216 + (i % 2) * 14;
+        stampTiled(TW, i * 160 + 64, 50, (gx) => {
+          drawPixelEllipse(ctx, gx, gy + 4, 16, 10, '#475569', 2, true);
+          rect(ctx, gx - 12, gy - 4, 24, 2, '#94a3b8');
+          bevelRect(ctx, gx - 16, gy + 2, 32, 46, '#475569', '#0f172a');
+          rect(ctx, gx - 2, gy + 8, 4, 18, '#2dd4bf');
+          rect(ctx, gx - 8, gy + 13, 16, 4, '#2dd4bf');
+          drawPixelGlowPin(ctx, gx, gy + 15, '#ccfbf1', '#2dd4bf', 3);
+        });
+      }
+      break;
+    }
+
+    case 'palace': {
+      // Mid white-gold filigree columns with crown moldings & luminous soul-totem niches (saw blades spin live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 40, 60, (px) => {
+          rect(ctx, px - 12, -PARALLAX_PAD_TOP, 24, PARALLAX_LAYER_H, '#64748b');
+          rect(ctx, px - 8, -PARALLAX_PAD_TOP, 16, PARALLAX_LAYER_H, '#cbd5e1');
+          rect(ctx, px - 2, -PARALLAX_PAD_TOP, 4, PARALLAX_LAYER_H, '#ffffff');
+          // Filigree crown band & pale glowing soul emblem
+          rect(ctx, px - 16, 86, 32, 6, '#e2e8f0');
+          rect(ctx, px - 16, 86, 32, 2, '#ffffff');
+          drawPixelGlowPin(ctx, px, 148, '#ffffff', '#38bdf8', 3);
+        });
+      }
+      break;
+    }
+
+    case 'matrix': {
+      // Mid translucent terminal bus lines & glowing node junctions (code rain & cubes animate live!)
+      for (let i = 0; i < 6; i++) {
+        stampTiled(TW, i * 160 + 60, 40, (mx) => {
+          rect(ctx, mx, -PARALLAX_PAD_TOP, 2, PARALLAX_LAYER_H, 'rgba(34, 197, 94, 0.16)');
+          drawPixelGlowPin(ctx, mx + 1, 88 + (i % 3) * 64, '#dcfce7', '#22c55e', 2);
+        });
+      }
+      break;
+    }
+  }
+}
+
+/** Bounded LRU (max 6 biomes) offscreen multi-layer parallax cache keyed by `${biome.id}:${W}x${H}`. */
+function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${biome.id}:${W}x${H}`;
+  const cached = biomeBackdropCache.get(key);
+  if (cached) {
+    // Promote to most-recently-used
+    biomeBackdropCache.delete(key);
+    biomeBackdropCache.set(key, cached);
+    return cached;
+  }
+
+  // Enforce strict bounded LRU capacity
+  while (biomeBackdropCache.size >= MAX_BIOME_BACKDROP_CACHE) {
+    const oldestKey = biomeBackdropCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    biomeBackdropCache.delete(oldestKey);
+  }
+
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = W;
+  skyCanvas.height = H;
+  const skyCtx = skyCanvas.getContext('2d');
+  if (!skyCtx) return null;
+  skyCtx.imageSmoothingEnabled = false;
+  drawSteppedSky(skyCtx, biome.palette, biome.backdropStyle);
+
+  const farCanvas = document.createElement('canvas');
+  farCanvas.width = PARALLAX_TILE_W;
+  farCanvas.height = PARALLAX_LAYER_H;
+  const farCtx = farCanvas.getContext('2d');
+  if (!farCtx) return null;
+  farCtx.imageSmoothingEnabled = false;
+  farCtx.save();
+  farCtx.translate(0, PARALLAX_PAD_TOP);
+  bakeFarLayer(farCtx, biome.palette, biome.backdropStyle);
+  farCtx.restore();
+
+  const midCanvas = document.createElement('canvas');
+  midCanvas.width = PARALLAX_TILE_W;
+  midCanvas.height = PARALLAX_LAYER_H;
+  const midCtx = midCanvas.getContext('2d');
+  if (!midCtx) return null;
+  midCtx.imageSmoothingEnabled = false;
+  midCtx.save();
+  midCtx.translate(0, PARALLAX_PAD_TOP);
+  bakeMidLayer(midCtx, biome.palette, biome.backdropStyle);
+  midCtx.restore();
+
+  const entry: BiomeBackdropCacheEntry = { skyCanvas, farCanvas, midCanvas };
+  biomeBackdropCache.set(key, entry);
+  return entry;
+}
+
 export function drawBiomeParallaxBackdrop(
   ctx: CanvasRenderingContext2D,
   biome: BiomeDef,
   camX: number,
   camY: number,
-  now: number
+  now: number,
+  bossAuraColor?: string
 ): void {
   const pal = biome.palette;
   const style = biome.backdropStyle;
@@ -2155,119 +3523,24 @@ export function drawBiomeParallaxBackdrop(
   const farY = Math.round(camY * 0.06);
   const midX = camX * 0.5;
   const midY = Math.round(camY * 0.14);
+  const clampedFarY = Math.max(-PARALLAX_PAD_TOP, Math.min(PARALLAX_PAD_BOT - 4, farY));
+  const clampedMidY = Math.max(-PARALLAX_PAD_TOP, Math.min(PARALLAX_PAD_BOT - 4, midY));
 
   ctx.save();
-  drawSteppedSky(ctx, pal);
+  ctx.imageSmoothingEnabled = false;
 
+  const cached = getOrBakeBiomeBackdrop(biome);
+
+  // 1. Cached Sky + 4×4 Bayer Dithering + Horizon Mist + Static Stars (1 drawImage!)
+  if (cached) {
+    ctx.drawImage(cached.skyCanvas, 0, 0);
+  } else {
+    drawSteppedSky(ctx, pal, style);
+  }
+
+  // 2. Live Sky-Layer Celestial Bodies & Atmospheric Ribbons (slow parallax)
   switch (style) {
-    // ------------------------------------------------------------------------
-    // 1. FOREST: Layered serrated conifers + mossy stone arches + lush giant oaks
-    // ------------------------------------------------------------------------
-    case 'forest': {
-      // Far misty serrated conifer ridges (0.22x)
-      for (let i = 0; i < 14; i++) {
-        const sx = Math.round(wrap(i * 64 - farX, W + 96) - 48);
-        const h = 92 + Math.floor(hash2d(i, 11) * 74);
-        const baseY = H - 28 - farY;
-        drawPixelNotchedTree(ctx, sx, baseY, h, pal.farCol, pal.farHi);
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid ancient oak trunks with layered multi-cluster canopies & mossy arches (0.5x)
-      for (let i = 0; i < 6; i++) {
-        const mx = Math.round(wrap(i * 150 - midX, W + 180) - 90);
-        const archY = 122 + (i % 2) * 26 - midY;
-        if (i % 2 === 0) {
-          // Ancient oak trunk with flared roots & bark highlight
-          rect(ctx, mx - 13, 46 - midY, 26, H, pal.midCol);
-          rect(ctx, mx - 11, 46 - midY, 4, H, pal.farHi);
-          drawPixelLimb(ctx, mx - 10, H - 52 - midY, mx - 28, H - 14 - midY, 8, 4, pal.midCol);
-          drawPixelLimb(ctx, mx + 10, H - 52 - midY, mx + 26, H - 14 - midY, 8, 4, pal.midCol);
-          // Branch forks leading into lush multi-cluster canopy
-          drawPixelLimb(ctx, mx - 6, 62 - midY, mx - 28, 38 - midY * 0.4, 7, 4, pal.midCol);
-          drawPixelLimb(ctx, mx + 6, 58 - midY, mx + 26, 36 - midY * 0.4, 7, 4, pal.midCol);
-          drawPixelCanopy(ctx, mx, Math.round(32 - midY * 0.35), 1.25, 1.15, pal.farCol, pal.midCol, pal.farHi);
-          // Swaying hanging vines with leaf tufts
-          for (let v = 0; v < 3; v++) {
-            const sway = Math.round(Math.sin(now * 0.002 + i + v) * 2);
-            const vx = mx - 26 + v * 24 + sway;
-            const vLen = 34 + v * 12;
-            rect(ctx, vx, 44, 2, vLen, pal.midAccent);
-            rect(ctx, vx - 2, 44 + Math.round(vLen * 0.5), 6, 2, pal.farHi);
-            rect(ctx, vx - 1, 44 + vLen, 4, 4, pal.midAccent);
-          }
-        } else {
-          // Ruined mossy stone arch with curved keystone opening
-          rect(ctx, mx - 34, archY, 12, H - archY, pal.rockDark);
-          rect(ctx, mx + 22, archY, 12, H - archY, pal.rockDark);
-          rect(ctx, mx - 32, archY, 3, H - archY, pal.rock);
-          for (let dy = 0; dy < 16; dy += 2) {
-            const span = Math.round(38 - dy * 0.6);
-            rect(ctx, mx - span, archY - 16 + dy, span * 2, 2, dy < 4 ? pal.rockTop : pal.rock);
-          }
-          // Carved arched inner cutout & draped moss tufts
-          drawPixelEllipse(ctx, mx, archY + 8, 20, 14, pal.skyMid, 2, true);
-          rect(ctx, mx - 30, archY - 12, 10, 6, pal.midAccent);
-          rect(ctx, mx + 14, archY - 14, 12, 5, pal.midAccent);
-          rect(ctx, mx - 28, archY - 6, 4, 8, pal.midAccent);
-        }
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 2. TEMPLE: Stepped ziggurats + carved hieroglyph sandstone pillars + sun discs
-    // ------------------------------------------------------------------------
-    case 'temple': {
-      // Far stepped ziggurat temple silhouettes with recessed sanctuaries
-      for (let i = 0; i < 4; i++) {
-        const zx = Math.round(wrap(i * 210 - farX, W + 220) - 110);
-        for (let step = 0; step < 5; step++) {
-          const sw = 122 - step * 20;
-          const sy = H - 40 - step * 24 - farY;
-          rect(ctx, zx - (sw >> 1), sy, sw, 26, pal.farCol);
-          rect(ctx, zx - (sw >> 1), sy, sw, 2, pal.farHi);
-          rect(ctx, zx - 7, sy + 6, 14, 20, pal.skyMid);
-        }
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid carved sandstone pillars with circular golden sun-disc reliefs
-      for (let i = 0; i < 6; i++) {
-        const px = Math.round(wrap(i * 138 - midX, W + 160) - 80);
-        rect(ctx, px - 14, 24 - midY, 28, H, pal.midCol);
-        rect(ctx, px - 12, 24 - midY, 3, H, pal.farHi);
-        rect(ctx, px - 18, 20 - midY, 36, 12, pal.rock);
-        rect(ctx, px - 16, 20 - midY, 32, 3, pal.rockTrim);
-        // Hieroglyph bands
-        for (let row = 0; row < 6; row++) {
-          const gy = 56 + row * 42 - midY;
-          rect(ctx, px - 8, gy, 16, 2, pal.farHi);
-          rect(ctx, px - 6 + (row % 2) * 4, gy + 5, 6, 6, pal.midAccent);
-          rect(ctx, px + 2 - (row % 2) * 4, gy + 7, 4, 4, pal.rockTrim);
-        }
-        // Circular carved golden sun-disc medallion with 8 radiating rays
-        if (i % 2 === 0) {
-          const sx = px + 68;
-          const sy = 96 - midY;
-          for (let ray = 0; ray < 8; ray++) {
-            const a = (ray * Math.PI) / 4;
-            const rx = sx + Math.round(Math.cos(a) * 20);
-            const ry = sy + Math.round(Math.sin(a) * 20);
-            drawPixelLimb(ctx, sx, sy, rx, ry, 4, 2, pal.rockTrim);
-          }
-          drawPixelDisc(ctx, sx, sy, 16, pal.midCol, 2);
-          drawPixelRing(ctx, sx, sy, 14, 10, pal.midAccent, 2);
-          drawPixelDisc(ctx, sx, sy, 8, pal.rockTrim, 2);
-          drawPixelDisc(ctx, sx - 2, sy - 2, 3, '#fef08a', 2);
-        }
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 3. SNOW: Shimmering aurora ribbons + snowy alpine peaks + serrated frosty pines
-    // ------------------------------------------------------------------------
     case 'snow': {
-      // Shimmering aurora borealis ribbons in upper sky
       ctx.save();
       for (let band = 0; band < 3; band++) {
         const col = band === 0 ? '#34d399' : band === 1 ? '#38bdf8' : '#a78bfa';
@@ -2280,119 +3553,153 @@ export function drawBiomeParallaxBackdrop(
         }
       }
       ctx.restore();
-
-      // Far snowy jagged mountain peaks with crisp sunlit/shadowed ridges (0.22x)
-      for (let i = 0; i < 6; i++) {
-        const mx = Math.round(wrap(i * 150 - farX, W + 180) - 90);
-        const mh = 115 + (i % 3) * 32;
-        for (let step = 0; step < 14; step++) {
-          const sw = 8 + step * 13;
-          const sy = H - mh - farY + step * 9;
-          rect(ctx, mx - (sw >> 1), sy, sw, 10, pal.farCol);
-          if (step < 5) {
-            rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.58), 10, '#e0f2fe');
-            rect(ctx, mx, sy, Math.round(sw * 0.42), 10, '#bae6fd');
-          } else {
-            rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.35), 4, pal.farHi);
-          }
+      break;
+    }
+    case 'sakura': {
+      const moonX = Math.round(wrap(460 - farX * 0.25, W + 120) - 60);
+      drawPixelCelestialDisc(ctx, moonX, 66, 34, '#fda4af', '#fecdd3', '#fff1f2', '#ffffff', '#fda4af');
+      break;
+    }
+    case 'castle': {
+      const mx = Math.round(wrap(510 - farX * 0.2, W + 100) - 50);
+      drawPixelCelestialDisc(ctx, mx, 58, 26, '#94a3b8', '#cbd5e1', '#e2e8f0', '#ffffff', '#94a3b8');
+      break;
+    }
+    case 'pyramid': {
+      const sunX = Math.round(wrap(320 - farX * 0.15, W + 120) - 60);
+      drawPixelCelestialDisc(ctx, sunX, 64, 29, '#f97316', '#f59e0b', '#fde047', '#fef9c3');
+      break;
+    }
+    case 'ocean': {
+      for (let c = 0; c < 12; c++) {
+        const cx = Math.round(wrap(c * 64 + Math.sin(now * 0.001 + c) * 14 - farX, W + 64) - 32);
+        rect(ctx, cx, 8 + (c % 3) * 8, 36, 4, 'rgba(186, 230, 253, 0.22)');
+      }
+      break;
+    }
+    case 'astral': {
+      for (let s = 0; s < 28; s++) {
+        const sx = Math.round(wrap(hash2d(s, 17) * W - farX * 0.3, W));
+        const sy = Math.round(hash2d(s, 53) * (H - 60));
+        const tw = Math.sin(now * 0.004 + s * 2.1) > 0.25;
+        const col = s % 3 === 0 ? '#fde047' : '#e0e7ff';
+        if (tw && s % 3 === 0) {
+          rect(ctx, sx - 2, sy, 5, 1, col);
+          rect(ctx, sx, sy - 2, 1, 5, col);
+        } else if (tw) {
+          rect(ctx, sx, sy, 2, 2, col);
         }
       }
-      // Mid serrated snow-capped conifer silhouettes (0.5x)
-      for (let i = 0; i < 10; i++) {
-        const tx = Math.round(wrap(i * 88 - midX, W + 110) - 55);
-        const th = 76 + (i % 3) * 26;
-        const baseY = H - 18 - midY;
-        drawPixelNotchedTree(ctx, tx, baseY, th, pal.midCol, pal.farHi, '#e0f2fe');
-      }
+      const px = Math.round(wrap(460 - farX * 0.2, W + 160) - 80);
+      drawPixelRingedPlanet(ctx, px, 76, 30, '#312e81', '#4338ca', '#818cf8', '#a5b4fc', '#facc15');
       break;
     }
-
-    // ------------------------------------------------------------------------
-    // 4. FUNGAL: Giant domed bioluminescent spotted mushrooms + glowing mycelium
-    // ------------------------------------------------------------------------
-    case 'fungal': {
-      // Far colossal domed glowing mushroom silhouettes (0.22x)
-      for (let i = 0; i < 7; i++) {
-        const mx = Math.round(wrap(i * 124 - farX, W + 140) - 70);
-        const h = 112 + (i % 3) * 34;
-        const capRx = 30 + (i % 2) * 12;
-        const capRy = 18 + (i % 2) * 6;
-        drawPixelMushroom(
-          ctx,
-          mx,
-          H - h - farY,
-          H + 20,
-          capRx,
-          capRy,
-          pal.farCol,
-          pal.skyBot,
-          pal.farCol,
-          pal.farHi
-        );
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid luminous domed spotted mushrooms & hanging spore bulbs (0.5x)
-      for (let i = 0; i < 6; i++) {
-        const mx = Math.round(wrap(i * 145 - midX, W + 170) - 85);
-        const glow = i % 2 === 0 ? pal.sporeA : pal.sporeB;
-        const my = 158 + (i % 3) * 26 - midY;
-        drawPixelMushroom(
-          ctx,
-          mx,
-          my,
-          H + 20,
-          36,
-          24,
-          pal.midCol,
-          pal.farCol,
-          pal.midCol,
-          pal.rockTop,
-          glow
-        );
-        // Hanging ceiling mycelium tendrils with round glowing spore bulb
-        const tx = mx + 54;
-        const len = 48 + (i % 3) * 24;
-        const sway = Math.round(Math.sin(now * 0.002 + i) * 2);
-        rect(ctx, tx, 0, 2, len, pal.midCol);
-        drawPixelDisc(ctx, tx + 1 + sway, len + 3, 4, glow, 2);
-        rect(ctx, tx + sway, len + 1, 2, 2, '#ffffff');
-      }
+    case 'graveyard': {
+      const mx = Math.round(wrap(480 - farX * 0.18, W + 140) - 70);
+      drawPixelCelestialDisc(ctx, mx, 68, 34, '#be123c', '#9f1239', '#e11d48', '#fda4af', '#881337');
       break;
     }
+  }
 
-    // ------------------------------------------------------------------------
-    // 5. SWAMP: Crooked gnarled cypress trunks + tangled roots + glowing bog fog
-    // ------------------------------------------------------------------------
-    case 'swamp': {
-      // Far crooked forked dead cypress trees in swamp haze (0.22x)
-      for (let i = 0; i < 9; i++) {
-        const tx = Math.round(wrap(i * 96 - farX, W + 120) - 60);
-        const topY = 62 + (i % 3) * 18 - farY;
-        drawPixelGnarledTree(ctx, tx, topY, H - 16 - farY, pal.farCol, pal.farHi, i);
-        // Draped moss strands from forked limbs
-        const sway = Math.round(Math.sin(now * 0.0016 + i) * 2);
+  // 3. Cached Far Silhouette Layer (1–2 drawImage calls!)
+  if (cached) {
+    blitTiledLayer(ctx, cached.farCanvas, farX, -PARALLAX_PAD_TOP - clampedFarY);
+  }
+
+  // 4. Live Far-Attached Animations & Volumetric Diagonal Light Shafts
+  if (
+    style === 'forest' ||
+    style === 'temple' ||
+    style === 'fungal' ||
+    style === 'crystal' ||
+    style === 'school' ||
+    style === 'prison' ||
+    style === 'pyramid' ||
+    style === 'library' ||
+    style === 'ocean' ||
+    style === 'astral' ||
+    style === 'palace'
+  ) {
+    drawLightBeams(ctx, pal.beamRgba, camX, now);
+  }
+
+  if (style === 'swamp') {
+    for (let i = 0; i < 10; i++) {
+      const topY = 62 + (i % 3) * 18 - clampedFarY;
+      const sway = Math.round(Math.sin(now * 0.0016 + i) * 2);
+      for (const tx of tileScreenX(i * 96 + 44, farX, 60)) {
         rect(ctx, tx - 18 + sway, topY + 38, 2, 24, pal.farHi);
         rect(ctx, tx + 16 - sway, topY + 32, 2, 20, pal.farHi);
       }
-      // Mid gnarled willow trunks, arched mangrove roots & hanging moss curtains
-      for (let i = 0; i < 6; i++) {
-        const mx = Math.round(wrap(i * 140 - midX, W + 160) - 80);
-        rect(ctx, mx - 11, 0, 22, H, pal.midCol);
-        rect(ctx, mx - 9, 0, 3, H, pal.farHi);
-        // Arched sprawling mangrove roots at bottom
-        drawPixelLimb(ctx, mx - 6, H - 72 - midY, mx - 34, H - 18 - midY, 9, 4, pal.midCol);
-        drawPixelLimb(ctx, mx + 6, H - 68 - midY, mx + 34, H - 18 - midY, 9, 4, pal.midCol);
-        drawPixelLimb(ctx, mx - 4, H - 50 - midY, mx - 20, H - 12 - midY, 6, 3, pal.farCol);
-        drawPixelLimb(ctx, mx + 4, H - 48 - midY, mx + 22, H - 12 - midY, 6, 3, pal.farCol);
-        // Hanging moss curtains
-        for (let m = 0; m < 4; m++) {
-          const sway = Math.round(Math.sin(now * 0.0018 + i + m) * 2);
-          const mLen = 42 + ((i + m) % 3) * 24;
-          rect(ctx, mx + 14 + m * 16 + sway, 0, 3, mLen, pal.farHi);
-          rect(ctx, mx + 15 + m * 16 + sway, mLen, 2, 8, pal.midAccent);
+    }
+  } else if (style === 'steampunk') {
+    for (let i = 0; i < 6; i++) {
+      const p = (now * 0.001 + i * 0.4) % 1;
+      for (const sx of tileScreenX(i * 160 + 70, farX, 70)) {
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.28;
+        drawPixelDisc(
+          ctx,
+          sx + 18 + Math.round(p * 18),
+          46 - Math.round(p * 34) - clampedFarY,
+          Math.round(6 + p * 6),
+          '#e2e8f0',
+          2
+        );
+        ctx.restore();
+      }
+    }
+  }
+
+  // 5. Cached Mid Architectural / Foliage Layer (1–2 drawImage calls!)
+  if (cached) {
+    blitTiledLayer(ctx, cached.midCanvas, midX, -PARALLAX_PAD_TOP - clampedMidY);
+  }
+
+  // 6. Live Mid-Layer Dynamic Elements (pixel-locked to cached housings at 60 FPS!)
+  switch (style) {
+    case 'forest': {
+      for (let i = 0; i < 6; i += 2) {
+        for (const mx of tileScreenX(i * 160 + 70, midX, 80)) {
+          for (let v = 0; v < 3; v++) {
+            const sway = Math.round(Math.sin(now * 0.002 + i + v) * 2);
+            const vx = mx - 26 + v * 24 + sway;
+            const vLen = 34 + v * 12;
+            rect(ctx, vx, 44 - clampedMidY, 2, vLen, pal.midAccent);
+            rect(ctx, vx - 2, 44 + Math.round(vLen * 0.5) - clampedMidY, 6, 2, pal.farHi);
+            rect(ctx, vx - 1, 44 + vLen - clampedMidY, 4, 4, pal.midAccent);
+          }
         }
       }
-      // Low glowing toxic bog mist band + crisp circular bubbles
+      break;
+    }
+
+    case 'fungal': {
+      for (let i = 0; i < 6; i++) {
+        const glow = i % 2 === 0 ? pal.sporeA : pal.sporeB;
+        const len = 48 + (i % 3) * 24;
+        const sway = Math.round(Math.sin(now * 0.002 + i) * 2);
+        for (const mx of tileScreenX(i * 160 + 60, midX, 90)) {
+          const tx = mx + 54;
+          rect(ctx, tx, 0, 2, len, pal.midCol);
+          drawPixelDisc(ctx, tx + 1 + sway, len + 3, 4, glow, 2);
+          rect(ctx, tx + sway, len + 1, 2, 2, '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'swamp': {
+      for (let i = 0; i < 6; i++) {
+        for (const mx of tileScreenX(i * 160 + 60, midX, 110)) {
+          for (let m = 0; m < 4; m++) {
+            const sway = Math.round(Math.sin(now * 0.0018 + i + m) * 2);
+            const mLen = 42 + ((i + m) % 3) * 24;
+            rect(ctx, mx + 14 + m * 16 + sway, 0, 3, mLen, pal.farHi);
+            rect(ctx, mx + 15 + m * 16 + sway, mLen, 2, 8, pal.midAccent);
+          }
+        }
+      }
       ctx.fillStyle = 'rgba(132, 204, 22, 0.14)';
       ctx.fillRect(0, H - 56, W, 56);
       for (let b = 0; b < 8; b++) {
@@ -2406,643 +3713,136 @@ export function drawBiomeParallaxBackdrop(
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 6. CANDY: Frosting hills + giant lollipops + striped candy-cane columns
-    // ------------------------------------------------------------------------
-    case 'candy': {
-      // Far pastel frosting hills & giant swirl lollipops (0.22x)
-      for (let i = 0; i < 6; i++) {
-        const lx = Math.round(wrap(i * 138 - farX, W + 160) - 80);
-        const ly = 132 + (i % 2) * 32 - farY;
-        const popCol = i % 3 === 0 ? '#f472b6' : i % 3 === 1 ? '#38bdf8' : '#fde047';
-        // Lollipop stick
-        rect(ctx, lx - 2, ly, 4, H - ly, '#fce7f3');
-        // Big candy circle (pixelated octagon)
-        rect(ctx, lx - 20, ly - 24, 40, 40, popCol);
-        rect(ctx, lx - 14, ly - 28, 28, 48, popCol);
-        rect(ctx, lx - 24, ly - 18, 48, 28, popCol);
-        // Inner white spiral accent
-        rect(ctx, lx - 12, ly - 14, 24, 5, '#ffffff');
-        rect(ctx, lx - 8, ly - 4, 18, 5, '#ffffff');
-        rect(ctx, lx - 4, ly + 5, 10, 4, '#ffffff');
-      }
-      // Mid striped candy-cane columns & waffle arches (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const cx = Math.round(wrap(i * 168 - midX, W + 180) - 90);
-        rect(ctx, cx - 10, 36 - midY, 20, H, '#fff1f2');
-        for (let s = 0; s < 16; s++) {
-          const sy = 40 + s * 22 - midY;
-          rect(ctx, cx - 10, sy, 20, 8, i % 2 === 0 ? '#f43f5e' : '#38bdf8');
-        }
-        // Candy-cane curved top hook
-        rect(ctx, cx - 10, 22 - midY, 34, 14, '#fff1f2');
-        rect(ctx, cx + 14, 28 - midY, 12, 22, '#f43f5e');
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 7. SAKURA: Glowing harvest moon + pagoda + crimson torii gates + blossoms
-    // ------------------------------------------------------------------------
-    case 'sakura': {
-      // Giant luminous pale harvest moon (crisp stepped pixel disc + rim + craters)
-      const moonX = Math.round(wrap(460 - farX * 0.25, W + 120) - 60);
-      drawPixelCelestialDisc(ctx, moonX, 66, 34, '#fda4af', '#fecdd3', '#fff1f2', '#ffffff', '#fda4af');
-
-      // Far tiered pagoda silhouette (0.22x)
-      for (let i = 0; i < 3; i++) {
-        const px = Math.round(wrap(i * 270 + 80 - farX, W + 240) - 120);
-        for (let t = 0; t < 4; t++) {
-          const rw = 74 - t * 12;
-          const ry = H - 56 - t * 34 - farY;
-          rect(ctx, px - (rw >> 1), ry, rw, 8, pal.farCol);
-          rect(ctx, px - (rw >> 1) - 6, ry - 4, 8, 6, pal.farCol);
-          rect(ctx, px + (rw >> 1) - 2, ry - 4, 8, 6, pal.farCol);
-          rect(ctx, px - ((rw - 18) >> 1), ry + 8, rw - 18, 26, pal.farCol);
-          rect(ctx, px - 4, ry + 14, 8, 10, '#fda4af');
-        }
-        // Pagoda finial spire
-        rect(ctx, px - 2, H - 56 - 4 * 34 - 16 - farY, 4, 18, pal.farCol);
-      }
-      // Mid dark crimson torii gates & layered multi-cluster cherry-blossom trees (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const gx = Math.round(wrap(i * 172 - midX, W + 200) - 100);
-        if (i % 2 === 0) {
-          // Torii gate with upturned kasagi eaves
-          rect(ctx, gx - 34, 128 - midY, 10, H, '#9f1239');
-          rect(ctx, gx + 24, 128 - midY, 10, H, '#9f1239');
-          rect(ctx, gx - 48, 120 - midY, 96, 10, '#be123c');
-          rect(ctx, gx - 54, 114 - midY, 108, 6, '#1f1024');
-          rect(ctx, gx - 58, 110 - midY, 10, 6, '#1f1024');
-          rect(ctx, gx + 48, 110 - midY, 10, 6, '#1f1024');
-          rect(ctx, gx - 38, 146 - midY, 76, 8, '#9f1239');
-          rect(ctx, gx - 5, 130 - midY, 10, 18, '#facc15');
-        } else {
-          // Crooked trunk + layered multi-cluster sakura blossom canopy
-          drawPixelLimb(ctx, gx - 2, H - midY, gx + 4, 152 - midY, 14, 9, '#2e1a2b');
-          drawPixelLimb(ctx, gx + 4, 156 - midY, gx - 24, 116 - midY, 7, 4, '#2e1a2b');
-          drawPixelLimb(ctx, gx + 4, 152 - midY, gx + 26, 114 - midY, 7, 4, '#2e1a2b');
-          drawPixelCanopy(ctx, gx, 106 - midY, 1.18, 1.05, '#be185d', '#f472b6', '#fce7f3');
-        }
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 8. TOYBOX (Secret): Giant studded pixel LEGO towers + floating dice & blocks
-    // ------------------------------------------------------------------------
     case 'toybox': {
-      // Playroom checkered wall pattern in background
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
-      for (let r = 0; r < 10; r++) {
-        for (let c = 0; c < 18; c++) {
-          if ((r + c) % 2 === 0) {
-            const cx = Math.round(wrap(c * 44 - farX * 0.5, W + 44) - 22);
-            ctx.fillRect(cx, r * 44, 44, 44);
-          }
-        }
-      }
-      // Far stacked colorful LEGO block towers (0.22x)
-      const brickCols = ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#f97316'];
-      for (let i = 0; i < 8; i++) {
-        const bx = Math.round(wrap(i * 102 - farX, W + 120) - 60);
-        const stacks = 3 + (i % 4);
-        for (let s = 0; s < stacks; s++) {
-          const col = brickCols[(i + s) % brickCols.length];
-          const by = H - 36 - s * 32 - farY;
-          bevelRect(ctx, bx - 24, by, 48, 30, col, '#172554');
-          // LEGO studs on top
-          rect(ctx, bx - 18, by - 5, 10, 5, col);
-          rect(ctx, bx + 8, by - 5, 10, 5, col);
-        }
-      }
-      // Mid floating giant pixel dice & toy blocks (0.5x)
       for (let i = 0; i < 5; i++) {
-        const dx = Math.round(wrap(i * 165 + 40 - midX, W + 180) - 90);
         const bob = Math.round(Math.sin(now * 0.002 + i * 1.4) * 6);
-        const dy = 74 + (i % 3) * 44 + bob - midY;
-        bevelRect(ctx, dx - 18, dy - 18, 36, 36, '#f8fafc', '#1e293b');
-        // Dice pips
-        rect(ctx, dx - 10, dy - 10, 5, 5, '#ef4444');
-        rect(ctx, dx + 5, dy - 10, 5, 5, '#ef4444');
-        rect(ctx, dx - 2, dy - 2, 5, 5, '#1e293b');
-        rect(ctx, dx - 10, dy + 5, 5, 5, '#ef4444');
-        rect(ctx, dx + 5, dy + 5, 5, 5, '#ef4444');
+        const dy = 74 + (i % 3) * 44 + bob - clampedMidY;
+        for (const dx of tileScreenX(i * 192 + 96, midX, 60)) {
+          bevelRect(ctx, dx - 18, dy - 18, 36, 36, '#f8fafc', '#1e293b');
+          rect(ctx, dx - 10, dy - 10, 5, 5, '#ef4444');
+          rect(ctx, dx + 5, dy - 10, 5, 5, '#ef4444');
+          rect(ctx, dx - 2, dy - 2, 5, 5, '#1e293b');
+          rect(ctx, dx - 10, dy + 5, 5, 5, '#ef4444');
+          rect(ctx, dx + 5, dy + 5, 5, 5, '#ef4444');
+        }
       }
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 9. CASTLE: Moonlit cathedral spires + Gothic arched stained glass + banners
-    // ------------------------------------------------------------------------
     case 'castle': {
-      // Crisp stepped pale castle moon with subtle crescent rim & craters
-      const mx = Math.round(wrap(510 - farX * 0.2, W + 100) - 50);
-      drawPixelCelestialDisc(ctx, mx, 58, 26, '#94a3b8', '#cbd5e1', '#e2e8f0', '#ffffff', '#94a3b8');
-
-      // Far gothic castle spires, pointed turrets & battlements (0.22x)
-      for (let i = 0; i < 7; i++) {
-        const cx = Math.round(wrap(i * 120 - farX, W + 140) - 70);
-        const h = 130 + (i % 3) * 44;
-        rect(ctx, cx - 26, H - h - farY, 52, h + 40, pal.farCol);
-        if (i % 2 === 0) {
-          // Pointed gothic turret roof
-          for (let s = 0; s < 14; s++) {
-            const tw = 2 + s * 4;
-            rect(ctx, cx - (tw >> 1), H - h - 28 + s * 2 - farY, tw, 2, pal.farCol);
-          }
-        } else {
-          // Battlements
-          for (let b = 0; b < 4; b++) {
-            rect(ctx, cx - 26 + b * 14, H - h - 10 - farY, 8, 10, pal.farCol);
-          }
-        }
-        // Lit pointed tower lancet window
-        rect(ctx, cx - 4, H - h + 24 - farY, 8, 18, '#fbbf24');
-        rect(ctx, cx - 2, H - h + 20 - farY, 4, 4, '#fef08a');
-      }
-      // Mid stone colonnade + pointed Gothic arched stained-glass windows + banners (0.5x)
       for (let i = 0; i < 6; i++) {
-        const px = Math.round(wrap(i * 142 - midX, W + 160) - 80);
-        rect(ctx, px - 14, 0, 28, H, pal.midCol);
-        rect(ctx, px - 12, 0, 3, H, pal.farHi);
-        // Pointed Gothic arched stained-glass window between columns
-        const wx = px + 70;
-        drawPixelGothicWindow(
-          ctx,
-          wx,
-          52 - midY,
-          32,
-          82,
-          '#1e1b4b',
-          '#881337',
-          '#be123c',
-          '#fda4af',
-          '#0f172a'
-        );
-        // Fluttering swallowtail crimson banner
         const sway = Math.round(Math.sin(now * 0.003 + i) * 2);
-        rect(ctx, px - 9, 92 - midY, 18, 44, '#9f1239');
-        rect(ctx, px - 9 + sway, 136 - midY, 6, 12, '#be123c');
-        rect(ctx, px + 3 + sway, 136 - midY, 6, 12, '#be123c');
-        rect(ctx, px - 2, 104 - midY, 4, 20, '#facc15');
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 10. CRYSTAL: Sharp faceted beveled amethyst & cyan quartz prisms + rays
-    // ------------------------------------------------------------------------
-    case 'crystal': {
-      // Far massive faceted crystal spires (0.22x)
-      for (let i = 0; i < 9; i++) {
-        const cx = Math.round(wrap(i * 92 - farX, W + 120) - 60);
-        const h = 104 + (i % 3) * 44;
-        const w = 24 + (i % 2) * 8;
-        drawPixelCrystalSpire(ctx, cx, H + 12 - farY, w, h, pal.farCol, pal.farHi, pal.skyBot, false);
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid glittering faceted amethyst & cyan crystal clusters (0.5x)
-      for (let i = 0; i < 7; i++) {
-        const cx = Math.round(wrap(i * 124 - midX, W + 150) - 75);
-        const colA = i % 2 === 0 ? '#a855f7' : '#ec4899';
-        const colHi = i % 2 === 0 ? '#e9d5ff' : '#fbcfe8';
-        const colDark = i % 2 === 0 ? '#6b21a8' : '#9d174d';
-        // Ceiling faceted crystal stalactite cluster
-        drawPixelCrystalSpire(ctx, cx, 0, 22, 62 + (i % 3) * 18, colA, colHi, colDark, true);
-        drawPixelCrystalSpire(ctx, cx - 14, 0, 12, 34 + (i % 2) * 14, '#06b6d4', '#cffafe', '#155e75', true);
-        // Floor faceted crystal cluster
-        const baseY = H + 20 - midY;
-        drawPixelCrystalSpire(ctx, cx + 38, baseY, 24, 114 + (i % 2) * 26, colA, colHi, colDark, false);
-        drawPixelCrystalSpire(ctx, cx + 20, baseY, 16, 78 + (i % 3) * 14, '#38bdf8', '#e0f2fe', '#0369a1', false);
-        drawPixelCrystalSpire(ctx, cx + 54, baseY, 14, 62, colA, colHi, colDark, false);
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 11. SCHOOL: Evening classroom windows + green chalkboards + lockers + clock!
-    // ------------------------------------------------------------------------
-    case 'school': {
-      // Classroom tiled wall wainscoting
-      rect(ctx, 0, 232 - midY * 0.4, W, 140, '#2a374f');
-      rect(ctx, 0, 228 - midY * 0.4, W, 6, '#92673d');
-      // Subtle vertical wall tile seams
-      for (let x = 0; x < W; x += 32) {
-        const sx = Math.round(wrap(x - farX, W));
-        rect(ctx, sx, 0, 1, H, 'rgba(255,255,255,0.04)');
-      }
-
-      // Far glowing evening classroom windows with moon & blinds (0.22x)
-      for (let i = 0; i < 5; i++) {
-        const wx = Math.round(wrap(i * 162 + 30 - farX, W + 180) - 90);
-        const wy = 46 - farY;
-        // Window frame
-        bevelRect(ctx, wx, wy, 74, 96, '#475569', '#0f172a');
-        // Evening sky outside window
-        rect(ctx, wx + 4, wy + 4, 66, 88, '#1e3a8a');
-        rect(ctx, wx + 4, wy + 52, 66, 40, '#3b5ba5');
-        // Tiny moon / evening star in window
-        if (i % 2 === 0) {
-          rect(ctx, wx + 48, wy + 14, 10, 10, '#fef08a');
-        }
-        // Window mullions & Venetian blinds
-        rect(ctx, wx + 35, wy + 4, 4, 88, '#334155');
-        rect(ctx, wx + 4, wy + 44, 66, 4, '#334155');
-        for (let b = 0; b < 4; b++) {
-          rect(ctx, wx + 4, wy + 6 + b * 6, 66, 2, 'rgba(226,232,240,0.45)');
-        }
-      }
-
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-
-      // Mid green chalkboards with chalk scribbles + tall steel lockers + wall clock (0.5x)
-      for (let i = 0; i < 4; i++) {
-        const bx = Math.round(wrap(i * 215 - midX, W + 240) - 120);
-        if (i % 2 === 0) {
-          // Green Chalkboard with wooden frame & chalk tray!
-          const by = 92 - midY;
-          bevelRect(ctx, bx, by, 128, 72, '#925c33', '#1c1917');
-          rect(ctx, bx + 5, by + 5, 118, 60, '#14532d');
-          rect(ctx, bx + 7, by + 7, 114, 56, '#166534');
-          // Chalk scribble math/notes lines
-          rect(ctx, bx + 14, by + 16, 38, 2, '#f8fafc');
-          rect(ctx, bx + 14, by + 23, 52, 2, '#e2e8f0');
-          rect(ctx, bx + 14, by + 30, 30, 2, '#fef08a');
-          rect(ctx, bx + 74, by + 16, 36, 2, '#f8fafc');
-          rect(ctx, bx + 74, by + 24, 24, 2, '#fda4af');
-          // Tiny chalk triangle diagram
-          rect(ctx, bx + 80, by + 36, 20, 2, '#67e8f9');
-          rect(ctx, bx + 80, by + 36, 2, 16, '#67e8f9');
-          rect(ctx, bx + 82, by + 50, 18, 2, '#67e8f9');
-          // Wooden chalk ledge + chalk sticks & eraser
-          rect(ctx, bx + 2, by + 68, 124, 5, '#b45309');
-          rect(ctx, bx + 18, by + 65, 10, 3, '#ffffff');
-          rect(ctx, bx + 34, by + 65, 14, 4, '#f59e0b');
-          // Round classroom clock above chalkboard
-          rect(ctx, bx + 54, by - 28, 20, 20, '#f8fafc');
-          rect(ctx, bx + 56, by - 26, 16, 16, '#e2e8f0');
-          rect(ctx, bx + 63, by - 23, 2, 6, '#0f172a');
-          rect(ctx, bx + 63, by - 18, 6, 2, '#ef4444');
-        } else {
-          // Row of tall hallway steel lockers
-          const ly = 112 - midY;
-          for (let l = 0; l < 3; l++) {
-            const lx = bx + l * 30;
-            bevelRect(ctx, lx, ly, 28, 124, '#475569', '#0f172a');
-            // Locker air vents
-            rect(ctx, lx + 6, ly + 10, 16, 2, '#1e293b');
-            rect(ctx, lx + 6, ly + 15, 16, 2, '#1e293b');
-            rect(ctx, lx + 6, ly + 20, 16, 2, '#1e293b');
-            // Handle & nameplate
-            rect(ctx, lx + 20, ly + 56, 3, 10, '#cbd5e1');
-            rect(ctx, lx + 9, ly + 30, 10, 4, '#fef08a');
-          }
+        for (const px of tileScreenX(i * 160 + 40, midX, 60)) {
+          rect(ctx, px - 9, 92 - clampedMidY, 18, 44, '#9f1239');
+          rect(ctx, px - 9 + sway, 136 - clampedMidY, 6, 12, '#be123c');
+          rect(ctx, px + 3 + sway, 136 - clampedMidY, 6, 12, '#be123c');
+          rect(ctx, px - 2, 104 - clampedMidY, 4, 20, '#facc15');
         }
       }
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 12. OFFICE: Midnight city skyline + fluorescent lights + cubicles + monitors!
-    // ------------------------------------------------------------------------
     case 'office': {
-      // Far towering midnight city skyline silhouettes with lit windows (0.22x)
-      for (let i = 0; i < 12; i++) {
-        const bx = Math.round(wrap(i * 68 - farX, W + 96) - 48);
-        const bw = 42 + (i % 3) * 14;
-        const bh = 120 + Math.floor(hash2d(i, 71) * 130);
-        const by = H - bh - farY;
-        rect(ctx, bx, by, bw, bh + 40, pal.farCol);
-        rect(ctx, bx + 2, by, bw - 4, 2, '#334155');
-        // Grid of glowing midnight office windows
-        for (let wy = by + 10; wy < H - 40; wy += 14) {
-          for (let wx = bx + 6; wx < bx + bw - 8; wx += 10) {
-            const h = hash2d(wx + i * 7, wy);
-            if (h > 0.42) {
-              const winCol = h > 0.8 ? '#fef08a' : h > 0.62 ? '#38bdf8' : '#94a3b8';
-              rect(ctx, wx, wy, 5, 6, winCol);
-            }
+      for (let i = 0; i < 6; i++) {
+        const flicker = Math.sin(now * 0.02 + i * 9) > -0.92 ? '#e0f2fe' : '#64748b';
+        for (const cx of tileScreenX(i * 160 + 20, midX, 110)) {
+          const lx = cx + 20;
+          rect(ctx, lx + 4, 20 - clampedMidY, 70, 4, flicker);
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.06)';
+          ctx.fillRect(lx - 10, 24 - clampedMidY, 98, 120);
+        }
+      }
+      break;
+    }
+
+    case 'prison': {
+      for (let i = 0; i < 6; i++) {
+        const sway = Math.round(Math.sin(now * 0.002 + i) * 2);
+        for (const cx of tileScreenX(i * 160 + 40, midX, 60)) {
+          for (let link = 0; link < 10; link++) {
+            rect(ctx, cx + 22 + sway, link * 10, 4, 7, link % 2 === 0 ? '#64748b' : '#334155');
           }
         }
       }
-
-      // Ceiling fluorescent light bars (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const lx = Math.round(wrap(i * 155 - midX, W + 170) - 85);
-        rect(ctx, lx, 16, 78, 8, '#334155');
-        const flicker = Math.sin(now * 0.02 + i * 9) > -0.92 ? '#e0f2fe' : '#64748b';
-        rect(ctx, lx + 4, 20, 70, 4, flicker);
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.06)';
-        ctx.fillRect(lx - 10, 24, 98, 120);
-      }
-
-      // Mid cubicle dividers, desks & glowing computer monitor screens (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const cx = Math.round(wrap(i * 160 - midX, W + 180) - 90);
-        const cy = 178 - midY;
-        // Cubicle partition wall
-        bevelRect(ctx, cx, cy, 118, 92, '#334155', '#0f172a');
-        rect(ctx, cx + 2, cy + 2, 114, 6, '#64748b');
-        // Desk surface
-        rect(ctx, cx + 6, cy + 54, 106, 8, '#94a3b8');
-        // Glowing computer monitor
-        bevelRect(ctx, cx + 22, cy + 22, 36, 26, '#0f172a', '#020617');
-        const screenCol = i % 2 === 0 ? '#0ea5e9' : '#10b981';
-        rect(ctx, cx + 25, cy + 25, 30, 20, screenCol);
-        // Tiny code / spreadsheet lines on monitor
-        rect(ctx, cx + 28, cy + 29, 18, 2, '#e0f2fe');
-        rect(ctx, cx + 28, cy + 34, 22, 2, '#bae6fd');
-        rect(ctx, cx + 28, cy + 39, 14, 2, '#fef08a');
-        rect(ctx, cx + 37, cy + 48, 6, 6, '#475569');
-        // Coffee mug + sticky notes pinned to cubicle
-        rect(ctx, cx + 74, cy + 44, 8, 10, '#f8fafc');
-        rect(ctx, cx + 82, cy + 46, 3, 5, '#f8fafc');
-        rect(ctx, cx + 74, cy + 16, 9, 9, '#fde047');
-        rect(ctx, cx + 86, cy + 20, 9, 9, '#f472b6');
-        rect(ctx, cx + 98, cy + 15, 9, 9, '#67e8f9');
-      }
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 13. PRISON: Heavy dungeon brick + barred moonlight windows + cell grates & chains
-    // ------------------------------------------------------------------------
-    case 'prison': {
-      // Brick wall seams
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      for (let y = 0; y < H; y += 20) {
-        ctx.fillRect(0, y, W, 2);
-      }
-      // Far high barred cellar windows with cold moonlight (0.22x)
-      for (let i = 0; i < 4; i++) {
-        const wx = Math.round(wrap(i * 190 + 40 - farX, W + 200) - 100);
-        rect(ctx, wx - 22, 42 - farY, 44, 52, '#334155');
-        rect(ctx, wx - 18, 46 - farY, 36, 44, '#64748b');
-        // Iron window bars
-        for (let b = -12; b <= 12; b += 8) {
-          rect(ctx, wx + b, 44 - farY, 3, 48, '#0f172a');
-        }
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid iron prison cell doors & hanging chains (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const cx = Math.round(wrap(i * 165 - midX, W + 190) - 95);
-        // Stone pillar
-        rect(ctx, cx - 12, 0, 24, H, pal.midCol);
-        // Iron cell-bar archway
-        const gx = cx + 68;
-        rect(ctx, gx - 34, 118 - midY, 68, 10, '#1e293b');
-        for (let b = -28; b <= 28; b += 11) {
-          rect(ctx, gx + b, 124 - midY, 4, H - 120, '#334155');
-        }
-        // Hanging chain from ceiling
-        const sway = Math.round(Math.sin(now * 0.002 + i) * 2);
-        for (let link = 0; link < 10; link++) {
-          rect(ctx, cx + 22 + sway, link * 10, 4, 7, link % 2 === 0 ? '#64748b' : '#334155');
-        }
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 14. PYRAMID: Great pyramids at golden dusk + carved pharaoh columns + sun disc
-    // ------------------------------------------------------------------------
-    case 'pyramid': {
-      // Blazing stepped circular golden desert sun with radiant corona
-      const sunX = Math.round(wrap(320 - farX * 0.15, W + 120) - 60);
-      drawPixelCelestialDisc(ctx, sunX, 64, 29, '#f97316', '#f59e0b', '#fde047', '#fef9c3');
-
-      // Far colossal Great Pyramid silhouettes (0.22x)
-      for (let i = 0; i < 4; i++) {
-        const px = Math.round(wrap(i * 220 - farX, W + 240) - 120);
-        const tiers = 15;
-        for (let t = 0; t < tiers; t++) {
-          const w = 10 + t * 16;
-          const py = 108 + t * 14 - farY;
-          rect(ctx, px - (w >> 1), py, w, 15, pal.farCol);
-          rect(ctx, px - (w >> 1), py, w >> 1, 15, pal.farHi);
-        }
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid sandstone hieroglyph pillars & golden sun-eye reliefs (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const cx = Math.round(wrap(i * 158 - midX, W + 180) - 90);
-        rect(ctx, cx - 16, 20 - midY, 32, H, pal.midCol);
-        rect(ctx, cx - 14, 20 - midY, 4, H, pal.farHi);
-        rect(ctx, cx - 22, 16 - midY, 44, 14, '#ca8a04');
-        rect(ctx, cx - 20, 30 - midY, 40, 4, '#2563eb');
-        // Golden hieroglyph carvings
-        for (let r = 0; r < 5; r++) {
-          const ry = 54 + r * 46 - midY;
-          rect(ctx, cx - 10, ry, 20, 3, '#facc15');
-          rect(ctx, cx - 6, ry + 7, 12, 8, '#eab308');
-          rect(ctx, cx - 2, ry + 9, 4, 4, '#22d3ee');
-        }
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 15. STEAMPUNK: Domed brass boilers + authentic toothed pixel gears + steam pipes
-    // ------------------------------------------------------------------------
     case 'steampunk': {
-      // Far smokestacks & rounded brass boiler domes (0.22x)
       for (let i = 0; i < 6; i++) {
-        const sx = Math.round(wrap(i * 135 - farX, W + 160) - 80);
-        rect(ctx, sx - 28, 152 - farY, 56, H, pal.farCol);
-        drawPixelEllipse(ctx, sx, 152 - farY, 28, 18, pal.farCol, 2, true);
-        rect(ctx, sx - 20, 146 - farY, 8, 4, pal.farHi);
-        rect(ctx, sx + 12, 58 - farY, 14, 96, pal.farCol);
-        rect(ctx, sx + 10, 56 - farY, 18, 4, pal.farHi);
-        // Rising circular pixel steam puff
-        const p = (now * 0.001 + i * 0.4) % 1;
-        ctx.save();
-        ctx.globalAlpha = (1 - p) * 0.28;
-        drawPixelDisc(ctx, sx + 18 + Math.round(p * 18), 46 - Math.round(p * 34) - farY, Math.round(6 + p * 6), '#e2e8f0', 2);
-        ctx.restore();
-      }
-
-      // Mid interlocking toothed pixel brass gears & riveted copper pipes (0.5x)
-      for (let i = 0; i < 6; i++) {
-        const gx = Math.round(wrap(i * 140 - midX, W + 180) - 90);
-        const gy = 112 + (i % 2) * 76 - midY;
+        const gy = 112 + (i % 2) * 76 - clampedMidY;
         const r = i % 2 === 0 ? 30 : 22;
         const teeth = i % 2 === 0 ? 10 : 8;
         const angle = now * 0.0008 * (i % 2 === 0 ? 1 : -1.35) + i;
-
-        // Horizontal riveted copper pipe behind gears
-        rect(ctx, gx - 70, gy - 6, 140, 12, '#78350f');
-        rect(ctx, gx - 70, gy - 4, 140, 3, '#d97706');
-        rect(ctx, gx - 48, gy - 8, 6, 16, '#92400e');
-        rect(ctx, gx + 42, gy - 8, 6, 16, '#92400e');
-
-        // Authentic toothed circular pixel gear (zero ctx.rotate smear!)
         const gearCol = i % 2 === 0 ? '#b45309' : '#d97706';
         const gearHi = i % 2 === 0 ? '#f59e0b' : '#fde68a';
-        drawPixelGear(ctx, gx, gy, r, teeth, angle, gearCol, gearHi, pal.skyMid, '#fcd34d');
+        for (const gx of tileScreenX(i * 160 + 80, midX, 60)) {
+          drawPixelGear(ctx, gx, gy, r, teeth, angle, gearCol, gearHi, pal.skyMid, '#fcd34d');
+        }
       }
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 16. LIBRARY (Secret): Infinite mahogany bookshelves + floating spellbooks + lamps
-    // ------------------------------------------------------------------------
     case 'library': {
-      // Far towering infinite bookshelves (0.22x)
-      const spineCols = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#9333ea', '#e11d48'];
-      for (let i = 0; i < 8; i++) {
-        const bx = Math.round(wrap(i * 102 - farX, W + 120) - 60);
-        rect(ctx, bx, 0, 84, H, pal.farCol);
-        for (let shelf = 0; shelf < 8; shelf++) {
-          const sy = 20 + shelf * 44 - (farY % 44);
-          rect(ctx, bx + 4, sy + 28, 76, 5, '#4a2c17');
-          for (let bk = 0; bk < 8; bk++) {
-            const bh = 16 + Math.floor(hash2d(i * 11 + bk, shelf) * 11);
-            const col = spineCols[(i + shelf + bk) % spineCols.length];
-            rect(ctx, bx + 6 + bk * 9, sy + 28 - bh, 7, bh, col);
+      for (let i = 0; i < 6; i++) {
+        const bob = Math.round(Math.sin(now * 0.0024 + i * 1.7) * 7);
+        const fy = 98 + (i % 3) * 44 + bob - clampedMidY;
+        for (const fx of tileScreenX(i * 160 + 36, midX, 60)) {
+          rect(ctx, fx - 16, fy - 6, 15, 14, '#fef3c7');
+          rect(ctx, fx + 1, fy - 6, 15, 14, '#fde68a');
+          rect(ctx, fx - 18, fy + 6, 36, 4, '#7c3aed');
+          rect(ctx, fx - 12, fy - 2, 9, 2, '#92400e');
+          rect(ctx, fx + 4, fy - 2, 9, 2, '#92400e');
+        }
+      }
+      break;
+    }
+
+    case 'volcano': {
+      const flow = Math.floor(now * 0.08) % 32;
+      for (let i = 0; i < 6; i++) {
+        for (const lx of tileScreenX(i * 160 + 80, midX, 50)) {
+          for (let y = -32; y < H; y += 32) {
+            rect(ctx, lx - 5, y + flow, 5, 16, '#fde047');
+            rect(ctx, lx + 2, ((y + flow + 16) % (H + 32)) - 16, 4, 12, '#fef08a');
           }
         }
       }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid floating glowing open spellbooks & warm hanging reading lamps (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const fx = Math.round(wrap(i * 158 + 30 - midX, W + 180) - 90);
-        const bob = Math.round(Math.sin(now * 0.0024 + i * 1.7) * 7);
-        const fy = 98 + (i % 3) * 44 + bob - midY;
-        // Floating glowing open book
-        rect(ctx, fx - 16, fy - 6, 15, 14, '#fef3c7');
-        rect(ctx, fx + 1, fy - 6, 15, 14, '#fde68a');
-        rect(ctx, fx - 18, fy + 6, 36, 4, '#7c3aed');
-        rect(ctx, fx - 12, fy - 2, 9, 2, '#92400e');
-        rect(ctx, fx + 4, fy - 2, 9, 2, '#92400e');
-        // Golden hanging lantern
-        const lx = fx + 64;
-        rect(ctx, lx, 0, 2, 62, '#d97706');
-        rect(ctx, lx - 6, 62, 14, 16, '#facc15');
-        rect(ctx, lx - 3, 66, 8, 8, '#ffffff');
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 17. VOLCANO: Obsidian caldera arches + animated molten lava waterfalls!
-    // ------------------------------------------------------------------------
-    case 'volcano': {
-      // Far volcanic caldera peaks with glowing crater rim (0.22x)
-      for (let i = 0; i < 5; i++) {
-        const vx = Math.round(wrap(i * 170 - farX, W + 200) - 100);
-        for (let t = 0; t < 10; t++) {
-          const w = 36 + t * 16;
-          rect(ctx, vx - w / 2, 118 + t * 18 - farY, w, 19, pal.farCol);
-        }
-        rect(ctx, vx - 18, 116 - farY, 36, 6, '#f97316');
-        rect(ctx, vx - 10, 114 - farY, 20, 4, '#fde047');
-      }
-      // Mid obsidian arches + animated cascading molten lava waterfalls (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const lx = Math.round(wrap(i * 168 - midX, W + 190) - 95);
-        // Obsidian pillars flanking waterfall
-        rect(ctx, lx - 36, 0, 22, H, '#1c1010');
-        rect(ctx, lx + 14, 0, 22, H, '#1c1010');
-        // Lava waterfall core
-        rect(ctx, lx - 14, 0, 28, H, '#dc2626');
-        rect(ctx, lx - 8, 0, 16, H, '#f97316');
-        // Animated flowing molten streaks
-        const flow = Math.floor(now * 0.08) % 32;
-        for (let y = -32; y < H; y += 32) {
-          rect(ctx, lx - 5, y + flow, 5, 16, '#fde047');
-          rect(ctx, lx + 2, ((y + flow + 16) % (H + 32)) - 16, 4, 12, '#fef08a');
-        }
-      }
-      // Glowing magma floor mist
       ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
       ctx.fillRect(0, H - 44, W, 44);
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 18. ALIEN: Starfield portholes + curved UFO hull ribs + emerald stasis pods + radar!
-    // ------------------------------------------------------------------------
     case 'alien': {
-      // Far deep-space observation portholes with twinkling stars & ringed planet (0.22x)
-      for (let i = 0; i < 4; i++) {
-        const px = Math.round(wrap(i * 195 + 50 - farX, W + 210) - 105);
-        const py = 74 - farY;
-        bevelRect(ctx, px - 44, py - 34, 88, 68, '#1e3a42', '#041214');
-        rect(ctx, px - 38, py - 28, 76, 56, '#020617');
-        // Tiny stars inside porthole
-        for (let s = 0; s < 8; s++) {
-          const sx = px - 34 + Math.floor(hash2d(i, s * 3) * 68);
-          const sy = py - 24 + Math.floor(hash2d(s * 7, i) * 48);
-          rect(ctx, sx, sy, 2, 2, s % 2 === 0 ? '#a7f3d0' : '#ffffff');
-        }
-        // Ringed alien planet in odd portholes
-        if (i % 2 === 1) {
-          rect(ctx, px - 10, py - 10, 20, 20, '#10b981');
-          rect(ctx, px - 22, py - 2, 44, 4, '#6ee7b7');
-        }
-      }
-
-      // Mid metallic UFO hull ribs + glowing emerald stasis pods + holographic radar (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const ux = Math.round(wrap(i * 165 - midX, W + 190) - 95);
-        // Curved metallic UFO rib
-        rect(ctx, ux - 10, 0, 20, H, '#163138');
-        rect(ctx, ux - 8, 0, 4, H, '#2dd4bf');
-        // Glowing emerald alien stasis pod
-        const sx = ux + 54;
-        const sy = 136 - midY;
-        bevelRect(ctx, sx - 20, sy - 14, 40, 12, '#334155', '#041214');
-        bevelRect(ctx, sx - 20, sy + 76, 40, 14, '#334155', '#041214');
-        rect(ctx, sx - 16, sy - 2, 32, 78, '#065f46');
-        rect(ctx, sx - 12, sy + 2, 24, 70, '#10b981');
-        // Floating alien silhouette inside stasis tube
+      for (let i = 0; i < 6; i++) {
         const floatY = Math.round(Math.sin(now * 0.003 + i) * 4);
-        rect(ctx, sx - 7, sy + 18 + floatY, 14, 16, '#022c22');
-        rect(ctx, sx - 4, sy + 24 + floatY, 3, 3, '#fde047');
-        rect(ctx, sx + 1, sy + 24 + floatY, 3, 3, '#fde047');
-        rect(ctx, sx - 5, sy + 36 + floatY, 10, 20, '#022c22');
-        // Pulsing holographic radar grid above pod
         const pulse = 0.25 + 0.25 * Math.sin(now * 0.005 + i);
-        ctx.fillStyle = `rgba(52, 211, 153, ${pulse})`;
-        ctx.fillRect(sx - 24, sy - 58, 48, 32);
-        rect(ctx, sx - 24, sy - 42, 48, 1, '#6ee7b7');
-        rect(ctx, sx, sy - 58, 1, 32, '#6ee7b7');
+        const sy = 136 - clampedMidY;
+        for (const ux of tileScreenX(i * 160 + 40, midX, 110)) {
+          const sx = ux + 60;
+          rect(ctx, sx - 7, sy + 18 + floatY, 14, 16, '#022c22');
+          rect(ctx, sx - 4, sy + 24 + floatY, 3, 3, '#fde047');
+          rect(ctx, sx + 1, sy + 24 + floatY, 3, 3, '#fde047');
+          rect(ctx, sx - 5, sy + 36 + floatY, 10, 20, '#022c22');
+          ctx.fillStyle = `rgba(52, 211, 153, ${pulse})`;
+          ctx.fillRect(sx - 24, sy - 58, 48, 32);
+          rect(ctx, sx - 24, sy - 42, 48, 1, '#6ee7b7');
+          rect(ctx, sx, sy - 58, 1, 32, '#6ee7b7');
+        }
       }
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 19. CYBER: Megatowers + glowing neon pixel billboards + light-rain streaks!
-    // ------------------------------------------------------------------------
     case 'cyber': {
-      // Far megacity skyline towers with cyan/magenta neon rims (0.22x)
-      for (let i = 0; i < 11; i++) {
-        const tx = Math.round(wrap(i * 72 - farX, W + 100) - 50);
-        const tw = 44 + (i % 3) * 14;
-        const th = 140 + Math.floor(hash2d(i, 33) * 140);
-        const ty = H - th - farY;
-        rect(ctx, tx, ty, tw, th + 40, pal.farCol);
-        const rim = i % 3 === 0 ? '#06b6d4' : i % 3 === 1 ? '#ec4899' : '#facc15';
-        rect(ctx, tx, ty, tw, 3, rim);
-        rect(ctx, tx + tw - 2, ty, 2, th, rim);
-      }
-      // Mid glowing neon pixel billboards & skybridge (0.5x)
-      rect(ctx, 0, 218 - midY, W, 12, '#1e1b4b');
-      rect(ctx, 0, 222 - midY, W, 3, '#22d3ee');
       for (let i = 0; i < 6; i++) {
-        const bx = Math.round(wrap(i * 136 - midX, W + 160) - 80);
-        const by = 56 + (i % 3) * 38 - midY;
+        const by = 56 + (i % 3) * 38 - clampedMidY;
         const neon = i % 3 === 0 ? '#22d3ee' : i % 3 === 1 ? '#f472b6' : '#fde047';
-        bevelRect(ctx, bx, by, 58, 36, '#0f172a', neon);
-        // Blinking neon pixel bars inside billboard
         const blink = Math.floor(now / 350 + i) % 2 === 0;
-        rect(ctx, bx + 6, by + 8, 28, 4, neon);
-        rect(ctx, bx + 6, by + 16, 42, 3, blink ? '#ffffff' : neon);
-        rect(ctx, bx + 6, by + 23, 22, 4, i % 2 === 0 ? '#f472b6' : '#22d3ee');
+        for (const bx of tileScreenX(i * 160 + 48, midX, 80)) {
+          rect(ctx, bx + 6, by + 8, 28, 4, neon);
+          rect(ctx, bx + 6, by + 16, 42, 3, blink ? '#ffffff' : neon);
+          rect(ctx, bx + 6, by + 23, 22, 4, i % 2 === 0 ? '#f472b6' : '#22d3ee');
+        }
       }
-      // Diagonal neon light-rain streaks
       ctx.fillStyle = 'rgba(34, 211, 238, 0.32)';
       for (let r = 0; r < 24; r++) {
         const rx = Math.round(wrap(r * 31 + now * 0.06 - midX * 0.5, W));
@@ -3052,186 +3852,54 @@ export function drawBiomeParallaxBackdrop(
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 20. OCEAN: Sunlit water caustics + arched Atlantis ruins + leafy kelp + bubbles
-    // ------------------------------------------------------------------------
     case 'ocean': {
-      // Shimmering sunlit water caustics near top
-      for (let c = 0; c < 12; c++) {
-        const cx = Math.round(wrap(c * 64 + Math.sin(now * 0.001 + c) * 14 - farX, W + 64) - 32);
-        rect(ctx, cx, 8 + (c % 3) * 8, 36, 4, 'rgba(186, 230, 253, 0.22)');
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Far sunken fluted marble Atlantis arches & branching coral silhouettes (0.22x)
-      for (let i = 0; i < 6; i++) {
-        const ax = Math.round(wrap(i * 138 - farX, W + 160) - 80);
-        const topY = 104 + (i % 2) * 14 - farY;
-        // Fluted twin columns with Ionic capitals
-        rect(ctx, ax - 10, topY + 10, 18, H, pal.farCol);
-        rect(ctx, ax - 8, topY + 10, 3, H, pal.farHi);
-        rect(ctx, ax + 34, topY + 18, 18, H, pal.farCol);
-        rect(ctx, ax + 36, topY + 18, 3, H, pal.farHi);
-        // Stepped marble pediment & arched bridge
-        rect(ctx, ax - 14, topY + 4, 70, 8, pal.farCol);
-        rect(ctx, ax - 12, topY + 2, 66, 3, pal.farHi);
-        drawPixelEllipse(ctx, ax + 21, topY + 26, 14, 12, pal.skyMid, 2, true);
-        // Branching far coral fan
-        drawPixelLimb(ctx, ax + 68, H - 24 - farY, ax + 60, H - 56 - farY, 5, 2, pal.farHi);
-        drawPixelLimb(ctx, ax + 68, H - 24 - farY, ax + 78, H - 50 - farY, 5, 2, pal.farHi);
-      }
-      // Mid swaying leafy kelp fronds & rising pixel bubbles (0.5x)
       for (let i = 0; i < 10; i++) {
-        const kx = Math.round(wrap(i * 82 - midX, W + 100) - 50);
         const segs = 10 + (i % 4) * 3;
-        for (let s = 0; s < segs; s++) {
-          const sway = Math.round(Math.sin(now * 0.0022 + i + s * 0.45) * 4);
-          const ky = H - s * 11 - Math.round(midY * 0.5);
-          rect(ctx, kx + sway, ky, 4, 12, '#115e59');
-          // Alternating leafy kelp blades budding from stem
-          const side = s % 2 === 0 ? -1 : 1;
-          rect(ctx, kx + sway + (side < 0 ? -6 : 4), ky + 2, 6, 4, '#0d9488');
-          rect(ctx, kx + sway + (side < 0 ? -8 : 6), ky + 4, 4, 3, '#2dd4bf');
-        }
-        // Rising circular bubbles
-        const phase = (now * 0.0005 + i * 0.37) % 1;
-        const bx = kx + 26 + Math.round(Math.sin(now * 0.003 + i) * 5);
-        const by = Math.round(H - phase * (H - 30));
-        drawPixelRing(ctx, bx, by, 4, 2, 'rgba(186, 230, 253, 0.55)', 2);
-        rect(ctx, bx - 2, by - 2, 2, 2, '#e0f2fe');
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 21. ASTRAL: Twinkling constellations + ringed pixel planet + circular star rings
-    // ------------------------------------------------------------------------
-    case 'astral': {
-      // Twinkling starfield & 4-point celestial sparkles
-      for (let s = 0; s < 42; s++) {
-        const sx = Math.round(wrap(hash2d(s, 17) * W - farX * 0.3, W));
-        const sy = Math.round(hash2d(s, 53) * (H - 60));
-        const tw = Math.sin(now * 0.004 + s * 2.1) > 0.25;
-        const col = s % 3 === 0 ? '#fde047' : '#e0e7ff';
-        if (tw && s % 4 === 0) {
-          rect(ctx, sx - 2, sy, 5, 1, col);
-          rect(ctx, sx, sy - 2, 1, 5, col);
-        } else {
-          rect(ctx, sx, sy, tw ? 2 : 1, tw ? 2 : 1, col);
-        }
-      }
-      // Giant crisp circular celestial ringed planet
-      const px = Math.round(wrap(460 - farX * 0.2, W + 160) - 80);
-      drawPixelRingedPlanet(ctx, px, 76, 30, '#312e81', '#4338ca', '#818cf8', '#a5b4fc', '#facc15');
-
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid celestial observatory pillars & floating circular golden astrolabe rings (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const ox = Math.round(wrap(i * 164 - midX, W + 190) - 95);
-        rect(ctx, ox - 12, 56 - midY, 24, H, pal.midCol);
-        rect(ctx, ox - 10, 56 - midY, 3, H, pal.farHi);
-        drawPixelGothicWindow(ctx, ox, 76 - midY, 12, 54, pal.midCol, '#312e81', '#6366f1', '#c7d2fe', pal.midCol);
-        // Floating circular golden astrolabe star ring
-        const bob = Math.round(Math.sin(now * 0.002 + i) * 5);
-        const rx = ox + 72;
-        const ry = 104 + bob - midY;
-        drawPixelStarRing(ctx, rx, ry, 16, '#facc15', '#fef08a');
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 22. GRAVEYARD: Blood-tinted pixel moon + crooked gnarled trees + tombstones
-    // ------------------------------------------------------------------------
-    case 'graveyard': {
-      // Giant eerie blood-tinted circular pixel moon with dark craters
-      const mx = Math.round(wrap(480 - farX * 0.18, W + 140) - 70);
-      drawPixelCelestialDisc(ctx, mx, 68, 34, '#be123c', '#9f1239', '#e11d48', '#fda4af', '#881337');
-
-      // Far gothic mausoleums & crooked forked gnarled dead trees (0.22x)
-      for (let i = 0; i < 7; i++) {
-        const tx = Math.round(wrap(i * 116 - farX, W + 140) - 70);
-        if (i % 2 === 0) {
-          drawPixelGnarledTree(ctx, tx, 102 - farY, H - 10 - farY, pal.farCol, pal.farHi, i + 3);
-        } else {
-          // Pointed gable gothic mausoleum
-          rect(ctx, tx - 22, 164 - farY, 44, H, pal.farCol);
-          for (let g = 0; g < 11; g++) {
-            const gw = 4 + g * 4;
-            rect(ctx, tx - (gw >> 1), 142 + g * 2 - farY, gw, 2, pal.farCol);
+        for (const kx of tileScreenX(i * 96 + 32, midX, 60)) {
+          for (let s = 0; s < segs; s++) {
+            const sway = Math.round(Math.sin(now * 0.0022 + i + s * 0.45) * 4);
+            const ky = H - s * 11 - Math.round(clampedMidY * 0.5);
+            rect(ctx, kx + sway, ky, 4, 12, '#115e59');
+            const side = s % 2 === 0 ? -1 : 1;
+            rect(ctx, kx + sway + (side < 0 ? -6 : 4), ky + 2, 6, 4, '#0d9488');
+            rect(ctx, kx + sway + (side < 0 ? -8 : 6), ky + 4, 4, 3, '#2dd4bf');
           }
-          rect(ctx, tx - 2, 124 - farY, 4, 20, pal.farCol);
-          rect(ctx, tx - 8, 130 - farY, 16, 4, pal.farCol);
+          const phase = (now * 0.0005 + i * 0.37) % 1;
+          const bx = kx + 26 + Math.round(Math.sin(now * 0.003 + i) * 5);
+          const by = Math.round(H - phase * (H - 30));
+          drawPixelRing(ctx, bx, by, 4, 2, 'rgba(186, 230, 253, 0.55)', 2);
+          rect(ctx, bx - 2, by - 2, 2, 2, '#e0f2fe');
         }
       }
-      // Mid wrought-iron spear-tipped fence & rounded-arch pixel tombstones (0.5x)
-      for (let f = 0; f < 32; f++) {
-        const fx = Math.round(wrap(f * 24 - midX, W + 24) - 12);
-        rect(ctx, fx, 232 - midY, 3, 96, '#181526');
-        rect(ctx, fx - 1, 228 - midY, 5, 4, '#475569');
-        rect(ctx, fx, 224 - midY, 3, 4, '#64748b');
-      }
-      rect(ctx, 0, 246 - midY, W, 4, '#181526');
+      break;
+    }
+
+    case 'astral': {
       for (let i = 0; i < 6; i++) {
-        const gx = Math.round(wrap(i * 134 + 32 - midX, W + 150) - 75);
-        const gy = 216 + (i % 2) * 14 - midY;
-        drawPixelEllipse(ctx, gx, gy + 4, 16, 10, '#475569', 2, true);
-        bevelRect(ctx, gx - 16, gy + 2, 32, 46, '#475569', '#0f172a');
-        rect(ctx, gx - 2, gy + 8, 4, 18, '#2dd4bf');
-        rect(ctx, gx - 8, gy + 13, 16, 4, '#2dd4bf');
-      }
-      break;
-    }
-
-    // ------------------------------------------------------------------------
-    // 23. PALACE: Radiant pale cathedral spires + filigree arches + toothed pale saws
-    // ------------------------------------------------------------------------
-    case 'palace': {
-      // Far towering pale-ivory cathedral spires with pointed needle finials (0.22x)
-      for (let i = 0; i < 7; i++) {
-        const sx = Math.round(wrap(i * 114 - farX, W + 130) - 65);
-        const h = 150 + (i % 3) * 44;
-        rect(ctx, sx - 18, H - h - farY, 36, h + 40, pal.farCol);
-        // Tapered stepped needle spire roof
-        for (let st = 0; st < 16; st++) {
-          const sw = 2 + st * 2;
-          rect(ctx, sx - (sw >> 1), H - h - 46 + st * 3 - farY, sw, 3, st < 5 ? '#f8fafc' : pal.farCol);
+        const bob = Math.round(Math.sin(now * 0.002 + i) * 5);
+        const ry = 104 + bob - clampedMidY;
+        for (const ox of tileScreenX(i * 160 + 40, midX, 110)) {
+          drawPixelStarRing(ctx, ox + 76, ry, 16, '#facc15', '#fef08a');
         }
-        // Arched pale cathedral lancet cutout
-        drawPixelGothicWindow(ctx, sx, H - h + 16 - farY, 14, 46, pal.farCol, '#cbd5e1', '#e2e8f0', '#ffffff', pal.farCol);
-      }
-      drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid white-gold filigree columns & authentic toothed circular pale saw blades (0.5x)
-      for (let i = 0; i < 5; i++) {
-        const px = Math.round(wrap(i * 156 - midX, W + 180) - 90);
-        rect(ctx, px - 12, 0, 24, H, '#64748b');
-        rect(ctx, px - 8, 0, 16, H, '#cbd5e1');
-        rect(ctx, px - 2, 0, 4, H, '#ffffff');
-        // Authentic toothed circular pixel saw blade with hub cutout (zero ctx.rotate blur!)
-        const sx = px + 76;
-        const sy = 122 + (i % 2) * 34 - midY;
-        const sawAngle = now * 0.0022 * (i % 2 === 0 ? 1 : -1) + i * 0.7;
-        drawPixelSawBlade(ctx, sx, sy, 20, 10, sawAngle, '#e2e8f0', '#ffffff', '#38bdf8', pal.skyMid);
       }
       break;
     }
 
-    // ------------------------------------------------------------------------
-    // 24. MATRIX (Secret): Terminal grid + cascading green 0/1 digital code columns!
-    // ------------------------------------------------------------------------
+    case 'palace': {
+      for (let i = 0; i < 6; i++) {
+        const sy = 122 + (i % 2) * 34 - clampedMidY;
+        const sawAngle = now * 0.0022 * (i % 2 === 0 ? 1 : -1) + i * 0.7;
+        for (const px of tileScreenX(i * 160 + 40, midX, 110)) {
+          drawPixelSawBlade(ctx, px + 78, sy, 20, 10, sawAngle, '#e2e8f0', '#ffffff', '#38bdf8', pal.skyMid);
+        }
+      }
+      break;
+    }
+
     case 'matrix': {
-      // Subtle terminal perspective grid
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.09)';
-      for (let x = 0; x < W; x += 32) {
-        const gx = Math.round(wrap(x - farX, W));
-        ctx.fillRect(gx, 0, 1, H);
-      }
-      for (let y = 0; y < H; y += 24) {
-        ctx.fillRect(0, y, W, 1);
-      }
-      // Mid cascading green digital 0/1 code rain columns (0.5x)
       const cols = 28;
       for (let c = 0; c < cols; c++) {
-        const cx = Math.round(wrap(c * 26 - midX * 0.65, W + 26) - 13);
+        const cx = Math.round(wrap(c * 28 - midX * 0.65, W + 28) - 14);
         const speed = 0.045 + (c % 4) * 0.018;
         const headY = wrap(hash2d(c, 91) * H + now * speed, H + 120) - 40;
         const len = 7 + (c % 5) * 2;
@@ -3250,21 +3918,26 @@ export function drawBiomeParallaxBackdrop(
           drawBinaryGlyph(ctx, cx, gy, bit, col);
         }
       }
-      // Subtle floating wireframe data cube silhouettes
-      for (let i = 0; i < 4; i++) {
-        const wx = Math.round(wrap(i * 190 + 40 - midX, W + 200) - 100);
-        const wy = 96 + (i % 2) * 68 + Math.round(Math.sin(now * 0.002 + i) * 6) - midY;
-        ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(wx, wy, 36, 36);
-        ctx.strokeRect(wx + 10, wy - 10, 36, 36);
+      for (let i = 0; i < 5; i++) {
+        const wy = 96 + (i % 2) * 68 + Math.round(Math.sin(now * 0.002 + i) * 6) - clampedMidY;
+        for (const wx of tileScreenX(i * 192 + 64, midX, 80)) {
+          ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(wx, wy, 36, 36);
+          ctx.strokeRect(wx + 10, wy - 10, 36, 36);
+        }
       }
       break;
     }
   }
 
+  // 7. Subtle Stepped Boss Aura Atmospheric Pulse (zero shadowBlur!)
+  if (bossAuraColor) {
+    drawBossAuraPulse(ctx, bossAuraColor, now);
+  }
+
   // --------------------------------------------------------------------------
-  // Ambient Floating Themed Particles / Motes (0.75x Depth)
+  // 8. Ambient Floating Themed Particles / Motes (0.72x Depth, Live 60 FPS)
   // --------------------------------------------------------------------------
   const moteCount = style === 'snow' || style === 'sakura' ? 28 : 18;
   for (let i = 0; i < moteCount; i++) {
@@ -3295,19 +3968,15 @@ export function drawBiomeParallaxBackdrop(
 
     ctx.globalAlpha = alpha;
     if (style === 'school' || style === 'office') {
-      // Tiny fluttering paper / sticky notes
       rect(ctx, mx, my, 5, 4, col);
       rect(ctx, mx + 1, my + 1, 3, 1, '#64748b');
     } else if (style === 'sakura') {
-      // Pink sakura petal
       rect(ctx, mx, my, 3, 2, col);
       rect(ctx, mx + 1, my + 1, 2, 2, '#fff1f2');
     } else if (style === 'ocean') {
-      // Translucent pixel air bubble
       rect(ctx, mx, my, 4, 4, col);
       rect(ctx, mx + 1, my + 1, 2, 2, '#ffffff');
     } else if (style === 'candy' || style === 'toybox') {
-      // Colorful twinkling star sparkle
       rect(ctx, mx, my - 1, 1, 3, col);
       rect(ctx, mx - 1, my, 3, 1, col);
     } else {
