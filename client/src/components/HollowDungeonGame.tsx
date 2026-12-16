@@ -4981,8 +4981,8 @@ export function HollowDungeonGame({
         h: meta.h,
         hp: bossHpScaled,
         maxHp: bossHpScaled,
-        patrolMin: Math.max(40, sx - 160),
-        patrolMax: Math.min(room.width - 40, sx + 160),
+        patrolMin: resolvedKind === 'boss' ? 36 : Math.max(40, sx - 160),
+        patrolMax: resolvedKind === 'boss' ? Math.max(320, room.width - 36) : Math.min(room.width - 40, sx + 160),
         homeFloorY: sy,
         facing: sim.facing === 1 ? -1 : 1,
         hurtFlash: 0,
@@ -5495,8 +5495,12 @@ export function HollowDungeonGame({
         ? Math.max(0.5, Math.round(rawDmg * 10) / 10)
         : Math.round(effectiveDmg * talentPowerMult * relicTotalMult * vulnMult * (isCrit ? critMult : 1) * 10) / 10;
 
-      // Calamity Boss Orbiting Shield Core (55% DR -> Shatter Stun + 1.6x Punish Window!)
+      // Calamity Boss Phase-Gate Armor & Orbiting Shield Core (55% DR -> Shatter Stun + 1.6x Punish Window!)
       if (en.kind === 'boss' && !options?.rawExact && en.bossRuntime) {
+        if (en.bossRuntime.phaseTransitionMs > 0) {
+          // 85% DR during brief phase-shift roar so mega-bursts cannot skip phases!
+          dmg = Math.max(0.5, Math.round(dmg * 0.15 * 10) / 10);
+        }
         const shieldRes = resolveBossIncomingDamage(en, dmg);
         dmg = shieldRes.hpDmg;
         if (shieldRes.shieldShattered) {
@@ -5512,6 +5516,15 @@ export function HollowDungeonGame({
           if (!quietHit && Math.random() < 0.25) {
             spawnText(en.x, en.y - en.h - 14, '🛡 星核护盾', '#38bdf8');
           }
+        }
+        // Phase-gate clamp: prevent single hit from skipping clean across P2 (55%) or P3 (25%)
+        const curRatio = en.hp / Math.max(1, en.maxHp);
+        const p2Floor = Math.ceil(en.maxHp * 0.545);
+        const p3Floor = Math.ceil(en.maxHp * 0.245);
+        if (en.bossRuntime.phase === 1 && curRatio > 0.55 && en.hp - dmg < p2Floor) {
+          dmg = Math.max(1, Math.round((en.hp - p2Floor) * 10) / 10);
+        } else if (en.bossRuntime.phase === 2 && curRatio > 0.25 && en.hp - dmg < p3Floor) {
+          dmg = Math.max(1, Math.round((en.hp - p3Floor) * 10) / 10);
         }
       }
 
@@ -5816,9 +5829,9 @@ export function HollowDungeonGame({
 
       if (isDownPogo) {
         triggerPogoBounce(hitX, en.y - en.h, weaponColor);
-      } else {
+      } else if (en.kind !== 'boss') {
         const kScale = options?.knockScale ?? (lightHit ? 0.35 : 0.95);
-        en.vx = knockDir * (en.kind === 'boss' ? 1.5 : 3.5) * kScale;
+        en.vx = knockDir * 3.5 * kScale;
       }
 
       if (isBackstab && !quietHit) {
@@ -9542,17 +9555,22 @@ export function HollowDungeonGame({
                 while (da > Math.PI) da -= Math.PI * 2;
                 while (da < -Math.PI) da += Math.PI * 2;
                 if (Math.abs(da) <= 0.52) {
-                  en.stunMs = Math.max(en.stunMs ?? 0, en.kind === 'boss' ? 850 : 1850);
                   en.vulnMs = Math.max(en.vulnMs ?? 0, 3200);
-                  frozenCount += 1;
-                  spawnRing(en.x, en.y - en.h * 0.5, 28, '#fef08a', 240);
-                  // Orbiting 3D golden pixel stars & little birds around stunned enemy head!
-                  pixelFxRef.current.spawn('status_stunned', en.x, en.y, {
-                    scale: Math.max(0.68, Math.min(1.25, en.h / 34)),
-                    speed: 1.15,
-                    maxDuration: en.kind === 'boss' ? 0.85 : 1.4,
-                    sfx: false,
-                  });
+                  if (en.kind !== 'boss') {
+                    en.stunMs = Math.max(en.stunMs ?? 0, 1850);
+                    frozenCount += 1;
+                    spawnRing(en.x, en.y - en.h * 0.5, 28, '#fef08a', 240);
+                    // Orbiting 3D golden pixel stars & little birds around stunned enemy head!
+                    pixelFxRef.current.spawn('status_stunned', en.x, en.y, {
+                      scale: Math.max(0.68, Math.min(1.25, en.h / 34)),
+                      speed: 1.15,
+                      maxDuration: 1.4,
+                      sfx: false,
+                    });
+                  } else {
+                    spawnRing(en.x, en.y - en.h * 0.5, 34, '#38bdf8', 220);
+                    spawnText(en.x, en.y - en.h - 18, '🛡 霸体免控', '#38bdf8');
+                  }
                 }
               }
             }

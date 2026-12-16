@@ -258,7 +258,8 @@ function computeEnemyHp(kind: EnemyKind, floorDepth: number, isElite: boolean, s
   const sub = ((safeDepth - 1) % 5) / 4; // 0..1 within the current stage
 
   if (kind === 'boss') {
-    return stage === 1 ? 160 : stage === 2 ? 340 : 600;
+    // Calamity 5x Death-Mode Boss HP Pool (scaled further by per-biome hpMult 1.25–1.65)
+    return stage === 1 ? 800 : stage === 2 ? 1700 : 3000;
   }
 
   const stageMult =
@@ -772,7 +773,7 @@ export function spawnBiomeEnemies(
       const snap = snapToFloorBelow(room, sp.x, sp.y, sp.patrolMin, sp.patrolMax, dims.w * 0.5, dims.h);
       const bossScript = resolveBossAIScript(biomeBoss?.id, bossVariant);
       const baseBossHp =
-        computeEnemyHp('boss', floorDepth, false) + Math.round((biomeBoss?.hpBonus ?? 0) * 0.6);
+        computeEnemyHp('boss', floorDepth, false) + Math.round((biomeBoss?.hpBonus ?? 0) * 2.5);
       const bossHp = Math.round(baseBossHp * bossScript.hpMult);
       const bossEnemy: ActiveEnemy = {
         id: sp.id,
@@ -789,8 +790,8 @@ export function spawnBiomeEnemies(
         h: dims.h,
         hp: bossHp,
         maxHp: bossHp,
-        patrolMin: snap.patrolMin,
-        patrolMax: snap.patrolMax,
+        patrolMin: 36,
+        patrolMax: Math.max(320, room.width - 36),
         homeFloorY: snap.floorY,
         facing: -1,
         hurtFlash: 0,
@@ -1033,20 +1034,23 @@ function updateEnemyAICore(params: {
   const isBoss = en.kind === 'boss';
   const diff = getFloorDifficultyProfile(floorDepth);
   // Progressive AI attack cadence: Stage 1 mobs telegraph & breathe slower, Stage 3 runs at full tempo
-  const dt = isBoss ? rawDt * (diff.stage === 1 ? 0.88 : diff.stage === 2 ? 0.96 : 1.04) : rawDt * diff.cadenceScale;
+  const dt = isBoss ? rawDt * (diff.stage === 1 ? 0.98 : diff.stage === 2 ? 1.06 : 1.14) : rawDt * diff.cadenceScale;
 
   // Biome-native enemy speed modifier + Frost Whip chill + floor difficulty curve
   const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
   const specSpeedMult = biomeSpec?.combat.speedMult ?? 1;
   const floorMoveMult = isBoss
     ? diff.stage === 1
-      ? 0.9
+      ? 1.04
       : diff.stage === 2
-      ? 0.98
-      : 1.05
+      ? 1.12
+      : 1.2
     : diff.moveSpeedMult;
-  const slowFactor =
-    (en.slowMs ?? 0) > 0
+  const slowFactor = isBoss
+    ? (en.slowMs ?? 0) > 0 || (en.frostRelicSlowMs ?? 0) > 0
+      ? 0.88
+      : 1
+    : (en.slowMs ?? 0) > 0
       ? 0.55
       : (en.frostRelicSlowMs ?? 0) > 0
       ? 0.7
@@ -1097,7 +1101,7 @@ function updateEnemyAICore(params: {
   const spawnProjectile = (rawP: EnemyProjectile): void => {
     const p = applyFirstShotWarningMiss(rawP);
     if (isBoss) {
-      const bossSpd = diff.stage === 1 ? 0.84 : diff.stage === 2 ? 0.95 : 1.04;
+      const bossSpd = diff.stage === 1 ? 0.98 : diff.stage === 2 ? 1.06 : 1.14;
       rawSpawnProjectile({
         ...p,
         vx: p.vx * bossSpd,
@@ -1152,12 +1156,15 @@ function updateEnemyAICore(params: {
     return;
   }
 
-  // Camera Flash Snapshot Stun: freeze enemy in place for its stun duration!
+  // Camera Flash Snapshot Stun: freeze normal enemies in place (Bosses have True Super Armor!)
   if ((en.stunMs ?? 0) > 0) {
     en.stunMs = Math.max(0, (en.stunMs ?? 0) - rawDt);
-    en.vx *= Math.pow(0.75, rawStep);
-    en.x = Math.max(28, Math.min(params.room.width - 28, en.x + en.vx * rawStep));
-    return;
+    if (!isBoss) {
+      en.vx *= Math.pow(0.75, rawStep);
+      en.x = Math.max(28, Math.min(params.room.width - 28, en.x + en.vx * rawStep));
+      return;
+    }
+    en.stunMs = 0;
   }
 
   const dx = px - en.x;
