@@ -97,8 +97,8 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   market: {
     badge: '户外景区',
-    tagline: '灯火通明的福瑞夜市美食街、扭蛋与 25 款像素电玩城',
-    highlights: ['🍜 狐狸拉面 & 奶茶摊', '🎁 16款3D手办扭蛋机', '🕹️ 25款全品类像素电玩城'],
+    tagline: '灯火通明的福瑞夜市：拉面馆、风语酒馆（含扭蛋机）、RF魔导屋与实体电玩城',
+    highlights: ['🍜 拉面馆 & 海獭奶茶小馆', '🍺 风语酒馆（凌巽委托板 + 16款扭蛋机）', '🕹️ 实体像素电玩城（27款内置游戏）'],
     accentBorder: 'border-orange-700/40',
     accentBg: 'bg-orange-100/80',
     accentText: 'text-orange-900',
@@ -1078,7 +1078,7 @@ export function TownGuideModal({
                   </div>
                   <div className="rounded-lg border border-[#c89454]/45 bg-[#fffdf5]/85 p-2.5">
                     <strong className="font-black text-[#3d2210]">🍯 蜜罐币全镇通用：</strong>
-                    每日转盘、45 项全球成就、巡游小镇 NPC（狐狸店主阿东 / 柯基教官旺财）赠礼、钓鱼农场与星穹寻宝都能赚取蜜罐币，可在福瑞夜市扭蛋或装扮养成中畅快消费。
+                    每日转盘、45 项全球成就、巡游小镇 NPC（阿东 / 旺财 / 亲友团）赠礼、钓鱼农场与风语酒馆委托板都能赚取蜜罐币，可在风语酒馆扭蛋或装扮养成中畅快消费。
                   </div>
                   <div className="rounded-lg border border-[#c89454]/45 bg-[#fffdf5]/85 p-2.5">
                     <strong className="font-black text-[#3d2210]">💾 全站 JSON 存档备份舱：</strong>

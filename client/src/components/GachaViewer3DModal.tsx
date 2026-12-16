@@ -2237,7 +2237,7 @@ export function GachaViewer3DModal({
                 <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-4">
                   <div className="flex items-center gap-2 rounded-full border border-purple-300/40 bg-black/65 px-3.5 py-1.5 text-xs font-semibold text-purple-100 shadow-lg backdrop-blur-md">
                     <Lock className="h-3.5 w-3.5 text-amber-300" />
-                    <span>尚未拥有 · 前往福瑞夜市扭蛋机解锁</span>
+                    <span>尚未拥有 · 前往风语酒馆幸运扭蛋机解锁</span>
                   </div>
                 </div>
               )}
@@ -2303,11 +2303,11 @@ export function GachaViewer3DModal({
                   </div>
                   <p className="mt-1 line-clamp-1 text-xs text-stone-300">
                     {isLocked
-                      ? '封印在星霜水晶中的神秘手办——前往福瑞夜市扭蛋机解锁后即可点亮真身！'
+                      ? '封印在星霜水晶中的神秘手办——前往风语酒馆幸运扭蛋机解锁后即可点亮真身！'
                       : activeItem.desc}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] italic text-amber-200/80">
-                    {isLocked ? '提示：前往福瑞夜市扭蛋机解锁' : activeItem.flavor}
+                    {isLocked ? '提示：前往风语酒馆幸运扭蛋机解锁' : activeItem.flavor}
                   </p>
                 </div>
               )}
@@ -2381,7 +2381,7 @@ export function GachaViewer3DModal({
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
               {filteredItems.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-3 py-8 text-center text-xs text-stone-400">
-                  还没有扭到该分类的手办哦，快去福瑞夜市扭蛋机试试手气吧！
+                  还没有扭到该分类的手办哦，快去风语酒馆的幸运扭蛋机试试手气吧！
                 </div>
               ) : (
                 filteredItems.map((item) => {

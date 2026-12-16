@@ -416,7 +416,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="福瑞夜市扭蛋机"
+      aria-label="风语酒馆幸运扭蛋机"
     >
       {/* Scoped keyframes for capsule shake, rattle, crank spin, drop & pop reveal */}
       <style>{`
@@ -469,7 +469,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             </div>
             <div>
               <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
-                🏮 福瑞夜市扭蛋机
+                🏮 风语酒馆 · 幸运扭蛋机
               </h2>
               <p className="text-[11px] font-semibold text-[#754822] sm:text-xs">
                 转动像素摇杆，抽取 16 款限定毛绒玩偶与小镇纪念品！
@@ -988,7 +988,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                       {owned ? item.name : '未解锁藏品'}
                     </div>
                     <p className="mt-0.5 line-clamp-2 w-full text-[10px] leading-snug font-medium text-[#754822]">
-                      {owned ? item.desc : '在夜市扭蛋机中试试手气即可收入囊中~'}
+                      {owned ? item.desc : '在风语酒馆的幸运扭蛋机中试试手气即可收入囊中~'}
                     </p>
                     {owned && (
                       <p className="mt-1 line-clamp-1 w-full text-[10px] font-semibold italic text-[#925621]">

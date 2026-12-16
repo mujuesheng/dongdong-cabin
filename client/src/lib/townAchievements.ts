@@ -732,7 +732,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     category: 'dorm',
     emoji: '🎁',
     title: '扭蛋玩家',
-    desc: '在福瑞夜市转动扭蛋机至少 1 次，开启收藏之旅。',
+    desc: '在风语酒馆转动幸运扭蛋机至少 1 次，开启收藏之旅。',
     rewardCoins: 20,
     target: 1,
     getProgress: () => {
@@ -792,7 +792,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     category: 'arcade',
     emoji: '🧸',
     title: '扭蛋鉴赏家',
-    desc: '在福瑞夜市扭蛋机集齐 5 款不同限定公仔纪念品。',
+    desc: '在风语酒馆幸运扭蛋机集齐 5 款不同限定公仔纪念品。',
     rewardCoins: 50,
     target: 5,
     getProgress: () => getUniqueGachaCount(),

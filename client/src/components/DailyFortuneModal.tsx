@@ -155,7 +155,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'supreme',
     tierLabel: '🌟 欧皇上上签',
     title: '锦鲤跃出像素湖',
-    yi: '宜去湖边甩两竿、宜来夜市扭蛋机试手气',
+    yi: '宜去湖边甩两竿、宜去风语酒馆转扭蛋试手气',
     ji: '忌自我内耗、忌把未保存的文档随手关掉',
     luckyColor: { name: '星穹灿金色', hex: '#eab308' },
     message: '隐藏款与传说鱼都在悄悄向你招手，今天敢于迈出的那一步会有意外惊喜哦！',

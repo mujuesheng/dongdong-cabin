@@ -718,7 +718,7 @@ export function TownTrophyHallModal({
         >
           <span>
             💡 所有领取的 <strong className="text-[#fde68a]">🍯 蜜罐币</strong>{' '}
-            自动同步至全站钱包，可用于夜市扭蛋、农场洒水器与躺平宿舍强化商店。
+            自动同步至全站钱包，可用于风语酒馆扭蛋、农场洒水器与躺平宿舍强化商店。
           </span>
           <span className="font-bold text-[#fcd34d]/90">
             ESC 或点击外部关闭
