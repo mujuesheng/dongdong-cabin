@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Flame,
   Home,
@@ -2043,6 +2045,26 @@ export function HollowDungeonGame({
   touchControlsEnabledRef.current = touchControlsEnabled;
   const touchUserOverrodeRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bottomBarCollapsed, setBottomBarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('dongdong_dungeon_bottombar_collapsed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleBottomBarCollapsed = useCallback(() => {
+    soundEngine.playClick();
+    setBottomBarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('dongdong_dungeon_bottombar_collapsed_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage failures
+      }
+      return next;
+    });
+  }, []);
   const menuOpenRef = useRef(menuOpen);
   menuOpenRef.current = menuOpen;
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -15867,11 +15889,11 @@ export function HollowDungeonGame({
         />
       )}
 
-      {/* Slim Bottom Dynamic Controls Bar (Hidden while touch gamepad is active; hides keybind hint during Boss fights so Boss HP bar is 100% unobstructed!) */}
+      {/* Slim Bottom Dynamic Controls Bar (Collapsible into a tiny right-edge arrow so pits & floor traps are 100% visible!) */}
       {selectedClass && !showTouchGamepad && (
-        <div className="fixed right-2.5 bottom-2 left-2.5 z-20 flex flex-wrap items-center justify-between gap-1.5">
-          {!(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
-            <div className="px-plate text-[10px] font-semibold text-slate-300">
+        <div className="pointer-events-none fixed right-2 bottom-2 left-2.5 z-20 flex items-center justify-between gap-1.5">
+          {!bottomBarCollapsed && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
+            <div className="px-plate pointer-events-auto text-[10px] font-semibold text-slate-300">
               <b className="text-white">
                 {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
               </b>{' '}
@@ -15888,8 +15910,29 @@ export function HollowDungeonGame({
             <div />
           )}
 
-          <div className="px-hud-bar gap-1 !p-1">
-            {/* Dynamic 24-Biome × 5-Mood Full-Length (~2 Min) 25-Instrument / Suno Hybrid BGM Pill */}
+          <div className="px-hud-bar pointer-events-auto gap-1 !p-1">
+            {bottomBarCollapsed ? (
+              <button
+                type="button"
+                onClick={toggleBottomBarCollapsed}
+                title="展开底部工具栏（音乐 / 众神殿堂 / 图鉴 / 改键）"
+                aria-label="展开底部工具栏"
+                className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] !text-amber-200"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleBottomBarCollapsed}
+                  title="向右侧收起底部工具栏，腾出下方视野避免掉坑"
+                  aria-label="收起底部工具栏"
+                  className="px-btn !min-h-[24px] !px-1 !py-0.5 text-[10px] !text-amber-200"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                {/* Dynamic 24-Biome × 5-Mood Full-Length (~2 Min) 25-Instrument / Suno Hybrid BGM Pill */}
             <button
               type="button"
               title={`当前 BGM：${bgmStatus.title}（${bgmStatus.usingCustomAudio ? '自定义 Suno/ACE-Step 音频' : bgmStatus.instrumentLabel} · ${bgmStatus.moodLabel} · 完整版 ${bgmStatus.durationText} · ${bgmStatus.sectionLabel} · ${bgmStatus.bpm} BPM）· 左键切换静音，右键循环音量（${Math.round(bgmStatus.volume * 100)}%）`}
@@ -16011,9 +16054,11 @@ export function HollowDungeonGame({
                 adminUnlocked ? '!text-emerald-200' : ''
               }`}
             >
-              {adminUnlocked ? <ShieldCheck className="h-3 w-3 text-emerald-300" /> : <Lock className="h-3 w-3" />}
-              {adminUnlocked ? '调试台' : '管理员'}
-            </button>
+                  {adminUnlocked ? <ShieldCheck className="h-3 w-3 text-emerald-300" /> : <Lock className="h-3 w-3" />}
+                  {adminUnlocked ? '调试台' : '管理员'}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
