@@ -11,7 +11,14 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import type { CharacterConfig, PetConfig } from '../lib/character';
+import type { CharacterConfig, CharacterSpecies, PetConfig } from '../lib/character';
+import {
+  drawNb3ActionPose,
+  drawNb3Sprite,
+  preloadSpeciesWardrobeNb3,
+  type Nb3ActionPose,
+} from '../lib/nb3SpriteEngine';
+import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
 import {
   getTownSeasonMeta,
@@ -26,6 +33,49 @@ import { WORLD_ZONES } from '../lib/world';
 
 export type PhotoFrameId = 'polaroid' | 'sakura' | 'cyber' | 'retro';
 export type PhotoStampId = 'none' | 'paw' | 'sakura' | 'star' | 'honey' | 'fox' | 'heart';
+export type PhotoStudioPoseId =
+  | 'none'
+  | 'cheer_joy'
+  | 'dance_b'
+  | 'hold_item'
+  | 'sit_a'
+  | 'crouch_interact'
+  | 'reach_high'
+  | 'idle';
+
+interface PhotoPoseOption {
+  id: PhotoStudioPoseId;
+  emoji: string;
+  label: string;
+}
+
+const PHOTO_POSE_OPTIONS: readonly PhotoPoseOption[] = [
+  { id: 'none', emoji: '—', label: '纯实景' },
+  { id: 'cheer_joy', emoji: '🎉', label: '欢呼' },
+  { id: 'dance_b', emoji: '💃', label: '跳舞' },
+  { id: 'hold_item', emoji: '🍵', label: '喝茶' },
+  { id: 'sit_a', emoji: '🪑', label: '坐姿' },
+  { id: 'crouch_interact', emoji: '🙇', label: '蹲摸' },
+  { id: 'reach_high', emoji: '👋', label: '招呼' },
+  { id: 'idle', emoji: '🧍', label: '站立' },
+];
+
+interface PhotoCoStarOption {
+  species: CharacterSpecies;
+  townSpriteId: string;
+  name: string;
+  emoji: string;
+}
+
+const PHOTO_COSTAR_OPTIONS: readonly PhotoCoStarOption[] = [
+  { species: 'dongdong', townSpriteId: 'town_dongdong', name: '东东', emoji: '🦊' },
+  { species: 'cuicuisha', townSpriteId: 'town_cuicuisha', name: '脆脆鲨', emoji: '🦈' },
+  { species: 'mingsu', townSpriteId: 'town_mingsu', name: '溟溯', emoji: '🐺' },
+  { species: 'xiaoyu', townSpriteId: 'town_xiaoyu', name: '萧羽', emoji: '🪽' },
+  { species: 'ramian', townSpriteId: 'town_ramian_bluepanda', name: '拉面', emoji: '🐼' },
+  { species: 'rf_cui', townSpriteId: 'town_rf_cuimingzhe', name: 'RF', emoji: '🔮' },
+  { species: 'lingxun', townSpriteId: 'town_lingxun', name: '凌巽', emoji: '🐉' },
+];
 
 export interface SavedPhotoItem {
   id: string;
@@ -482,6 +532,10 @@ interface RenderFrameParams {
   characterName: string;
   petName: string;
   dates: ReturnType<typeof formatPhotoDates>;
+  character?: CharacterConfig;
+  studioPose?: PhotoStudioPoseId;
+  coStars?: CharacterSpecies[];
+  animTimeMs?: number;
 }
 
 function drawSeasonBadgePill(
@@ -780,6 +834,10 @@ function renderFramedPolaroid({
   characterName,
   petName,
   dates,
+  character,
+  studioPose = 'none',
+  coStars = [],
+  animTimeMs = 0,
 }: RenderFrameParams) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1201,6 +1259,107 @@ function renderFramedPolaroid({
     drawStampSeal(ctx, stamp, frame, CANVAS_W - 74, 456, true);
   }
 
+  // Optional HD True 8-Frame Pose Foreground & Friend Co-Star Group Photo Overlay (clipped cleanly inside photo viewport!)
+  if (character && (studioPose !== 'none' || coStars.length > 0)) {
+    const activePose: Exclude<PhotoStudioPoseId, 'none'> =
+      studioPose === 'none' ? 'cheer_joy' : studioPose;
+    const isSeated = activePose === 'sit_a' || activePose === 'hold_item';
+    const castCount = 1 + coStars.length;
+    const scale = castCount >= 3 ? 2.15 : 2.35;
+    const footY = photoY + PHOTO_H - 12;
+    const centerX = photoX + PHOTO_W - (castCount === 1 ? 102 : castCount === 2 ? 148 : 196);
+    const spacing = castCount >= 3 ? 92 : 102;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(photoX, photoY, PHOTO_W, PHOTO_H);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+
+    // Subtle wooden pixel park bench behind seated / tea-drinking cast so nobody floats!
+    if (isSeated) {
+      const benchW = castCount * spacing + 22;
+      const benchX = Math.round(centerX - benchW / 2);
+      const benchY = footY - 30;
+      ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
+      ctx.fillRect(benchX - 4, footY - 5, benchW + 8, 6);
+      ctx.fillStyle = '#3b1e0a';
+      ctx.fillRect(benchX, benchY, benchW, 10);
+      ctx.fillStyle = '#9a6338';
+      ctx.fillRect(benchX + 2, benchY + 2, benchW - 4, 6);
+      ctx.fillStyle = '#5c341d';
+      ctx.fillRect(benchX + 8, benchY + 10, 7, 20);
+      ctx.fillRect(benchX + benchW - 15, benchY + 10, 7, 20);
+    }
+
+    const drawStudioActor = (
+      x: number,
+      facing: 'left' | 'right',
+      spriteId: string,
+      actionId: string,
+      cfg?: CharacterConfig,
+      phaseShiftMs = 0
+    ) => {
+      const t = animTimeMs + phaseShiftMs;
+      if (activePose === 'idle') {
+        drawNb3Sprite(ctx, spriteId, x, footY, {
+          facing,
+          moving: false,
+          timeMs: t,
+          scale,
+          drawShadow: !isSeated,
+          entityKey: `photo_${spriteId}`,
+          characterConfig: cfg,
+        });
+      } else {
+        drawNb3ActionPose(ctx, actionId, activePose as Nb3ActionPose, x, footY, {
+          facing,
+          scale,
+          drawShadow: !isSeated,
+          timeMs: t,
+          breathe: activePose !== 'dance_b',
+          characterConfig: cfg,
+        });
+      }
+    };
+
+    // Position cast cleanly side-by-side facing gently inward toward center
+    const slots: number[] =
+      castCount === 1
+        ? [centerX]
+        : castCount === 2
+          ? [centerX - spacing * 0.5, centerX + spacing * 0.5]
+          : [centerX - spacing, centerX, centerX + spacing];
+
+    // Draw player in center/left slot
+    const playerSlotIdx = castCount === 3 ? 1 : 0;
+    const playerSpriteId = resolvePlayerNb3SpriteId(character);
+    const playerActionId = resolvePlayerNb3ActionId(character);
+    drawStudioActor(
+      slots[playerSlotIdx]!,
+      castCount === 1 ? 'right' : 'right',
+      playerSpriteId,
+      playerActionId,
+      character,
+      0
+    );
+
+    // Draw invited friend co-stars in remaining slots!
+    let coSlotPtr = 0;
+    for (let i = 0; i < coStars.length; i++) {
+      if (coSlotPtr === playerSlotIdx) coSlotPtr++;
+      const friendSp = coStars[i]!;
+      const meta = PHOTO_COSTAR_OPTIONS.find((c) => c.species === friendSp);
+      if (!meta) continue;
+      const sx = slots[coSlotPtr] ?? centerX;
+      const facing: 'left' | 'right' = sx > slots[playerSlotIdx]! ? 'left' : 'right';
+      drawStudioActor(sx, facing, meta.townSpriteId, meta.townSpriteId, undefined, (i + 1) * 180);
+      coSlotPtr++;
+    }
+
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -1242,6 +1401,10 @@ export function PixelPhotoStudioModal({
   const [activeTab, setActiveTab] = useState<'studio' | 'album'>('studio');
   const [frame, setFrame] = useState<PhotoFrameId>('polaroid');
   const [stamp, setStamp] = useState<PhotoStampId>('paw');
+  const [studioPose, setStudioPose] = useState<PhotoStudioPoseId>('none');
+  const [coStars, setCoStars] = useState<CharacterSpecies[]>([]);
+  const [poseFrozen, setPoseFrozen] = useState(false);
+  const [animTimeMs, setAnimTimeMs] = useState(0);
   const [townSeason, setTownSeason] = useState<TownSeason>(() => loadTownSeason());
   const [caption, setCaption] = useState<string>(defaultCaption);
   const [album, setAlbum] = useState<SavedPhotoItem[]>(() => loadPhotoAlbum());
@@ -1280,7 +1443,15 @@ export function PixelPhotoStudioModal({
     setLightboxPhoto(null);
     setCaptureDate(new Date());
     setCaption(defaultCaption);
+    setStudioPose('none');
+    setCoStars([]);
+    setPoseFrozen(false);
     setIsSavedCurrent(false);
+    // Pre-warm player & all 7 friend wardrobes (including true 8-frame strips!) for instant group photos
+    preloadSpeciesWardrobeNb3(character.species);
+    for (const c of PHOTO_COSTAR_OPTIONS) {
+      preloadSpeciesWardrobeNb3(c.species);
+    }
 
     if (snapshotDataUrl) {
       setActiveTab('studio');
@@ -1345,6 +1516,20 @@ export function PixelPhotoStudioModal({
   // Re-composite the 760x520 Polaroid canvas whenever options or snapshot change
   const formattedDates = useMemo(() => formatPhotoDates(captureDate), [captureDate]);
 
+  // Smoothly animate live 8-frame studio poses when active & unfrozen!
+  useEffect(() => {
+    if (!open || activeTab !== 'studio' || (studioPose === 'none' && coStars.length === 0) || poseFrozen) {
+      return;
+    }
+    let raf = 0;
+    const tick = (t: number) => {
+      setAnimTimeMs(t);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [open, activeTab, studioPose, coStars.length, poseFrozen]);
+
   useEffect(() => {
     if (!open || activeTab !== 'studio') return;
     const canvas = canvasRef.current;
@@ -1363,6 +1548,10 @@ export function PixelPhotoStudioModal({
       characterName: charName,
       petName,
       dates: formattedDates,
+      character,
+      studioPose,
+      coStars,
+      animTimeMs,
     });
   }, [
     open,
@@ -1376,6 +1565,10 @@ export function PixelPhotoStudioModal({
     petName,
     formattedDates,
     imageVersion,
+    character,
+    studioPose,
+    coStars,
+    animTimeMs,
   ]);
 
   // Clean ESC dismissal: blur focused input first, then close lightbox, then modal
@@ -1865,6 +2058,106 @@ export function PixelPhotoStudioModal({
                         </button>
                       );
                     })}
+                  </div>
+                </section>
+
+                {/* 4. True 8-Frame Pose Overlay & Friend Group Photo Picker */}
+                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <h3 className="text-xs font-black text-[#593318] flex items-center gap-1.5">
+                      <span>🎭</span>
+                      真8帧摆拍 &amp; 亲友合影
+                    </h3>
+                    {(studioPose !== 'none' || coStars.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setPoseFrozen((v) => !v);
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-extrabold border border-[#92400e] bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a] cursor-pointer"
+                      >
+                        {poseFrozen ? '▶ 继续动' : '⏸ 定格此帧'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1">
+                    {PHOTO_POSE_OPTIONS.map((opt) => {
+                      const active = studioPose === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setStudioPose(opt.id);
+                            if (opt.id === 'none') setCoStars([]);
+                            setPoseFrozen(false);
+                            setIsSavedCurrent(false);
+                          }}
+                          className={`px-1.5 py-1 rounded-lg border-2 text-[11px] font-black flex items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#fde08d] text-[#3d2210] border-[#593318] shadow-[1px_1px_0_0_#593318]'
+                              : 'bg-[#fdf5e6] text-[#6b4226] border-[#d6b37c] hover:border-[#8c5228]'
+                          }`}
+                        >
+                          <span>{opt.emoji}</span>
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-2 pt-2 border-t border-[#d6b37c]/60">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[10px] font-black text-[#754822]">
+                        拉亲友一起入镜（最多选 2 位）
+                      </span>
+                      {coStars.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCoStars([]);
+                            setIsSavedCurrent(false);
+                          }}
+                          className="text-[10px] font-bold text-[#9a3412] hover:underline cursor-pointer"
+                        >
+                          清空
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {PHOTO_COSTAR_OPTIONS.filter((c) => c.species !== character.species).map((friend) => {
+                        const picked = coStars.includes(friend.species);
+                        return (
+                          <button
+                            key={friend.species}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setCoStars((prev) => {
+                                if (prev.includes(friend.species)) {
+                                  return prev.filter((s) => s !== friend.species);
+                                }
+                                if (prev.length >= 2) return [prev[1]!, friend.species];
+                                return [...prev, friend.species];
+                              });
+                              if (studioPose === 'none') setStudioPose('cheer_joy');
+                              setIsSavedCurrent(false);
+                            }}
+                            className={`px-2 py-0.5 rounded-full border text-[11px] font-black transition cursor-pointer ${
+                              picked
+                                ? 'bg-[#38bdf8] text-[#082f49] border-[#0369a1]'
+                                : 'bg-[#fffbeb] text-[#593318] border-[#c89454] hover:bg-[#fef3c7]'
+                            }`}
+                          >
+                            {friend.emoji} {friend.name}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </section>
               </div>

@@ -24,14 +24,16 @@
 // ============================================================================
 
 import type { CharacterConfig } from './character';
+import type { PlayerEmoteId } from './playerEmotes';
 import { drawWorldCharacter, px, rect } from './pixelRenderer';
-import { drawNb3ActionPose, drawNb3Sprite, type Nb3ActionPose } from './nb3SpriteEngine';
+import { drawNb3ActionPose, drawNb3Sprite, hasReady8fAction, type Nb3ActionPose } from './nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from './nb3Customization';
 
 export type WorldPlayerActionKind =
   | 'sit'
   | 'sip_tea'
   | 'greet'
+  | 'emote_cheer'
   | 'warm_hands'
   | 'coin_toss'
   | 'soak_bath'
@@ -44,6 +46,85 @@ export type WorldPlayerActionKind =
   | 'shake_tree'
   | 'open_chest'
   | 'pull_lever';
+
+/** Builds a physical world action (playing true 8-frame strips whenever available!) from a quick emote hotkey/button. */
+export function buildEmotePhysicalAction(
+  emoteId: PlayerEmoteId,
+  x: number,
+  y: number,
+  facing: 'left' | 'right',
+  startedAt: number
+): WorldPlayerActionState {
+  switch (emoteId) {
+    case 'tea':
+      return {
+        kind: 'sip_tea',
+        x,
+        y,
+        facing,
+        startedAt,
+        label: '🍵 慢悠悠喝茶中（移动或点起身结束）',
+      };
+    case 'sit':
+      return {
+        kind: 'sit',
+        x,
+        y,
+        facing,
+        startedAt,
+        label: '🪑 席地小坐歇息中',
+      };
+    case 'music':
+      return {
+        kind: 'dance_groove',
+        x,
+        y,
+        facing,
+        startedAt,
+        label: '💃 随节拍起舞中',
+      };
+    case 'sparkle':
+      return {
+        kind: 'emote_cheer',
+        x,
+        y,
+        facing,
+        startedAt,
+        durationMs: 3200,
+        label: '🎉 欢呼雀跃！',
+      };
+    case 'heart':
+      return {
+        kind: 'pet_cuddle',
+        x,
+        y,
+        facing,
+        startedAt,
+        durationMs: 2800,
+        label: '🙇 蹲身比心贴贴～',
+      };
+    case 'sleepy':
+      return {
+        kind: 'sit',
+        x,
+        y,
+        facing,
+        startedAt,
+        label: '💤 席地犯困摸鱼中',
+      };
+    case 'wave':
+    default:
+      return {
+        kind: 'greet',
+        x,
+        y,
+        facing,
+        startedAt,
+        durationMs: 2200,
+        label: '👋 挥手打招呼！',
+      };
+  }
+}
 
 export interface WorldPlayerActionState {
   kind: WorldPlayerActionKind;
@@ -969,23 +1050,35 @@ export function drawInteractiveWorldCharacter(
     const by = Math.round(action.y);
     const onsenConfig: CharacterConfig = { ...config, outfitStyle: 'none' };
     const onsenSpriteId = resolvePlayerNb3SpriteId(onsenConfig);
+    const onsenActionId = resolvePlayerNb3ActionId(onsenConfig);
 
-    // Clip cleanly at chest waterline so NB3 bare/onsen sprite soaks naturally inside steaming spring!
+    // Clip cleanly at chest waterline so NB3 swimwear sprite soaks naturally inside steaming spring!
+    // Prefer true 8-frame `none` swimwear `sit_idle` animation when available!
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx - 28, by - 54, 56, 45);
     ctx.clip();
-    const drewFrontSoak =
+    const drewOnsen8f =
       canUseNb3Pose &&
-      drawNb3Sprite(ctx, onsenSpriteId, bx, by + 13 + bob, {
+      hasReady8fAction(onsenActionId, 'sit_a', onsenConfig) &&
+      drawNb3ActionPose(ctx, onsenActionId, 'sit_a', bx, by + 13 + bob, {
         facing: action.facing,
-        moving: false,
-        timeMs,
         drawShadow: false,
-        speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
-        entityKey: `${playerNb3Id}_bath`,
+        timeMs,
         characterConfig: onsenConfig,
       });
+    const drewFrontSoak =
+      drewOnsen8f ||
+      (canUseNb3Pose &&
+        drawNb3Sprite(ctx, onsenSpriteId, bx, by + 13 + bob, {
+          facing: action.facing,
+          moving: false,
+          timeMs,
+          drawShadow: false,
+          speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
+          entityKey: `${playerNb3Id}_bath`,
+          characterConfig: onsenConfig,
+        }));
     if (!drewFrontSoak) {
       drawWorldCharacter(ctx, bx, by + 11 + bob, onsenConfig, action.facing, false, timeMs, false);
     }
@@ -1037,14 +1130,16 @@ export function drawInteractiveWorldCharacter(
     return;
   }
 
-  // ---- 4. GROOVING TO MUSIC / VINYL (Single Dedicated Dance Pose + Gentle Rhythmic Bob) ----
+  // ---- 4. GROOVING TO MUSIC / VINYL (True 8-frame dance_loop when ready, else dedicated pose + hop) ----
   if (action.kind === 'dance_groove') {
-    const hop = Math.floor(tSec * 3.2) % 2 === 0 ? -1 : 0;
+    const is8fDance = canUseNb3Pose && hasReady8fAction(playerNb3Id, 'dance_b', config);
+    const hop = is8fDance ? 0 : Math.floor(tSec * 3.2) % 2 === 0 ? -1 : 0;
     const drewDance =
       canUseNb3Pose &&
       drawNb3ActionPose(ctx, playerNb3Id, 'dance_b', action.x, action.y, {
         facing: action.facing,
         offsetY: hop,
+        timeMs,
         breathe: false,
         characterConfig: config,
       });
@@ -1086,8 +1181,8 @@ export function drawInteractiveWorldCharacter(
   if (action.kind === 'open_chest' || action.kind === 'pet_cuddle' || action.kind === 'splash_tide') {
     // Dedicated crouch pose only (kneeling to open chest, cuddle pet/farm critter, or splash tide pool)
     actionPose = 'crouch_interact';
-  } else if (action.kind === 'coin_toss') {
-    // Dedicated joyful wish/cheer pose for tossing wishing coins into fountains!
+  } else if (action.kind === 'coin_toss' || action.kind === 'emote_cheer') {
+    // Dedicated joyful wish/cheer pose (plays true 8-frame cheer_joy jump!)
     actionPose = 'cheer_joy';
   } else if (
     action.kind === 'greet' ||

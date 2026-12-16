@@ -10,7 +10,14 @@
  */
 
 import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from './collision';
-import { drawNb3Sprite } from './nb3SpriteEngine';
+import type { CharacterSpecies } from './character';
+import {
+  drawNb3ActionPose,
+  drawNb3Sprite,
+  hasReady8fAction,
+  preloadSpeciesWardrobeNb3,
+  type Nb3ActionPose,
+} from './nb3SpriteEngine';
 import {
   CUICUISHA_PROFILE,
   DONGDONG_PROFILE,
@@ -95,6 +102,57 @@ export interface TownNpcRuntime {
   pauseTimer: number;
   stuckTime: number;
   greeting: string;
+  /** Optional living-world true 8-frame idle behavior performed while pausing at a waypoint */
+  idlePose?: Nb3ActionPose | null;
+  /** Optional brief reactive true 8-frame emote (e.g. cheer_joy when player greets this NPC!) */
+  reactPose?: Nb3ActionPose | null;
+  reactUntilMs?: number;
+}
+
+const NAMED_8F_NPC_SPECIES: Readonly<Partial<Record<TownNpcId, CharacterSpecies>>> = {
+  dongdong: 'dongdong',
+  cuicuisha: 'cuicuisha',
+  mingsu: 'mingsu',
+  xiaoyu: 'xiaoyu',
+  lingxun: 'lingxun',
+};
+
+function pickLivingPausePose(npc: TownNpcRuntime): Nb3ActionPose | null {
+  if (!NAMED_8F_NPC_SPECIES[npc.id]) return null;
+  const r = Math.random();
+  if (npc.zone === 'hotspring') {
+    if (r < 0.48) return 'hold_item'; // Sipping warm milk/tea in swimwear!
+    if (r < 0.85) return 'sit_a'; // Relaxing seated by the steaming spring!
+    return null;
+  }
+  if (npc.zone === 'market') {
+    if (r < 0.30) return 'hold_item';
+    if (r < 0.56) return 'dance_b';
+    if (r < 0.68) return 'cheer_joy';
+    return null;
+  }
+  if (npc.zone === 'station') {
+    if (r < 0.35) return 'hold_item';
+    if (r < 0.58) return 'sit_a';
+    return null;
+  }
+  // yard, pond, farm
+  if (r < 0.24) return 'crouch_interact';
+  if (r < 0.48) return 'hold_item';
+  if (r < 0.64) return 'sit_a';
+  return null;
+}
+
+/** Triggers a brief joyful physical reaction (true 8-frame animation) when the player greets this NPC. */
+export function triggerTownNpcReaction(
+  npc: TownNpcRuntime,
+  pose: Nb3ActionPose = 'cheer_joy',
+  durationMs = 2400
+): void {
+  if (!NAMED_8F_NPC_SPECIES[npc.id]) return;
+  npc.reactPose = pose;
+  npc.reactUntilMs = performance.now() + durationMs;
+  npc.pauseTimer = Math.max(npc.pauseTimer, durationMs / 1000 + 0.4);
 }
 
 export interface TownNpcDialogue {
@@ -742,6 +800,13 @@ export function createZoneNpcs(
     }
   }
 
+  // Pre-warm wardrobe & true 8-frame action strips (including Hot Spring swimwear!) for any named friends in this zone
+  for (const n of list) {
+    const sp = NAMED_8F_NPC_SPECIES[n.id];
+    if (sp) {
+      preloadSpeciesWardrobeNb3(sp);
+    }
+  }
   return list;
 }
 
@@ -819,6 +884,7 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
 
       if (dist > 7 || leaderDist > 34) {
         npc.pauseTimer = 0;
+        npc.idlePose = null;
         const catchupSpeed = leaderDist > 54 ? 38 : npc.speed;
         const stepLen = Math.min(dist, catchupSpeed * dt);
         const vx = dist > 0.01 ? (dx / dist) * stepLen : 0;
@@ -843,6 +909,8 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
       } else {
         npc.walkPhase = 0;
         npc.pauseTimer = 0.35;
+        // Mirror CuiCuiSha's cozy living-world pause activity right beside him!
+        npc.idlePose = cuicuishaLeader.pauseTimer > 0 ? (cuicuishaLeader.idlePose ?? null) : null;
         if (Math.abs(cuicuishaLeader.x - npc.x) > 4) {
           npc.facing = cuicuishaLeader.x < npc.x ? 'left' : 'right';
           npc.dir = npc.facing === 'left' ? -1 : 1;
@@ -860,6 +928,7 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
         npc.facing = npc.facing === 'left' ? 'right' : 'left';
       }
       if (npc.pauseTimer <= 0) {
+        npc.idlePose = null;
         pickOrganicRoamTarget(npc);
       }
       continue;
@@ -870,7 +939,9 @@ export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
     const dist = Math.hypot(dx, dy);
     if (dist < 4) {
       npc.walkPhase = 0;
-      npc.pauseTimer = 1.3 + Math.random() * 2.3;
+      const rolledPose = pickLivingPausePose(npc);
+      npc.idlePose = rolledPose;
+      npc.pauseTimer = rolledPose ? 2.4 + Math.random() * 2.8 : 1.3 + Math.random() * 2.2;
       continue;
     }
 
@@ -3948,17 +4019,49 @@ export function drawTownNpc(
     ctx.fillRect(drawX + rx, drawY - 2, 1, 4);
   }
 
-  // 3. Prefer NB3 studio_64 true-pixel sprite when registered & loaded; fallback seamlessly to procedural 72×96 sprite
-  // Pass exact float (npc.x, npc.y) so distance-locked gait tracks slow 15-26 px/s strolling with sub-pixel smoothness!
-  const drewNb3 = drawNb3Sprite(ctx, `town_${npc.id}`, npc.x, npc.y, {
-    facing: npc.facing,
-    moving: !isPaused,
-    timeMs,
-    scale: 1.0,
-    drawShadow: false,
-    isHovered: false,
-    entityKey: `town_${npc.id}`,
-  });
+  // 3. Prefer NB3 studio_64 true-pixel sprite & true 8-frame living behaviors!
+  // In Hot Spring (`hotspring`), all 7 named protagonists automatically switch to `none` swimwear!
+  const namedSp = NAMED_8F_NPC_SPECIES[npc.id];
+  const useOnsenSwimwear = Boolean(namedSp && npc.zone === 'hotspring');
+  const activeSpriteId = useOnsenSwimwear ? `player_${namedSp}_none` : `town_${npc.id}`;
+  const isReacting = Boolean(npc.reactPose && npc.reactUntilMs && timeMs < npc.reactUntilMs);
+  const livePose: Nb3ActionPose | null = isReacting
+    ? (npc.reactPose ?? null)
+    : isPaused
+      ? (npc.idlePose ?? null)
+      : null;
+
+  let drewNb3 = false;
+  if (livePose && hasReady8fAction(activeSpriteId, livePose)) {
+    if (livePose === 'sit_a' || livePose === 'hold_item') {
+      // Subtle grounded wooden pixel stool/cushion under seated or tea-drinking NPC
+      ctx.fillStyle = '#3b1e0a';
+      ctx.fillRect(drawX - 9, drawY - 11, 18, 3);
+      ctx.fillStyle = '#9a6338';
+      ctx.fillRect(drawX - 8, drawY - 10, 16, 2);
+      ctx.fillStyle = '#5c341d';
+      ctx.fillRect(drawX - 7, drawY - 8, 2, 7);
+      ctx.fillRect(drawX + 5, drawY - 8, 2, 7);
+    }
+    drewNb3 = drawNb3ActionPose(ctx, activeSpriteId, livePose, npc.x, npc.y, {
+      facing: npc.facing,
+      scale: 1.0,
+      drawShadow: false,
+      timeMs,
+    });
+  }
+
+  if (!drewNb3) {
+    drewNb3 = drawNb3Sprite(ctx, activeSpriteId, npc.x, npc.y, {
+      facing: npc.facing,
+      moving: !isPaused,
+      timeMs,
+      scale: 1.0,
+      drawShadow: false,
+      isHovered: false,
+      entityKey: `town_${npc.id}`,
+    });
+  }
 
   if (!drewNb3) {
     const gentleIdleBounce = isPaused && Math.floor(timeMs / 560) % 2 === 1 ? -1 : 0;

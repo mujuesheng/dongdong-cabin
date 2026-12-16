@@ -25,6 +25,7 @@ import {
 import type { RoomDecorConfig, WorldZone } from '../lib/world';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import {
+  buildEmotePhysicalAction,
   drawInteractiveWorldCharacter,
   WorldInteractionVfxManager,
   type WorldPlayerActionState,
@@ -76,7 +77,14 @@ import {
   getDongdongCabinRoomPlacement,
   getLivingWorldSnapshot,
 } from '../lib/livingNpcSchedule';
-import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
+import {
+  drawNb3ActionPose,
+  drawNb3Sprite,
+  hasReady8fAction,
+  preloadNb3Sprites,
+  preloadSpeciesWardrobeNb3,
+  type Nb3ActionPose,
+} from '../lib/nb3SpriteEngine';
 
 export type IndoorRoom = 'living' | 'loft' | 'sunroom';
 
@@ -642,6 +650,8 @@ export function PixelRoomInterior({
     targetX: number;
     targetY: number;
     pauseUntil: number;
+    idlePose: Nb3ActionPose | null;
+    reactUntilMs: number;
     greeting: string;
     statusLabel: string;
   }>({
@@ -657,6 +667,8 @@ export function PixelRoomInterior({
     targetX: 344,
     targetY: 274,
     pauseUntil: 0,
+    idlePose: null,
+    reactUntilMs: 0,
     greeting: CUICUISHA_PROFILE.livingGreeting,
     statusLabel: '',
   });
@@ -675,6 +687,8 @@ export function PixelRoomInterior({
     maxX: number;
     minY: number;
     maxY: number;
+    idlePose: Nb3ActionPose | null;
+    reactUntilMs: number;
     greeting: string;
     statusLabel: string;
   }>({
@@ -687,6 +701,8 @@ export function PixelRoomInterior({
     maxX: 486,
     minY: 236,
     maxY: 318,
+    idlePose: null,
+    reactUntilMs: 0,
     greeting: DONGDONG_PROFILE.livingGreeting,
     statusLabel: '',
   });
@@ -696,6 +712,8 @@ export function PixelRoomInterior({
 
   useEffect(() => {
     preloadNb3Sprites(['town_cuicuisha', 'town_dongdong']);
+    preloadSpeciesWardrobeNb3('cuicuisha');
+    preloadSpeciesWardrobeNb3('dongdong');
     const syncPartner = () => {
       const snap = getLivingWorldSnapshot(skyMode);
       const spot = getCuiCuiShaCabinRoomPlacement(room, snap);
@@ -935,8 +953,26 @@ export function PixelRoomInterior({
       soundEngine.playHeal();
     } else if (id === 'sparkle') {
       soundEngine.playSecretUnlock();
+    } else if (id === 'tea') {
+      soundEngine.playHeal();
+    } else if (id === 'sit') {
+      soundEngine.playClick();
     } else {
       soundEngine.playSleepChime();
+    }
+    // Trigger the character's REAL physical true 8-frame action right where they stand (skip while sleeping in bed)
+    if (!stateRef.current.resting) {
+      const av = avatarRef.current;
+      pathQueueRef.current = [];
+      pendingActionRef.current = null;
+      const nextAct = buildEmotePhysicalAction(id, av.x, av.y, av.facing, now);
+      av.moving = false;
+      setPlayerAction(nextAct);
+      if (id === 'sparkle') {
+        interactionVfxRef.current.spawnSparkBurst(av.x, av.y - 24, '#fde047', 12);
+      } else if (id === 'heart') {
+        interactionVfxRef.current.spawnHeartBurst(av.x, av.y - 20, 6);
+      }
     }
     petHeartUntilRef.current = now + 2000;
     petPauseUntilRef.current = Date.now() + 2000;
@@ -1736,12 +1772,24 @@ export function PixelRoomInterior({
         if (now < cs.pauseUntil) {
           cs.moving = false;
         } else {
+          cs.idlePose = null;
           const cdx = cs.targetX - cs.x;
           const cdy = cs.targetY - cs.y;
           const cdist = Math.hypot(cdx, cdy);
           if (cdist <= 3.5) {
             cs.moving = false;
-            cs.pauseUntil = now + 1800 + Math.random() * 2600;
+            const r = Math.random();
+            cs.idlePose =
+              s.musicOn && r < 0.45
+                ? 'dance_b'
+                : r < 0.36
+                  ? 'hold_item'
+                  : r < 0.56
+                    ? 'sit_a'
+                    : r < 0.70
+                      ? 'crouch_interact'
+                      : null;
+            cs.pauseUntil = now + (cs.idlePose ? 2800 + Math.random() * 2800 : 1800 + Math.random() * 2400);
             // Pick next natural collision-free 2D point across the room
             for (let tries = 0; tries < 10; tries++) {
               const rx = cs.minX + Math.random() * Math.max(20, cs.maxX - cs.minX);
@@ -1795,6 +1843,7 @@ export function PixelRoomInterior({
         const ddist = Math.hypot(ddx, ddy);
         const leaderDist = Math.hypot(cs.x - dd.x, cs.y - dd.y);
         if (ddist > 6.5 || leaderDist > 34) {
+          dd.idlePose = null;
           const step = leaderDist > 48 ? 1.15 : 0.78;
           const dres = moveWithCollision(
             dd.x,
@@ -1809,6 +1858,7 @@ export function PixelRoomInterior({
           dd.moving = dres.moved;
         } else {
           dd.moving = false;
+          dd.idlePose = !cs.moving ? cs.idlePose : null;
           if (Math.abs(cs.x - dd.x) > 4) {
             dd.facing = cs.x < dd.x ? 'left' : 'right';
           }
@@ -1986,14 +2036,38 @@ export function PixelRoomInterior({
           drawEntities.push({
             sortY: cs.y,
             draw: () => {
-              drawNb3Sprite(ctx, 'town_cuicuisha', cs.x, cs.y, {
-                facing: cs.facing,
-                moving: cs.moving,
-                timeMs,
-                scale: 1,
-                entityKey: 'cabin_cuicuisha',
-                shadowHalfW: 10,
-              });
+              const csPose: Nb3ActionPose | null =
+                timeMs < cs.reactUntilMs ? 'cheer_joy' : !cs.moving ? cs.idlePose : null;
+              let drewCs = false;
+              if (csPose && hasReady8fAction('town_cuicuisha', csPose)) {
+                if (csPose === 'sit_a' || csPose === 'hold_item') {
+                  const sx = Math.round(cs.x);
+                  const sy = Math.round(cs.y);
+                  ctx.fillStyle = '#3b1e0a';
+                  ctx.fillRect(sx - 9, sy - 11, 18, 3);
+                  ctx.fillStyle = '#9a6338';
+                  ctx.fillRect(sx - 8, sy - 10, 16, 2);
+                  ctx.fillStyle = '#5c341d';
+                  ctx.fillRect(sx - 7, sy - 8, 2, 7);
+                  ctx.fillRect(sx + 5, sy - 8, 2, 7);
+                }
+                drewCs = drawNb3ActionPose(ctx, 'town_cuicuisha', csPose, cs.x, cs.y, {
+                  facing: cs.facing,
+                  scale: 1,
+                  drawShadow: csPose !== 'sit_a' && csPose !== 'hold_item',
+                  timeMs,
+                });
+              }
+              if (!drewCs) {
+                drawNb3Sprite(ctx, 'town_cuicuisha', cs.x, cs.y, {
+                  facing: cs.facing,
+                  moving: cs.moving,
+                  timeMs,
+                  scale: 1,
+                  entityKey: 'cabin_cuicuisha',
+                  shadowHalfW: 10,
+                });
+              }
               // Crisp pixel name badge positioned cleanly above ears (never obscuring face!)
               ctx.save();
               ctx.font = 'bold 9px "ArkPixel", monospace';
@@ -2020,14 +2094,38 @@ export function PixelRoomInterior({
           drawEntities.push({
             sortY: dd.y,
             draw: () => {
-              drawNb3Sprite(ctx, 'town_dongdong', dd.x, dd.y, {
-                facing: dd.facing,
-                moving: dd.moving,
-                timeMs,
-                scale: 1,
-                entityKey: 'cabin_dongdong',
-                shadowHalfW: 10,
-              });
+              const ddPose: Nb3ActionPose | null =
+                timeMs < dd.reactUntilMs ? 'cheer_joy' : !dd.moving ? dd.idlePose : null;
+              let drewDd = false;
+              if (ddPose && hasReady8fAction('town_dongdong', ddPose)) {
+                if (ddPose === 'sit_a' || ddPose === 'hold_item') {
+                  const dx = Math.round(dd.x);
+                  const dy = Math.round(dd.y);
+                  ctx.fillStyle = '#3b1e0a';
+                  ctx.fillRect(dx - 9, dy - 11, 18, 3);
+                  ctx.fillStyle = '#9a6338';
+                  ctx.fillRect(dx - 8, dy - 10, 16, 2);
+                  ctx.fillStyle = '#5c341d';
+                  ctx.fillRect(dx - 7, dy - 8, 2, 7);
+                  ctx.fillRect(dx + 5, dy - 8, 2, 7);
+                }
+                drewDd = drawNb3ActionPose(ctx, 'town_dongdong', ddPose, dd.x, dd.y, {
+                  facing: dd.facing,
+                  scale: 1,
+                  drawShadow: ddPose !== 'sit_a' && ddPose !== 'hold_item',
+                  timeMs,
+                });
+              }
+              if (!drewDd) {
+                drawNb3Sprite(ctx, 'town_dongdong', dd.x, dd.y, {
+                  facing: dd.facing,
+                  moving: dd.moving,
+                  timeMs,
+                  scale: 1,
+                  entityKey: 'cabin_dongdong',
+                  shadowHalfW: 10,
+                });
+              }
               // Crisp pixel name badge positioned cleanly above ears (never obscuring face!)
               ctx.save();
               ctx.font = 'bold 9px "ArkPixel", monospace';
@@ -2213,6 +2311,10 @@ export function PixelRoomInterior({
       cs.facing = av.x < cs.x ? 'left' : 'right';
       cs.moving = false;
       cs.pauseUntil = Date.now() + 8000;
+      cs.reactUntilMs = performance.now() + 2400;
+      if (dongdongRef.current.active) {
+        dongdongRef.current.reactUntilMs = performance.now() + 2400;
+      }
       soundEngine.playHeal();
       interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 20, 8, '💙 贴贴脆脆鲨！');
       setCsLineIdx(-1);
@@ -2227,6 +2329,10 @@ export function PixelRoomInterior({
       const av = avatarRef.current;
       dd.facing = av.x < dd.x ? 'left' : 'right';
       dd.moving = false;
+      dd.reactUntilMs = performance.now() + 2400;
+      if (cs.active) {
+        cs.reactUntilMs = performance.now() + 2400;
+      }
       soundEngine.playHeal();
       interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 20, 8, '🧡 贴贴东东！');
       setDdLineIdx(-1);
@@ -3056,11 +3162,12 @@ export function PixelRoomInterior({
                 setEmotePickerOpen((v) => !v);
               }}
               data-active={emotePickerOpen}
-              title="角色表情 (1-5)"
-              aria-label="角色表情"
-              className="px-btn px-btn-icon"
+              title="角色真8帧动作 & 表情 (1-7)"
+              aria-label="角色动作与表情"
+              className="px-btn gap-1 px-2"
             >
-              <span>😊</span>
+              <span>🎭</span>
+              <span className="text-[11px] font-black">动作</span>
             </button>
           </div>
           {([

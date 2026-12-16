@@ -28,6 +28,7 @@ import {
   createZoneNpcs,
   drawTownNpc,
   getNpcDialogue,
+  triggerTownNpcReaction,
   updateZoneNpcs,
   type TownNpcRuntime,
 } from '../lib/townNpcs';
@@ -46,6 +47,7 @@ import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawKoiWishingFountain, drawKoiWoodBench } from '../lib/hiResOutdoorProps';
 import {
+  buildEmotePhysicalAction,
   drawInteractiveWorldCharacter,
   WorldInteractionVfxManager,
   type WorldPlayerActionState,
@@ -1182,8 +1184,24 @@ export function PixelOutdoorWorld({
       soundEngine.playHeal();
     } else if (id === 'sparkle') {
       soundEngine.playSecretUnlock();
+    } else if (id === 'tea') {
+      soundEngine.playHeal();
+    } else if (id === 'sit') {
+      soundEngine.playClick();
     } else {
       soundEngine.playSleepChime();
+    }
+    // Trigger the character's REAL physical true 8-frame action right where they stand (skip while soaking/fishing)
+    if (!stateRef.current.soaking && !stateRef.current.fishing) {
+      const av = avatarRef.current;
+      pathQueueRef.current = [];
+      const nextAct = buildEmotePhysicalAction(id, av.x, av.y, av.facing, now);
+      startPhysicalAction(nextAct);
+      if (id === 'sparkle') {
+        interactionVfxRef.current.spawnSparkBurst(av.x, av.y - 24, '#fde047', 12);
+      } else if (id === 'heart') {
+        interactionVfxRef.current.spawnHeartBurst(av.x, av.y - 20, 6);
+      }
     }
     petHeartUntilRef.current = now + 2000;
     petRef.current.state = 'happy';
@@ -2059,6 +2077,13 @@ export function PixelOutdoorWorld({
           }
 
           const dlg = getNpcDialogue(hitNpc, skyMode);
+          // Joyful reactive true 8-frame cheer emote on named friends when greeted!
+          triggerTownNpcReaction(hitNpc, 'cheer_joy', 2400);
+          if (hitNpc.id === 'cuicuisha' || hitNpc.id === 'dongdong') {
+            const partnerId = hitNpc.id === 'cuicuisha' ? 'dongdong' : 'cuicuisha';
+            const partnerNpc = npcsRef.current.find((n) => n.id === partnerId);
+            if (partnerNpc) triggerTownNpcReaction(partnerNpc, 'cheer_joy', 2400);
+          }
           if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
             addTownHoneyCoins(dlg.dailyGiftCoins);
             setHoneyCoins(getTownHoneyCoins());
@@ -4767,11 +4792,12 @@ export function PixelOutdoorWorld({
                 setEmotePickerOpen((v) => !v);
               }}
               data-active={emotePickerOpen}
-              title="角色表情 (1-5)"
-              aria-label="角色表情"
-              className="px-btn px-btn-icon"
+              title="角色真8帧动作 & 表情 (1-7)"
+              aria-label="角色动作与表情"
+              className="px-btn gap-1 px-2"
             >
-              <span>😊</span>
+              <span>🎭</span>
+              <span className="text-[11px] font-black">动作</span>
             </button>
           </div>
           <button

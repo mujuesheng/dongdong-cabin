@@ -4,11 +4,11 @@
  * directly above the player's head using pure fillRect pixel art for silky 60fps performance.
  */
 
-export type PlayerEmoteId = 'wave' | 'heart' | 'music' | 'sparkle' | 'sleepy';
+export type PlayerEmoteId = 'wave' | 'heart' | 'music' | 'sparkle' | 'tea' | 'sit' | 'sleepy';
 
 export interface PlayerEmoteDef {
   id: PlayerEmoteId;
-  key: '1' | '2' | '3' | '4' | '5';
+  key: '1' | '2' | '3' | '4' | '5' | '6' | '7';
   emoji: string;
   label: string;
   bubbleText: string;
@@ -35,9 +35,9 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'heart',
     key: '2',
-    emoji: '💖',
-    label: '比心',
-    bubbleText: '今天也要开心呀！',
+    emoji: '🙇',
+    label: '蹲身比心',
+    bubbleText: '贴贴！今天也要开心呀～',
     borderColor: '#9f1239',
     fillColor: '#fff1f2',
     textColor: '#881337',
@@ -46,9 +46,9 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'music',
     key: '3',
-    emoji: '🎵',
-    label: '哼歌',
-    bubbleText: '啦啦啦～♪',
+    emoji: '💃',
+    label: '跳舞哼歌',
+    bubbleText: '跟着节奏摇起来～♪',
     borderColor: '#1e3a8a',
     fillColor: '#eff6ff',
     textColor: '#1e3a8a',
@@ -57,19 +57,41 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'sparkle',
     key: '4',
-    emoji: '✨',
-    label: '闪耀',
-    bubbleText: '星穹好运降临！',
+    emoji: '🎉',
+    label: '欢呼雀跃',
+    bubbleText: '太棒啦！星穹好运降临！',
     borderColor: '#6b21a8',
     fillColor: '#faf5ff',
     textColor: '#581c87',
     accentColor: '#eab308',
   },
   {
-    id: 'sleepy',
+    id: 'tea',
     key: '5',
+    emoji: '🍵',
+    label: '捧杯喝茶',
+    bubbleText: '慢悠悠品一口暖茶～',
+    borderColor: '#065f46',
+    fillColor: '#ecfdf5',
+    textColor: '#064e3b',
+    accentColor: '#10b981',
+  },
+  {
+    id: 'sit',
+    key: '6',
+    emoji: '🪑',
+    label: '席地小坐',
+    bubbleText: '歇会儿吹吹风真舒服～',
+    borderColor: '#92400e',
+    fillColor: '#fefce8',
+    textColor: '#78350f',
+    accentColor: '#d97706',
+  },
+  {
+    id: 'sleepy',
+    key: '7',
     emoji: '💤',
-    label: '摸鱼',
+    label: '犯困摸鱼',
     bubbleText: 'Zzz... 偷懒五分钟',
     borderColor: '#312e81',
     fillColor: '#eef2ff',
@@ -89,7 +111,9 @@ const EMOTE_BY_ID: Record<PlayerEmoteId, PlayerEmoteDef> = {
   heart: PLAYER_EMOTES[1],
   music: PLAYER_EMOTES[2],
   sparkle: PLAYER_EMOTES[3],
-  sleepy: PLAYER_EMOTES[4],
+  tea: PLAYER_EMOTES[4],
+  sit: PLAYER_EMOTES[5],
+  sleepy: PLAYER_EMOTES[6],
 };
 
 function drawPixelHeart(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string) {
@@ -226,6 +250,30 @@ function drawEmoteParticles(
       const radius = 14 + Math.sin(p * Math.PI) * 8;
       const px = x + Math.cos(angle) * radius;
       const py = headBaseY + 8 + Math.sin(angle) * 6 - p * 28;
+      ctx.globalAlpha = alpha;
+      drawPixelSparkle(ctx, px, py, colors[i % colors.length], i % 2 === 0);
+    }
+  } else if (id === 'tea') {
+    const colors = ['#ffffff', '#fef3c7', '#d1fae5', '#fde68a'];
+    for (let i = 0; i < 4; i++) {
+      const p = ((elapsed * 0.00048 + i * 0.25) % 1);
+      const alpha = Math.sin(p * Math.PI) * 0.86 * envAlpha;
+      if (alpha <= 0.03) continue;
+      const px = x + (i - 1.5) * 6 + Math.sin(p * Math.PI * 2.4 + i) * 3;
+      const py = headBaseY + 12 - p * 26;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 2);
+      ctx.fillRect(Math.round(px), Math.round(py) - 2, 2, 1);
+    }
+  } else if (id === 'sit') {
+    const colors = ['#fde68a', '#fed7aa', '#fef08a', '#ffffff'];
+    for (let i = 0; i < 4; i++) {
+      const p = ((elapsed * 0.00042 + i * 0.25) % 1);
+      const alpha = Math.sin(p * Math.PI) * 0.85 * envAlpha;
+      if (alpha <= 0.03) continue;
+      const px = x + (i - 1.5) * 10;
+      const py = headBaseY + 4 - p * 22;
       ctx.globalAlpha = alpha;
       drawPixelSparkle(ctx, px, py, colors[i % colors.length], i % 2 === 0);
     }
