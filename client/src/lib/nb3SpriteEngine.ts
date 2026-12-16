@@ -352,7 +352,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.webp?v=20261216v8_webp`;
+    img.src = `./sprites/nb3/${file}.webp?v=20261217_cal_v1`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -409,15 +409,94 @@ const ACTION_POSE_TO_8F: Readonly<Partial<Record<Nb3ActionPose, Nb3Action8fName>
 };
 
 const ACTION_8F_FPS: Readonly<Record<Nb3Action8fName, number>> = {
-  sit_idle: 5.0,
-  drink_tea: 5.5,
+  sit_idle: 5.5,
+  drink_tea: 6.0,
   crouch_pet: 7.5,
   wave_greet: 8.0,
-  interact_use: 8.5,
+  interact_use: 8.0,
   cheer_joy: 9.0,
   dance_loop: 8.5,
-  sleep_breathe: 4.0,
+  sleep_breathe: 4.8,
 };
+
+/**
+ * Ping-pong with subtle endpoint hold (`[0,0,1..7,7,6..1]`) eliminates harsh frame-7->0
+ * seam pops on AI-generated arc/breathing strips (`sit_idle`, `drink_tea`, `crouch_pet`,
+ * `interact_use`, `sleep_breathe`), while rhythmic cyclic actions (`cheer_joy`, `dance_loop`)
+ * keep direct forward playback.
+ */
+const PING_PONG_ACTIONS: ReadonlySet<Nb3Action8fName> = new Set<Nb3Action8fName>([
+  'sit_idle',
+  'drink_tea',
+  'crouch_pet',
+  'interact_use',
+  'sleep_breathe',
+]);
+
+function resolveAction8fFrame(act8: Nb3Action8fName, tMs: number, cols: number): number {
+  if (cols <= 1) return 0;
+  const fps = ACTION_8F_FPS[act8] ?? 7.5;
+  const step = Math.floor((tMs / 1000) * fps);
+  if (PING_PONG_ACTIONS.has(act8) && cols >= 4) {
+    // Hold 1 extra beat on start (0) and peak (cols-1) for cozy breathing/sip rhythm
+    // Total cycle length = 2 * cols: [0, 0, 1..cols-2, cols-1, cols-1, cols-2..1]
+    const cycleLen = cols * 2;
+    const pos = ((step % cycleLen) + cycleLen) % cycleLen;
+    if (pos === 0) return 0;
+    if (pos < cols) return pos - 1;
+    if (pos === cols) return cols - 1;
+    return Math.max(0, cols * 2 - pos);
+  }
+  return ((step % cols) + cols) % cols;
+}
+
+/**
+ * Supersampled anti-shimmer policy:
+ *  - Downscaling 256px HD-pixel sheets to ~52 logical px (104 physical px = 0.41x) with
+ *    `imageSmoothingEnabled = false` drops alternating outline/eye columns and shimmers.
+ *    Enabling high-quality downsampling ONLY when shrinking high-res sheets (`cell >= 200`)
+ *    produces crisp, rock-steady 2.5x supersampled edges with zero outline crawling.
+ *  - Native low-res sprites (`48px` cozy pets) keep `imageSmoothingEnabled = false`.
+ */
+function applySpriteSmoothing(
+  ctx: CanvasRenderingContext2D,
+  cellSize: number,
+  drawSize: number
+): void {
+  const isHiResDownscale = cellSize >= 200 && drawSize < cellSize * 0.85;
+  ctx.imageSmoothingEnabled = isHiResDownscale;
+  if (isHiResDownscale && 'imageSmoothingQuality' in ctx) {
+    ctx.imageSmoothingQuality = 'high';
+  }
+}
+
+interface ActionTransitionState {
+  pose: Nb3ActionPose;
+  enterMs: number;
+}
+const actionTransitionTracker = new Map<string, ActionTransitionState>();
+
+function computeActionEntrySquash(
+  key: string,
+  pose: Nb3ActionPose,
+  nowMs: number
+): { sx: number; sy: number } {
+  let st = actionTransitionTracker.get(key);
+  if (!st || st.pose !== pose) {
+    st = { pose, enterMs: nowMs };
+    actionTransitionTracker.set(key, st);
+  }
+  const elapsed = nowMs - st.enterMs;
+  if (elapsed < 0 || elapsed >= 125) return { sx: 1, sy: 1 };
+  // Damped ease-out impulse anchored at feet (0 -> 1)
+  const t = elapsed / 125;
+  const decay = (1 - t) * (1 - t);
+  const amp = pose === 'cheer_joy' ? -0.06 : pose === 'crouch_interact' ? 0.075 : 0.05;
+  return {
+    sx: 1 + amp * decay,
+    sy: 1 - amp * decay,
+  };
+}
 
 const action8fCache = new Map<string, CachedSprite>();
 
@@ -536,9 +615,8 @@ export function drawNb3ActionPose(
       if (cached8f && cached8f.status === 'ready') {
         const cell8 = Math.max(1, cached8f.img.naturalHeight);
         const cols8 = Math.max(1, Math.floor(cached8f.img.naturalWidth / cell8));
-        const fps = ACTION_8F_FPS[act8] ?? 7.5;
         const tMs = opts.timeMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
-        const fIdx = Math.floor((tMs / 1000) * fps) % cols8;
+        const fIdx = resolveAction8fFrame(act8, tMs, cols8);
         const scale = opts.scale ?? 1;
         const drawSize = Math.round(meta.worldSize * scale);
         const footRatio = meta.footY / meta.cell;
@@ -546,28 +624,35 @@ export function drawNb3ActionPose(
         const drawX = Math.round(x);
         const shadowY = Math.round(y);
         const drawY = Math.round(y + (opts.offsetY ?? 0));
-        const topY = Math.round(drawY - footOffset);
         const needFlip = opts.facing !== meta.nativeFacing;
+        const squash = computeActionEntrySquash(`${id}_${skinKey}`, pose, tMs);
 
         ctx.save();
         if (opts.alpha !== undefined && opts.alpha < 1) {
           ctx.globalAlpha = opts.alpha;
         }
         if (opts.drawShadow !== false) {
-          const shW = Math.round(Math.max(8, drawSize * 0.22));
+          const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
           ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
           ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
           ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
         }
-        ctx.imageSmoothingEnabled = false;
+        applySpriteSmoothing(ctx, cell8, drawSize);
         const srcX = fIdx * cell8;
-        if (needFlip) {
-          ctx.translate(drawX, topY);
-          ctx.scale(-1, 1);
-          ctx.drawImage(cached8f.img, srcX, 0, cell8, cell8, -Math.round(drawSize / 2), 0, drawSize, drawSize);
-        } else {
-          ctx.drawImage(cached8f.img, srcX, 0, cell8, cell8, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
-        }
+        // Anchor squash-and-stretch cleanly at feet `(drawX, drawY)` so feet stay glued to ground!
+        ctx.translate(drawX, drawY);
+        ctx.scale(needFlip ? -squash.sx : squash.sx, squash.sy);
+        ctx.drawImage(
+          cached8f.img,
+          srcX,
+          0,
+          cell8,
+          cell8,
+          -Math.round(drawSize / 2),
+          -footOffset,
+          drawSize,
+          drawSize
+        );
         ctx.restore();
         return true;
       }
@@ -607,26 +692,33 @@ export function drawNb3ActionPose(
   const drawY = Math.round(y + (opts.offsetY ?? 0) + breathBob);
   const srcX = frameIdx * meta.cell;
   const needFlip = opts.facing !== meta.nativeFacing;
-  const topY = Math.round(drawY - footOffset);
+  const tMs = opts.timeMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const squash = computeActionEntrySquash(`${id}_static`, pose, tMs);
 
   ctx.save();
   if (opts.alpha !== undefined && opts.alpha < 1) {
     ctx.globalAlpha = opts.alpha;
   }
   if (opts.drawShadow !== false) {
-    const shW = Math.round(Math.max(8, drawSize * 0.22));
+    const shW = Math.round(Math.max(8, drawSize * 0.22 * squash.sx));
     ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
     ctx.fillRect(drawX - shW, shadowY - 2, shW * 2, 4);
     ctx.fillRect(drawX - shW + 2, shadowY - 3, (shW - 2) * 2, 6);
   }
-  ctx.imageSmoothingEnabled = false;
-  if (needFlip) {
-    ctx.translate(drawX, topY);
-    ctx.scale(-1, 1);
-    ctx.drawImage(sourceImg, srcX, 0, meta.cell, meta.cell, -Math.round(drawSize / 2), 0, drawSize, drawSize);
-  } else {
-    ctx.drawImage(sourceImg, srcX, 0, meta.cell, meta.cell, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
-  }
+  applySpriteSmoothing(ctx, meta.cell, drawSize);
+  ctx.translate(drawX, drawY);
+  ctx.scale(needFlip ? -squash.sx : squash.sx, squash.sy);
+  ctx.drawImage(
+    sourceImg,
+    srcX,
+    0,
+    meta.cell,
+    meta.cell,
+    -Math.round(drawSize / 2),
+    -footOffset,
+    drawSize,
+    drawSize
+  );
   ctx.restore();
   return true;
 }
@@ -666,11 +758,11 @@ export function drawNb3SleepingHead(
     if (cachedSleep && cachedSleep.status === 'ready') {
       const cell8 = Math.max(1, cachedSleep.img.naturalHeight);
       const cols8 = Math.max(1, Math.floor(cachedSleep.img.naturalWidth / cell8));
-      const fIdx = Math.floor((tMs / 1000) * ACTION_8F_FPS.sleep_breathe) % cols8;
+      const fIdx = resolveAction8fFrame('sleep_breathe', tMs, cols8);
       const drawW = Math.round(meta.worldSize * scale);
       const drawH = drawW;
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
+      applySpriteSmoothing(ctx, cell8, drawW);
       ctx.translate(Math.round(x), Math.round(y));
       if (needFlip) ctx.scale(-1, 1);
       ctx.drawImage(
@@ -922,9 +1014,15 @@ export function drawNb3Sprite(
         frameIdx = Math.floor(nowMs / 105) % 8;
       }
     } else if (hasAliveIdle4) {
-      // STOPPED -> Alive 4-frame Front-Facing breathing & tail-sway idle loop (F8 -> F9 -> F10 -> F11)!
-      const idlePhase = Math.floor((nowMs + phaseOffsetMs) / 420) % 4;
-      frameIdx = 8 + idlePhase;
+      // STOPPED -> Organic 4-beat breathing loop (F8 -> F9 -> F10 -> F9) + natural 140ms quick blink (F11) every ~4.2s!
+      const blinkPeriod = 3800 + (phaseOffsetMs % 1100);
+      const blinkPhase = (nowMs + phaseOffsetMs * 3) % blinkPeriod;
+      if (blinkPhase < 145) {
+        frameIdx = 11;
+      } else {
+        const breathSeq = [8, 9, 10, 9];
+        frameIdx = breathSeq[Math.floor((nowMs + phaseOffsetMs) / 460) % 4];
+      }
     } else {
       frameIdx = hasFrontIdleFrame ? 8 : 2;
     }
@@ -975,23 +1073,34 @@ export function drawNb3Sprite(
     ctx.fillRect(drawX + rx, drawY - 2, 1, 4);
   }
 
-  // 3. Pure integer nearest-neighbor sprite blit with snappy Left/Right turn pivot!
-  ctx.imageSmoothingEnabled = false;
+  // 3. Supersampled anti-shimmer blit with snappy foot-anchored turn pivot & subtle stride weight!
+  applySpriteSmoothing(ctx, meta.cell, drawSize);
   const srcX = frameIdx * meta.cell;
   const facingDir: 'left' | 'right' = gait.turnX < 0 ? 'left' : 'right';
   const needFlip = facingDir !== meta.nativeFacing;
-  const topY = Math.round(drawY - footOffset + bobY);
 
   // Smooth horizontal turn compression during active Left<->Right pivot OR Side-Walk <-> Front-Idle turn (~90ms)
   const absTurn = Math.abs(gait.turnX);
-  let turnScaleX = absTurn < 0.99 ? Math.max(0.42, absTurn) : 1;
+  let turnScaleX = absTurn < 0.99 ? Math.max(0.45, absTurn) : 1;
+  let scaleY = 1;
   if (hasFrontIdleFrame && gait.poseSwitchMs > 0) {
     const sinceSwitch = nowMs - gait.poseSwitchMs;
-    if (sinceSwitch >= 0 && sinceSwitch < 95) {
-      const p = sinceSwitch / 95;
-      // Gentle cosine ease: 0.78 -> 1.0 as character rotates cleanly between Side Walk & Front Idle!
-      turnScaleX = Math.min(turnScaleX, 0.78 + 0.22 * p);
+    if (sinceSwitch >= 0 && sinceSwitch < 105) {
+      const p = sinceSwitch / 105;
+      const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+      // Gentle cosine ease: 0.80 -> 1.0 + subtle foot-planted settle squash when stopping
+      turnScaleX = Math.min(turnScaleX, 0.80 + 0.20 * ease);
+      if (!isMovingNow) {
+        const settle = Math.sin(Math.PI * p) * 0.035;
+        turnScaleX *= 1 + settle;
+        scaleY = 1 - settle;
+      }
     }
+  } else if (isMovingNow && meta.frames === 8) {
+    // Subtle 2% stride squash on foot-plant frames (0, 4) & lift on passing frames (2, 6) for weighty gait
+    const strideWave = Math.cos((gait.animFrame / 4) * Math.PI * 2) * 0.022;
+    turnScaleX *= 1 + strideWave;
+    scaleY = 1 - strideWave;
   }
 
   const sourceImg: CanvasImageSource = opts.characterConfig
@@ -1000,9 +1109,10 @@ export function drawNb3Sprite(
       ? (getCustomizedNb3PetCanvas(cached.img, opts.petConfig) ?? cached.img)
       : cached.img;
 
-  if (needFlip || turnScaleX < 0.995) {
-    ctx.translate(drawX, topY);
-    ctx.scale(needFlip ? -turnScaleX : turnScaleX, 1);
+  const footDrawY = Math.round(drawY + bobY);
+  if (needFlip || Math.abs(turnScaleX - 1) > 0.002 || Math.abs(scaleY - 1) > 0.002) {
+    ctx.translate(drawX, footDrawY);
+    ctx.scale(needFlip ? -turnScaleX : turnScaleX, scaleY);
     ctx.drawImage(
       sourceImg,
       srcX,
@@ -1010,7 +1120,7 @@ export function drawNb3Sprite(
       meta.cell,
       meta.cell,
       -Math.round(drawSize / 2),
-      0,
+      -footOffset,
       drawSize,
       drawSize
     );
@@ -1022,7 +1132,7 @@ export function drawNb3Sprite(
       meta.cell,
       meta.cell,
       Math.round(drawX - drawSize / 2),
-      topY,
+      Math.round(footDrawY - footOffset),
       drawSize,
       drawSize
     );

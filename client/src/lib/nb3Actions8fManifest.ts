@@ -19,7 +19,7 @@ export type Nb3Action8fName =
   | 'dance_loop'
   | 'sleep_breathe';
 
-export const ACTIONS_8F_VER = '202612161239';
+export const ACTIONS_8F_VER = '20261217_cal_v1';
 
 export const READY_8F_ACTIONS: ReadonlySet<string> = new Set<string>([
   // AUTO-8F-START
