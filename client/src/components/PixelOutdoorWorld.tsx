@@ -1,16 +1,9 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
+import { PixelUiIcon } from './PixelUiIcons';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Compass,
-  DoorOpen,
-  Map as MapIcon,
-  Menu,
-  Music,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { HIRES_H, HIRES_W, renderOutdoorHiResOverlay } from '../lib/sceneHiResDetails';
@@ -4205,7 +4198,7 @@ export function PixelOutdoorWorld({
               className="px-btn"
               title="世界地图"
             >
-              <MapIcon className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="map" size={14} />
               <span>地图</span>
             </button>
             <button
@@ -4221,13 +4214,16 @@ export function PixelOutdoorWorld({
               className="px-btn"
               title="进入小屋"
             >
-              <DoorOpen className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="door" size={14} />
               <span>进屋</span>
             </button>
             <span className="px-plate min-w-0 truncate">
               <span className="truncate">{ZONE_SHORT_NAMES[zone]}</span>
               <span className="opacity-45">·</span>
-              <span>🍯{honeyCoins}</span>
+              <span className="inline-flex items-center gap-0.5">
+                <PixelUiIcon name="honey" size={12} />
+                {honeyCoins}
+              </span>
             </span>
           </div>
 
@@ -4243,7 +4239,7 @@ export function PixelOutdoorWorld({
               title={showAllTags ? '隐藏标签' : '显示标签'}
               className="px-btn px-btn-icon"
             >
-              <Compass className="h-3.5 w-3.5" />
+              <PixelUiIcon name="compass" size={14} />
             </button>
             <button
               type="button"
@@ -4255,7 +4251,7 @@ export function PixelOutdoorWorld({
               aria-expanded={mobileMenuOpen}
               className="px-btn relative"
             >
-              {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+              {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
               <span>菜单</span>
               {hasMobileBadge && !mobileMenuOpen && (
                 <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-none border border-[#2a170b] bg-rose-500 animate-pulse" />
@@ -4280,8 +4276,14 @@ export function PixelOutdoorWorld({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-xs font-black tracking-wide sm:text-sm">
-                <span>🧭 小镇行囊</span>
-                <span className="px-plate">🍯 {honeyCoins}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="compass" size={15} />
+                  <span>小镇行囊</span>
+                </span>
+                <span className="px-plate">
+                  <PixelUiIcon name="honey" size={12} />
+                  <span>{honeyCoins}</span>
+                </span>
               </div>
               <button
                 type="button"
@@ -4351,7 +4353,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-violet"
                   >
-                    <span className="text-lg leading-none">🕹️</span>
+                    <PixelUiIcon name="arcade" size={20} />
                     <span>游艺厅</span>
                   </button>
                 )}
@@ -4365,7 +4367,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-sky"
                   >
-                    <span className="text-lg leading-none">📝</span>
+                    <PixelUiIcon name="notes" size={20} />
                     <span>学习笔记</span>
                   </button>
                 )}
@@ -4379,7 +4381,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-lg leading-none">🏆</span>
+                    <PixelUiIcon name="trophy" size={20} />
                     <span>成就殿堂</span>
                     {showAchBadge && (
                       <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black text-white">
@@ -4398,7 +4400,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-rose"
                   >
-                    <span className="text-lg leading-none">🎋</span>
+                    <PixelUiIcon name="fortune" size={20} />
                     <span>每日签筒</span>
                     {showFortuneBadge && (
                       <span className="absolute -top-1.5 -right-1.5 flex h-4 items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black text-white animate-pulse">
@@ -4417,7 +4419,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-coral"
                   >
-                    <span className="text-lg leading-none">🗺️</span>
+                    <PixelUiIcon name="treasure" size={20} />
                     <span>星穹秘宝</span>
                   </button>
                 )}
@@ -4431,7 +4433,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-teal"
                   >
-                    <span className="text-lg leading-none">🪪</span>
+                    <PixelUiIcon name="passport" size={20} />
                     <span>居民护照</span>
                   </button>
                 )}
@@ -4444,7 +4446,7 @@ export function PixelOutdoorWorld({
                   }}
                   className="px-tile-btn px-tile-rose"
                 >
-                  <span className="text-lg leading-none">✨</span>
+                  <PixelUiIcon name="dressup" size={20} />
                   <span>角色换装</span>
                 </button>
                 <button
@@ -4457,7 +4459,7 @@ export function PixelOutdoorWorld({
                   }}
                   className="px-tile-btn px-tile-coral"
                 >
-                  <span className="text-lg leading-none">🐾</span>
+                  <PixelUiIcon name="pet" size={20} />
                   <span>萌宠小屋</span>
                 </button>
                 {onOpen3DViewer && (
@@ -4470,7 +4472,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-violet"
                   >
-                    <span className="text-lg leading-none">🧊</span>
+                    <PixelUiIcon name="cube3d" size={20} />
                     <span>3D 展柜</span>
                   </button>
                 )}
@@ -4482,7 +4484,10 @@ export function PixelOutdoorWorld({
                   }}
                   className="px-tile-btn px-tile-sky"
                 >
-                  <span className="text-lg leading-none">{skyMode === 'day' ? '☀️' : skyMode === 'sunset' ? '🌇' : '🌧️'}</span>
+                  <PixelUiIcon
+                    name={skyMode === 'day' ? 'sun' : skyMode === 'sunset' ? 'sunset' : 'rain'}
+                    size={20}
+                  />
                   <span>{weatherName}</span>
                 </button>
                 <button
@@ -4493,7 +4498,7 @@ export function PixelOutdoorWorld({
                   }}
                   className="px-tile-btn px-tile-emerald"
                 >
-                  <span className="text-lg leading-none">{getTownSeasonMeta(season).emoji}</span>
+                  <PixelUiIcon name={season} size={20} />
                   <span>四季·{getTownSeasonMeta(season).shortLabel}</span>
                 </button>
                 {onTakePhoto && (
@@ -4506,7 +4511,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-lg leading-none">📸</span>
+                    <PixelUiIcon name="camera" size={20} />
                     <span>拍立得</span>
                   </button>
                 )}
@@ -4520,7 +4525,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-violet"
                   >
-                    <span className="text-lg leading-none">🎹</span>
+                    <PixelUiIcon name="musicbox" size={20} />
                     <span>八音盒</span>
                   </button>
                 )}
@@ -4538,7 +4543,7 @@ export function PixelOutdoorWorld({
                   }}
                   className="px-tile-btn px-tile-teal"
                 >
-                  <span className="text-lg leading-none">{bgmStatus.muted ? '🔇' : '🎵'}</span>
+                  <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'jukebox'} size={20} />
                   <span>点唱机</span>
                 </button>
                 {onOpenDailyNews && (
@@ -4551,7 +4556,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-lg leading-none">📰</span>
+                    <PixelUiIcon name="news" size={20} />
                     <span>小镇日报</span>
                   </button>
                 )}
@@ -4565,7 +4570,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-emerald"
                   >
-                    <span className="text-lg leading-none">📮</span>
+                    <PixelUiIcon name="mail" size={20} />
                     <span>访客留言</span>
                   </button>
                 )}
@@ -4579,7 +4584,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-sky"
                   >
-                    <span className="text-lg leading-none">📖</span>
+                    <PixelUiIcon name="guide" size={20} />
                     <span>漫游指南</span>
                   </button>
                 )}
@@ -4593,7 +4598,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-teal"
                   >
-                    <span className="text-lg leading-none">📁</span>
+                    <PixelUiIcon name="books" size={20} />
                     <span>资料库</span>
                   </button>
                 )}
@@ -4606,7 +4611,7 @@ export function PixelOutdoorWorld({
                   }}
                   className="px-tile-btn px-tile-coral"
                 >
-                  <span className="text-lg leading-none">🎆</span>
+                  <PixelUiIcon name="firework" size={20} />
                   <span>放烟花</span>
                 </button>
                 {EDITION.hasAdminFeatures && (
@@ -4619,7 +4624,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="px-tile-btn px-tile-amber"
                   >
-                    <span className="text-lg leading-none">🔑</span>
+                    <PixelUiIcon name="admin" size={20} />
                     <span>屋主后台</span>
                   </button>
                 )}
@@ -4640,7 +4645,7 @@ export function PixelOutdoorWorld({
           className="px-btn"
           title="打开世界地图"
         >
-          <MapIcon className="h-3.5 w-3.5 shrink-0" />
+          <PixelUiIcon name="map" size={14} />
           <span>地图</span>
         </button>
 
@@ -4664,7 +4669,10 @@ export function PixelOutdoorWorld({
         >
           <span>{ZONE_LABELS[zone]}</span>
           <span className="opacity-45">·</span>
-          <span>🍯 {honeyCoins}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name="honey" size={12} />
+            <span>{honeyCoins}</span>
+          </span>
         </span>
       </div>
 
@@ -4681,7 +4689,7 @@ export function PixelOutdoorWorld({
           aria-label="切换标签显示"
           className="px-btn px-btn-icon"
         >
-          <Compass className="h-3.5 w-3.5" />
+          <PixelUiIcon name="compass" size={14} />
         </button>
 
         <button
@@ -4699,11 +4707,7 @@ export function PixelOutdoorWorld({
           aria-label="音乐设置"
           className="px-btn px-btn-icon"
         >
-          {!bgmStatus.muted ? (
-            <Music className="h-3.5 w-3.5" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 opacity-70" />
-          )}
+          <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'music'} size={14} />
         </button>
 
         <button
@@ -4716,7 +4720,7 @@ export function PixelOutdoorWorld({
           title="打开小镇行囊菜单"
           className="px-btn relative"
         >
-          {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+          {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           <span>菜单</span>
           {hasMobileBadge && !mobileMenuOpen && (
             <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white animate-pulse">
@@ -4799,7 +4803,7 @@ export function PixelOutdoorWorld({
               aria-expanded={emotePickerOpen}
               className="px-btn gap-1 px-2 max-md:!min-h-[34px]"
             >
-              <span>🎭</span>
+              <PixelUiIcon name="emote" size={14} />
               <span className="text-[11px] font-black">动作</span>
             </button>
           </div>
@@ -4823,7 +4827,7 @@ export function PixelOutdoorWorld({
             aria-label="放烟花"
             className="px-btn px-btn-icon max-md:!hidden"
           >
-            <span>🎆</span>
+            <PixelUiIcon name="firework" size={14} />
           </button>
         </div>
       )}

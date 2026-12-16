@@ -6,6 +6,7 @@ import { EDITION } from './lib/editionConfig';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';
+import { PixelLoadingOverlay } from './components/PixelLoadingOverlay';
 import { CabinPage } from './pages/CabinPage';
 
 const HomePage = lazy(() =>
@@ -28,20 +29,7 @@ const NoteEditorPage = lazy(() =>
 );
 
 function RouteLoadingFallback() {
-  return (
-    <div className="mx-auto flex min-h-[50vh] max-w-6xl items-center justify-center px-4 py-16">
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-amber-300/60 bg-white/80 px-7 py-5 text-center shadow-sm dark:border-amber-500/30 dark:bg-zinc-900/80">
-        <div className="flex items-center gap-2 text-xl animate-pulse">
-          <span>✨</span>
-          <span>🐾</span>
-          <span>✨</span>
-        </div>
-        <div className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
-          正在加载页面...
-        </div>
-      </div>
-    </div>
-  );
+  return <PixelLoadingOverlay label="正在加载页面..." fullscreen={false} />;
 }
 
 function Footer() {

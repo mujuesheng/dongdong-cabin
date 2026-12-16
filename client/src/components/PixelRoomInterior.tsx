@@ -1,19 +1,9 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
+import { PixelUiIcon } from './PixelUiIcons';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Compass,
-  DoorOpen,
-  Lock,
-  Map as MapIcon,
-  Menu,
-  Music,
-  Sparkles,
-  Trophy,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { Lock, Sparkles, Trophy, X } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { HIRES_H, HIRES_W, renderIndoorHiResOverlay } from '../lib/sceneHiResDetails';
@@ -2639,7 +2629,7 @@ export function PixelRoomInterior({
               }}
               className="px-btn"
             >
-              <MapIcon className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="map" size={14} />
               <span>地图</span>
             </button>
             <button
@@ -2647,7 +2637,7 @@ export function PixelRoomInterior({
               onClick={() => triggerHotspot('door', false)}
               className="px-btn"
             >
-              <DoorOpen className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="door" size={14} />
               <span>出门</span>
             </button>
             <span className="px-plate min-w-0 truncate">{roomTitle}</span>
@@ -2664,7 +2654,7 @@ export function PixelRoomInterior({
               aria-label="切换家具提示"
               className="px-btn px-btn-icon"
             >
-              <Compass className="h-3.5 w-3.5" />
+              <PixelUiIcon name="compass" size={14} />
             </button>
             <button
               type="button"
@@ -2676,7 +2666,7 @@ export function PixelRoomInterior({
               aria-expanded={mobileMenuOpen}
               className="px-btn relative"
             >
-              {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+              {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
               <span>菜单</span>
               {hasMobileBadge && !mobileMenuOpen && (
                 <span className="absolute -top-1 -right-1 h-2.5 w-2.5 border border-[#2a170b] bg-rose-500 animate-pulse" />
@@ -2701,7 +2691,10 @@ export function PixelRoomInterior({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
-                <span>🏡 小屋行囊</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="door" size={16} />
+                  <span>小屋行囊</span>
+                </span>
                 <span className="px-plate">{roomTitle}</span>
               </div>
               <button
@@ -2771,9 +2764,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenArcade();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">🕹️</span>
+                    <PixelUiIcon name="arcade" size={20} />
                     <span>游艺厅</span>
                   </button>
                 )}
@@ -2786,9 +2779,9 @@ export function PixelRoomInterior({
                         soundEngine.playClick();
                         setActiveModal('desk');
                       }}
-                      className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                      className="px-tile-btn"
                     >
-                      <span className="text-base">📝</span>
+                      <PixelUiIcon name="notes" size={20} />
                       <span>学习笔记</span>
                     </button>
                     <button
@@ -2798,9 +2791,9 @@ export function PixelRoomInterior({
                         soundEngine.playClick();
                         setActiveModal('bookshelf');
                       }}
-                      className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-[11px] font-black"
+                      className="px-tile-btn"
                     >
-                      <span className="text-base">📚</span>
+                      <PixelUiIcon name="books" size={20} />
                       <span>书架资料</span>
                     </button>
                   </>
@@ -2812,9 +2805,9 @@ export function PixelRoomInterior({
                     soundEngine.playClick();
                     onOpenDecorator();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn"
                 >
-                  <span className="text-base">🎨</span>
+                  <PixelUiIcon name="decor" size={20} />
                   <span>小屋装修</span>
                 </button>
                 <button
@@ -2824,9 +2817,9 @@ export function PixelRoomInterior({
                     soundEngine.playClick();
                     onOpenStudio('character');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn"
                 >
-                  <span className="text-base">✨</span>
+                  <PixelUiIcon name="dressup" size={20} />
                   <span>角色换装</span>
                 </button>
                 <button
@@ -2837,12 +2830,12 @@ export function PixelRoomInterior({
                     if (onOpenTrophyHall) onOpenTrophyHall();
                     else setJournalOpen(true);
                   }}
-                  className="stardew-btn relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn relative"
                 >
-                  <span className="text-base">🏆</span>
+                  <PixelUiIcon name="trophy" size={20} />
                   <span>成就殿堂</span>
                   {showAchBadge && (
-                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow">
+                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white">
                       {unclaimedAchievements}
                     </span>
                   )}
@@ -2855,12 +2848,12 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenDailyFortune();
                     }}
-                    className="stardew-btn relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn relative"
                   >
-                    <span className="text-base">🎋</span>
+                    <PixelUiIcon name="fortune" size={20} />
                     <span>每日签筒</span>
                     {showFortuneBadge && (
-                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
+                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white animate-pulse">
                         免费
                       </span>
                     )}
@@ -2874,9 +2867,9 @@ export function PixelRoomInterior({
                     if (onOpenPetCare) onOpenPetCare();
                     else onOpenStudio('pet');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn"
                 >
-                  <span className="text-base">🐾</span>
+                  <PixelUiIcon name="pet" size={20} />
                   <span>萌宠小屋</span>
                 </button>
                 {onOpenTreasureHunt && (
@@ -2887,9 +2880,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenTreasureHunt();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">🗺️</span>
+                    <PixelUiIcon name="treasure" size={20} />
                     <span>星穹秘宝</span>
                   </button>
                 )}
@@ -2901,9 +2894,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenPassport();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">🪪</span>
+                    <PixelUiIcon name="passport" size={20} />
                     <span>居民护照</span>
                   </button>
                 )}
@@ -2915,9 +2908,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpen3DViewer('avatar');
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">🧊</span>
+                    <PixelUiIcon name="cube3d" size={20} />
                     <span>3D 展柜</span>
                   </button>
                 )}
@@ -2927,9 +2920,9 @@ export function PixelRoomInterior({
                     soundEngine.playClick();
                     onCycleSky();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn"
                 >
-                  <span className="text-base">{skyMode === 'day' ? '☀️' : skyMode === 'sunset' ? '🌇' : '🌧️'}</span>
+                  <PixelUiIcon name={skyMode === 'day' ? 'sun' : skyMode === 'sunset' ? 'sunset' : 'rain'} size={20} />
                   <span>{weatherName}</span>
                 </button>
                 <button
@@ -2938,9 +2931,9 @@ export function PixelRoomInterior({
                     soundEngine.playClick();
                     setSeason(cycleTownSeason());
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn"
                 >
-                  <span className="text-base">{getTownSeasonMeta(season).emoji}</span>
+                  <PixelUiIcon name={season} size={20} />
                   <span>四季·{getTownSeasonMeta(season).shortLabel}</span>
                 </button>
                 {onTakePhoto && (
@@ -2951,9 +2944,9 @@ export function PixelRoomInterior({
                       soundEngine.playSecretUnlock();
                       photo.request(canvasRef.current, roomTitle, onTakePhoto);
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">📸</span>
+                    <PixelUiIcon name="camera" size={20} />
                     <span>拍立得</span>
                   </button>
                 )}
@@ -2965,9 +2958,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenMusicBox();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">🎹</span>
+                    <PixelUiIcon name="musicbox" size={20} />
                     <span>八音盒</span>
                   </button>
                 )}
@@ -2983,9 +2976,9 @@ export function PixelRoomInterior({
                       worldBgmEngine.toggleMute();
                     }
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-tile-btn"
                 >
-                  <span className="text-base">{musicOn ? '🎵' : '🔇'}</span>
+                  <PixelUiIcon name={musicOn ? 'jukebox' : 'mute'} size={20} />
                   <span>点唱机</span>
                 </button>
                 {onOpenDailyNews && (
@@ -2996,9 +2989,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenDailyNews();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">📰</span>
+                    <PixelUiIcon name="news" size={20} />
                     <span>小镇日报</span>
                   </button>
                 )}
@@ -3010,9 +3003,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenGuestbook();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">📮</span>
+                    <PixelUiIcon name="mail" size={20} />
                     <span>访客留言</span>
                   </button>
                 )}
@@ -3024,9 +3017,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       onOpenGuide();
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">📖</span>
+                    <PixelUiIcon name="guide" size={20} />
                     <span>漫游指南</span>
                   </button>
                 )}
@@ -3038,9 +3031,9 @@ export function PixelRoomInterior({
                       soundEngine.playClick();
                       navigate('/admin');
                     }}
-                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                    className="px-tile-btn"
                   >
-                    <span className="text-base">🔑</span>
+                    <PixelUiIcon name="admin" size={20} />
                     <span>屋主后台</span>
                   </button>
                 )}
@@ -3060,7 +3053,7 @@ export function PixelRoomInterior({
           }}
           className="px-btn"
         >
-          <MapIcon className="h-3.5 w-3.5" />
+          <PixelUiIcon name="map" size={14} />
           <span>地图</span>
         </button>
 
@@ -3069,7 +3062,7 @@ export function PixelRoomInterior({
           onClick={() => triggerHotspot('door', false)}
           className="px-btn"
         >
-          <DoorOpen className="h-3.5 w-3.5" />
+          <PixelUiIcon name="door" size={14} />
           <span>出门</span>
         </button>
 
@@ -3094,7 +3087,7 @@ export function PixelRoomInterior({
           aria-label="切换标签显示"
           className="px-btn px-btn-icon"
         >
-          <Compass className="h-3.5 w-3.5" />
+          <PixelUiIcon name="compass" size={14} />
         </button>
 
         <button
@@ -3112,7 +3105,7 @@ export function PixelRoomInterior({
           aria-label="音乐设置"
           className="px-btn px-btn-icon"
         >
-          {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-70" />}
+          <PixelUiIcon name={musicOn ? 'music' : 'mute'} size={14} className={musicOn ? '' : 'opacity-70'} />
         </button>
 
         <button
@@ -3125,7 +3118,7 @@ export function PixelRoomInterior({
           title="打开小屋行囊菜单"
           className="px-btn relative"
         >
-          {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+          {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           <span>菜单</span>
           {hasMobileBadge && !mobileMenuOpen && (
             <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white animate-pulse">
@@ -3166,7 +3159,7 @@ export function PixelRoomInterior({
                 aria-label="角色动作与表情"
                 className="px-btn"
               >
-                <span>🎭</span>
+                <PixelUiIcon name="emote" size={14} />
               </button>
             </div>
             {([
@@ -3225,7 +3218,7 @@ export function PixelRoomInterior({
               aria-label="角色动作与表情"
               className="px-btn gap-1 px-2"
             >
-              <span>🎭</span>
+              <PixelUiIcon name="emote" size={14} />
               <span className="text-[11px] font-black">动作</span>
             </button>
           </div>
