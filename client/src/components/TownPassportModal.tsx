@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Lock, Sparkles, Stamp, Trophy, X } from 'lucide-react';
 import {
   PET_SPECIES_OPTIONS,
   SPECIES_OPTIONS,
@@ -8,6 +7,7 @@ import {
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   PASSPORT_TITLES,
   computePassportProfile,
@@ -481,7 +481,8 @@ export function TownPassportModal({
   return (
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 sm:p-4 backdrop-blur-[2px]"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="东东小镇全站冒险者护照"
@@ -492,250 +493,219 @@ export function TownPassportModal({
         }
       }}
     >
-      {/* Illustrated Stardew Leather-Bound Passport Book Frame */}
-      <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden border-[4px] border-[#c68a28]"
-        style={{
-          background:
-            'linear-gradient(180deg, #542817 0%, #3d1b0e 22%, #2f140a 100%)',
-          boxShadow:
-            '0 24px 64px rgba(0, 0, 0, 0.78), inset 0 0 0 2px rgba(254, 240, 138, 0.32)',
-        }}
-      >
-        {/* Decorative Brass Corner Rivets */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-
-        {/* ==================== Leather Cover Header ==================== */}
-        <div
-          className="relative px-4 sm:px-6 py-3.5 border-b-2 border-[#b4741a]/75 shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #632f1a 0%, #482011 55%, #37160b 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde047] via-[#f59e0b] to-[#b45309] border-2 border-[#fef08a] shrink-0 text-xl">
-                🪪
+      {/* Handcrafted 16-Bit Warm-Oak Pixel Passport Window */}
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
+        {/* ==================== Warm-Oak Modal Header ==================== */}
+        <div className="px-modal-head flex-wrap gap-2.5 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <PixelUiIcon name="passport" size={18} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+                  东东小镇 · 全站冒险者护照
+                </h2>
+                <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex">
+                  <PixelUiIcon name="star" size={11} />
+                  <span>DONGDONG GUILD PASSPORT</span>
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-xl font-black tracking-wide text-[#fef3c7] truncate">
-                    东东小镇 · 全站冒险者护照
-                  </h2>
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <Stamp className="w-3 h-3" />
-                    DONGDONG GUILD PASSPORT
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs text-[#e7c79a]/90 truncate">
-                  29 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
-                </p>
-              </div>
+              <p className="truncate text-[11px] font-semibold text-[#f6e0b3]/90">
+                29 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
+              </p>
             </div>
+          </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {onOpenBackup && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onOpenBackup();
-                  }}
-                  title="打开全站 JSON 存档备份舱（导出 / 导入全站进度）"
-                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#f59e0b]/80 bg-[#5a2d12] px-3 py-1.5 text-xs font-black text-[#fef08a] shadow-sm transition hover:bg-[#78350f] cursor-pointer"
-                >
-                  <span>💾</span>
-                  <span>存档备份舱</span>
-                </button>
-              )}
+          <div className="flex shrink-0 items-center gap-2">
+            {onOpenBackup && (
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
-                  onClose();
+                  onOpenBackup();
                 }}
-                className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#2a120a]/85 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/75 hover:border-[#fbbf24] transition-colors cursor-pointer shrink-0"
-                aria-label="关闭冒险者护照"
+                title="打开全站 JSON 存档备份舱（导出 / 导入全站进度）"
+                className="px-btn px-btn-accent"
               >
-                <X className="w-5 h-5" />
+                <PixelUiIcon name="backup" size={14} />
+                <span>存档备份舱</span>
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="px-close text-xs font-black"
+              aria-label="关闭冒险者护照"
+            >
+              ×
+            </button>
           </div>
         </div>
 
-        {/* ==================== Open Two-Page Leather Passport Spread ==================== */}
+        {/* ==================== Open Two-Page Passport Spread ==================== */}
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-          <div
-            className="relative grid grid-cols-1 lg:grid-cols-2 rounded-xl overflow-hidden border-2 border-[#a16207]/80"
-            style={{
-              background:
-                'linear-gradient(180deg, #fdf6e3 0%, #f7ebd0 52%, #efe0be 100%)',
-            }}
-          >
+          <div className="relative grid grid-cols-1 border-2 border-[var(--px-ink)] bg-[#fdf6e3] lg:grid-cols-2">
             {/* Central Stitched Book Spine (Desktop) */}
             <div
-              className="hidden lg:block pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-5 z-10"
+              className="pointer-events-none absolute top-0 bottom-0 left-1/2 z-10 hidden w-4 -translate-x-1/2 lg:block"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(120,53,15,0) 0%, rgba(120,53,15,0.22) 45%, rgba(69,26,3,0.34) 50%, rgba(120,53,15,0.22) 55%, rgba(120,53,15,0) 100%)',
+                  'linear-gradient(90deg, rgba(120,53,15,0) 0%, rgba(120,53,15,0.2) 45%, rgba(42,23,11,0.34) 50%, rgba(120,53,15,0.2) 55%, rgba(120,53,15,0) 100%)',
               }}
             />
 
             {/* ==================== LEFT PAGE: Portrait, Rank Crest, Ribbon & 6-Axis Radar ==================== */}
-            <section className="relative p-4 sm:p-5 lg:pr-6 flex flex-col gap-3.5 border-b-2 lg:border-b-0 lg:border-r border-[#d4b581]/80">
+            <section className="relative flex flex-col gap-3.5 border-b-2 border-[#c8a26a] p-4 sm:p-5 lg:border-r-2 lg:border-b-0 lg:pr-6">
               {/* Page Corner Label */}
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#92400e]/85 border-b border-dashed border-[#c8a26a] pb-1.5">
+              <div className="flex items-center justify-between border-b-2 border-dashed border-[#c8a26a] pb-1.5 text-[11px] font-black text-[#754a26]">
                 <span className="tracking-wider">PAGE 01 · 冒险者档案</span>
-                <span className="font-mono text-[10px] text-[#78350f]">
+                <span className="px-plate !py-0.5 font-mono text-[10px]">
                   NO. DD-{String(profile.totalScore).padStart(3, '0')}
                 </span>
               </div>
 
               {/* Portrait Canvas + Identity Card */}
-              <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-3.5">
-                {/* Side-by-Side Pixel Character & Pet Canvas Frame */}
-                <div className="relative shrink-0 p-1.5 rounded-xl bg-[#fffbeb] border-2 border-[#b4741a] shadow-sm">
-                  <canvas
-                    ref={portraitCanvasRef}
-                    width={PORTRAIT_LOGICAL_W * PORTRAIT_SCALE}
-                    height={PORTRAIT_LOGICAL_H * PORTRAIT_SCALE}
-                    className="block w-[224px] max-w-full h-[136px] rounded-lg border border-[#78350f]/40"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                  {/* Official Wax-Ink Passport Stamp */}
-                  <div className="pointer-events-none absolute -bottom-2 -right-2 px-1.5 py-0.5 rounded-full bg-[#b91c1c] text-[#fef2f2] border border-[#fca5a5] text-[9px] font-black tracking-wider rotate-[-8deg]">
-                    东东认证
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
+                  {/* Side-by-Side Pixel Character & Pet Canvas Frame */}
+                  <div className="px-card relative shrink-0 p-1.5">
+                    <canvas
+                      ref={portraitCanvasRef}
+                      width={PORTRAIT_LOGICAL_W * PORTRAIT_SCALE}
+                      height={PORTRAIT_LOGICAL_H * PORTRAIT_SCALE}
+                      className="block h-[108px] w-[176px] max-w-full border-2 border-[var(--px-ink)]"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                    {/* Official Wax-Ink Passport Stamp */}
+                    <div className="pointer-events-none absolute -right-2 -bottom-2 rotate-[-6deg] border-2 border-[var(--px-ink)] bg-[#b91c1c] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#fef2f2]">
+                      东东认证
+                    </div>
+                  </div>
+
+                  {/* Nickname + Golden Explorer Rank Crest */}
+                  <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-black uppercase tracking-wider text-[#92400e]/85">
+                          ADVENTURER
+                        </div>
+                        <h3 className="mt-0.5 truncate text-base font-black text-[#3b210e] sm:text-lg">
+                          {character.nickname}
+                        </h3>
+                      </div>
+
+                      {/* Explorer Rank Golden Crest */}
+                      <div
+                        className="flex h-12 w-12 shrink-0 flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#f6c953] shadow-[inset_0_3px_0_#fff2b2,inset_0_-3px_0_#9c6211,2px_2px_0_#2a170b]"
+                        title={`探险等级：${profile.rank} · ${profile.rankMeta.label}`}
+                      >
+                        <span className="text-[8px] leading-none font-black tracking-wider text-[#451a03]/85">
+                          RANK
+                        </span>
+                        <span className="text-lg leading-tight font-black tracking-tight text-[#3b210e]">
+                          {profile.rank}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-bold text-[#754a26]">
+                      <span className="whitespace-nowrap">
+                        {speciesMeta?.emoji ?? '🧑'}{' '}
+                        {speciesMeta?.label ?? '旅人'}
+                      </span>
+                      <span className="text-[#c0955a]">·</span>
+                      <span className="whitespace-nowrap">
+                        {petSpeciesMeta?.emoji ?? ''} {pet.name} Lv.
+                        {profile.petLevel}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Nickname + Golden Explorer Rank Crest */}
-                <div className="flex-1 w-full flex flex-col justify-between gap-2 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#92400e]/80">
-                        ADVENTURER
-                      </div>
-                      <h3 className="text-base sm:text-lg font-black text-[#451a03] truncate">
-                        {character.nickname}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-semibold text-[#78350f]">
-                        <span>
-                          {speciesMeta?.emoji ?? '🧑'}{' '}
-                          {speciesMeta?.label ?? '旅人'}
-                        </span>
-                        <span className="text-[#c0955a]">·</span>
-                        <span>
-                          {petSpeciesMeta?.emoji ?? '🐾'} {pet.name} Lv.
-                          {profile.petLevel}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Explorer Rank Golden Crest */}
-                    <div
-                      className="shrink-0 flex flex-col items-center justify-center w-14 h-14 rounded-xl border-2"
-                      style={{
-                        background:
-                          'linear-gradient(145deg, #fef08a 0%, #f59e0b 55%, #b45309 100%)',
-                        borderColor: '#78350f',
-                      }}
-                      title={`探险等级：${profile.rank} · ${profile.rankMeta.label}`}
-                    >
-                      <span className="text-[8px] font-black tracking-wider text-[#451a03]/85 leading-none">
-                        RANK
-                      </span>
-                      <span className="text-xl font-black text-[#451a03] leading-tight tracking-tight">
-                        {profile.rank}
-                      </span>
-                    </div>
+                {/* Rank Title & Score Bar (Full Left-Page Width, Zero Wrapping) */}
+                <div className="px-card px-2.5 py-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-black text-[#5c3010]">
+                    <span className="flex min-w-0 items-center gap-1.5 truncate">
+                      <PixelUiIcon name="crown" size={13} />
+                      <span className="truncate">{profile.rankMeta.label}</span>
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-mono font-black text-[#92400e]">
+                      {profile.totalScore} / {profile.maxScore}
+                    </span>
                   </div>
-
-                  {/* Rank Title & Score Bar */}
-                  <div className="rounded-lg bg-[#fef9e7]/90 border border-[#d6b278] px-2.5 py-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[#78350f]">
-                      <span className="flex items-center gap-1">
-                        <Award className="w-3.5 h-3.5 text-[#d97706]" />
-                        {profile.rankMeta.label}
-                      </span>
-                      <span className="font-mono font-black text-[#92400e]">
-                        {profile.totalScore} / {profile.maxScore}
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 w-full rounded-full bg-[#e7d4b1] overflow-hidden border border-[#caa46b]">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${nextRankProgressPct}%`,
-                          background:
-                            'linear-gradient(90deg, #f59e0b 0%, #fbbf24 60%, #fde047 100%)',
-                        }}
-                      />
-                    </div>
+                  <div className="px-bar mt-1.5 h-2.5 w-full">
+                    <div
+                      className="px-bar-fill transition-all duration-500"
+                      style={{
+                        width: `${nextRankProgressPct}%`,
+                        backgroundColor: '#f59e0b',
+                      }}
+                    />
                   </div>
                 </div>
               </div>
 
               {/* Active Equipped Title Ribbon */}
               <div
-                className="relative flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border-2"
+                className="relative flex items-center justify-between gap-2 border-2 px-3.5 py-2 shadow-[2px_2px_0_rgba(42,23,11,0.3)]"
                 style={{
                   backgroundColor: profile.equippedTitle.bg,
                   borderColor: profile.equippedTitle.color,
                   color: profile.equippedTitle.color,
                 }}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg leading-none shrink-0">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-lg leading-none">
                     {profile.equippedTitle.emoji}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold opacity-80 leading-none">
+                    <div className="text-[10px] leading-none font-bold opacity-80">
                       当前佩戴称号
                     </div>
-                    <div className="text-sm sm:text-base font-black tracking-wide truncate mt-0.5">
+                    <div className="mt-0.5 truncate text-sm font-black tracking-wide sm:text-base">
                       {profile.equippedTitle.name}
                     </div>
                   </div>
                 </div>
                 <span
-                  className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border"
+                  className="inline-flex shrink-0 items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black"
                   style={{
                     borderColor: profile.equippedTitle.color,
-                    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.78)',
                   }}
                 >
-                  <Sparkles className="w-3 h-3" />
-                  佩戴中
+                  <PixelUiIcon name="sparkle" size={11} />
+                  <span>佩戴中</span>
                 </span>
               </div>
 
               {/* Live Honey Coins & Global Achievement Count */}
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#fffbeb] border border-[#d6b278]">
-                  <span className="text-xl leading-none">🍯</span>
+                <div className="px-card flex items-center gap-2.5 px-3 py-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                    <PixelUiIcon name="honey" size={18} />
+                  </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold text-[#92400e]/85">
+                    <div className="text-[10px] font-bold text-[#754a26]">
                       蜜罐币余额
                     </div>
-                    <div className="text-sm sm:text-base font-black text-[#451a03] tabular-nums">
+                    <div className="text-sm font-black text-[#3b210e] tabular-nums sm:text-base">
                       {profile.honeyCoins.toLocaleString()}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#fffbeb] border border-[#d6b278]">
-                  <div className="w-7 h-7 rounded-lg bg-[#fef3c7] border border-[#f59e0b]/70 flex items-center justify-center shrink-0">
-                    <Trophy className="w-4 h-4 text-[#b45309]" />
+                <div className="px-card flex items-center gap-2.5 px-3 py-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                    <PixelUiIcon name="trophy" size={18} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold text-[#92400e]/85">
+                    <div className="text-[10px] font-bold text-[#754a26]">
                       全站成就进度
                     </div>
-                    <div className="text-sm sm:text-base font-black text-[#451a03] tabular-nums">
+                    <div className="text-sm font-black text-[#3b210e] tabular-nums sm:text-base">
                       {profile.achievementsUnlocked} /{' '}
                       {profile.achievementsTotal}
                     </div>
@@ -744,13 +714,13 @@ export function TownPassportModal({
               </div>
 
               {/* Crisp 260 x 230 6-Axis Explorer Radar Chart */}
-              <div className="rounded-xl bg-[#fffbeb]/90 border-2 border-[#d4af73] p-3 flex flex-col items-center">
-                <div className="w-full flex flex-wrap items-center justify-between gap-1 mb-1">
-                  <span className="text-xs font-black text-[#5c2b12] flex items-center gap-1.5">
-                    <span>🧭</span>
-                    六维探险能力雷达
+              <div className="px-card flex flex-col items-center p-3">
+                <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-1">
+                  <span className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                    <PixelUiIcon name="compass" size={14} />
+                    <span>六维探险能力雷达</span>
                   </span>
-                  <span className="text-[10px] font-bold text-[#92400e]">
+                  <span className="text-[10px] font-bold text-[#754a26]">
                     满分 600 · 点击下方维度查看明细
                   </span>
                 </div>
@@ -759,32 +729,31 @@ export function TownPassportModal({
                   ref={radarCanvasRef}
                   width={RADAR_W}
                   height={RADAR_H}
-                  className="block w-[260px] max-w-full h-auto aspect-[260/230]"
+                  className="block aspect-[260/230] h-auto w-[260px] max-w-full"
                   aria-label="六维探险能力雷达图"
                 />
 
                 {/* Interactive 6-Pillar Compact Strip */}
-                <div className="w-full grid grid-cols-2 sm:grid-cols-3 gap-1.5 mt-1">
+                <div className="mt-1 grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {profile.axes.map((axis) => {
                     const isSelected = selectedAxisKey === axis.key;
                     return (
                       <button
                         key={axis.key}
                         type="button"
+                        data-active={isSelected ? 'true' : undefined}
                         onClick={() => {
                           soundEngine.playClick();
                           setSelectedAxisKey(isSelected ? null : axis.key);
                         }}
-                        className={`flex items-center justify-between px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#fef3c7] border-[#d97706] text-[#78350f]'
-                            : 'bg-[#fdf6e3] border-[#dfc08d] text-[#5c2b12] hover:bg-[#fef3c7]/70'
+                        className={`px-btn justify-between !min-h-[26px] !px-2 text-[10px] ${
+                          isSelected ? 'px-btn-accent' : ''
                         }`}
                       >
                         <span className="truncate">
                           {axis.emoji} {axis.label}
                         </span>
-                        <span className="font-mono font-black text-[#b45309] ml-1">
+                        <span className="ml-1 font-mono font-black text-[#78350f]">
                           {axis.score}
                         </span>
                       </button>
@@ -793,12 +762,12 @@ export function TownPassportModal({
                 </div>
 
                 {activeAxisInfo && (
-                  <div className="w-full mt-2 px-2.5 py-1.5 rounded-lg bg-[#fef3c7] border border-[#e5b869] text-[11px] font-semibold text-[#78350f] flex items-center justify-between gap-2">
+                  <div className="mt-2 flex w-full items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-bold text-[#451a03]">
                     <span>
                       {activeAxisInfo.emoji} {activeAxisInfo.label}：
                       {activeAxisInfo.detail}
                     </span>
-                    <span className="font-mono font-black text-[#b45309] shrink-0">
+                    <span className="shrink-0 font-mono font-black text-[#b45309]">
                       {activeAxisInfo.score}/100
                     </span>
                   </div>
@@ -807,11 +776,11 @@ export function TownPassportModal({
             </section>
 
             {/* ==================== RIGHT PAGE: 12 Unlockable Adventurer Title Cabinet ==================== */}
-            <section className="relative p-4 sm:p-5 lg:pl-6 flex flex-col gap-3">
+            <section className="relative flex flex-col gap-3 p-4 sm:p-5 lg:pl-6">
               {/* Page Corner Label */}
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#92400e]/85 border-b border-dashed border-[#c8a26a] pb-1.5">
+              <div className="flex items-center justify-between border-b-2 border-dashed border-[#c8a26a] pb-1.5 text-[11px] font-black text-[#754a26]">
                 <span className="tracking-wider">PAGE 02 · 荣耀称号徽章柜</span>
-                <span className="font-mono text-[10px] text-[#78350f]">
+                <span className="px-plate !py-0.5 font-mono text-[10px]">
                   已解锁 {profile.unlockedTitleCount} / {profile.totalTitleCount}
                 </span>
               </div>
@@ -819,46 +788,49 @@ export function TownPassportModal({
               {/* Cabinet Heading */}
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-[#451a03] flex items-center gap-1.5">
-                    <span>🏷️</span>
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e] sm:text-base">
+                    <PixelUiIcon name="crown" size={16} />
                     <span>12 款专属称号徽章柜</span>
                   </h3>
-                  <p className="text-[11px] text-[#78350f]/90 mt-0.5">
+                  <p className="mt-0.5 text-[11px] font-semibold text-[#754a26]">
                     解锁小镇各大玩法即可点亮限定徽章，点击即可切换佩戴
                   </p>
                 </div>
-                <div className="shrink-0 px-2.5 py-1 rounded-full bg-[#fef3c7] border border-[#d97706]/70 text-xs font-black text-[#92400e] tabular-nums">
+                <span className="px-plate shrink-0 text-xs">
                   {profile.unlockedTitleCount} / {profile.totalTitleCount}
-                </div>
+                </span>
               </div>
 
               {/* Equip Confirmation Toast */}
               {equipToast && (
-                <div className="px-3 py-1.5 rounded-lg bg-[#fef08a] border border-[#ca8a04] text-xs font-extrabold text-[#713f12] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#b45309] shrink-0" />
+                <div className="flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#fef08a] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+                  <PixelUiIcon name="sparkle" size={14} />
                   <span>{equipToast}</span>
                 </div>
               )}
 
               {/* 12 Title Badge Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {titleStates.map(({ def, unlocked, equipped }) => (
                   <div
                     key={def.id}
-                    className={`relative rounded-xl p-2.5 border-2 flex flex-col justify-between gap-2 transition-all ${
-                      equipped
-                        ? 'bg-[#fffbeb] border-[#d97706]'
-                        : unlocked
-                          ? 'bg-[#fffdf7] border-[#d6b278] hover:border-[#b45309]'
-                          : 'bg-[#f3e6cc]/75 border-dashed border-[#c7aa7c] opacity-85'
+                    className={`relative flex flex-col justify-between gap-2 p-2.5 transition-all ${
+                      unlocked
+                        ? 'px-card'
+                        : 'border-2 border-dashed border-[#b88246] bg-[#efe1c2]/80 opacity-90'
                     }`}
+                    style={
+                      equipped
+                        ? { outline: '2px solid #e7a93b', outlineOffset: '-4px' }
+                        : undefined
+                    }
                   >
                     {/* Badge Pill + Status */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center text-base shrink-0 border ${
-                            unlocked ? '' : 'grayscale opacity-60'
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base ${
+                            unlocked ? '' : 'opacity-60 grayscale'
                           }`}
                           style={
                             unlocked
@@ -876,21 +848,21 @@ export function TownPassportModal({
                         </span>
                         <div className="min-w-0">
                           <div
-                            className="text-xs sm:text-[13px] font-black truncate"
+                            className="truncate text-xs font-black sm:text-[13px]"
                             style={{
                               color: unlocked ? def.color : '#785a3a',
                             }}
                           >
                             {def.name}
                           </div>
-                          <div className="text-[10px] font-semibold text-[#855830]/85 leading-snug mt-0.5">
+                          <div className="mt-0.5 text-[10px] leading-snug font-semibold text-[#754a26]">
                             {unlocked ? '已点亮荣耀徽章' : def.unlockHint}
                           </div>
                         </div>
                       </div>
 
                       {!unlocked && (
-                        <Lock className="w-3.5 h-3.5 text-[#9a784d] shrink-0 mt-0.5" />
+                        <PixelUiIcon name="lock" size={13} className="mt-0.5 shrink-0 opacity-75" />
                       )}
                     </div>
 
@@ -898,22 +870,28 @@ export function TownPassportModal({
                     {unlocked ? (
                       <button
                         type="button"
+                        data-active={equipped ? 'true' : undefined}
                         onClick={() => handleEquipTitle(def, unlocked)}
-                        className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-black flex items-center justify-center gap-1 border transition-all cursor-pointer ${
-                          equipped
-                            ? 'bg-gradient-to-r from-[#fde047] via-[#facc15] to-[#f59e0b] text-[#451a03] border-[#b45309]'
-                            : 'bg-gradient-to-r from-[#fef3c7] to-[#fde68a] hover:from-[#fde68a] hover:to-[#fcd34d] text-[#78350f] border-[#d97706]/70'
+                        className={`px-btn w-full !min-h-[26px] text-[11px] ${
+                          equipped ? 'px-btn-accent' : ''
                         }`}
                       >
                         {equipped ? (
-                          <span>✓ 佩戴中</span>
+                          <>
+                            <PixelUiIcon name="check" size={12} />
+                            <span>佩戴中</span>
+                          </>
                         ) : (
-                          <span>✨ 佩戴称号</span>
+                          <>
+                            <PixelUiIcon name="sparkle" size={12} />
+                            <span>佩戴称号</span>
+                          </>
                         )}
                       </button>
                     ) : (
-                      <div className="w-full py-1 px-2 rounded-lg bg-[#e9d9ba]/80 border border-[#cbb084] text-[10px] font-bold text-[#7c5c36] text-center">
-                        🔒 达成条件后自动解锁
+                      <div className="flex w-full items-center justify-center gap-1 border-2 border-[#b88246]/70 bg-[#e6d5b3] px-2 py-1 text-center text-[10px] font-bold text-[#754a26]">
+                        <PixelUiIcon name="lock" size={11} />
+                        <span>达成条件后自动解锁</span>
                       </div>
                     )}
                   </div>
@@ -923,18 +901,23 @@ export function TownPassportModal({
           </div>
         </div>
 
-        {/* ==================== Leather Footer Strip ==================== */}
-        <div className="px-4 sm:px-6 py-2.5 border-t border-[#8b541d]/70 bg-[#32150b] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#e7c79a]/90 shrink-0">
-          <span>
-            💡 提示：佩戴中的称号会自动保存，按{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-[#4e2413] border border-[#a16207] text-[#fef08a] font-mono text-[10px]">
-              ESC
-            </kbd>{' '}
-            可随时合上护照
+        {/* ==================== Warm-Oak Footer Strip ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
+          <span className="inline-flex items-center gap-1.5">
+            <PixelUiIcon name="sparkle" size={13} />
+            <span>
+              提示：佩戴中的称号会自动保存，按{' '}
+              <kbd className="border-2 border-[var(--px-ink)] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-fg)]">
+                ESC
+              </kbd>{' '}
+              可随时合上护照
+            </span>
           </span>
-          <span className="font-bold text-[#fde68a]">
-            {profile.petBondEmoji} 萌宠羁绊：{profile.petBondTitle}（Lv.
-            {profile.petLevel}）
+          <span className="px-plate text-[11px]">
+            <PixelUiIcon name="heart" size={12} />
+            <span>
+              萌宠羁绊：{profile.petBondTitle}（Lv.{profile.petLevel}）
+            </span>
           </span>
         </div>
       </div>

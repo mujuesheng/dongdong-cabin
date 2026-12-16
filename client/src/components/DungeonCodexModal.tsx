@@ -1,14 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Check,
-  Crown,
-  Search,
-  Sparkles,
-  Swords,
-  X,
-  Zap,
-} from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   FURRY_CLASSES,
   FURRY_WEAPONS,
@@ -592,7 +584,7 @@ export function DungeonCodexModal({
   return (
     <div
       data-px-theme="dungeon"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2.5 backdrop-blur-xs sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2.5 sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -601,8 +593,8 @@ export function DungeonCodexModal({
         {/* ======================== Header ======================== */}
         <div className="px-modal-head flex-wrap px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)]">
-              <BookOpen className="h-5 w-5" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)]">
+              <PixelUiIcon name="book" size={20} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
@@ -632,8 +624,9 @@ export function DungeonCodexModal({
             onClick={() => setActiveTab('weapons')}
             className={`px-btn text-xs sm:text-sm ${activeTab === 'weapons' ? 'px-btn-accent' : ''}`}
           >
-            <span>🗡️ 武器图鉴</span>
-            <span className="rounded-[2px] bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">
+            <PixelUiIcon name="sword" size={14} />
+            <span>武器图鉴</span>
+            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
               {TOTAL_WEAPON_COUNT}
             </span>
           </button>
@@ -644,8 +637,9 @@ export function DungeonCodexModal({
             onClick={() => setActiveTab('enemies')}
             className={`px-btn text-xs sm:text-sm ${activeTab === 'enemies' ? 'px-btn-accent' : ''}`}
           >
-            <span>👾 怪物图鉴</span>
-            <span className="rounded-[2px] bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">
+            <PixelUiIcon name="skull" size={14} />
+            <span>怪物图鉴</span>
+            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
               {TOTAL_BIOME_ENEMY_COUNT}
             </span>
           </button>
@@ -656,8 +650,9 @@ export function DungeonCodexModal({
             onClick={() => setActiveTab('relics')}
             className={`px-btn text-xs sm:text-sm ${activeTab === 'relics' ? 'px-btn-accent' : ''}`}
           >
-            <span>✨ 圣物图鉴</span>
-            <span className="rounded-[2px] bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">
+            <PixelUiIcon name="sparkle" size={14} />
+            <span>圣物图鉴</span>
+            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
               {ownedRelics.length > 0
                 ? `${ownedRelics.length}/${DUNGEON_RELICS.length}`
                 : DUNGEON_RELICS.length}
@@ -705,7 +700,7 @@ export function DungeonCodexModal({
                       value={weaponQuery}
                       onChange={(e) => setWeaponQuery(e.target.value)}
                       placeholder="搜索武器名 / 英文名 / 词条..."
-                      className="w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
+                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
                     />
                     {weaponQuery && (
                       <button
@@ -734,7 +729,7 @@ export function DungeonCodexModal({
                           className={`px-btn ${active ? 'px-btn-accent' : ''}`}
                         >
                           <span
-                            className="h-2 w-2 rounded-[1px] border border-black/40"
+                            className="h-2 w-2 border border-black/50"
                             style={{ backgroundColor: hex }}
                           />
                           {rar.label}
@@ -759,7 +754,9 @@ export function DungeonCodexModal({
               {/* Weapon Grid */}
               {visibleWeapons.length === 0 ? (
                 <div className="px-card flex flex-col items-center justify-center border-dashed py-16 text-center">
-                  <Swords className="mb-2 h-8 w-8 text-[var(--px-muted)]" />
+                  <div className="mb-2 opacity-80">
+                    <PixelUiIcon name="sword" size={28} />
+                  </div>
                   <p className="text-sm font-bold text-[var(--px-fg)]">未找到匹配的武器</p>
                   <p className="mt-1 text-xs text-[var(--px-muted)]">
                     试试清空关键词或切换职业 / 品质筛选
@@ -784,7 +781,7 @@ export function DungeonCodexModal({
                         }
                         className="px-btn px-btn-accent px-6 py-2 text-xs sm:text-sm"
                       >
-                        <Sparkles className="h-4 w-4" />
+                        <PixelUiIcon name="sparkle" size={14} />
                         加载更多武器（剩余 {filteredWeapons.length - visibleWeapons.length} 把）
                       </button>
                     </div>
@@ -810,7 +807,7 @@ export function DungeonCodexModal({
                       value={enemyQuery}
                       onChange={(e) => setEnemyQuery(e.target.value)}
                       placeholder="全局搜索480种怪物名 / 技能 / 生态..."
-                      className="w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
+                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
                     />
                     {enemyQuery && (
                       <button
@@ -847,7 +844,7 @@ export function DungeonCodexModal({
                             <span>{biome.emoji}</span>
                             <span>{biome.name}</span>
                             {biome.isSecret && (
-                              <span className="rounded-[2px] bg-black/35 px-1 text-[9px] font-black text-amber-200">
+                              <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[9px] font-black text-amber-200">
                                 隐藏
                               </span>
                             )}
@@ -864,7 +861,8 @@ export function DungeonCodexModal({
                 <div
                   className="px-card p-4"
                   style={{
-                    background: `linear-gradient(125deg, ${selectedBiome.palette.skyTop} 0%, ${selectedBiome.palette.skyMid} 55%, ${selectedBiome.palette.skyBot} 100%)`,
+                    backgroundColor: selectedBiome.palette.skyTop,
+                    backgroundImage: `linear-gradient(180deg, ${selectedBiome.palette.skyTop} 0%, ${selectedBiome.palette.skyTop} 60%, ${selectedBiome.palette.skyMid} 60%, ${selectedBiome.palette.skyMid} 100%)`,
                   }}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -936,7 +934,7 @@ export function DungeonCodexModal({
               <div className="px-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Crown className="h-5 w-5 text-amber-300" />
+                    <PixelUiIcon name="crown" size={18} />
                     <h3 className="text-sm font-black text-[var(--px-head-fg)]">
                       圣物收集与当前羁绊
                     </h3>
@@ -1047,21 +1045,21 @@ export function DungeonCodexModal({
                       className={`px-card relative flex flex-col justify-between p-3.5 transition ${
                         isOwned ? 'ring-2 ring-emerald-400/90' : ''
                       }`}
-                      style={{ borderColor: meta.hex, boxShadow: meta.glowStyle }}
+                      style={{ borderColor: meta.hex }}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <div
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-2xl"
-                              style={{ boxShadow: `0 0 12px ${relic.accent}33` }}
+                              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-2xl"
+                              style={{ borderColor: relic.accent }}
                             >
                               {relic.emoji}
                             </div>
                             <div>
                               <h4 className="text-sm font-black text-[var(--px-head-fg)]">{relic.name}</h4>
                               <span
-                                className={`mt-0.5 inline-block rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
+                                className={`mt-0.5 inline-block border px-1.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
                               >
                                 {meta.label}圣物
                               </span>
@@ -1071,7 +1069,7 @@ export function DungeonCodexModal({
                           <div className="flex flex-col items-end gap-1">
                             {isOwned && (
                               <span className="px-plate border-emerald-400 text-[10px] text-emerald-200">
-                                <Check className="h-3 w-3" />
+                                <PixelUiIcon name="check" size={12} />
                                 已持有
                               </span>
                             )}
@@ -1084,10 +1082,10 @@ export function DungeonCodexModal({
                         </div>
 
                         <div
-                          className="mt-2.5 rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-xs font-extrabold"
+                          className="mt-2.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-xs font-extrabold"
                           style={{ color: relic.accent }}
                         >
-                          <Zap className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+                          <PixelUiIcon name="sparkle" size={13} className="mr-1" />
                           {relic.shortStat}
                         </div>
 
@@ -1131,14 +1129,14 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
   return (
     <div
       className="px-card flex flex-col justify-between p-3.5 transition hover:brightness-108"
-      style={{ borderColor: rarityMeta.hex, boxShadow: `0 0 14px ${weapon.glowRgba}, 0 2px 0 rgba(0,0,0,0.35)` }}
+      style={{ borderColor: rarityMeta.hex }}
     >
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl"
-              style={{ boxShadow: `inset 0 0 12px ${weapon.colorOuter}44` }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl"
+              style={{ borderColor: weapon.colorOuter }}
             >
               {weapon.emoji}
             </div>
@@ -1152,12 +1150,12 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span
-              className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${rarityMeta.badgeClass}`}
+              className={`border px-1.5 py-0.5 text-[10px] font-black ${rarityMeta.badgeClass}`}
             >
               {rarityMeta.label}
             </span>
             <span
-              className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold ${classMeta.badge}`}
+              className={`border px-1.5 py-0.5 text-[10px] font-bold ${classMeta.badge}`}
             >
               {classMeta.emoji} {classMeta.short}
             </span>
@@ -1166,7 +1164,7 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
 
         {/* Stats Row */}
         <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-          <div className="rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
+          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">伤害</div>
             <div className="font-mono font-black text-rose-300">
               {weapon.damage}
@@ -1175,11 +1173,11 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
                 : ''}
             </div>
           </div>
-          <div className="rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
+          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">冷却</div>
             <div className="font-mono font-black text-sky-300">{cdSec}s</div>
           </div>
-          <div className="rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
+          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">射程</div>
             <div className="font-mono font-black text-amber-300">{effectiveRange}px</div>
           </div>
@@ -1191,37 +1189,37 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
       {/* Special tags */}
       <div className="mt-2.5 flex flex-wrap gap-1">
         {weapon.isStarter && (
-          <span className="rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+          <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
             初始武器
           </span>
         )}
         {weapon.supportsPogo && (
-          <span className="rounded-[2px] border border-amber-500/40 bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+          <span className="border border-amber-500/40 bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
             可下劈弹跳
           </span>
         )}
         {weapon.homing && (
-          <span className="rounded-[2px] border border-indigo-400/40 bg-indigo-950/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
+          <span className="border border-indigo-400/40 bg-indigo-950/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
             追踪制导
           </span>
         )}
         {weapon.pierce && weapon.pierce > 0 && (
-          <span className="rounded-[2px] border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+          <span className="border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
             穿透 {weapon.pierce}
           </span>
         )}
         {weapon.chainJumps && weapon.chainJumps > 0 && (
-          <span className="rounded-[2px] border border-yellow-400/40 bg-yellow-950/60 px-1.5 py-0.5 text-[10px] font-bold text-yellow-200">
+          <span className="border border-yellow-400/40 bg-yellow-950/60 px-1.5 py-0.5 text-[10px] font-bold text-yellow-200">
             连锁 {weapon.chainJumps}
           </span>
         )}
         {weapon.burn && (
-          <span className="rounded-[2px] border border-orange-400/40 bg-orange-950/60 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">
+          <span className="border border-orange-400/40 bg-orange-950/60 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">
             灼烧
           </span>
         )}
         {weapon.rainbow && (
-          <span className="rounded-[2px] border border-fuchsia-400/40 bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
+          <span className="border border-fuchsia-400/40 bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
             虹彩特效
           </span>
         )}
@@ -1252,24 +1250,24 @@ function EnemyCodexCard({
           <div className="flex items-center gap-2.5">
             {/* Color-coded pixel-style creature emblem */}
             <div
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 text-lg"
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 text-lg"
               style={{
-                background: `linear-gradient(135deg, ${enemy.skin.primary}, ${enemy.skin.secondary})`,
+                backgroundColor: enemy.skin.primary,
+                backgroundImage: `linear-gradient(180deg, ${enemy.skin.primary} 0%, ${enemy.skin.primary} 56%, ${enemy.skin.secondary} 56%, ${enemy.skin.secondary} 100%)`,
                 borderColor: enemy.skin.accent,
-                boxShadow: `0 0 12px ${enemy.skin.glow}44`,
               }}
             >
-              <span className="drop-shadow">{arch.emoji}</span>
+              <span>{arch.emoji}</span>
             </div>
             <div className="min-w-0">
               <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">{enemy.name}</h4>
               <div className="mt-0.5 flex flex-wrap items-center gap-1">
                 <span
-                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold ${arch.badgeClass}`}
+                  className={`border px-1.5 py-0.5 text-[10px] font-bold ${arch.badgeClass}`}
                 >
                   {arch.role}
                 </span>
-                <span className="rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
                   {arch.aerial ? '空中' : '地面'}
                 </span>
               </div>
@@ -1285,15 +1283,15 @@ function EnemyCodexCard({
 
         {/* Base HP / Speed / Bullet Cadence */}
         <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-          <div className="rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
+          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">基础生命</div>
             <div className="font-mono font-black text-emerald-300">{estHp}</div>
           </div>
-          <div className="rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
+          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">移速</div>
             <div className="font-mono font-black text-sky-300">{estSpeed}</div>
           </div>
-          <div className="rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
+          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">技能冷却</div>
             <div className="font-mono font-black text-amber-300">
               {(enemy.combat.cooldownMs / 1000).toFixed(1)}s
@@ -1302,11 +1300,11 @@ function EnemyCodexCard({
         </div>
 
         {/* Signature Skill */}
-        <div className="mt-2.5 rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2">
+        <div className="mt-2.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2">
           <div className="flex items-center justify-between gap-1 text-[11px] font-black text-amber-200">
             <span>⚡ 招牌技 · {skill.name}</span>
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-[1px] border border-white/40"
+              className="h-2.5 w-2.5 shrink-0 border border-white/50"
               style={{ backgroundColor: enemy.combat.projColor }}
               title="弹幕主色"
             />

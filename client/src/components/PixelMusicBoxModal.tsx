@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Music2,
-  Pause,
-  Play,
-  Sparkles,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ============================================================================
 // Types & Constants
@@ -36,14 +28,14 @@ interface PitchDef {
 interface InstrumentDef {
   readonly id: MusicBoxInstrument;
   readonly label: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly desc: string;
 }
 
 interface PresetDef {
   readonly id: string;
   readonly name: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly bpm: number;
   readonly instrument: MusicBoxInstrument;
   readonly rows: readonly string[];
@@ -153,25 +145,25 @@ const INSTRUMENTS: readonly InstrumentDef[] = [
   {
     id: 'musicbox',
     label: '水晶八音盒',
-    emoji: '🎵',
+    icon: 'musicbox',
     desc: '清脆发条拨片与泛音铃响',
   },
   {
     id: 'piano',
     label: '暖木钢琴',
-    emoji: '🎹',
+    icon: 'music',
     desc: '柔和毡锤木质温暖共鸣',
   },
   {
     id: 'guzheng',
     label: '东方古筝',
-    emoji: '🪕',
+    icon: 'jukebox',
     desc: '丝弦拨奏与悠扬揉弦余韵',
   },
   {
     id: 'chiptune',
     label: '8-bit 芯片',
-    emoji: '👾',
+    icon: 'gamepad',
     desc: '经典掌机方波复古琶音',
   },
 ];
@@ -180,7 +172,7 @@ const PRESETS: readonly PresetDef[] = [
   {
     id: 'stardew_morning',
     name: '绒谷晨曲',
-    emoji: '🌾',
+    icon: 'sun',
     bpm: 112,
     instrument: 'musicbox',
     rows: [
@@ -197,7 +189,7 @@ const PRESETS: readonly PresetDef[] = [
   {
     id: 'sakura_teahouse',
     name: '樱花茶室',
-    emoji: '🌸',
+    icon: 'spring',
     bpm: 96,
     instrument: 'guzheng',
     rows: [
@@ -214,7 +206,7 @@ const PRESETS: readonly PresetDef[] = [
   {
     id: 'forest_train',
     name: '森林小火车',
-    emoji: '🚂',
+    icon: 'compass',
     bpm: 126,
     instrument: 'piano',
     rows: [
@@ -231,7 +223,7 @@ const PRESETS: readonly PresetDef[] = [
   {
     id: 'night_market',
     name: '夜市灯火',
-    emoji: '🏮',
+    icon: 'firework',
     bpm: 120,
     instrument: 'musicbox',
     rows: [
@@ -248,7 +240,7 @@ const PRESETS: readonly PresetDef[] = [
   {
     id: 'pixel_adventure',
     name: '像素冒险曲',
-    emoji: '⚔️',
+    icon: 'sword',
     bpm: 138,
     instrument: 'chiptune',
     rows: [
@@ -1264,7 +1256,8 @@ export function PixelMusicBoxModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3 sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
@@ -1274,119 +1267,101 @@ export function PixelMusicBoxModal({
       aria-modal="true"
       aria-label="东东像素八音盒作曲工坊"
     >
-      <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden select-none"
-        style={{
-          background: 'linear-gradient(180deg, #faecc8 0%, #f1d7a4 100%)',
-          border: '4px solid #593318',
-          boxShadow:
-            '0 22px 60px rgba(0,0,0,0.68), inset 0 0 0 2px #c89454, inset 0 0 0 4px #fdf3d8',
-        }}
-      >
-        {/* Decorative Brass Corner Rivets */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl select-none">
+        {/* ==================== Wooden Studio Header ==================== */}
+        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* Brass Music-Box Cylinder Icon */}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon
+                name="musicbox"
+                size={18}
+                className={isPlaying ? 'anim-bob' : ''}
+              />
+            </div>
 
-        {/* ==================== Wooden Mahogany Studio Header ==================== */}
-        <div
-          className="relative px-4 sm:px-5 py-3 border-b-[3px] border-[#593318] shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #643018 0%, #4a210f 55%, #38170a 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3">
-              {/* Spinning Brass Music-Box Cylinder Icon */}
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center border-2 border-[#fef08a] shrink-0"
-                style={{
-                  background:
-                    'linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #b45309 100%)',
-                }}
-              >
-                <Music2
-                  className={`w-5 h-5 text-[#451a03] ${
-                    isPlaying ? 'anim-bob' : ''
-                  }`}
-                />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+                  东东像素八音盒作曲工坊
+                </h2>
+                <span className="px-badge text-[10px]">
+                  <PixelUiIcon name="sparkle" size={11} />
+                  <span>16步 × 8音阶</span>
+                </span>
               </div>
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--px-head-fg)]/80">
+                <span>当前音色：</span>
+                <PixelUiIcon name={activeInstrumentDef.icon} size={12} />
+                <span>
+                  {activeInstrumentDef.label} · {activeInstrumentDef.desc}
+                </span>
+              </p>
+            </div>
+          </div>
 
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fef3c7]">
-                    🎶 东东像素八音盒作曲工坊
-                  </h2>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <Sparkles className="w-3 h-3" />
-                    16步 × 8音阶
+          {/* Right Status Badges & Close */}
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="px-plate hidden sm:inline-flex">
+              {worldBgmPausedByStudio ? (
+                <>
+                  <PixelUiIcon name="mute" size={13} />
+                  <span>小镇 BGM 已暂歇</span>
+                </>
+              ) : (
+                <>
+                  <PixelUiIcon name="volume" size={13} />
+                  <span>
+                    {totalActiveNotes} 颗音符 · {saveNotice}
                   </span>
-                </div>
-                <p className="text-[11px] text-[#e7c79a]/90 mt-0.5">
-                  当前音色：{activeInstrumentDef.emoji} {activeInstrumentDef.label} ·{' '}
-                  {activeInstrumentDef.desc}
-                </p>
-              </div>
+                </>
+              )}
             </div>
 
-            {/* Right Status Badges & Close */}
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2a120a]/75 border border-[#b4741a]/60 text-[11px] font-bold text-[#fde68a]">
-                {worldBgmPausedByStudio ? (
-                  <>
-                    <VolumeX className="w-3.5 h-3.5 text-[#fbbf24]" />
-                    <span>小镇 BGM 已暂歇</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5 text-[#86efac]" />
-                    <span>{totalActiveNotes} 颗音符 · {saveNotice}</span>
-                  </>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#2a120a]/85 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/70 hover:border-[#fbbf24] transition-colors cursor-pointer"
-                aria-label="关闭八音盒作曲工坊"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-close text-sm font-black"
+              aria-label="关闭八音盒作曲工坊"
+            >
+              ×
+            </button>
           </div>
         </div>
 
         {/* ==================== Scrollable Studio Body ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 py-3 space-y-2.5">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3.5 py-3 text-[var(--px-fg)] sm:px-5">
           {/* Row 1: Play/Stop + 4 Instruments + BPM Control */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#e9c88b]/65 border-2 border-[#8c5828]">
+          <div className="px-card flex flex-wrap items-center justify-between gap-2.5 p-2.5">
             {/* Transport Button */}
             <button
               type="button"
               onClick={togglePlayback}
-              className="stardew-btn px-4 py-2 rounded-xl font-black text-sm flex items-center gap-2 cursor-pointer shrink-0"
+              className={`px-btn shrink-0 px-4 py-2 text-sm ${
+                isPlaying ? '' : 'px-btn-accent'
+              }`}
               style={
                 isPlaying
                   ? {
-                      background:
-                        'linear-gradient(180deg, #fca5a5 0%, #ef4444 100%)',
+                      backgroundColor: '#dc3b3b',
+                      backgroundImage:
+                        'linear-gradient(180deg, #dc3b3b 0%, #dc3b3b 55%, #b02121 55%, #b02121 100%)',
                       color: '#fffbeb',
-                      borderColor: '#7f1d1d',
+                      borderColor: '#2a170b',
+                      boxShadow:
+                        'inset 0 3px 0 #ff9999, inset 0 -4px 0 #6b1111, 0 3px 0 0 #2a170b',
                     }
                   : undefined
               }
             >
               {isPlaying ? (
                 <>
-                  <Pause className="w-4 h-4 fill-current" />
+                  <PixelUiIcon name="mute" size={14} />
                   <span>停止演奏</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4 fill-current" />
+                  <PixelUiIcon name="play" size={14} />
                   <span>播放旋律</span>
                 </>
               )}
@@ -1400,18 +1375,15 @@ export function PixelMusicBoxModal({
                   <button
                     key={inst.id}
                     type="button"
+                    data-active={selected ? 'true' : undefined}
                     onClick={() => {
                       setInstrument(inst.id);
                       const synth = getSynth();
                       synth.playNote(inst.id, PITCHES[2].freq, undefined, 1); // Preview C5
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all cursor-pointer flex items-center gap-1 ${
-                      selected
-                        ? 'bg-[#593318] text-[#fef08a] border-[#2e1608] -translate-y-0.5'
-                        : 'bg-[#fdf4df] text-[#4a2610] border-[#a46c36] hover:bg-[#fff9ea]'
-                    }`}
+                    className="px-tab px-2.5 py-1.5 text-xs"
                   >
-                    <span>{inst.emoji}</span>
+                    <PixelUiIcon name={inst.icon} size={13} />
                     <span>{inst.label}</span>
                   </button>
                 );
@@ -1419,8 +1391,8 @@ export function PixelMusicBoxModal({
             </div>
 
             {/* BPM Slider (72 - 168) */}
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#fdf4df] border-2 border-[#a46c36] shrink-0">
-              <span className="text-[11px] font-black text-[#593318]">
+            <div className="flex shrink-0 items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2.5 py-1.5">
+              <span className="text-[11px] font-black text-[var(--px-fg)]">
                 BPM
               </span>
               <input
@@ -1430,23 +1402,24 @@ export function PixelMusicBoxModal({
                 step={1}
                 value={bpm}
                 onChange={(e) => setBpm(clampBpm(Number(e.target.value)))}
-                className="w-24 sm:w-28 accent-[#b45309] cursor-pointer"
+                className="px-range w-24 sm:w-28"
                 aria-label="节拍速度 BPM"
               />
-              <span className="text-xs font-black tabular-nums text-[#78350f] w-7 text-right">
+              <span className="px-plate min-w-[38px] justify-center text-xs">
                 {bpm}
               </span>
-              <span className="hidden md:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#f3d498] text-[#593318]">
+              <span className="px-badge hidden md:inline-flex">
                 {getTempoLabel(bpm)}
               </span>
             </div>
           </div>
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#f5dfb0]/80 border-2 border-[#b57f45]">
+          <div className="px-card flex flex-wrap items-center justify-between gap-2 px-2.5 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-black text-[#6b3c18] mr-0.5">
-                🎼 精选乐谱:
+              <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
+                <PixelUiIcon name="music" size={13} />
+                <span>精选乐谱:</span>
               </span>
               {PRESETS.map((preset) => {
                 const isSelected = activePresetId === preset.id;
@@ -1454,15 +1427,12 @@ export function PixelMusicBoxModal({
                   <button
                     key={preset.id}
                     type="button"
+                    data-active={isSelected ? 'true' : undefined}
                     onClick={() => handleApplyPreset(preset)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border-2 transition-all cursor-pointer flex items-center gap-1 ${
-                      isSelected
-                        ? 'bg-[#d97706] text-[#fffbeb] border-[#78350f]'
-                        : 'bg-[#fff9eb] text-[#4a2610] border-[#b57f45] hover:bg-[#fef0c7]'
-                    }`}
+                    className="px-tab px-2.5 py-1 text-xs"
                     title={`${preset.name} · ${preset.bpm} BPM`}
                   >
-                    <span>{preset.emoji}</span>
+                    <PixelUiIcon name={preset.icon} size={13} />
                     <span>{preset.name}</span>
                   </button>
                 );
@@ -1473,38 +1443,40 @@ export function PixelMusicBoxModal({
               <button
                 type="button"
                 onClick={handleRandomize}
-                className="px-2.5 py-1 rounded-lg text-xs font-extrabold border-2 border-[#065f46] bg-[#d1fae5] hover:bg-[#a7f3d0] text-[#064e3b] transition-colors cursor-pointer"
+                className="px-btn"
               >
-                🎲 随机灵感旋律
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>随机灵感旋律</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleClear}
-                className="px-2.5 py-1 rounded-lg text-xs font-extrabold border-2 border-[#991b1b] bg-[#fee2e2] hover:bg-[#fecaca] text-[#7f1d1d] transition-colors cursor-pointer"
+                className="px-btn"
               >
-                🧹 清空
+                <PixelUiIcon name="trash" size={13} />
+                <span>清空</span>
               </button>
             </div>
           </div>
 
           {/* ==================== 16-Step x 8-Pitch Visual Sequencer ==================== */}
           <div
-            className="rounded-xl p-2.5 sm:p-3 border-[3px] border-[#593318] touch-none"
+            className="touch-none border-[3px] border-[var(--px-ink)] p-2.5 sm:p-3"
             style={{
               background:
                 'linear-gradient(180deg, #3c2112 0%, #2c170b 100%)',
-              boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.45)',
+              boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.45), 3px 3px 0 0 rgba(10,6,4,0.35)',
             }}
           >
             {/* Beat Ruler & Glowing Playhead Strip */}
-            <div className="flex items-center mb-1.5">
-              <div className="w-16 sm:w-[74px] shrink-0 pr-2 text-right">
+            <div className="mb-1.5 flex items-center">
+              <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px]">
                 <span className="text-[10px] font-bold tracking-wider text-[#d6b383]/85">
                   音高 \ 步
                 </span>
               </div>
-              <div className="min-w-0 flex-1 grid grid-cols-4 gap-2">
+              <div className="grid min-w-0 flex-1 grid-cols-4 gap-2">
                 {[0, 1, 2, 3].map((beatGroup) => (
                   <div key={beatGroup} className="grid grid-cols-4 gap-1">
                     {[0, 1, 2, 3].map((offset) => {
@@ -1514,14 +1486,14 @@ export function PixelMusicBoxModal({
                       return (
                         <div
                           key={col}
-                          className={`h-5 rounded flex flex-col items-center justify-center transition-colors ${
+                          className={`flex h-5 flex-col items-center justify-center border transition-colors ${
                             isCurrent
-                              ? 'bg-[#facc15] text-[#451a03] font-black'
+                              ? 'border-[#2a170b] bg-[#facc15] font-black text-[#451a03]'
                               : isBeatHead
-                              ? 'bg-[#6b3c1c] text-[#fde68a] font-extrabold'
+                              ? 'border-[#2a170b] bg-[#6b3c1c] font-extrabold text-[#fde68a]'
                               : beatGroup % 2 === 0
-                              ? 'bg-[#462614]/80 text-[#c9a476] font-semibold'
-                              : 'bg-[#361c0e]/80 text-[#a88459] font-semibold'
+                              ? 'border-[#2a170b]/60 bg-[#462614]/85 font-semibold text-[#c9a476]'
+                              : 'border-[#2a170b]/60 bg-[#361c0e]/85 font-semibold text-[#a88459]'
                           }`}
                         >
                           <span className="text-[10px] leading-none tabular-nums">
@@ -1548,27 +1520,27 @@ export function PixelMusicBoxModal({
                     <button
                       type="button"
                       onClick={() => auditionPitch(pitch.index)}
-                      className={`w-16 sm:w-[74px] h-8 sm:h-9 shrink-0 mr-2 rounded-lg border-2 flex items-center justify-between px-2 font-black text-xs transition-transform cursor-pointer ${
+                      className={`mr-2 flex h-8 w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:h-9 sm:w-[74px] ${
                         isRowTriggered ? 'scale-105 brightness-110' : 'hover:brightness-105'
                       }`}
                       style={{
                         backgroundColor: isRowTriggered
                           ? '#fef08a'
                           : pitch.keyBadgeBg,
-                        borderColor: pitch.activeBorder,
+                        borderColor: '#2a170b',
                         color: pitch.keyText,
-                        boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.65)',
+                        boxShadow: `inset 0 2px 0 rgba(255,255,255,0.65), inset 0 -2px 0 ${pitch.activeBorder}`,
                       }}
                       title={`点击试听 ${pitch.label} (${Math.round(pitch.freq)} Hz)`}
                     >
                       <span className="tracking-tight">{pitch.label}</span>
-                      <span className="text-[10px] opacity-75 font-bold">
+                      <span className="text-[10px] font-bold opacity-80">
                         {pitch.solfege}
                       </span>
                     </button>
 
                     {/* 16 Step Cells (4-beat grouped equal columns) */}
-                    <div className="min-w-0 flex-1 grid grid-cols-4 gap-2">
+                    <div className="grid min-w-0 flex-1 grid-cols-4 gap-2">
                       {[0, 1, 2, 3].map((beatGroup) => {
                         const isAltGroup = beatGroup % 2 === 1;
                         return (
@@ -1593,16 +1565,16 @@ export function PixelMusicBoxModal({
                                     active ? '已开启' : '未开启'
                                   }`}
                                   aria-pressed={active}
-                                  className={`relative h-8 sm:h-9 rounded-md border transition-transform duration-75 cursor-pointer flex items-center justify-center ${
+                                  className={`relative flex h-8 cursor-pointer items-center justify-center border-2 transition-transform duration-75 sm:h-9 ${
                                     active && isPlayhead
-                                      ? 'scale-105 ring-2 ring-[#fef08a] z-10'
+                                      ? 'z-10 scale-105 ring-2 ring-[#fef08a]'
                                       : active
                                       ? 'hover:brightness-110'
                                       : isPlayhead
-                                      ? 'bg-[#fbbf24]/30 border-[#fbbf24]/80'
+                                      ? 'border-[#fbbf24] bg-[#fbbf24]/30'
                                       : isAltGroup
-                                      ? 'bg-[#432615] border-[#613920] hover:bg-[#57331d]'
-                                      : 'bg-[#52301b] border-[#754629] hover:bg-[#663d23]'
+                                      ? 'border-[#2a170b] bg-[#432615] hover:bg-[#57331d]'
+                                      : 'border-[#2a170b] bg-[#52301b] hover:bg-[#663d23]'
                                   }`}
                                   style={
                                     active
@@ -1610,25 +1582,25 @@ export function PixelMusicBoxModal({
                                           background: pitch.activeBg,
                                           borderColor: isPlayhead
                                             ? '#fef08a'
-                                            : pitch.activeBorder,
+                                            : '#2a170b',
                                           boxShadow:
-                                            'inset 0 2px 0 rgba(255,255,255,0.45), inset 0 -2px 0 rgba(0,0,0,0.2)',
+                                            'inset 0 2px 0 rgba(255,255,255,0.45), inset 0 -2px 0 rgba(0,0,0,0.28)',
                                         }
                                       : undefined
                                   }
                                 >
-                                  {/* Music-box pin dot inside active cells */}
+                                  {/* Square pixel music-box pin inside active cells */}
                                   {active ? (
                                     <span
-                                      className={`w-2 h-2 rounded-full ${
+                                      className={`h-2 w-2 ${
                                         isPlayhead
-                                          ? 'bg-[#fffbeb] scale-125'
-                                          : 'bg-white/80'
+                                          ? 'scale-125 bg-[#fffbeb]'
+                                          : 'bg-white/85'
                                       }`}
                                     />
                                   ) : (
                                     offset === 0 && (
-                                      <span className="w-1 h-1 rounded-full bg-[#d6b383]/25" />
+                                      <span className="h-1 w-1 bg-[#d6b383]/30" />
                                     )
                                   )}
                                 </button>
@@ -1645,13 +1617,22 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* ==================== Cozy Studio Footer Tips ==================== */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-semibold text-[#5c3518]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-semibold text-[var(--px-muted)]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>✨ 点击或按住拖动连绘音符</span>
-              <span>🎹 点击左侧音名试听单音</span>
-              <span>⌨️ 空格键播放 / 暂停 · ESC 退出</span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>点击或按住拖动连绘音符</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="music" size={12} />
+                <span>点击左侧音名试听单音</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="keyboard" size={12} />
+                <span>空格键播放 / 暂停 · ESC 退出</span>
+              </span>
             </div>
-            <div className="text-[#78350f] font-bold">
+            <div className="font-bold text-[var(--px-fg)]">
               曲谱自动存入本地 · 纯 Web Audio 实时合成
             </div>
           </div>

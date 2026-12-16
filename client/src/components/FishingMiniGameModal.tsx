@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Fish, RotateCcw, Sparkles, Trophy, Waves, X } from 'lucide-react';
 import {
   FISH_SPECIES,
   TOWN_RARITY_META,
@@ -21,6 +20,7 @@ import {
   updateKoiParticles,
   type KoiParticle,
 } from '../lib/koiParticleEngine';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface FishingMiniGameModalProps {
   open: boolean;
@@ -1009,33 +1009,34 @@ export function FishingMiniGameModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs sm:p-5"
+      data-px-theme="seaside"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="绒溪鱼塘 · 像素垂钓挑战"
     >
       <div
-        className="stardew-wood flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#dbeafe] text-xl shadow-[0_2px_0_0_#593318]">
-              🎣
+        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59]">
+              <PixelUiIcon name="compass" size={18} />
             </div>
-            <div>
-              <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
                 绒溪鱼塘 · 像素垂钓挑战
               </h2>
-              <p className="text-[11px] font-semibold text-[#754822] sm:text-xs">
+              <p className="text-[11px] font-semibold text-[var(--px-head-fg)]/80 sm:text-xs">
                 按住鼠标 / 空格键 / 触屏让绿条上浮，稳稳套住游动的小鱼即可收竿！
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {onOpenAquarium && (
               <button
                 type="button"
@@ -1043,111 +1044,112 @@ export function FishingMiniGameModal({
                   handleClose();
                   onOpenAquarium();
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-cyan-600 bg-gradient-to-b from-cyan-500 to-teal-600 px-3 py-1 text-xs font-black text-white shadow-sm transition hover:brightness-110"
+                className="px-btn"
               >
-                <span>🐠</span>
+                <PixelUiIcon name="sparkle" size={14} />
                 <span>像素水族馆</span>
               </button>
             )}
-            <div className="stardew-tag flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-black sm:text-sm">
-              <span>🍯</span>
+            <div className="px-plate text-xs sm:text-sm">
+              <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
-              <span className="hidden text-[11px] font-bold text-[#754822] sm:inline">蜜罐币</span>
+              <span className="hidden text-[10px] font-bold opacity-80 sm:inline">蜜罐币</span>
             </div>
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-lg p-1.5 text-[#593318] transition-colors hover:bg-[#593318]/10"
+              className="px-close text-sm font-black"
               aria-label="关闭垂钓弹窗"
             >
-              <X className="h-5 w-5" />
+              ×
             </button>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#d4a66a] bg-[#f3d9a4] px-4 py-2 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 sm:px-5">
           <div className="flex gap-2">
             <button
               type="button"
+              data-active={tab === 'play' ? 'true' : undefined}
               onClick={() => switchTab('play')}
-              className={`flex items-center gap-1.5 rounded-xl border-2 px-3.5 py-1.5 text-xs font-black transition-all sm:text-sm ${
-                tab === 'play'
-                  ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                  : 'border-[#c89454] bg-[#fff5dc]/80 text-[#754822] hover:bg-[#fff5dc]'
-              }`}
+              className="px-tab px-3.5 py-1.5 text-xs sm:text-sm"
             >
-              <Fish className="h-4 w-4" />
-              <span>🎣 垂钓挑战</span>
+              <PixelUiIcon name="play" size={14} />
+              <span>垂钓挑战</span>
             </button>
             <button
               type="button"
+              data-active={tab === 'codex' ? 'true' : undefined}
               onClick={() => switchTab('codex')}
-              className={`flex items-center gap-1.5 rounded-xl border-2 px-3.5 py-1.5 text-xs font-black transition-all sm:text-sm ${
-                tab === 'codex'
-                  ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                  : 'border-[#c89454] bg-[#fff5dc]/80 text-[#754822] hover:bg-[#fff5dc]'
-              }`}
+              className="px-tab px-3.5 py-1.5 text-xs sm:text-sm"
             >
-              <BookOpen className="h-4 w-4" />
+              <PixelUiIcon name="books" size={14} />
               <span>
-                📖 鱼类图鉴 ({unlockedCount}/{FISH_SPECIES.length})
+                鱼类图鉴 ({unlockedCount}/{FISH_SPECIES.length})
               </span>
             </button>
           </div>
 
-          <div className="hidden items-center gap-2 text-[11px] font-bold text-[#6e421f] sm:flex">
-            <span>本次钓获: {sessionCatches} 条</span>
+          <div className="hidden items-center gap-2 text-[11px] font-bold sm:flex">
+            <span className="px-plate">本次钓获: {sessionCatches} 条</span>
             {streak >= 2 && (
-              <span className="rounded-md border border-amber-700/40 bg-amber-200/80 px-1.5 py-0.5 text-amber-900">
-                🔥 {streak} 连中
+              <span className="px-badge border-[#2a170b] bg-[#fde047] text-[#3b210e]">
+                <PixelUiIcon name="firework" size={12} />
+                <span>{streak} 连中</span>
               </span>
             )}
           </div>
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#fbf3df] p-4 sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 text-[var(--px-fg)] sm:p-5">
           {tab === 'play' ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-[240px_1fr]">
               {/* Left Column: Vertical Water Tank + Progress Column */}
-              <div className="flex flex-col items-center rounded-2xl border-2 border-[#b98344] bg-gradient-to-b from-[#e8c688] to-[#dcaf66] p-3.5 shadow-[inset_0_2px_0_rgba(255,248,225,0.6)]">
+              <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-3.5">
                 {/* Status Banner */}
                 <div className="mb-2.5 flex h-7 w-full items-center justify-center">
                   {phase === 'idle' && (
-                    <span className="rounded-full border border-[#593318]/40 bg-[#fff5d6] px-3 py-0.5 text-xs font-extrabold text-[#593318]">
-                      🌊 湖面微风拂过
+                    <span className="px-badge border-[var(--px-ink)] bg-[#e0f2fe] text-xs text-[#0c4a6e]">
+                      <PixelUiIcon name="rain" size={12} />
+                      <span>湖面微风拂过</span>
                     </span>
                   )}
                   {phase === 'waiting' && (
-                    <span className="animate-pulse rounded-full border border-sky-700/50 bg-sky-100 px-3 py-0.5 text-xs font-extrabold text-sky-900">
-                      🫧 浮标轻颤，等待咬钩...
+                    <span className="px-badge animate-pulse border-[#075985] bg-[#bae6fd] text-xs text-[#0c4a6e]">
+                      <PixelUiIcon name="clock" size={12} />
+                      <span>浮标轻颤，等待咬钩...</span>
                     </span>
                   )}
                   {phase === 'bite' && (
-                    <span className="animate-bounce rounded-full border-2 border-red-700 bg-amber-300 px-3.5 py-0.5 text-xs font-black text-red-800 shadow-sm">
-                      ❗ 咬钩了！快提竿！
+                    <span className="px-badge animate-bounce border-[#7f1d1d] bg-[#fde047] px-3 text-xs text-[#7f1d1d]">
+                      <PixelUiIcon name="warning" size={12} />
+                      <span>咬钩了！快提竿！</span>
                     </span>
                   )}
                   {phase === 'reeling' && (
                     <span
-                      className={`rounded-full border px-3 py-0.5 text-xs font-black transition-colors ${
+                      className={`px-badge text-xs transition-colors ${
                         isOverlapping
-                          ? 'border-emerald-700 bg-emerald-100 text-emerald-800'
-                          : 'border-amber-700 bg-amber-100 text-amber-900'
+                          ? 'border-[#166534] bg-[#dcfce7] text-[#14532d]'
+                          : 'border-[#92400e] bg-[#fef3c7] text-[#78350f]'
                       }`}
                     >
-                      {isOverlapping ? '✅ 绿条锁定中！' : '⚠️ 快追上小鱼！'}
+                      <PixelUiIcon name={isOverlapping ? 'check' : 'warning'} size={12} />
+                      <span>{isOverlapping ? '绿条锁定中！' : '快追上小鱼！'}</span>
                     </span>
                   )}
                   {phase === 'caught' && (
-                    <span className="rounded-full border border-emerald-700 bg-emerald-200 px-3 py-0.5 text-xs font-black text-emerald-900">
-                      🎉 成功钓起！
+                    <span className="px-badge border-[#166534] bg-[#bbf7d0] text-xs text-[#14532d]">
+                      <PixelUiIcon name="trophy" size={12} />
+                      <span>成功钓起！</span>
                     </span>
                   )}
                   {phase === 'escaped' && (
-                    <span className="rounded-full border border-rose-700 bg-rose-100 px-3 py-0.5 text-xs font-black text-rose-800">
-                      💨 鱼儿挣脱了！
+                    <span className="px-badge border-[#991b1b] bg-[#fee2e2] text-xs text-[#7f1d1d]">
+                      <PixelUiIcon name="warning" size={12} />
+                      <span>鱼儿挣脱了！</span>
                     </span>
                   )}
                 </div>
@@ -1165,7 +1167,7 @@ export function FishingMiniGameModal({
                     onPointerUp={() => setHoldState(false)}
                     onPointerLeave={() => setHoldState(false)}
                     onPointerCancel={() => setHoldState(false)}
-                    className={`relative overflow-hidden rounded-xl border-[3px] border-[#593318] bg-[#082f49] shadow-[inset_0_0_12px_rgba(0,0,0,0.45),0_3px_0_0_#593318] ${
+                    className={`relative overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#082f49] shadow-[inset_0_0_12px_rgba(0,0,0,0.45),3px_3px_0_0_var(--px-ink)] ${
                       phase === 'reeling' ? 'cursor-pointer touch-none' : ''
                     }`}
                     style={{ width: TANK_WIDTH + 6, height: TANK_HEIGHT + 6 }}
@@ -1181,10 +1183,10 @@ export function FishingMiniGameModal({
                     {/* Bite Exclamation Overlay */}
                     {phase === 'bite' && (
                       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-amber-400/20">
-                        <div className="animate-bounce rounded-xl border-2 border-[#593318] bg-[#fef08a] px-3 py-1 text-2xl font-black text-red-600 shadow-[0_3px_0_0_#593318]">
+                        <div className="animate-bounce border-2 border-[var(--px-ink)] bg-[#fef08a] px-3 py-1 text-2xl font-black text-red-700 shadow-[3px_3px_0_0_var(--px-ink)]">
                           !
                         </div>
-                        <span className="mt-1 rounded bg-[#3d2210]/85 px-2 py-0.5 text-[11px] font-black text-amber-200">
+                        <span className="mt-1 border border-[var(--px-ink)] bg-[#0f2c42] px-2 py-0.5 text-[11px] font-black text-[#fde699]">
                           咬钩了！
                         </span>
                       </div>
@@ -1194,27 +1196,29 @@ export function FishingMiniGameModal({
                   {/* Vertical Catch Progress Bar (height: 260px) */}
                   <div className="flex flex-col items-center justify-between">
                     <div
-                      className="relative flex w-7 flex-col justify-end overflow-hidden rounded-xl border-[3px] border-[#593318] bg-[#2a1a0e] p-0.5 shadow-[0_3px_0_0_#593318]"
+                      className="relative flex w-7 flex-col justify-end overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#0a1f30] p-0.5 shadow-[3px_3px_0_0_var(--px-ink)]"
                       style={{ height: TANK_HEIGHT + 6 }}
                       title={`进度 ${progressPct}%`}
                     >
                       <div
-                        className={`w-full rounded-md bg-gradient-to-t ${progressColor} transition-[height] duration-75`}
+                        className={`w-full bg-gradient-to-t ${progressColor} transition-[height] duration-75`}
                         style={{ height: `${Math.max(0, Math.min(100, progressPct))}%` }}
                       />
                       {/* Gauge notch ticks */}
-                      <div className="pointer-events-none absolute inset-x-0 top-1/4 h-px bg-white/20" />
-                      <div className="pointer-events-none absolute inset-x-0 top-2/4 h-px bg-white/25" />
-                      <div className="pointer-events-none absolute inset-x-0 top-3/4 h-px bg-white/20" />
+                      <div className="pointer-events-none absolute inset-x-0 top-1/4 h-px bg-white/25" />
+                      <div className="pointer-events-none absolute inset-x-0 top-2/4 h-px bg-white/30" />
+                      <div className="pointer-events-none absolute inset-x-0 top-3/4 h-px bg-white/25" />
                     </div>
                   </div>
                 </div>
 
                 {/* Numeric progress + Hold Action Button */}
                 <div className="mt-3 w-full space-y-2">
-                  <div className="flex items-center justify-between px-1 text-[11px] font-black text-[#593318]">
+                  <div className="flex items-center justify-between px-1 text-[11px] font-black text-[var(--px-fg)]">
                     <span>收竿进度</span>
-                    <span>{phase === 'idle' || phase === 'waiting' ? '—' : `${progressPct}%`}</span>
+                    <span className="tabular-nums">
+                      {phase === 'idle' || phase === 'waiting' ? '—' : `${progressPct}%`}
+                    </span>
                   </div>
 
                   {phase === 'reeling' || phase === 'bite' ? (
@@ -1227,24 +1231,24 @@ export function FishingMiniGameModal({
                       onPointerUp={() => setHoldState(false)}
                       onPointerLeave={() => setHoldState(false)}
                       onPointerCancel={() => setHoldState(false)}
-                      className={`w-full touch-none select-none rounded-xl border-2 border-[#593318] px-3 py-2.5 text-xs font-black transition-all ${
+                      className={`w-full touch-none select-none border-2 border-[var(--px-ink)] px-3 py-2.5 text-xs font-black transition-all ${
                         isHoldingInput
-                          ? 'translate-y-0.5 bg-emerald-400 text-[#052e16] shadow-[0_1px_0_0_#593318]'
-                          : 'bg-gradient-to-b from-[#86efac] to-[#34d399] text-[#052e16] shadow-[0_3px_0_0_#593318] hover:brightness-105'
+                          ? 'translate-y-0.5 bg-[#34d399] text-[#052e16] shadow-[inset_0_2px_0_#047857,0_1px_0_0_var(--px-ink)]'
+                          : 'bg-[#4ade80] text-[#052e16] shadow-[inset_0_3px_0_#bbf7d0,inset_0_-4px_0_#15803d,0_3px_0_0_var(--px-ink)] hover:brightness-105'
                       }`}
                     >
-                      {isHoldingInput ? '⬆️ 正在上浮！' : '⬆️ 按住上浮 (空格 / 长按)'}
+                      {isHoldingInput ? '▲ 正在上浮！' : '▲ 按住上浮 (空格 / 长按)'}
                     </button>
                   ) : (
                     <button
                       type="button"
                       disabled={phase === 'waiting'}
                       onClick={castLine}
-                      className={`stardew-btn flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-black ${
+                      className={`px-btn px-btn-accent w-full py-2.5 text-sm ${
                         phase === 'waiting' ? 'cursor-wait opacity-70' : ''
                       }`}
                     >
-                      <span>🎣</span>
+                      <PixelUiIcon name={phase === 'waiting' ? 'clock' : 'play'} size={14} />
                       <span>
                         {phase === 'waiting'
                           ? '浮标漂荡中...'
@@ -1262,16 +1266,15 @@ export function FishingMiniGameModal({
                 {phase === 'caught' && outcome ? (
                   /* Catch Celebration Card */
                   <div
-                    className="relative overflow-hidden rounded-2xl border-[3px] p-4 shadow-[0_4px_0_0_rgba(40,20,8,0.28)]"
+                    className="px-card relative overflow-hidden p-4"
                     style={{
                       borderColor: TOWN_RARITY_META[outcome.species.rarity].borderColor,
-                      background: 'linear-gradient(180deg, #fffdf5 0%, #fef3d6 100%)',
                     }}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="rounded-lg border px-2 py-0.5 text-[11px] font-black"
+                          className="px-badge text-[11px]"
                           style={{
                             backgroundColor: TOWN_RARITY_META[outcome.species.rarity].bgColor,
                             borderColor: TOWN_RARITY_META[outcome.species.rarity].borderColor,
@@ -1281,13 +1284,15 @@ export function FishingMiniGameModal({
                           {TOWN_RARITY_META[outcome.species.rarity].label}鱼种
                         </span>
                         {outcome.isNew && (
-                          <span className="animate-bounce rounded-lg border-2 border-amber-700 bg-gradient-to-r from-amber-300 to-yellow-200 px-2 py-0.5 text-[11px] font-black text-amber-950">
-                            ✨ NEW 图鉴解锁!
+                          <span className="px-badge animate-bounce border-[#2a170b] bg-[#fde047] text-[11px] text-[#3b210e]">
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>NEW 图鉴解锁!</span>
                           </span>
                         )}
                         {outcome.isPerfect && (
-                          <span className="rounded-lg border border-emerald-700 bg-emerald-100 px-2 py-0.5 text-[11px] font-black text-emerald-800">
-                            🌟 完美钓获 +3 🍯
+                          <span className="px-badge border-[#166534] bg-[#dcfce7] text-[11px] text-[#14532d]">
+                            <PixelUiIcon name="star" size={11} />
+                            <span>完美钓获 +3</span>
                           </span>
                         )}
                       </div>
@@ -1295,9 +1300,9 @@ export function FishingMiniGameModal({
                     </div>
 
                     {/* Fish Visual Showcase */}
-                    <div className="my-3.5 flex items-center gap-4 rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
+                    <div className="my-3.5 flex items-center gap-4 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-3.5">
                       <div
-                        className="relative flex h-20 w-24 shrink-0 items-center justify-center rounded-xl border-2"
+                        className="relative flex h-20 w-24 shrink-0 items-center justify-center border-2"
                         style={{
                           borderColor: TOWN_RARITY_META[outcome.species.rarity].borderColor,
                           background: `radial-gradient(circle at 50% 45%, ${TOWN_RARITY_META[outcome.species.rarity].color}33, #0c2d48)`,
@@ -1310,23 +1315,24 @@ export function FishingMiniGameModal({
                             size={64}
                           />
                         </div>
-                        <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#593318] bg-[#fff5d6] text-base shadow-sm">
+                        <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fff5d6] text-base">
                           {outcome.species.emoji}
                         </span>
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-black text-[#3d2210]">
+                        <h3 className="text-lg font-black text-[var(--px-fg)]">
                           {outcome.species.name}
                         </h3>
-                        <p className="mt-1 text-xs leading-relaxed font-medium text-[#6e421f]">
+                        <p className="mt-1 text-xs leading-relaxed font-medium text-[var(--px-muted)]">
                           {outcome.species.desc}
                         </p>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-700 bg-[#fde08d] px-2.5 py-0.5 text-xs font-black text-[#3d2210]">
-                            +{outcome.coinsEarned} 🍯 蜜罐币
+                          <span className="px-plate text-xs">
+                            <PixelUiIcon name="honey" size={13} />
+                            <span>+{outcome.coinsEarned} 蜜罐币</span>
                           </span>
-                          <span className="text-[11px] font-bold text-[#754822]">
+                          <span className="text-[11px] font-bold text-[var(--px-muted)]">
                             累计钓获 ×{outcome.countOwned}
                           </span>
                         </div>
@@ -1337,24 +1343,29 @@ export function FishingMiniGameModal({
                       <button
                         type="button"
                         onClick={castLine}
-                        className="stardew-btn flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-black"
+                        className="px-btn px-btn-accent flex-1 py-2.5 text-sm"
                       >
-                        <RotateCcw className="h-4 w-4" />
+                        <PixelUiIcon name="play" size={14} />
                         <span>再来一竿</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => switchTab('codex')}
-                        className="rounded-xl border-2 border-[#8b5a2b] bg-[#fff5dc] px-3.5 py-2.5 text-xs font-black text-[#593318] transition-colors hover:bg-[#fde9b8]"
+                        className="px-btn py-2.5 text-xs"
                       >
-                        查看图鉴 ({unlockedCount}/16)
+                        <PixelUiIcon name="books" size={14} />
+                        <span>
+                          查看图鉴 ({unlockedCount}/{FISH_SPECIES.length})
+                        </span>
                       </button>
                     </div>
                   </div>
                 ) : phase === 'escaped' ? (
                   /* Escaped Card */
-                  <div className="rounded-2xl border-2 border-rose-400 bg-[#fff5f5] p-4 text-center">
-                    <div className="text-4xl">💦🐟</div>
+                  <div className="px-card border-[#991b1b] bg-[#fff5f5] p-4 text-center">
+                    <div className="flex justify-center">
+                      <PixelUiIcon name="warning" size={28} />
+                    </div>
                     <h3 className="mt-2 text-base font-black text-rose-900">
                       哎呀，鱼儿一个摆尾挣脱跑掉了！
                     </h3>
@@ -1364,25 +1375,27 @@ export function FishingMiniGameModal({
                     <button
                       type="button"
                       onClick={castLine}
-                      className="stardew-btn mt-4 inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-black"
+                      className="px-btn px-btn-accent mt-4 px-5 py-2 text-sm"
                     >
-                      <RotateCcw className="h-4 w-4" />
+                      <PixelUiIcon name="play" size={14} />
                       <span>不服气，再来一竿！</span>
                     </button>
                   </div>
                 ) : phase === 'reeling' && activeFish ? (
                   /* Live Reeling Radar Card */
-                  <div className="rounded-2xl border-2 border-[#8b5a2b] bg-[#fffaf0] p-4">
+                  <div className="px-card p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Waves className="h-4 w-4 text-sky-600" />
-                        <span className="text-sm font-black text-[#3d2210]">正在与水下猎物角力！</span>
+                        <PixelUiIcon name="compass" size={16} />
+                        <span className="text-sm font-black text-[var(--px-fg)]">
+                          正在与水下猎物角力！
+                        </span>
                       </div>
                       <DifficultyStars difficulty={activeFish.difficulty} />
                     </div>
 
-                    <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#d4a66a] bg-[#fdf4df] p-3">
-                      <div className="flex h-14 w-16 items-center justify-center rounded-lg border-2 border-[#593318]/40 bg-[#0c2d48]">
+                    <div className="mt-3 flex items-center gap-3 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-3">
+                      <div className="flex h-14 w-16 items-center justify-center border-2 border-[var(--px-ink)] bg-[#0c2d48]">
                         <PixelFishArt
                           bodyColor={activeFish.bodyColor}
                           finColor={activeFish.finColor}
@@ -1391,13 +1404,13 @@ export function FishingMiniGameModal({
                         />
                       </div>
                       <div className="text-xs">
-                        <div className="font-black text-[#3d2210]">
+                        <div className="font-black text-[var(--px-fg)]">
                           神秘鱼影 ·{' '}
                           <span style={{ color: TOWN_RARITY_META[activeFish.rarity].borderColor }}>
                             {TOWN_RARITY_META[activeFish.rarity].label}波动
                           </span>
                         </div>
-                        <p className="mt-0.5 font-medium text-[#754822]">
+                        <p className="mt-0.5 font-medium text-[var(--px-muted)]">
                           {activeFish.difficulty <= 2
                             ? '游动节奏温和，稳稳托住绿条即可轻松拉起！'
                             : activeFish.difficulty === 3
@@ -1408,19 +1421,20 @@ export function FishingMiniGameModal({
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2 text-center text-xs">
-                      <div className="rounded-xl border border-[#d4a66a] bg-[#fffdf7] p-2">
-                        <div className="text-[11px] font-bold text-[#754822]">当前状态</div>
+                      <div className="border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-2">
+                        <div className="text-[11px] font-bold text-[var(--px-muted)]">当前状态</div>
                         <div
-                          className={`mt-0.5 font-black ${
+                          className={`mt-0.5 inline-flex items-center gap-1 font-black ${
                             isOverlapping ? 'text-emerald-700' : 'text-amber-700'
                           }`}
                         >
-                          {isOverlapping ? '🟢 进度上涨中' : '🟠 进度流失中'}
+                          <PixelUiIcon name={isOverlapping ? 'check' : 'warning'} size={12} />
+                          <span>{isOverlapping ? '进度上涨中' : '进度流失中'}</span>
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#d4a66a] bg-[#fffdf7] p-2">
-                        <div className="text-[11px] font-bold text-[#754822]">操作方式</div>
-                        <div className="mt-0.5 font-black text-[#3d2210]">
+                      <div className="border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-2">
+                        <div className="text-[11px] font-bold text-[var(--px-muted)]">操作方式</div>
+                        <div className="mt-0.5 font-black text-[var(--px-fg)]">
                           长按水柱 / 按钮 / 空格
                         </div>
                       </div>
@@ -1428,43 +1442,43 @@ export function FishingMiniGameModal({
                   </div>
                 ) : (
                   /* Idle / Waiting Welcome Card */
-                  <div className="rounded-2xl border-2 border-[#d4a66a] bg-[#fffaf0] p-4">
-                    <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
-                      <Sparkles className="h-4 w-4 text-amber-600" />
+                  <div className="px-card p-4">
+                    <div className="flex items-center gap-2 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="guide" size={16} />
                       <span>绒溪鱼塘垂钓指南</span>
                     </div>
-                    <ol className="mt-2.5 space-y-1.5 text-xs font-medium text-[#6e421f]">
+                    <ol className="mt-2.5 space-y-1.5 text-xs font-medium text-[var(--px-muted)]">
                       <li>
-                        <strong className="text-[#3d2210]">1. 抛竿等待：</strong>
+                        <strong className="text-[var(--px-fg)]">1. 抛竿等待：</strong>
                         点击 <strong>「抛竿垂钓!」</strong> 或按 <strong>空格键</strong>，静候浮标下沉咬钩。
                       </li>
                       <li>
-                        <strong className="text-[#3d2210]">2. 控条博弈：</strong>
+                        <strong className="text-[var(--px-fg)]">2. 控条博弈：</strong>
                         按住 <strong>鼠标左键 / 空格键 / 触屏</strong> 让绿色浮条上升，松开则缓缓下沉。
                       </li>
                       <li>
-                        <strong className="text-[#3d2210]">3. 收竿领奖：</strong>
+                        <strong className="text-[var(--px-fg)]">3. 收竿领奖：</strong>
                         让绿条持续包裹游动的小鱼，右侧进度条满 <strong>100%</strong> 即可解锁图鉴并赚取{' '}
-                        <strong>🍯 蜜罐币</strong>！
+                        <strong>蜜罐币</strong>！
                       </li>
                     </ol>
                   </div>
                 )}
 
                 {/* Pond Codex Progress & Rarity Summary Card */}
-                <div className="rounded-2xl border-2 border-[#d4a66a] bg-[#fff8e7] p-3.5">
-                  <div className="flex items-center justify-between text-xs font-black text-[#593318]">
+                <div className="px-card p-3.5">
+                  <div className="flex items-center justify-between text-xs font-black text-[var(--px-fg)]">
                     <span className="flex items-center gap-1.5">
-                      <Trophy className="h-4 w-4 text-amber-600" />
-                      鱼塘图鉴收集进度
+                      <PixelUiIcon name="trophy" size={15} />
+                      <span>鱼塘图鉴收集进度</span>
                     </span>
-                    <span>
+                    <span className="px-plate text-[11px]">
                       {unlockedCount} / {FISH_SPECIES.length} 种
                     </span>
                   </div>
-                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-[#8b5a2b]/50 bg-[#e7d2a8]">
+                  <div className="px-bar mt-2 h-3 w-full">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 transition-all duration-300"
+                      className="px-bar-fill bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 transition-all duration-300"
                       style={{ width: `${(unlockedCount / FISH_SPECIES.length) * 100}%` }}
                     />
                   </div>
@@ -1474,19 +1488,19 @@ export function FishingMiniGameModal({
                       return (
                         <div
                           key={tier}
-                          className="rounded-lg border px-2 py-1 text-center"
+                          className="border-2 px-2 py-1 text-center"
                           style={{
-                            borderColor: `${rm.borderColor}80`,
+                            borderColor: rm.borderColor,
                             backgroundColor: `${rm.color}18`,
                           }}
                         >
                           <div
                             className="text-[10px] font-black"
-                            style={{ color: tier === 'common' ? '#475569' : rm.borderColor }}
+                            style={{ color: tier === 'common' ? '#334155' : rm.borderColor }}
                           >
                             {rm.label}
                           </div>
-                          <div className="text-xs font-black text-[#3d2210]">
+                          <div className="text-xs font-black tabular-nums text-[var(--px-fg)]">
                             {owned}/{total}
                           </div>
                         </div>
@@ -1497,12 +1511,12 @@ export function FishingMiniGameModal({
               </div>
             </div>
           ) : (
-            /* 📖 鱼类图鉴 Tab (4x4 Illustrated Grid) */
+            /* 鱼类图鉴 Tab (4x4 Illustrated Grid) */
             <div className="space-y-3.5">
               {/* Top Progress Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] px-4 py-2.5">
-                <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
-                  <span>📖</span>
+              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-sm font-black text-[var(--px-fg)]">
+                  <PixelUiIcon name="books" size={16} />
                   <span>
                     绒溪鱼塘全图鉴：{unlockedCount} / {FISH_SPECIES.length}
                   </span>
@@ -1513,7 +1527,7 @@ export function FishingMiniGameModal({
                     return (
                       <span
                         key={tier}
-                        className="rounded-md border px-2 py-0.5 text-[11px] font-black"
+                        className="px-badge text-[11px]"
                         style={{
                           backgroundColor: rm.bgColor,
                           borderColor: rm.borderColor,
@@ -1530,12 +1544,12 @@ export function FishingMiniGameModal({
               {/* Selected Fish Spotlight (when user clicks a caught fish) */}
               {selectedCodexFish && (meta.caughtFish[selectedCodexFish.id] ?? 0) > 0 && (
                 <div
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 bg-[#fffdf5] p-3"
+                  className="px-card flex flex-wrap items-center justify-between gap-3 p-3"
                   style={{ borderColor: TOWN_RARITY_META[selectedCodexFish.rarity].borderColor }}
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className="flex h-14 w-16 items-center justify-center rounded-xl border-2"
+                      className="flex h-14 w-16 items-center justify-center border-2"
                       style={{
                         borderColor: TOWN_RARITY_META[selectedCodexFish.rarity].borderColor,
                         backgroundColor: TOWN_RARITY_META[selectedCodexFish.rarity].bgColor,
@@ -1548,14 +1562,15 @@ export function FishingMiniGameModal({
                       />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-black text-[#3d2210]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-black text-[var(--px-fg)]">
                           {selectedCodexFish.emoji} {selectedCodexFish.name}
                         </span>
                         <span
-                          className="rounded px-1.5 py-0.5 text-[10px] font-black"
+                          className="px-badge text-[10px]"
                           style={{
                             backgroundColor: TOWN_RARITY_META[selectedCodexFish.rarity].bgColor,
+                            borderColor: TOWN_RARITY_META[selectedCodexFish.rarity].borderColor,
                             color: TOWN_RARITY_META[selectedCodexFish.rarity].textColor,
                           }}
                         >
@@ -1563,14 +1578,17 @@ export function FishingMiniGameModal({
                         </span>
                         <DifficultyStars difficulty={selectedCodexFish.difficulty} />
                       </div>
-                      <p className="mt-0.5 text-xs font-medium text-[#6e421f]">
+                      <p className="mt-0.5 text-xs font-medium text-[var(--px-muted)]">
                         {selectedCodexFish.desc}
                       </p>
                     </div>
                   </div>
-                  <div className="text-right text-xs font-black text-[#593318]">
-                    <div>+{selectedCodexFish.coins} 🍯</div>
-                    <div className="text-[11px] text-[#754822]">
+                  <div className="flex flex-col items-end gap-1 text-right text-xs font-black text-[var(--px-fg)]">
+                    <span className="px-plate text-xs">
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>+{selectedCodexFish.coins}</span>
+                    </span>
+                    <div className="text-[11px] text-[var(--px-muted)]">
                       已钓获 ×{meta.caughtFish[selectedCodexFish.id]}
                     </div>
                   </div>
@@ -1595,46 +1613,41 @@ export function FishingMiniGameModal({
                           setSelectedCodexFish(fish);
                         }
                       }}
-                      className={`group relative flex flex-col items-center rounded-xl border-2 p-2.5 text-center transition-all ${
+                      className={`group relative flex flex-col items-center border-2 p-2.5 text-center transition-transform ${
                         caught
-                          ? `cursor-pointer bg-[#fffdf6] hover:-translate-y-0.5 ${
-                              isSelected ? 'ring-2 ring-amber-400' : ''
-                            }`
-                          : 'cursor-default border-[#ccb289] bg-[#efe1c2]/80 opacity-85'
+                          ? 'cursor-pointer bg-[var(--px-card-bg)] hover:-translate-y-0.5'
+                          : 'cursor-default border-[#7ba4be] bg-[#dcebf4] opacity-85'
                       }`}
                       style={
                         caught
                           ? {
-                              borderColor: rm.borderColor,
-                              boxShadow:
-                                fish.rarity === 'legendary'
-                                  ? `0 0 12px ${rm.color}55, 0 3px 0 0 ${rm.borderColor}`
-                                  : fish.rarity === 'epic'
-                                    ? `0 0 8px ${rm.color}40, 0 2px 0 0 ${rm.borderColor}`
-                                    : `0 2px 0 0 ${rm.borderColor}`,
+                              borderColor: isSelected ? '#0a1f30' : rm.borderColor,
+                              boxShadow: isSelected
+                                ? '0 0 0 2px #e5a938, 3px 3px 0 0 #0a1f30'
+                                : `2px 2px 0 0 ${rm.borderColor}`,
                             }
                           : undefined
                       }
                     >
                       {/* Catch count pill */}
                       {caught && (
-                        <span className="absolute right-1.5 top-1.5 rounded-md border border-[#593318]/40 bg-[#fde08d] px-1.5 py-0.5 text-[10px] font-black text-[#3d2210]">
+                        <span className="absolute right-1.5 top-1.5 border border-[var(--px-ink)] bg-[#fde08d] px-1.5 py-0.5 text-[10px] font-black text-[#2a170b]">
                           ×{count}
                         </span>
                       )}
 
                       {/* Fish Pixel Artwork */}
                       <div
-                        className="mt-1 flex h-14 w-full items-center justify-center rounded-lg border"
+                        className="mt-1 flex h-14 w-full items-center justify-center border-2"
                         style={
                           caught
                             ? {
-                                borderColor: `${rm.borderColor}66`,
+                                borderColor: rm.borderColor,
                                 background: `radial-gradient(circle at 50% 45%, ${rm.color}2b, #0c2d48)`,
                               }
                             : {
-                                borderColor: '#bba078',
-                                backgroundColor: '#d9c49d',
+                                borderColor: '#5c87a3',
+                                backgroundColor: '#c3dceb',
                               }
                         }
                       >
@@ -1647,29 +1660,38 @@ export function FishingMiniGameModal({
                       </div>
 
                       {/* Name & Rarity */}
-                      <div className="mt-2 line-clamp-1 text-xs font-black text-[#3d2210]">
+                      <div className="mt-2 line-clamp-1 text-xs font-black text-[var(--px-fg)]">
                         {caught ? `${fish.emoji} ${fish.name}` : '???'}
                       </div>
 
                       <div className="mt-1 flex items-center justify-center gap-1.5">
                         <span
-                          className="rounded px-1.5 py-0.5 text-[10px] font-black"
+                          className="border px-1.5 py-0.5 text-[10px] font-black"
                           style={
                             caught
                               ? {
                                   backgroundColor: rm.bgColor,
+                                  borderColor: rm.borderColor,
                                   color: rm.textColor,
                                 }
                               : {
-                                  backgroundColor: '#c7b18b',
-                                  color: '#593318',
+                                  backgroundColor: '#b7d1e0',
+                                  borderColor: '#4e8ab0',
+                                  color: '#102a40',
                                 }
                           }
                         >
                           {rm.label}
                         </span>
-                        <span className="text-[10px] font-bold text-[#754822]">
-                          {caught ? `+${fish.coins}🍯` : '未解锁'}
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--px-muted)]">
+                          {caught ? (
+                            <>
+                              <PixelUiIcon name="honey" size={10} />
+                              <span>+{fish.coins}</span>
+                            </>
+                          ) : (
+                            '未解锁'
+                          )}
                         </span>
                       </div>
                     </button>

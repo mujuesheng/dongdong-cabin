@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, RotateCw, Sparkles, Star, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import {
@@ -89,45 +90,55 @@ const TIER_STYLES: Readonly<
   Record<
     FortuneTier,
     {
+      icon: PixelUiIconName;
+      cleanLabel: string;
       badgeBg: string;
       badgeText: string;
       badgeBorder: string;
       cardBorder: string;
-      headerGrad: string;
+      headerBg: string;
       accent: string;
     }
   >
 > = {
   supreme: {
+    icon: 'crown',
+    cleanLabel: '欧皇上上签',
     badgeBg: '#fef08a',
     badgeText: '#78350f',
-    badgeBorder: '#d97706',
-    cardBorder: '#d97706',
-    headerGrad: 'linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #d97706 100%)',
+    badgeBorder: '#2a170b',
+    cardBorder: '#2a170b',
+    headerBg: '#b45309',
     accent: '#b45309',
   },
   great: {
+    icon: 'sparkle',
+    cleanLabel: '福瑞大吉',
     badgeBg: '#fecdd3',
     badgeText: '#881337',
-    badgeBorder: '#e11d48',
-    cardBorder: '#e11d48',
-    headerGrad: 'linear-gradient(135deg, #fda4af 0%, #f43f5e 60%, #be123c 100%)',
+    badgeBorder: '#2a170b',
+    cardBorder: '#2a170b',
+    headerBg: '#be123c',
     accent: '#be123c',
   },
   good: {
+    icon: 'spring',
+    cleanLabel: '顺心小吉',
     badgeBg: '#bbf7d0',
     badgeText: '#14532d',
-    badgeBorder: '#16a34a',
-    cardBorder: '#16a34a',
-    headerGrad: 'linear-gradient(135deg, #86efac 0%, #22c55e 60%, #15803d 100%)',
+    badgeBorder: '#2a170b',
+    cardBorder: '#2a170b',
+    headerBg: '#15803d',
     accent: '#15803d',
   },
   cozy: {
+    icon: 'paw',
+    cleanLabel: '萌爪中吉',
     badgeBg: '#bae6fd',
     badgeText: '#0c4a6e',
-    badgeBorder: '#0284c7',
-    cardBorder: '#0284c7',
-    headerGrad: 'linear-gradient(135deg, #7dd3fc 0%, #0ea5e9 60%, #0369a1 100%)',
+    badgeBorder: '#2a170b',
+    cardBorder: '#2a170b',
+    headerBg: '#0369a1',
     accent: '#0369a1',
   },
 };
@@ -1572,7 +1583,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       const spendRes = spendTownHoneyCoinsLocal(EXTRA_SPIN_COST);
       if (!spendRes.ok) {
         soundEngine.playHurt();
-        showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 🍯（当前 ${spendRes.coinsLeft} 🍯）`);
+        showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${spendRes.coinsLeft} 枚）`);
         return;
       }
       setHoneyCoins(spendRes.coinsLeft);
@@ -1611,7 +1622,8 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="东东小屋 · 每日像素签筒与幸运大转盘"
@@ -1638,108 +1650,89 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         }
       `}</style>
 
-      {/* Cozy Stardew Wooden Shrine & Carnival Outer Frame */}
-      <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden border-[4px] border-[#d99b26]"
-        style={{
-          background:
-            'linear-gradient(180deg, #522816 0%, #3d1c0e 16%, #2e150b 100%)',
-          boxShadow:
-            '0 24px 64px rgba(0, 0, 0, 0.72), inset 0 0 0 2px rgba(254, 240, 138, 0.32)',
-        }}
-      >
-        {/* Decorative Brass Corner Rivets */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-
+      {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window */}
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
         {/* ==================== Header ==================== */}
-        <div
-          className="relative px-4 sm:px-5 py-3 border-b-2 border-[#b4741a]/75 shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #642f19 0%, #492010 55%, #37160b 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde047] via-[#f59e0b] to-[#b45309] border-2 border-[#fef08a] text-xl shrink-0">
-                🎋
+        <div className="px-modal-head flex-wrap gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="fortune" size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
+                  东东小屋 · 每日像素签筒与幸运大转盘
+                </h2>
+                <span className="px-plate hidden sm:inline-flex text-[10px]">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>每日福运</span>
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fef3c7]">
-                    东东小屋 · 每日像素签筒与幸运大转盘
-                  </h2>
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <Sparkles className="w-3 h-3" />
-                    每日福运
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs text-[#e7cba1] mt-0.5">
-                  每日免费摇一支像素灵签领连签蜜罐币，再转一发幸运转盘试试欧气！
-                </p>
-              </div>
+              <p className="mt-0.5 truncate text-[11px] font-bold text-[#fde59c]">
+                每日免费摇一支像素灵签领连签蜜罐币，再转一发幸运转盘试试欧气！
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Streak Plaque */}
+            <div className="px-plate text-xs">
+              <PixelUiIcon name="firework" size={13} />
+              <span>连签 {effectiveStreakPreview} 天</span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Streak Pill */}
-              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#451a03]/80 border border-[#f97316]/60 text-xs font-extrabold text-[#fed7aa]">
-                <Flame className="w-3.5 h-3.5 text-[#fb923c]" />
-                <span>连签 {effectiveStreakPreview} 天</span>
-              </div>
-
-              {/* Unified Honey Coin Wallet */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#fef3c7] border-2 border-[#78350f] text-xs sm:text-sm font-black text-[#451a03]">
-                <span>🍯</span>
-                <span className="tabular-nums">{honeyCoins}</span>
-              </div>
-
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onClose();
-                }}
-                aria-label="关闭每日签筒与幸运转盘"
-                className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#7c2d12] hover:bg-[#9a3412] text-[#fef3c7] border-2 border-[#d97706] transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+            {/* Unified Honey Coin Wallet */}
+            <div className="px-plate text-xs sm:text-sm">
+              <PixelUiIcon name="honey" size={14} />
+              <span className="tabular-nums">{honeyCoins}</span>
             </div>
+
+            {/* Chunky Crimson Close Button */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              aria-label="关闭每日签筒与幸运转盘"
+              className="px-close"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
         {/* ==================== Two-Column Cozy Content ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 items-stretch">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-3.5 text-[#3b210e] sm:p-4">
+          <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 sm:gap-4">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
-            <section className="stardew-wood min-w-0 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-3 p-3.5 sm:p-4">
               <div>
-                <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#c89454]/70">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-lg">🎋</span>
-                    <h3 className="text-sm sm:text-base font-black text-[#3d2210]">
+                    <PixelUiIcon name="fortune" size={18} />
+                    <h3 className="text-sm font-black text-[#2a170b] sm:text-base">
                       每日福瑞像素签筒
                     </h3>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                    className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[11px] font-black ${
                       hasDrawnToday
-                        ? 'bg-[#dcfce7] text-[#166534] border-[#86efac]'
-                        : 'bg-[#fef08a] text-[#854d0e] border-[#eab308]'
+                        ? 'bg-[#dcfce7] text-[#166534]'
+                        : 'bg-[#fae094] text-[#381e0c]'
                     }`}
                   >
-                    {hasDrawnToday ? '✓ 今日已签到' : '🎁 免费 1 次'}
+                    <PixelUiIcon name={hasDrawnToday ? 'check' : 'chest'} size={12} />
+                    <span>{hasDrawnToday ? '今日已签到' : '免费 1 次'}</span>
                   </span>
                 </div>
 
                 {/* 5-Day Streak Bonus Bar */}
-                <div className="mt-2.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#fff8e7]/80 border border-[#c89454]/70">
-                  <span className="text-[11px] font-bold text-[#6b3e1e]">
-                    签到奖励：+20🍯 + 连签加成
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-2 border-[#2a170b] bg-[#f6e6c4] px-2.5 py-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#593318]">
+                    <span>签到奖励：+20</span>
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>+ 连签加成</span>
                   </span>
                   <div className="flex items-center gap-1">
                     {[1, 2, 3, 4, 5].map((day) => {
@@ -1747,11 +1740,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       return (
                         <span
                           key={day}
-                          title={`连续第 ${day} 天：额外 +${day * STREAK_BONUS_PER_DAY}🍯`}
-                          className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black border ${
+                          title={`连续第 ${day} 天：额外 +${day * STREAK_BONUS_PER_DAY} 蜜罐币`}
+                          className={`flex h-5 w-5 items-center justify-center border-2 border-[#2a170b] text-[10px] font-black ${
                             lit
-                              ? 'bg-[#f59e0b] text-[#fffbeb] border-[#92400e]'
-                              : 'bg-[#f3e1bd] text-[#926139] border-[#cfa368]'
+                              ? 'bg-[#e7a93b] text-[#2a170b]'
+                              : 'bg-[#e9ce9c] text-[#754a26]'
                           }`}
                         >
                           {day}
@@ -1763,27 +1756,27 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
                 {/* Cylinder or Revealed Fortune Slip */}
                 {!activeSlip ? (
-                  <div className="mt-3 flex flex-col items-center justify-center py-3 px-3 rounded-xl bg-[#fff8e7]/75 border-2 border-dashed border-[#c89454]">
+                  <div className="mt-3 flex flex-col items-center justify-center border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-3">
                     <PixelBambooCylinder
                       isShaking={isShaking}
                       hasDrawnToday={false}
                       poppedStickColor="#dc2626"
                     />
-                    <p className="mt-2 text-xs sm:text-sm font-bold text-[#593318] text-center">
+                    <p className="mt-2 text-center text-xs font-black text-[#3b210e] sm:text-sm">
                       {isShaking
                         ? '咔嗒咔嗒……竹签正在跳动，福运即将揭晓！'
                         : '轻摇像素竹签筒，抽取今日专属福瑞灵签'}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#85522a] text-center">
+                    <p className="mt-1 text-center text-[11px] font-bold text-[#754a26]">
                       含 20 支定制程序员 / 学生 / 福瑞暖心签，抽签即领蜜罐币！
                     </p>
                   </div>
                 ) : (
                   <div className="mt-2.5 space-y-2.5">
                     {/* Compact Top Cylinder + Reward Banner */}
-                    <div className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-[#fff8e7]/80 border border-[#c89454]">
-                      <div className="w-16 h-16 shrink-0 flex items-center justify-center overflow-hidden">
-                        <div className="scale-[0.44] origin-center">
+                    <div className="flex items-center gap-3 border-2 border-[#2a170b] bg-[#f6e6c4] px-2.5 py-2">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden">
+                        <div className="origin-center scale-[0.44]">
                           <PixelBambooCylinder
                             isShaking={false}
                             hasDrawnToday={true}
@@ -1794,75 +1787,77 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black border"
+                            className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black"
                             style={{
                               backgroundColor: activeTierStyle?.badgeBg,
                               color: activeTierStyle?.badgeText,
                               borderColor: activeTierStyle?.badgeBorder,
                             }}
                           >
-                            {activeSlip.tierLabel}
+                            {activeTierStyle && (
+                              <PixelUiIcon name={activeTierStyle.icon} size={12} />
+                            )}
+                            <span>{activeTierStyle?.cleanLabel ?? activeSlip.tierLabel}</span>
                           </span>
-                          <span className="text-[11px] font-bold text-[#7c4a21]">
+                          <span className="text-[11px] font-bold text-[#754a26]">
                             {activeSlip.number} · {todayStr}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-base font-black text-[#3d2210] truncate">
+                        <div className="mt-0.5 truncate text-base font-black text-[#2a170b]">
                           「{activeSlip.title}」
                         </div>
                       </div>
                     </div>
 
                     {/* Fortune Parchment Slip Details */}
-                    <div
-                      className="rounded-xl overflow-hidden border-2 bg-[#fffdf5]"
-                      style={{
-                        borderColor: activeTierStyle?.cardBorder ?? '#b45309',
-                      }}
-                    >
+                    <div className="overflow-hidden border-2 border-[#2a170b] bg-[#fffdf5]">
                       <div
-                        className="px-3 py-1.5 flex items-center justify-between text-xs font-black text-[#fffbeb]"
+                        className="flex items-center justify-between border-b-2 border-[#2a170b] px-3 py-1.5 text-xs font-black text-[#fffbeb]"
                         style={{
-                          background: activeTierStyle?.headerGrad,
+                          backgroundColor: activeTierStyle?.headerBg ?? '#6b3d1e',
                         }}
                       >
-                        <span>📜 今日像素运势详签</span>
-                        <span className="inline-flex items-center gap-1.5 bg-black/20 px-2 py-0.5 rounded-full text-[11px]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <PixelUiIcon name="notes" size={13} />
+                          <span>今日像素运势详签</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 border border-[#2a170b] bg-black/25 px-2 py-0.5 text-[11px]">
                           <span
-                            className="w-2.5 h-2.5 rounded-sm border border-white/80 inline-block"
+                            className="inline-block h-2.5 w-2.5 border border-white/80"
                             style={{ backgroundColor: activeSlip.luckyColor.hex }}
                           />
-                          幸运色：{activeSlip.luckyColor.name}
+                          <span>幸运色：{activeSlip.luckyColor.name}</span>
                         </span>
                       </div>
 
-                      <div className="p-3 space-y-2 text-xs">
+                      <div className="space-y-2 p-3 text-xs">
                         {/* 宜 */}
-                        <div className="flex items-start gap-2 rounded-lg bg-[#ecfdf5] border border-[#86efac] px-2.5 py-1.5">
-                          <span className="shrink-0 w-5 h-5 rounded-md bg-[#16a34a] text-white font-black flex items-center justify-center text-[11px]">
+                        <div className="flex items-start gap-2 border-2 border-[#2a170b] bg-[#ecfdf5] px-2.5 py-1.5">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-[#2a170b] bg-[#16a34a] text-[11px] font-black text-white">
                             宜
                           </span>
-                          <p className="text-[#14532d] font-bold leading-snug pt-0.5">
+                          <p className="pt-0.5 font-bold leading-snug text-[#14532d]">
                             {activeSlip.yi}
                           </p>
                         </div>
 
                         {/* 忌 */}
-                        <div className="flex items-start gap-2 rounded-lg bg-[#fff1f2] border border-[#fda4af] px-2.5 py-1.5">
-                          <span className="shrink-0 w-5 h-5 rounded-md bg-[#e11d48] text-white font-black flex items-center justify-center text-[11px]">
+                        <div className="flex items-start gap-2 border-2 border-[#2a170b] bg-[#fff1f2] px-2.5 py-1.5">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-[#2a170b] bg-[#dc2626] text-[11px] font-black text-white">
                             忌
                           </span>
-                          <p className="text-[#881337] font-bold leading-snug pt-0.5">
+                          <p className="pt-0.5 font-bold leading-snug text-[#881337]">
                             {activeSlip.ji}
                           </p>
                         </div>
 
                         {/* 今日暖心寄语 */}
-                        <div className="rounded-lg bg-[#fef9c3]/70 border border-[#eab308]/60 px-2.5 py-2">
-                          <div className="text-[11px] font-black text-[#92400e] mb-0.5">
-                            💌 今日暖心寄语
+                        <div className="border-2 border-[#2a170b] bg-[#fef9c3] px-2.5 py-2">
+                          <div className="mb-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[#92400e]">
+                            <PixelUiIcon name="mail" size={12} />
+                            <span>今日暖心寄语</span>
                           </div>
-                          <p className="text-[#451a03] font-medium leading-relaxed">
+                          <p className="font-semibold leading-relaxed text-[#3b210e]">
                             {activeSlip.message}
                           </p>
                         </div>
@@ -1870,11 +1865,17 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     </div>
 
                     {checkInRewardFlash && (
-                      <div className="flex flex-wrap items-center justify-between gap-1 px-3 py-1.5 rounded-lg bg-[#fef08a] border-2 border-[#d97706] text-xs font-black text-[#78350f]">
-                        <span>🎉 每日签到奖励已入账！</span>
-                        <span>
-                          +{checkInRewardFlash.base}🍯 基础 + {checkInRewardFlash.bonus}🍯 连签 ={' '}
-                          <span className="text-[#b91c1c]">+{checkInRewardFlash.total}🍯</span>
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#381e0c]">
+                        <span className="inline-flex items-center gap-1">
+                          <PixelUiIcon name="sparkle" size={13} />
+                          <span>每日签到奖励已入账！</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span>
+                            +{checkInRewardFlash.base} 基础 + {checkInRewardFlash.bonus} 连签 ={' '}
+                          </span>
+                          <span className="text-[#b91c1c]">+{checkInRewardFlash.total}</span>
+                          <PixelUiIcon name="honey" size={12} />
                         </span>
                       </div>
                     )}
@@ -1889,9 +1890,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     type="button"
                     disabled={isShaking}
                     onClick={handleDrawDailyFortune}
-                    className="stardew-btn w-full py-2.5 px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65"
+                    className="px-btn px-btn-accent w-full py-2.5 px-4 text-sm disabled:opacity-65"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <PixelUiIcon name="sparkle" size={15} />
                     <span>
                       {isShaking
                         ? '正在摇晃像素签筒...'
@@ -1899,78 +1900,98 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                             BASE_CHECKIN_REWARD +
                             STREAK_BONUS_PER_DAY *
                               Math.min(effectiveStreakPreview + 1, MAX_STREAK_BONUS_DAYS)
-                          } 🍯）`}
+                          } 蜜罐币）`}
                     </span>
                   </button>
                 ) : (
-                  <div className="w-full py-2 px-3 rounded-xl bg-[#e6c790] border-2 border-[#a8753c] text-center text-xs font-extrabold text-[#593318]">
-                    🌙 今日灵签已珍藏，明天 00:00 刷新新一支签并续写连签！
+                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#e9ce9c] px-3 py-2 text-center text-xs font-black text-[#593318]">
+                    <PixelUiIcon name="clock" size={13} />
+                    <span>今日灵签已珍藏，明天 00:00 刷新新一支签并续写连签！</span>
                   </div>
                 )}
               </div>
             </section>
 
             {/* ---------- RIGHT PANEL: Pixel Lucky Wheel ---------- */}
-            <section className="stardew-wood min-w-0 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
               <div>
-                <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#c89454]/70">
+                <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-lg">🎡</span>
-                    <h3 className="text-sm sm:text-base font-black text-[#3d2210]">
+                    <PixelUiIcon name="star" size={18} />
+                    <h3 className="text-sm font-black text-[#2a170b] sm:text-base">
                       像素幸运大转盘
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#fff8e7] text-[#6b3e1e] border border-[#c89454]">
+                    <span className="px-plate text-[10px]">
                       累计 {fortuneState.totalSpins} 转
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[11px] font-black ${
                         hasFreeSpinToday
-                          ? 'bg-[#dcfce7] text-[#166534] border-[#22c55e]'
-                          : 'bg-[#fde68a] text-[#78350f] border-[#d97706]'
+                          ? 'bg-[#dcfce7] text-[#166534]'
+                          : 'bg-[#fae094] text-[#381e0c]'
                       }`}
                     >
-                      {hasFreeSpinToday ? '🎁 免费 1 转' : `${EXTRA_SPIN_COST}🍯 / 转`}
+                      <PixelUiIcon
+                        name={hasFreeSpinToday ? 'chest' : 'honey'}
+                        size={12}
+                      />
+                      <span>
+                        {hasFreeSpinToday ? '免费 1 转' : `${EXTRA_SPIN_COST} / 转`}
+                      </span>
                     </span>
                   </div>
                 </div>
 
                 {/* Crisp 300×300 Zero-Blur Canvas Wheel */}
                 <div className="mt-2 flex flex-col items-center justify-center">
-                  <div className="relative max-w-full rounded-2xl p-1.5 bg-[#451e0f]/90 border-2 border-[#8c5228]">
+                  <div className="relative max-w-full border-[3px] border-[#2a170b] bg-[#462410] p-1.5 shadow-[inset_0_0_0_2px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.45)]">
                     <canvas
                       ref={canvasRef}
                       width={WHEEL_SIZE}
                       height={WHEEL_SIZE}
-                      className="block w-[240px] h-[240px] sm:w-[256px] sm:h-[256px] lg:w-[280px] lg:h-[280px] max-w-full aspect-square pixel-art"
+                      className="pixel-art block aspect-square h-[240px] w-[240px] max-w-full sm:h-[256px] sm:w-[256px] lg:h-[280px] lg:w-[280px]"
                     />
                   </div>
                 </div>
 
                 {/* Result Banner / Friendly Info */}
-                <div className="mt-2 min-h-[38px] flex items-center justify-center">
+                <div className="mt-2 flex min-h-[38px] items-center justify-center">
                   {wheelNotice ? (
-                    <div className="w-full px-3 py-1.5 rounded-lg bg-[#fee2e2] border border-[#ef4444] text-xs font-black text-[#991b1b] text-center">
-                      {wheelNotice}
+                    <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#ffe4e6] px-3 py-1.5 text-center text-xs font-black text-[#991b1b]">
+                      <PixelUiIcon name="warning" size={14} />
+                      <span>{wheelNotice}</span>
                     </div>
                   ) : lastWheelWin ? (
                     <div
-                      className={`w-full px-3 py-1.5 rounded-lg border-2 text-xs font-black text-center flex items-center justify-center gap-1.5 ${
+                      className={`flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] px-3 py-1.5 text-center text-xs font-black ${
                         lastWheelWin.wedge.isJackpot
-                          ? 'bg-[#fef08a] border-[#dc2626] text-[#991b1b]'
-                          : 'bg-[#ecfdf5] border-[#16a34a] text-[#14532d]'
+                          ? 'bg-[#fae094] text-[#991b1b]'
+                          : 'bg-[#dcfce7] text-[#14532d]'
                       }`}
                     >
-                      <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <PixelUiIcon
+                        name={lastWheelWin.wedge.isJackpot ? 'crown' : 'star'}
+                        size={14}
+                      />
                       <span>
                         {lastWheelWin.wasFree ? '每日免费转盘命中：' : '幸运加转命中：'}
-                        {lastWheelWin.wedge.fullLabel}！
+                        +{lastWheelWin.wedge.coins} 蜜罐币
+                        {lastWheelWin.wedge.isJackpot ? '（皇冠大奖！）' : '！'}
                       </span>
+                      <PixelUiIcon name="honey" size={13} />
                     </div>
                   ) : (
-                    <div className="w-full px-3 py-1.5 rounded-lg bg-[#fff8e7]/80 border border-[#c89454]/80 text-[11px] font-bold text-[#6b3e1e] text-center">
-                      含 8 格蜜罐宝藏 · 最高 <span className="text-[#b91c1c] font-black">👑 +88🍯 大奖</span> · 每日赠送 1 次免费转盘
+                    <div className="flex w-full flex-wrap items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-3 py-1.5 text-center text-[11px] font-bold text-[#593318]">
+                      <span>含 8 格蜜罐宝藏 · 最高</span>
+                      <span className="inline-flex items-center gap-0.5 font-black text-[#b91c1c]">
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>+88</span>
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>大奖</span>
+                      </span>
+                      <span>· 每日赠送 1 次免费转盘</span>
                     </div>
                   )}
                 </div>
@@ -1982,23 +2003,34 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                   type="button"
                   disabled={isSpinning || (!hasFreeSpinToday && !canAffordExtraSpin)}
                   onClick={handleSpinWheel}
-                  className={`stardew-btn w-full py-2.5 px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
-                    hasFreeSpinToday
-                      ? '!bg-gradient-to-b !from-[#86efac] !to-[#22c55e] !text-[#052e16]'
-                      : ''
+                  className={`px-btn w-full py-2.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-55 ${
+                    hasFreeSpinToday ? '' : 'px-btn-accent'
                   }`}
+                  style={
+                    hasFreeSpinToday
+                      ? ({
+                          '--px-btn-bg': '#3bb873',
+                          '--px-btn-bg2': '#248f55',
+                          '--px-btn-hi': '#8cf0b2',
+                          '--px-btn-lo': '#145732',
+                          '--px-btn-fg': '#f3fff8',
+                        } as React.CSSProperties)
+                      : undefined
+                  }
                 >
-                  <RotateCw
-                    className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`}
+                  <PixelUiIcon
+                    name="fortune"
+                    size={15}
+                    className={isSpinning ? 'animate-spin' : ''}
                   />
                   <span>
                     {isSpinning
                       ? '幸运转盘飞速旋转中...'
                       : hasFreeSpinToday
-                        ? '🎡 免费转动今日幸运大转盘！'
+                        ? '免费转动今日幸运大转盘！'
                         : canAffordExtraSpin
-                          ? `🎡 花费 ${EXTRA_SPIN_COST} 🍯 再转一次（试试手气！）`
-                          : `蜜罐币不足（需要 ${EXTRA_SPIN_COST} 🍯）`}
+                          ? `花费 ${EXTRA_SPIN_COST} 蜜罐币再转一次（试试手气！）`
+                          : `蜜罐币不足（需要 ${EXTRA_SPIN_COST} 枚）`}
                   </span>
                 </button>
               </div>

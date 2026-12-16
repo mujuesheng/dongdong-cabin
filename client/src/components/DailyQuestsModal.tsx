@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Calendar,
-  Check,
-  Compass,
-  Crown,
-  Gift,
-  ScrollText,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import {
@@ -430,7 +422,8 @@ export function DailyQuestsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="东东小镇每日悬赏任务板"
@@ -441,147 +434,122 @@ export function DailyQuestsModal({
         }
       }}
     >
-      {/* Warm Stardew Guild Notice Board Wooden Frame */}
-      <div
-        className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden border-[5px] border-[#6b3c1b]"
-        style={{
-          background:
-            'linear-gradient(180deg, #5a3116 0%, #48250f 18%, #3a1d0c 100%)',
-          boxShadow:
-            '0 24px 64px rgba(0,0,0,0.72), inset 0 0 0 2px rgba(244, 198, 122, 0.35)',
-        }}
-      >
-        {/* Decorative Brass Corner Nails */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/60 z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/60 z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/60 z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/60 z-20" />
-
+      {/* Handcrafted 16-Bit Warm-Oak Guild Notice Board Window */}
+      <div className="px-modal max-h-[92vh] w-full max-w-3xl">
         {/* ==================== Guild Wooden Header ==================== */}
-        <div
-          className="relative shrink-0 px-4 sm:px-6 pt-4 pb-3.5 border-b-[3px] border-[#2d1407]"
-          style={{
-            background:
-              'linear-gradient(135deg, #6d3b19 0%, #522a11 55%, #41200c 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Title Plaque */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde68a] via-[#f59e0b] to-[#b45309] border-2 border-[#fef3c7] shrink-0">
-                <ScrollText className="w-6 h-6 text-[#451a03]" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-black tracking-wide text-[#fef3c7]">
-                    📜 东东小镇 · 每日悬赏任务板
-                  </h2>
-                  {board.readyToClaimCount > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-[#facc15] text-[#451a03] border border-[#fef08a]">
-                      <Sparkles className="w-3 h-3" />
-                      {board.readyToClaimCount} 项可领取
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#eccca0] mt-0.5">
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#fde68a]">
-                    <Calendar className="w-3.5 h-3.5 text-[#fbbf24]" />
-                    {formattedDate}
-                  </span>
-                  <span className="hidden sm:inline text-[#d6b384]">•</span>
-                  <span className="hidden sm:inline text-[#e7c79a]">
-                    今日悬赏池最高{' '}
-                    <strong className="text-[#fde047]">
-                      +{totalDailyCoinPool} 🍯
-                    </strong>
-                  </span>
-                </div>
-              </div>
+        <div className="px-modal-head flex-wrap gap-2.5">
+          {/* Title Plaque */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="notes" size={20} />
             </div>
-
-            {/* Wallet & Close */}
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div
-                className="relative flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-[#d99b26]/85"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #4b240d 0%, #311607 100%)',
-                }}
-              >
-                <span className="text-base leading-none">🍯</span>
-                <div className="flex flex-col leading-tight">
-                  <span className="text-[10px] font-semibold text-[#fcd34d]/85">
-                    蜜罐币
-                  </span>
-                  <span className="text-sm sm:text-base font-black text-[#fef08a] tabular-nums">
-                    {honeyCoins.toLocaleString()}
-                  </span>
-                </div>
-                {toast && (
-                  <span
-                    key={toast.id}
-                    className="absolute -bottom-3 right-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-[#facc15] text-[#451a03] border border-[#fef08a] animate-bounce whitespace-nowrap"
-                  >
-                    +{toast.coins} 🍯
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
+                  东东小镇 · 每日悬赏任务板
+                </h2>
+                {board.readyToClaimCount > 0 && (
+                  <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[10px] font-black text-[#381e0c]">
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>{board.readyToClaimCount} 项可领取</span>
                   </span>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onClose();
-                }}
-                className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#2e1408]/90 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/75 hover:border-[#fbbf24] transition-colors cursor-pointer"
-                aria-label="关闭每日悬赏任务板"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#fde59c]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="clock" size={12} />
+                  <span>{formattedDate}</span>
+                </span>
+                <span className="hidden opacity-60 sm:inline">•</span>
+                <span className="hidden items-center gap-1 sm:inline-flex">
+                  <span>今日悬赏池最高</span>
+                  <strong className="font-black text-[#fff3c4]">
+                    +{totalDailyCoinPool}
+                  </strong>
+                  <PixelUiIcon name="honey" size={12} />
+                </span>
+              </div>
             </div>
           </div>
 
+          {/* Wallet & Close */}
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="px-plate relative text-xs sm:text-sm">
+              <PixelUiIcon name="honey" size={15} />
+              <div className="flex items-baseline gap-1">
+                <span className="text-[10px] font-bold opacity-85">蜜罐币</span>
+                <span className="font-black tabular-nums">
+                  {honeyCoins.toLocaleString()}
+                </span>
+              </div>
+              {toast && (
+                <span
+                  key={toast.id}
+                  className="absolute -bottom-3.5 right-0 inline-flex items-center gap-0.5 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black text-[#381e0c] animate-bounce whitespace-nowrap"
+                >
+                  <span>+{toast.coins}</span>
+                  <PixelUiIcon name="honey" size={10} />
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="px-close"
+              aria-label="关闭每日悬赏任务板"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* ==================== Warm-Oak Corkboard Bounty Surface ==================== */}
+        <div
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 text-[#3b210e] sm:px-5 sm:py-5"
+          style={{
+            backgroundColor: '#e9ce9c',
+            backgroundImage:
+              'radial-gradient(rgba(92, 48, 16, 0.14) 1px, transparent 1px)',
+            backgroundSize: '12px 12px',
+          }}
+        >
           {/* Floating Celebration Banner */}
           {toast && (
             <div
               key={toast.id}
-              className="mt-2.5 px-3.5 py-2 rounded-xl border-2 border-[#fde047] bg-[#451a03]/95 text-[#fef3c7] flex items-center justify-between gap-2 text-xs sm:text-sm font-bold animate-in fade-in duration-150"
+              className="px-card !bg-[#fae094] flex items-center justify-between gap-2 px-3.5 py-2 text-xs font-black text-[#381e0c] sm:text-sm"
             >
               <span className="flex items-center gap-1.5">
-                <span>{toast.isGrand ? '👑' : '🎉'}</span>
+                <PixelUiIcon name={toast.isGrand ? 'crown' : 'sparkle'} size={15} />
                 <span>{toast.title}</span>
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#facc15] text-[#451a03] font-black text-xs shrink-0">
-                +{toast.coins} 🍯
+              <span className="px-plate shrink-0 text-xs">
+                <span>+{toast.coins}</span>
+                <PixelUiIcon name="honey" size={12} />
               </span>
             </div>
           )}
-        </div>
 
-        {/* ==================== Corkboard Bounty Surface ==================== */}
-        <div
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-4 sm:py-5 space-y-4"
-          style={{
-            backgroundColor: '#9c6638',
-            backgroundImage:
-              'radial-gradient(rgba(62, 31, 12, 0.22) 1.25px, transparent 1.25px), linear-gradient(180deg, #a66f3e 0%, #8e592d 100%)',
-            backgroundSize: '14px 14px, 100% 100%',
-            boxShadow: 'inset 0 6px 18px rgba(34, 15, 5, 0.45)',
-          }}
-        >
           {/* Guild Notice Sub-ribbon */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#4a2610]/85 border border-[#e6b672]/40 text-xs text-[#fae7c4]">
-            <span className="font-semibold">
-              📌 今日随机张贴 <strong className="text-[#fde047]">4 份</strong>{' '}
-              居民悬赏委托，次日 00:00 自动刷新换新！
+          <div className="px-plate flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <PixelUiIcon name="guide" size={14} />
+              <span>
+                今日随机张贴 <strong className="font-black text-[#fff3c4]">4 份</strong>{' '}
+                居民悬赏委托，次日 00:00 自动刷新换新！
+              </span>
             </span>
-            <span className="font-bold text-[#fde68a] tabular-nums">
+            <span className="font-black tabular-nums text-[#fff3c4]">
               已领奖 {board.claimedCount} / {board.quests.length}
             </span>
           </div>
 
           {/* 4 Illustrated Parchment Bounty Slips */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {board.quests.map((quest, idx) => {
               const isFlashing = recentClaimId === quest.id;
               const isClaimable = quest.claimable;
@@ -590,57 +558,44 @@ export function DailyQuestsModal({
               return (
                 <article
                   key={quest.id}
-                  className={`relative min-w-0 rounded-xl border-2 p-3.5 sm:p-4 flex flex-col justify-between transition-all duration-200 ${
+                  className={`px-card relative flex min-w-0 flex-col justify-between p-3.5 transition-transform sm:p-4 ${
                     isFlashing
-                      ? 'scale-[1.01] border-[#f59e0b] ring-2 ring-[#fde047]'
+                      ? '!bg-[#fae094] scale-[1.01]'
                       : isClaimable
-                        ? 'border-[#d97706] ring-2 ring-[#fde047]/80'
+                        ? '!bg-[#fff4c4] shadow-[inset_0_0_0_2px_#d97706,3px_3px_0_0_#2a170b]'
                         : isClaimed
-                          ? 'border-[#86a873]'
-                          : 'border-[#c59b6d] hover:border-[#a87948]'
+                          ? '!bg-[#edf7de]'
+                          : ''
                   }`}
-                  style={{
-                    background: isClaimed
-                      ? 'linear-gradient(180deg, #f3f5e6 0%, #e7edd6 100%)'
-                      : isClaimable
-                        ? 'linear-gradient(180deg, #fffbe8 0%, #fef0c7 100%)'
-                        : 'linear-gradient(180deg, #fcf4e1 0%, #f3e4c2 100%)',
-                    boxShadow: '0 6px 14px rgba(45, 20, 7, 0.32)',
-                  }}
                 >
-                  {/* Top Center Wooden Push-Pin */}
+                  {/* Top Center Pixel Push-Pin */}
                   <span
-                    className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full border-2 border-[#451a03]/70 flex items-center justify-center"
+                    className="pointer-events-none absolute -top-2 left-1/2 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center border-2 border-[#2a170b]"
                     style={{
-                      background: isClaimed
-                        ? '#16a34a'
+                      backgroundColor: isClaimed
+                        ? '#248f55'
                         : isClaimable
-                          ? '#f59e0b'
+                          ? '#e7a93b'
                           : idx % 2 === 0
-                            ? '#dc2626'
-                            : '#b45309',
+                            ? '#dc3b3b'
+                            : '#8b5a2b',
                     }}
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/75" />
+                    <span className="h-1 w-1 bg-white/80" />
                   </span>
 
                   {/* Top Row: Pixel Illustration + Title + Reward Wax Pill */}
                   <div>
-                    <div className="flex items-start justify-between gap-2.5 mt-1">
-                      <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="mt-1 flex items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 items-start gap-2.5">
                         <div
-                          className="w-12 h-12 rounded-xl border-2 flex items-center justify-center shrink-0"
+                          className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#2a170b]"
                           style={{
-                            background: isClaimed
-                              ? '#ecfccb'
+                            backgroundColor: isClaimed
+                              ? '#dcfce7'
                               : isClaimable
-                                ? '#fef3c7'
-                                : '#fffaf0',
-                            borderColor: isClaimed
-                              ? '#65a30d'
-                              : isClaimable
-                                ? '#f59e0b'
-                                : '#d6b384',
+                                ? '#fae094'
+                                : '#f6e6c4',
                           }}
                         >
                           <QuestPixelBadge
@@ -650,67 +605,77 @@ export function DailyQuestsModal({
                         </div>
 
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#ead6b0]/85 text-[#6b3f19] border border-[#cfa874]">
-                              {quest.def.requesterEmoji} {quest.def.requester}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b]/45 bg-[#f6e6c4] px-1.5 py-0.5 text-[11px] font-black text-[#593318]">
+                              <PixelUiIcon name="paw" size={11} />
+                              <span>{quest.def.requester}</span>
                             </span>
                           </div>
-                          <h3 className="text-sm sm:text-[15px] font-black text-[#43230c] leading-snug mt-1">
-                            {quest.def.emoji} {quest.def.title}
+                          <h3 className="mt-1 text-sm font-black leading-snug text-[#2a170b] sm:text-[15px]">
+                            {quest.def.title}
                           </h3>
                         </div>
                       </div>
 
                       {/* Honey Coin Bounty Tag */}
                       <span
-                        className={`shrink-0 px-2 py-1 rounded-lg text-xs font-black border tabular-nums ${
+                        className={`inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] px-2 py-1 text-xs font-black tabular-nums ${
                           isClaimed
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
-                            : 'bg-amber-100 text-amber-900 border-amber-400'
+                            ? 'bg-[#dcfce7] text-[#166534]'
+                            : 'bg-[#fae094] text-[#381e0c]'
                         }`}
                       >
-                        +{quest.def.rewardCoins} 🍯
+                        <span>+{quest.def.rewardCoins}</span>
+                        <PixelUiIcon name="honey" size={12} />
                       </span>
                     </div>
 
                     {/* Parchment Description */}
-                    <p className="mt-2 text-xs leading-relaxed text-[#6b4423] font-medium">
+                    <p className="mt-2 text-xs font-semibold leading-relaxed text-[#593318]">
                       {quest.def.desc}
                     </p>
                   </div>
 
                   {/* Progress Bar & Action Footer */}
-                  <div className="mt-3 pt-2.5 border-t border-dashed border-[#cfa874]">
-                    <div className="flex items-center justify-between text-[11px] font-bold mb-1.5">
-                      <span className="text-[#784920]">
-                        {isClaimed
-                          ? '悬赏已完成'
-                          : isClaimable
-                            ? '🎉 目标达成，快领赏金！'
-                            : '当前委托进度'}
+                  <div className="mt-3 border-t-2 border-dashed border-[#ba8447] pt-2.5">
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">
+                      <span className="inline-flex items-center gap-1 text-[#593318]">
+                        {isClaimed ? (
+                          <>
+                            <PixelUiIcon name="check" size={12} />
+                            <span>悬赏已完成</span>
+                          </>
+                        ) : isClaimable ? (
+                          <>
+                            <PixelUiIcon name="sparkle" size={12} />
+                            <span>目标达成，快领赏金！</span>
+                          </>
+                        ) : (
+                          <span>当前委托进度</span>
+                        )}
                       </span>
                       <span
-                        className={`tabular-nums font-black ${
+                        className={`font-black tabular-nums ${
                           quest.completed
-                            ? 'text-emerald-700'
-                            : 'text-[#8c5423]'
+                            ? 'text-[#15803d]'
+                            : 'text-[#754a26]'
                         }`}
                       >
                         {quest.progress} / {quest.target}
                       </span>
                     </div>
 
-                    {/* Crisp Progress Track */}
-                    <div className="h-2.5 w-full rounded-full bg-[#e4cfa9] border border-[#c59b6d] overflow-hidden p-[1px]">
+                    {/* Crisp 16-Bit Segmented Pixel Progress Bar */}
+                    <div className="px-bar h-3 w-full">
                       <div
-                        className="h-full rounded-full transition-all duration-500 ease-out"
+                        className="px-bar-fill transition-all duration-500 ease-out"
                         style={{
                           width: `${quest.pct}%`,
-                          background: isClaimed
-                            ? 'linear-gradient(90deg, #16a34a 0%, #4ade80 100%)'
+                          backgroundColor: isClaimed
+                            ? '#3bb873'
                             : isClaimable
-                              ? 'linear-gradient(90deg, #d97706 0%, #facc15 100%)'
-                              : `linear-gradient(90deg, ${quest.def.sealColor} 0%, ${quest.def.accentColor} 100%)`,
+                              ? '#e7a93b'
+                              : quest.def.accentColor,
                         }}
                       />
                     </div>
@@ -718,36 +683,29 @@ export function DailyQuestsModal({
                     {/* Dynamic Action Button */}
                     <div className="mt-3">
                       {isClaimed ? (
-                        <div className="w-full py-2 px-3 rounded-xl bg-emerald-100/90 border border-emerald-400 text-emerald-800 font-black text-xs flex items-center justify-center gap-1.5">
-                          <Check className="w-4 h-4 stroke-[3]" />
-                          <span>已盖章领奖 (+{quest.def.rewardCoins} 🍯)</span>
+                        <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-3 py-2 text-xs font-black text-[#166534]">
+                          <PixelUiIcon name="check" size={14} />
+                          <span>已盖章领奖 (+{quest.def.rewardCoins})</span>
+                          <PixelUiIcon name="honey" size={12} />
                         </div>
                       ) : isClaimable ? (
                         <button
                           type="button"
                           onClick={() => handleClaimQuest(quest.id)}
-                          className="w-full py-2 px-3 rounded-xl font-black text-xs sm:text-sm text-[#451a03] border-2 border-[#fef08a] cursor-pointer transition-transform active:scale-[0.98] hover:brightness-105 flex items-center justify-center gap-1.5"
-                          style={{
-                            background:
-                              'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
-                            boxShadow: '0 4px 10px rgba(180, 83, 9, 0.35)',
-                          }}
+                          className="px-btn px-btn-accent w-full px-3 py-2 text-xs sm:text-sm"
                         >
-                          <Gift className="w-4 h-4" />
-                          <span>领取 +{quest.def.rewardCoins} 🍯</span>
+                          <PixelUiIcon name="chest" size={14} />
+                          <span>领取 +{quest.def.rewardCoins}</span>
+                          <PixelUiIcon name="honey" size={13} />
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={() => handleGoComplete(quest)}
-                          className="w-full py-2 px-3 rounded-xl font-extrabold text-xs text-[#fffbeb] border-2 border-[#593012] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                          style={{
-                            background:
-                              'linear-gradient(180deg, #8b5224 0%, #6b3b16 100%)',
-                          }}
+                          className="px-btn w-full px-3 py-2 text-xs"
                         >
-                          <Compass className="w-3.5 h-3.5 text-[#fde68a]" />
-                          <span>🧭 立即前往 · {quest.def.jumpLabel}</span>
+                          <PixelUiIcon name="compass" size={14} />
+                          <span>立即前往 · {quest.def.jumpLabel}</span>
                         </button>
                       )}
                     </div>
@@ -757,75 +715,64 @@ export function DailyQuestsModal({
             })}
           </div>
 
-          {/* ==================== 👑 今日全勤大满贯宝箱 (+60 🍯) ==================== */}
+          {/* ==================== 今日全勤大满贯宝箱 (+60 蜜罐币) ==================== */}
           <div
-            className={`relative rounded-2xl border-[3px] p-4 transition-all duration-200 ${
-              recentClaimId === '__grand_chest__'
-                ? 'border-[#fef08a] ring-2 ring-[#fde047]'
-                : grandChestState === 'ready'
-                  ? 'border-[#facc15] ring-2 ring-[#fef08a]/80'
-                  : grandChestState === 'claimed'
-                    ? 'border-[#4ade80]/80'
-                    : 'border-[#5a2f12]'
+            className={`border-[3px] border-[#2a170b] p-4 transition-colors ${
+              recentClaimId === '__grand_chest__' || grandChestState === 'ready'
+                ? 'bg-[#6b3d1e] text-[#fff4d6] shadow-[inset_0_0_0_2px_#f6cf70,4px_4px_0_0_rgba(10,6,4,0.5)]'
+                : grandChestState === 'claimed'
+                  ? 'bg-[#1f4f3c] text-[#ecfdf5] shadow-[inset_0_0_0_2px_#8cf0b2,4px_4px_0_0_rgba(10,6,4,0.45)]'
+                  : 'bg-[#462410] text-[#fde59c] shadow-[inset_0_0_0_2px_#b87c47,4px_4px_0_0_rgba(10,6,4,0.45)]'
             }`}
-            style={{
-              background:
-                grandChestState === 'ready'
-                  ? 'linear-gradient(135deg, #6b3410 0%, #4e2209 55%, #3d1806 100%)'
-                  : grandChestState === 'claimed'
-                    ? 'linear-gradient(135deg, #1f4529 0%, #15311c 100%)'
-                    : 'linear-gradient(135deg, #4f2810 0%, #3b1c0a 100%)',
-              boxShadow: '0 10px 22px rgba(34, 15, 5, 0.45)',
-            }}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               {/* Pixel Chest Emblem + Info */}
-              <div className="flex items-center gap-3.5 flex-1 min-w-0">
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
                 <div
-                  className={`w-16 h-16 rounded-2xl border-2 flex items-center justify-center shrink-0 ${
+                  className={`flex h-16 w-16 shrink-0 items-center justify-center border-2 border-[#2a170b] ${
                     grandChestState === 'ready'
-                      ? 'bg-[#78350f] border-[#fde047]'
+                      ? 'bg-[#fae094]'
                       : grandChestState === 'claimed'
-                        ? 'bg-[#14532d] border-[#86efac]'
-                        : 'bg-[#2f1507] border-[#92582a]'
+                        ? 'bg-[#248f55]'
+                        : 'bg-[#2a170b]'
                   }`}
                 >
                   <PixelGrandChestSvg state={grandChestState} />
                 </div>
 
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm sm:text-base font-black text-[#fef3c7] flex items-center gap-1.5">
-                      <span>👑 今日全勤大满贯宝箱</span>
+                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#fff4d6] sm:text-base">
+                      <PixelUiIcon name="crown" size={16} />
+                      <span>今日全勤大满贯宝箱</span>
                     </h3>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-black bg-[#facc15] text-[#451a03] border border-[#fef08a] tabular-nums">
-                      +{DAILY_GRAND_CHEST_REWARD} 🍯
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-xs font-black tabular-nums text-[#381e0c]">
+                      <span>+{DAILY_GRAND_CHEST_REWARD}</span>
+                      <PixelUiIcon name="honey" size={12} />
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#e7c79a] mt-0.5">
+                  <p className="mt-0.5 text-xs font-semibold text-[#fde59c]">
                     {grandChestState === 'claimed'
                       ? '太棒啦！今日 4 份居民悬赏全部圆满收官，大满贯宝藏已入袋！'
                       : grandChestState === 'ready'
-                        ? '全勤达成！金色大满贯宝箱已解锁，点击右侧按钮立即领走 +60 🍯！'
+                        ? `全勤达成！金色大满贯宝箱已解锁，点击右侧按钮立即领走 +${DAILY_GRAND_CHEST_REWARD} 蜜罐币！`
                         : `领取全部 ${board.quests.length} 份今日悬赏即可开启（还差 ${Math.max(0, board.quests.length - board.claimedCount)} 份）`}
                   </p>
 
-                  {/* 4-Step Progress Bar */}
+                  {/* 4-Step Segmented Pixel Progress Bar */}
                   <div className="mt-2.5 flex items-center gap-2.5">
-                    <div className="flex-1 h-3 rounded-full bg-[#1e0d05] border border-[#92400e]/85 overflow-hidden p-[1px]">
+                    <div className="px-bar h-3.5 flex-1">
                       <div
-                        className="h-full rounded-full transition-all duration-500 ease-out"
+                        className="px-bar-fill transition-all duration-500 ease-out"
                         style={{
                           width: `${grandChestPct}%`,
-                          background:
-                            grandChestState === 'claimed'
-                              ? 'linear-gradient(90deg, #22c55e 0%, #86efac 100%)'
-                              : 'linear-gradient(90deg, #d97706 0%, #f59e0b 50%, #fde047 100%)',
+                          backgroundColor:
+                            grandChestState === 'claimed' ? '#3bb873' : '#f6c953',
                         }}
                       />
                     </div>
-                    <span className="text-xs font-black text-[#fde68a] tabular-nums shrink-0">
+                    <span className="shrink-0 text-xs font-black tabular-nums text-[#fff3c4]">
                       {board.claimedCount} / {board.quests.length}
                     </span>
                   </div>
@@ -833,29 +780,25 @@ export function DailyQuestsModal({
               </div>
 
               {/* Right Claim / Status Action */}
-              <div className="sm:w-48 shrink-0">
+              <div className="shrink-0 sm:w-48">
                 {grandChestState === 'claimed' ? (
-                  <div className="w-full py-2.5 px-3.5 rounded-xl bg-emerald-900/75 border-2 border-emerald-400 text-emerald-200 font-black text-xs flex items-center justify-center gap-1.5">
-                    <Check className="w-4 h-4 stroke-[3]" />
+                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-3.5 py-2.5 text-xs font-black text-[#166534]">
+                    <PixelUiIcon name="check" size={14} />
                     <span>今日全勤已领奖</span>
                   </div>
                 ) : grandChestState === 'ready' ? (
                   <button
                     type="button"
                     onClick={handleClaimGrandChest}
-                    className="w-full py-2.5 px-4 rounded-xl font-black text-xs sm:text-sm text-[#451a03] border-2 border-[#fef9c3] cursor-pointer transition-transform active:scale-[0.98] hover:brightness-105 flex items-center justify-center gap-1.5"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, #fef08a 0%, #facc15 45%, #d97706 100%)',
-                      boxShadow: '0 6px 14px rgba(0, 0, 0, 0.4)',
-                    }}
+                    className="px-btn px-btn-accent w-full px-4 py-2.5 text-xs sm:text-sm"
                   >
-                    <Crown className="w-4 h-4" />
-                    <span>领取 +{DAILY_GRAND_CHEST_REWARD} 🍯</span>
+                    <PixelUiIcon name="crown" size={15} />
+                    <span>领取 +{DAILY_GRAND_CHEST_REWARD}</span>
+                    <PixelUiIcon name="honey" size={13} />
                   </button>
                 ) : (
-                  <div className="w-full py-2.5 px-3 rounded-xl bg-[#271106]/85 border border-[#854d27] text-[#d6b384] font-bold text-xs flex items-center justify-center gap-1.5">
-                    <Crown className="w-3.5 h-3.5 text-[#a16207]" />
+                  <div className="px-plate flex w-full items-center justify-center gap-1.5 px-3 py-2.5 text-xs">
+                    <PixelUiIcon name="lock" size={13} />
                     <span>全勤进度 {board.claimedCount}/{board.quests.length}</span>
                   </div>
                 )}

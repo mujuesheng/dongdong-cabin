@@ -1,24 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Award,
-  BookOpen,
-  Calendar,
-  Check,
-  Compass,
-  Dice5,
-  FileText,
-  Gamepad2,
-  GraduationCap,
-  Newspaper,
-  Play,
-  RotateCcw,
-  ScrollText,
-  Sparkles,
-  Timer,
-  Trophy,
-  X,
-} from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 import {
   getAchievementSummary,
@@ -39,6 +20,7 @@ import {
   loadDailyQuestBoard,
   type DailyQuestBoardState,
 } from '../lib/townQuests';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ---------------------------------------------------------------------------
 // 1. Public Props & Types
@@ -100,7 +82,7 @@ interface DailyCSReviewTip {
 
 interface TownSecretEntry {
   readonly id: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly title: string;
   readonly tag: string;
   readonly body: string;
@@ -179,7 +161,7 @@ function hashString(seed: string): number {
 }
 
 function getTimeOfDayWeatherTip(now: Date = new Date()): {
-  emoji: string;
+  icon: PixelUiIconName;
   period: string;
   weather: string;
   suggestion: string;
@@ -189,7 +171,7 @@ function getTimeOfDayWeatherTip(now: Date = new Date()): {
   const hour = now.getHours();
   if (hour >= 5 && hour < 11) {
     return {
-      emoji: '🌤️',
+      icon: 'sun',
       period: '晨露微风',
       weather: '小镇晴朗 · 麦穗带露',
       suggestion: '趁着清晨好时光去像素农场浇水收菜，或找神龛抽今日第一签！',
@@ -199,17 +181,17 @@ function getTimeOfDayWeatherTip(now: Date = new Date()): {
   }
   if (hour >= 11 && hour < 17) {
     return {
-      emoji: '☀️',
+      icon: 'sun',
       period: '暖阳午后',
       weather: '玻璃花房阳光满分',
-      suggestion: '适合在阳光花房品一杯抹茶下午茶 (+8🍯)，顺手刷两轮计科真题。',
+      suggestion: '适合在阳光花房品一杯抹茶下午茶 (+8 蜜罐币)，顺手刷两轮计科真题。',
       zone: 'sunroom',
       zoneLabel: '去阳光花房',
     };
   }
   if (hour >= 17 && hour < 20) {
     return {
-      emoji: '🌇',
+      icon: 'sunset',
       period: '橘光黄昏',
       weather: '湖面晚霞 · 晚风温柔',
       suggestion: '黄昏湖畔最出片！去绒溪鱼塘甩竿钓锦鲤，或用像素相机定格晚霞。',
@@ -218,7 +200,7 @@ function getTimeOfDayWeatherTip(now: Date = new Date()): {
     };
   }
   return {
-    emoji: '🌌',
+    icon: 'star',
     period: '星河夜色',
     weather: '夜市灯明 · 宜放烟花',
     suggestion: '切到星空夜晚轻点庭院夜空燃放像素烟花，或去樱花温泉泡汤观星！',
@@ -635,7 +617,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
 const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
   {
     id: 'night_fireworks',
-    emoji: '🎆',
+    icon: 'firework',
     title: '星夜像素烟花秀',
     tag: '氛围彩蛋',
     body: '将户外天色切换至「黄昏」或「星空夜晚」后，直接轻点天空任意位置，就能亲手燃放樱花、爱心、星芒、赛博霓虹等 5 种像素烟花图案！',
@@ -645,17 +627,17 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
   },
   {
     id: 'patrolling_npcs',
-    emoji: '🦊',
+    icon: 'paw',
     title: '巡游居民：狐狸掌柜与柯基教官',
     tag: '每日见面礼',
-    body: '狐狸掌柜阿东与柯基教官每天都会在庭院、夜市、森林站台、温泉与鱼塘间悠闲巡游。点击他们不仅能听见随场景变化的趣闻，每日首次问候还会送上 +10 🍯 蜜罐币！',
+    body: '狐狸掌柜阿东与柯基教官每天都会在庭院、夜市、森林站台、温泉与鱼塘间悠闲巡游。点击他们不仅能听见随场景变化的趣闻，每日首次问候还会送上 +10 蜜罐币！',
     hint: '小贴士：不同区域与时段触发的对话与快捷推荐按钮都会不一样哦。',
     jumpZone: 'market',
     jumpLabel: '去夜市偶遇',
   },
   {
     id: 'attic_404_door',
-    emoji: '🚪',
+    icon: 'door',
     title: '阁楼 404 幽灵奇异门',
     tag: '神秘彩蛋',
     body: '推开小屋二楼阁楼角落那扇若隐若现的「404 奇异门」，仿佛踏入程序员午夜调试时的像素异空间——小心门缝里探出的神秘注视与意想不到的彩蛋页面！',
@@ -665,7 +647,7 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
   },
   {
     id: 'json_save_vault',
-    emoji: '💾',
+    icon: 'backup',
     title: '全站 JSON 存档保险箱',
     tag: '护航神器',
     body: '蜜罐币、农场作物、鱼类图鉴、扭蛋收藏、地牢遗物、每日运势与全站成就全部安全保存在浏览器本地，更支持在「存档备份」中一键导出 / 导入 JSON 快照！',
@@ -985,7 +967,8 @@ export function TownDailyNewsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="东东小镇日报 · 今日精选"
@@ -996,151 +979,128 @@ export function TownDailyNewsModal({
         }
       }}
     >
-      {/* Vintage Stardew Newsprint & Espresso-Wood Outer Frame */}
-      <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden border-[5px] border-[#593318]"
-        style={{
-          backgroundColor: '#f6ecd7',
-          backgroundImage:
-            'repeating-linear-gradient(0deg, rgba(120, 79, 41, 0.03) 0px, rgba(120, 79, 41, 0.03) 1px, transparent 1px, transparent 6px)',
-          boxShadow:
-            '0 26px 68px rgba(0, 0, 0, 0.72), inset 0 0 0 2px rgba(254, 243, 199, 0.75)',
-        }}
-      >
-        {/* Decorative Vintage Brass Corner Pins */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/65 z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/65 z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/65 z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#a16207] border border-[#451a03]/65 z-20" />
+      {/* Handcrafted 16-Bit Warm-Oak Pixel Gazette Window */}
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
+        {/* ==================== 1. WARM-OAK PIXEL HEADER ==================== */}
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <PixelUiIcon name="news" size={18} />
+            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+              东东小镇日报 · 今日精选
+            </h2>
+            <span className="px-plate hidden !py-0.5 font-mono text-[10px] sm:inline-flex">
+              NO.{String(issueNumber).padStart(4, '0')}
+            </span>
+            <span className="hidden border-2 border-[var(--px-ink)] bg-[#b43d25] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#fffbeb] md:inline-flex">
+              DONGDONG GAZETTE
+            </span>
+          </div>
 
-        {/* ==================== 1. VINTAGE PIXEL MASTHEAD ==================== */}
-        <div
-          className="relative shrink-0 px-4 sm:px-6 pt-3.5 pb-3 border-b-[3px] border-[#593318]"
-          style={{
-            background:
-              'linear-gradient(180deg, #efe0be 0%, #f6ecd7 68%, #ede0c4 100%)',
-          }}
-        >
-          {/* Top Dateline Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-dashed border-[#8d6741]/60 text-[11px] sm:text-xs font-bold text-[#6b4423]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#4a2c16] text-[#fef3c7] tracking-wider font-mono text-[10px] sm:text-[11px]">
-                NO.{String(issueNumber).padStart(4, '0')}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#5a3519]">
-                <Calendar className="w-3.5 h-3.5 text-[#a16207]" />
-                {formattedDate}
-              </span>
-              <span className="hidden md:inline text-[#a07b53]">|</span>
-              <span className="hidden md:inline text-[#784f2b]">
-                {weatherTip.emoji} {weatherTip.period} · {weatherTip.weather}
-              </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="px-plate hidden items-center gap-1 !py-0.5 text-[11px] sm:inline-flex">
+              <PixelUiIcon name="honey" size={12} />
+              <span>{snapshot.honeyCoins} 蜜罐币</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              aria-label="关闭东东小镇日报"
+              className="px-close text-xs font-black"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-Masthead Dateline & Live Citizen Status Strip */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-4 py-2 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="hidden shrink-0 border-2 border-[var(--px-ink)] bg-[#fff6e0] p-1 sm:block">
+              <GazettePixelEmblem />
             </div>
-
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fef3c7] border border-[#c0893e] text-[#78350f] text-[11px] font-black">
-                🍯 {snapshot.honeyCoins} 蜜罐币
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onClose();
-                }}
-                aria-label="关闭东东小镇日报"
-                className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#593318] hover:bg-[#724220] text-[#fef3c7] border border-[#3a1d0c] transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-[#3b210e]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="clock" size={12} />
+                  <span>{formattedDate}</span>
+                </span>
+                <span className="hidden text-[#9a7247] md:inline">|</span>
+                <span className="hidden items-center gap-1 text-[#754a26] md:inline-flex">
+                  <PixelUiIcon name={weatherTip.icon} size={13} />
+                  <span>
+                    {weatherTip.period} · {weatherTip.weather}
+                  </span>
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#754a26]">
+                晨间精选电玩头条 · 计科期末每日一记 · 小镇打卡实况与风物志
+              </p>
             </div>
           </div>
 
-          {/* Main Newspaper Masthead Title */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="p-1.5 rounded-xl bg-[#fdf8eb] border-2 border-[#6b4222] shadow-sm">
-                <GazettePixelEmblem />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl sm:text-2xl font-black tracking-wide text-[#3b210e] leading-tight">
-                    📰 东东小镇日报 · 今日精选
-                  </h2>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#b43d25] text-[#fffbeb] text-[10px] font-black tracking-widest uppercase">
-                    DONGDONG GAZETTE
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs font-semibold text-[#7a5230] mt-0.5">
-                  晨间精选电玩头条 · 计科期末每日一记 · 小镇打卡实况与风物志
-                </p>
-              </div>
-            </div>
+          {/* Citizen Live Passport Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black"
+              style={{
+                backgroundColor: passport.equippedTitle.bg,
+                color: passport.equippedTitle.color,
+                borderColor: passport.equippedTitle.color,
+              }}
+            >
+              <span>{passport.equippedTitle.emoji}</span>
+              <span>{passport.equippedTitle.name}</span>
+            </span>
 
-            {/* Citizen Live Passport Pill */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-black"
-                style={{
-                  backgroundColor: passport.equippedTitle.bg,
-                  color: passport.equippedTitle.color,
-                  borderColor: `${passport.equippedTitle.color}45`,
-                }}
-              >
-                <span>{passport.equippedTitle.emoji}</span>
-                <span>{passport.equippedTitle.name}</span>
+            <span
+              className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black"
+              style={{
+                backgroundColor: passport.rankMeta.crestBg,
+                color: passport.rankMeta.crestColor,
+                borderColor: passport.rankMeta.crestBorder,
+              }}
+            >
+              <PixelUiIcon name="crown" size={12} />
+              <span>
+                {passport.rank}级 · {passport.totalScore}/{passport.maxScore}
               </span>
+            </span>
 
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-black"
-                style={{
-                  backgroundColor: passport.rankMeta.crestBg,
-                  color: passport.rankMeta.crestColor,
-                  borderColor: passport.rankMeta.crestBorder,
-                }}
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>
-                  {passport.rank}级 · {passport.totalScore}/{passport.maxScore}
-                </span>
+            <button
+              type="button"
+              onClick={() => handleActionAndClose(onOpenTrophyHall)}
+              disabled={!onOpenTrophyHall}
+              className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-default disabled:opacity-70"
+            >
+              <PixelUiIcon name="trophy" size={13} />
+              <span>
+                成就 {achSummary.unlocked}/{achSummary.total}
               </span>
-
-              <button
-                type="button"
-                onClick={() => handleActionAndClose(onOpenTrophyHall)}
-                disabled={!onOpenTrophyHall}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#c0893e] bg-[#fffbeb] hover:bg-[#fef3c7] text-[#78350f] text-[11px] font-black transition-colors cursor-pointer disabled:opacity-70 disabled:cursor-default"
-              >
-                <Trophy className="w-3.5 h-3.5 text-[#d97706]" />
-                <span>
-                  成就 {achSummary.unlocked}/{achSummary.total}
+              {achSummary.unclaimedReady > 0 && (
+                <span className="ml-0.5 border border-[var(--px-ink)] bg-[#dc2626] px-1 text-[10px] font-black text-white">
+                  +{achSummary.unclaimedReady}
                 </span>
-                {achSummary.unclaimedReady > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#dc2626] text-white text-[10px] font-black">
-                    +{achSummary.unclaimedReady}
-                  </span>
-                )}
-              </button>
-            </div>
+              )}
+            </button>
           </div>
-
-          {/* Classic Double-Rule Ink Divider */}
-          <div className="mt-2.5 border-t-2 border-[#4a2c16]" />
-          <div className="mt-0.5 border-t border-[#7c5436]/75" />
         </div>
 
         {/* ==================== SCROLLABLE NEWSPAPER COLUMNS ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
           {/* TOP ROW: Featured Arcade Game (Left) + Study Column (Right) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* ---------- 2. TODAY'S FEATURED ARCADE GAME SPOTLIGHT ---------- */}
-            <section className="lg:col-span-7 flex flex-col rounded-xl border-2 border-[#6b4222] bg-[#fcf6e7] p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b-2 border-[#8c6139]/40">
+            <section className="px-card flex flex-col p-4 lg:col-span-7">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <Gamepad2 className="w-4 h-4 text-[#b43d25]" />
-                  <h3 className="text-sm sm:text-base font-black text-[#3b210e]">
-                    🕹️ 今日主打电玩推荐
+                  <PixelUiIcon name="arcade" size={16} />
+                  <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                    今日主打电玩推荐
                   </h3>
-                  <span className="px-2 py-0.5 rounded bg-[#4a2c16] text-[#fef08a] text-[10px] font-black">
+                  <span className="px-plate !py-0.5 text-[10px]">
                     内置 {gameCount} 款
                   </span>
                 </div>
@@ -1150,70 +1110,71 @@ export function TownDailyNewsModal({
                     <button
                       type="button"
                       onClick={handleResetTodayGame}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#a1784e] bg-[#f3e5c8] hover:bg-[#e9d5ae] text-[#5c3618] text-[11px] font-bold transition-colors cursor-pointer"
+                      className="px-btn !min-h-[26px] !px-2 text-[11px]"
                       title="回到今日头条推荐"
                     >
-                      <RotateCcw className="w-3 h-3" />
-                      今日头条
+                      <PixelUiIcon name="clock" size={12} />
+                      <span>今日头条</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={handleShuffleGame}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#8c5a2b] bg-[#fef3c7] hover:bg-[#fde68a] text-[#5c3010] text-[11px] font-black transition-colors cursor-pointer"
+                    className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
                   >
-                    <Dice5 className="w-3.5 h-3.5 text-[#b45309]" />
-                    🎲 换一款推荐
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>换一款推荐</span>
                   </button>
                 </div>
               </div>
 
               {/* Game Feature Card */}
-              <div className="flex-1 flex flex-col justify-between gap-3">
+              <div className="flex flex-1 flex-col justify-between gap-3">
                 <div className="flex items-start gap-3.5">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border-2 border-[#593318] bg-gradient-to-br from-[#fef3c7] via-[#fde68a] to-[#f59e0b]/40 flex flex-col items-center justify-center shrink-0">
-                    <span className="text-3xl sm:text-4xl leading-none">
+                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a] shadow-[2px_2px_0_var(--px-ink)] sm:h-20 sm:w-20">
+                    <span className="text-3xl leading-none sm:text-4xl">
                       {featuredGame.emoji}
                     </span>
-                    <span className="mt-1 text-[9px] font-black text-[#78350f] font-mono">
+                    <span className="mt-1 font-mono text-[9px] font-black text-[#451a03]">
                       #{String(currentGameIndex + 1).padStart(2, '0')}/25
                     </span>
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${
+                        className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-[10px] font-black ${
                           isTodaysGamePick
-                            ? 'bg-[#b43d25] text-[#fffbeb] border-[#7f1d1d]'
-                            : 'bg-[#e7d6b5] text-[#5c3a21] border-[#a88255]'
+                            ? 'bg-[#b43d25] text-[#fffbeb]'
+                            : 'bg-[#e7d6b5] text-[#3b210e]'
                         }`}
                       >
-                        {isTodaysGamePick ? '★ 今日头版主打' : '🎲 试阅推荐'}
+                        {isTodaysGamePick ? '★ 今日头版主打' : '试阅推荐'}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${featuredGame.accentBg} ${featuredGame.accentBorder} ${featuredGame.accentText}`}
+                        className={`border px-2 py-0.5 text-[10px] font-black ${featuredGame.accentBg} ${featuredGame.accentBorder} ${featuredGame.accentText}`}
                       >
                         {featuredGame.genre}
                       </span>
                     </div>
 
-                    <h4 className="text-lg sm:text-xl font-black text-[#2e1809] leading-snug">
+                    <h4 className="text-lg leading-snug font-black text-[#2e1809] sm:text-xl">
                       {featuredGame.title}
                     </h4>
-                    <p className="text-[11px] font-bold text-[#8a5d34] mt-0.5">
+                    <p className="mt-0.5 text-[11px] font-bold text-[#754a26]">
                       模式与梯度：{featuredGame.difficulty}
                     </p>
-                    <p className="text-xs sm:text-[13px] leading-relaxed text-[#4f3119] mt-1.5">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#4f3119] sm:text-[13px]">
                       {featuredGame.desc}
                     </p>
                   </div>
                 </div>
 
                 {/* Quick Play Tip Box */}
-                <div className="rounded-lg border border-dashed border-[#b07d44] bg-[#f7ead0] px-3 py-2 text-xs text-[#593518]">
-                  <span className="font-black text-[#9a3412]">
-                    💡 小报攻略秘籍：
+                <div className="border-2 border-dashed border-[#b88246] bg-[#f6e6c4] px-3 py-2 text-xs text-[#4f3119]">
+                  <span className="inline-flex items-center gap-1 font-black text-[#9a3412]">
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>小报攻略秘籍：</span>
                   </span>
                   <span className="font-medium">{featuredGame.tip}</span>
                 </div>
@@ -1223,20 +1184,20 @@ export function TownDailyNewsModal({
                   <button
                     type="button"
                     onClick={() => handleActionAndClose(onOpenArcade)}
-                    className="flex-1 min-w-[190px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 border-[#78350f] bg-gradient-to-b from-[#f59e0b] to-[#d97706] hover:from-[#fbbf24] hover:to-[#d97706] text-[#2e1404] font-black text-xs sm:text-sm shadow-sm transition-all active:translate-y-0.5 cursor-pointer"
+                    className="px-btn px-btn-accent min-w-[190px] flex-1 py-2.5 text-xs sm:text-sm"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    立即前往游艺厅开玩 ▶
+                    <PixelUiIcon name="play" size={14} />
+                    <span>立即前往游艺厅开玩</span>
                   </button>
 
                   {featuredGame.directZone && onJumpZone && (
                     <button
                       type="button"
                       onClick={() => handleJumpAndClose(featuredGame.directZone!)}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border-2 border-[#593318] bg-[#efe1c1] hover:bg-[#e5d0a4] text-[#3b210e] font-black text-xs transition-colors cursor-pointer"
+                      className="px-btn py-2.5 text-xs"
                     >
-                      <Compass className="w-3.5 h-3.5" />
-                      直达入口
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>直达入口</span>
                     </button>
                   )}
 
@@ -1244,9 +1205,10 @@ export function TownDailyNewsModal({
                     <button
                       type="button"
                       onClick={() => handleActionAndClose(onOpenCSQuiz)}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border-2 border-[#1d4ed8] bg-[#dbeafe] hover:bg-[#bfdbfe] text-[#1e3a8a] font-black text-xs transition-colors cursor-pointer"
+                      className="px-btn py-2.5 text-xs"
                     >
-                      🧠 直达刷题擂台
+                      <PixelUiIcon name="book" size={13} />
+                      <span>直达刷题擂台</span>
                     </button>
                   )}
                 </div>
@@ -1254,43 +1216,46 @@ export function TownDailyNewsModal({
             </section>
 
             {/* ---------- 3. TODAY'S STUDY & KNOWLEDGE BASE COLUMN ---------- */}
-            <section className="lg:col-span-5 flex flex-col rounded-xl border-2 border-[#6b4222] bg-[#fcf6e7] p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b-2 border-[#8c6139]/40">
+            <section className="px-card flex flex-col p-4 lg:col-span-5">
+              <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <GraduationCap className="w-4 h-4 text-[#1d4ed8]" />
-                  <h3 className="text-sm sm:text-base font-black text-[#3b210e]">
-                    📚 今日计科学习精选
+                  <PixelUiIcon name="books" size={16} />
+                  <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                    今日计科学习精选
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={handleNextStudyTip}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#a1784e] bg-[#f3e5c8] hover:bg-[#e9d5ae] text-[#5c3618] text-[11px] font-bold transition-colors cursor-pointer"
+                  className="px-btn !min-h-[26px] !px-2 text-[11px]"
                 >
-                  📖 换条考点 ({currentStudyIndex + 1}/{DAILY_CS_REVIEW_TIPS.length})
+                  <PixelUiIcon name="book" size={12} />
+                  <span>
+                    换条考点 ({currentStudyIndex + 1}/{DAILY_CS_REVIEW_TIPS.length})
+                  </span>
                 </button>
               </div>
 
               {/* Live Knowledge Base Metrics */}
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                <div className="rounded-lg border border-[#c7a574] bg-[#f5e7ca] px-2 py-1.5 text-center">
-                  <div className="text-base sm:text-lg font-black text-[#7c2d12] tabular-nums leading-tight">
+              <div className="mb-3 grid grid-cols-3 gap-2">
+                <div className="border-2 border-[#b88246] bg-[#f6e6c4] px-2 py-1.5 text-center">
+                  <div className="text-base leading-tight font-black text-[#7c2d12] tabular-nums sm:text-lg">
                     {resourceCount}
                   </div>
                   <div className="text-[10px] font-bold text-[#6e4926]">
                     份公开资料
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#c7a574] bg-[#f5e7ca] px-2 py-1.5 text-center">
-                  <div className="text-base sm:text-lg font-black text-[#1e3a8a] tabular-nums leading-tight">
+                <div className="border-2 border-[#b88246] bg-[#f6e6c4] px-2 py-1.5 text-center">
+                  <div className="text-base leading-tight font-black text-[#1e3a8a] tabular-nums sm:text-lg">
                     {noteCount}
                   </div>
                   <div className="text-[10px] font-bold text-[#6e4926]">
                     篇学习笔记
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#c7a574] bg-[#f5e7ca] px-2 py-1.5 text-center">
-                  <div className="text-base sm:text-lg font-black text-[#14532d] tabular-nums leading-tight">
+                <div className="border-2 border-[#b88246] bg-[#f6e6c4] px-2 py-1.5 text-center">
+                  <div className="text-base leading-tight font-black text-[#14532d] tabular-nums sm:text-lg">
                     100
                   </div>
                   <div className="text-[10px] font-bold text-[#6e4926]">
@@ -1300,24 +1265,24 @@ export function TownDailyNewsModal({
               </div>
 
               {/* Rotating Daily CS Review Card */}
-              <div className="flex-1 rounded-xl border border-[#bda074] bg-[#fffaf0] p-3 space-y-1.5 mb-3">
+              <div className="mb-3 flex-1 space-y-1.5 border-2 border-[#b88246] bg-[#fffaf0] p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-black ${currentCSReview.badgeBg} ${currentCSReview.badgeText} ${currentCSReview.badgeBorder}`}
+                    className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[10px] font-black ${currentCSReview.badgeBg} ${currentCSReview.badgeText} ${currentCSReview.badgeBorder}`}
                   >
                     {currentCSReview.emoji} {currentCSReview.subject}
                   </span>
-                  <span className="text-[10px] font-bold text-[#9a7247]">
+                  <span className="text-[10px] font-bold text-[#754a26]">
                     每日核心速记
                   </span>
                 </div>
-                <h4 className="text-xs sm:text-sm font-black text-[#2e1809]">
+                <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
                   {currentCSReview.headline}
                 </h4>
-                <p className="text-[11px] sm:text-xs leading-relaxed text-[#4f3119]">
+                <p className="text-[11px] leading-relaxed text-[#4f3119] sm:text-xs">
                   {currentCSReview.summary}
                 </p>
-                <div className="rounded bg-[#f4e8ce] border border-[#d6bc90] px-2 py-1 text-[11px] font-mono font-bold text-[#522e12] break-words">
+                <div className="break-words border border-[#b88246] bg-[#f6e6c4] px-2 py-1 font-mono text-[11px] font-bold text-[#3b210e]">
                   {currentCSReview.formula}
                 </div>
                 <p className="text-[11px] font-bold text-[#9a3412]">
@@ -1330,18 +1295,18 @@ export function TownDailyNewsModal({
                 <button
                   type="button"
                   onClick={() => handleActionAndClose(onOpenCSQuiz)}
-                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border-2 border-[#1e40af] bg-[#dbeafe] hover:bg-[#bfdbfe] text-[#1e3a8a] font-black text-[11px] sm:text-xs transition-colors cursor-pointer"
+                  className="px-btn px-btn-accent text-[11px] sm:text-xs"
                 >
-                  <span>🧠</span>
+                  <PixelUiIcon name="book" size={13} />
                   <span>100题刷题擂台</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleActionAndClose(onOpenPomodoro)}
-                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border-2 border-[#be123c] bg-[#ffe4e6] hover:bg-[#fecdd3] text-[#881337] font-black text-[11px] sm:text-xs transition-colors cursor-pointer"
+                  className="px-btn text-[11px] sm:text-xs"
                 >
-                  <Timer className="w-3.5 h-3.5" />
-                  <span>🍅 番茄自习室</span>
+                  <PixelUiIcon name="clock" size={13} />
+                  <span>番茄自习室</span>
                 </button>
                 <Link
                   to="/resources"
@@ -1349,10 +1314,10 @@ export function TownDailyNewsModal({
                     soundEngine.playClick();
                     onClose();
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border-2 border-[#6b4222] bg-[#f5e7ca] hover:bg-[#ead4a7] text-[#3b210e] font-black text-[11px] sm:text-xs transition-colors"
+                  className="px-btn text-[11px] sm:text-xs"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#92400e]" />
-                  <span>📚 逛书架资料库</span>
+                  <PixelUiIcon name="books" size={13} />
+                  <span>逛书架资料库</span>
                 </Link>
                 <Link
                   to="/notes"
@@ -1360,170 +1325,166 @@ export function TownDailyNewsModal({
                     soundEngine.playClick();
                     onClose();
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border-2 border-[#166534] bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#14532d] font-black text-[11px] sm:text-xs transition-colors"
+                  className="px-btn text-[11px] sm:text-xs"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[#15803d]" />
-                  <span>📝 读学习笔记</span>
+                  <PixelUiIcon name="notes" size={13} />
+                  <span>读学习笔记</span>
                 </Link>
               </div>
             </section>
           </div>
 
           {/* ---------- 4. LIVE DAILY CHECKLIST & TOWN PROGRESS ---------- */}
-          <section className="rounded-xl border-2 border-[#6b4222] bg-[#fcf6e7] p-4 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b-2 border-[#8c6139]/40">
+          <section className="px-card p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2.5">
               <div className="flex items-center gap-2">
-                <ScrollText className="w-4 h-4 text-[#15803d]" />
-                <h3 className="text-sm sm:text-base font-black text-[#3b210e]">
-                  📋 今日小镇打卡清单
+                <PixelUiIcon name="notes" size={16} />
+                <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                  今日小镇打卡清单
                 </h3>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-black border ${
-                    dailyDoneCount === dailyTotalCount
-                      ? 'bg-[#dcfce7] text-[#14532d] border-[#16a34a]'
-                      : 'bg-[#fef3c7] text-[#78350f] border-[#d97706]'
-                  }`}
-                >
+                <span className="px-plate !py-0.5 text-[10px]">
                   今日完成 {dailyDoneCount}/{dailyTotalCount} ({dailyPct}%)
                 </span>
               </div>
 
               {/* Compact Town Codex Live Summary */}
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#6e4926]">
-                <span>
-                  🐟 鱼鉴 {snapshot.fishSpeciesUnlocked}/{FISH_SPECIES.length}
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>
+                    鱼鉴 {snapshot.fishSpeciesUnlocked}/{FISH_SPECIES.length}
+                  </span>
                 </span>
                 <span className="text-[#bfa077]">·</span>
-                <span>
-                  🎁 扭蛋 {snapshot.gachaUniqueUnlocked}/{GACHA_ITEMS.length}
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="chest" size={12} />
+                  <span>
+                    扭蛋 {snapshot.gachaUniqueUnlocked}/{GACHA_ITEMS.length}
+                  </span>
                 </span>
                 <span className="text-[#bfa077]">·</span>
-                <span>
-                  ⭐ 星座 {snapshot.starsDiscovered}/{STAR_CONSTELLATIONS.length}
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>
+                    星座 {snapshot.starsDiscovered}/{STAR_CONSTELLATIONS.length}
+                  </span>
                 </span>
                 <span className="text-[#bfa077]">·</span>
-                <span>
-                  {passport.petBondEmoji} 萌宠 Lv.{passport.petLevel}
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="paw" size={12} />
+                  <span>萌宠 Lv.{passport.petLevel}</span>
                 </span>
               </div>
             </div>
 
-            {/* Daily Routine Progress Bar */}
-            <div className="w-full h-2.5 rounded-full bg-[#e8d9b8] border border-[#b99664] overflow-hidden mb-3.5">
+            {/* Crisp Segmented Pixel Progress Bar */}
+            <div className="px-bar mb-3.5 h-3 w-full">
               <div
-                className="h-full rounded-full transition-all duration-300"
+                className="px-bar-fill transition-all duration-300"
                 style={{
                   width: `${Math.max(4, dailyPct)}%`,
-                  background:
-                    dailyDoneCount === dailyTotalCount
-                      ? 'linear-gradient(90deg, #16a34a 0%, #22c55e 100%)'
-                      : 'linear-gradient(90deg, #d97706 0%, #f59e0b 100%)',
+                  backgroundColor:
+                    dailyDoneCount === dailyTotalCount ? '#22c55e' : '#f59e0b',
                 }}
               />
             </div>
 
             {/* Checklist Items Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {/* Item 1: Daily Fortune Shrine */}
               <div
-                className={`flex items-center justify-between gap-3 rounded-xl border-2 p-3 transition-colors ${
+                className={`flex items-center justify-between gap-3 border-2 p-3 transition-colors ${
                   fortune.checkedInToday
-                    ? 'border-[#16a34a]/55 bg-[#f0fdf4]'
-                    : 'border-[#c8a675] bg-[#fffaf0]'
+                    ? 'border-[#15803d] bg-[#eefce8]'
+                    : 'border-[#b88246] bg-[#fffaf0]'
                 }`}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div
-                    className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border ${
-                      fortune.checkedInToday
-                        ? 'bg-[#16a34a] border-[#15803d] text-white'
-                        : 'bg-[#fef3c7] border-[#d97706] text-[#92400e]'
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                      fortune.checkedInToday ? 'bg-[#3bb873]' : 'bg-[#fef3c7]'
                     }`}
                   >
-                    {fortune.checkedInToday ? (
-                      <Check className="w-4 h-4 stroke-[3]" />
-                    ) : (
-                      <span className="text-xs font-black">🎋</span>
-                    )}
+                    <PixelUiIcon
+                      name={fortune.checkedInToday ? 'check' : 'fortune'}
+                      size={14}
+                    />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs sm:text-sm font-black text-[#2e1809]">
-                        每日神龛求签 & 幸运转盘
+                      <span className="text-xs font-black text-[#2e1809] sm:text-sm">
+                        每日神龛求签 &amp; 幸运转盘
                       </span>
                       {fortune.streakDays > 0 && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#fef3c7] border border-[#d97706]/50 text-[#92400e] text-[10px] font-black">
+                        <span className="border border-[#b88246] bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
                           连签 {fortune.streakDays} 天
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] font-medium text-[#6e4926] mt-0.5 truncate">
+                    <p className="mt-0.5 truncate text-[11px] font-medium text-[#6e4926]">
                       {fortune.checkedInToday
                         ? `今日已抽「${fortune.todayLotTitle ?? '吉祥签'}」${
                             fortune.spunWheelToday ? ' · 转盘已领' : ' · 免费转盘可抽'
                           }`
-                        : '每日免费抽签领 +20🍯 起，还有免费幸运转盘！'}
+                        : '每日免费抽签领 +20 蜜罐币起，还有免费幸运转盘！'}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleActionAndClose(onOpenFortune)}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition-colors cursor-pointer ${
+                  className={`px-btn shrink-0 !min-h-[28px] !px-2.5 text-[11px] ${
                     fortune.checkedInToday && fortune.spunWheelToday
-                      ? 'bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#14532d] border-[#16a34a]/50'
-                      : 'bg-[#f59e0b] hover:bg-[#fbbf24] text-[#2e1404] border-[#92400e]'
+                      ? ''
+                      : 'px-btn-accent'
                   }`}
                 >
                   {fortune.checkedInToday && fortune.spunWheelToday
                     ? '查看签文'
-                    : '前往求签 ▶'}
+                    : '前往求签'}
                 </button>
               </div>
 
               {/* Item 2: Daily Guild Bounties (4 quests) */}
               <div
-                className={`flex items-center justify-between gap-3 rounded-xl border-2 p-3 transition-colors ${
+                className={`flex items-center justify-between gap-3 border-2 p-3 transition-colors ${
                   allBountiesDone
-                    ? 'border-[#16a34a]/55 bg-[#f0fdf4]'
-                    : 'border-[#c8a675] bg-[#fffaf0]'
+                    ? 'border-[#15803d] bg-[#eefce8]'
+                    : 'border-[#b88246] bg-[#fffaf0]'
                 }`}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div
-                    className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border ${
-                      allBountiesDone
-                        ? 'bg-[#16a34a] border-[#15803d] text-white'
-                        : 'bg-[#fef3c7] border-[#d97706] text-[#92400e]'
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                      allBountiesDone ? 'bg-[#3bb873]' : 'bg-[#fef3c7]'
                     }`}
                   >
-                    {allBountiesDone ? (
-                      <Check className="w-4 h-4 stroke-[3]" />
-                    ) : (
-                      <span className="text-xs font-black">📜</span>
-                    )}
+                    <PixelUiIcon
+                      name={allBountiesDone ? 'check' : 'notes'}
+                      size={14}
+                    />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs sm:text-sm font-black text-[#2e1809]">
+                      <span className="text-xs font-black text-[#2e1809] sm:text-sm">
                         公会每日悬赏 ({questBoard.claimedCount}/{questBoard.quests.length})
                       </span>
                       {questBoard.readyToClaimCount > 0 && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#dc2626] text-white text-[10px] font-black">
+                        <span className="border border-[var(--px-ink)] bg-[#dc2626] px-1.5 py-0.5 text-[10px] font-black text-white">
                           {questBoard.readyToClaimCount} 项待领
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
                       {questBoard.quests.map((q) => (
                         <span
                           key={q.id}
-                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                          className={`inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-bold ${
                             q.claimed
-                              ? 'bg-[#dcfce7] text-[#14532d] border-[#86efac]'
+                              ? 'border-[#16a34a] bg-[#dcfce7] text-[#14532d]'
                               : q.completed
-                                ? 'bg-[#fef08a] text-[#78350f] border-[#eab308]'
-                                : 'bg-[#f4e8ce] text-[#6e4926] border-[#d6bc90]'
+                                ? 'border-[#ca8a04] bg-[#fef08a] text-[#78350f]'
+                                : 'border-[#c89454] bg-[#f4e8ce] text-[#6e4926]'
                           }`}
                         >
                           <span>{q.def.emoji}</span>
@@ -1537,43 +1498,40 @@ export function TownDailyNewsModal({
                 <button
                   type="button"
                   onClick={() => handleActionAndClose(onOpenQuests)}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition-colors cursor-pointer ${
+                  className={`px-btn shrink-0 !min-h-[28px] !px-2.5 text-[11px] ${
                     allBountiesDone && !questBoard.grandChestClaimable
-                      ? 'bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#14532d] border-[#16a34a]/50'
-                      : 'bg-[#f59e0b] hover:bg-[#fbbf24] text-[#2e1404] border-[#92400e]'
+                      ? ''
+                      : 'px-btn-accent'
                   }`}
                 >
-                  {questBoard.readyToClaimCount > 0 ? '去领赏金 ▶' : '打开悬赏 ▶'}
+                  {questBoard.readyToClaimCount > 0 ? '去领赏金' : '打开悬赏'}
                 </button>
               </div>
 
               {/* Item 3: Patrol NPC Daily Greeting Gift */}
               <div
-                className={`flex items-center justify-between gap-3 rounded-xl border-2 p-3 transition-colors ${
+                className={`flex items-center justify-between gap-3 border-2 p-3 transition-colors ${
                   snapshot.npcGiftClaimedToday
-                    ? 'border-[#16a34a]/55 bg-[#f0fdf4]'
-                    : 'border-[#c8a675] bg-[#fffaf0]'
+                    ? 'border-[#15803d] bg-[#eefce8]'
+                    : 'border-[#b88246] bg-[#fffaf0]'
                 }`}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div
-                    className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border ${
-                      snapshot.npcGiftClaimedToday
-                        ? 'bg-[#16a34a] border-[#15803d] text-white'
-                        : 'bg-[#ffedd5] border-[#ea580c] text-[#9a3412]'
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                      snapshot.npcGiftClaimedToday ? 'bg-[#3bb873]' : 'bg-[#fde68a]'
                     }`}
                   >
-                    {snapshot.npcGiftClaimedToday ? (
-                      <Check className="w-4 h-4 stroke-[3]" />
-                    ) : (
-                      <span className="text-xs font-black">🦊</span>
-                    )}
+                    <PixelUiIcon
+                      name={snapshot.npcGiftClaimedToday ? 'check' : 'paw'}
+                      size={14}
+                    />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-black text-[#2e1809]">
-                      巡游 NPC 每日见面礼 (+10 🍯)
+                    <div className="text-xs font-black text-[#2e1809] sm:text-sm">
+                      巡游 NPC 每日见面礼 (+10 蜜罐币)
                     </div>
-                    <p className="text-[11px] font-medium text-[#6e4926] mt-0.5">
+                    <p className="mt-0.5 text-[11px] font-medium text-[#6e4926]">
                       {snapshot.npcGiftClaimedToday
                         ? '今日已和狐狸掌柜 / 柯基教官打招呼并领取见面礼！'
                         : '在户外点击巡游中的狐狸掌柜或柯基教官即可领取！'}
@@ -1583,43 +1541,38 @@ export function TownDailyNewsModal({
                 <button
                   type="button"
                   onClick={() => handleJumpAndClose('yard')}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition-colors cursor-pointer ${
-                    snapshot.npcGiftClaimedToday
-                      ? 'bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#14532d] border-[#16a34a]/50'
-                      : 'bg-[#efe1c1] hover:bg-[#e5d0a4] text-[#3b210e] border-[#6b4222]'
+                  className={`px-btn shrink-0 !min-h-[28px] !px-2.5 text-[11px] ${
+                    snapshot.npcGiftClaimedToday ? '' : 'px-btn-accent'
                   }`}
                 >
-                  {snapshot.npcGiftClaimedToday ? '已领取 ✓' : '去庭院寻访 ▶'}
+                  {snapshot.npcGiftClaimedToday ? '已领取' : '去庭院寻访'}
                 </button>
               </div>
 
               {/* Item 4: Sunroom Matcha Afternoon Tea */}
               <div
-                className={`flex items-center justify-between gap-3 rounded-xl border-2 p-3 transition-colors ${
+                className={`flex items-center justify-between gap-3 border-2 p-3 transition-colors ${
                   snapshot.sunroomTeaClaimedToday
-                    ? 'border-[#16a34a]/55 bg-[#f0fdf4]'
-                    : 'border-[#c8a675] bg-[#fffaf0]'
+                    ? 'border-[#15803d] bg-[#eefce8]'
+                    : 'border-[#b88246] bg-[#fffaf0]'
                 }`}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div
-                    className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border ${
-                      snapshot.sunroomTeaClaimedToday
-                        ? 'bg-[#16a34a] border-[#15803d] text-white'
-                        : 'bg-[#ecfccb] border-[#65a30d] text-[#365314]'
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                      snapshot.sunroomTeaClaimedToday ? 'bg-[#3bb873]' : 'bg-[#fef3c7]'
                     }`}
                   >
-                    {snapshot.sunroomTeaClaimedToday ? (
-                      <Check className="w-4 h-4 stroke-[3]" />
-                    ) : (
-                      <span className="text-xs font-black">🍵</span>
-                    )}
+                    <PixelUiIcon
+                      name={snapshot.sunroomTeaClaimedToday ? 'check' : 'spring'}
+                      size={14}
+                    />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-black text-[#2e1809]">
-                      阳光花房抹茶下午茶 (+8 🍯)
+                    <div className="text-xs font-black text-[#2e1809] sm:text-sm">
+                      阳光花房抹茶下午茶 (+8 蜜罐币)
                     </div>
-                    <p className="text-[11px] font-medium text-[#6e4926] mt-0.5">
+                    <p className="mt-0.5 text-[11px] font-medium text-[#6e4926]">
                       {snapshot.sunroomTeaClaimedToday
                         ? '今日已在阳光花房悠闲享用完暖心抹茶下午茶啦！'
                         : '前往室内阳光花房点击茶桌休憩，顺便照料杂交花卉！'}
@@ -1629,22 +1582,20 @@ export function TownDailyNewsModal({
                 <button
                   type="button"
                   onClick={() => handleJumpAndClose('sunroom')}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition-colors cursor-pointer ${
-                    snapshot.sunroomTeaClaimedToday
-                      ? 'bg-[#dcfce7] hover:bg-[#bbf7d0] text-[#14532d] border-[#16a34a]/50'
-                      : 'bg-[#efe1c1] hover:bg-[#e5d0a4] text-[#3b210e] border-[#6b4222]'
+                  className={`px-btn shrink-0 !min-h-[28px] !px-2.5 text-[11px] ${
+                    snapshot.sunroomTeaClaimedToday ? '' : 'px-btn-accent'
                   }`}
                 >
-                  {snapshot.sunroomTeaClaimedToday ? '已享用 ✓' : '去阳光花房 ▶'}
+                  {snapshot.sunroomTeaClaimedToday ? '已享用' : '去阳光花房'}
                 </button>
               </div>
             </div>
 
             {/* Global Achievements Trophy Banner */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#c7a574] bg-[#f4e7ca] px-3.5 py-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Trophy className="w-4 h-4 text-[#b45309] shrink-0" />
-                <div className="text-xs text-[#4a2c16]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3.5 py-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <PixelUiIcon name="trophy" size={16} className="shrink-0" />
+                <div className="text-xs text-[#3b210e]">
                   <span className="font-black">全站小镇荣誉成就：</span>
                   已解锁{' '}
                   <strong className="text-[#92400e] tabular-nums">
@@ -1652,8 +1603,11 @@ export function TownDailyNewsModal({
                   </strong>{' '}
                   项
                   {achSummary.unclaimedReady > 0 ? (
-                    <span className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fef08a] border border-[#ca8a04] text-[#78350f] font-black text-[11px]">
-                      ✨ {achSummary.unclaimedReady} 项成就可领 (+{achSummary.unclaimedCoins} 🍯)
+                    <span className="ml-1.5 inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[#fef08a] px-2 py-0.5 text-[11px] font-black text-[#451a03]">
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>
+                        {achSummary.unclaimedReady} 项成就可领 (+{achSummary.unclaimedCoins} 蜜罐币)
+                      </span>
                     </span>
                   ) : (
                     <span className="ml-1.5 text-[#6e4926]">
@@ -1665,23 +1619,23 @@ export function TownDailyNewsModal({
               <button
                 type="button"
                 onClick={() => handleActionAndClose(onOpenTrophyHall)}
-                className="shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[#8c5a2b] bg-[#fffbeb] hover:bg-[#fef3c7] text-[#5c3010] text-[11px] font-black transition-colors cursor-pointer"
+                className="px-btn px-btn-accent shrink-0 !min-h-[28px] text-[11px]"
               >
-                <Trophy className="w-3.5 h-3.5 text-[#d97706]" />
-                前往荣誉殿堂 ▶
+                <PixelUiIcon name="trophy" size={13} />
+                <span>前往荣誉殿堂</span>
               </button>
             </div>
           </section>
 
           {/* ---------- 5. TOWN HIDDEN SECRETS & WEATHER TIP ---------- */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Hidden Secrets Rotating Column */}
-            <div className="lg:col-span-8 rounded-xl border-2 border-[#6b4222] bg-[#fcf6e7] p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-3 border-b-2 border-[#8c6139]/40">
+            <div className="px-card p-4 lg:col-span-8">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#9333ea]" />
-                  <h3 className="text-sm sm:text-base font-black text-[#3b210e]">
-                    ✨ 小镇风物志与隐藏彩蛋
+                  <PixelUiIcon name="sparkle" size={16} />
+                  <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                    小镇风物志与隐藏彩蛋
                   </h3>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1691,36 +1645,33 @@ export function TownDailyNewsModal({
                       <button
                         key={entry.id}
                         type="button"
+                        data-active={active ? 'true' : undefined}
                         onClick={() => handleSelectSecret(idx)}
                         title={entry.title}
-                        className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-[#4a2c16] text-[#fef08a] border-[#2e1809] scale-105'
-                            : 'bg-[#f2e4c7] hover:bg-[#e6d1a8] border-[#b79464]'
-                        }`}
+                        className={`px-btn px-btn-icon ${active ? 'px-btn-accent' : ''}`}
                       >
-                        {entry.emoji}
+                        <PixelUiIcon name={entry.icon} size={14} />
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-lg leading-none">{currentSecret.emoji}</span>
-                    <h4 className="text-sm sm:text-base font-black text-[#2e1809]">
+                    <PixelUiIcon name={currentSecret.icon} size={16} />
+                    <h4 className="text-sm font-black text-[#2e1809] sm:text-base">
                       {currentSecret.title}
                     </h4>
-                    <span className="px-2 py-0.5 rounded bg-[#f3e8ff] border border-[#9333ea]/35 text-[#6b21a8] text-[10px] font-black">
+                    <span className="px-plate !py-0.5 text-[10px]">
                       {currentSecret.tag}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-[#4f3119]">
+                  <p className="text-xs leading-relaxed text-[#4f3119] sm:text-[13px]">
                     {currentSecret.body}
                   </p>
-                  <p className="text-[11px] font-bold text-[#8a5d34]">
+                  <p className="text-[11px] font-bold text-[#754a26]">
                     {currentSecret.hint}
                   </p>
                 </div>
@@ -1729,36 +1680,38 @@ export function TownDailyNewsModal({
                   <button
                     type="button"
                     onClick={() => handleJumpAndClose(currentSecret.jumpZone!)}
-                    className="shrink-0 self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-[#6b4222] bg-[#f4e5c3] hover:bg-[#ebd3a0] text-[#3b210e] text-xs font-black transition-colors cursor-pointer"
+                    className="px-btn shrink-0 self-start sm:self-center"
                   >
-                    <Compass className="w-3.5 h-3.5 text-[#92400e]" />
-                    {currentSecret.jumpLabel ?? '前往探索'}
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>{currentSecret.jumpLabel ?? '前往探索'}</span>
                   </button>
                 )}
               </div>
             </div>
 
             {/* Live Weather & Time-of-Day Tip Card */}
-            <div className="lg:col-span-4 rounded-xl border-2 border-[#6b4222] bg-gradient-to-b from-[#f8edd5] to-[#efe0be] p-4 shadow-sm flex flex-col justify-between gap-3">
+            <div className="px-card flex flex-col justify-between gap-3 p-4 lg:col-span-4">
               <div>
-                <div className="flex items-center gap-1.5 pb-2 mb-2 border-b border-dashed border-[#9e7648]">
-                  <Newspaper className="w-4 h-4 text-[#92400e]" />
-                  <h3 className="text-xs sm:text-sm font-black text-[#3b210e]">
-                    🌤️ 此刻小镇气象台
+                <div className="mb-2 flex items-center gap-1.5 border-b-2 border-dashed border-[#b88246] pb-2">
+                  <PixelUiIcon name={weatherTip.icon} size={15} />
+                  <h3 className="text-xs font-black text-[#3b210e] sm:text-sm">
+                    此刻小镇气象台
                   </h3>
                 </div>
-                <div className="flex items-center gap-2.5 mb-1.5">
-                  <span className="text-2xl leading-none">{weatherTip.emoji}</span>
+                <div className="mb-1.5 flex items-center gap-2.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                    <PixelUiIcon name={weatherTip.icon} size={22} />
+                  </div>
                   <div>
-                    <div className="text-xs sm:text-sm font-black text-[#2e1809]">
+                    <div className="text-xs font-black text-[#2e1809] sm:text-sm">
                       {weatherTip.period}
                     </div>
-                    <div className="text-[11px] font-bold text-[#7a5230]">
+                    <div className="text-[11px] font-bold text-[#754a26]">
                       {weatherTip.weather}
                     </div>
                   </div>
                 </div>
-                <p className="text-[11px] sm:text-xs leading-relaxed text-[#4f3119]">
+                <p className="text-[11px] leading-relaxed text-[#4f3119] sm:text-xs">
                   {weatherTip.suggestion}
                 </p>
               </div>
@@ -1767,27 +1720,31 @@ export function TownDailyNewsModal({
                 <button
                   type="button"
                   onClick={() => handleJumpAndClose(weatherTip.zone)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border-2 border-[#6b4222] bg-[#fffaf0] hover:bg-[#fef3c7] text-[#3b210e] text-xs font-black transition-colors cursor-pointer"
+                  className="px-btn px-btn-accent w-full text-xs"
                 >
-                  <Compass className="w-3.5 h-3.5 text-[#b45309]" />
-                  {weatherTip.zoneLabel} ▶
+                  <PixelUiIcon name="compass" size={13} />
+                  <span>{weatherTip.zoneLabel}</span>
                 </button>
               )}
             </div>
           </section>
         </div>
 
-        {/* ==================== VINTAGE NEWSPAPER FOOTER ==================== */}
-        <div className="shrink-0 px-4 sm:px-6 py-2.5 border-t-2 border-[#6b4222] bg-[#ede0c2] flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#6e4926]">
-          <span>
-            📰 东东小镇报社编印 · 每日零点自动换版 · 按{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-[#fcf6e7] border border-[#a1784e] font-mono text-[10px] text-[#3b210e]">
-              ESC
-            </kbd>{' '}
-            合上报纸
+        {/* ==================== WARM-OAK NEWSPAPER FOOTER ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
+          <span className="inline-flex items-center gap-1.5">
+            <PixelUiIcon name="news" size={13} />
+            <span>
+              东东小镇报社编印 · 每日零点自动换版 · 按{' '}
+              <kbd className="border-2 border-[var(--px-ink)] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-fg)]">
+                ESC
+              </kbd>{' '}
+              合上报纸
+            </span>
           </span>
-          <span className="text-[#8a5d34]">
-            愿你在东东小镇学得开心、玩得尽兴 ✨
+          <span className="inline-flex items-center gap-1 text-[#754a26]">
+            <span>愿你在东东小镇学得开心、玩得尽兴</span>
+            <PixelUiIcon name="sparkle" size={13} />
           </span>
         </div>
       </div>

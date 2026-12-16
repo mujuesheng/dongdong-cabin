@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Gift, Sparkles, Star, X } from 'lucide-react';
 import {
   GACHA_ITEMS,
   TOWN_RARITY_META,
@@ -11,6 +10,7 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface GachaponModalProps {
   open: boolean;
@@ -298,7 +298,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       if (latestCoins < needed) {
         soundEngine.playHurt();
         setLowCoinNotice(
-          `蜜罐币还差 ${needed - latestCoins} 🍯！去鱼塘钓鱼、农场种菜或温泉观星即可快速赚取~`
+          `蜜罐币还差 ${needed - latestCoins} 枚！去鱼塘钓鱼、农场种菜或温泉观星即可快速赚取~`
         );
         return;
       }
@@ -412,7 +412,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs sm:p-5"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
@@ -458,26 +459,26 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       `}</style>
 
       <div
-        className="stardew-wood flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#c89454] bg-gradient-to-r from-[#f8dfac] via-[#fae7bf] to-[#f8dfac] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fee2e2] text-xl shadow-[0_2px_0_0_#593318]">
-              🏮
+        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="treasure" size={18} />
             </div>
-            <div>
-              <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
-                🏮 风语酒馆 · 幸运扭蛋机
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+                风语酒馆 · 幸运扭蛋机
               </h2>
-              <p className="text-[11px] font-semibold text-[#754822] sm:text-xs">
+              <p className="text-[11px] font-semibold text-[var(--px-head-fg)]/80 sm:text-xs">
                 转动像素摇杆，抽取 16 款限定毛绒玩偶与小镇纪念品！
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {onOpen3DViewer && (
               <button
                 type="button"
@@ -488,39 +489,39 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   onClose();
                   onOpen3DViewer(focusedPrize?.item.id ?? 'avatar');
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-indigo-400 bg-gradient-to-r from-indigo-600 to-fuchsia-600 px-3 py-1 text-xs font-black text-white shadow-sm transition hover:brightness-110"
+                className="px-btn"
               >
-                <span>🧊</span>
+                <PixelUiIcon name="cube3d" size={14} />
                 <span>3D 旋转展柜</span>
               </button>
             )}
-            <div className="stardew-tag flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-black sm:text-sm">
-              <span>🍯</span>
+            <div className="px-plate text-xs sm:text-sm">
+              <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
-              <span className="hidden text-[11px] font-bold text-[#754822] sm:inline">蜜罐币</span>
+              <span className="hidden text-[10px] font-bold opacity-80 sm:inline">蜜罐币</span>
             </div>
-            <span className="hidden rounded-lg border border-[#c89454] bg-[#fff5d6] px-2.5 py-1 text-[11px] font-extrabold text-[#6e421f] sm:inline-block">
+            <span className="px-plate hidden text-[11px] sm:inline-flex">
               累计扭蛋 {meta.gachaSpins} 次
             </span>
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-lg p-1.5 text-[#593318] transition-colors hover:bg-[#593318]/10"
+              className="px-close text-sm font-black"
               aria-label="关闭扭蛋机弹窗"
             >
-              <X className="h-5 w-5" />
+              ×
             </button>
           </div>
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden bg-[#fbf3df] p-4 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden p-4 text-[var(--px-fg)] sm:p-5">
           {/* Top Stage: Pixel Machine + Prize Reveal */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[268px_1fr]">
             {/* Left: Illustrated Pixel Gachapon Machine & Spin Buttons */}
-            <div className="flex flex-col items-center justify-between rounded-2xl border-2 border-[#b98344] bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-4 text-amber-50 shadow-[inset_0_0_24px_rgba(251,191,36,0.14)]">
-              <div className="mb-1 flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-0.5 text-[11px] font-black text-amber-200">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-4 text-amber-50">
+              <div className="px-badge mb-1 border-[#2a170b] bg-[#4a1013] text-[#fde59c]">
+                <PixelUiIcon name="sparkle" size={12} />
                 <span>夜市限定 · 100% 有奖</span>
               </div>
 
@@ -536,56 +537,55 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   type="button"
                   disabled={isSpinning || coins < SINGLE_COST}
                   onClick={() => triggerSpin('single')}
-                  className={`stardew-btn flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-black ${
+                  className={`px-btn w-full py-2.5 text-sm ${
                     isSpinning || coins < SINGLE_COST ? 'cursor-not-allowed opacity-55' : ''
                   }`}
                 >
-                  <span>{isSpinning ? '🌀 扭蛋滚动中...' : '🎰 扭一次 (15 🍯)'}</span>
+                  <PixelUiIcon name={isSpinning ? 'clock' : 'coin'} size={15} />
+                  <span>{isSpinning ? '扭蛋滚动中...' : '扭一次 (15 币)'}</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={isSpinning || coins < MULTI_COST}
                   onClick={() => triggerSpin('multi')}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#593318] bg-gradient-to-b from-[#f472b6] to-[#db2777] px-3 py-2.5 text-sm font-black text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_3px_0_0_#593318] transition-all ${
-                    isSpinning || coins < MULTI_COST
-                      ? 'cursor-not-allowed opacity-55'
-                      : 'hover:brightness-110 active:translate-y-0.5 active:shadow-[0_1px_0_0_#593318]'
+                  className={`px-btn px-btn-accent w-full py-2.5 text-sm ${
+                    isSpinning || coins < MULTI_COST ? 'cursor-not-allowed opacity-55' : ''
                   }`}
                 >
-                  <span>✨ 五连抽 (70 🍯)</span>
-                  <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-black text-[#3d2210]">
-                    省 5 🍯
-                  </span>
+                  <PixelUiIcon name="sparkle" size={15} />
+                  <span>五连抽 (70 币)</span>
+                  <span className="px-badge text-[10px]">省 5</span>
                 </button>
 
-                <div className="pt-1 text-center text-[10px] font-semibold text-amber-200/80">
+                <div className="pt-1 text-center text-[10px] font-semibold text-amber-200/85">
                   概率：普通 52% · 稀有 30% · 史诗 14% · 传说 4%
                 </div>
               </div>
             </div>
 
             {/* Right: Prize Reveal Showcase */}
-            <div className="flex min-w-0 flex-col justify-between rounded-2xl border-2 border-[#d4a66a] bg-[#fffaf0] p-4">
+            <div className="px-card flex min-w-0 flex-col justify-between p-4">
               {lowCoinNotice && (
-                <div className="mb-3 rounded-xl border border-amber-500/60 bg-amber-100 px-3 py-2 text-xs font-bold text-amber-950">
-                  🍯 {lowCoinNotice}
+                <div className="mb-3 flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[#fde68a] px-3 py-2 text-xs font-black text-[#3b210e]">
+                  <PixelUiIcon name="warning" size={14} />
+                  <span>{lowCoinNotice}</span>
                 </div>
               )}
 
               {isSpinning ? (
                 /* 750ms Energetic Capsule Shake & Drop Stage */
                 <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-                  <div className="gacha-machine-shake relative flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#593318] bg-gradient-to-b from-rose-400 via-rose-400 to-amber-50 shadow-[0_6px_0_0_rgba(89,51,24,0.28)]">
-                    <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 bg-[#593318]" />
-                    <div className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#593318] bg-amber-200 text-sm font-black text-[#3d2210]">
+                  <div className="gacha-machine-shake px-keep-circle relative flex h-24 w-24 items-center justify-center border-4 border-[var(--px-ink)] bg-gradient-to-b from-rose-400 via-rose-400 to-amber-50 shadow-[0_5px_0_0_rgba(42,23,11,0.35)]">
+                    <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 bg-[var(--px-ink)]" />
+                    <div className="px-keep-circle relative z-10 flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-amber-200 text-sm font-black text-[#3d2210]">
                       ?
                     </div>
                   </div>
-                  <div className="mt-4 text-base font-black text-[#3d2210]">
+                  <div className="mt-4 text-base font-black text-[var(--px-fg)]">
                     咔嗒咔嗒……扭蛋滚出中！
                   </div>
-                  <p className="mt-1 text-xs font-semibold text-[#754822]">
+                  <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">
                     会开出传说隐藏款吗？屏住呼吸！
                   </p>
                 </div>
@@ -593,16 +593,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 /* Single Pull Dramatic Reveal Card */
                 <div
                   key={`${focusedPrize.item.id}-${meta.gachaSpins}`}
-                  className="gacha-prize-pop flex flex-1 flex-col items-center justify-center rounded-xl border-[3px] p-5 text-center"
+                  className="gacha-prize-pop flex flex-1 flex-col items-center justify-center border-[3px] p-5 text-center"
                   style={{
                     borderColor: TOWN_RARITY_META[focusedPrize.item.rarity].borderColor,
                     background: `radial-gradient(circle at 50% 25%, ${TOWN_RARITY_META[focusedPrize.item.rarity].color}28, #fffdf6 72%)`,
-                    boxShadow: `0 0 22px ${TOWN_RARITY_META[focusedPrize.item.rarity].color}45`,
+                    boxShadow: `3px 3px 0 0 ${TOWN_RARITY_META[focusedPrize.item.rarity].borderColor}`,
                   }}
                 >
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <span
-                      className="rounded-lg border px-2.5 py-0.5 text-xs font-black"
+                      className="px-badge text-xs"
                       style={{
                         backgroundColor: TOWN_RARITY_META[focusedPrize.item.rarity].bgColor,
                         borderColor: TOWN_RARITY_META[focusedPrize.item.rarity].borderColor,
@@ -612,11 +612,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                       {TOWN_RARITY_META[focusedPrize.item.rarity].label}
                     </span>
                     {focusedPrize.isNew ? (
-                      <span className="animate-bounce rounded-lg border-2 border-amber-700 bg-gradient-to-r from-amber-300 to-yellow-200 px-2.5 py-0.5 text-xs font-black text-amber-950">
-                        ✨ 新收藏!
+                      <span className="px-badge animate-bounce border-[#2a170b] bg-[#fde047] text-xs text-[#3b210e]">
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>新收藏!</span>
                       </span>
                     ) : (
-                      <span className="rounded-lg border border-[#c89454] bg-[#f7e7c4] px-2 py-0.5 text-[11px] font-bold text-[#6e421f]">
+                      <span className="px-badge border-[#2a170b] bg-[#f7e7c4] text-[11px] text-[#3b210e]">
                         已拥有 ×{meta.gachaOwned[focusedPrize.item.id] ?? 1}
                       </span>
                     )}
@@ -624,23 +625,23 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
                   {/* Prize Pedestal */}
                   <div
-                    className="mt-4 flex h-24 w-24 items-center justify-center rounded-2xl border-[3px] text-5xl shadow-inner"
+                    className="mt-4 flex h-24 w-24 items-center justify-center border-[3px] text-5xl"
                     style={{
                       borderColor: TOWN_RARITY_META[focusedPrize.item.rarity].borderColor,
                       backgroundColor: `${TOWN_RARITY_META[focusedPrize.item.rarity].bgColor}`,
-                      boxShadow: `0 0 20px ${TOWN_RARITY_META[focusedPrize.item.rarity].color}66`,
+                      boxShadow: `3px 3px 0 0 #2a170b`,
                     }}
                   >
                     <span className="anim-bob">{focusedPrize.item.emoji}</span>
                   </div>
 
-                  <h3 className="mt-3.5 text-lg font-black text-[#3d2210]">
+                  <h3 className="mt-3.5 text-lg font-black text-[var(--px-fg)]">
                     {focusedPrize.item.name}
                   </h3>
-                  <p className="mt-1 max-w-md text-xs leading-relaxed font-medium text-[#6e421f]">
+                  <p className="mt-1 max-w-md text-xs leading-relaxed font-medium text-[var(--px-muted)]">
                     {focusedPrize.item.desc}
                   </p>
-                  <p className="mt-2 rounded-lg border border-[#e3c898] bg-[#fff5dc] px-3 py-1.5 text-xs font-bold italic text-[#7c4a1d]">
+                  <p className="mt-2 border-2 border-[var(--px-card-border)] bg-[#fff5dc] px-3 py-1.5 text-xs font-bold italic text-[#7c4a1d]">
                     {focusedPrize.item.flavor}
                   </p>
                 </div>
@@ -648,11 +649,11 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 /* 5-Pull Multi Showcase */
                 <div className="flex flex-1 flex-col justify-between gap-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-sm font-black text-[#3d2210]">
-                      <Gift className="h-4 w-4 text-pink-600" />
+                    <div className="flex items-center gap-1.5 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="treasure" size={16} />
                       <span>五连抽开蛋结果！</span>
                     </div>
-                    <span className="text-[11px] font-bold text-[#754822]">
+                    <span className="text-[11px] font-bold text-[var(--px-muted)]">
                       点击任意奖品查看台词
                     </span>
                   </div>
@@ -671,29 +672,30 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                           }}
                           style={{
                             animationDelay: `${idx * 75}ms`,
-                            borderColor: rm.borderColor,
+                            borderColor: active ? '#2a170b' : rm.borderColor,
                             background: `linear-gradient(180deg, ${rm.color}24 0%, #fffdf8 100%)`,
-                            boxShadow:
-                              prize.item.rarity === 'legendary' || prize.item.rarity === 'epic'
-                                ? `0 0 12px ${rm.color}66`
-                                : undefined,
+                            boxShadow: active
+                              ? '0 0 0 2px #f59e0b, 3px 3px 0 0 #2a170b'
+                              : `2px 2px 0 0 ${rm.borderColor}`,
                           }}
-                          className={`gacha-prize-pop relative flex min-w-0 flex-col items-center rounded-xl border-2 p-2 text-center transition-transform hover:-translate-y-0.5 ${
-                            active ? 'ring-2 ring-[#593318] ring-offset-1' : ''
-                          }`}
+                          className="gacha-prize-pop relative flex min-w-0 cursor-pointer flex-col items-center border-2 p-2 text-center transition-transform hover:-translate-y-0.5"
                         >
                           {prize.isNew && (
-                            <span className="absolute -right-1 -top-2 rounded-md border border-amber-800 bg-amber-300 px-1 py-0.5 text-[9px] font-black text-amber-950 shadow-xs">
-                              ✨新!
+                            <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fde047] px-1 py-0.5 text-[9px] text-[#3b210e]">
+                              NEW
                             </span>
                           )}
                           <span className="text-2xl sm:text-3xl">{prize.item.emoji}</span>
-                          <span className="mt-1 line-clamp-1 text-[10px] font-black text-[#3d2210]">
+                          <span className="mt-1 line-clamp-1 text-[10px] font-black text-[var(--px-fg)]">
                             {prize.item.name}
                           </span>
                           <span
-                            className="mt-1 rounded px-1.5 py-0.5 text-[9px] font-black"
-                            style={{ backgroundColor: rm.bgColor, color: rm.textColor }}
+                            className="mt-1 border px-1.5 py-0.5 text-[9px] font-black"
+                            style={{
+                              backgroundColor: rm.bgColor,
+                              borderColor: rm.borderColor,
+                              color: rm.textColor,
+                            }}
                           >
                             {rm.label}
                           </span>
@@ -704,42 +706,44 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
                   {/* Focused Prize Detail Strip */}
                   <div
-                    className="rounded-xl border-2 p-3"
+                    className="border-2 bg-[#fffdf7] p-3"
                     style={{
                       borderColor: TOWN_RARITY_META[focusedPrize.item.rarity].borderColor,
-                      backgroundColor: '#fffdf7',
+                      boxShadow: '2px 2px 0 0 rgba(42,23,11,0.28)',
                     }}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="text-2xl">{focusedPrize.item.emoji}</span>
                         <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-black text-[#3d2210]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-black text-[var(--px-fg)]">
                               {focusedPrize.item.name}
                             </span>
                             <span
-                              className="rounded px-1.5 py-0.5 text-[10px] font-black"
+                              className="px-badge text-[10px]"
                               style={{
                                 backgroundColor: TOWN_RARITY_META[focusedPrize.item.rarity].bgColor,
+                                borderColor: TOWN_RARITY_META[focusedPrize.item.rarity].borderColor,
                                 color: TOWN_RARITY_META[focusedPrize.item.rarity].textColor,
                               }}
                             >
                               {TOWN_RARITY_META[focusedPrize.item.rarity].label}
                             </span>
                             {focusedPrize.isNew && (
-                              <span className="rounded bg-amber-300 px-1.5 py-0.5 text-[10px] font-black text-amber-950">
-                                ✨ 新收藏!
+                              <span className="px-badge border-[#2a170b] bg-[#fde047] text-[10px] text-[#3b210e]">
+                                <PixelUiIcon name="sparkle" size={10} />
+                                <span>新收藏!</span>
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs font-medium text-[#6e421f]">
+                          <p className="mt-0.5 text-xs font-medium text-[var(--px-muted)]">
                             {focusedPrize.item.desc}
                           </p>
                         </div>
                       </div>
                     </div>
-                    <p className="mt-2 rounded-lg bg-[#fdf2d0] px-2.5 py-1 text-[11px] font-bold italic text-[#7c4a1d]">
+                    <p className="mt-2 border border-[var(--px-card-border)] bg-[#fdf2d0] px-2.5 py-1 text-[11px] font-bold italic text-[#7c4a1d]">
                       {focusedPrize.item.flavor}
                     </p>
                   </div>
@@ -748,12 +752,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 /* Idle Welcome Showcase */
                 <div className="flex flex-1 flex-col justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
-                      <Star className="h-4 w-4 text-amber-500" />
+                    <div className="flex items-center gap-2 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="star" size={16} />
                       <span>本期夜市精选隐藏传说款</span>
                     </div>
-                    <p className="mt-1 text-xs font-medium text-[#754822]">
-                      投下 🍯 蜜罐币转动摇杆即可开出惊喜像素玩偶！五连抽立省 5 🍯 蜜罐币，欧皇附体还能一发入魂！
+                    <p className="mt-1 text-xs font-medium text-[var(--px-muted)]">
+                      投下蜜罐币转动摇杆即可开出惊喜像素玩偶！五连抽立省 5 枚蜜罐币，欧皇附体还能一发入魂！
                     </p>
                   </div>
 
@@ -764,27 +768,28 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                       return (
                         <div
                           key={leg.id}
-                          className="flex items-center gap-3 rounded-xl border-2 p-3"
+                          className="flex items-center gap-3 border-2 p-3"
                           style={{
                             borderColor: rm.borderColor,
                             background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                            boxShadow: '2px 2px 0 0 rgba(42,23,11,0.3)',
                           }}
                         >
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-amber-500 bg-[#451a03] text-2xl shadow-sm">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#451a03] text-2xl">
                             {leg.emoji}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-xs font-black text-[#3d2210]">
+                              <span className="truncate text-xs font-black text-[var(--px-fg)]">
                                 {leg.name}
                               </span>
                               {owned && (
-                                <span className="shrink-0 rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-black text-emerald-800">
+                                <span className="px-badge shrink-0 border-[#166534] bg-[#dcfce7] px-1 py-0.5 text-[9px] text-[#14532d]">
                                   已拥有
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] font-medium text-[#754822]">
+                            <p className="mt-0.5 line-clamp-2 text-[11px] font-medium text-[var(--px-muted)]">
                               {leg.desc}
                             </p>
                           </div>
@@ -793,28 +798,32 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     })}
                   </div>
 
-                  <div className="rounded-xl border border-[#e2c696] bg-[#fff5dc] px-3 py-2 text-[11px] font-semibold text-[#6e421f]">
-                    💡 蜜罐币不足？可以去 <strong>🎣 绒溪鱼塘垂钓</strong>、<strong>🌾 像素农场收获</strong>、
-                    <strong>♨️ 温泉观星</strong> 或 <strong>🛏️ 猛鬼宿舍</strong> 赚取通用蜜罐币！
+                  <div className="flex items-start gap-2 border-2 border-[var(--px-card-border)] bg-[#fff5dc] px-3 py-2 text-[11px] font-semibold text-[var(--px-muted)]">
+                    <PixelUiIcon name="guide" size={14} className="mt-0.5" />
+                    <span>
+                      蜜罐币不足？可以去 <strong>绒溪鱼塘垂钓</strong>、<strong>像素农场收获</strong>、
+                      <strong>温泉观星</strong> 或 <strong>猛鬼宿舍</strong> 赚取通用蜜罐币！
+                    </span>
                   </div>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Bottom Section: 🧸 我的扭蛋收藏柜 (X/16) */}
-          <div className="rounded-2xl border-2 border-[#c89454] bg-[#fff8e8] p-4">
+          {/* Bottom Section: 我的扭蛋收藏柜 (X/16) */}
+          <div className="px-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-black text-[#3d2210] sm:text-base">
-                  <span>🧸 我的扭蛋收藏柜</span>
-                  <span className="rounded-lg border border-[#8b5a2b]/40 bg-[#fde08d] px-2 py-0.5 text-xs font-black text-[#3d2210]">
+                <h3 className="flex items-center gap-2 text-sm font-black text-[var(--px-fg)] sm:text-base">
+                  <PixelUiIcon name="chest" size={16} />
+                  <span>我的扭蛋收藏柜</span>
+                  <span className="px-plate text-xs">
                     {ownedUniqueCount}/{GACHA_ITEMS.length}
                   </span>
                 </h3>
               </div>
 
-              {/* Filter Pills */}
+              {/* Filter Tabs */}
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -827,15 +836,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   <button
                     key={f.id}
                     type="button"
+                    data-active={filter === f.id ? 'true' : undefined}
                     onClick={() => {
                       soundEngine.playClick();
                       setFilter(f.id);
                     }}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition-colors ${
-                      filter === f.id
-                        ? 'border-[#593318] bg-[#fde08d] text-[#3d2210]'
-                        : 'border-[#d4a66a] bg-[#fffdf7] text-[#754822] hover:bg-[#fdf2d0]'
-                    }`}
+                    className="px-tab px-2.5 py-1 text-[11px]"
                   >
                     {f.label}
                   </button>
@@ -844,9 +850,9 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             </div>
 
             {/* Collection Progress Bar */}
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full border border-[#c89454] bg-[#e9d5aa]">
+            <div className="px-bar mt-2.5 h-3 w-full">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-rose-400 via-amber-400 to-purple-500 transition-all duration-300"
+                className="px-bar-fill bg-gradient-to-r from-rose-400 via-amber-400 to-purple-500 transition-all duration-300"
                 style={{ width: `${(ownedUniqueCount / GACHA_ITEMS.length) * 100}%` }}
               />
             </div>
@@ -854,12 +860,15 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             {/* Selected Shelf Item Detail Banner */}
             {selectedShelfItem && (meta.gachaOwned[selectedShelfItem.id] ?? 0) > 0 && (
               <div
-                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 bg-[#fffdf7] p-3"
-                style={{ borderColor: TOWN_RARITY_META[selectedShelfItem.rarity].borderColor }}
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 border-2 bg-[#fffdf7] p-3"
+                style={{
+                  borderColor: TOWN_RARITY_META[selectedShelfItem.rarity].borderColor,
+                  boxShadow: '3px 3px 0 0 rgba(42,23,11,0.32)',
+                }}
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 text-2xl"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center border-2 text-2xl"
                     style={{
                       borderColor: TOWN_RARITY_META[selectedShelfItem.rarity].borderColor,
                       backgroundColor: TOWN_RARITY_META[selectedShelfItem.rarity].bgColor,
@@ -868,24 +877,25 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     {selectedShelfItem.emoji}
                   </div>
                   <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-black text-[#3d2210]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-black text-[var(--px-fg)]">
                         {selectedShelfItem.name}
                       </span>
                       <span
-                        className="rounded px-1.5 py-0.5 text-[10px] font-black"
+                        className="px-badge text-[10px]"
                         style={{
                           backgroundColor: TOWN_RARITY_META[selectedShelfItem.rarity].bgColor,
+                          borderColor: TOWN_RARITY_META[selectedShelfItem.rarity].borderColor,
                           color: TOWN_RARITY_META[selectedShelfItem.rarity].textColor,
                         }}
                       >
                         {TOWN_RARITY_META[selectedShelfItem.rarity].label}
                       </span>
-                      <span className="text-[11px] font-bold text-[#754822]">
+                      <span className="text-[11px] font-bold text-[var(--px-muted)]">
                         ×{meta.gachaOwned[selectedShelfItem.id]}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs font-medium text-[#6e421f]">
+                    <p className="mt-0.5 text-xs font-medium text-[var(--px-muted)]">
                       {selectedShelfItem.desc}
                     </p>
                     <p className="mt-0.5 text-[11px] font-bold italic text-[#8a511e]">
@@ -896,10 +906,10 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 <button
                   type="button"
                   onClick={() => setSelectedShelfItem(null)}
-                  className="rounded-lg p-1 text-[#754822] hover:bg-[#593318]/10"
+                  className="px-btn px-btn-icon text-xs"
                   aria-label="收起藏品详情"
                 >
-                  <X className="h-4 w-4" />
+                  ×
                 </button>
               </div>
             )}
@@ -922,23 +932,18 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                         setSelectedShelfItem(isSelected ? null : item);
                       }
                     }}
-                    className={`relative flex min-w-0 flex-col items-start rounded-xl border-2 p-2.5 text-left transition-all ${
+                    className={`relative flex min-w-0 flex-col items-start border-2 p-2.5 text-left transition-transform ${
                       owned
-                        ? `cursor-pointer bg-[#fffdf8] hover:-translate-y-0.5 ${
-                            isSelected ? 'ring-2 ring-amber-400' : ''
-                          }`
-                        : 'cursor-default border-[#d1b993] bg-[#efe2c6]/80 opacity-85'
+                        ? 'cursor-pointer bg-[#fffdf8] hover:-translate-y-0.5'
+                        : 'cursor-default border-[#b89b6e] bg-[#efe2c6]/85 opacity-85'
                     }`}
                     style={
                       owned
                         ? {
-                            borderColor: rm.borderColor,
-                            boxShadow:
-                              item.rarity === 'legendary'
-                                ? `0 0 12px ${rm.color}55, 0 2px 0 0 ${rm.borderColor}`
-                                : item.rarity === 'epic'
-                                  ? `0 0 8px ${rm.color}40, 0 2px 0 0 ${rm.borderColor}`
-                                  : `0 2px 0 0 ${rm.borderColor}`,
+                            borderColor: isSelected ? '#2a170b' : rm.borderColor,
+                            boxShadow: isSelected
+                              ? '0 0 0 2px #f59e0b, 3px 3px 0 0 #2a170b'
+                              : `2px 2px 0 0 ${rm.borderColor}`,
                           }
                         : undefined
                     }
@@ -946,37 +951,47 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     {/* Top Row: Emoji + Rarity + Count */}
                     <div className="flex w-full items-center justify-between gap-1">
                       <div
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border text-xl"
+                        className="flex h-10 w-10 items-center justify-center border-2 text-xl"
                         style={
                           owned
                             ? {
-                                borderColor: `${rm.borderColor}80`,
+                                borderColor: rm.borderColor,
                                 backgroundColor: rm.bgColor,
                               }
                             : {
-                                borderColor: '#bda57e',
+                                borderColor: '#8c724c',
                                 backgroundColor: '#dbc7a2',
                               }
                         }
                       >
-                        <span className={owned ? '' : 'opacity-30 grayscale blur-[1px]'}>
-                          {owned ? item.emoji : '❔'}
-                        </span>
+                        {owned ? (
+                          <span>{item.emoji}</span>
+                        ) : (
+                          <PixelUiIcon name="lock" size={16} className="opacity-65" />
+                        )}
                       </div>
 
                       <div className="flex flex-col items-end gap-1">
                         <span
-                          className="rounded px-1.5 py-0.5 text-[9px] font-black"
+                          className="border px-1.5 py-0.5 text-[9px] font-black"
                           style={
                             owned
-                              ? { backgroundColor: rm.bgColor, color: rm.textColor }
-                              : { backgroundColor: '#c7b18b', color: '#593318' }
+                              ? {
+                                  backgroundColor: rm.bgColor,
+                                  borderColor: rm.borderColor,
+                                  color: rm.textColor,
+                                }
+                              : {
+                                  backgroundColor: '#c7b18b',
+                                  borderColor: '#754a26',
+                                  color: '#3b210e',
+                                }
                           }
                         >
                           {rm.label}
                         </span>
                         {owned && (
-                          <span className="rounded bg-[#fde08d] px-1.5 py-0.5 text-[10px] font-black text-[#3d2210]">
+                          <span className="border border-[#2a170b] bg-[#fde08d] px-1.5 py-0.5 text-[10px] font-black text-[#2a170b]">
                             ×{count}
                           </span>
                         )}
@@ -984,10 +999,10 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                     </div>
 
                     {/* Name & Witty Description */}
-                    <div className="mt-2 line-clamp-1 w-full text-xs font-black text-[#3d2210]">
+                    <div className="mt-2 line-clamp-1 w-full text-xs font-black text-[var(--px-fg)]">
                       {owned ? item.name : '未解锁藏品'}
                     </div>
-                    <p className="mt-0.5 line-clamp-2 w-full text-[10px] leading-snug font-medium text-[#754822]">
+                    <p className="mt-0.5 line-clamp-2 w-full text-[10px] leading-snug font-medium text-[var(--px-muted)]">
                       {owned ? item.desc : '在风语酒馆的幸运扭蛋机中试试手气即可收入囊中~'}
                     </p>
                     {owned && (
@@ -1001,7 +1016,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             </div>
 
             {filteredShelfItems.length === 0 && (
-              <div className="py-6 text-center text-xs font-bold text-[#754822]">
+              <div className="py-6 text-center text-xs font-bold text-[var(--px-muted)]">
                 当前筛选分类下暂无藏品~
               </div>
             )}

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Heart, Loader2, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import {
   api,
   type GuestbookCardColor,
@@ -8,6 +7,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { getEquippedTitle, type PassportTitleDef } from '../lib/townPassport';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface GuestbookModalProps {
   open: boolean;
@@ -341,6 +341,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
   return (
     <div
+      data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
       onClick={() => {
         soundEngine.playClick();
@@ -350,49 +351,33 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       aria-modal="true"
       aria-label="东东小屋像素明信片访客留言板"
     >
-      {/* Stardew Wooden Corkboard Outer Frame */}
+      {/* Handcrafted 16-bit Pixel RPG Modal Shell */}
       <div
-        className="relative flex w-full max-w-4xl max-h-[92vh] flex-col overflow-hidden rounded-xl border-4 border-[#5c361a] bg-[#8b5a2b]"
-        style={{
-          boxShadow: '0 8px 0 #3f220e, inset 0 2px 0 #b8814a',
-        }}
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Wooden Top Header Plank */}
-        <div
-          className="relative flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-4 border-[#5c361a] px-4 py-3 text-[#fef3c7]"
-          style={{
-            background:
-              'repeating-linear-gradient(90deg, #7c4a21 0px, #7c4a21 48px, #72431d 48px, #72431d 96px)',
-          }}
-        >
-          {/* Decorative Brass Corner Rivets */}
-          <span className="pointer-events-none absolute left-2 top-2 h-2 w-2 rounded-full border border-[#5c361a] bg-[#fbbf24]" />
-          <span className="pointer-events-none absolute right-2 top-2 h-2 w-2 rounded-full border border-[#5c361a] bg-[#fbbf24]" />
-
-          <div className="flex items-center gap-2.5 pl-2">
-            <span
-              className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#5c361a] bg-[#fef3c7] text-xl"
-              style={{ boxShadow: '0 2px 0 #451a03' }}
-            >
-              📋
+        {/* Pixel Wooden Header */}
+        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="mail" size={18} />
             </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold tracking-wide text-[#fffbeb] sm:text-lg">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
                   东东小屋 · 像素明信片访客留言板
                 </h2>
-                <span className="rounded-md border-2 border-[#5c361a] bg-[#fde68a] px-2 py-0.5 text-xs font-bold text-[#78350f]">
+                <span className="px-plate text-xs">
                   {entries.length} 张明信片
                 </span>
               </div>
-              <p className="text-xs text-[#fde68a]/90">
+              <p className="text-[11px] font-semibold text-[var(--px-head-fg)]/80 sm:text-xs">
                 写下一张温暖的像素明信片，用木图钉永久钉在东东小屋的软木墙上吧！
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pr-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -401,11 +386,14 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               }}
               disabled={loading}
               title="刷新明信片墙"
-              className="flex items-center gap-1 rounded-lg border-2 border-[#5c361a] bg-[#fef3c7] px-2.5 py-1.5 text-xs font-bold text-[#78350f] transition-transform hover:bg-[#fde68a] active:translate-y-0.5 disabled:opacity-60"
-              style={{ boxShadow: '0 2px 0 #451a03' }}
+              className="px-btn disabled:opacity-60"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">刷新</span>
+              <PixelUiIcon
+                name="backup"
+                size={14}
+                className={loading ? 'animate-pulse' : ''}
+              />
+              <span className="hidden sm:inline">{loading ? '刷新中' : '刷新'}</span>
             </button>
             <button
               type="button"
@@ -414,10 +402,10 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 onClose();
               }}
               title="关闭 (ESC)"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#5c361a] bg-[#ef4444] text-white transition-transform hover:bg-[#dc2626] active:translate-y-0.5"
-              style={{ boxShadow: '0 2px 0 #7f1d1d' }}
+              aria-label="关闭访客留言板"
+              className="px-close text-sm font-black"
             >
-              <X className="h-4 w-4" />
+              ×
             </button>
           </div>
         </div>
@@ -431,27 +419,27 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               'radial-gradient(rgba(92, 54, 26, 0.22) 1.25px, transparent 1.25px), radial-gradient(rgba(254, 243, 199, 0.22) 1px, transparent 1px)',
             backgroundSize: '18px 18px',
             backgroundPosition: '0 0, 9px 9px',
-            boxShadow: 'inset 0 4px 0 rgba(69, 26, 3, 0.35)',
+            boxShadow: 'inset 0 4px 0 rgba(42, 23, 11, 0.35)',
           }}
         >
           {/* Top Postcard Composer */}
           <form
             onSubmit={handleSubmit}
-            className="relative mb-6 rounded-xl border-[3px] p-3.5 sm:p-4"
+            className="relative mb-6 border-[3px] p-3.5 sm:p-4"
             style={{
               backgroundColor: activePaper.cardBg,
-              borderColor: activePaper.cardBorder,
-              boxShadow: '0 5px 0 rgba(69, 26, 3, 0.42)',
+              borderColor: '#2a170b',
+              boxShadow: `inset 0 0 0 2px ${activePaper.cardBorder}, 4px 4px 0 rgba(42, 23, 11, 0.45)`,
             }}
           >
-            {/* Wooden Corner Tacks on Composer */}
+            {/* Square Pixel Brass Corner Tacks on Composer */}
             <span
-              className="pointer-events-none absolute -top-2.5 left-4 h-4 w-4 rounded-full border-2 border-[#78350f] bg-[#f59e0b]"
-              style={{ boxShadow: '0 2px 0 rgba(69, 26, 3, 0.45)' }}
+              className="pointer-events-none absolute -top-2 left-4 h-3.5 w-3.5 border-2 border-[#2a170b] bg-[#f59e0b]"
+              style={{ boxShadow: '0 2px 0 rgba(42, 23, 11, 0.45)' }}
             />
             <span
-              className="pointer-events-none absolute -top-2.5 right-4 h-4 w-4 rounded-full border-2 border-[#78350f] bg-[#f59e0b]"
-              style={{ boxShadow: '0 2px 0 rgba(69, 26, 3, 0.45)' }}
+              className="pointer-events-none absolute -top-2 right-4 h-3.5 w-3.5 border-2 border-[#2a170b] bg-[#f59e0b]"
+              style={{ boxShadow: '0 2px 0 rgba(42, 23, 11, 0.45)' }}
             />
 
             {/* Composer Identity & Stamp Preview Row */}
@@ -461,7 +449,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 text-lg"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center border-2 text-lg"
                   style={{
                     backgroundColor: activePaper.stampBg,
                     borderColor: activePaper.stampBorder,
@@ -487,14 +475,14 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                       maxLength={24}
                       onChange={(e) => setNickname(e.target.value)}
                       placeholder="你的昵称"
-                      className="w-36 rounded-md border-2 bg-white/90 px-2 py-0.5 text-sm font-bold outline-none focus:ring-2 focus:ring-amber-400 sm:w-44"
+                      className="w-36 border-2 bg-white/95 px-2 py-0.5 text-sm font-bold outline-none focus:bg-white sm:w-44"
                       style={{
-                        borderColor: activePaper.stampBorder,
+                        borderColor: '#2a170b',
                         color: activePaper.textColor,
                       }}
                     />
                     <span
-                      className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold"
+                      className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-xs font-bold"
                       style={{
                         backgroundColor: equippedTitle.bg,
                         color: equippedTitle.color,
@@ -510,7 +498,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
               {/* Perforated Postage Stamp Preview */}
               <div
-                className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-md border-2 border-dashed"
+                className="flex h-11 w-11 shrink-0 flex-col items-center justify-center border-2 border-dashed"
                 style={{
                   backgroundColor: activePaper.stampBg,
                   borderColor: activePaper.stampBorder,
@@ -547,21 +535,21 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         soundEngine.playClick();
                         setCardColor(paper.id);
                       }}
-                      className={`flex items-center gap-1 rounded-md border-2 px-2 py-1 text-xs font-bold transition-transform active:translate-y-0.5 ${
-                        selected ? 'scale-[1.03]' : 'opacity-80 hover:opacity-100'
+                      className={`flex cursor-pointer items-center gap-1 border-2 px-2 py-1 text-xs font-bold transition-transform active:translate-y-0.5 ${
+                        selected ? '-translate-y-0.5' : 'opacity-85 hover:opacity-100'
                       }`}
                       style={{
                         backgroundColor: paper.swatch,
-                        borderColor: selected ? paper.cardBorder : '#a16207',
+                        borderColor: selected ? '#2a170b' : paper.cardBorder,
                         color: paper.textColor,
-                        boxShadow: selected ? `0 2px 0 ${paper.cardBorder}` : 'none',
+                        boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
                       }}
                     >
                       <span
-                        className="inline-block h-2.5 w-2.5 rounded-full border"
+                        className="inline-block h-2.5 w-2.5 border"
                         style={{
                           backgroundColor: paper.headerBorder,
-                          borderColor: paper.cardBorder,
+                          borderColor: '#2a170b',
                         }}
                       />
                       {paper.label}
@@ -589,13 +577,13 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         soundEngine.playClick();
                         setMoodSticker(st.emoji);
                       }}
-                      className={`flex h-7 w-7 items-center justify-center rounded-md border-2 text-sm transition-transform active:translate-y-0.5 ${
-                        selected ? 'scale-110' : 'bg-white/70 hover:bg-white'
+                      className={`flex h-7 w-7 cursor-pointer items-center justify-center border-2 text-sm transition-transform active:translate-y-0.5 ${
+                        selected ? '-translate-y-0.5' : 'bg-white/75 hover:bg-white'
                       }`}
                       style={{
                         backgroundColor: selected ? activePaper.stampBg : undefined,
-                        borderColor: selected ? activePaper.cardBorder : '#d6b28a',
-                        boxShadow: selected ? `0 2px 0 ${activePaper.cardBorder}` : 'none',
+                        borderColor: selected ? '#2a170b' : activePaper.stampBorder,
+                        boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
                       }}
                     >
                       {st.emoji}
@@ -617,9 +605,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 }}
                 onKeyDown={handleTextareaKeyDown}
                 placeholder="写下你的来访感言、心情小记、钓鱼战绩或游戏好友码吧～（Ctrl+Enter 快捷钉上墙）"
-                className="w-full resize-none rounded-lg border-2 bg-white/85 px-3 py-2 text-sm leading-6 outline-none focus:bg-white focus:ring-2 focus:ring-amber-400"
+                className="w-full resize-none border-2 bg-white/90 px-3 py-2 text-sm leading-6 outline-none focus:bg-white"
                 style={{
-                  borderColor: activePaper.stampBorder,
+                  borderColor: '#2a170b',
                   color: activePaper.textColor,
                   backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${activePaper.ruleColor} 24px)`,
                 }}
@@ -628,18 +616,19 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
             {/* Error + Submit Footer */}
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span
                   className={`font-mono font-bold ${
-                    charCount > 200 ? 'text-rose-600' : ''
+                    charCount > 200 ? 'text-rose-700' : ''
                   }`}
                   style={charCount <= 200 ? { color: activePaper.subTextColor } : undefined}
                 >
                   {charCount} / 220 字
                 </span>
                 {submitError && (
-                  <span className="rounded bg-rose-100 px-2 py-0.5 font-bold text-rose-700">
-                    ⚠️ {submitError}
+                  <span className="inline-flex items-center gap-1 border-2 border-[#991b1b] bg-rose-100 px-2 py-0.5 font-bold text-rose-800">
+                    <PixelUiIcon name="warning" size={13} />
+                    <span>{submitError}</span>
                   </span>
                 )}
               </div>
@@ -647,18 +636,17 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               <button
                 type="submit"
                 disabled={submitting || message.trim().length < 2}
-                className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#78350f] bg-[#f59e0b] px-4 py-1.5 text-sm font-extrabold text-[#451a03] transition-transform hover:bg-[#fbbf24] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-55"
-                style={{ boxShadow: '0 3px 0 #78350f' }}
+                className="px-btn px-btn-accent px-4 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    正在钉上墙...
+                    <PixelUiIcon name="clock" size={14} className="animate-pulse" />
+                    <span>正在钉上墙...</span>
                   </>
                 ) : (
                   <>
-                    <Send className="h-3.5 w-3.5" />
-                    📮 钉上明信片墙
+                    <PixelUiIcon name="mail" size={14} />
+                    <span>钉上明信片墙</span>
                   </>
                 )}
               </button>
@@ -666,38 +654,42 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
           </form>
 
           {/* Corkboard Section Divider */}
-          <div className="mb-4 flex items-center justify-between">
-            <div className="inline-flex items-center gap-1.5 rounded-md border-2 border-[#5c361a] bg-[#fef3c7] px-3 py-1 text-xs font-extrabold text-[#78350f]"
-              style={{ boxShadow: '0 2px 0 #5c361a' }}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-              软木墙访客明信片（最新 {entries.length} 条）
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-plate text-xs">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>软木墙访客明信片（最新 {entries.length} 条）</span>
             </div>
-            <span className="hidden text-xs font-bold text-[#451a03]/85 sm:inline">
-              点击明信片右下角 ❤️ 为喜欢的留言点赞
+            <span className="hidden items-center gap-1 text-xs font-bold text-[#3b210e] sm:inline-flex">
+              <span>点击明信片右下角</span>
+              <PixelUiIcon name="heart" size={13} />
+              <span>为喜欢的留言点赞</span>
             </span>
           </div>
 
           {/* Gallery States */}
           {loading && entries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#5c361a]/60 bg-[#fef3c7]/80 py-12 text-[#78350f]">
-              <Loader2 className="mb-2 h-7 w-7 animate-spin" />
+            <div className="px-card flex flex-col items-center justify-center py-12 text-[var(--px-muted)]">
+              <PixelUiIcon name="clock" size={26} className="mb-2 animate-pulse" />
               <p className="text-sm font-bold">正在擦拭软木墙、整理访客明信片...</p>
             </div>
           ) : loadError ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border-2 border-[#991b1b] bg-[#fef2f2] p-6 text-center text-[#991b1b]">
-              <p className="mb-3 text-sm font-bold">⚠️ {loadError}</p>
+            <div className="px-card flex flex-col items-center justify-center border-[#991b1b] bg-[#fef2f2] p-6 text-center text-[#991b1b]">
+              <p className="mb-3 inline-flex items-center gap-1.5 text-sm font-bold">
+                <PixelUiIcon name="warning" size={16} />
+                <span>{loadError}</span>
+              </p>
               <button
                 type="button"
                 onClick={() => void fetchEntries()}
-                className="rounded-lg border-2 border-[#991b1b] bg-white px-3.5 py-1.5 text-xs font-bold hover:bg-rose-50"
+                className="px-btn"
               >
-                重新加载明信片墙
+                <PixelUiIcon name="backup" size={13} />
+                <span>重新加载明信片墙</span>
               </button>
             </div>
           ) : entries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#5c361a]/60 bg-[#fffbeb]/85 py-12 text-center text-[#78350f]">
-              <span className="mb-2 text-3xl">📮</span>
+            <div className="px-card flex flex-col items-center justify-center py-12 text-center text-[var(--px-muted)]">
+              <PixelUiIcon name="mail" size={28} className="mb-2" />
               <p className="text-sm font-bold">软木墙还是空空的，来钉上第一张像素明信片吧！</p>
             </div>
           ) : (
@@ -712,27 +704,27 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 return (
                   <article
                     key={entry.id}
-                    className={`group relative flex min-w-0 flex-col justify-between rounded-xl border-[3px] p-3.5 pt-4 transition-transform duration-150 hover:rotate-0 hover:-translate-y-0.5 ${pin.tilt}`}
+                    className={`group relative flex min-w-0 flex-col justify-between border-[3px] p-3.5 pt-4 transition-transform duration-150 hover:rotate-0 hover:-translate-y-0.5 ${pin.tilt}`}
                     style={{
                       backgroundColor: paper.cardBg,
-                      borderColor: paper.cardBorder,
-                      boxShadow: '0 4px 0 rgba(69, 26, 3, 0.42)',
+                      borderColor: '#2a170b',
+                      boxShadow: `inset 0 0 0 2px ${paper.cardBorder}, 4px 4px 0 rgba(42, 23, 11, 0.45)`,
                     }}
                   >
-                    {/* Playful Pixel Pushpin */}
+                    {/* Playful Square Pixel Pushpin */}
                     <div
-                      className={`pointer-events-none absolute -top-2.5 ${pin.pos} flex flex-col items-center`}
+                      className={`pointer-events-none absolute -top-2 ${pin.pos} flex flex-col items-center`}
                     >
                       <span
-                        className="relative block h-4 w-4 rounded-full border-2"
+                        className="relative block h-3.5 w-3.5 border-2"
                         style={{
                           backgroundColor: pin.head,
-                          borderColor: pin.rim,
+                          borderColor: '#2a170b',
                           boxShadow: '0 2px 0 rgba(40, 20, 6, 0.45)',
                         }}
                       >
                         <span
-                          className="absolute left-0.5 top-0.5 h-1.5 w-1.5 rounded-full"
+                          className="absolute left-0.5 top-0.5 h-1 w-1"
                           style={{ backgroundColor: pin.highlight }}
                         />
                       </span>
@@ -740,11 +732,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
                     {/* Freshly Pinned Ribbon */}
                     {isFresh && (
-                      <span
-                        className="absolute -right-2 -top-2.5 rounded-md border-2 border-[#78350f] bg-[#fde047] px-2 py-0.5 text-[11px] font-extrabold text-[#78350f]"
-                        style={{ boxShadow: '0 2px 0 #78350f' }}
-                      >
-                        ✨ 刚钉上！
+                      <span className="px-badge absolute -right-2 -top-2.5 border-[#2a170b] bg-[#fde047] text-[11px] text-[#3b210e]">
+                        <PixelUiIcon name="sparkle" size={11} />
+                        <span>刚钉上！</span>
                       </span>
                     )}
 
@@ -756,7 +746,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 text-lg"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center border-2 text-lg"
                             style={{
                               backgroundColor: paper.stampBg,
                               borderColor: paper.stampBorder,
@@ -773,7 +763,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                             </div>
                             {entry.title_badge ? (
                               <span
-                                className="mt-0.5 inline-block max-w-full truncate rounded border px-1.5 py-0.5 text-[11px] font-bold"
+                                className="mt-0.5 inline-block max-w-full truncate border px-1.5 py-0.5 text-[11px] font-bold"
                                 style={{
                                   backgroundColor: paper.stampBg,
                                   borderColor: paper.stampBorder,
@@ -795,7 +785,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
                         {/* Corner Mood Postage Stamp */}
                         <div
-                          className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded border-2 border-dashed"
+                          className="flex h-10 w-10 shrink-0 flex-col items-center justify-center border-2 border-dashed"
                           style={{
                             backgroundColor: paper.stampBg,
                             borderColor: paper.stampBorder,
@@ -829,10 +819,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                       style={{ borderColor: paper.ruleColor }}
                     >
                       <span
-                        className="font-mono text-[11px] font-semibold"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold"
                         style={{ color: paper.subTextColor }}
                       >
-                        🕒 {entry.created_at}
+                        <PixelUiIcon name="clock" size={12} />
+                        <span>{entry.created_at}</span>
                       </span>
 
                       <button
@@ -840,17 +831,19 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         onClick={() => void handleLike(entry.id)}
                         disabled={isLiked || isLiking}
                         title={isLiked ? '你已经给这张明信片点过赞啦' : '给这张明信片点赞'}
-                        className={`inline-flex items-center gap-1 rounded-md border-2 px-2.5 py-0.5 text-xs font-extrabold transition-transform ${
+                        className={`inline-flex cursor-pointer items-center gap-1 border-2 px-2.5 py-0.5 text-xs font-extrabold transition-transform ${
                           isLiked
-                            ? 'cursor-default border-[#be123c] bg-[#ffe4e6] text-[#be123c]'
-                            : 'border-[#9f1239] bg-white/90 text-[#be123c] hover:bg-[#fff1f2] active:translate-y-0.5'
+                            ? 'cursor-default border-[#2a170b] bg-[#ffe4e6] text-[#be123c]'
+                            : 'border-[#2a170b] bg-white/95 text-[#be123c] hover:bg-[#fff1f2] active:translate-y-0.5'
                         }`}
                         style={{
-                          boxShadow: isLiked ? 'none' : '0 2px 0 rgba(159, 18, 57, 0.35)',
+                          boxShadow: isLiked ? 'none' : '0 2px 0 #2a170b',
                         }}
                       >
-                        <Heart
-                          className={`h-3.5 w-3.5 ${isLiked ? 'fill-[#e11d48] text-[#e11d48]' : ''}`}
+                        <PixelUiIcon
+                          name="heart"
+                          size={13}
+                          className={isLiked ? '' : 'opacity-75'}
                         />
                         <span>{isLiked ? '已赞' : '点赞'}</span>
                         <span className="font-mono">{entry.likes}</span>

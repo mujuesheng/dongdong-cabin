@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Search, X, Zap } from 'lucide-react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type CommandActionId =
   | 'arcade'
@@ -63,27 +63,23 @@ const CATEGORY_ORDER: readonly CommandCategory[] = EDITION.hasStudyFeatures
 
 const CATEGORY_STYLE: Record<
   CommandCategory,
-  { badge: string; dot: string; activePill: string }
+  { badge: string; icon: PixelUiIconName }
 > = {
   地区传送: {
-    badge: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200',
-    dot: 'bg-emerald-400',
-    activePill: 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100',
+    badge: 'border-[#166534] bg-[#dcfce7] text-[#14532d]',
+    icon: 'map',
   },
   特色玩法: {
-    badge: 'border-amber-400/35 bg-amber-500/15 text-amber-200',
-    dot: 'bg-amber-400',
-    activePill: 'border-amber-400/70 bg-amber-500/20 text-amber-100',
+    badge: 'border-[#92400e] bg-[#fef3c7] text-[#78350f]',
+    icon: 'arcade',
   },
   学习与资料: {
-    badge: 'border-sky-400/35 bg-sky-500/15 text-sky-200',
-    dot: 'bg-sky-400',
-    activePill: 'border-sky-400/70 bg-sky-500/20 text-sky-100',
+    badge: 'border-[#075985] bg-[#e0f2fe] text-[#0c4a6e]',
+    icon: 'books',
   },
   系统工具: {
-    badge: 'border-violet-400/35 bg-violet-500/15 text-violet-200',
-    dot: 'bg-violet-400',
-    activePill: 'border-violet-400/70 bg-violet-500/20 text-violet-100',
+    badge: 'border-[#5b21b6] bg-[#ede9fe] text-[#4c1d95]',
+    icon: 'settings',
   },
 };
 
@@ -806,17 +802,17 @@ export function CommandPaletteModal({
         type="button"
         onMouseEnter={() => setSelectedIndex(index)}
         onClick={() => executeEntry(entry)}
-        className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
+        className={`group flex w-full cursor-pointer items-center gap-3 border-2 px-3 py-2 text-left transition-colors ${
           isSelected
-            ? 'border-amber-400/70 bg-gradient-to-r from-amber-400/20 via-amber-500/12 to-indigo-500/15 text-amber-50'
-            : 'border-transparent bg-transparent text-slate-200 hover:border-slate-700/70 hover:bg-slate-800/45'
+            ? 'border-[var(--px-ink)] bg-[#fae094] text-[#2a170b] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#d49b38,2px_2px_0_0_var(--px-ink)]'
+            : 'border-transparent bg-transparent text-[var(--px-fg)] hover:border-[var(--px-card-border)] hover:bg-[var(--px-card-bg)]'
         }`}
       >
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-lg leading-none ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 text-lg leading-none ${
             isSelected
-              ? 'border-amber-300/60 bg-amber-950/70'
-              : 'border-slate-700/80 bg-slate-900/80'
+              ? 'border-[var(--px-ink)] bg-[#fff6e0]'
+              : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)]'
           }`}
         >
           {entry.emoji}
@@ -824,32 +820,34 @@ export function CommandPaletteModal({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span
-              className={`truncate text-sm font-bold ${
-                isSelected ? 'text-amber-100' : 'text-slate-100'
-              }`}
-            >
+            <span className="truncate text-sm font-black text-[var(--px-fg)]">
               {entry.title}
             </span>
             {entry.badge && (
-              <span className="shrink-0 rounded border border-amber-300/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200/90">
+              <span className="px-badge shrink-0 font-mono text-[10px]">
                 {entry.badge}
               </span>
             )}
           </div>
-          <p className="truncate text-xs text-slate-400">{entry.subtitle}</p>
+          <p
+            className={`truncate text-xs font-medium ${
+              isSelected ? 'text-[#593318]' : 'text-[var(--px-muted)]'
+            }`}
+          >
+            {entry.subtitle}
+          </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <span
-            className={`hidden rounded-md border px-1.5 py-0.5 text-[10px] font-semibold sm:inline-flex ${catStyle.badge}`}
+            className={`hidden border-2 px-1.5 py-0.5 text-[10px] font-black sm:inline-flex ${catStyle.badge}`}
           >
             {entry.category}
           </span>
           {isSelected && (
-            <span className="inline-flex items-center gap-0.5 rounded-md border border-amber-300/50 bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-              <CornerDownLeft className="h-3 w-3" />
-              直达
+            <span className="px-plate text-[10px]">
+              <PixelUiIcon name="play" size={10} />
+              <span>直达</span>
             </span>
           )}
         </div>
@@ -859,7 +857,7 @@ export function CommandPaletteModal({
 
   return (
     <div
-      data-px-theme="dungeon"
+      data-px-theme="cabin"
       role="dialog"
       aria-modal="true"
       aria-label="快捷传送"
@@ -867,22 +865,25 @@ export function CommandPaletteModal({
         soundEngine.playClick();
         onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/72 px-3 pt-10 sm:pt-14"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-10 sm:pt-14"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="px-modal max-h-[min(78vh,560px)] w-full max-w-xl"
       >
-        {/* Header + Search input */}
-        <div className="px-modal-head flex-col items-stretch gap-2 px-3.5 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Zap className="h-3.5 w-3.5 text-[#fbbf24]" />
-              <span className="text-xs font-black tracking-wide">
-                快捷传送
-              </span>
-            </div>
+        {/* Pixel RPG Ribbon Header */}
+        <div className="px-modal-head px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <PixelUiIcon name="compass" size={18} />
+            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              快捷传送与指令台
+            </h2>
+          </div>
 
+          <div className="flex items-center gap-2">
+            <span className="px-plate text-[11px]">
+              {filteredEntries.length} / {ALL_ENTRIES.length}
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -890,14 +891,21 @@ export function CommandPaletteModal({
                 onClose();
               }}
               aria-label="关闭指令栏"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/80 bg-slate-800/70 text-slate-400 transition-colors hover:border-amber-400/50 hover:text-amber-200"
+              className="px-close text-sm font-black"
             >
-              <X className="h-3.5 w-3.5" />
+              ×
             </button>
           </div>
+        </div>
 
+        {/* Search Input + Category Filter Tabs */}
+        <div className="shrink-0 space-y-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2.5">
           <div className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-amber-300/80" />
+            <PixelUiIcon
+              name="compass"
+              size={15}
+              className="pointer-events-none absolute left-3"
+            />
             <input
               ref={inputRef}
               type="text"
@@ -913,7 +921,7 @@ export function CommandPaletteModal({
               }
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-xl border border-amber-400/35 bg-slate-950/85 py-2.5 pr-9 pl-9 text-sm font-medium text-amber-50 placeholder-slate-400/80 outline-none transition-colors focus:border-amber-300/80"
+              className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] py-2 pr-9 pl-9 text-sm font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)]/75 outline-none focus:bg-[#fffdf6]"
             />
             {query && (
               <button
@@ -924,30 +932,28 @@ export function CommandPaletteModal({
                   inputRef.current?.focus();
                 }}
                 aria-label="清空搜索"
-                className="absolute right-2.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-amber-100"
+                className="px-btn absolute right-1.5 min-h-[22px] px-1.5 py-0 text-xs"
               >
-                <X className="h-3 w-3" />
+                ×
               </button>
             )}
           </div>
 
-          {/* Category filter pills */}
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {/* Category filter tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
+              data-active={categoryFilter === 'all' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
                 setCategoryFilter('all');
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-              className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-colors ${
-                categoryFilter === 'all'
-                  ? 'border-amber-300/75 bg-amber-400/20 text-amber-100'
-                  : 'border-slate-700/70 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-              }`}
+              className="px-tab px-2.5 py-1 text-[11px]"
             >
-              全部 ({ALL_ENTRIES.length})
+              <PixelUiIcon name="menu" size={12} />
+              <span>全部 ({ALL_ENTRIES.length})</span>
             </button>
             {CATEGORY_ORDER.map((cat) => {
               const active = categoryFilter === cat;
@@ -956,20 +962,17 @@ export function CommandPaletteModal({
                 <button
                   key={cat}
                   type="button"
+                  data-active={active ? 'true' : undefined}
                   onClick={() => {
                     soundEngine.playClick();
                     setCategoryFilter(cat);
                     setSelectedIndex(0);
                     inputRef.current?.focus();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-colors ${
-                    active
-                      ? style.activePill
-                      : 'border-slate-700/70 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                  }`}
+                  className="px-tab px-2.5 py-1 text-[11px]"
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                  {cat}
+                  <PixelUiIcon name={style.icon} size={12} />
+                  <span>{cat}</span>
                 </button>
               );
             })}
@@ -977,14 +980,14 @@ export function CommandPaletteModal({
         </div>
 
         {/* Scrollable command list */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 text-[var(--px-fg)]">
           {filteredEntries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-              <div className="mb-2 text-2xl">🔭</div>
-              <div className="text-sm font-bold text-amber-100">
+            <div className="px-card flex flex-col items-center justify-center px-4 py-8 text-center">
+              <PixelUiIcon name="compass" size={26} className="mb-2" />
+              <div className="text-sm font-black text-[var(--px-fg)]">
                 星穹雷达暂未找到「{query}」
               </div>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">
                 试试切换分类或点击下方热门关键词直达：
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -998,7 +1001,7 @@ export function CommandPaletteModal({
                       setSelectedIndex(0);
                       inputRef.current?.focus();
                     }}
-                    className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-xs font-semibold text-amber-200 transition-colors hover:border-amber-300/70 hover:bg-amber-400/20"
+                    className="px-btn text-xs"
                   >
                     {hint}
                   </button>
@@ -1009,16 +1012,17 @@ export function CommandPaletteModal({
             <div className="space-y-3">
               {groupedSections.map((section) => (
                 <div key={section.category}>
-                  <div className="mb-1 flex items-center gap-1.5 px-2 text-[11px] font-bold tracking-wider text-slate-400">
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${CATEGORY_STYLE[section.category].dot}`}
+                  <div className="mb-1.5 flex items-center gap-1.5 px-1 text-[11px] font-black tracking-wider text-[var(--px-muted)]">
+                    <PixelUiIcon
+                      name={CATEGORY_STYLE[section.category].icon}
+                      size={13}
                     />
                     <span>{section.category}</span>
-                    <span className="font-mono text-[10px] text-slate-500">
-                      ({section.items.length})
+                    <span className="px-badge font-mono text-[10px]">
+                      {section.items.length}
                     </span>
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     {section.items.map(({ entry, flatIndex }) =>
                       renderEntryButton(entry, flatIndex)
                     )}
@@ -1027,36 +1031,28 @@ export function CommandPaletteModal({
               ))}
             </div>
           ) : (
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {filteredEntries.map((entry, idx) => renderEntryButton(entry, idx))}
             </div>
           )}
         </div>
 
         {/* Compact keyboard hint footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-700/70 bg-slate-950/85 px-3.5 py-2 text-[11px] text-slate-400">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 text-[11px] font-bold text-[var(--px-fg)]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <kbd className="rounded border border-amber-400/35 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-              ↑↓
-            </kbd>
+            <kbd className="px-badge font-mono text-[10px]">↑↓</kbd>
             <span>选择</span>
-            <span className="text-slate-600">·</span>
-            <kbd className="rounded border border-amber-400/35 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-              Enter
-            </kbd>
+            <span className="text-[var(--px-muted)]">·</span>
+            <kbd className="px-badge font-mono text-[10px]">Enter</kbd>
             <span>直达</span>
-            <span className="text-slate-600">·</span>
-            <kbd className="rounded border border-amber-400/35 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-              Esc
-            </kbd>
+            <span className="text-[var(--px-muted)]">·</span>
+            <kbd className="px-badge font-mono text-[10px]">Esc</kbd>
             <span>关闭</span>
-            <span className="text-slate-600">·</span>
-            <kbd className="rounded border border-amber-400/35 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
-              Ctrl+K
-            </kbd>
+            <span className="text-[var(--px-muted)]">·</span>
+            <kbd className="px-badge font-mono text-[10px]">Ctrl+K</kbd>
             <span>随时唤起</span>
           </div>
-          <span className="font-mono text-[10px] text-amber-300/80">
+          <span className="px-plate font-mono text-[10px]">
             {filteredEntries.length} / {ALL_ENTRIES.length} 项
           </span>
         </div>

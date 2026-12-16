@@ -1,8 +1,9 @@
 import { useEffect, type JSX } from 'react';
-import { Check, Coins, Lock, Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { FurryClassId } from '../lib/furryWeapons';
 import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface RunTalents {
   summonMastery: number; // Class-Exclusive Mastery (max 3): Summoner slots/range | Ranger fire rate/proj speed | Warrior cleave/HP/dmg | Mage cast speed/soul/crit dmg
@@ -287,59 +288,60 @@ export function InstructorUpgradeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-3 sm:p-4"
       onClick={handleClose}
     >
       <div
-        className="my-auto flex w-full max-w-3xl flex-col overflow-hidden rounded-3xl border-2 border-amber-400/65 bg-slate-950/95 text-slate-100 shadow-[0_0_55px_rgba(250,204,21,0.22)]"
+        className="px-modal my-auto max-h-[92dvh] w-full max-w-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative border-b border-slate-800 bg-gradient-to-r from-amber-950/85 via-slate-900/95 to-indigo-950/85 px-6 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200">
-                <Sparkles className="h-3 w-3" />
-                本局永久生效 · 消耗击败怪物掉落金币特训
-              </div>
-              <h2 className="mt-1.5 text-xl font-black tracking-wide text-white sm:text-2xl">
-                🐕 柯基教官 · 天赋特训营
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-300">
-                {classId === 'summoner'
-                  ? '「汪！新兵召唤师！每项特训最多可叠加 3 层，先扩充灵契上限再挥长鞭指挥军团！」'
-                  : classId === 'ranger'
-                  ? '「汪！神射手！每项特训最多可叠加 3 层，叠满『疾风连射』体验狂风弹幕吧！」'
-                  : classId === 'warrior'
-                  ? '「汪！铁血战士！每项特训最多可叠加 3 层，叠满『狂刃横扫』一刀横扫半屏！」'
-                  : classId === 'student'
-                  ? '「汪！优等生同学！每项特训最多可叠加 3 层，德智体美劳全面冲刺满分！」'
-                  : '「汪！秘法学者！每项特训最多可叠加 3 层，叠满『奥术洪流』化身无限魔能炮台！」'}
-              </p>
+        <div className="px-modal-head flex-wrap gap-3 px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
+            <div className="px-plate mb-1.5 inline-flex items-center gap-1.5 text-[10px]">
+              <PixelUiIcon name="sparkle" size={12} />
+              <span>本局永久生效 · 消耗击败怪物掉落金币特训</span>
+            </div>
+            <h2 className="flex items-center gap-2 text-lg font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl">
+              <PixelUiIcon name="paw" size={20} />
+              <span>柯基教官 · 天赋特训营</span>
+            </h2>
+            <p className="mt-1 text-xs font-bold text-[#f7dca8]">
+              {classId === 'summoner'
+                ? '「汪！新兵召唤师！每项特训最多可叠加 3 层，先扩充灵契上限再挥长鞭指挥军团！」'
+                : classId === 'ranger'
+                ? '「汪！神射手！每项特训最多可叠加 3 层，叠满『疾风连射』体验狂风弹幕吧！」'
+                : classId === 'warrior'
+                ? '「汪！铁血战士！每项特训最多可叠加 3 层，叠满『狂刃横扫』一刀横扫半屏！」'
+                : classId === 'student'
+                ? '「汪！优等生同学！每项特训最多可叠加 3 层，德智体美劳全面冲刺满分！」'
+                : '「汪！秘法学者！每项特训最多可叠加 3 层，叠满『奥术洪流』化身无限魔能炮台！」'}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Current Gold Balance */}
+            <div className="px-plate gap-1.5 px-3 py-1.5 text-sm">
+              <PixelUiIcon name="coin" size={15} />
+              <span className="font-mono text-sm font-black text-[#fde59c]">{gold}</span>
+              <span className="text-xs font-black text-[#f7cc6a]">金币</span>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              {/* Current Gold Balance */}
-              <div className="flex items-center gap-1.5 rounded-2xl border-2 border-amber-400/75 bg-amber-950/80 px-3.5 py-2 shadow-[0_0_18px_rgba(250,204,21,0.25)]">
-                <span className="text-base leading-none">🪙</span>
-                <span className="font-mono text-base font-black text-amber-200">{gold}</span>
-                <span className="text-xs font-black text-amber-300/90">金币</span>
-              </div>
-
-              <button
-                type="button"
-                title="关闭特训营 (ESC)"
-                onClick={handleClose}
-                className="rounded-xl border border-slate-700 bg-slate-900/90 p-2 text-slate-300 transition hover:border-slate-500 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              title="关闭特训营 (ESC)"
+              aria-label="关闭特训营"
+              onClick={handleClose}
+              className="px-close"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
         {/* 5 Talent Upgrade Cards (1 Class-Exclusive Mastery + 4 Universal, Max 3 Stacks Each!) */}
-        <div className="flex flex-col gap-2.5 p-5">
+        <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-[var(--px-bg)] p-4 sm:p-5">
           {[getClassMasteryMeta(classId), ...UNIVERSAL_TALENT_LIST].map((item) => {
             const lv = talents[item.key];
             const maxLv = getTalentMaxLevel(item.key);
@@ -354,53 +356,45 @@ export function InstructorUpgradeModal({
                 style={
                   isClassExclusive
                     ? {
-                        borderColor: `${item.accentHex}cc`,
-                        boxShadow: `0 0 24px ${item.accentHex}33`,
+                        borderColor: '#7a4511',
+                        backgroundColor: '#fff0c7',
                       }
                     : undefined
                 }
-                className={`relative flex flex-col justify-between gap-3 rounded-2xl border-2 px-4 py-3.5 transition sm:flex-row sm:items-center ${
-                  isClassExclusive
-                    ? 'bg-gradient-to-r from-indigo-950/65 via-slate-900/95 to-slate-900/90'
-                    : isMaxed
-                      ? 'border-slate-700/80 bg-slate-900/60'
-                      : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'
+                className={`px-card relative flex flex-col justify-between gap-3 px-4 py-3.5 transition sm:flex-row sm:items-center ${
+                  isMaxed ? 'opacity-90' : ''
                 }`}
               >
                 {/* Left: Icon + Info + Level Pips */}
-                <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div
-                    style={{
-                      borderColor: `${item.accentHex}88`,
-                      backgroundColor: `${item.accentHex}1f`,
-                    }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 text-2xl shadow-inner"
+                    style={{ borderColor: item.accentHex }}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center border-2 bg-[var(--px-bg-2)] text-2xl shadow-[inset_0_2px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(42,23,11,0.22)]"
                   >
                     {item.emoji}
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-black text-white sm:text-base">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-black text-[var(--px-fg)] sm:text-base">
                         {item.name}
                       </span>
-                      <span
-                        className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-black ${item.pillClass}`}
-                      >
+                      <span className="px-badge font-mono text-[10px]">
                         Lv.{lv}/{maxLv}
                       </span>
                       {isClassExclusive && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow-[0_0_10px_rgba(250,204,21,0.3)]">
-                          ★ 职业专属 · 最多叠3层
+                        <span className="px-badge border-[#7a4511] bg-[#e5a93c] text-[10px] text-[#2a170b]">
+                          <PixelUiIcon name="star" size={11} />
+                          职业专属 · 最多叠3层
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-0.5 text-[11px] text-slate-400">{item.subtitle}</div>
+                    <div className="mt-0.5 text-[11px] font-bold text-[var(--px-muted)]">{item.subtitle}</div>
 
                     {/* Exact Stat Preview */}
-                    <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/85 px-2.5 py-1 text-[11px] font-bold text-slate-100">
-                      <span className="text-amber-300">▸</span>
+                    <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] font-black text-[var(--px-fg)]">
+                      <span className="text-[#8f4d14]">▸</span>
                       <span>{item.getStatPreview(lv, maxLv)}</span>
                     </div>
 
@@ -412,18 +406,19 @@ export function InstructorUpgradeModal({
                         return (
                           <span
                             key={idx}
-                            className={`h-2 flex-1 max-w-[34px] rounded-full border transition-all ${
+                            style={filled ? { backgroundColor: item.accentHex } : undefined}
+                            className={`h-2.5 flex-1 max-w-[36px] border-2 border-[var(--px-ink)] transition-all ${
                               filled
-                                ? `${item.pipActiveClass} border-transparent`
+                                ? 'shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
                                 : isNext
-                                  ? 'border-amber-400/60 bg-amber-500/20'
-                                  : 'border-slate-700 bg-slate-800/90'
+                                  ? 'bg-[#f5cd6e]/55'
+                                  : 'bg-[#d8bc8b]'
                             }`}
                           />
                         );
                       })}
                       {!isMaxed && (
-                        <span className="ml-1 text-[10px] font-bold text-slate-400">
+                        <span className="ml-1 text-[10px] font-bold text-[var(--px-muted)]">
                           {item.getNextDelta(lv)}
                         </span>
                       )}
@@ -434,13 +429,16 @@ export function InstructorUpgradeModal({
                 {/* Right: Upgrade CTA */}
                 <div className="flex shrink-0 items-center justify-end sm:w-36">
                   {item.key === 'vitality' && vitalitySealed ? (
-                    <div className="inline-flex w-full flex-col items-center justify-center rounded-xl border border-rose-500/45 bg-rose-950/50 px-3 py-2 text-center text-[11px] font-black text-rose-200">
-                      <span>⛓️ 契约封印</span>
-                      <span className="text-[9px] font-bold opacity-80">锁血 + 禁回血生效</span>
+                    <div className="inline-flex w-full flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#5e1b22] px-3 py-2 text-center text-[11px] font-black text-[#ffe4e6]">
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="lock" size={12} />
+                        契约封印
+                      </span>
+                      <span className="text-[9px] font-bold opacity-85">锁血 + 禁回血生效</span>
                     </div>
                   ) : isMaxed ? (
-                    <div className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-2.5 text-xs font-black text-emerald-300">
-                      <Check className="h-3.5 w-3.5" />
+                    <div className="inline-flex w-full items-center justify-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#1f633d] px-3 py-2.5 text-xs font-black text-[#ecfdf5]">
+                      <PixelUiIcon name="check" size={14} />
                       已满级
                     </div>
                   ) : (
@@ -452,18 +450,14 @@ export function InstructorUpgradeModal({
                         soundEngine.playSecretUnlock();
                         onUpgrade(item.key, cost);
                       }}
-                      className={`group flex w-full flex-col items-center justify-center rounded-xl border-2 px-3 py-2 text-xs font-black transition ${
+                      className={`px-btn w-full flex-col py-2 text-xs ${
                         canAfford
-                          ? 'cursor-pointer border-amber-300 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-[0_0_18px_rgba(250,204,21,0.35)] hover:brightness-110 active:scale-[0.98]'
-                          : 'cursor-not-allowed border-slate-700 bg-slate-900/90 text-slate-500'
+                          ? 'px-btn-accent'
+                          : 'cursor-not-allowed opacity-55'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1 font-mono text-sm font-black">
-                        {canAfford ? (
-                          <Coins className="h-3.5 w-3.5" />
-                        ) : (
-                          <Lock className="h-3.5 w-3.5" />
-                        )}
+                        <PixelUiIcon name={canAfford ? 'coin' : 'lock'} size={14} />
                         {cost} 金币
                       </span>
                       <span className="text-[10px] font-bold opacity-90">
@@ -478,14 +472,14 @@ export function InstructorUpgradeModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/90 px-6 py-3">
-          <div className="text-[11px] font-bold text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2.5 sm:px-5">
+          <div className="text-[11px] font-bold text-[#f7dca8]">
             💡 提示：击杀小怪、精英、Boss 与开启宝箱均可获得金币，起点房随时可回来找柯基教官特训！
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-xl border border-slate-600 bg-slate-800 px-4 py-1.5 text-xs font-black text-slate-200 transition hover:border-slate-400 hover:bg-slate-700 hover:text-white"
+            className="px-btn"
           >
             返回地牢 (ESC)
           </button>

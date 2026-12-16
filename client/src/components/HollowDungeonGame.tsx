@@ -11,14 +11,13 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
   Swords,
-  Trophy,
   Undo2,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import {
@@ -15736,7 +15735,7 @@ export function HollowDungeonGame({
                   <div
                     aria-hidden="true"
                     onClick={() => setMenuOpen(false)}
-                    className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[1px]"
+                    className="fixed inset-0 z-[70] bg-[#06050c]/68"
                   />
                   <div
                     role="menu"
@@ -15880,7 +15879,7 @@ export function HollowDungeonGame({
                       className="px-btn justify-between !text-amber-200"
                     >
                       <span className="inline-flex items-center gap-1.5">
-                        <Trophy className="h-3.5 w-3.5 text-yellow-300" />
+                        <PixelUiIcon name="trophy" size={14} />
                         通关记录
                       </span>
                       <span className="rounded-[2px] bg-black/35 px-1 py-0.5 font-mono text-[11px] text-yellow-200">
@@ -16119,16 +16118,15 @@ export function HollowDungeonGame({
             </div>
           </div>
 
-          {/* Dead Cells / DMC Floating Neon Combo Style Rank Badge (Combo >= 3) */}
+          {/* Dead Cells / DMC Floating Pixel Combo Style Rank Plaque (Combo >= 3) */}
           {activeStyleRank && (
             <div
-              style={{ boxShadow: activeStyleRank.badgeGlow }}
-              className={`pointer-events-none relative w-[216px] overflow-hidden rounded-xl border-2 px-2.5 py-2 backdrop-blur-xs transition-all duration-150 ${activeStyleRank.borderClass} ${activeStyleRank.bgClass}`}
+              className={`px-card pointer-events-none relative w-[216px] overflow-hidden border-2 px-2.5 py-2 transition-all duration-150 ${activeStyleRank.borderClass} ${activeStyleRank.bgClass}`}
             >
-              {/* Left neon accent stripe */}
-              <div className={`absolute inset-y-0 left-0 w-1 ${activeStyleRank.stripeClass}`} />
+              {/* Left pixel accent stripe */}
+              <div className={`absolute inset-y-0 left-0 w-1.5 ${activeStyleRank.stripeClass}`} />
 
-              <div className="flex items-center gap-2.5 pl-1">
+              <div className="flex items-center gap-2.5 pl-1.5">
                 {/* Big Stylized Rank Letter with crisp rank-up pop */}
                 <div
                   key={`${activeStyleRank.grade}-${hud.comboPopSeq}`}
@@ -16154,7 +16152,7 @@ export function HollowDungeonGame({
                       {activeStyleRank.title}
                     </span>
                     <span
-                      className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-black leading-none ${activeStyleRank.hitBadgeClass}`}
+                      className={`shrink-0 border-2 border-[var(--px-ink)] px-1.5 py-0.5 font-mono text-[11px] font-black leading-none ${activeStyleRank.hitBadgeClass}`}
                     >
                       {hud.combo} HITS
                     </span>
@@ -16162,23 +16160,23 @@ export function HollowDungeonGame({
 
                   {activeStyleRank.buffTag ? (
                     <div
-                      className={`mt-1 inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-black leading-none ${activeStyleRank.buffClass}`}
+                      className={`mt-1 inline-flex items-center gap-1 border border-[var(--px-ink)] px-1.5 py-0.5 text-[11px] font-black leading-none ${activeStyleRank.buffClass}`}
                     >
-                      <span>⚡</span>
+                      <PixelUiIcon name="sparkle" size={11} />
                       <span>{activeStyleRank.buffTag}</span>
                     </div>
                   ) : (
-                    <div className="mt-1 text-[11px] font-bold text-slate-400/90">
+                    <div className="mt-1 text-[11px] font-bold text-[var(--px-muted)]">
                       连击升温 · 16 连击解锁暴击
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Crisp Smooth Decaying Combo-Timer Bar */}
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/90 pl-0">
+              {/* Crisp Stepped Pixel Decaying Combo-Timer Bar */}
+              <div className="px-bar mt-2 h-2 w-full">
                 <div
-                  className={`h-full rounded-full transition-[width] duration-75 ease-linear ${activeStyleRank.barClass}`}
+                  className={`px-bar-fill transition-[width] duration-75 ease-linear ${activeStyleRank.barClass}`}
                   style={{ width: `${hud.comboTimerPct}%` }}
                 />
               </div>
@@ -16320,17 +16318,21 @@ export function HollowDungeonGame({
       {popup && (
         <div
           onClick={dismissPopup}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/78 p-4"
         >
-          <div className="px-modal max-w-md cursor-pointer p-6 text-center">
-            <div className="text-4xl">{popup.emoji}</div>
-            <h3 className="mt-2 flex items-center justify-center gap-1.5 text-lg font-black text-[var(--px-head-fg)]">
-              <Sparkles className="h-4 w-4 text-amber-300" />
-              {popup.title}
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">{popup.desc}</p>
-            <div className="mt-4">
-              <span className="px-btn px-btn-accent">{popup.actionLabel ?? '点击继续探险 ▼'}</span>
+          <div className="px-modal w-full max-w-md cursor-pointer text-center">
+            <div className="px-modal-head justify-center">
+              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+                <PixelUiIcon name="sparkle" size={16} />
+                <span>{popup.title}</span>
+              </h3>
+            </div>
+            <div className="p-5">
+              <div className="text-4xl">{popup.emoji}</div>
+              <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">{popup.desc}</p>
+              <div className="mt-4">
+                <span className="px-btn px-btn-accent">{popup.actionLabel ?? '点击继续探险 ▼'}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -16589,7 +16591,7 @@ export function HollowDungeonGame({
       {selectedClass && trainingMode && trainingPickerOpen && (
         <div
           onClick={() => setTrainingPickerOpen(false)}
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/70 p-2.5 backdrop-blur-xs sm:p-3"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#06050c]/82 p-2.5 sm:p-3"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -16599,7 +16601,7 @@ export function HollowDungeonGame({
             <div className="px-modal-head flex-wrap px-4 py-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="flex items-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
-                  <span>🗡️</span>
+                  <PixelUiIcon name="sword" size={18} />
                   <span>柯基教官武器库</span>
                 </h3>
                 <span className="px-plate font-mono text-[10px]">
@@ -16648,7 +16650,7 @@ export function HollowDungeonGame({
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
                   placeholder="搜索武器中文名、英文名或特性描述..."
-                  className="w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pr-8 pl-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:border-[var(--px-accent)]"
+                  className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pr-8 pl-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:border-[var(--px-accent)]"
                 />
                 {pickerSearch && (
                   <button
@@ -16750,7 +16752,7 @@ export function HollowDungeonGame({
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <span className="text-[10px]">{clsIcon}</span>
-                        <span className={`rounded-[2px] border px-1.5 py-0.5 text-[11px] font-black ${rm.badgeClass}`}>
+                        <span className={`border px-1.5 py-0.5 text-[11px] font-black ${rm.badgeClass}`}>
                           {rm.label}
                         </span>
                       </div>
@@ -16764,7 +16766,7 @@ export function HollowDungeonGame({
                         <b className="text-sky-300">{w.cooldown}ms</b>
                       </span>
                       {inHotbarIdx !== -1 ? (
-                        <span className="rounded-[2px] bg-emerald-500/25 px-1.5 py-0.5 font-sans text-[11px] font-black text-emerald-200">
+                        <span className="border border-emerald-400/60 bg-emerald-500/25 px-1.5 py-0.5 font-sans text-[11px] font-black text-emerald-200">
                           {isEquipped ? `✓ 手持(${inHotbarIdx + 1})` : `槽位 ${inHotbarIdx + 1}`}
                         </span>
                       ) : (
@@ -16786,11 +16788,11 @@ export function HollowDungeonGame({
 
       {/* Endless Abyss Tower Floor Clear Intermission Reward Modal */}
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl">
             <div className="px-modal-head flex-wrap px-4 py-2.5">
               <div className="flex items-center gap-2">
-                <span className="text-lg">🗼</span>
+                <PixelUiIcon name="dungeon" size={18} />
                 <h3 className="text-base font-black text-[var(--px-head-fg)]">
                   无尽深渊 · 第 {endlessIntermission.clearedFloor} 层肃清
                 </h3>
@@ -16867,7 +16869,7 @@ export function HollowDungeonGame({
                         }`}
                       >
                         <span className="text-3xl">{rel.emoji}</span>
-                        <span className={`mt-1.5 rounded-[2px] border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                        <span className={`mt-1.5 border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                           圣物 · {rm.label}
                         </span>
                         <div className="mt-1 text-sm font-black text-[var(--px-head-fg)]">{rel.name}</div>
@@ -16913,7 +16915,7 @@ export function HollowDungeonGame({
                           <span className="text-3xl">{w.emoji}</span>
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                              <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                                 高阶武器 · {rm.label}
                               </span>
                               {endlessIntermission.affixId === 'armored' && (
@@ -16998,7 +17000,7 @@ export function HollowDungeonGame({
                 >
                   <span>⬆️ 踏入第 {endlessIntermission.nextFloor} 层</span>
                   {endlessIntermission.nextFloor % 3 === 0 && (
-                    <span className="rounded-[2px] bg-rose-700 px-1.5 py-0.5 text-[10px] font-black text-white">
+                    <span className="border border-[var(--px-ink)] bg-rose-700 px-1.5 py-0.5 text-[10px] font-black text-white">
                       👑 首领层
                     </span>
                   )}
@@ -17011,11 +17013,12 @@ export function HollowDungeonGame({
 
       {/* Endless Abyss Tower Run Defeat Summary Modal */}
       {selectedClass && endlessTowerInfo.active && endlessGameOver && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
             <div className="px-modal-head justify-center">
-              <h3 className="text-base font-black text-[var(--px-head-fg)]">
-                🗼 无尽深渊 · 第 {endlessGameOver.reachedFloor} 层止步
+              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+                <PixelUiIcon name="dungeon" size={17} />
+                <span>无尽深渊 · 第 {endlessGameOver.reachedFloor} 层止步</span>
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
@@ -17025,7 +17028,7 @@ export function HollowDungeonGame({
                 <b className="text-violet-300"> 第 {endlessGameOver.bestFloor} 层</b>！
               </p>
               {/* "差一点!" Near-Miss Record Gap Callout */}
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-[2px] border border-amber-400/60 bg-amber-950/60 px-2.5 py-1 text-[11px] font-black text-amber-200">
+              <div className="mt-2 inline-flex items-center gap-1.5 border-2 border-amber-400/75 bg-amber-950/70 px-2.5 py-1 text-[11px] font-black text-amber-200">
                 {endlessGameOver.reachedFloor >= endlessGameOver.bestFloor ? (
                   <span>🏆 已追平/刷新历史最高纪录！再冲一层试试？</span>
                 ) : (
@@ -17077,11 +17080,12 @@ export function HollowDungeonGame({
 
       {/* Celebratory Boss Rush 5/5 Clear Banner Modal */}
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
             <div className="px-modal-head justify-center">
-              <h3 className="text-base font-black text-[var(--px-head-fg)]">
-                👑 Boss 车轮战 {BOSS_RUSH_TOTAL_ROUNDS}/{BOSS_RUSH_TOTAL_ROUNDS} 全通！
+              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+                <PixelUiIcon name="crown" size={18} />
+                <span>Boss 车轮战 {BOSS_RUSH_TOTAL_ROUNDS}/{BOSS_RUSH_TOTAL_ROUNDS} 全通！</span>
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
@@ -17149,11 +17153,11 @@ export function HollowDungeonGame({
           : null;
 
         return (
-          <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-black/80 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-[#06050c]/86 p-2.5 sm:p-4">
             <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl text-center">
               <div className="px-modal-head flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">👑</span>
+                  <PixelUiIcon name="crown" size={18} />
                   <h3 className="text-sm font-black text-[var(--px-head-fg)] sm:text-base">
                     {isRush
                       ? `Boss 车轮战 ${bossPostDraft.round}/${bossPostDraft.totalRounds ?? BOSS_RUSH_TOTAL_ROUNDS} 胜利 · ${bossPostDraft.bossName} 已击破`
@@ -17179,8 +17183,9 @@ export function HollowDungeonGame({
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 sm:text-sm">
-                      <span>✨ 一、天赋三选一</span>
-                      <span className="rounded-[2px] border border-amber-400/60 bg-amber-950/70 px-1.5 py-0.5 text-[10px] text-amber-200">
+                      <PixelUiIcon name="sparkle" size={14} />
+                      <span>一、天赋三选一</span>
+                      <span className="px-badge border-amber-400/70 text-[10px] text-amber-200">
                         必含本职业专属加强
                       </span>
                     </div>
@@ -17222,11 +17227,11 @@ export function HollowDungeonGame({
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-2xl">{meta.emoji}</span>
                               {isExclusive ? (
-                                <span className="rounded-[2px] border border-yellow-300 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-black text-yellow-200">
+                                <span className="px-badge border-yellow-300 bg-amber-900/75 text-[10px] text-yellow-200">
                                   ★ 职业专属
                                 </span>
                               ) : (
-                                <span className="rounded-[2px] border border-slate-500/60 bg-slate-900/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
+                                <span className="px-badge font-mono text-[10px] text-slate-200">
                                   Lv.{curLv} → {curLv + 1}
                                 </span>
                               )}
@@ -17257,8 +17262,9 @@ export function HollowDungeonGame({
                 <div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 sm:text-sm">
-                      <span>⚔️ 二、武器三选一</span>
-                      <span className="rounded-[2px] border border-yellow-400/70 bg-yellow-950/75 px-1.5 py-0.5 text-[10px] text-yellow-200">
+                      <PixelUiIcon name="sword" size={14} />
+                      <span>二、武器三选一</span>
+                      <span className="px-badge border-yellow-400/75 bg-yellow-950/80 text-[10px] text-yellow-200">
                         必出一把金色传奇武器
                       </span>
                     </div>
@@ -17279,7 +17285,7 @@ export function HollowDungeonGame({
                             soundEngine.playClick();
                             setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: 'skip' } : prev));
                           }}
-                          className="rounded-[2px] border border-slate-500/70 bg-slate-900/80 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:border-amber-300 hover:text-amber-200"
+                          className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
                         >
                           保留现有武器
                         </button>
@@ -17289,7 +17295,7 @@ export function HollowDungeonGame({
 
                   {/* When 6/6 full, let player pick which slot to replace (defaults to weakest rarity!) */}
                   {invFull && !weaponDone && !bRules.lockStarterWeapon && (
-                    <div className="mb-2 flex flex-wrap items-center gap-1 rounded-[4px] border border-amber-500/35 bg-black/35 px-2.5 py-1.5 text-[10px]">
+                    <div className="mb-2 flex flex-wrap items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px]">
                       <span className="mr-1 font-bold text-amber-200">
                         武器栏已满 (6/6)，选择替换槽位（默认最弱槽）：
                       </span>
@@ -17306,10 +17312,10 @@ export function HollowDungeonGame({
                               setBossPostDraft((prev) => (prev ? { ...prev, replaceSlotIdx: idx } : prev));
                             }}
                             style={{ borderColor: isTarget ? '#fde047' : rm.hex }}
-                            className={`rounded-[2px] border px-1.5 py-0.5 font-bold transition ${
+                            className={`border-2 px-1.5 py-0.5 font-bold transition ${
                               isTarget
                                 ? 'bg-amber-500/30 text-yellow-100 ring-1 ring-yellow-300'
-                                : 'bg-slate-900/80 text-slate-300 opacity-80 hover:opacity-100'
+                                : 'bg-[#141021] text-slate-300 opacity-85 hover:opacity-100'
                             }`}
                           >
                             [{idx + 1}] {w.emoji}{w.name}
@@ -17374,7 +17380,7 @@ export function HollowDungeonGame({
                             <div>
                               <div className="flex items-center justify-between gap-1">
                                 <span className="text-2xl">{w.emoji}</span>
-                                <span className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                                <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                                   {isGold && wIdx === 0 ? '★ 必出金武' : rm.label}
                                 </span>
                               </div>
@@ -17441,13 +17447,16 @@ export function HollowDungeonGame({
 
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
       {relicDraftChoices && relicDraftChoices.length > 0 && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-2xl text-center">
             <div className="px-modal-head justify-center">
-              <h3 className="text-base font-black text-[var(--px-head-fg)]">
-                {bossRushInfo.active
-                  ? `👑 车轮战 ${bossRushInfo.round}/${BOSS_RUSH_TOTAL_ROUNDS} 胜利 · 圣物三选一`
-                  : '✨ 战利品祝福 · 圣物三选一'}
+              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+                <PixelUiIcon name={bossRushInfo.active ? 'crown' : 'sparkle'} size={17} />
+                <span>
+                  {bossRushInfo.active
+                    ? `车轮战 ${bossRushInfo.round}/${BOSS_RUSH_TOTAL_ROUNDS} 胜利 · 圣物三选一`
+                    : '战利品祝福 · 圣物三选一'}
+                </span>
               </h3>
             </div>
             <div className="overflow-y-auto p-4 sm:p-5">
@@ -17497,7 +17506,7 @@ export function HollowDungeonGame({
                       className="px-card flex flex-col items-center p-4 text-center transition hover:-translate-y-1 hover:brightness-110"
                     >
                       <span className="text-4xl">{rel.emoji}</span>
-                      <span className={`mt-2 rounded-[2px] border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                      <span className={`mt-2 border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                         {rm.label}
                       </span>
                       <div className="mt-1.5 text-sm font-black text-[var(--px-head-fg)]">{rel.name}</div>

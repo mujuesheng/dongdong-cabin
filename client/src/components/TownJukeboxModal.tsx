@@ -782,7 +782,8 @@ export function TownJukeboxModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3 sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
@@ -792,109 +793,92 @@ export function TownJukeboxModal({
       aria-modal="true"
       aria-label="全局音量调音台与小镇黑胶点唱机"
     >
-      <div
-        className="relative w-full max-w-[52rem] max-h-[92vh] flex flex-col rounded-2xl overflow-hidden select-none"
-        style={{
-          background: 'linear-gradient(180deg, #faecc8 0%, #f1d7a4 100%)',
-          border: '4px solid #593318',
-          boxShadow:
-            '0 22px 60px rgba(0,0,0,0.68), inset 0 0 0 2px #c89454, inset 0 0 0 4px #fdf3d8',
-        }}
-      >
-        {/* Decorative Brass Corner Rivets */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] z-20" />
-
-        {/* ==================== Retro Mahogany & Brass Header ==================== */}
-        <div
-          className="relative px-4 sm:px-5 py-3 border-b-[3px] border-[#593318] shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #643018 0%, #4a210f 55%, #38170a 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center border-2 border-[#fef08a] shrink-0"
-                style={{
-                  background:
-                    'linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #b45309 100%)',
-                }}
-              >
-                <PixelUiIcon name="jukebox" size={22} />
-              </div>
-
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fef3c7]">
-                    小镇黑胶点唱机 &amp; 调音台
-                  </h2>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <PixelUiIcon name="sparkle" size={13} />
-                    9 首场景原声
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#e7c79a]/90 mt-0.5">
-                  正在旋转：{activeTheme.emoji} 《{bgmStatus.title}》 ·{' '}
-                  {bgmStatus.instruments} · {bgmStatus.skyLabel}
-                  {bgmStatus.ambience !== 'off' && (
-                    <>
-                      {' '}
-                      · {activeAmbienceOption.emoji} {activeAmbienceOption.label}
-                    </>
-                  )}
-                </p>
-              </div>
+      <div className="px-modal w-full max-w-[52rem] max-h-[92vh] select-none">
+        {/* ==================== Retro Oak & Brass Header ==================== */}
+        <div className="px-modal-head flex-wrap gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 flex items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)] shrink-0 shadow-[inset_0_2px_0_var(--px-btn-hi),inset_0_-3px_0_var(--px-btn-lo)]">
+              <PixelUiIcon name="jukebox" size={22} />
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleToggleMute}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-black border-2 transition-colors cursor-pointer ${
-                  bgmStatus.muted
-                    ? 'bg-[#7f1d1d] hover:bg-[#991b1b] text-[#fecaca] border-[#fca5a5]/70'
-                    : 'bg-[#14532d] hover:bg-[#166534] text-[#bbf7d0] border-[#86efac]/70'
-                }`}
-                title={bgmStatus.muted ? '取消静音' : '静音背景音乐'}
-              >
-                {bgmStatus.muted ? (
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fef3c7]">
+                  小镇黑胶点唱机 &amp; 调音台
+                </h2>
+                <span className="px-badge">
+                  <PixelUiIcon name="sparkle" size={13} />
+                  9 首场景原声
+                </span>
+              </div>
+              <p className="text-[11px] text-[#f6deb4] mt-0.5 truncate">
+                正在旋转：{activeTheme.emoji} 《{bgmStatus.title}》 ·{' '}
+                {bgmStatus.instruments} · {bgmStatus.skyLabel}
+                {bgmStatus.ambience !== 'off' && (
                   <>
-                    <PixelUiIcon name="mute" size={15} />
-                    <span>已静音</span>
-                  </>
-                ) : (
-                  <>
-                    <PixelUiIcon name="volume" size={15} />
-                    <span>播放中</span>
+                    {' '}
+                    · {activeAmbienceOption.emoji} {activeAmbienceOption.label}
                   </>
                 )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#2a120a]/85 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/70 hover:border-[#fbbf24] transition-colors cursor-pointer"
-                aria-label="关闭黑胶点唱机"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              </p>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              className="px-btn !text-xs"
+              style={
+                bgmStatus.muted
+                  ? {
+                      backgroundColor: '#b91c1c',
+                      backgroundImage:
+                        'linear-gradient(180deg, #dc2626 0%, #dc2626 56%, #991b1b 56%, #991b1b 100%)',
+                      color: '#fff1f2',
+                    }
+                  : {
+                      backgroundColor: '#15803d',
+                      backgroundImage:
+                        'linear-gradient(180deg, #22c55e 0%, #22c55e 56%, #15803d 56%, #15803d 100%)',
+                      color: '#f0fdf4',
+                    }
+              }
+              title={bgmStatus.muted ? '取消静音' : '静音背景音乐'}
+            >
+              {bgmStatus.muted ? (
+                <>
+                  <PixelUiIcon name="mute" size={15} />
+                  <span>已静音</span>
+                </>
+              ) : (
+                <>
+                  <PixelUiIcon name="volume" size={15} />
+                  <span>播放中</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-close"
+              aria-label="关闭黑胶点唱机"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="flex-1 overflow-y-auto px-3.5 sm:px-5 py-3.5 space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 space-y-3.5">
           {/* 1. Spinning Pixel Vinyl Record + 16-Bar Live Pixel Visualizer Deck */}
-          <div className="rounded-xl overflow-hidden border-[3px] border-[#593318] bg-[#241108] p-2">
+          <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-2 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              className="w-full h-auto block rounded-lg"
+              className="w-full h-auto block"
               style={{ imageRendering: 'pixelated' }}
               aria-label="旋转像素黑胶唱片与16段实时音频频谱"
             />
@@ -903,13 +887,13 @@ export function TownJukeboxModal({
           {/* 2. Triple Mixer Sliders (BGM + SFX + Cozy Ambience) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             {/* BGM Volume Mixer */}
-            <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/75 border-2 border-[#8c5828] flex flex-col justify-between gap-2">
+            <div className="px-card p-2.5 sm:p-3 flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#451a03]">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="music" size={16} />
                   <span>场景 BGM 音量</span>
                 </div>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-[#4a210f] text-[#fde68a] border border-[#b4741a]">
+                <span className="px-badge">
                   {bgmStatus.muted ? '静音' : `${Math.round(bgmVolume * 100)}%`}
                 </span>
               </div>
@@ -918,7 +902,7 @@ export function TownJukeboxModal({
                 <button
                   type="button"
                   onClick={handleToggleMute}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#593318] hover:bg-[#783f1b] text-[#fde68a] border border-[#c88a2e] shrink-0 transition-colors cursor-pointer"
+                  className="px-btn px-btn-icon shrink-0"
                   aria-label={bgmStatus.muted ? '开启 BGM' : '静音 BGM'}
                 >
                   {bgmStatus.muted || bgmVolume <= 0.001 ? (
@@ -934,17 +918,17 @@ export function TownJukeboxModal({
                   step={1}
                   value={Math.round(bgmVolume * 100)}
                   onChange={(e) => handleBgmVolumeChange(Number(e.target.value) / 100)}
-                  className="flex-1 min-w-0 h-2.5 rounded-lg appearance-none cursor-pointer accent-[#b45309] bg-[#593318]/30"
+                  className="px-range flex-1 min-w-0"
                   aria-label="场景 BGM 音量滑块"
                 />
               </div>
 
-              <div className="flex items-center justify-between text-[10.5px] font-bold text-[#78350f]">
+              <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--px-muted)]">
                 <span>默认 75% · 自动记忆</span>
                 <button
                   type="button"
                   onClick={() => handleBgmVolumeChange(0.75)}
-                  className="underline hover:text-[#451a03] cursor-pointer shrink-0"
+                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0"
                 >
                   重置 75%
                 </button>
@@ -952,13 +936,13 @@ export function TownJukeboxModal({
             </div>
 
             {/* SFX Volume Mixer */}
-            <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/75 border-2 border-[#8c5828] flex flex-col justify-between gap-2">
+            <div className="px-card p-2.5 sm:p-3 flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#451a03]">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="volume" size={16} />
                   <span>互动音效 SFX 音量</span>
                 </div>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-[#4a210f] text-[#fde68a] border border-[#b4741a]">
+                <span className="px-badge">
                   {sfxVolume <= 0.001 ? '静音' : `${Math.round(sfxVolume * 100)}%`}
                 </span>
               </div>
@@ -971,27 +955,27 @@ export function TownJukeboxModal({
                   step={1}
                   value={Math.round(sfxVolume * 100)}
                   onChange={(e) => handleSfxVolumeChange(Number(e.target.value) / 100)}
-                  className="flex-1 min-w-0 h-2.5 rounded-lg appearance-none cursor-pointer accent-[#b45309] bg-[#593318]/30"
+                  className="px-range flex-1 min-w-0"
                   aria-label="互动音效 SFX 音量滑块"
                 />
                 <button
                   type="button"
                   onClick={handlePreviewSfx}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black bg-[#b45309] hover:bg-[#92400e] text-[#fef3c7] border-2 border-[#593318] shrink-0 transition-colors cursor-pointer"
+                  className="px-btn px-btn-accent !min-h-[26px] !px-2 !py-0.5 text-[11px] shrink-0"
                 >
                   <PixelUiIcon name="volume" size={13} />
                   <span>试听</span>
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#78350f]">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[var(--px-muted)]">
                 <span className="truncate">
                   {sfxPreviewHint ?? '按键、门铃与互动生效'}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSfxVolumeChange(0.8)}
-                  className="underline hover:text-[#451a03] cursor-pointer shrink-0"
+                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0"
                 >
                   重置 80%
                 </button>
@@ -999,13 +983,13 @@ export function TownJukeboxModal({
             </div>
 
             {/* Cozy Ambience Volume Mixer */}
-            <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/75 border-2 border-[#8c5828] flex flex-col justify-between gap-2">
+            <div className="px-card p-2.5 sm:p-3 flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#451a03]">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="musicbox" size={16} />
                   <span>氛围音量</span>
                 </div>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-[#4a210f] text-[#fde68a] border border-[#b4741a]">
+                <span className="px-badge">
                   {bgmStatus.ambience === 'off'
                     ? '关闭'
                     : bgmStatus.muted || ambienceVolume <= 0.001
@@ -1022,19 +1006,19 @@ export function TownJukeboxModal({
                   step={1}
                   value={Math.round(ambienceVolume * 100)}
                   onChange={(e) => handleAmbienceVolumeChange(Number(e.target.value) / 100)}
-                  className="flex-1 min-w-0 h-2.5 rounded-lg appearance-none cursor-pointer accent-[#b45309] bg-[#593318]/30"
+                  className="px-range flex-1 min-w-0"
                   aria-label="氛围白噪音音量滑块"
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#78350f]">
+              <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[var(--px-muted)]">
                 <span className="truncate">
                   {activeAmbienceOption.emoji} {activeAmbienceOption.label}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleAmbienceVolumeChange(0.45)}
-                  className="underline hover:text-[#451a03] cursor-pointer shrink-0"
+                  className="underline hover:text-[var(--px-fg)] cursor-pointer shrink-0"
                 >
                   重置 45%
                 </button>
@@ -1043,18 +1027,18 @@ export function TownJukeboxModal({
           </div>
 
           {/* 2.5 Cozy Ambient Soundscape Mixer Layer Preset Bar */}
-          <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/65 border-2 border-[#8c5828] flex flex-col gap-2">
+          <div className="px-card p-2.5 sm:p-3 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#451a03]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="musicbox" size={16} />
                   <span>氛围白噪音混音层</span>
                 </span>
                 <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                  className={`px-badge ${
                     bgmStatus.ambience === 'off'
-                      ? 'bg-[#fef3c7] text-[#92400e] border-[#d99b38]'
-                      : 'bg-[#dcfce7] text-[#166534] border-[#86efac]'
+                      ? '!bg-[#fef3c7] !text-[#5c2c0e]'
+                      : '!bg-[#dcfce7] !text-[#14532d]'
                   }`}
                 >
                   {bgmStatus.ambience === 'off'
@@ -1062,7 +1046,7 @@ export function TownJukeboxModal({
                     : `混音中 · ${activeAmbienceOption.emoji} ${activeAmbienceOption.label}`}
                 </span>
               </div>
-              <span className="text-[11px] font-bold text-[#78350f]">
+              <span className="text-[11px] font-bold text-[var(--px-muted)]">
                 {activeAmbienceOption.desc}
               </span>
             </div>
@@ -1074,14 +1058,11 @@ export function TownJukeboxModal({
                   <button
                     key={opt.id}
                     type="button"
+                    data-active={active ? 'true' : 'false'}
                     onClick={() => handleSelectAmbience(opt.id)}
                     aria-pressed={active}
                     title={opt.desc}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-black border-2 transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#4a210f] text-[#fef08a] border-[#d97706]'
-                        : 'bg-[#fdf3d8] hover:bg-[#fef9c3] text-[#593318] border-[#b4741a]/60'
-                    }`}
+                    className="px-tab text-xs"
                   >
                     <span>{opt.emoji}</span>
                     <span>{opt.label}</span>
@@ -1092,16 +1073,16 @@ export function TownJukeboxModal({
           </div>
 
           {/* 3. Sky Tone Acoustic Preview Bar */}
-          <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/60 border-2 border-[#8c5828] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="px-card p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div>
-              <div className="text-xs font-black text-[#451a03] flex items-center gap-1.5">
+              <div className="text-xs font-black text-[var(--px-fg)] flex items-center gap-1.5">
                 <PixelUiIcon name="sun" size={16} />
                 <span>天色声学滤镜预览</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] border border-[#d99b38]">
+                <span className="px-badge !bg-[#fef3c7] !text-[#5c2c0e]">
                   实时真空管调色
                 </span>
               </div>
-              <p className="text-[11px] text-[#78350f] mt-0.5">
+              <p className="text-[11px] font-bold text-[var(--px-muted)] mt-0.5">
                 不同天色会动态改变温暖低通截止频率、大厅回响与星夜微风细雨底噪
               </p>
             </div>
@@ -1114,12 +1095,9 @@ export function TownJukeboxModal({
                   <button
                     key={opt.id}
                     type="button"
+                    data-active={active ? 'true' : 'false'}
                     onClick={() => handleSelectSkyTone(opt.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-black border-2 transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#4a210f] text-[#fef08a] border-[#d97706]'
-                        : 'bg-[#fdf3d8] hover:bg-[#fef9c3] text-[#593318] border-[#b4741a]/60'
-                    }`}
+                    className="px-tab text-xs"
                     title={opt.shortDesc}
                   >
                     {opt.id === 'day' ? (
@@ -1132,10 +1110,10 @@ export function TownJukeboxModal({
                     <span>{opt.label}</span>
                     {isWorldSky && (
                       <span
-                        className={`text-[9px] px-1 rounded font-bold ${
+                        className={`px-1 text-[9px] font-black border border-[var(--px-ink)] ${
                           active
-                            ? 'bg-[#fbbf24]/25 text-[#fde68a]'
-                            : 'bg-[#d97706]/15 text-[#92400e]'
+                            ? 'bg-[#462410] text-[#fde59c]'
+                            : 'bg-[#fae094] text-[#381e0c]'
                         }`}
                       >
                         当前
@@ -1151,17 +1129,17 @@ export function TownJukeboxModal({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[#451a03]">
+                <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="jukebox" size={17} />
                   <span>全镇 9 大生态原声黑胶曲库</span>
                 </h3>
                 {isLocked && lockedTrack ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-[#b45309] text-[#fef3c7] border border-[#593318]">
+                  <span className="px-badge !bg-[#b45309] !text-[#fef3c7]">
                     <PixelUiIcon name="lock" size={13} />
                     已锁定：{lockedTrack.title}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#dcfce7] text-[#166534] border border-[#86efac]">
+                  <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
                     <PixelUiIcon name="map" size={13} />
                     <span>随地图自动切换</span>
                   </span>
@@ -1172,7 +1150,7 @@ export function TownJukeboxModal({
                 <button
                   type="button"
                   onClick={handleUnlockAutoSwitch}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-[#fdf3d8] hover:bg-[#fef08a] text-[#593318] border-2 border-[#8c5828] transition-colors cursor-pointer"
+                  className="px-btn text-xs"
                 >
                   <PixelUiIcon name="unlock" size={14} />
                   <span>恢复随地图自动切换</span>
@@ -1191,36 +1169,36 @@ export function TownJukeboxModal({
                     key={track.id}
                     type="button"
                     onClick={() => handleSelectTrack(track)}
-                    className={`group text-left rounded-xl p-2.5 border-2 transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                    className={`px-card group text-left p-2.5 transition-transform duration-75 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-1.5 ${
                       isTrackLocked
-                        ? 'bg-[#4a210f] text-[#fef3c7] border-[#f59e0b]'
+                        ? '!bg-[#4a210f] !text-[#fef3c7] !shadow-[inset_0_0_0_2px_#f59e0b,3px_3px_0_rgba(10,6,4,0.45)]'
                         : isTrackPlaying
-                          ? 'bg-[#fef9c3] text-[#451a03] border-[#b45309]'
-                          : 'bg-[#fdf4dc]/90 hover:bg-[#fffbeb] text-[#451a03] border-[#a16c37]/60 hover:border-[#b45309]'
+                          ? '!bg-[#fef3c7] !text-[#3b210e] !shadow-[inset_0_0_0_2px_#d97706,3px_3px_0_rgba(10,6,4,0.36)]'
+                          : 'hover:!bg-[#fffbeb]'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          {/* Mini Colored Vinyl Disc Emblem */}
+                          {/* Mini Pixel Vinyl Sleeve Emblem */}
                           <span
-                            className="w-6 h-6 rounded-full flex items-center justify-center border-2 shrink-0 text-[11px]"
+                            className="w-6 h-6 flex items-center justify-center border-2 shrink-0 text-[11px]"
                             style={{
                               backgroundColor: '#18181b',
                               borderColor: theme.labelMain,
                             }}
                           >
                             <span
-                              className="w-3 h-3 rounded-full block"
+                              className="w-3 h-3 block border border-black/40"
                               style={{ backgroundColor: theme.labelAccent }}
                             />
                           </span>
                           <span
-                            className="px-1.5 py-0.5 rounded text-[10px] font-black truncate"
+                            className="px-1.5 py-0.5 border border-[var(--px-ink)] text-[10px] font-black truncate"
                             style={
                               isTrackLocked
                                 ? {
-                                    backgroundColor: 'rgba(251, 191, 36, 0.22)',
+                                    backgroundColor: '#2a120a',
                                     color: '#fde68a',
                                   }
                                 : {
@@ -1234,10 +1212,10 @@ export function TownJukeboxModal({
                         </div>
 
                         <span
-                          className={`text-[10px] font-black tabular-nums px-1.5 py-0.5 rounded shrink-0 ${
+                          className={`text-[10px] font-black tabular-nums px-1.5 py-0.5 border border-[var(--px-ink)] shrink-0 ${
                             isTrackLocked
                               ? 'bg-[#2a120a] text-[#fde68a]'
-                              : 'bg-[#593318]/12 text-[#78350f]'
+                              : 'bg-[#f6e6c4] text-[#5c2c0e]'
                           }`}
                         >
                           {track.bpm} BPM
@@ -1246,7 +1224,7 @@ export function TownJukeboxModal({
 
                       <div
                         className={`mt-1.5 text-[13px] font-black leading-snug ${
-                          isTrackLocked ? 'text-[#fef3c7]' : 'text-[#451a03]'
+                          isTrackLocked ? 'text-[#fef3c7]' : 'text-[#3b210e]'
                         }`}
                       >
                         {track.title}
@@ -1254,7 +1232,7 @@ export function TownJukeboxModal({
 
                       <div
                         className={`text-[11px] font-bold mt-0.5 ${
-                          isTrackLocked ? 'text-[#fcd34d]' : 'text-[#92400e]'
+                          isTrackLocked ? 'text-[#fcd34d]' : 'text-[#8c4a1c]'
                         }`}
                       >
                         {track.instruments}
@@ -1262,14 +1240,14 @@ export function TownJukeboxModal({
 
                       <p
                         className={`text-[10.5px] leading-relaxed mt-1 line-clamp-2 ${
-                          isTrackLocked ? 'text-[#e7c79a]/90' : 'text-[#78350f]/90'
+                          isTrackLocked ? 'text-[#f3d9b1]' : 'text-[#754a26]'
                         }`}
                       >
                         {track.moodDesc}
                       </p>
                     </div>
 
-                    <div className="pt-1 border-t border-current/15 flex items-center justify-between text-[10.5px] font-black">
+                    <div className="pt-1 border-t-2 border-dashed border-current/20 flex items-center justify-between text-[10.5px] font-black">
                       {isTrackLocked ? (
                         <span className="inline-flex items-center gap-1 text-[#fde047]">
                           <PixelUiIcon name="lock" size={12} />
@@ -1281,11 +1259,11 @@ export function TownJukeboxModal({
                           <span>当前场景原声</span>
                         </span>
                       ) : (
-                        <span className="text-[#92400e] group-hover:text-[#451a03]">
+                        <span className="text-[#8c4a1c] group-hover:text-[#3b210e]">
                           点击试听并锁定
                         </span>
                       )}
-                      <span className="opacity-75">~2:00</span>
+                      <span className="opacity-75 tabular-nums">~2:00</span>
                     </div>
                   </button>
                 );
@@ -1295,13 +1273,8 @@ export function TownJukeboxModal({
         </div>
 
         {/* ==================== Cozy Wooden Footer Bar ==================== */}
-        <div
-          className="px-4 sm:px-5 py-2.5 border-t-[3px] border-[#593318] flex flex-wrap items-center justify-between gap-2.5 shrink-0"
-          style={{
-            background: 'linear-gradient(180deg, #e7c689 0%, #d8ae68 100%)',
-          }}
-        >
-          <div className="text-[11px] font-bold text-[#593318] flex items-center gap-1.5">
+        <div className="px-4 sm:px-5 py-2.5 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] text-[var(--px-head-fg)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="text-[11px] font-bold flex items-center gap-1.5">
             <PixelUiIcon name="music" size={15} />
             <span>
               {isLocked
@@ -1315,7 +1288,7 @@ export function TownJukeboxModal({
               <button
                 type="button"
                 onClick={handleOpenMusicBoxWorkshop}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-[#4a210f] hover:bg-[#643018] text-[#fef08a] border-2 border-[#d99b38] transition-colors cursor-pointer"
+                className="px-btn px-btn-accent text-xs"
               >
                 <PixelUiIcon name="musicbox" size={16} />
                 <span>打开像素八音盒作曲工坊</span>

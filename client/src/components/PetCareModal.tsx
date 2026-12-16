@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Gift, Heart, Sparkles, X } from 'lucide-react';
-import { PET_SPECIES_OPTIONS, type PetConfig } from '../lib/character';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { type PetConfig } from '../lib/character';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import {
@@ -68,23 +69,30 @@ function getHomemadeDishXp(
 
 const MOOD_META: Record<
   PetMood,
-  { label: string; emoji: string; badgeClass: string }
+  { label: string; icon: PixelUiIconName; badgeClass: string }
 > = {
   ecstatic: {
     label: '超级粘人',
-    emoji: '💖',
-    badgeClass: 'border-rose-400 bg-rose-100 text-rose-800',
+    icon: 'heart',
+    badgeClass: 'border-[#2a170b] bg-[#ffe4e6] text-[#9f1239]',
   },
   happy: {
     label: '开心撒欢',
-    emoji: '😊',
-    badgeClass: 'border-amber-400 bg-amber-100 text-amber-900',
+    icon: 'star',
+    badgeClass: 'border-[#2a170b] bg-[#fef3c7] text-[#92400e]',
   },
   cozy: {
     label: '慵懒惬意',
-    emoji: '🐾',
-    badgeClass: 'border-emerald-400 bg-emerald-100 text-emerald-900',
+    icon: 'paw',
+    badgeClass: 'border-[#2a170b] bg-[#dcfce7] text-[#166534]',
   },
+};
+
+const CARE_ACTION_ICON: Record<PetCareActionId, PixelUiIconName> = {
+  brush: 'paw',
+  strawberry_snack: 'spring',
+  fish_jerky: 'star',
+  honey_cake: 'honey',
 };
 
 function drawPixelHeart(
@@ -277,12 +285,6 @@ export function PetCareModal({
   const dailyBrushFree = useMemo(
     () => isDailyFreeBrushAvailable(bondState),
     [bondState]
-  );
-  const speciesMeta = useMemo(
-    () =>
-      PET_SPECIES_OPTIONS.find((item) => item.id === pet.species) ??
-      PET_SPECIES_OPTIONS[0],
-    [pet.species]
   );
   const recentCookedDishes = useMemo(() => {
     const unlockedIds = Object.keys(cookingState.cookedCounts).filter(
@@ -523,7 +525,7 @@ export function PetCareModal({
     if (!result.ok) {
       soundEngine.playHurt();
       setDialogue(result.reactionLine);
-      showToast('warn', '🍯 蜜罐币不足', result.reactionLine);
+      showToast('warn', '蜜罐币不足', result.reactionLine);
       return;
     }
 
@@ -537,8 +539,8 @@ export function PetCareModal({
       spawnBurst(20, true);
       showToast(
         'levelup',
-        `🎉 亲密度升级至 Lv.${result.levelInfo.level}「${result.levelInfo.title}」！`,
-        `🎁 开启升级礼盒：获赠 +${result.levelUpGiftCoins} 🍯 蜜罐币 · 羁绊加成提升至 +${result.levelInfo.level * 2}%`
+        `亲密度升级至 Lv.${result.levelInfo.level}「${result.levelInfo.title}」！`,
+        `开启升级礼盒：获赠 +${result.levelUpGiftCoins} 蜜罐币 · 羁绊加成提升至 +${result.levelInfo.level * 2}%`
       );
     } else {
       if (actionId === 'brush') {
@@ -552,7 +554,7 @@ export function PetCareModal({
       const bonusTag = result.usedDailyFreeBrush ? '（每日首梳双倍加赠！）' : '';
       showToast(
         'care',
-        `${result.action?.emoji ?? '💖'} ${actionName}成功 · +${result.xpGained} XP`,
+        `${actionName}成功 · +${result.xpGained} XP`,
         `${pet.name}开心极了${bonusTag}`
       );
     }
@@ -566,7 +568,7 @@ export function PetCareModal({
       soundEngine.playClick();
       const waitLine = `${pet.name}小肚皮圆滚滚的，再等 ${waitSec} 秒消化一下就能继续享用亲手料理啦～`;
       setDialogue(waitLine);
-      showToast('warn', `⏳ 细嚼慢咽中（剩余 ${waitSec} 秒）`, waitLine);
+      showToast('warn', `细嚼慢咽中（剩余 ${waitSec} 秒）`, waitLine);
       return;
     }
 
@@ -604,15 +606,15 @@ export function PetCareModal({
     const animNow = performance.now();
     hopStartRef.current = animNow;
     celebrateUntilRef.current = animNow + (leveledUp ? 3000 : 2200);
-    setDialogue(`哇！是主人亲手做的「${dish.name}」，太幸福啦！💖`);
+    setDialogue(`哇！是主人亲手做的「${dish.name}」，太幸福啦！`);
 
     if (leveledUp) {
       soundEngine.playSecretUnlock();
       spawnBurst(22, true);
       showToast(
         'levelup',
-        `🎉 亲手料理触发升级至 Lv.${nextLevelInfo.level}「${nextLevelInfo.title}」！`,
-        `🎁 开启升级礼盒：获赠 +${levelUpGiftCoins} 🍯 蜜罐币 · 羁绊加成提升至 +${nextLevelInfo.level * 2}%`
+        `亲手料理触发升级至 Lv.${nextLevelInfo.level}「${nextLevelInfo.title}」！`,
+        `开启升级礼盒：获赠 +${levelUpGiftCoins} 蜜罐币 · 羁绊加成提升至 +${nextLevelInfo.level * 2}%`
       );
     } else {
       soundEngine.playHeal();
@@ -620,7 +622,7 @@ export function PetCareModal({
       const perfectTag = perfectCount > 0 ? '（完美三星拿手菜加赠 +4 XP！）' : '';
       showToast(
         'care',
-        `🍱 投喂亲手料理「${dish.emoji} ${dish.name}」· +${xpGained} XP`,
+        `投喂亲手料理「${dish.name}」· +${xpGained} XP`,
         `${pet.name}幸福地转起了圈圈${perfectTag}`
       );
     }
@@ -632,37 +634,38 @@ export function PetCareModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-5"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="萌宠亲密度养成与羁绊小屋"
     >
       <div
-        className="stardew-wood flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-xl">
-              🐾
+        <div className="px-modal-head flex-wrap gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="pet" size={20} />
             </div>
-            <div>
-              <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-black sm:text-base">
                 萌宠亲密度养成与羁绊小屋
               </h2>
-              <p className="text-xs font-semibold text-[#754822]">
+              <p className="truncate text-[11px] font-bold text-[#fde59c]">
                 梳毛投喂提升亲密度，解锁萌宠专属称号、升级礼盒与全镇幸运加成！
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="stardew-tag inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-black">
-              <span>🍯</span>
-              <span>{coins}</span>
-              <span className="text-[11px] font-bold text-[#754822]">蜜罐币</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="px-plate text-xs">
+              <PixelUiIcon name="honey" size={14} />
+              <span className="tabular-nums">{coins}</span>
+              <span className="text-[10px] font-bold opacity-85">蜜罐币</span>
             </div>
             <button
               type="button"
@@ -671,7 +674,7 @@ export function PetCareModal({
                 onClose();
               }}
               aria-label="关闭萌宠羁绊小屋"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#593318] bg-[#fff5d6] text-[#593318] transition-colors hover:bg-[#fde08d]"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -679,26 +682,39 @@ export function PetCareModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5 sm:px-5">
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-[#f6e6c4] px-4 py-3.5 text-[#3b210e] sm:px-5">
           {/* Feedback Toast */}
           {toast && (
             <div
               key={toast.id}
-              className={`rounded-xl border-2 px-3.5 py-2.5 text-xs shadow-xs transition-all ${
+              className={`px-card flex items-start gap-2.5 px-3.5 py-2.5 text-xs ${
                 toast.kind === 'levelup'
-                  ? 'border-amber-600 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 text-amber-950'
+                  ? '!bg-[#fae094] text-[#351b09]'
                   : toast.kind === 'warn'
-                    ? 'border-rose-400 bg-rose-50 text-rose-900'
-                    : 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                    ? '!bg-[#ffe4e6] text-[#881337]'
+                    : '!bg-[#dcfce7] text-[#14532d]'
               }`}
             >
-              <div className="font-black">{toast.title}</div>
-              <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
+              <PixelUiIcon
+                name={
+                  toast.kind === 'levelup'
+                    ? 'crown'
+                    : toast.kind === 'warn'
+                      ? 'warning'
+                      : 'heart'
+                }
+                size={16}
+                className="mt-0.5"
+              />
+              <div className="min-w-0">
+                <div className="font-black">{toast.title}</div>
+                <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
+              </div>
             </div>
           )}
 
           {/* Top Section: Animated Pet Preview Canvas + Affection Status */}
-          <div className="grid grid-cols-1 gap-4 rounded-2xl border-2 border-[#c89454] bg-[#fff6df] p-3.5 sm:grid-cols-[224px_1fr]">
+          <div className="px-card grid grid-cols-1 gap-4 p-3.5 sm:grid-cols-[224px_1fr]">
             {/* Interactive Canvas Column */}
             <div className="flex flex-col items-center">
               <div className="relative">
@@ -708,13 +724,14 @@ export function PetCareModal({
                   height={160}
                   onClick={handleCanvasPat}
                   title="点击摸摸萌宠互动"
-                  className="pixel-art block h-[160px] w-[220px] cursor-pointer rounded-xl border-2 border-[#593318] bg-[#6c3f21] transition-transform active:scale-[0.98]"
+                  className="pixel-art block h-[160px] w-[220px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98]"
                 />
-                <span className="pointer-events-none absolute top-2 left-2 rounded-md border border-[#593318]/80 bg-[#fff5d6]/95 px-1.5 py-0.5 text-[10px] font-black text-[#593318]">
+                <span className="px-plate pointer-events-none absolute top-2 left-2 px-1.5 py-0.5 text-[10px]">
                   Lv.{levelInfo.level}
                 </span>
-                <span className="pointer-events-none absolute right-2 bottom-2 rounded-md border border-[#593318]/70 bg-[#fff5d6]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#754822]">
-                  点我贴贴 🐾
+                <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
+                  <PixelUiIcon name="paw" size={11} />
+                  <span>点我贴贴</span>
                 </span>
               </div>
             </div>
@@ -724,13 +741,14 @@ export function PetCareModal({
               {/* Name + Mood + Title */}
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-lg font-black text-[#3d2210]">
-                    {speciesMeta.emoji} {pet.name}
+                  <span className="inline-flex items-center gap-1.5 text-lg font-black text-[#2a170b]">
+                    <PixelUiIcon name="pet" size={18} />
+                    <span>{pet.name}</span>
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${moodMeta.badgeClass}`}
+                    className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black ${moodMeta.badgeClass}`}
                   >
-                    <span>{moodMeta.emoji}</span>
+                    <PixelUiIcon name={moodMeta.icon} size={12} />
                     <span>{moodMeta.label}</span>
                   </span>
                 </div>
@@ -738,57 +756,62 @@ export function PetCareModal({
                 {/* Active Title & Passive Town Perk Badges */}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <span
-                    className="inline-flex items-center gap-1 rounded-lg border-2 px-2 py-0.5 text-xs font-black"
+                    className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-xs font-black"
                     style={{
                       backgroundColor: levelInfo.tierMeta.accentBg,
-                      borderColor: levelInfo.tierMeta.accentBorder,
+                      borderColor: '#2a170b',
                       color: levelInfo.tierMeta.accentText,
                     }}
                   >
-                    <span>{levelInfo.titleEmoji}</span>
+                    <PixelUiIcon name="crown" size={13} />
                     <span>{levelInfo.title}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500 bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-900">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                  <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-xs font-black text-[#381e0c]">
+                    <PixelUiIcon name="sparkle" size={13} />
                     <span>{bondBonus.label}</span>
                   </span>
                 </div>
               </div>
 
               {/* Affection Lv.1 - Lv.10 Progress Bar */}
-              <div className="rounded-xl border border-[#d6a96c] bg-[#fdf1d4] p-2.5">
-                <div className="flex items-center justify-between text-xs font-black text-[#593318]">
+              <div className="border-2 border-[#2a170b] bg-[#f6e6c4] p-2.5">
+                <div className="flex items-center justify-between text-xs font-black text-[#3b210e]">
                   <span className="inline-flex items-center gap-1">
-                    <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-600" />
+                    <PixelUiIcon name="heart" size={14} />
                     <span>
                       亲密度 Lv.{levelInfo.level} / {levelInfo.maxLevel}
                     </span>
                   </span>
-                  <span className="font-mono text-[11px] text-[#754822]">
+                  <span className="font-mono text-[11px] text-[#754a26]">
                     {levelInfo.isMaxLevel
                       ? `MAX · ${levelInfo.totalXp} XP`
                       : `${levelInfo.xpIntoLevel} / ${levelInfo.xpNeededForNext} XP`}
                   </span>
                 </div>
 
-                <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full border-2 border-[#593318] bg-[#e6cb99]">
+                <div className="px-bar mt-1.5 h-3.5 w-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-rose-400 via-pink-500 to-amber-400 transition-all duration-300"
-                    style={{ width: `${levelInfo.progressPercent}%` }}
+                    className="px-bar-fill transition-all duration-300"
+                    style={{
+                      width: `${levelInfo.progressPercent}%`,
+                      backgroundColor: '#e8587a',
+                    }}
                   />
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#754822]">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#593318]">
                   {levelInfo.isMaxLevel ? (
-                    <span className="text-purple-800">
-                      👑 已达成满级灵魂羁绊！全镇幸运拉满 +{bondBonus.bonusPercent}%
+                    <span className="inline-flex items-center gap-1 font-black text-[#7c3aed]">
+                      <PixelUiIcon name="crown" size={13} />
+                      <span>已达成满级灵魂羁绊！全镇幸运拉满 +{bondBonus.bonusPercent}%</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1">
-                      <Gift className="h-3.5 w-3.5 text-amber-700" />
+                      <PixelUiIcon name="chest" size={13} />
                       <span>
-                        升至 Lv.{levelInfo.level + 1} 领升级礼盒 +{levelInfo.nextLevelGiftCoins} 🍯
+                        升至 Lv.{levelInfo.level + 1} 领升级礼盒 +{levelInfo.nextLevelGiftCoins}
                       </span>
+                      <PixelUiIcon name="honey" size={12} />
                     </span>
                   )}
                   <span className="text-[10px] opacity-85">
@@ -798,8 +821,8 @@ export function PetCareModal({
               </div>
 
               {/* Live Cute Dialogue Reaction Bubble */}
-              <div className="rounded-xl border-2 border-[#c89454] bg-white/85 px-3 py-2 text-xs font-bold leading-relaxed text-[#4b2a13]">
-                <span className="mr-1.5 text-rose-500">💬</span>
+              <div className="flex items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-3 py-2 text-xs font-bold leading-relaxed text-[#3b210e]">
+                <PixelUiIcon name="emote" size={14} className="mt-0.5" />
                 <span>“{dialogue}”</span>
               </div>
             </div>
@@ -807,11 +830,12 @@ export function PetCareModal({
 
           {/* 4 Interactive Care & Treat Cards */}
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-black text-[#3d2210]">
-                🧺 贴心照料与美味零食
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+              <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                <PixelUiIcon name="heart" size={15} />
+                <span>贴心照料与美味零食</span>
               </h3>
-              <span className="text-[11px] font-bold text-[#754822]">
+              <span className="text-[11px] font-bold text-[#754a26]">
                 {bondBonus.perkDescription}
               </span>
             </div>
@@ -830,29 +854,29 @@ export function PetCareModal({
                     key={action.id}
                     type="button"
                     onClick={() => handleCareAction(action.id)}
-                    className={`group flex flex-col justify-between rounded-xl border-2 p-3 text-left transition-all ${
+                    className={`px-card group flex cursor-pointer flex-col justify-between p-3 text-left transition-transform ${
                       canAfford
-                        ? 'border-[#593318] bg-[#fff9ea] hover:-translate-y-0.5 hover:bg-[#fef0cc] active:translate-y-0.5'
-                        : 'border-[#b79468] bg-[#f3e3c2]/80 opacity-80 hover:opacity-95'
+                        ? 'hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                        : '!bg-[#e9ce9c] opacity-80 hover:opacity-95'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#c89454] bg-[#fff3d1] text-xl transition-transform group-hover:scale-110">
-                          {action.emoji}
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105">
+                          <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={18} />
                         </span>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-black text-[#3d2210]">
+                            <span className="text-sm font-black text-[#2a170b]">
                               {action.name}
                             </span>
                             {isBrush && dailyBrushFree && (
-                              <span className="rounded bg-rose-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+                              <span className="border-2 border-[#2a170b] bg-[#dc3b3b] px-1.5 py-0.5 text-[10px] font-black text-[#fff6f6]">
                                 今日首梳
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] font-bold text-[#7b4c24]">
+                          <div className="text-[11px] font-bold text-[#754a26]">
                             {isBrush
                               ? dailyBrushFree
                                 ? '每日首次免费 +15 XP'
@@ -863,24 +887,31 @@ export function PetCareModal({
                       </div>
 
                       <div className="flex flex-col items-end gap-1">
-                        <span className="rounded-md border border-rose-300 bg-rose-100 px-1.5 py-0.5 text-[11px] font-black text-rose-700">
+                        <span className="border-2 border-[#2a170b] bg-[#ffe4e6] px-1.5 py-0.5 text-[11px] font-black text-[#9f1239]">
                           +{effectiveXp} XP
                         </span>
                         <span
-                          className={`rounded-md border px-1.5 py-0.5 text-[11px] font-black ${
+                          className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[11px] font-black ${
                             action.cost === 0
-                              ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
+                              ? 'bg-[#dcfce7] text-[#166534]'
                               : canAfford
-                                ? 'border-amber-400 bg-amber-100 text-amber-900'
-                                : 'border-rose-300 bg-rose-50 text-rose-700'
+                                ? 'bg-[#fae094] text-[#381e0c]'
+                                : 'bg-[#ffe4e6] text-[#9f1239]'
                           }`}
                         >
-                          {action.cost === 0 ? '免费' : `${action.cost} 🍯`}
+                          {action.cost === 0 ? (
+                            '免费'
+                          ) : (
+                            <>
+                              <span>{action.cost}</span>
+                              <PixelUiIcon name="honey" size={11} />
+                            </>
+                          )}
                         </span>
                       </div>
                     </div>
 
-                    <p className="mt-2 text-[11px] font-semibold leading-snug text-[#6b3e1f]">
+                    <p className="mt-2 text-[11px] font-semibold leading-snug text-[#593318]">
                       {action.description}
                     </p>
                   </button>
@@ -890,26 +921,28 @@ export function PetCareModal({
           </div>
 
           {/* Kitchen -> Pet Homemade Dish Feeding Cross-Link */}
-          <div className="rounded-2xl border-2 border-[#c89454] bg-[#fff5db] p-3">
+          <div className="px-card p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-black text-[#3d2210]">
-                  🍱 投喂亲手料理
+                <PixelUiIcon name="honey" size={15} />
+                <h3 className="text-sm font-black text-[#3b210e]">
+                  投喂亲手料理
                 </h3>
-                <span className="rounded-md border border-[#d69e66] bg-[#fde8be] px-1.5 py-0.5 text-[10px] font-black text-[#7c3412]">
+                <span className="px-plate text-[10px]">
                   像素厨房联动
                 </span>
               </div>
               {homemadeCooldownSec > 0 ? (
-                <span className="rounded-full border border-amber-500 bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-900">
-                  ⏳ 细嚼慢咽中 · {homemadeCooldownSec}s
+                <span className="px-plate text-[11px]">
+                  <PixelUiIcon name="clock" size={12} />
+                  <span>细嚼慢咽中 · {homemadeCooldownSec}s</span>
                 </span>
               ) : recentCookedDishes.length > 0 ? (
-                <span className="text-[11px] font-bold text-[#7b4c24]">
+                <span className="text-[11px] font-bold text-[#754a26]">
                   免费爱心加餐 · 展示最近解锁 {recentCookedDishes.length} 道拿手菜
                 </span>
               ) : (
-                <span className="text-[11px] font-bold text-[#8a5a32]">
+                <span className="text-[11px] font-bold text-[#754a26]">
                   尚未解锁厨房料理
                 </span>
               )}
@@ -929,21 +962,21 @@ export function PetCareModal({
                       key={dish.id}
                       type="button"
                       onClick={() => handleFeedHomemadeDish(dish)}
-                      className={`group flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
+                      className={`px-card group flex flex-col justify-between p-2.5 text-left transition-transform ${
                         coolingDown
-                          ? 'cursor-not-allowed border-[#c9a87c] bg-[#f4e5c8]/80 opacity-75'
-                          : 'cursor-pointer border-[#7c3412] bg-[#fffbf0] hover:-translate-y-0.5 hover:bg-[#fef0cc] active:translate-y-0.5'
+                          ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
+                          : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-1.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#d69e66] bg-[#fef3c7] text-lg transition-transform group-hover:scale-110">
-                          {dish.emoji}
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] transition-transform group-hover:scale-105">
+                          <PixelUiIcon name="honey" size={16} />
                         </span>
                         <span
-                          className="rounded-md border px-1.5 py-0.5 text-[10px] font-black"
+                          className="border-2 px-1.5 py-0.5 text-[10px] font-black"
                           style={{
                             backgroundColor: rarityMeta.bgColor,
-                            borderColor: rarityMeta.borderColor,
+                            borderColor: '#2a170b',
                             color: rarityMeta.textColor,
                           }}
                         >
@@ -952,19 +985,32 @@ export function PetCareModal({
                       </div>
 
                       <div className="mt-1.5">
-                        <div className="truncate text-xs font-black text-[#3d2210]">
+                        <div className="truncate text-xs font-black text-[#2a170b]">
                           {dish.name}
                         </div>
-                        <div className="mt-0.5 text-[10px] font-semibold text-[#854d27]">
-                          已烹饪 ×{cookedCount}
-                          {perfectCount > 0 ? ` · ✨完美×${perfectCount}` : ''}
+                        <div className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-[#754a26]">
+                          <span>已烹饪 ×{cookedCount}</span>
+                          {perfectCount > 0 && (
+                            <span className="inline-flex items-center gap-0.5 font-black text-[#b45309]">
+                              <span>·</span>
+                              <PixelUiIcon name="star" size={10} />
+                              <span>完美×{perfectCount}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#ebd0a7] pt-1.5 text-[10px] font-black">
-                        <span className="text-rose-700">+{xpReward} XP</span>
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
-                          {coolingDown ? `${homemadeCooldownSec}s` : '🍱 投喂'}
+                      <div className="mt-2 flex items-center justify-between gap-1 border-t-2 border-[#ba8447] pt-1.5 text-[10px] font-black">
+                        <span className="text-[#9f1239]">+{xpReward} XP</span>
+                        <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 text-[#166534]">
+                          {coolingDown ? (
+                            `${homemadeCooldownSec}s`
+                          ) : (
+                            <>
+                              <PixelUiIcon name="heart" size={10} />
+                              <span>投喂</span>
+                            </>
+                          )}
                         </span>
                       </div>
                     </button>
@@ -972,9 +1018,9 @@ export function PetCareModal({
                 })}
               </div>
             ) : (
-              <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[#c89454] bg-[#fffaf0] px-3 py-2.5 text-xs font-semibold text-[#6b3e1f]">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#d69e66] bg-[#fef3c7] text-lg">
-                  🍳
+              <div className="flex items-center gap-2.5 border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-2.5 text-xs font-semibold text-[#593318]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094]">
+                  <PixelUiIcon name="firework" size={18} />
                 </span>
                 <p className="leading-relaxed">
                   还没有亲手烹饪过料理哦～先去东东小镇的{' '}
@@ -989,9 +1035,10 @@ export function PetCareModal({
           </div>
 
           {/* Bond Title Roadmap */}
-          <div className="rounded-xl border border-[#c89454] bg-[#f8e6be] px-3 py-2.5">
-            <div className="mb-1.5 text-[11px] font-black text-[#593318]">
-              🏅 亲密度称号成长路线（每级 +2% 全镇幸运，升级必送 🍯 升级礼盒）
+          <div className="px-card !bg-[#ebd1a1] px-3 py-2.5">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black text-[#3b210e]">
+              <PixelUiIcon name="trophy" size={14} />
+              <span>亲密度称号成长路线（每级 +2% 全镇幸运，升级必送蜜罐币礼盒）</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {PET_TITLE_TIERS.map((tier) => {
@@ -1002,15 +1049,18 @@ export function PetCareModal({
                 return (
                   <span
                     key={tier.title}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-bold ${
                       isCurrent
-                        ? 'border-[#593318] bg-[#fde08d] font-black text-[#3d2210]'
+                        ? 'border-[#2a170b] bg-[#fae094] font-black text-[#2a170b]'
                         : unlocked
-                          ? 'border-[#c89454] bg-[#fff7e2] text-[#593318]'
-                          : 'border-[#c89454]/60 bg-[#edd7ab]/70 text-[#8a6037]'
+                          ? 'border-[#2a170b] bg-[#fff6e0] text-[#3b210e]'
+                          : 'border-[#6b3d1e]/60 bg-[#e9ce9c] text-[#754a26]'
                     }`}
                   >
-                    <span>{tier.emoji}</span>
+                    <PixelUiIcon
+                      name={isCurrent ? 'crown' : unlocked ? 'star' : 'lock'}
+                      size={11}
+                    />
                     <span>
                       Lv.{tier.minLevel} {tier.title}
                     </span>
@@ -1022,7 +1072,7 @@ export function PetCareModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-3 sm:px-5">
           {onOpenPetStudio ? (
             <button
               type="button"
@@ -1030,13 +1080,15 @@ export function PetCareModal({
                 soundEngine.playClick();
                 onOpenPetStudio();
               }}
-              className="stardew-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black sm:text-sm"
+              className="px-btn px-btn-accent px-3.5 py-2 text-xs sm:text-sm"
             >
-              <span>🎀 宠物换装与品种工坊</span>
+              <PixelUiIcon name="dressup" size={15} />
+              <span>宠物换装与品种工坊</span>
             </button>
           ) : (
-            <span className="text-xs font-bold text-[#754822]">
-              ✨ 多多陪伴 {pet.name}，羁绊值会保存在本地存档中
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#593318]">
+              <PixelUiIcon name="sparkle" size={14} />
+              <span>多多陪伴 {pet.name}，羁绊值会保存在本地存档中</span>
             </span>
           )}
 
@@ -1046,7 +1098,7 @@ export function PetCareModal({
               soundEngine.playClick();
               onClose();
             }}
-            className="rounded-xl border-2 border-[#593318] bg-[#fff5d6] px-4 py-2 text-xs font-black text-[#3d2210] transition-colors hover:bg-[#fcecc9] sm:text-sm"
+            className="px-btn px-4 py-2 text-xs sm:text-sm"
           >
             稍后再陪它
           </button>

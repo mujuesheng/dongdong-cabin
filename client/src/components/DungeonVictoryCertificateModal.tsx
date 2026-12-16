@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Award, Clock, Coins, Crown, Flame, Home, Shield, Sparkles, Swords, Trophy, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import { RARITY_META } from '../lib/furryWeapons';
 import { getRelicDef } from '../lib/dungeonRelics';
 import { BINDING_MAP, resolveBindingRules } from '../lib/dungeonBindings';
@@ -61,7 +62,7 @@ export function DungeonVictoryCertificateModal({
   return (
     <div
       data-px-theme="dungeon"
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#06050c]/86 p-2.5 backdrop-blur-xs sm:p-4"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#06050c]/86 p-2.5 sm:p-4"
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -69,8 +70,8 @@ export function DungeonVictoryCertificateModal({
         {/* Golden Triumph Header */}
         <div className="px-modal-head px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-2xl shadow-[inset_0_0_0_1px_var(--px-accent)]">
-              🏆
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_0_0_1px_var(--px-accent)]">
+              <PixelUiIcon name="trophy" size={22} />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -89,7 +90,7 @@ export function DungeonVictoryCertificateModal({
                 </span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1 text-sky-300">
-                  <Clock className="h-3 w-3" />
+                  <PixelUiIcon name="clock" size={12} />
                   {formatRunDuration(activeRecord.elapsedMs)}
                 </span>
                 {activeRecord.clearedAt > 0 && (
@@ -154,14 +155,15 @@ export function DungeonVictoryCertificateModal({
               <div
                 className={`px-card px-3 py-2 ${
                   bRules.isMasteryGlow
-                    ? '!border-amber-300 bg-gradient-to-r from-amber-950/80 via-rose-950/70 to-amber-950/80'
-                    : '!border-amber-500/60 bg-[#1a1226]'
+                    ? '!border-amber-300 bg-[#2d1a1c]'
+                    : '!border-amber-500/70 bg-[#1a1226]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-black text-amber-200">
-                    {bRules.isMasteryGlow ? '✨ 辐辉神居全锁印记' : '⛓️ 深渊束缚通关印记'}
-                    <span className="ml-1.5 font-mono text-[10px] text-amber-300">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-200">
+                    <PixelUiIcon name={bRules.isMasteryGlow ? 'sparkle' : 'lock'} size={13} />
+                    <span>{bRules.isMasteryGlow ? '辐辉神居全锁印记' : '深渊束缚通关印记'}</span>
+                    <span className="ml-1 font-mono text-[10px] text-amber-300">
                       ({bRules.count} 锁 · 🍯 ×{bRules.honeyMult.toFixed(2)})
                     </span>
                   </span>
@@ -172,7 +174,7 @@ export function DungeonVictoryCertificateModal({
                         <span
                           key={bid}
                           style={{ borderColor: def.accentHex }}
-                          className="rounded-[2px] border bg-[#0e0a16] px-1.5 py-0.5 text-[10px] font-black text-white"
+                          className="border-2 bg-[#0e0a16] px-1.5 py-0.5 text-[10px] font-black text-white"
                         >
                           {def.emoji} {def.name}
                         </span>
@@ -188,7 +190,7 @@ export function DungeonVictoryCertificateModal({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             <div className="px-card px-2.5 py-2 text-center">
               <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-sky-300">
-                <Clock className="h-3 w-3" />
+                <PixelUiIcon name="clock" size={12} />
                 通关用时
               </div>
               <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)]">
@@ -197,7 +199,7 @@ export function DungeonVictoryCertificateModal({
             </div>
             <div className="px-card px-2.5 py-2 text-center">
               <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-rose-300">
-                <Swords className="h-3 w-3" />
+                <PixelUiIcon name="sword" size={12} />
                 击败敌人
               </div>
               <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)]">
@@ -206,7 +208,7 @@ export function DungeonVictoryCertificateModal({
             </div>
             <div className="px-card px-2.5 py-2 text-center">
               <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-amber-300">
-                <Coins className="h-3 w-3" />
+                <PixelUiIcon name="coin" size={12} />
                 结余金币
               </div>
               <div className="mt-0.5 font-mono text-sm font-black text-amber-200">
@@ -215,7 +217,7 @@ export function DungeonVictoryCertificateModal({
             </div>
             <div className="px-card px-2.5 py-2 text-center">
               <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-emerald-300">
-                <Award className="h-3 w-3" />
+                <PixelUiIcon name="chest" size={12} />
                 开启宝箱
               </div>
               <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)]">
@@ -224,7 +226,7 @@ export function DungeonVictoryCertificateModal({
             </div>
             <div className="px-card col-span-2 px-2.5 py-2 text-center sm:col-span-1">
               <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-fuchsia-300">
-                <Flame className="h-3 w-3" />
+                <PixelUiIcon name="star" size={12} />
                 最高连击
               </div>
               <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)]">
@@ -236,7 +238,7 @@ export function DungeonVictoryCertificateModal({
           {/* Conquered Biome Journey */}
           {activeRecord.biomes && activeRecord.biomes.length > 0 && (
             <div className="px-card flex flex-wrap items-center gap-1.5 px-3 py-2 text-[11px] font-bold">
-              <Crown className="h-3.5 w-3.5 text-amber-300" />
+              <PixelUiIcon name="crown" size={14} />
               <span className="text-[var(--px-muted)]">征服路线：</span>
               {activeRecord.biomes.map((b, i) => (
                 <span key={`${b}-${i}`} className="inline-flex items-center gap-1">
@@ -248,7 +250,8 @@ export function DungeonVictoryCertificateModal({
               ))}
               <span className="text-[var(--px-muted)]">→</span>
               <span className="px-plate border-amber-400 text-[10px] text-amber-200">
-                3-6 🏆 星穹荣耀殿堂
+                <PixelUiIcon name="trophy" size={12} />
+                3-6 星穹荣耀殿堂
               </span>
             </div>
           )}
@@ -257,7 +260,7 @@ export function DungeonVictoryCertificateModal({
           <div className="px-card p-3">
             <div className="mb-2 flex items-center justify-between text-xs font-black text-amber-200">
               <span className="inline-flex items-center gap-1.5">
-                <Swords className="h-3.5 w-3.5 text-amber-300" />
+                <PixelUiIcon name="sword" size={14} />
                 通关携带武器 ({activeRecord.weapons.length})
               </span>
               <span className="text-[10px] font-bold text-[var(--px-muted)]">已载入编年史</span>
@@ -269,7 +272,7 @@ export function DungeonVictoryCertificateModal({
                   <div
                     key={`${w.id}-${idx}`}
                     style={{ borderColor: rMeta.hex }}
-                    className="flex items-center gap-2 rounded-[2px] border-2 bg-[var(--px-badge-bg)] px-2.5 py-1.5"
+                    className="flex items-center gap-2 border-2 bg-[var(--px-badge-bg)] px-2.5 py-1.5"
                   >
                     <span className="text-lg leading-none">{w.emoji}</span>
                     <div className="min-w-0 flex-1">
@@ -297,7 +300,7 @@ export function DungeonVictoryCertificateModal({
             {/* Talents */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-sky-200">
-                <Shield className="h-3.5 w-3.5 text-sky-300" />
+                <PixelUiIcon name="shield" size={14} />
                 教官天赋 ({activeTalentEntries.length})
               </div>
               {activeTalentEntries.length === 0 ? (
@@ -321,7 +324,7 @@ export function DungeonVictoryCertificateModal({
             {/* Relics */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-violet-200">
-                <Sparkles className="h-3.5 w-3.5 text-violet-300" />
+                <PixelUiIcon name="sparkle" size={14} />
                 羁绊圣物 ({activeRecord.relicIds.length})
               </div>
               {activeRecord.relicIds.length === 0 ? (
@@ -350,7 +353,7 @@ export function DungeonVictoryCertificateModal({
         {/* Footer Primary CTA */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2.5 sm:px-5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-200/90">
-            <Trophy className="h-3.5 w-3.5 text-amber-300" />
+            <PixelUiIcon name="trophy" size={14} />
             <span>累计通关 {records.length} 次 · 已永久刻碑</span>
           </div>
           <div className="flex items-center gap-2">
@@ -375,7 +378,7 @@ export function DungeonVictoryCertificateModal({
                 }}
                 className="px-btn px-btn-accent px-4 py-2 text-xs"
               >
-                <Home className="h-4 w-4" />
+                <PixelUiIcon name="door" size={15} />
                 <span>举杯凯旋 · 返回东东的小屋</span>
               </button>
             )}

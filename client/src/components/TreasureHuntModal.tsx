@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Check,
-  Compass,
-  Lock,
-  Sparkles,
-  Trophy,
-  Unlock,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import {
@@ -222,9 +215,12 @@ export function TreasureHuntModal({
 
   if (!open) return null;
 
+  const clueProgressPct = Math.round((foundCount / Math.max(1, totalClues)) * 100);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
       onClick={() => {
         soundEngine.playClick();
         onClose();
@@ -243,109 +239,117 @@ export function TreasureHuntModal({
           86% { transform: translateX(-3px); }
         }
         @keyframes treasureGlowPulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.32), inset 0 0 18px rgba(254, 240, 138, 0.45); }
-          50% { box-shadow: 0 0 24px 4px rgba(245, 158, 11, 0.52), inset 0 0 26px rgba(254, 240, 138, 0.72); }
+          0%, 100% { box-shadow: inset 0 0 0 2px #b45309, 4px 4px 0 0 #2a170b; }
+          50% { box-shadow: inset 0 0 0 2px #fef08a, 4px 4px 0 0 #2a170b; }
         }
         .treasure-dial-shake {
           animation: treasureDialShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
         }
         .treasure-chest-glow {
-          animation: treasureGlowPulse 2.4s ease-in-out infinite;
+          animation: treasureGlowPulse 2.4s steps(2) infinite;
         }
       `}</style>
 
       <div
-        className="stardew-wood relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-3xl"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          background:
-            'radial-gradient(circle at 18% 12%, #fff5d6 0%, #f7e1b1 45%, #e8c483 100%)',
-        }}
       >
-        {/* Decorative parchment corner nails */}
-        <span className="pointer-events-none absolute left-2.5 top-2.5 h-2.5 w-2.5 rounded-full border border-[#593318] bg-[#d9a441] shadow-inner" />
-        <span className="pointer-events-none absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full border border-[#593318] bg-[#d9a441] shadow-inner" />
-        <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-2.5 w-2.5 rounded-full border border-[#593318] bg-[#d9a441] shadow-inner" />
-        <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-2.5 w-2.5 rounded-full border border-[#593318] bg-[#d9a441] shadow-inner" />
-
-        {/* Top Banner */}
-        <div className="relative shrink-0 border-b-2 border-[#8c5a2b]/60 bg-gradient-to-r from-[#5a3217] via-[#73401c] to-[#5a3217] px-4 py-3.5 text-[#fef3d0] sm:px-5 sm:py-4">
-          <div className="flex items-start justify-between gap-3">
+        {/* Top Pixel RPG Header */}
+        <div className="px-modal-head flex-wrap gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410] shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
+              <PixelUiIcon name="map" size={20} />
+            </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-amber-200">
-                  <Compass className="h-3.5 w-3.5" />
-                  第二章 · 四地联动谜题
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-badge">
+                  <PixelUiIcon name="compass" size={12} />
+                  <span>第二章 · 四地联动谜题</span>
                 </span>
                 {huntState.solved && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-yellow-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-2.5 py-0.5 text-xs font-extrabold text-[#451a03] shadow-sm">
-                    🌟 星穹寻宝大师
+                  <span className="px-badge !bg-[#f6c953] !text-[#2a170b]">
+                    <PixelUiIcon name="crown" size={12} />
+                    <span>星穹寻宝大师</span>
                   </span>
                 )}
               </div>
-              <h2 className="mt-1.5 flex items-center gap-2 text-lg font-black tracking-wide text-[#fff7dc] sm:text-xl">
-                <span>🗺️</span>
+              <h2 className="mt-1 flex items-center gap-1.5 text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
                 <span>《星穹秘宝 · 四地联动藏宝图》</span>
               </h2>
             </div>
+          </div>
 
+          <div className="flex items-center gap-2">
+            <span className="px-plate">
+              <PixelUiIcon name="trophy" size={14} />
+              <span>
+                {huntState.solved
+                  ? `已领 +${TREASURE_REWARD_COINS} · 余额 ${walletCoins}`
+                  : `奖励 +${TREASURE_REWARD_COINS}`}
+              </span>
+              <PixelUiIcon name="honey" size={13} />
+            </span>
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 onClose();
               }}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#d4a359] bg-[#3f220e] text-[#fde68a] transition hover:bg-[#5c3317]"
+              className="px-close"
               aria-label="关闭藏宝图"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4 stroke-[3]" />
             </button>
           </div>
+        </div>
 
-          {/* Progress & Reward Strip */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/35 bg-black/25 px-3 py-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-bold text-amber-200">
-                已搜集 {foundCount}/{totalClues} 条星穹线索
-              </span>
+        {/* Progress & Clue Medallions Bar */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-4 py-2 text-xs sm:px-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1 font-black text-[#3b210e]">
+              <PixelUiIcon name="treasure" size={14} />
+              <span>已搜集 {foundCount}/{totalClues} 条星穹线索</span>
+            </span>
+            <div className="px-bar h-2.5 w-24">
               <div
-                className="flex items-center gap-1"
-                aria-label={`线索进度 ${foundCount} / ${totalClues}`}
-              >
-                {TREASURE_CLUES.map((clue) => {
-                  const found = foundSet.has(clue.id);
-                  return (
-                    <span
-                      key={clue.id}
-                      title={`${clue.zoneName} · ${found ? '已找到' : '未发现'}`}
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] transition ${
-                        found
-                          ? 'border-yellow-300 bg-amber-400/90 text-[#451a03] shadow-sm'
-                          : 'border-amber-200/35 bg-amber-950/60 text-amber-200/45'
-                      }`}
-                    >
-                      {found ? clue.symbol : '?'}
-                    </span>
-                  );
-                })}
-              </div>
+                className="px-bar-fill bg-[#e7a93b]"
+                style={{ width: `${clueProgressPct}%` }}
+              />
             </div>
-
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300/50 bg-amber-500/20 px-2.5 py-1 font-bold text-yellow-200">
-                <Trophy className="h-3.5 w-3.5 text-yellow-300" />
-                {huntState.solved
-                  ? `已领取 +${TREASURE_REWARD_COINS} 🍯 · 钱包 ${walletCoins} 🍯`
-                  : `解开星穹机关即得 +${TREASURE_REWARD_COINS} 🍯 蜜罐币！`}
-              </span>
+            <div
+              className="flex items-center gap-1"
+              aria-label={`线索进度 ${foundCount} / ${totalClues}`}
+            >
+              {TREASURE_CLUES.map((clue) => {
+                const found = foundSet.has(clue.id);
+                return (
+                  <span
+                    key={clue.id}
+                    title={`${clue.zoneName} · ${found ? '已找到' : '未发现'}`}
+                    className={`inline-flex h-6 w-6 items-center justify-center border-2 border-[#2a170b] text-xs font-black ${
+                      found
+                        ? 'bg-[#fae094] text-[#3b210e]'
+                        : 'bg-[#462410] text-[#fde59c]/60'
+                    }`}
+                  >
+                    {found ? clue.symbol : '?'}
+                  </span>
+                );
+              })}
             </div>
           </div>
+
+          <span className="text-[11px] font-bold text-[#754a26]">
+            {huntState.solved
+              ? '四地铭文已全部破译并开启秘宝！'
+              : `解开星穹机关即得 +${TREASURE_REWARD_COINS} 蜜罐币！`}
+          </span>
         </div>
 
         {/* Scrollable Parchment Body */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-5">
           {/* Illustrated Treasure Trail Ribbon */}
-          <div className="relative overflow-hidden rounded-xl border-2 border-[#a8753e]/70 bg-[#fbf0d4]/85 px-3 py-2.5 shadow-inner">
+          <div className="px-card relative overflow-hidden px-3 py-2.5">
             <svg
               viewBox="0 0 680 64"
               className="h-14 w-full"
@@ -395,7 +399,7 @@ export function TreasureHuntModal({
                       textAnchor="middle"
                       fontSize="14"
                     >
-                      {found ? clue.symbol : '❓'}
+                      {found ? clue.symbol : '?'}
                     </text>
                     <text
                       x="0"
@@ -420,19 +424,19 @@ export function TreasureHuntModal({
               return (
                 <div
                   key={clue.id}
-                  className={`relative min-w-0 overflow-hidden rounded-xl border-2 p-3.5 transition ${
+                  className={`px-card relative min-w-0 overflow-hidden p-3.5 ${
                     found
-                      ? 'border-[#b4691e] bg-gradient-to-br from-[#fffbeb] via-[#fef3c7] to-[#fde68a]/85 shadow-md'
-                      : 'border-[#9c7244]/75 bg-gradient-to-br from-[#e9d5ab]/90 via-[#dfc592]/90 to-[#d4b47c]/90 shadow-inner'
+                      ? '!bg-[#fff7d6]'
+                      : '!bg-[#e6cf9f]'
                   }`}
                 >
-                  {/* Subtle fog overlay for unfound cards */}
+                  {/* Subtle parchment hatch for unfound cards */}
                   {!found && (
                     <div
-                      className="pointer-events-none absolute inset-0 opacity-35"
+                      className="pointer-events-none absolute inset-0 opacity-30"
                       style={{
                         backgroundImage:
-                          'repeating-linear-gradient(135deg, rgba(120,82,42,0.14) 0px, rgba(120,82,42,0.14) 6px, transparent 6px, transparent 14px)',
+                          'repeating-linear-gradient(135deg, rgba(120,82,42,0.16) 0px, rgba(120,82,42,0.16) 6px, transparent 6px, transparent 14px)',
                       }}
                     />
                   )}
@@ -442,70 +446,73 @@ export function TreasureHuntModal({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`rounded-md border px-1.5 py-0.5 text-[11px] font-extrabold ${
+                          className={`px-badge ${
                             found
-                              ? 'border-amber-700/50 bg-amber-200/90 text-amber-950'
-                              : 'border-[#7c5630]/50 bg-[#cbb082]/80 text-[#4e3116]'
+                              ? '!bg-[#e7a93b] !text-[#2a170b]'
+                              : ''
                           }`}
                         >
                           {ORDER_BADGES[clue.orderIndex] ?? `线索 ${clue.orderIndex + 1}`}
                         </span>
-                        <span className="text-xs font-bold text-[#6e4219]">
-                          📍 {clue.zoneName}
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#6e4219]">
+                          <PixelUiIcon name="compass" size={12} />
+                          <span>{clue.zoneName}</span>
                         </span>
                       </div>
-                      <h3 className="mt-1 text-sm font-black text-[#3d2210]">
+                      <h3 className="mt-1 text-sm font-black text-[#3b210e]">
                         {clue.title}
                       </h3>
                     </div>
 
-                    {/* Wax Seal Medallion */}
+                    {/* Pixel Wax Seal Medallion */}
                     {found ? (
-                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#991b1b] bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#7f1d1d] text-xl shadow-md">
-                        <span className="drop-shadow">{clue.symbol}</span>
+                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#b91c1c] text-xl shadow-[inset_0_2px_0_#f87171,inset_0_-3px_0_#7f1d1d,2px_2px_0_#2a170b]">
+                        <span>{clue.symbol}</span>
                         <span
-                          className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#fffbeb] bg-emerald-600 text-white shadow"
+                          className="absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center border-2 border-[#2a170b] bg-[#248f55] text-white"
                           title="线索已破译"
                         >
-                          <Check className="h-3 w-3 stroke-[3]" />
+                          <PixelUiIcon name="check" size={11} />
                         </span>
                       </div>
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#825832] bg-[#cbb181]/80 text-[#6e4722] shadow-inner">
-                        <Lock className="h-4 w-4" />
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#cbb181] text-[#6e4722] shadow-[inset_0_2px_0_rgba(0,0,0,0.2)]">
+                        <PixelUiIcon name="lock" size={16} />
                       </div>
                     )}
                   </div>
 
                   {/* Card Body */}
                   {found ? (
-                    <div className="relative mt-2.5 rounded-lg border border-amber-700/30 bg-[#fffdf4]/85 px-3 py-2 text-xs leading-relaxed text-[#45240e]">
-                      <div className="mb-1 flex items-center gap-1 text-[11px] font-bold text-amber-800">
-                        <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    <div className="relative mt-2.5 border-2 border-[#2a170b] bg-[#fffdf4] px-3 py-2 text-xs leading-relaxed text-[#3b210e]">
+                      <div className="mb-1 flex items-center gap-1 text-[11px] font-black text-[#9a3412]">
+                        <PixelUiIcon name="sparkle" size={13} />
                         <span>金漆火漆印 · 已破译铭文</span>
                       </div>
-                      <p className="font-semibold">{clue.clueText}</p>
+                      <p className="font-bold">{clue.clueText}</p>
                     </div>
                   ) : (
                     <div className="relative mt-2.5 space-y-2.5">
-                      <div className="rounded-lg border border-dashed border-[#8a5d32]/55 bg-[#f7ebd1]/65 px-3 py-2 text-xs leading-relaxed text-[#5c3b1e]">
-                        <div className="mb-0.5 text-[11px] font-bold text-[#7c4d20]">
-                          🌫️ 迷雾线索提示
+                      <div className="border-2 border-dashed border-[#6b3d1e] bg-[#f7ebd1] px-3 py-2 text-xs leading-relaxed text-[#5c3b1e]">
+                        <div className="mb-0.5 flex items-center gap-1 text-[11px] font-black text-[#7c4d20]">
+                          <PixelUiIcon name="guide" size={12} />
+                          <span>迷雾线索提示</span>
                         </div>
                         <p>{clue.hint}</p>
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-[#6e4a28]">
+                        <span className="text-[11px] font-bold text-[#6e4a28]">
                           尚未发现铭文符号
                         </span>
                         {onJumpToZone && (
                           <button
                             type="button"
                             onClick={() => handleJump(clue)}
-                            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold"
+                            className="px-btn"
                           >
-                            <span>🧭 前往探索</span>
+                            <PixelUiIcon name="compass" size={13} />
+                            <span>前往探索</span>
                           </button>
                         )}
                       </div>
@@ -517,21 +524,17 @@ export function TreasureHuntModal({
           </div>
 
           {/* Bottom 4-Slot Star Lock Dial OR Golden Treasure Celebration */}
-          <div className="relative overflow-hidden rounded-2xl border-2 border-[#78451d] bg-gradient-to-b from-[#4a2811] via-[#3b1f0d] to-[#2c1609] p-4 text-[#fef3d0] shadow-lg">
+          <div className="relative overflow-hidden border-[3px] border-[#2a170b] bg-[#3b1f0d] p-4 text-[#fef3d0] shadow-[inset_0_0_0_2px_#6b3d1e,inset_0_0_0_4px_#b87c47,4px_4px_0_0_rgba(10,6,4,0.5)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-400/50 bg-amber-500/20 text-amber-300">
-                  {huntState.solved ? (
-                    <Unlock className="h-4 w-4" />
-                  ) : (
-                    <Lock className="h-4 w-4" />
-                  )}
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#6b3d1e] shadow-[inset_0_2px_0_rgba(255,255,255,0.2)]">
+                  <PixelUiIcon name={huntState.solved ? 'unlock' : 'lock'} size={18} />
                 </span>
                 <div>
-                  <h3 className="text-sm font-black tracking-wide text-amber-100">
+                  <h3 className="text-sm font-black tracking-wide text-[#fff3d1]">
                     星穹四象机关锁
                   </h3>
-                  <p className="text-[11px] text-amber-200/80">
+                  <p className="text-[11px] text-[#fde59c]/85">
                     {huntState.solved
                       ? '四象星环已对齐，秘宝金箱永恒开启！'
                       : '点击下方 4 个星盘转轮切换符文，按铭文 ①→②→③→④ 顺序对齐后转动机关'}
@@ -540,7 +543,7 @@ export function TreasureHuntModal({
               </div>
 
               {!huntState.solved && (
-                <span className="rounded-md border border-amber-400/30 bg-amber-950/60 px-2 py-1 text-[11px] text-amber-200/85">
+                <span className="px-plate !text-[10px]">
                   左键正向切换 · 右键反向
                 </span>
               )}
@@ -562,30 +565,30 @@ export function TreasureHuntModal({
                     e.preventDefault();
                     handleCycleDial(slotIdx, -1);
                   }}
-                  className={`group relative flex min-w-0 flex-col items-center justify-center rounded-xl border-2 px-2 py-3 transition ${
+                  className={`group relative flex min-w-0 flex-col items-center justify-center border-2 border-[#2a170b] px-2 py-3 transition-transform ${
                     huntState.solved
-                      ? 'cursor-default border-yellow-300 bg-gradient-to-b from-amber-500/35 to-amber-900/50 shadow-[0_0_16px_rgba(251,191,36,0.3)]'
-                      : 'cursor-pointer border-[#c48b3f] bg-gradient-to-b from-[#693a1a] to-[#47240e] hover:-translate-y-0.5 hover:border-yellow-300 hover:brightness-110 active:translate-y-0.5'
+                      ? 'cursor-default bg-[#78451d] shadow-[inset_0_0_0_2px_#f6cf70,0_3px_0_0_#2a170b]'
+                      : 'cursor-pointer bg-[#5c3216] shadow-[inset_0_3px_0_#9a5b2c,inset_0_-4px_0_#361b09,0_3px_0_0_#2a170b] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5'
                   }`}
                   aria-label={`星盘第 ${slotIdx + 1} 位，当前符文 ${SYMBOL_LABELS[sym]}`}
                 >
-                  <span className="text-[10px] font-bold tracking-wider text-amber-300/85">
+                  <span className="text-[10px] font-black tracking-wider text-[#fde59c]">
                     序列第 {slotIdx + 1} 位
                   </span>
                   <div
-                    className={`mt-1.5 flex h-12 w-12 items-center justify-center rounded-full border-2 text-2xl shadow-inner sm:h-14 sm:w-14 sm:text-3xl ${
+                    className={`mt-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#2a170b] text-2xl shadow-[inset_0_2px_0_rgba(0,0,0,0.45)] sm:h-14 sm:w-14 sm:text-3xl ${
                       huntState.solved
-                        ? 'border-yellow-200 bg-amber-300/25'
-                        : 'border-amber-400/70 bg-[#271206] group-hover:border-yellow-200'
+                        ? 'bg-[#e7a93b]/35'
+                        : 'bg-[#271206] group-hover:bg-[#381b0a]'
                     }`}
                   >
                     <span className="select-none">{sym}</span>
                   </div>
-                  <span className="mt-1.5 text-xs font-bold text-amber-100">
+                  <span className="mt-1.5 text-xs font-black text-[#fff3d1]">
                     {SYMBOL_LABELS[sym]}
                   </span>
                   {!huntState.solved && (
-                    <span className="mt-0.5 text-[10px] text-amber-300/60 group-hover:text-amber-200">
+                    <span className="mt-0.5 text-[10px] font-bold text-[#fde59c]/70 group-hover:text-[#fef08a]">
                       点击切换
                     </span>
                   )}
@@ -599,39 +602,43 @@ export function TreasureHuntModal({
                 <button
                   type="button"
                   onClick={handleAttemptUnlock}
-                  className="stardew-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-black tracking-wide sm:w-auto sm:min-w-[240px]"
+                  className="px-btn px-btn-accent w-full !py-2.5 !text-sm sm:w-auto sm:min-w-[240px]"
                 >
-                  <span>✨ 转动星穹机关</span>
+                  <PixelUiIcon name="sparkle" size={16} />
+                  <span>转动星穹机关</span>
                 </button>
 
                 {feedback && feedback.type === 'error' && (
-                  <div className="w-full rounded-lg border border-rose-400/50 bg-rose-950/60 px-3 py-2 text-center text-xs font-medium text-rose-200">
-                    ⚠️ {feedback.text}
+                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#7f1d1d] px-3 py-2 text-center text-xs font-bold text-[#fecdd3]">
+                    <PixelUiIcon name="warning" size={14} />
+                    <span>{feedback.text}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="treasure-chest-glow mt-4 overflow-hidden rounded-xl border-2 border-yellow-300 bg-gradient-to-r from-[#fef08a] via-[#fde047] to-[#fbbf24] p-4 text-[#451a03]">
+              <div className="treasure-chest-glow mt-4 overflow-hidden border-2 border-[#2a170b] bg-[#f8d47c] p-4 text-[#3b210e]">
                 <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#78350f] bg-gradient-to-br from-[#fffbeb] to-[#fde68a] text-4xl shadow-md">
-                    <span className="anim-bob inline-block">🎁</span>
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fff6e0] shadow-[inset_0_2px_0_#ffffff,2px_2px_0_#2a170b]">
+                    <PixelUiIcon name="chest" size={34} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                      <span className="text-base font-black text-[#451a03]">
-                        🎉 星穹秘宝宝箱已开启！
+                      <span className="inline-flex items-center gap-1.5 text-base font-black text-[#3b210e]">
+                        <PixelUiIcon name="sparkle" size={16} />
+                        <span>星穹秘宝宝箱已开启！</span>
                       </span>
-                      <span className="rounded-full border border-[#78350f]/40 bg-[#451a03] px-2.5 py-0.5 text-[11px] font-extrabold text-yellow-300">
-                        🌟 星穹寻宝大师
+                      <span className="px-badge">
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>星穹寻宝大师</span>
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-bold text-[#713f12]">
+                    <p className="mt-1 text-xs font-bold text-[#5e3519]">
                       {justSolvedCoins && justSolvedCoins > 0
-                        ? `恭喜解开四地联动星穹机关！+${justSolvedCoins} 🍯 蜜罐币已存入小镇钱包（当前余额：${walletCoins} 🍯）！`
-                        : `你已成功破译四地星穹铭文（🌸 → 🚂 → 🏮 → 🌿）并获得 +${TREASURE_REWARD_COINS} 🍯 蜜罐币秘宝奖励！`}
+                        ? `恭喜解开四地联动星穹机关！+${justSolvedCoins} 蜜罐币已存入小镇钱包（当前余额：${walletCoins}）！`
+                        : `你已成功破译四地星穹铭文（🌸 → 🚂 → 🏮 → 🌿）并获得 +${TREASURE_REWARD_COINS} 蜜罐币秘宝奖励！`}
                     </p>
                     {huntState.solvedAt && (
-                      <p className="mt-0.5 text-[11px] font-medium text-[#78350f]/80">
+                      <p className="mt-0.5 text-[11px] font-bold text-[#754a26]">
                         解锁时刻：{formatSolvedDate(huntState.solvedAt)}
                       </p>
                     )}

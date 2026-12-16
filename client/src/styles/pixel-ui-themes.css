@@ -14,7 +14,16 @@
 }
 
 .world-viewport,
+.pixel-ui-scope,
+.pixel-ui-scope button,
+.pixel-ui-scope input,
+.pixel-ui-scope select,
+.pixel-ui-scope textarea,
 [data-px-theme],
+[data-px-theme] button,
+[data-px-theme] input,
+[data-px-theme] select,
+[data-px-theme] textarea,
 .stardew-wood,
 .stardew-btn,
 .stardew-tag,
@@ -23,7 +32,9 @@
 .px-tile-btn,
 .px-touch-key,
 .px-touch-pill,
-.px-plate {
+.px-plate,
+.px-tab,
+.px-badge {
   font-family: 'FurryPixel', "PingFang SC", "Microsoft YaHei", monospace;
   -webkit-font-smoothing: none;
   -moz-osx-font-smoothing: grayscale;
@@ -1038,6 +1049,181 @@
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
 }
 
+/* Crisp RPG Folder Tab Button */
+.px-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--px-head-fg);
+  background-color: var(--px-frame-lo);
+  background-image: linear-gradient(
+    180deg,
+    var(--px-frame) 0%,
+    var(--px-frame) 52%,
+    var(--px-frame-lo) 52%,
+    var(--px-frame-lo) 100%
+  );
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.34),
+    0 2px 0 0 var(--px-ink);
+  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
+}
+
+.px-tab:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.px-tab:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.32),
+    0 1px 0 0 var(--px-ink);
+}
+
+.px-tab[data-active='true'] {
+  color: var(--px-btn-fg);
+  background-color: var(--px-btn-bg);
+  background-image: linear-gradient(
+    180deg,
+    var(--px-btn-hi) 0%,
+    var(--px-btn-bg) 24%,
+    var(--px-btn-bg) 62%,
+    var(--px-btn-bg2) 62%,
+    var(--px-btn-bg2) 100%
+  );
+  border: 2px solid var(--px-ink);
+  box-shadow:
+    inset 0 3px 0 0 var(--px-btn-hi),
+    inset 0 -3px 0 0 var(--px-btn-lo),
+    0 2px 0 0 var(--px-ink);
+}
+
+/* Compact 16-Bit Pixel Badge / Pill (0px radius, tabular numbers) */
+.px-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  line-height: 1.15;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--px-badge-fg);
+  background-color: var(--px-badge-bg);
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+}
+
+/* Custom 16-Bit Pixel Range Slider (Recessed Dark Oak Track + Golden Brass Square Thumb) */
+.px-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.px-range:focus {
+  outline: none;
+}
+
+.px-range::-webkit-slider-runnable-track {
+  height: 10px;
+  background: #2b180d;
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(255, 224, 150, 0.14);
+}
+
+.px-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 18px;
+  margin-top: -6px;
+  background: var(--px-btn-bg);
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 var(--px-btn-hi),
+    inset 0 -2px 0 var(--px-btn-lo),
+    0 2px 0 rgba(10, 6, 4, 0.5);
+  transition: transform 0.04s steps(2), filter 0.06s steps(2);
+}
+
+.px-range:hover::-webkit-slider-thumb {
+  filter: brightness(1.08);
+}
+
+.px-range:active::-webkit-slider-thumb {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 0 var(--px-btn-lo),
+    inset 0 -1px 0 var(--px-btn-hi);
+}
+
+.px-range::-moz-range-track {
+  height: 10px;
+  background: #2b180d;
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(255, 224, 150, 0.14);
+}
+
+.px-range::-moz-range-thumb {
+  width: 14px;
+  height: 18px;
+  background: var(--px-btn-bg);
+  border: 2px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 var(--px-btn-hi),
+    inset 0 -2px 0 var(--px-btn-lo),
+    0 2px 0 rgba(10, 6, 4, 0.5);
+  transition: transform 0.04s steps(2), filter 0.06s steps(2);
+}
+
+.px-range:hover::-moz-range-thumb {
+  filter: brightness(1.08);
+}
+
+/* Snappy 3-Step Commercial RPG Modal Open Pop */
+@keyframes pxModalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 /* True 16-Bit Pixel RPG Window Frame (0px corners, gilded triple-rim, 4 ink-ringed corner studs, hard pixel shadow!) */
 .px-modal {
   position: relative;
@@ -1057,6 +1243,7 @@
     inset 0 0 0 7px var(--px-ink),
     6px 6px 0 0 rgba(8, 5, 4, 0.72),
     0 0 0 2px rgba(255, 255, 255, 0.06);
+  animation: pxModalPop 0.11s steps(3) both;
 }
 
 .px-modal::before,
@@ -1298,8 +1485,8 @@
 }
 
 /* 2. Crisp 4x4 pixel-dithered ink backdrop on modal scrims */
-:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0,
-[data-px-theme].fixed.inset-0 {
+:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']):not([data-title-screen]):not([aria-hidden='true']):where([role='dialog'], .justify-center),
+[data-px-theme].fixed.inset-0:not([data-title-screen]):where([role='dialog'], .justify-center) {
   background-image: radial-gradient(rgba(6, 4, 10, 0.38) 1px, transparent 1px);
   background-size: 4px 4px;
 }
@@ -1329,20 +1516,21 @@
 /* Preserve ergonomic circular analog joystick & touch action buttons */
 .world-viewport [data-touch-controls-root='true'] .rounded-full,
 .world-viewport .px-keep-circle,
-.pixel-ui-scope .px-keep-circle {
+.pixel-ui-scope .px-keep-circle,
+[data-px-theme] .px-keep-circle {
   border-radius: 9999px !important;
 }
 
 /* 4. Replace soft blurry SaaS Tailwind shadows with hard stepped pixel offset shadows */
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow, .shadow-xs, .shadow-sm):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.stardew-wood):not(.stardew-btn) {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow, .shadow-xs, .shadow-sm):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn) {
   box-shadow: 2px 2px 0 0 rgba(12, 8, 5, 0.48) !important;
 }
 
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-md, .shadow-lg):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.stardew-wood):not(.stardew-btn) {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-md, .shadow-lg):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn) {
   box-shadow: 4px 4px 0 0 rgba(10, 6, 4, 0.62) !important;
 }
 
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-xl, .shadow-2xl):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.stardew-wood):not(.stardew-btn) {
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(.shadow-xl, .shadow-2xl):not(.px-modal):not(.px-hud-bar):not(.px-btn):not(.px-tile-btn):not(.px-card):not(.px-close):not(.px-tab):not(.px-badge):not(.px-range):not(.stardew-wood):not(.stardew-btn) {
   box-shadow:
     inset 0 2px 0 0 rgba(255, 255, 255, 0.16),
     inset 0 -3px 0 0 rgba(0, 0, 0, 0.34),
@@ -1350,7 +1538,7 @@
 }
 
 /* 5. Auto-upgrade legacy non-.px-modal dialog shells into chunky pixel RPG windows */
-:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']) > div:not(.px-modal):not(.stardew-wood):not(.px-float-drawer):not([data-keep-plain='true']) {
+:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']):not([data-title-screen]):not([aria-hidden='true']):where([role='dialog'], .justify-center) > div:not(.px-modal):not(.stardew-wood):not(.px-float-drawer):not([data-keep-plain='true']):not([aria-hidden='true']) {
   border-width: 3px;
   box-shadow:
     inset 0 3px 0 0 rgba(255, 255, 255, 0.18),
@@ -1392,6 +1580,86 @@
   box-shadow: inset 0 2px 0 0 rgba(0, 0, 0, 0.24), inset 0 -1px 0 0 rgba(255, 255, 255, 0.12);
 }
 
+/* 7b. Auto-quantize ALL <input type="range"> sliders into 16-bit dark-oak + golden-brass pixel sliders */
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  padding: 0;
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:focus {
+  outline: none;
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-webkit-slider-runnable-track {
+  height: 10px;
+  background: #2b180d;
+  border: 2px solid var(--px-ink, #2a170b);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(255, 224, 150, 0.14);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 18px;
+  margin-top: -6px;
+  background: var(--px-btn-bg, #fae094);
+  border: 2px solid var(--px-ink, #2a170b);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 var(--px-btn-hi, #fff7d6),
+    inset 0 -2px 0 var(--px-btn-lo, #b47822),
+    0 2px 0 rgba(10, 6, 4, 0.5);
+  transition: transform 0.04s steps(2), filter 0.06s steps(2);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:hover::-webkit-slider-thumb {
+  filter: brightness(1.08);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:active::-webkit-slider-thumb {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 0 var(--px-btn-lo, #b47822),
+    inset 0 -1px 0 var(--px-btn-hi, #fff7d6);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-moz-range-track {
+  height: 10px;
+  background: #2b180d;
+  border: 2px solid var(--px-ink, #2a170b);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(255, 224, 150, 0.14);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 18px;
+  background: var(--px-btn-bg, #fae094);
+  border: 2px solid var(--px-ink, #2a170b);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 var(--px-btn-hi, #fff7d6),
+    inset 0 -2px 0 var(--px-btn-lo, #b47822),
+    0 2px 0 rgba(10, 6, 4, 0.5);
+  transition: transform 0.04s steps(2), filter 0.06s steps(2);
+}
+
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:hover::-moz-range-thumb {
+  filter: brightness(1.08);
+}
+
 /* 8. Chunky 16-bit Pixel Scrollbars inside all game panels & modals */
 :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) ::-webkit-scrollbar {
   width: 10px;
@@ -1420,9 +1688,14 @@
 [data-px-theme='farm'] .px-modal {
   border-style: solid;
   border-width: 16px;
+  border-radius: 0 !important;
   border-image-source: url('../assets/ui/ui_panel_frame_wood.png');
   border-image-slice: 92 fill;
   border-image-repeat: stretch;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  filter: drop-shadow(5px 5px 0 rgba(8, 5, 4, 0.65));
   image-rendering: pixelated;
 }
 
@@ -1433,8 +1706,24 @@
 [data-px-theme='mystery'] .px-modal {
   border-style: solid;
   border-width: 16px;
+  border-radius: 0 !important;
   border-image-source: url('../assets/ui/ui_panel_frame_arcane.png');
   border-image-slice: 92 fill;
   border-image-repeat: stretch;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  filter: drop-shadow(5px 5px 0 rgba(6, 8, 22, 0.72));
   image-rendering: pixelated;
+}
+
+/* Suppress redundant CSS corner studs on 9-slice framed modals so oak leaves & arcane gems stay crisp */
+[data-px-theme='cabin'] .px-modal::before,
+[data-px-theme='tavern'] .px-modal::before,
+[data-px-theme='farm'] .px-modal::before,
+[data-px-theme='magic'] .px-modal::before,
+[data-px-theme='dungeon'] .px-modal::before,
+[data-px-theme='aurora'] .px-modal::before,
+[data-px-theme='mystery'] .px-modal::before {
+  display: none;
 }

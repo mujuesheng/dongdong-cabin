@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Sparkles, Star, UtensilsCrossed, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import {
   FISH_SPECIES,
@@ -933,103 +934,115 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           ? 2
           : 1;
 
+  const chefProgressPct =
+    chefTitle.nextThreshold !== null && chefTitle.nextThreshold > 0
+      ? Math.min(100, Math.round((cookingState.totalCooked / chefTitle.nextThreshold) * 100))
+      : 100;
+  const petXpProgressPct = petLevelInfo.isMaxLevel
+    ? 100
+    : petLevelInfo.xpNeededForNext > 0
+      ? Math.min(100, Math.round((petLevelInfo.xpIntoLevel / petLevelInfo.xpNeededForNext) * 100))
+      : 0;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="东东小镇·治愈像素烹饪厨房"
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-4 border-[#592c17] bg-[#fcf0d8] text-[#3d2111]"
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Warm Brick-Hearth & Copper Header */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b-4 border-[#8c4322] bg-gradient-to-r from-[#7c2d12] via-[#9a3412] to-[#7c2d12] px-4 py-2.5 text-[#fff7ed] sm:px-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#f59e0b] bg-[#451a03] text-2xl">
-              🍳
+        <div className="px-modal-head flex-wrap gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410] shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
+              <PixelUiIcon name="firework" size={22} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black tracking-wide text-[#fef3c7] sm:text-lg">
+                <h2 className="text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
                   东东小镇 · 治愈像素烹饪厨房
                 </h2>
                 <span
-                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black"
+                  className="px-badge"
                   style={{
                     backgroundColor: chefTitle.badgeBg,
-                    borderColor: chefTitle.badgeBorder,
+                    borderColor: '#2a170b',
                     color: chefTitle.badgeText,
                   }}
                 >
-                  <span>{chefTitle.emoji}</span>
+                  <PixelUiIcon name="crown" size={12} />
                   <span>{chefTitle.title}</span>
                 </span>
               </div>
-              <p className="mt-0.5 text-xs font-medium text-[#fed7aa]">
-                暖炉铜锅掌勺 · 已解锁 {uniqueCookedCount}/{COOKING_RECIPES.length} 道菜谱 · 累计烹饪 {cookingState.totalCooked} 次 · ✨ 完美三星 {totalPerfectCount} 次 · 厨艺 {cookingState.chefXp} XP
+              <p className="mt-0.5 text-[11px] font-bold text-[#fde59c]/90">
+                暖炉铜锅掌勺 · 已解锁 {uniqueCookedCount}/{COOKING_RECIPES.length} 道菜谱 · 累计烹饪 {cookingState.totalCooked} 次 · 完美三星 {totalPerfectCount} 次 · 厨艺 {cookingState.chefXp} XP
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#f59e0b] bg-[#451a03] px-3 py-1.5 text-xs font-black text-[#fef08a]">
-              <span>🍯</span>
-              <span>{coins}</span>
-              <span className="text-[11px] font-bold text-[#fdba74]">蜜罐币</span>
+            <div className="px-plate">
+              <PixelUiIcon name="honey" size={14} />
+              <span className="text-xs font-black text-[#fef08a]">{coins}</span>
+              <span className="text-[10px] font-bold text-[#fdba74]">蜜罐币</span>
             </div>
             <button
               type="button"
               onClick={handleClose}
               aria-label="关闭像素烹饪厨房"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#f59e0b] bg-[#451a03] text-[#fef3c7] transition-colors hover:bg-[#b45309]"
+              className="px-close"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4 stroke-[3]" />
             </button>
           </div>
         </div>
 
         {/* Compact Farm & Pond Fresh Pantry Status Strip */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#d6a972] bg-[#f7e5c3] px-4 py-1.5 text-[11px] sm:px-5">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-4 py-1.5 text-[11px] sm:px-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#c89454] bg-[#fff5db] px-2 py-0.5 font-black text-[#6b2410]">
-              <span>🧺</span>
+            <span className="px-badge">
+              <PixelUiIcon name="chest" size={12} />
               <span>小镇直供鲜材库</span>
             </span>
 
-            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/80 bg-emerald-50 px-2 py-0.5 font-bold text-emerald-900">
-              <span>🌾</span>
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e6f7ec] px-2 py-0.5 font-bold text-[#14532d]">
+              <PixelUiIcon name="spring" size={12} />
               <span>农场累计收获</span>
               <strong className="font-black tabular-nums">
                 {farmSave.totalHarvested}
               </strong>
               <span>份</span>
               {ripePlotCount > 0 && (
-                <span className="ml-0.5 rounded bg-emerald-600 px-1 py-0.2 text-[10px] font-black text-white">
+                <span className="ml-0.5 border border-[#2a170b] bg-[#248f55] px-1 py-0.2 text-[10px] font-black text-white">
                   {ripePlotCount} 块熟透
                 </span>
               )}
             </span>
 
-            <span className="inline-flex items-center gap-1 rounded-lg border border-sky-400/80 bg-sky-50 px-2 py-0.5 font-bold text-sky-900">
-              <span>🐟</span>
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e0f2fe] px-2 py-0.5 font-bold text-[#0c4a6e]">
+              <PixelUiIcon name="sparkle" size={12} />
               <span>鱼塘累计钓获</span>
               <strong className="font-black tabular-nums">
                 {totalCaughtFish}
               </strong>
               <span>条</span>
-              <span className="text-[10px] font-semibold text-sky-700">
+              <span className="text-[10px] font-bold text-[#0369a1]">
                 ({caughtFishSpeciesCount}/{FISH_SPECIES.length} 种)
               </span>
             </span>
           </div>
 
-          <span className="hidden text-[11px] font-semibold text-[#7d4e29] lg:inline">
+          <span className="hidden items-center gap-1 text-[11px] font-bold text-[#5e3519] lg:inline-flex">
+            <PixelUiIcon name={farmSave.totalHarvested > 0 || totalCaughtFish > 0 ? 'sparkle' : 'spring'} size={12} />
             {farmSave.totalHarvested > 0 || totalCaughtFish > 0
-              ? '✨ 农田鲜蔬与绒溪鱼塘鲜材直供铜锅灶台'
-              : '🌱 去农场种田或鱼塘垂钓，为灶台添满鲜材灵感～'}
+              ? '农田鲜蔬与绒溪鱼塘鲜材直供铜锅灶台'
+              : '去农场种田或鱼塘垂钓，为灶台添满鲜材灵感～'}
           </span>
         </div>
 
@@ -1037,18 +1050,18 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         {toast && (
           <div
             key={toast.id}
-            className={`mx-4 mt-3 rounded-xl border-2 px-3.5 py-2 text-xs transition-all sm:mx-5 ${
+            className={`px-card mx-4 mt-3 px-3.5 py-2 text-xs ${
               toast.kind === 'perfect'
-                ? 'border-amber-500 bg-amber-100 text-amber-950'
+                ? '!bg-[#fef3c7] !text-[#451a03]'
                 : toast.kind === 'pet'
-                  ? 'border-rose-400 bg-rose-50 text-rose-950'
+                  ? '!bg-[#ffe4e6] !text-[#881337]'
                   : toast.kind === 'warn'
-                    ? 'border-red-400 bg-red-50 text-red-900'
-                    : 'border-emerald-500 bg-emerald-50 text-emerald-950'
-            }`}
+                    ? '!bg-[#fee2e2] !text-[#7f1d1d]'
+                    : '!bg-[#dcfce7] !text-[#14532d]'
+            } sm:mx-5`}
           >
             <div className="font-black">{toast.title}</div>
-            <div className="mt-0.5 font-medium opacity-90">{toast.detail}</div>
+            <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
           </div>
         )}
 
@@ -1057,8 +1070,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           {/* LEFT: 12-Recipe Illustrated Cookbook Grid */}
           <div className="flex flex-col gap-3 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-black text-[#592c17]">
-                <UtensilsCrossed className="h-4 w-4 text-[#b45309]" />
+              <div className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                <PixelUiIcon name="book" size={16} />
                 <span>暖炉料理图鉴 ({COOKING_RECIPES.length} 道)</span>
               </div>
 
@@ -1077,15 +1090,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <button
                       key={tab.id}
                       type="button"
+                      data-active={active}
                       onClick={() => {
                         soundEngine.playClick();
                         setRarityFilter(tab.id);
                       }}
-                      className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-colors ${
-                        active
-                          ? 'border-[#7c2d12] bg-[#9a3412] text-[#fff7ed]'
-                          : 'border-[#d6a972] bg-[#fff8ea] text-[#6d3b1e] hover:bg-[#fde8c2]'
-                      }`}
+                      className="px-tab !px-2.5 !py-1 !text-[11px]"
                     >
                       {tab.label}
                     </button>
@@ -1114,32 +1124,32 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       soundEngine.playClick();
                       setSelectedRecipeId(recipe.id);
                     }}
-                    className={`group flex flex-col rounded-xl border-2 p-2.5 text-left transition-all ${
+                    className={`px-card group flex flex-col p-2.5 text-left transition-transform ${
                       isSelected
-                        ? 'border-[#b45309] bg-[#fff5db] ring-2 ring-[#f59e0b]'
-                        : 'border-[#d6a972] bg-[#fffaf0] hover:border-[#b45309] hover:bg-[#fff6e3]'
+                        ? '!bg-[#fef0b8] ring-2 ring-[#e7a93b] -translate-y-0.5'
+                        : 'hover:brightness-105'
                     } ${locked && !isSelected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-[#c89454] bg-[#fef3c7] text-xl">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7] text-xl shadow-[inset_0_2px_0_rgba(255,255,255,0.6)]">
                           {recipe.emoji}
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-black text-[#3d2111]">
+                          <div className="truncate text-xs font-black text-[#3b210e]">
                             {recipe.name}
                           </div>
-                          <div className="mt-0.5 truncate text-[10px] font-semibold text-[#854d27]">
+                          <div className="mt-0.5 truncate text-[10px] font-bold text-[#754a26]">
                             {recipe.ingredientsLabel}
                           </div>
                         </div>
                       </div>
 
                       <span
-                        className="shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-black"
+                        className="shrink-0 border-2 px-1.5 py-0.5 text-[10px] font-black"
                         style={{
                           backgroundColor: rarityMeta.bgColor,
-                          borderColor: rarityMeta.borderColor,
+                          borderColor: '#2a170b',
                           color: rarityMeta.textColor,
                         }}
                       >
@@ -1147,32 +1157,36 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       </span>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[#ebd0a7] pt-1.5 text-[10px] font-bold">
-                      <span className="text-[#9a3412]">
-                        食材 -{recipe.ingredientCost} 🍯
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1.5 text-[10px] font-bold">
+                      <span className="inline-flex items-center gap-0.5 text-[#9a3412]">
+                        <span>食材 -{recipe.ingredientCost}</span>
+                        <PixelUiIcon name="honey" size={11} />
                       </span>
-                      <span className="text-[#15803d]">
-                        售价 {recipe.baseSellCoins}~{maxSell} 🍯 (净利+{baseProfit}+)
+                      <span className="inline-flex items-center gap-0.5 text-[#15803d]">
+                        <span>售价 {recipe.baseSellCoins}~{maxSell}</span>
+                        <PixelUiIcon name="honey" size={11} />
+                        <span>(净利+{baseProfit}+)</span>
                       </span>
                     </div>
 
                     <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
-                      <span className="font-bold text-[#be185d]">
-                        🐾 萌宠 +{recipe.petXp}~{Math.round(recipe.petXp * 1.4)} XP
+                      <span className="inline-flex items-center gap-1 font-bold text-[#be185d]">
+                        <PixelUiIcon name="paw" size={11} />
+                        <span>萌宠 +{recipe.petXp}~{Math.round(recipe.petXp * 1.4)} XP</span>
                       </span>
                       <div className="flex items-center gap-1">
                         {cookedCount > 0 ? (
-                          <span className="rounded bg-[#fde68a] px-1.5 py-0.5 font-black text-[#78350f]">
+                          <span className="border border-[#2a170b] bg-[#fde68a] px-1.5 py-0.5 font-black text-[#451a03]">
                             已烹饪 ×{cookedCount}
                           </span>
                         ) : (
-                          <span className="rounded bg-[#f3e5cc] px-1.5 py-0.5 font-semibold text-[#8c6239]">
+                          <span className="border border-[#ba8447] bg-[#f3e5cc] px-1.5 py-0.5 font-bold text-[#754a26]">
                             未制作
                           </span>
                         )}
                         {perfectCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-[#fef08a] px-1.5 py-0.5 font-black text-[#a16207]">
-                            <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-600" />
+                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fef08a] px-1.5 py-0.5 font-black text-[#854d0e]">
+                            <PixelUiIcon name="star" size={10} />
                             完美 ×{perfectCount}
                           </span>
                         )}
@@ -1184,58 +1198,63 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
           </div>
 
-          {/* RIGHT: 🔥 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
+          {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
           <div className="flex flex-col gap-3 lg:col-span-5">
-            <div className="flex flex-col overflow-hidden rounded-2xl border-2 border-[#7c2d12] bg-[#fff7e6]">
+            <div className="px-card flex flex-col overflow-hidden">
               {/* Hearth Title Strip */}
-              <div className="flex items-center justify-between border-b-2 border-[#d69e66] bg-[#f7dfb9] px-3.5 py-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#6b2410]">
-                  <Flame className="h-4 w-4 text-[#ea580c]" />
+              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-3.5 py-2 text-[#fff3d1]">
+                <div className="flex items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name="firework" size={15} />
                   <span>黄金火候烹饪灶台</span>
                 </div>
-                <span className="text-[11px] font-bold text-[#8c4322]">
-                  火候难度：{'🔥'.repeat(speedStars)}
+                <span className="px-plate !py-0.5 !text-[10px]">
+                  <span>火候难度</span>
+                  <span className="inline-flex items-center gap-0.5">
+                    {Array.from({ length: speedStars }, (_, i) => (
+                      <PixelUiIcon key={i} name="star" size={11} />
+                    ))}
+                  </span>
                 </span>
               </div>
 
               {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas */}
-              <div className="bg-[#2c120a] p-2">
+              <div className="border-b-2 border-[#2a170b] bg-[#2c120a] p-2">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_W}
                   height={CANVAS_H}
-                  className="mx-auto block w-full max-w-[360px] rounded-xl border-2 border-[#9a4e26]"
+                  className="mx-auto block w-full max-w-[360px] border-2 border-[#b87c47]"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
 
               {/* Selected Dish Info & Interactive Controls */}
               <div className="space-y-3 p-3.5">
-                <div className="rounded-xl border border-[#e3be8a] bg-[#fffdf7] p-2.5">
+                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-2.5 shadow-[inset_0_0_0_2px_#e5c687]">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xl">{selectedRecipe.emoji}</span>
-                      <div>
-                        <div className="text-sm font-black text-[#3d2111]">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-black text-[#3b210e]">
                           {selectedRecipe.name}
                         </div>
-                        <div className="text-[11px] font-semibold text-[#8a5126]">
+                        <div className="truncate text-[11px] font-bold text-[#754a26]">
                           配料：{selectedRecipe.ingredientsLabel}
                         </div>
                       </div>
                     </div>
                     <span
-                      className="rounded-md border px-2 py-0.5 text-[10px] font-black"
+                      className="shrink-0 border-2 px-2 py-0.5 text-[10px] font-black"
                       style={{
                         backgroundColor: selectedRarityMeta.bgColor,
-                        borderColor: selectedRarityMeta.borderColor,
+                        borderColor: '#2a170b',
                         color: selectedRarityMeta.textColor,
                       }}
                     >
                       {selectedRarityMeta.label}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#6b4226]">
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c361a]">
                     {selectedRecipe.desc}
                   </p>
                 </div>
@@ -1247,21 +1266,25 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       type="button"
                       disabled={!canAfford}
                       onClick={handleStartCook}
-                      className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-black transition-all ${
+                      className={`px-btn w-full !py-2.5 !text-sm ${
                         canAfford
-                          ? 'border-[#7c2d12] bg-gradient-to-b from-[#f97316] to-[#c2410c] text-white hover:from-[#fb923c] hover:to-[#ea580c] active:translate-y-0.5'
-                          : 'cursor-not-allowed border-[#cbd5e1] bg-[#e2e8f0] text-[#64748b]'
+                          ? 'px-btn-accent'
+                          : '!cursor-not-allowed !opacity-55'
                       }`}
                     >
-                      <span>🔥 开火烹饪 (-{selectedRecipe.ingredientCost} 🍯)</span>
+                      <PixelUiIcon name="firework" size={16} />
+                      <span>开火烹饪 (-{selectedRecipe.ingredientCost}</span>
+                      <PixelUiIcon name="honey" size={13} />
+                      <span>)</span>
                     </button>
 
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-[#7d4e29]">
-                      <span>
-                        完美三星最高售{' '}
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#754a26]">
+                      <span className="inline-flex items-center gap-0.5">
+                        完美三星最高售
                         <strong className="text-[#15803d]">
-                          +{perfectPreview.sellCoins} 🍯
+                          +{perfectPreview.sellCoins}
                         </strong>
+                        <PixelUiIcon name="honey" size={11} />
                       </span>
                       <span>
                         或萌宠亲密度{' '}
@@ -1270,8 +1293,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         </strong>
                       </span>
                     </div>
-                    <p className="text-center text-[10px] font-semibold text-[#9a6b42]">
-                      提示：按空格键 <kbd className="rounded border border-[#c89454] bg-[#fff5db] px-1.5 py-0.5 font-black text-[#592c17]">Space</kbd> 可快速开火并在金色火候区起锅！
+                    <p className="text-center text-[10px] font-bold text-[#754a26]">
+                      提示：按空格键 <kbd className="border-2 border-[#2a170b] bg-[#fff5db] px-1.5 py-0.5 font-black text-[#3b210e]">Space</kbd> 可快速开火并在金色火候区起锅！
                     </p>
                   </div>
                 )}
@@ -1282,13 +1305,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <button
                       type="button"
                       onClick={handleLiftPot}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#78350f] bg-gradient-to-b from-[#facc15] via-[#f59e0b] to-[#d97706] px-4 py-3 text-sm font-black text-[#451a03] transition-transform hover:brightness-105 active:scale-[0.98]"
+                      className="px-btn px-btn-accent w-full !py-3 !text-sm"
                     >
-                      <Sparkles className="h-4 w-4" />
-                      <span>🍳 立刻起锅！(按 Space)</span>
+                      <PixelUiIcon name="sparkle" size={16} />
+                      <span>立刻起锅！(按 Space)</span>
                     </button>
-                    <p className="text-center text-xs font-bold text-[#b45309]">
-                      盯紧金色火焰指针——停在「✨ 黄金完美火候区」立享 1.45× 售价 & 1.4× 亲密度！
+                    <p className="text-center text-xs font-bold text-[#9a3412]">
+                      盯紧金色火焰指针——停在「黄金完美火候区」立享 1.45× 售价 &amp; 1.4× 亲密度！
                     </p>
                   </div>
                 )}
@@ -1297,10 +1320,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 {phase === 'cooked' && lockedGrade && activeRewards && (
                   <div className="space-y-2.5">
                     <div
-                      className="rounded-xl border-2 px-3 py-2 text-center"
+                      className="border-2 border-[#2a170b] px-3 py-2 text-center shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
                       style={{
                         backgroundColor: COOK_GRADE_META[lockedGrade].badgeBg,
-                        borderColor: COOK_GRADE_META[lockedGrade].badgeBorder,
                         color: COOK_GRADE_META[lockedGrade].badgeText,
                       }}
                     >
@@ -1316,26 +1338,28 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       <button
                         type="button"
                         onClick={() => handleResolveDish('sell')}
-                        className="flex flex-col items-center justify-center rounded-xl border-2 border-[#166534] bg-gradient-to-b from-[#22c55e] to-[#15803d] px-3 py-2.5 text-white transition-all hover:brightness-105 active:translate-y-0.5"
+                        className="px-btn flex-col !py-2 !bg-[#3bb873] !bg-none !text-white"
                       >
-                        <span className="text-xs font-black">
-                          💰 摆摊售出 (+{activeRewards.sellCoins} 🍯)
+                        <span className="inline-flex items-center gap-1 text-xs font-black">
+                          <PixelUiIcon name="coin" size={14} />
+                          <span>摆摊售出 (+{activeRewards.sellCoins})</span>
                         </span>
-                        <span className="mt-0.5 text-[10px] font-bold text-emerald-100">
-                          净赚 +{activeRewards.netProfit} 🍯 · 厨艺 +{activeRewards.chefXp} XP
+                        <span className="mt-0.5 text-[10px] font-bold text-[#dcfce7]">
+                          净赚 +{activeRewards.netProfit} · 厨艺 +{activeRewards.chefXp} XP
                         </span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleResolveDish('giftPet')}
-                        className="flex flex-col items-center justify-center rounded-xl border-2 border-[#9d174d] bg-gradient-to-b from-[#f43f5e] to-[#be123c] px-3 py-2.5 text-white transition-all hover:brightness-105 active:translate-y-0.5"
+                        className="px-btn flex-col !py-2 !bg-[#e8587a] !bg-none !text-white"
                       >
-                        <span className="text-xs font-black">
-                          🐾 端给萌宠品尝 (+{activeRewards.petXp} 亲密度)
+                        <span className="inline-flex items-center gap-1 text-xs font-black">
+                          <PixelUiIcon name="paw" size={14} />
+                          <span>端给萌宠 (+{activeRewards.petXp} XP)</span>
                         </span>
-                        <span className="mt-0.5 text-[10px] font-bold text-rose-100">
-                          另赠小费 +{activeRewards.tastingTipCoins} 🍯 · 当前 Lv.{petLevelInfo.level}
+                        <span className="mt-0.5 text-[10px] font-bold text-[#ffe4e6]">
+                          另赠小费 +{activeRewards.tastingTipCoins} · Lv.{petLevelInfo.level}
                         </span>
                       </button>
                     </div>
@@ -1346,21 +1370,35 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
             {/* Cozy Chef & Pet Progress Strip */}
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-xl border border-[#d6a972] bg-[#fffaf0] px-3 py-2">
-                <div className="font-black text-[#6b3410]">
-                  {chefTitle.emoji} {chefTitle.title}
+              <div className="px-card px-3 py-2">
+                <div className="flex items-center gap-1.5 font-black text-[#3b210e]">
+                  <PixelUiIcon name="crown" size={13} />
+                  <span className="truncate">{chefTitle.title}</span>
                 </div>
-                <div className="mt-0.5 font-semibold text-[#8f5b30]">
+                <div className="px-bar mt-1.5 h-2.5 w-full">
+                  <div
+                    className="px-bar-fill bg-[#e7a93b]"
+                    style={{ width: `${chefProgressPct}%` }}
+                  />
+                </div>
+                <div className="mt-1 font-bold text-[#754a26]">
                   {chefTitle.nextThreshold !== null
                     ? `再烹饪 ${Math.max(0, chefTitle.nextThreshold - cookingState.totalCooked)} 道晋升下一称号`
                     : '已达东东小镇最高厨神称号！'}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#d6a972] bg-[#fffaf0] px-3 py-2">
-                <div className="font-black text-[#9d174d]">
-                  {petLevelInfo.titleEmoji} 萌宠 Lv.{petLevelInfo.level} · {petLevelInfo.title}
+              <div className="px-card px-3 py-2">
+                <div className="flex items-center gap-1.5 font-black text-[#9d174d]">
+                  <PixelUiIcon name="heart" size={13} />
+                  <span className="truncate">萌宠 Lv.{petLevelInfo.level} · {petLevelInfo.title}</span>
                 </div>
-                <div className="mt-0.5 font-semibold text-[#8f5b30]">
+                <div className="px-bar mt-1.5 h-2.5 w-full">
+                  <div
+                    className="px-bar-fill bg-[#f43f5e]"
+                    style={{ width: `${petXpProgressPct}%` }}
+                  />
+                </div>
+                <div className="mt-1 font-bold text-[#754a26]">
                   {petLevelInfo.isMaxLevel
                     ? '已满级 · 灵魂挚友羁绊满格！'
                     : `距 Lv.${petLevelInfo.level + 1} 还差 ${Math.max(0, petLevelInfo.xpNeededForNext - petLevelInfo.xpIntoLevel)} XP`}

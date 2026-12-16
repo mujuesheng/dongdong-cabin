@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Music, Sparkles, ShoppingBag, Heart, X, Check, Volume2, Square } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   addTownHoneyCoins,
   claimDailyActivityReward,
@@ -8,6 +8,32 @@ import {
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
+import { PixelUiIcon } from './PixelUiIcons';
+
+const MAGIC_THEME_VARS = {
+  '--px-ink': '#080714',
+  '--px-frame': '#3e3875',
+  '--px-frame-hi': '#8a82d6',
+  '--px-frame-lo': '#1d193d',
+  '--px-bg': '#141229',
+  '--px-bg-2': '#0d0b1c',
+  '--px-head-bg': '#221d47',
+  '--px-head-fg': '#fef0c7',
+  '--px-fg': '#ebe9ff',
+  '--px-muted': '#a2a0cc',
+  '--px-accent': '#f5b642',
+  '--px-accent-fg': '#261404',
+  '--px-rivet': '#60a5fa',
+  '--px-btn-bg': '#322c61',
+  '--px-btn-bg2': '#1f1b40',
+  '--px-btn-hi': '#6d64b8',
+  '--px-btn-lo': '#131029',
+  '--px-btn-fg': '#fef3c7',
+  '--px-card-bg': '#1c1938',
+  '--px-card-border': '#554e94',
+  '--px-badge-bg': '#0c0a1a',
+  '--px-badge-fg': '#fde68a',
+} as React.CSSProperties;
 
 export interface RfMagicTrinket {
   id: string;
@@ -424,8 +450,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
 
   return (
     <div
-      data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-[2px]"
+      data-px-theme="magic"
+      style={MAGIC_THEME_VARS}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"
       onClick={onClose}
     >
       <div
@@ -434,19 +461,24 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       >
         {/* Header */}
         <div className="px-modal-head flex items-center justify-between px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">🔮</span>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+              <PixelUiIcon name="wand" size={20} />
+            </div>
             <div>
-              <div className="text-sm font-black tracking-wide text-amber-100">
+              <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)]">
                 RF崔铭哲 · 星弦魔法杂货铺 & 吟游治愈台
-              </div>
-              <div className="text-[10px] text-sky-200/80">
+              </h2>
+              <div className="text-[10px] font-bold text-sky-200/85">
                 蓝白金瞳魔导狼店主 · 售卖奇趣魔法小物 · 弹唱治愈吟游曲
               </div>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-plate text-xs font-black text-amber-200">🍯 {coins}</span>
+            <span className="px-plate text-xs font-black text-amber-200">
+              <PixelUiIcon name="honey" size={14} />
+              <span>{coins}</span>
+            </span>
             <button type="button" onClick={onClose} className="px-close h-7 w-7" aria-label="关闭">
               <X className="h-3.5 w-3.5" />
             </button>
@@ -454,7 +486,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center justify-between border-b border-indigo-400/25 bg-slate-900/70 px-3.5 py-2">
+        <div className="flex items-center justify-between border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -462,10 +494,10 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                 soundEngine.playClick();
                 setTab('shop');
               }}
-              data-active={tab === 'shop'}
-              className="px-btn text-xs"
+              data-active={tab === 'shop' ? 'true' : undefined}
+              className={`px-btn text-xs ${tab === 'shop' ? 'px-btn-accent' : ''}`}
             >
-              <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+              <PixelUiIcon name="chest" size={14} />
               魔法小玩意 ({save.ownedIds.length}/{RF_MAGIC_TRINKETS.length})
             </button>
             <button
@@ -474,28 +506,29 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                 soundEngine.playClick();
                 setTab('bard');
               }}
-              data-active={tab === 'bard'}
-              className="px-btn text-xs"
+              data-active={tab === 'bard' ? 'true' : undefined}
+              className={`px-btn text-xs ${tab === 'bard' ? 'px-btn-accent' : ''}`}
             >
-              <Music className="h-3.5 w-3.5 text-emerald-300" />
+              <PixelUiIcon name="music" size={14} />
               吟游诗人治愈演出
             </button>
           </div>
-          <span className="hidden text-[10px] font-bold text-indigo-200/75 sm:inline">
-            ✨ 已接受治愈弹唱 {save.healsCount} 次
+          <span className="hidden items-center gap-1 text-[10px] font-bold text-indigo-200/85 sm:inline-flex">
+            <PixelUiIcon name="sparkle" size={12} />
+            已接受治愈弹唱 {save.healsCount} 次
           </span>
         </div>
 
         {/* RF Cui Dialogue Banner */}
-        <div className="border-b border-indigo-400/20 bg-indigo-950/60 px-3.5 py-2 text-xs leading-relaxed text-sky-100">
-          <span className="mr-1.5 rounded-[2px] border border-sky-400/50 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
+        <div className="border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100">
+          <span className="px-badge mr-1.5 border-sky-400/70 bg-[#0d1430] text-[10px] text-sky-200">
             🐺 RF崔铭哲
           </span>
           {feedback}
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-3.5">
+        <div className="flex-1 overflow-y-auto bg-[var(--px-bg)] p-3.5">
           {tab === 'shop' ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {RF_MAGIC_TRINKETS.map((item) => {
@@ -504,29 +537,29 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                   <div
                     key={item.id}
                     className={`px-card flex flex-col justify-between gap-2 p-2.5 transition-colors ${
-                      owned ? 'border-emerald-400/45 bg-emerald-950/20' : ''
+                      owned ? '!border-emerald-400 bg-[#15282c]' : ''
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5">
                           <span className="text-lg">{item.emoji}</span>
-                          <span className="text-xs font-black text-amber-100">{item.name}</span>
+                          <span className="text-xs font-black text-[var(--px-head-fg)]">{item.name}</span>
                         </div>
-                        <span className="rounded-[2px] border border-indigo-400/35 bg-indigo-900/50 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">
+                        <span className="px-badge text-[9px] text-sky-200">
                           {item.tag}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-slate-300/90">{item.desc}</p>
+                      <p className="mt-1 text-[11px] leading-snug text-[var(--px-fg)]/85">{item.desc}</p>
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       {owned ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-300">
-                          <Check className="h-3 w-3" /> 已收藏
+                          <PixelUiIcon name="check" size={12} /> 已收藏
                         </span>
                       ) : (
-                        <span className="font-mono text-xs font-black text-amber-300">
-                          🍯 {item.price}
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-amber-300">
+                          <PixelUiIcon name="honey" size={13} /> {item.price}
                         </span>
                       )}
                       <button
@@ -534,7 +567,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                         onClick={() => handleBuyOrUse(item)}
                         className={`px-btn text-[11px] ${owned ? '' : 'px-btn-accent'}`}
                       >
-                        <Sparkles className="h-3 w-3" />
+                        <PixelUiIcon name="sparkle" size={12} />
                         {owned ? '把玩 / 施放' : '购买小物'}
                       </button>
                     </div>
@@ -544,12 +577,12 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="px-card border-emerald-400/35 bg-gradient-to-br from-indigo-950/80 via-slate-900/80 to-emerald-950/50 p-3.5">
+              <div className="px-card !border-emerald-400/75 bg-[#17233b] p-3.5">
                 <div className="flex items-center gap-2 text-sm font-black text-emerald-200">
-                  <Heart className="h-4 w-4 fill-emerald-400 text-emerald-300" />
+                  <PixelUiIcon name="heart" size={15} />
                   吟游魔导狼 · 治愈竖琴弹唱
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-200/90">
+                <p className="mt-1 text-xs leading-relaxed text-[var(--px-fg)]/90">
                   旅途疲惫或刷完地牢副本累了？点选下方曲目，RF崔铭哲会现场拨动星弦鲁特琴为你唱歌治疗，释放治愈星辉并送上每日祝福金币（每日可领 2 次，每次 +10🍯）！
                 </p>
               </div>
@@ -562,25 +595,28 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                     <div
                       key={song.title}
                       className={`px-card flex flex-col justify-between gap-2 p-3 ${
-                        isPlaying ? 'border-amber-300/60' : ''
+                        isPlaying ? '!border-amber-300' : ''
                       } ${locked ? 'opacity-65' : ''}`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-black text-amber-200">
-                            {locked ? '🔒 ' : playingSongIdx === idx ? '🔊 ' : '🎵 '}
+                          <span className="inline-flex items-center gap-1 text-xs font-black text-amber-200">
+                            <PixelUiIcon
+                              name={locked ? 'lock' : playingSongIdx === idx ? 'volume' : 'music'}
+                              size={13}
+                            />
                             {song.title}
                           </span>
                           {playingSongIdx === idx && (
-                            <span className="animate-pulse rounded-[2px] bg-emerald-500/25 px-1.5 py-0.5 text-[9px] font-black text-emerald-200">
+                            <span className="px-badge animate-pulse border-emerald-400 bg-[#0e2d24] text-[9px] text-emerald-200">
                               演奏中
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 text-[9px] font-bold text-sky-300/80">
+                        <div className="mt-0.5 text-[9px] font-bold text-sky-300/85">
                           {song.sourceCredit}
                         </div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--px-fg)]/85">
                           {locked
                             ? '在商店购入【🎸 蓝白狼吟游手绘歌集】即可解锁这首限定安可治愈曲！'
                             : song.lyric}
@@ -596,11 +632,11 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                       >
                         {playingSongIdx === idx ? (
                           <>
-                            <Volume2 className="h-3.5 w-3.5 text-emerald-300" /> 当前店铺演奏中（点击重播治愈）
+                            <PixelUiIcon name="volume" size={14} /> 当前店铺演奏中（点击重播治愈）
                           </>
                         ) : (
                           <>
-                            <Music className="h-3.5 w-3.5" />
+                            <PixelUiIcon name={locked ? 'lock' : 'music'} size={14} />
                             {locked ? '待解锁歌集' : '切换为当前店铺吟唱曲'}
                           </>
                         )}

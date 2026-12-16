@@ -1,17 +1,7 @@
 import type { PoseBackdrop } from '../lib/photoCapture';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Camera,
-  Check,
-  Download,
-  Image as ImageIcon,
-  Save,
-  Sparkles,
-  Stamp,
-  Trash2,
-  X,
-  ZoomIn,
-} from 'lucide-react';
+import { Download, X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, CharacterSpecies, PetConfig } from '../lib/character';
 import {
   drawNb3ActionPose,
@@ -1716,7 +1706,8 @@ export function PixelPhotoStudioModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-[2px]"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1728,111 +1719,101 @@ export function PixelPhotoStudioModal({
       aria-label="东东小镇像素拍立得相册与留念相机"
     >
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl stardew-wood"
+        className="px-modal w-full max-w-4xl max-h-[92vh]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* ==================== Cozy Camera Studio Header ==================== */}
-        <div
-          className="relative px-4 sm:px-5 py-2.5 border-b-2 border-[#593318] shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #5e3419 0%, #44230f 55%, #34190a 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Title */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde08d] via-[#f59e0b] to-[#b45309] border-2 border-[#fef3c7] shrink-0">
-                <Camera className="w-4 h-4 text-[#3d1c08]" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h2 className="text-sm sm:text-base font-black tracking-wide text-[#fef3c7]">
-                    📸 东东小镇 · 像素拍立得相册
-                  </h2>
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/45">
-                    <Sparkles className="w-3 h-3" />
-                    {zoneBadge}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${SEASON_BADGE_STYLES[townSeason].chipClass}`}
-                    title={`当前季节邮戳：${seasonMeta.desc}`}
-                  >
-                    {seasonBadgeText}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#e7c79a]/90 truncate">
-                  自动盖上四季限定邮戳与可爱角标贴纸，把和 {petName} 的瞬间永久珍藏
-                </p>
-              </div>
+        <div className="px-modal-head flex-wrap gap-2">
+          {/* Title */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 flex items-center justify-center bg-[#462410] border-2 border-[#2a170b] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
+              <PixelUiIcon name="camera" size={20} />
             </div>
-
-            {/* Tab Switcher + Close */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center p-1 rounded-xl bg-[#271207]/85 border border-[#8c5228]/70">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setActiveTab('studio');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'studio'
-                      ? 'bg-gradient-to-b from-[#fde08d] to-[#f3b94c] text-[#3d2210] border border-[#fff5cc]'
-                      : 'text-[#e7c79a] hover:text-[#fef3c7]'
-                  }`}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-sm sm:text-base font-black tracking-wide text-[#fff3d1]">
+                  东东小镇 · 像素拍立得相册
+                </h2>
+                <span className="hidden sm:inline-flex px-plate !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>{zoneBadge}</span>
+                </span>
+                <span
+                  className="px-plate !py-0.5 !text-[10px]"
+                  title={`当前季节邮戳：${seasonMeta.desc}`}
                 >
-                  <span>📷</span>
-                  <span>刚拍的留念</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setActiveTab('album');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'album'
-                      ? 'bg-gradient-to-b from-[#fde08d] to-[#f3b94c] text-[#3d2210] border border-[#fff5cc]'
-                      : 'text-[#e7c79a] hover:text-[#fef3c7]'
-                  }`}
-                >
-                  <span>🖼️</span>
-                  <span>
-                    小镇相册 ({album.length}/{MAX_ALBUM_PHOTOS})
-                  </span>
-                </button>
+                  <PixelUiIcon name={townSeason} size={12} />
+                  <span>{seasonMeta.label}</span>
+                </span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onClose();
-                }}
-                className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#2a120a]/85 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/70 hover:border-[#fbbf24] transition-colors cursor-pointer"
-                aria-label="关闭拍立得相册"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <p className="text-[11px] font-bold text-[#fde59c]/90 truncate">
+                自动盖上四季限定邮戳与可爱角标贴纸，把和 {petName} 的瞬间永久珍藏
+              </p>
             </div>
           </div>
 
-          {/* Floating Toast Notice */}
-          {savedNotice && (
-            <div className="mt-2 px-3 py-1.5 rounded-lg bg-[#fef3c7] border-2 border-[#b45309] text-[#593318] text-xs font-bold flex items-center justify-between gap-2">
-              <span>✨ {savedNotice}</span>
+          {/* Tab Switcher + Close */}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setSavedNotice(null)}
-                className="text-[#92400e] hover:text-[#451a03] cursor-pointer"
-                aria-label="关闭提示"
+                data-active={activeTab === 'studio'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveTab('studio');
+                }}
+                className="px-tab"
               >
-                <X className="w-3.5 h-3.5" />
+                <PixelUiIcon name="camera" size={14} />
+                <span>刚拍的留念</span>
+              </button>
+              <button
+                type="button"
+                data-active={activeTab === 'album'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveTab('album');
+                }}
+                className="px-tab"
+              >
+                <PixelUiIcon name="decor" size={14} />
+                <span>
+                  小镇相册 ({album.length}/{MAX_ALBUM_PHOTOS})
+                </span>
               </button>
             </div>
-          )}
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="px-close"
+              aria-label="关闭拍立得相册"
+            >
+              <X className="w-4 h-4 stroke-[3]" />
+            </button>
+          </div>
         </div>
+
+        {/* Floating Toast Notice */}
+        {savedNotice && (
+          <div className="shrink-0 px-4 py-1.5 bg-[#fef3c7] border-b-2 border-[#2a170b] text-[#3b210e] text-xs font-black flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5">
+              <PixelUiIcon name="sparkle" size={14} />
+              <span>{savedNotice}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSavedNotice(null)}
+              className="px-btn !min-h-0 !px-1.5 !py-0.5 cursor-pointer"
+              aria-label="关闭提示"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* ==================== Main Content Area ==================== */}
         <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
@@ -1840,9 +1821,9 @@ export function PixelPhotoStudioModal({
             <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] gap-3.5 items-start">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
               <div className="flex flex-col gap-2.5">
-                <div className="relative rounded-xl p-2 bg-[#3b2110]/90 border-2 border-[#593318]">
+                <div className="relative p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)]">
                   {/* Crisp 760x520 Output Canvas */}
-                  <div className="relative w-full aspect-[760/520] overflow-hidden rounded-lg bg-[#1c130d]">
+                  <div className="relative w-full aspect-[760/520] overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]">
                     <canvas
                       ref={canvasRef}
                       width={CANVAS_W}
@@ -1856,12 +1837,14 @@ export function PixelPhotoStudioModal({
                   </div>
 
                   {/* Preview Status Bar */}
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
-                    <span className="flex items-center gap-1.5">
-                      <span className="inline-block w-2 h-2 rounded-full bg-emerald-400" />
-                      {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonBadgeText}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
+                    <span className="px-plate !py-0.5 !text-[10px]">
+                      <PixelUiIcon name={townSeason} size={12} />
+                      <span>
+                        {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonMeta.label}
+                      </span>
                     </span>
-                    <span className="text-[#e7c79a]">
+                    <span className="text-[#fde59c]">
                       出镜：{[charName, petName, ...coStars.map((sp) =>
                         PHOTO_COSTAR_OPTIONS.find((c) => c.species === sp)?.name
                       )].join(' & ')}
@@ -1870,9 +1853,10 @@ export function PixelPhotoStudioModal({
                 </div>
 
                 {!snapshotDataUrl && (
-                  <div className="px-3 py-2 rounded-xl bg-[#fff7e6] border-2 border-[#c89454] text-xs text-[#6b3e1b] flex items-center justify-between gap-2">
-                    <span>
-                      💡 当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！
+                  <div className="px-card px-3 py-2 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="guide" size={14} />
+                      <span>当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！</span>
                     </span>
                     {album.length > 0 && (
                       <button
@@ -1881,7 +1865,7 @@ export function PixelPhotoStudioModal({
                           soundEngine.playClick();
                           setActiveTab('album');
                         }}
-                        className="shrink-0 px-2.5 py-1 rounded-lg stardew-btn text-[11px] font-bold cursor-pointer"
+                        className="px-btn shrink-0"
                       >
                         去逛相册
                       </button>
@@ -1894,16 +1878,16 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleSaveToAlbum}
-                    className="stardew-btn px-4 py-2.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
+                    className="px-btn px-btn-accent !py-2.5 !text-sm"
                   >
                     {isSavedCurrent ? (
                       <>
-                        <Check className="w-4 h-4 text-emerald-800" />
+                        <PixelUiIcon name="check" size={15} />
                         <span>再次保存至小镇相册</span>
                       </>
                     ) : (
                       <>
-                        <Save className="w-4 h-4" />
+                        <PixelUiIcon name="save" size={15} />
                         <span>保存至小镇相册</span>
                       </>
                     )}
@@ -1912,7 +1896,7 @@ export function PixelPhotoStudioModal({
                   <button
                     type="button"
                     onClick={handleDownloadCurrentPng}
-                    className="pixel-btn px-4 py-2.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#052e16]"
+                    className="px-btn !py-2.5 !text-sm !bg-[#3bb873] !bg-none !text-white"
                   >
                     <Download className="w-4 h-4" />
                     <span>下载高清 PNG 留念</span>
@@ -1923,13 +1907,13 @@ export function PixelPhotoStudioModal({
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
               <div className="flex flex-col gap-2.5">
                 {/* 1. Frame Picker */}
-                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                <section className="px-card p-2.5">
                   <div className="flex items-center justify-between mb-1.5">
-                    <h3 className="text-xs font-black text-[#593318] flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      选择像素相框主题（4 款）
+                    <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
+                      <PixelUiIcon name="decor" size={14} />
+                      <span>选择像素相框主题（4 款）</span>
                     </h3>
-                    <span className="text-[11px] font-bold text-[#8c5228]">
+                    <span className="px-badge !text-[10px]">
                       实时预览
                     </span>
                   </div>
@@ -1946,27 +1930,27 @@ export function PixelPhotoStudioModal({
                             setFrame(opt.id);
                             setIsSavedCurrent(false);
                           }}
-                          className={`text-left px-2 py-1.5 rounded-xl border-2 transition-all cursor-pointer ${
+                          className={`text-left px-2 py-1.5 border-2 transition-transform cursor-pointer ${
                             selected
-                              ? 'bg-[#fef08a] border-[#593318] shadow-[2px_2px_0_0_#593318] -translate-y-0.5'
-                              : 'bg-[#fdf5e6] border-[#d6b37c] hover:border-[#8c5228] hover:bg-[#fef9ec]'
+                              ? 'bg-[#fae094] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b] -translate-y-0.5'
+                              : 'bg-[#fdf5e6] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1 mb-0.5">
-                            <span className="text-xs font-black text-[#3d2210] truncate">
-                              {opt.emoji} {opt.shortName}
+                            <span className="text-xs font-black text-[#3b210e] truncate">
+                              {opt.shortName}
                             </span>
                             <span className="flex items-center gap-0.5 shrink-0">
                               {opt.swatch.map((hex, i) => (
                                 <span
                                   key={i}
-                                  className="w-2.5 h-2.5 rounded-sm border border-black/30"
+                                  className="w-2.5 h-2.5 border border-[#2a170b]"
                                   style={{ backgroundColor: hex }}
                                 />
                               ))}
                             </span>
                           </div>
-                          <p className="text-[10px] leading-snug text-[#6b4226] line-clamp-1">
+                          <p className="text-[10px] leading-snug text-[#754a26] line-clamp-1">
                             {opt.desc}
                           </p>
                         </button>
@@ -1976,19 +1960,20 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 2. Editable Short Caption Input */}
-                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                <section className="px-card p-2.5">
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="polaroid-caption-input"
-                      className="text-xs font-black text-[#593318]"
+                      className="text-xs font-black text-[#3b210e] flex items-center gap-1.5"
                     >
-                      ✍️ 留念短句（最多 {MAX_CAPTION_LEN} 字）
+                      <PixelUiIcon name="notes" size={14} />
+                      <span>留念短句（最多 {MAX_CAPTION_LEN} 字）</span>
                     </label>
                     <span
-                      className={`text-[11px] font-bold tabular-nums ${
+                      className={`px-badge !text-[10px] ${
                         captionLength >= MAX_CAPTION_LEN
-                          ? 'text-rose-700'
-                          : 'text-[#8c5228]'
+                          ? '!bg-[#be123c] !text-white'
+                          : ''
                       }`}
                     >
                       {captionLength}/{MAX_CAPTION_LEN}
@@ -2003,8 +1988,8 @@ export function PixelPhotoStudioModal({
                       setCaption(clampCaption(e.target.value));
                       setIsSavedCurrent(false);
                     }}
-                    placeholder={`在${cleanZoneName}和${petName}散步中 🐾`}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border-2 border-[#8c5228] text-sm font-bold text-[#3d2210] placeholder:text-[#b08968] focus:outline-none focus:border-[#593318]"
+                    placeholder={`在${cleanZoneName}和${petName}散步中`}
+                    className="w-full px-2.5 py-1.5 bg-[#fffdf7] border-2 border-[#2a170b] text-sm font-bold text-[#3b210e] placeholder:text-[#a87c4f] focus:outline-none"
                   />
 
                   {/* Quick Caption Chips */}
@@ -2018,7 +2003,7 @@ export function PixelPhotoStudioModal({
                           setCaption(preset);
                           setIsSavedCurrent(false);
                         }}
-                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fde08d] text-[#593318] border border-[#c89454] transition-colors cursor-pointer truncate max-w-full"
+                        className="px-2 py-0.5 text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fae094] text-[#3b210e] border-2 border-[#ba8447] hover:border-[#2a170b] transition-colors cursor-pointer truncate max-w-full"
                       >
                         {preset}
                       </button>
@@ -2027,19 +2012,13 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 3. Cute Corner Pixel Sticker Stamp Toggle */}
-                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                <section className="px-card p-2.5">
                   <div className="flex items-center justify-between mb-1.5">
-                    <h3 className="text-xs font-black text-[#593318] flex items-center gap-1.5">
-                      <Stamp className="w-3.5 h-3.5" />
-                      右下角像素贴纸印章
+                    <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
+                      <PixelUiIcon name="paw" size={14} />
+                      <span>右下角像素贴纸印章</span>
                     </h3>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${
-                        stamp === 'none'
-                          ? 'bg-[#e7d5b5] text-[#6b4226] border-[#b08968]'
-                          : 'bg-[#fef3c7] text-[#92400e] border-[#d97706]'
-                      }`}
-                    >
+                    <span className="px-badge !text-[10px]">
                       当前：{STAMP_LABEL_MAP[stamp]}
                     </span>
                   </div>
@@ -2056,10 +2035,10 @@ export function PixelPhotoStudioModal({
                             setStamp(opt.id);
                             setIsSavedCurrent(false);
                           }}
-                          className={`px-2 py-1.5 rounded-xl border-2 text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                          className={`px-2 py-1.5 border-2 text-xs font-black flex items-center justify-center gap-1 transition-transform cursor-pointer ${
                             active
-                              ? 'bg-[#fde08d] text-[#3d2210] border-[#593318] shadow-[2px_2px_0_0_#593318]'
-                              : 'bg-[#fdf5e6] text-[#6b4226] border-[#d6b37c] hover:border-[#8c5228] hover:bg-[#fef9ec]'
+                              ? 'bg-[#fae094] text-[#3b210e] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
+                              : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
                           }`}
                         >
                           <span className="truncate">{opt.label}</span>
@@ -2070,11 +2049,11 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 4. True 8-Frame Pose Overlay & Friend Group Photo Picker */}
-                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                <section className="px-card p-2.5">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <h3 className="text-xs font-black text-[#593318] flex items-center gap-1.5">
-                      <span>🎭</span>
-                      真8帧摆拍 &amp; 亲友合影
+                    <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
+                      <PixelUiIcon name="emote" size={14} />
+                      <span>真8帧摆拍 &amp; 亲友合影</span>
                     </h3>
                     {(studioPose !== 'none' || coStars.length > 0) && (
                       <button
@@ -2083,9 +2062,10 @@ export function PixelPhotoStudioModal({
                           soundEngine.playClick();
                           setPoseFrozen((v) => !v);
                         }}
-                        className="px-2 py-0.5 rounded-md text-[10px] font-extrabold border border-[#92400e] bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a] cursor-pointer"
+                        className="px-btn !min-h-0 !px-2 !py-0.5 !text-[10px]"
                       >
-                        {poseFrozen ? '▶ 继续动' : '⏸ 定格此帧'}
+                        <PixelUiIcon name={poseFrozen ? 'play' : 'clock'} size={11} />
+                        <span>{poseFrozen ? '继续动' : '定格此帧'}</span>
                       </button>
                     )}
                   </div>
@@ -2104,22 +2084,21 @@ export function PixelPhotoStudioModal({
                             setPoseFrozen(false);
                             setIsSavedCurrent(false);
                           }}
-                          className={`px-1.5 py-1 rounded-lg border-2 text-[11px] font-black flex items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                          className={`px-1.5 py-1 border-2 text-[11px] font-black flex items-center justify-center gap-0.5 transition-transform cursor-pointer ${
                             active
-                              ? 'bg-[#fde08d] text-[#3d2210] border-[#593318] shadow-[1px_1px_0_0_#593318]'
-                              : 'bg-[#fdf5e6] text-[#6b4226] border-[#d6b37c] hover:border-[#8c5228]'
+                              ? 'bg-[#fae094] text-[#3b210e] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
+                              : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b]'
                           }`}
                         >
-                          <span>{opt.emoji}</span>
                           <span>{opt.label}</span>
                         </button>
                       );
                     })}
                   </div>
 
-                  <div className="mt-2 pt-2 border-t border-[#d6b37c]/60">
+                  <div className="mt-2 pt-2 border-t-2 border-[#d6b37c]">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-black text-[#754822]">
+                      <span className="text-[10px] font-black text-[#754a26]">
                         拉亲友一起入镜（最多选 2 位）
                       </span>
                       {coStars.length > 0 && (
@@ -2130,7 +2109,7 @@ export function PixelPhotoStudioModal({
                             setCoStars([]);
                             setIsSavedCurrent(false);
                           }}
-                          className="text-[10px] font-bold text-[#9a3412] hover:underline cursor-pointer"
+                          className="text-[10px] font-black text-[#9a3412] hover:underline cursor-pointer"
                         >
                           清空
                         </button>
@@ -2155,10 +2134,10 @@ export function PixelPhotoStudioModal({
                               if (studioPose === 'none') setStudioPose('cheer_joy');
                               setIsSavedCurrent(false);
                             }}
-                            className={`px-2 py-0.5 rounded-full border text-[11px] font-black transition cursor-pointer ${
+                            className={`px-2 py-0.5 border-2 text-[11px] font-black transition-colors cursor-pointer ${
                               picked
-                                ? 'bg-[#38bdf8] text-[#082f49] border-[#0369a1]'
-                                : 'bg-[#fffbeb] text-[#593318] border-[#c89454] hover:bg-[#fef3c7]'
+                                ? 'bg-[#38bdf8] text-[#082f49] border-[#2a170b]'
+                                : 'bg-[#fffbeb] text-[#3b210e] border-[#ba8447] hover:bg-[#fae094] hover:border-[#2a170b]'
                             }`}
                           >
                             {friend.emoji} {friend.name}
@@ -2175,10 +2154,11 @@ export function PixelPhotoStudioModal({
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div>
-                  <h3 className="text-sm font-black text-[#3d2210]">
-                    🖼️ 我的小镇拍立得相册（{album.length} / {MAX_ALBUM_PHOTOS}）
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                    <PixelUiIcon name="decor" size={16} />
+                    <span>我的小镇拍立得相册（{album.length} / {MAX_ALBUM_PHOTOS}）</span>
                   </h3>
-                  <p className="text-xs text-[#6b4226]">
+                  <p className="text-xs font-bold text-[#754a26]">
                     照片已安全保存在本地浏览器中，支持随时放大欣赏或一键导出高清 PNG
                   </p>
                 </div>
@@ -2190,23 +2170,24 @@ export function PixelPhotoStudioModal({
                       soundEngine.playClick();
                       setActiveTab('studio');
                     }}
-                    className="stardew-btn px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer"
+                    className="px-btn"
                   >
-                    📷 返回编辑刚拍的照片
+                    <PixelUiIcon name="camera" size={14} />
+                    <span>返回编辑刚拍的照片</span>
                   </button>
                 )}
               </div>
 
               {album.length === 0 ? (
-                <div className="py-12 px-6 rounded-2xl bg-[#fff8ea]/80 border-2 border-dashed border-[#c89454] text-center flex flex-col items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl bg-[#fde68a] border-2 border-[#593318] flex items-center justify-center text-2xl">
-                    📸
+                <div className="px-card py-12 px-6 text-center flex flex-col items-center gap-3">
+                  <div className="w-14 h-14 bg-[#fae094] border-2 border-[#2a170b] flex items-center justify-center shadow-[2px_2px_0_0_#2a170b]">
+                    <PixelUiIcon name="camera" size={28} />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-sm font-black text-[#3d2210]">
+                    <p className="text-sm font-black text-[#3b210e]">
                       小镇相册还是空空的呢
                     </p>
-                    <p className="text-xs text-[#7c4a21] max-w-md">
+                    <p className="text-xs font-bold text-[#754a26] max-w-md">
                       在东东小镇的任意角落点击拍照快门，挑选喜欢的像素相框与印章后点击「保存至小镇相册」，就会出现在这里啦！
                     </p>
                   </div>
@@ -2216,9 +2197,10 @@ export function PixelPhotoStudioModal({
                       soundEngine.playClick();
                       setActiveTab('studio');
                     }}
-                    className="stardew-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer"
+                    className="px-btn px-btn-accent"
                   >
-                    📷 前往拍立得工坊
+                    <PixelUiIcon name="camera" size={14} />
+                    <span>前往拍立得工坊</span>
                   </button>
                 </div>
               ) : (
@@ -2226,7 +2208,7 @@ export function PixelPhotoStudioModal({
                   {album.map((item) => (
                     <article
                       key={item.id}
-                      className="group rounded-xl p-2.5 bg-[#fff9ee] border-2 border-[#7c4a21] shadow-[3px_3px_0_0_rgba(89,51,24,0.45)] flex flex-col gap-2"
+                      className="px-card group p-2.5 flex flex-col gap-2"
                     >
                       {/* Thumbnail Preview */}
                       <button
@@ -2235,7 +2217,7 @@ export function PixelPhotoStudioModal({
                           soundEngine.playClick();
                           setLightboxPhoto(item);
                         }}
-                        className="relative w-full aspect-[760/520] rounded-lg overflow-hidden bg-[#1c130d] border border-[#c89454] cursor-pointer block"
+                        className="relative w-full aspect-[760/520] overflow-hidden bg-[#1c130d] border-2 border-[#2a170b] cursor-pointer block"
                         title="点击放大查看"
                       >
                         <img
@@ -2243,44 +2225,42 @@ export function PixelPhotoStudioModal({
                           alt={item.caption || item.zoneLabel}
                           className="w-full h-full object-cover pixel-art"
                         />
-                        <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-[#fef3c7] text-[10px] font-bold flex items-center gap-1">
-                          <ZoomIn className="w-3 h-3" />
-                          放大
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute top-2 right-2 px-plate !py-0.5 !text-[10px]">
+                          <PixelUiIcon name="fullscreen" size={12} />
+                          <span>放大</span>
                         </span>
                       </button>
 
                       {/* Metadata */}
                       <div className="px-0.5 flex-1 flex flex-col gap-1">
                         <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold">
-                          <span className="px-1.5 py-0.5 rounded bg-[#f5e3be] text-[#593318] border border-[#d6b37c] truncate">
+                          <span className="px-1.5 py-0.5 bg-[#f5e3be] text-[#3b210e] border border-[#2a170b] truncate">
                             {item.zoneLabel}
                           </span>
-                          <span className="text-[#8c5228] tabular-nums shrink-0">
+                          <span className="text-[#754a26] tabular-nums shrink-0">
                             {item.dateLabel}
                           </span>
                         </div>
-                        <p className="text-xs font-black text-[#3d2210] truncate">
+                        <p className="text-xs font-black text-[#3b210e] truncate">
                           {item.caption || '东东小镇像素留念'}
                         </p>
-                        <div className="flex items-center justify-between gap-1.5 text-[10px] font-semibold text-[#8c5228]">
+                        <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-[#754a26]">
                           <span className="truncate">{FRAME_NAME_MAP[item.frame]}</span>
                           {item.season && (
-                            <span
-                              className={`px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${SEASON_BADGE_STYLES[item.season].chipClass}`}
-                            >
-                              {getTownSeasonMeta(item.season).emoji}{' '}
-                              {getTownSeasonMeta(item.season).label}
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#2a170b] bg-[#fef3c7] text-[#3b210e] text-[9px] font-black shrink-0">
+                              <PixelUiIcon name={item.season} size={10} />
+                              <span>{getTownSeasonMeta(item.season).label}</span>
                             </span>
                           )}
                         </div>
                       </div>
 
                       {/* Card Actions */}
-                      <div className="flex items-center gap-1.5 pt-1 border-t border-[#e7d5b5]">
+                      <div className="flex items-center gap-1.5 pt-1.5 border-t-2 border-[#d6b37c]">
                         <button
                           type="button"
                           onClick={() => void handleDownloadSavedPhoto(item)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#d1fae5] hover:bg-[#a7f3d0] text-[#065f46] border border-[#059669] text-[11px] font-black flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                          className="px-btn flex-1 !bg-[#3bb873] !bg-none !text-white"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>下载 PNG</span>
@@ -2288,11 +2268,11 @@ export function PixelPhotoStudioModal({
                         <button
                           type="button"
                           onClick={() => handleDeletePhoto(item.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#ffe4e6] hover:bg-[#fecdd3] text-[#9f1239] border border-[#e11d48] text-[11px] font-black flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                          className="px-btn !bg-[#dc3b3b] !bg-none !text-white"
                           aria-label="删除照片"
                           title="删除照片"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <PixelUiIcon name="trash" size={14} />
                         </button>
                       </div>
                     </article>
@@ -2314,21 +2294,19 @@ export function PixelPhotoStudioModal({
               }
             }}
           >
-            <div className="w-full max-w-2xl max-h-[86vh] overflow-y-auto rounded-2xl p-3 sm:p-4 bg-[#2c190d] border-2 border-[#fbbf24] flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2 text-[#fef3c7]">
+            <div className="px-modal w-full max-w-2xl max-h-[86vh]">
+              <div className="px-modal-head">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="px-2 py-0.5 rounded-md bg-[#fbbf24]/20 border border-[#fbbf24]/50 text-xs font-bold shrink-0">
+                  <span className="px-plate !py-0.5 !text-[11px] shrink-0">
                     {lightboxPhoto.zoneLabel}
                   </span>
                   {lightboxPhoto.season && (
-                    <span
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${SEASON_BADGE_STYLES[lightboxPhoto.season].chipClass}`}
-                    >
-                      {getTownSeasonMeta(lightboxPhoto.season).emoji}{' '}
-                      {getTownSeasonMeta(lightboxPhoto.season).label}
+                    <span className="px-plate !py-0.5 !text-[11px] shrink-0">
+                      <PixelUiIcon name={lightboxPhoto.season} size={12} />
+                      <span>{getTownSeasonMeta(lightboxPhoto.season).label}</span>
                     </span>
                   )}
-                  <span className="text-sm font-black truncate">
+                  <span className="text-sm font-black truncate text-[#fff3d1]">
                     {lightboxPhoto.caption}
                   </span>
                 </div>
@@ -2338,43 +2316,45 @@ export function PixelPhotoStudioModal({
                     soundEngine.playClick();
                     setLightboxPhoto(null);
                   }}
-                  className="w-8 h-8 rounded-lg bg-[#4a2611] hover:bg-[#7c2d12] border border-[#b4741a] flex items-center justify-center cursor-pointer shrink-0"
+                  className="px-close"
                   aria-label="关闭大图预览"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[3]" />
                 </button>
               </div>
 
-              <div className="w-full aspect-[760/520] max-h-[60vh] rounded-xl overflow-hidden bg-black border border-[#78350f]">
-                <img
-                  src={lightboxPhoto.imageDataUrl}
-                  alt={lightboxPhoto.caption}
-                  className="w-full h-full object-contain pixel-art"
-                />
-              </div>
+              <div className="p-3 sm:p-4 flex flex-col gap-2.5 overflow-y-auto">
+                <div className="w-full aspect-[760/520] max-h-[60vh] overflow-hidden bg-black border-2 border-[#2a170b]">
+                  <img
+                    src={lightboxPhoto.imageDataUrl}
+                    alt={lightboxPhoto.caption}
+                    className="w-full h-full object-contain pixel-art"
+                  />
+                </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-[#e7c79a] font-semibold">
-                  {FRAME_NAME_MAP[lightboxPhoto.frame]} · {lightboxPhoto.dateLabel} ·{' '}
-                  {lightboxPhoto.characterName} &amp; {lightboxPhoto.petName}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleDownloadSavedPhoto(lightboxPhoto)}
-                    className="px-3 py-1.5 rounded-lg bg-[#10b981] hover:bg-[#059669] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>下载 PNG</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePhoto(lightboxPhoto.id)}
-                    className="px-3 py-1.5 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>删除</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-[#5e3519] font-bold">
+                    {FRAME_NAME_MAP[lightboxPhoto.frame]} · {lightboxPhoto.dateLabel} ·{' '}
+                    {lightboxPhoto.characterName} &amp; {lightboxPhoto.petName}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadSavedPhoto(lightboxPhoto)}
+                      className="px-btn !bg-[#3bb873] !bg-none !text-white"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>下载 PNG</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePhoto(lightboxPhoto.id)}
+                      className="px-btn !bg-[#dc3b3b] !bg-none !text-white"
+                    >
+                      <PixelUiIcon name="trash" size={14} />
+                      <span>删除</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

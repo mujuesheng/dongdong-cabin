@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Fish,
-  Heart,
-  Sparkles,
-  X,
-  Compass,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   FISH_SPECIES,
   TOWN_RARITY_META,
@@ -1902,9 +1897,14 @@ export function AquariumModal({
   const rewardProgressInCycle = pelletsEaten % PELLETS_PER_REWARD;
   const rewardsExhausted = sessionRewardsClaimed >= MAX_SESSION_REWARDS;
 
+  const rewardProgressPct = rewardsExhausted
+    ? 100
+    : Math.round((rewardProgressInCycle / PELLETS_PER_REWARD) * 100);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+      data-px-theme="seaside"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60"
       role="dialog"
       aria-modal="true"
       aria-label="东东小镇实时像素水族馆"
@@ -1915,39 +1915,26 @@ export function AquariumModal({
         }
       }}
     >
-      {/* Cozy Stardew Aqua-Wood Frame */}
-      <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden border-[4px] border-[#38a3b8] shadow-[0_24px_70px_rgba(0,0,0,0.78)]"
-        style={{
-          background:
-            'linear-gradient(180deg, #102a3c 0%, #0b2030 55%, #091824 100%)',
-          boxShadow:
-            '0 24px 70px rgba(0,0,0,0.78), inset 0 0 0 2px rgba(186, 230, 253, 0.25)',
-        }}
-      >
+      {/* Nautical Wood & Brass Seaside Pixel RPG Frame */}
+      <div className="px-modal w-full max-w-4xl max-h-[92vh]">
         {/* ==================== Top Header Bar ==================== */}
-        <div
-          className="px-4 py-2.5 border-b border-[#2a6f87]/60 flex flex-wrap items-center justify-between gap-2 shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, #153c52 0%, #0e2d40 60%, #0a2232 100%)',
-          }}
-        >
+        <div className="px-modal-head flex-wrap gap-2">
           {/* Title & Progress */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#38bdf8] via-[#0ea5e9] to-[#0369a1] border-2 border-[#bae6fd] shrink-0">
-              <Fish className="w-5 h-5 text-white" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 flex items-center justify-center bg-[#0f2c42] border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.2)]">
+              <PixelUiIcon name="compass" size={20} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black tracking-wide text-[#e0f2fe]">
-                  🐠 东东小镇 · 实时像素水族馆
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fff4d2]">
+                  东东小镇 · 实时像素水族馆
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#0ea5e9]/20 text-[#7dd3fc] border border-[#38bdf8]/40">
-                  已入缸 {caughtSpecies.length}/{FISH_SPECIES.length} 种
+                <span className="px-badge">
+                  <PixelUiIcon name="trophy" size={12} />
+                  <span>已入缸 {caughtSpecies.length}/{FISH_SPECIES.length} 种</span>
                 </span>
               </div>
-              <p className="text-[11px] text-[#93c5fd]/80 leading-tight">
+              <p className="text-[11px] font-bold text-[#cfe6f2] leading-tight">
                 点击水面撒鱼食 · 点击游鱼查看图鉴 · 自由切换缸内光影氛围
               </p>
             </div>
@@ -1956,12 +1943,12 @@ export function AquariumModal({
           {/* Right Controls: Theme Switcher + Honey Coins + Close */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* 3 Tank Themes */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#071824]/80 border border-[#2a6f87]/60">
+            <div className="flex items-center gap-1">
               {(
                 [
-                  { id: 'daylight', label: '☀️ 日光珊瑚缸' },
-                  { id: 'midnight', label: '🌙 深夜发光蓝' },
-                  { id: 'sakura', label: '🌸 樱花水草缸' },
+                  { id: 'daylight', label: '日光珊瑚', icon: 'sun' },
+                  { id: 'midnight', label: '深夜发光', icon: 'sunset' },
+                  { id: 'sakura', label: '樱花水草', icon: 'spring' },
                 ] as const
               ).map((item) => {
                 const active = themeId === item.id;
@@ -1969,25 +1956,23 @@ export function AquariumModal({
                   <button
                     key={item.id}
                     type="button"
+                    data-active={active}
                     onClick={() => {
                       soundEngine.playLampSwitch(item.id !== 'midnight');
                       setThemeId(item.id);
                     }}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#0284c7] text-white border border-[#7dd3fc]'
-                        : 'text-[#94a3b8] hover:text-[#e0f2fe] hover:bg-white/5 border border-transparent'
-                    }`}
+                    className="px-tab !px-2 !py-1 !text-[11px]"
                   >
-                    {item.label}
+                    <PixelUiIcon name={item.icon} size={13} />
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Unified Honey Coin Pill */}
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#3b230b]/90 border border-[#f59e0b]/70">
-              <span className="text-sm leading-none">🍯</span>
+            {/* Unified Honey Coin Plate */}
+            <div className="px-plate">
+              <PixelUiIcon name="honey" size={14} />
               <span className="text-xs sm:text-sm font-black text-[#fef08a] tabular-nums">
                 {honeyCoins.toLocaleString()}
               </span>
@@ -2001,21 +1986,20 @@ export function AquariumModal({
                 onClose();
               }}
               aria-label="关闭水族馆"
-              className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#0f293a] hover:bg-[#1e4660] text-[#bae6fd] border border-[#38bdf8]/40 transition-colors cursor-pointer"
+              className="px-close"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 stroke-[3]" />
             </button>
           </div>
         </div>
 
         {/* ==================== Scrollable Main Content ==================== */}
-        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-2.5 space-y-2.5">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-3">
           {/* (1) Live 720x380 Pixel Aquarium Tank */}
           <div className="relative mx-auto w-full max-w-[720px]">
             <div
-              className="relative rounded-xl overflow-hidden border-[3px]"
+              className="relative overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
               style={{
-                borderColor: activeTheme.frameBorder,
                 backgroundColor: activeTheme.waterStops[3],
               }}
             >
@@ -2036,18 +2020,13 @@ export function AquariumModal({
               {inspectorVisible && selectedEntry && selectedRarity && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute top-2.5 left-2.5 z-20 w-[268px] max-w-[calc(100%-20px)] rounded-xl border-2 px-2.5 py-2 backdrop-blur-xs shadow-lg"
-                  style={{
-                    backgroundColor: 'rgba(7, 25, 39, 0.93)',
-                    borderColor: selectedRarity.borderColor,
-                  }}
+                  className="absolute top-2.5 left-2.5 z-20 w-[272px] max-w-[calc(100%-20px)] border-2 border-[#0a1f30] bg-[#0d273b]/95 px-2.5 py-2 text-[#f0f9ff] shadow-[inset_0_0_0_2px_#e0b153,3px_3px_0_0_rgba(10,31,48,0.7)]"
                 >
                   <div className="flex items-start gap-2">
                     <div
-                      className="flex h-11 w-12 shrink-0 items-center justify-center rounded-lg border"
+                      className="flex h-11 w-12 shrink-0 items-center justify-center border-2 border-[#0a1f30]"
                       style={{
                         backgroundColor: selectedRarity.bgColor,
-                        borderColor: selectedRarity.borderColor,
                       }}
                     >
                       <PixelFishIcon
@@ -2063,7 +2042,7 @@ export function AquariumModal({
                           <span className="text-sm leading-none">
                             {selectedEntry.emoji}
                           </span>
-                          <span className="truncate text-xs font-black text-[#f0f9ff]">
+                          <span className="truncate text-xs font-black text-[#fff4d2]">
                             {!selectedEntry.isVisitor && selectedOwnedCount === 0
                               ? `？？？`
                               : selectedEntry.name}
@@ -2076,24 +2055,23 @@ export function AquariumModal({
                             setInspectorVisible(false);
                           }}
                           aria-label="收起游鱼观察卡"
-                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#38bdf8]/35 bg-[#0f293a] text-[#bae6fd] transition-colors hover:bg-[#1e4660] cursor-pointer"
+                          className="px-close !h-5 !w-5"
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-3 w-3 stroke-[3]" />
                         </button>
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-1">
                         <span
-                          className="rounded border px-1.5 py-0.5 text-[10px] font-black leading-none"
+                          className="border border-[#0a1f30] px-1.5 py-0.5 text-[10px] font-black leading-none"
                           style={{
                             backgroundColor: selectedRarity.bgColor,
-                            borderColor: selectedRarity.borderColor,
                             color: selectedRarity.textColor,
                           }}
                         >
                           {selectedRarity.label}
                         </span>
-                        <span className="rounded border border-[#0284c7]/50 bg-[#0c2d48] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#7dd3fc]">
+                        <span className="border border-[#0a1f30] bg-[#173e5c] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#bae6fd]">
                           {selectedEntry.isVisitor
                             ? '友善访客'
                             : selectedOwnedCount > 0
@@ -2101,14 +2079,15 @@ export function AquariumModal({
                               : '未捕获'}
                         </span>
                         {!selectedEntry.isVisitor && (
-                          <span className="rounded border border-[#f59e0b]/50 bg-[#3b230b] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#fde047]">
-                            🍯 {selectedEntry.coins}
+                          <span className="inline-flex items-center gap-0.5 border border-[#0a1f30] bg-[#3b230b] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#fde047]">
+                            <PixelUiIcon name="honey" size={10} />
+                            <span>{selectedEntry.coins}</span>
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
-                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-[#cbd5e1]">
+                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-[#cfe6f2]">
                     {!selectedEntry.isVisitor && selectedOwnedCount === 0
                       ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁后就会游进缸里哦！'
                       : selectedEntry.desc}
@@ -2120,7 +2099,7 @@ export function AquariumModal({
               {toast && (
                 <div
                   key={toast.id}
-                  className="pointer-events-none absolute top-2.5 right-2.5 z-20 max-w-[330px] truncate rounded-full border-2 border-[#f59e0b] bg-[#fef08a] px-3 py-1 text-xs font-black text-[#451a03] shadow-lg"
+                  className="pointer-events-none absolute top-2.5 right-2.5 z-20 max-w-[330px] truncate border-2 border-[#0a1f30] bg-[#fae094] px-3 py-1 text-xs font-black text-[#2b1806] shadow-[3px_3px_0_0_rgba(10,31,48,0.65)]"
                 >
                   {toast.text}
                 </div>
@@ -2128,9 +2107,9 @@ export function AquariumModal({
 
               {/* Empty Tank Starter Visitor Welcome Banner */}
               {!hasCaughtAnyFish && (
-                <div className="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#071c2b]/90 border border-[#38bdf8]/55 backdrop-blur-sm">
-                  <div className="flex items-center gap-2 text-xs text-[#e0f2fe]">
-                    <span className="text-base">🐠</span>
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#0d273b]/95 border-2 border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153]">
+                  <div className="flex items-center gap-2 text-xs text-[#f0f9ff]">
+                    <PixelUiIcon name="sparkle" size={15} />
                     <span>
                       目前缸内有 <strong className="text-[#fde047]">2 条来访小孔雀鱼</strong> 陪你玩耍！去垂钓解锁更多稀有绒溪鱼吧~
                     </span>
@@ -2139,9 +2118,10 @@ export function AquariumModal({
                     <button
                       type="button"
                       onClick={handleGoFishingClick}
-                      className="px-3 py-1 rounded-lg text-xs font-black bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#fbbf24] hover:to-[#f97316] text-white border border-[#fef08a]/70 transition-transform active:scale-95 cursor-pointer"
+                      className="px-btn px-btn-accent"
                     >
-                      🎣 前往绒溪鱼塘垂钓丰富水族馆
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>前往绒溪鱼塘垂钓</span>
                     </button>
                   )}
                 </div>
@@ -2150,16 +2130,16 @@ export function AquariumModal({
           </div>
 
           {/* (2) Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="mx-auto w-full max-w-[820px] grid grid-cols-1 md:grid-cols-[268px_1fr] gap-2.5 items-stretch">
+          <div className="mx-auto w-full max-w-[820px] grid grid-cols-1 md:grid-cols-[276px_1fr] gap-2.5 items-stretch">
             {/* Feeding & Tank Controls Panel */}
-            <div className="rounded-xl p-2.5 bg-[#0c2536]/90 border border-[#2a6f87]/60 flex flex-col justify-between gap-2">
+            <div className="px-card p-2.5 flex flex-col justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleSprinkleButton}
-                  className="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#ea580c] text-[#451a03] border-2 border-[#fef08a] transition-transform active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                  className="px-btn px-btn-accent flex-1"
                 >
-                  <span>🍤</span>
+                  <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
                 </button>
                 {onGoFishing && hasCaughtAnyFish && (
@@ -2167,9 +2147,10 @@ export function AquariumModal({
                     type="button"
                     onClick={handleGoFishingClick}
                     title="前往绒溪鱼塘垂钓"
-                    className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#0f3850] hover:bg-[#175070] text-[#bae6fd] border border-[#38bdf8]/50 transition-colors cursor-pointer shrink-0"
+                    className="px-btn shrink-0"
                   >
-                    🎣 垂钓
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>垂钓</span>
                   </button>
                 )}
               </div>
@@ -2178,48 +2159,47 @@ export function AquariumModal({
               <button
                 type="button"
                 onClick={handleReleaseBubbleCurtain}
-                className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-black border-2 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 ${
-                  bubbleCurtainActive
-                    ? 'bg-gradient-to-r from-[#0ea5e9] via-[#38bdf8] to-[#818cf8] text-white border-[#fef08a]'
-                    : 'bg-gradient-to-r from-[#0c4a6e] via-[#0369a1] to-[#1d4ed8] hover:from-[#0284c7] hover:to-[#2563eb] text-[#e0f2fe] border-[#7dd3fc]/70'
-                }`}
+                data-active={bubbleCurtainActive}
+                className="px-btn w-full"
               >
-                <span>🫧</span>
+                <PixelUiIcon name="sparkle" size={14} />
                 <span>{bubbleCurtainActive ? '星光气泡幕涌动中…' : '释放星光气泡幕'}</span>
               </button>
 
               {/* Cozy Viewing Reward Progress */}
-              <div className="rounded-lg px-2.5 py-1.5 bg-[#071824]/85 border border-[#1e4d66]/70 text-[11px] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[#bae6fd]">
-                  <Heart className="w-3.5 h-3.5 text-[#fb7185] shrink-0" />
-                  <span>
+              <div className="border-2 border-[#0a1f30] bg-[#173e5c] px-2.5 py-1.5 text-[11px] text-[#fff4d2]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-black">
+                    <PixelUiIcon name="heart" size={13} />
+                    <span>
+                      {rewardsExhausted
+                        ? '今日投喂好感已满'
+                        : `投喂奖励 +${REWARD_COINS}`}
+                    </span>
+                    {!rewardsExhausted && <PixelUiIcon name="honey" size={11} />}
+                  </div>
+                  <span className="font-black text-[#fde047] tabular-nums">
                     {rewardsExhausted
-                      ? '今日投喂好感已满'
-                      : `投喂奖励 +${REWARD_COINS}🍯`}
+                      ? `${MAX_SESSION_REWARDS}/${MAX_SESSION_REWARDS}`
+                      : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${sessionRewardsClaimed}/${MAX_SESSION_REWARDS})`}
                   </span>
                 </div>
-                <span className="font-mono font-bold text-[#fde047] tabular-nums">
-                  {rewardsExhausted
-                    ? `${MAX_SESSION_REWARDS}/${MAX_SESSION_REWARDS}`
-                    : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${sessionRewardsClaimed}/${MAX_SESSION_REWARDS})`}
-                </span>
+                <div className="px-bar mt-1.5 h-2 w-full">
+                  <div
+                    className="px-bar-fill bg-[#e5a938]"
+                    style={{ width: `${rewardProgressPct}%` }}
+                  />
+                </div>
               </div>
             </div>
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div
-                className="rounded-xl p-2.5 border flex items-center gap-3"
-                style={{
-                  backgroundColor: 'rgba(10, 31, 46, 0.92)',
-                  borderColor: selectedRarity.borderColor,
-                }}
-              >
+              <div className="px-card p-3 flex items-center gap-3">
                 <div
-                  className="w-16 h-14 rounded-xl flex items-center justify-center border shrink-0"
+                  className="w-16 h-14 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
                   style={{
                     backgroundColor: selectedRarity.bgColor,
-                    borderColor: selectedRarity.borderColor,
                   }}
                 >
                   <PixelFishIcon
@@ -2233,22 +2213,21 @@ export function AquariumModal({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-base leading-none">{selectedEntry.emoji}</span>
-                    <h3 className="text-sm font-black text-[#f0f9ff] truncate">
+                    <h3 className="text-sm font-black text-[#102a40] truncate">
                       {!selectedEntry.isVisitor && selectedOwnedCount === 0
                         ? `？？？ (${selectedEntry.name})`
                         : selectedEntry.name}
                     </h3>
                     <span
-                      className="px-1.5 py-0.5 rounded-md text-[10px] font-bold border"
+                      className="border-2 border-[#0a1f30] px-1.5 py-0.5 text-[10px] font-black"
                       style={{
                         backgroundColor: selectedRarity.bgColor,
-                        borderColor: selectedRarity.borderColor,
                         color: selectedRarity.textColor,
                       }}
                     >
                       {selectedRarity.label}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#0c2d48] text-[#7dd3fc] border border-[#0284c7]/50">
+                    <span className="px-badge !text-[10px]">
                       {selectedEntry.isVisitor
                         ? '友善访客'
                         : selectedOwnedCount > 0
@@ -2256,12 +2235,13 @@ export function AquariumModal({
                         : '尚未捕获'}
                     </span>
                     {!selectedEntry.isVisitor && (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#3b230b] text-[#fde047] border border-[#f59e0b]/50">
-                        🪙 {selectedEntry.coins} 蜜罐币
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        <PixelUiIcon name="coin" size={11} />
+                        <span>{selectedEntry.coins} 蜜罐币</span>
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#cbd5e1] mt-1 line-clamp-2 leading-relaxed">
+                  <p className="text-xs font-bold text-[#3c6582] mt-1.5 line-clamp-2 leading-relaxed">
                     {!selectedEntry.isVisitor && selectedOwnedCount === 0
                       ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
                       : selectedEntry.desc}
@@ -2273,14 +2253,14 @@ export function AquariumModal({
 
           {/* (3) Bottom Horizontal Species Strip */}
           <div className="mx-auto w-full max-w-[820px]">
-            <div className="flex items-center justify-between mb-1 px-0.5">
-              <span className="text-[11px] font-bold text-[#7dd3fc] flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                水族馆物种陈列条（点击高亮缸内对应鱼儿）
+            <div className="flex items-center justify-between mb-1.5 px-0.5">
+              <span className="text-[11px] font-black text-[#102a40] flex items-center gap-1.5">
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>水族馆物种陈列条（点击高亮缸内对应鱼儿）</span>
               </span>
-              <span className="text-[11px] text-[#94a3b8] flex items-center gap-1">
-                <Compass className="w-3 h-3" />
-                总计已投喂 {pelletsEaten} 颗鱼食
+              <span className="px-plate !py-0.5 !text-[10px]">
+                <PixelUiIcon name="compass" size={12} />
+                <span>总计已投喂 {pelletsEaten} 颗鱼食</span>
               </span>
             </div>
 
@@ -2301,33 +2281,23 @@ export function AquariumModal({
                       setSelectedSpeciesId(fish.id);
                       setInspectorVisible(true);
                     }}
-                    className={`group shrink-0 w-[104px] rounded-xl px-2 py-1.5 text-left border transition-all cursor-pointer ${
+                    className={`px-card group shrink-0 w-[106px] px-2 py-1.5 text-left transition-transform cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-[#fde047] -translate-y-0.5'
-                        : 'hover:bg-white/5'
-                    } ${owned ? '' : 'opacity-60 hover:opacity-85'}`}
-                    style={{
-                      backgroundColor: owned
-                        ? isSelected
-                          ? '#123a54'
-                          : '#0b2538'
-                        : '#081824',
-                      borderColor: isSelected
-                        ? '#fde047'
+                        ? '!bg-[#fff4c4] ring-2 ring-[#e5a938] -translate-y-0.5'
                         : owned
-                        ? rarityMeta.borderColor
-                        : '#1e3a4c',
-                    }}
+                          ? 'hover:brightness-105'
+                          : '!bg-[#d9eaf3] opacity-75 hover:opacity-95'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="text-xs leading-none">
-                        {owned ? fish.emoji : '❔'}
+                      <span className="inline-flex items-center text-xs leading-none">
+                        {owned ? fish.emoji : <PixelUiIcon name="lock" size={12} />}
                       </span>
                       <span
-                        className="text-[10px] font-bold px-1 rounded"
+                        className="border border-[#0a1f30] text-[10px] font-black px-1"
                         style={{
-                          backgroundColor: owned ? rarityMeta.bgColor : '#0f172a',
-                          color: owned ? rarityMeta.textColor : '#64748b',
+                          backgroundColor: owned ? rarityMeta.bgColor : '#173e5c',
+                          color: owned ? rarityMeta.textColor : '#cfe6f2',
                         }}
                       >
                         {owned ? `×${count}` : rarityMeta.label}
@@ -2343,7 +2313,7 @@ export function AquariumModal({
                       />
                     </div>
 
-                    <div className="text-[11px] font-bold truncate mt-1 text-center text-[#e2e8f0]">
+                    <div className="text-[11px] font-black truncate mt-1 text-center text-[#102a40]">
                       {owned ? fish.name : '未解锁'}
                     </div>
                   </button>
