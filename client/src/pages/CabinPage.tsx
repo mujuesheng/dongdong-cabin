@@ -1,3 +1,4 @@
+import type { PoseBackdrop } from '../lib/photoCapture';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -396,15 +397,15 @@ export function CabinPage() {
       case '3dview': open3DViewer('avatar'); break;
     }
   };
-  const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string }>({
+  const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string; backdrop?: PoseBackdrop }>({
     open: false,
     dataUrl: null,
     zoneLabel: '小屋庭院',
   });
   const [fortuneReady, setFortuneReady] = useState<boolean>(() => hasDailyFortuneAvailable());
 
-  const openPhotoStudio = (dataUrl: string | null, zoneLabel: string) => {
-    setPhotoModal({ open: true, dataUrl, zoneLabel });
+  const openPhotoStudio = (dataUrl: string | null, zoneLabel: string, backdrop?: PoseBackdrop) => {
+    setPhotoModal({ open: true, dataUrl, zoneLabel, backdrop });
   };
   const [unclaimedAch, setUnclaimedAch] = useState<number>(() => getAchievementSummary().unclaimedReady);
   const [menuBadgeDismissed, setMenuBadgeDismissed] = useState<boolean>(() =>
@@ -1147,10 +1148,11 @@ export function CabinPage() {
           <PixelPhotoStudioModal
             open={photoModal.open}
             snapshotDataUrl={photoModal.dataUrl}
+            backdrop={photoModal.backdrop}
             zoneLabel={photoModal.zoneLabel}
             character={character}
             pet={pet}
-            onClose={() => setPhotoModal((prev) => ({ ...prev, open: false }))}
+            onClose={() => setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' })}
           />
         </Suspense>
       )}

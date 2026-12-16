@@ -15356,7 +15356,7 @@ export function HollowDungeonGame({
             top: 'max(0.5rem, env(safe-area-inset-top))',
             right: 'max(0.5rem, env(safe-area-inset-right))',
           }}
-          className={`pointer-events-none fixed flex flex-col items-end gap-2 ${
+          className={`dungeon-tools pointer-events-none fixed flex flex-col items-end gap-2 ${
             menuOpen ? 'z-[75]' : 'z-20'
           }`}
         >
@@ -15849,7 +15849,7 @@ export function HollowDungeonGame({
 
       {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape) */}
       {banner && selectedClass && (
-        <div className="pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
+        <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
           <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
             <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
               {banner.title}
@@ -15978,8 +15978,8 @@ export function HollowDungeonGame({
       )}
 
       {/* Narrow Portrait Touch Hint Banner */}
-      {showTouchGamepad && isNarrowPortrait && !portraitHintDismissed && (
-        <div className="fixed top-[84px] left-1/2 z-30 hidden max-w-[92vw] -translate-x-1/2 max-sm:block">
+      {showTouchGamepad && isNarrowPortrait && inspectedWeaponIdx === null && !portraitHintDismissed && (
+        <div className="fixed top-[calc(50dvh+28.125vw+6px)] left-1/2 z-30 hidden max-w-[92vw] -translate-x-1/2 max-sm:block">
           <div className="flex items-center gap-2 rounded-full border border-sky-400/50 bg-slate-950/85 px-3 py-1 text-[10px] font-bold text-sky-100 shadow-lg backdrop-blur-xs">
             <span className="truncate">📱 已开启触控摇杆 · 横屏游玩视野更佳</span>
             <button

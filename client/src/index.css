@@ -432,3 +432,16 @@
   background-size: 220% 220%;
   animation: styleRainbowShift 2.2s linear infinite;
 }
+
+/* Use the letterbox space around the 16:9 stage on narrow portrait screens. */
+@media (max-width: 639px) and (orientation: portrait) {
+  .dungeon-tools { margin-top: 124px; }
+  [data-weapon-inspector] {
+    position: fixed;
+    left: 8px;
+    top: calc(50dvh + 28.125vw + 4px);
+    max-height: max(74px, calc(50dvh - 28.125vw - 195px));
+    overflow-y: auto;
+  }
+  .dungeon-room-title { top: auto; bottom: calc(50dvh + 28.125vw + 4px); }
+}

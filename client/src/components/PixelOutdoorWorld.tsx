@@ -1,3 +1,4 @@
+import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -27,6 +28,7 @@ import {
 import {
   createZoneNpcs,
   drawTownNpc,
+  NAMED_8F_NPC_SPECIES,
   getNpcDialogue,
   triggerTownNpcReaction,
   updateZoneNpcs,
@@ -134,7 +136,7 @@ interface PixelOutdoorWorldProps {
   onOpenMuralStudio?: () => void;
   onOpenDailyNews?: () => void;
   equippedTitleLabel?: string;
-  onTakePhoto?: (snapshotDataUrl: string | null, zoneLabel: string) => void;
+  onTakePhoto?: TakePhoto;
   dailyFortuneReady?: boolean;
   unclaimedAchievements?: number;
   menuBadgeDismissed?: boolean;
@@ -981,6 +983,7 @@ export function PixelOutdoorWorld({
 }: PixelOutdoorWorldProps) {
   const navigate = useNavigate();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photo = usePhotoCapture();
 
   const [entering, setEntering] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
@@ -1631,7 +1634,8 @@ export function PixelOutdoorWorld({
       // Draw crisp 2x HiDPI (1280x720) pixel frame + living micro-ecology & lighting overlay!
       const canvas = canvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext('2d')!;
+        const shot = photo.begin(canvas);
+        let ctx = shot?.ctx ?? canvas.getContext('2d')!;
         ctx.setTransform(2, 0, 0, 2, 0, 0);
         ctx.imageSmoothingEnabled = false;
         renderOutdoorScene(ctx, {
@@ -1690,7 +1694,7 @@ export function PixelOutdoorWorld({
         }
         const effectiveCharacter = inOnsenWater ? { ...s.character, outfitStyle: 'none' as const } : s.character;
         const tSec = timeMs / 1000;
-        const entities: Array<{ y: number; draw: () => void }> = [
+        const entities: Array<{ y: number; actor?: string; draw: () => void }> = [
           {
             y: pt.y,
             draw: () => drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs),
@@ -1698,6 +1702,7 @@ export function PixelOutdoorWorld({
           {
             y: drawCharY,
             draw: () => {
+              if (shot) return;
               if (inOnsenWater && act?.kind !== 'soak_bath') {
                 // Wading freely inside the steaming Sakura Onsen pool: bare animal / towel human clipped at knee waterline + shimmering water ripples!
                 const wx = Math.round(drawCharX);
@@ -1797,12 +1802,15 @@ export function PixelOutdoorWorld({
         for (const npc of npcsRef.current) {
           entities.push({
             y: npc.y,
+            actor: NAMED_8F_NPC_SPECIES[npc.id],
             draw: () => drawTownNpc(ctx, npc, timeMs, hoveredNpcIdRef.current === npc.id),
           });
         }
         entities.sort((a, b) => a.y - b.y);
         for (const ent of entities) {
+          if (shot && ent.actor) ctx = shot.layer(ent.actor);
           ent.draw();
+          if (shot && ent.actor) ctx = shot.layer();
         }
 
         // Pixelcore 2D time-of-day lighting, sun/moon shafts, practical lantern/window pools & water speculars (640x360 world pass, before floating bubbles/popups)
@@ -1912,7 +1920,7 @@ export function PixelOutdoorWorld({
         }
 
         // Player pixel emote pill + rising pixel particles (640x360 world pass, captured by Polaroid snapshots!)
-        if (activeEmoteRef.current) {
+        if (!shot && activeEmoteRef.current) {
           if (timeMs >= activeEmoteRef.current.expiresAt) {
             activeEmoteRef.current = null;
           } else {
@@ -1966,6 +1974,7 @@ export function PixelOutdoorWorld({
           season: s.season,
         });
         updateAndRenderFireworks(ctx, HIRES_W, HIRES_H, dtMs);
+        shot?.finish();
       }
 
       raf = requestAnimationFrame(loop);
@@ -4484,8 +4493,7 @@ export function PixelOutdoorWorld({
                     onClick={() => {
                       setMobileMenuOpen(false);
                       soundEngine.playSecretUnlock();
-                      const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
-                      onTakePhoto(snap, ZONE_LABELS[zone]);
+                      photo.request(canvasRef.current, ZONE_LABELS[zone], onTakePhoto);
                     }}
                     className="px-tile-btn px-tile-amber"
                   >

@@ -597,7 +597,7 @@ export function FurryClassSelectModal({
                   soundEngine.playSecretUnlock();
                   onStartBossRush(selected, selectedBindings);
                 }}
-                title="连战 5 位首领！初始满配 1 金武 + 2 紫武 + 2 蓝武 + 1 白武，每胜一场享【专属天赋三选一 + 必出金武三选一】！"
+                title="连战 5 位首领！初始满配 1 金武 + 2 紫武 + 2 蓝武 + 1 白武，前 4 轮每胜一场触发天赋+武器双三选一，第 5 胜直接通关结算。"
                 className="px-btn shrink-0 !text-amber-200"
               >
                 <span>👑</span>

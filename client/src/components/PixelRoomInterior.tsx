@@ -1,3 +1,4 @@
+import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -124,7 +125,7 @@ interface PixelRoomInteriorProps {
   onOpenMuralStudio?: () => void;
   onOpenDailyNews?: () => void;
   equippedTitleLabel?: string;
-  onTakePhoto?: (snapshotDataUrl: string | null, zoneLabel: string) => void;
+  onTakePhoto?: TakePhoto;
   dailyFortuneReady?: boolean;
   unclaimedAchievements?: number;
   menuBadgeDismissed?: boolean;
@@ -572,6 +573,7 @@ export function PixelRoomInterior({
 }: PixelRoomInteriorProps) {
   const navigate = useNavigate();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photo = usePhotoCapture();
 
   const [lampOn, setLampOn] = useState(true);
   const [fireOn, setFireOn] = useState(true);
@@ -1891,7 +1893,8 @@ export function PixelRoomInterior({
       // 3. Draw Crisp 2x HiDPI (1280x720) Terraria Room Frame + Native Volumetric Lighting & Details!
       const canvas = canvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext('2d')!;
+        const shot = photo.begin(canvas);
+        let ctx = shot?.ctx ?? canvas.getContext('2d')!;
         ctx.setTransform(2, 0, 0, 2, 0, 0);
         ctx.imageSmoothingEnabled = false;
         renderIndoorScene(ctx, {
@@ -1906,7 +1909,7 @@ export function PixelRoomInterior({
           flowerBloom: s.flowerBloom,
           timeMs,
           onDrawSleeper:
-            s.resting && s.room === 'living'
+            !shot && s.resting && s.room === 'living'
               ? (bedCtx) => {
                   drawWorldCharacter(bedCtx, 590, 198, s.character, 'right', false, timeMs, true);
                 }
@@ -2002,7 +2005,7 @@ export function PixelRoomInterior({
 
         // Draw floating Zzz above the tucked-in sleeper if resting in living room
         // (The sleeper head + clothed upper body itself renders directly UNDER the themed bed quilt inside renderIndoorScene!)
-        if (s.resting && s.room === 'living') {
+        if (!shot && s.resting && s.room === 'living') {
           const zFloat = (timeMs / 45) % 24;
           ctx.fillStyle = '#fef08a';
           ctx.font = 'bold 14px monospace';
@@ -2015,13 +2018,13 @@ export function PixelRoomInterior({
         // Depth-sort character (with physical action poses!), roaming pet, & living partner 脆脆鲨!
         const curAction = activeActionRef.current;
         const charSortY = curAction ? curAction.y : av.y;
-        const drawEntities: Array<{ sortY: number; draw: () => void }> = [
+        const drawEntities: Array<{ sortY: number; actor?: string; draw: () => void }> = [
           {
             sortY: pt.y,
             draw: () => drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs),
           },
         ];
-        if (!s.resting) {
+        if (!shot && !s.resting) {
           drawEntities.push({
             sortY: charSortY,
             draw: () =>
@@ -2040,6 +2043,7 @@ export function PixelRoomInterior({
         if (cs.active) {
           drawEntities.push({
             sortY: cs.y,
+            actor: 'cuicuisha',
             draw: () => {
               const csPose: Nb3ActionPose | null =
                 timeMs < cs.reactUntilMs ? cs.reactPose : !cs.moving ? cs.idlePose : null;
@@ -2099,6 +2103,7 @@ export function PixelRoomInterior({
         if (dd.active) {
           drawEntities.push({
             sortY: dd.y,
+            actor: 'dongdong',
             draw: () => {
               const ddPose: Nb3ActionPose | null =
                 timeMs < dd.reactUntilMs ? dd.reactPose : !dd.moving ? dd.idlePose : null;
@@ -2156,7 +2161,11 @@ export function PixelRoomInterior({
           });
         }
         drawEntities.sort((a, b) => a.sortY - b.sortY);
-        for (const ent of drawEntities) ent.draw();
+        for (const ent of drawEntities) {
+          if (shot && ent.actor) ctx = shot.layer(ent.actor);
+          ent.draw();
+          if (shot && ent.actor) ctx = shot.layer();
+        }
 
         // Pixelcore 2D volumetric shafts, practical light pools, crevice occlusion & floor speculars (640x360 world pass, before floating bubbles/UI)
         applyPixelcoreSceneLighting(
@@ -2194,7 +2203,7 @@ export function PixelRoomInterior({
         }
 
         // Player pixel emote pill + rising pixel particles (640x360 world pass, captured by Polaroid snapshots!)
-        if (activeEmoteRef.current) {
+        if (!shot && activeEmoteRef.current) {
           if (timeMs >= activeEmoteRef.current.expiresAt) {
             activeEmoteRef.current = null;
           } else {
@@ -2291,6 +2300,7 @@ export function PixelRoomInterior({
           theme: s.decor.wallFloor,
           season: s.season,
         });
+        shot?.finish();
       }
 
       raf = requestAnimationFrame(loop);
@@ -2928,8 +2938,7 @@ export function PixelRoomInterior({
                     onClick={() => {
                       setMobileMenuOpen(false);
                       soundEngine.playSecretUnlock();
-                      const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
-                      onTakePhoto(snap, roomTitle);
+                      photo.request(canvasRef.current, roomTitle, onTakePhoto);
                     }}
                     className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
                   >

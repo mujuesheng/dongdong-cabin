@@ -1,3 +1,4 @@
+import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
@@ -105,7 +106,7 @@ export interface PixelSeasideTownProps {
   onOpenJukebox?: () => void;
   onOpenTrophyHall?: () => void;
   onOpenGuide?: () => void;
-  onTakePhoto?: (dataUrl: string | null, locationLabel: string) => void;
+  onTakePhoto?: TakePhoto;
   equippedTitleLabel?: string;
 }
 
@@ -266,6 +267,7 @@ export function PixelSeasideTown({
   equippedTitleLabel,
 }: PixelSeasideTownProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photo = usePhotoCapture();
   const trainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -961,7 +963,8 @@ export function PixelSeasideTown({
       // Render 2x native 1280x720 koi-density seaside scene + Y-sorted interactive props, character & VFX
       const canvas = canvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext('2d');
+        const shot = photo.begin(canvas);
+        const ctx = shot?.ctx ?? canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
           renderSeasideTownScene(ctx, {
@@ -1021,6 +1024,7 @@ export function PixelSeasideTown({
             {
               y: playerSortY,
               draw: () => {
+                if (shot) return;
                 drawInteractiveWorldCharacter(
                   ctx,
                   av.x,
@@ -1046,6 +1050,7 @@ export function PixelSeasideTown({
           vfxRef.current.render(ctx, now / 1000);
           ctx.restore();
         }
+        shot?.finish();
       }
 
       rafId = window.requestAnimationFrame(loop);
@@ -1222,8 +1227,7 @@ export function PixelSeasideTown({
   const handleSnapshot = () => {
     if (!onTakePhoto) return;
     soundEngine.playClick();
-    const dataUrl = canvasRef.current?.toDataURL('image/png') ?? null;
-    onTakePhoto(dataUrl, '🌊 潮汐灯塔海滨镇');
+    photo.request(canvasRef.current, '🌊 潮汐灯塔海滨镇', onTakePhoto);
   };
 
   const triggerEmote = (id: PlayerEmoteId) => {

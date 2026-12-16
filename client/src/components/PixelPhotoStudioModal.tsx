@@ -1,3 +1,4 @@
+import type { PoseBackdrop } from '../lib/photoCapture';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
@@ -94,6 +95,7 @@ export interface SavedPhotoItem {
 export interface PixelPhotoStudioModalProps {
   open: boolean;
   snapshotDataUrl: string | null;
+  backdrop?: PoseBackdrop;
   zoneLabel: string;
   character: CharacterConfig;
   pet: PetConfig;
@@ -523,7 +525,7 @@ async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
 
 interface RenderFrameParams {
   ctx: CanvasRenderingContext2D;
-  image: HTMLImageElement | null;
+  image: HTMLImageElement | HTMLCanvasElement | null;
   frame: PhotoFrameId;
   stamp: PhotoStampId;
   season: TownSeason;
@@ -609,7 +611,7 @@ function drawFittedText(
 
 function drawCoverPixelImage(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement | null,
+  image: HTMLImageElement | HTMLCanvasElement | null,
   dx: number,
   dy: number,
   dw: number,
@@ -619,9 +621,9 @@ function drawCoverPixelImage(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
-    const srcW = image.naturalWidth;
-    const srcH = image.naturalHeight;
+  const srcW = image instanceof HTMLImageElement ? image.naturalWidth : image?.width ?? 0;
+  const srcH = image instanceof HTMLImageElement ? image.naturalHeight : image?.height ?? 0;
+  if (image && srcW > 0 && srcH > 0) {
     const srcAspect = srcW / srcH;
     const dstAspect = dw / dh;
 
@@ -1370,6 +1372,7 @@ function renderFramedPolaroid({
 export function PixelPhotoStudioModal({
   open,
   snapshotDataUrl,
+  backdrop,
   zoneLabel,
   character,
   pet,
@@ -1513,6 +1516,11 @@ export function PixelPhotoStudioModal({
     };
   }, [open, snapshotDataUrl]);
 
+  const staged = studioPose !== 'none' || coStars.length > 0;
+  const poseImage = useMemo(
+    () => staged ? backdrop?.([character.species, ...coStars]) : undefined,
+    [backdrop, character.species, coStars, staged]
+  );
   // Re-composite the 760x520 Polaroid canvas whenever options or snapshot change
   const formattedDates = useMemo(() => formatPhotoDates(captureDate), [captureDate]);
 
@@ -1539,7 +1547,7 @@ export function PixelPhotoStudioModal({
 
     renderFramedPolaroid({
       ctx,
-      image: loadedImageRef.current,
+      image: poseImage ?? loadedImageRef.current,
       frame,
       stamp,
       season: townSeason,
@@ -1565,6 +1573,7 @@ export function PixelPhotoStudioModal({
     petName,
     formattedDates,
     imageVersion,
+    poseImage,
     character,
     studioPose,
     coStars,
@@ -1856,7 +1865,9 @@ export function PixelPhotoStudioModal({
                       {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonBadgeText}
                     </span>
                     <span className="text-[#e7c79a]">
-                      出镜：{charName} &amp; {petName}
+                      出镜：{[charName, petName, ...coStars.map((sp) =>
+                        PHOTO_COSTAR_OPTIONS.find((c) => c.species === sp)?.name
+                      )].join(' & ')}
                     </span>
                   </div>
                 </div>

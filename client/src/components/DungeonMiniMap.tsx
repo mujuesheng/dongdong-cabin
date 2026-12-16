@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Eye, Maximize2, X } from 'lucide-react';
 import type { FloorMap, RoguelikeRoomDef, RoomKind } from '../lib/roguelikeDungeon';
 import { soundEngine } from '../lib/sound';
@@ -220,7 +220,13 @@ export function DungeonMiniMap({
   onFastTravel,
 }: DungeonMiniMapProps) {
   const [touchOpaque, setTouchOpaque] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 639px) and (orientation: portrait)').matches);
+  useEffect(() => {
+    const portrait = window.matchMedia('(max-width: 639px) and (orientation: portrait)');
+    const sync = () => setCollapsed(portrait.matches);
+    portrait.addEventListener('change', sync);
+    return () => portrait.removeEventListener('change', sync);
+  }, []);
   const visitedSet = new Set(visitedIds);
   const dynamicChestSet = new Set(roomsWithUnopenedChest ?? []);
   const currentRoom = floorMap.rooms[currentRoomId] ?? floorMap.rooms[floorMap.startRoomId];
@@ -657,7 +663,7 @@ export function DungeonMiniMap({
       }`}
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0 [@media(max-width:420px)_and_(orientation:portrait)]:hidden">
           <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-300">
             <span className="rounded bg-sky-500/25 px-1.5 py-0.5 font-mono text-sky-100">
               {floorMap.floorCode}

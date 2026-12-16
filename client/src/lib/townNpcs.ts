@@ -109,7 +109,7 @@ export interface TownNpcRuntime {
   reactUntilMs?: number;
 }
 
-const NAMED_8F_NPC_SPECIES: Readonly<Partial<Record<TownNpcId, CharacterSpecies>>> = {
+export const NAMED_8F_NPC_SPECIES: Readonly<Partial<Record<TownNpcId, CharacterSpecies>>> = {
   dongdong: 'dongdong',
   cuicuisha: 'cuicuisha',
   mingsu: 'mingsu',

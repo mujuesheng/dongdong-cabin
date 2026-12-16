@@ -1171,43 +1171,24 @@ function buildRoomDef(
     });
     platforms.push(...treasureLayout.platforms);
 
-    if (rng.next() < 0.5) {
-      // Variant A: Soul Knight Pick-1-of-2 Weapon Pedestal Reward Room
-      subtitle = '奖励房 · 武器二选一祭坛';
-      const pedestalTier: WeaponChoicePedestal['tier'] =
-        stage === 3 ? 'legendary' : stage === 2 ? 'elite' : 'normal';
-      const cx = downShaft ? Math.round(downShaft.minX * 0.55) : Math.round(width * 0.5);
-      weaponPedestals = [
-        {
-          id: `pedestal_${stage}_${subFloor}_L`,
-          x: Math.round(cx - 72),
-          y: floorY,
-          tier: pedestalTier,
-        },
-        {
-          id: `pedestal_${stage}_${subFloor}_R`,
-          x: Math.round(cx + 72),
-          y: floorY,
-          tier: pedestalTier,
-        },
-      ];
-    } else {
-      // Variant B: Treasure Vault Room — ALWAYS spawns a Weapon Chest scaled by floor progress!
-      const slot =
-        treasureLayout.chestSlots.length > 0
-          ? rng.pick(treasureLayout.chestSlots)
-          : { x: downShaft ? Math.round(downShaft.minX * 0.55) : Math.round(width * 0.5), y: floorY };
-      const chestRarity = rollProgressChestRarity(floorDepth, 'treasure', () => rng.next());
-      chests.push({
-        id: `chest_vault_${stage}_${subFloor}`,
-        x: Math.round(slot.x),
-        y: Math.round(slot.y),
-        tier: rarityToLegacyChestTier(chestRarity),
-        kind: 'weapon',
-        rarity: chestRarity,
-        label: formatChestLabel('weapon', chestRarity, '宝库秘藏'),
-      });
-    }
+    // Preserve the legacy RNG stream for later rooms when loading an existing seed.
+    // Former pedestal rooms consumed only this roll. Give their new chest a private stream.
+    const legacyRoll = rng.next();
+    const vaultRng = legacyRoll < 0.5 ? createRng(Math.floor(legacyRoll * 0x100000000)) : rng;
+    const slot =
+      treasureLayout.chestSlots.length > 0
+        ? vaultRng.pick(treasureLayout.chestSlots)
+        : { x: downShaft ? Math.round(downShaft.minX * 0.55) : Math.round(width * 0.5), y: floorY };
+    const chestRarity = rollProgressChestRarity(floorDepth, 'treasure', vaultRng.next);
+    chests.push({
+      id: `chest_vault_${stage}_${subFloor}`,
+      x: Math.round(slot.x),
+      y: Math.round(slot.y),
+      tier: rarityToLegacyChestTier(chestRarity),
+      kind: 'weapon',
+      rarity: chestRarity,
+      label: formatChestLabel('weapon', chestRarity, '宝库秘藏'),
+    });
   }
 
   // --------------------------------------------------------------------------

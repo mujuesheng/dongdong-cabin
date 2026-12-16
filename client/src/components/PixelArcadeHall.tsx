@@ -1,3 +1,4 @@
+import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Compass,
@@ -55,7 +56,7 @@ export interface PixelArcadeHallProps {
   onOpenTrophyHall?: () => void;
   onOpenPetCare?: () => void;
   onOpenGuide?: () => void;
-  onTakePhoto?: (snapshotDataUrl: string | null, zoneLabel: string) => void;
+  onTakePhoto?: TakePhoto;
   equippedTitleLabel?: string;
 }
 
@@ -109,6 +110,7 @@ export function PixelArcadeHall({
   equippedTitleLabel,
 }: PixelArcadeHallProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -528,12 +530,14 @@ export function PixelArcadeHall({
       // 4. Render 1280x720 Koi-Fish-Density Arcade Hall + Depth-Sorted Character & Pet!
       const canvas = canvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext('2d')!;
+        const shot = photo.begin(canvas);
+        const ctx = shot?.ctx ?? canvas.getContext('2d')!;
         const avLayer = getDepthLayerForY(av.y);
         const ptLayer = getDepthLayerForY(pt.y);
         const isPettingNow = timeMs < petHeartUntilRef.current;
 
         const drawPlayerAndEmote = () => {
+          if (shot) return;
           ctx.save();
           ctx.setTransform(2, 0, 0, 2, 0, 0);
           ctx.imageSmoothingEnabled = false;
@@ -614,6 +618,7 @@ export function PixelArcadeHall({
             }
           }
         );
+        shot?.finish();
       }
 
       raf = window.requestAnimationFrame(loop);
@@ -1197,8 +1202,7 @@ export function PixelArcadeHall({
                   onClick={() => {
                     setMoreMenuOpen(false);
                     soundEngine.playSecretUnlock();
-                    const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
-                    onTakePhoto(snap, '🕹️ 东东像素游艺厅');
+                    photo.request(canvasRef.current, '🕹️ 东东像素游艺厅', onTakePhoto);
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >

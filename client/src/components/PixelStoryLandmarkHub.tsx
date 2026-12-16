@@ -1,3 +1,4 @@
+import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -97,7 +98,7 @@ export interface PixelStoryLandmarkHubProps {
   onOpenArcade?: () => void;
   onOpenStudio: (tab?: 'character' | 'pet') => void;
   onOpenJukebox?: () => void;
-  onTakePhoto?: (snapshotDataUrl: string | null, zoneLabel: string) => void;
+  onTakePhoto?: TakePhoto;
   equippedTitleLabel?: string;
 }
 
@@ -145,6 +146,7 @@ export function PixelStoryLandmarkHub({
   equippedTitleLabel,
 }: PixelStoryLandmarkHubProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
@@ -990,7 +992,8 @@ export function PixelStoryLandmarkHub({
       if (!theaterOpenRef.current) {
         const canvas = canvasRef.current;
         if (canvas) {
-          const ctx = canvas.getContext('2d');
+          const shot = photo.begin(canvas);
+          const ctx = shot?.ctx ?? canvas.getContext('2d');
           if (ctx) {
             ctx.setTransform(2, 0, 0, 2, 0, 0);
             renderStoryLandmarkScene(ctx, {
@@ -998,7 +1001,7 @@ export function PixelStoryLandmarkHub({
               timeMs: now,
               skyMode: skyModeRef.current,
               season: seasonRef.current,
-              playerX: av.x,
+              playerX: shot ? -200 : av.x,
               playerY: av.y,
               playerFacing: av.facing,
               playerMoving: av.moving,
@@ -1009,16 +1012,17 @@ export function PixelStoryLandmarkHub({
               petState: pt.state,
               pet: petConfigRef.current,
               petBubbleText: bubbleText,
-              activeEmote: activeEmoteRef.current,
+              activeEmote: shot ? null : activeEmoteRef.current,
               hoveredId: hoveredIdRef.current,
               gaokaoCleared: gaokaoClearedRef.current,
-              playerAction: activeAction,
+              playerAction: shot ? null : activeAction,
             });
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             vfxRef.current.render(ctx, now / 1000);
             ctx.restore();
           }
+          shot?.finish();
         }
       }
 
@@ -1096,8 +1100,7 @@ export function PixelStoryLandmarkHub({
   const handleSnapshot = () => {
     if (!onTakePhoto) return;
     soundEngine.playClick();
-    const dataUrl = canvasRef.current?.toDataURL('image/png') ?? null;
-    onTakePhoto(dataUrl, `${meta.emoji} ${meta.name}`);
+    photo.request(canvasRef.current, `${meta.emoji} ${meta.name}`, onTakePhoto);
   };
 
   const triggerEmote = (id: PlayerEmoteId) => {
