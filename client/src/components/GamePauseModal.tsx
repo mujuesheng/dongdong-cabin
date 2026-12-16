@@ -1,0 +1,1065 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EDITION } from '../lib/editionConfig';
+import {
+  getConnectedGamepadName,
+  subscribeGamepadConnection,
+  subscribeGamepadFrame,
+} from '../lib/gamepadEngine';
+import {
+  createNewSaveInSlot,
+  deleteSaveSlot,
+  duplicateSaveSlot,
+  ensureSlotsInitialized,
+  getActiveSlotId,
+  listSaveSlots,
+  saveActiveSlotSnapshot,
+  switchToSaveSlot,
+  type SaveSlotId,
+  type SaveSlotSummary,
+} from '../lib/saveSlotManager';
+import { soundEngine } from '../lib/sound';
+import {
+  getSteamBridgeStatus,
+  isAppFullscreen,
+  pushSteamCloudBackup,
+  quitDesktopGame,
+  toggleAppFullscreen,
+  type SteamBridgeStatus,
+} from '../lib/steamBridge';
+import {
+  loadWebGL2Prefs,
+  saveWebGL2Prefs,
+  type WebGL2CrtLevel,
+} from '../lib/webgl2/webgl2Config';
+import { worldBgmEngine } from '../lib/worldBgm';
+import { SPECIES_OPTIONS } from '../lib/character';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+export interface GamePauseModalProps {
+  open: boolean;
+  zoneLabel: string;
+  onResume: () => void;
+  onReturnToTitle: () => void;
+  onOpenSaveBackup: () => void;
+  onOpenKeybinds?: () => void;
+  onSaveSlotChanged: () => void;
+}
+
+type PauseView = 'main' | 'slots' | 'settings' | 'controls';
+
+const VIEW_TABS: ReadonlyArray<{ id: PauseView; label: string; icon: PixelUiIconName }> = [
+  { id: 'main', label: '主菜单', icon: 'menu' },
+  { id: 'slots', label: '存档槽位', icon: 'save' },
+  { id: 'settings', label: '画面音频', icon: 'settings' },
+  { id: 'controls', label: '键位手柄', icon: 'gamepad' },
+];
+
+const TOWN_CONTROL_ROWS: ReadonlyArray<{
+  action: string;
+  keyboard: string;
+  gamepad: string;
+}> = [
+  { action: '自由移动', keyboard: 'WASD / 方向键', gamepad: '左摇杆 / 十字键' },
+  { action: '互动 / 对话 / 进门', keyboard: 'E / Space / Enter', gamepad: 'A / Cross' },
+  { action: '冲刺奔跑', keyboard: 'Shift', gamepad: 'B / LB' },
+  { action: '暂停菜单 / 返回', keyboard: 'Esc', gamepad: 'Start / B' },
+  { action: '世界地图 / 快捷面板', keyboard: 'M / Tab', gamepad: 'Select / Y' },
+];
+
+const DUNGEON_CONTROL_ROWS: ReadonlyArray<{
+  action: string;
+  keyboard: string;
+  gamepad: string;
+}> = [
+  { action: '移动与走位', keyboard: 'WASD / 方向键', gamepad: '左摇杆 / 十字键' },
+  { action: '瞄准方向', keyboard: '鼠标指针 / 移动方向', gamepad: '右摇杆' },
+  { action: '近战连斩 / 普攻', keyboard: 'J / 鼠标左键', gamepad: 'X / RB' },
+  { action: '无敌帧冲刺闪避', keyboard: 'Space / Shift', gamepad: 'B / LT' },
+  { action: '元素法术 / 重击', keyboard: 'K / 鼠标右键', gamepad: 'Y / RT' },
+  { action: '饮用药水 / 拾取互动', keyboard: 'Q / E', gamepad: 'LB / A' },
+  { action: '暂停战斗', keyboard: 'Esc', gamepad: 'Start' },
+];
+
+function getSpeciesLabel(speciesId: string): string {
+  const found = SPECIES_OPTIONS.find((opt) => opt.id === speciesId);
+  return found ? found.label : speciesId || '小镇旅人';
+}
+
+function formatSlotTimestamp(ts: number): string {
+  if (!ts || !Number.isFinite(ts)) return '尚未记录';
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function GamePauseModal({
+  open,
+  zoneLabel,
+  onResume,
+  onReturnToTitle,
+  onOpenSaveBackup,
+  onOpenKeybinds,
+  onSaveSlotChanged,
+}: GamePauseModalProps) {
+  const [view, setView] = useState<PauseView>('main');
+  const [focusedIdx, setFocusedIdx] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Slots state
+  const [slots, setSlots] = useState<[SaveSlotSummary, SaveSlotSummary, SaveSlotSummary]>(() => {
+    ensureSlotsInitialized();
+    return listSaveSlots();
+  });
+  const [activeSlotId, setActiveSlotId] = useState<SaveSlotId>(() => getActiveSlotId());
+  const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<SaveSlotId | null>(null);
+  const [newSlotNames, setNewSlotNames] = useState<Record<SaveSlotId, string>>({
+    1: '',
+    2: '',
+    3: '',
+  });
+
+  // Audio / Video / Steam state
+  const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
+  const [bgmVolume, setBgmVolume] = useState<number>(() => worldBgmEngine.getStatus().volume);
+  const [sfxVolume, setSfxVolume] = useState<number>(() => soundEngine.getSfxVolume());
+  const [crtLevel, setCrtLevel] = useState<WebGL2CrtLevel>(
+    () => loadWebGL2Prefs().crtLevel ?? 'off'
+  );
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isAppFullscreen());
+  const [steamStatus, setSteamStatus] = useState<SteamBridgeStatus>(() => getSteamBridgeStatus());
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [gamepadName, setGamepadName] = useState<string | null>(() => getConnectedGamepadName());
+
+  // Guard against immediately closing on the exact frame Start opened the pause modal
+  const openedAtRef = useRef<number>(0);
+
+  const refreshSlots = useCallback(() => {
+    ensureSlotsInitialized();
+    setSlots(listSaveSlots());
+    setActiveSlotId(getActiveSlotId());
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  // Reset view & refresh state each time modal opens
+  useEffect(() => {
+    if (!open) return;
+    openedAtRef.current =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+    setView('main');
+    setFocusedIdx(0);
+    setConfirmDeleteSlot(null);
+    setToast(null);
+    refreshSlots();
+    setMuted(worldBgmEngine.getStatus().muted);
+    setBgmVolume(worldBgmEngine.getStatus().volume);
+    setSfxVolume(soundEngine.getSfxVolume());
+    setCrtLevel(loadWebGL2Prefs().crtLevel ?? 'off');
+    setIsFullscreen(isAppFullscreen());
+    setSteamStatus(getSteamBridgeStatus());
+    setGamepadName(getConnectedGamepadName());
+  }, [open, refreshSlots]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onFsChange = () => {
+      setIsFullscreen(isAppFullscreen());
+      setSteamStatus(getSteamBridgeStatus());
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    return subscribeGamepadConnection((info) => {
+      setGamepadName(info.connected ? info.padName : null);
+    });
+  }, [open]);
+
+  const firstEmptySlotId = useMemo<SaveSlotId | null>(() => {
+    const empty = slots.find((s) => s.empty);
+    return empty ? empty.slotId : null;
+  }, [slots]);
+
+  const handleReturnTitle = useCallback(() => {
+    soundEngine.playClick();
+    saveActiveSlotSnapshot();
+    onReturnToTitle();
+  }, [onReturnToTitle]);
+
+  const handleQuitGame = useCallback(() => {
+    soundEngine.playClick();
+    saveActiveSlotSnapshot();
+    const closed = quitDesktopGame();
+    if (!closed) {
+      showToast('当前为网页预览模式，在 Electron 桌面端将直接退出游戏');
+    }
+  }, [showToast]);
+
+  const mainMenuItems = useMemo(() => {
+    const crtText =
+      crtLevel === 'classic' ? '经典' : crtLevel === 'subtle' ? '轻度' : '关闭';
+    const items: Array<{
+      id: string;
+      icon: PixelUiIconName;
+      label: string;
+      sub?: string;
+      primary?: boolean;
+      run: () => void;
+    }> = [
+      {
+        id: 'resume',
+        icon: 'play',
+        label: '继续冒险',
+        sub: 'Esc / Start',
+        primary: true,
+        run: () => {
+          soundEngine.playClick();
+          onResume();
+        },
+      },
+      {
+        id: 'slots',
+        icon: 'save',
+        label: '存档槽位切换 (1 / 2 / 3)',
+        sub: `当前：存档 ${activeSlotId}`,
+        run: () => {
+          soundEngine.playClick();
+          refreshSlots();
+          setView('slots');
+        },
+      },
+      {
+        id: 'settings',
+        icon: 'settings',
+        label: '画面与音频设置',
+        sub: `BGM ${muted ? '静音' : `${Math.round(bgmVolume * 100)}%`} · CRT ${crtText}`,
+        run: () => {
+          soundEngine.playClick();
+          setSteamStatus(getSteamBridgeStatus());
+          setIsFullscreen(isAppFullscreen());
+          setView('settings');
+        },
+      },
+      {
+        id: 'controls',
+        icon: 'gamepad',
+        label: '键位与手柄说明',
+        sub: '键盘 + Xbox / PS / Deck',
+        run: () => {
+          soundEngine.playClick();
+          setView('controls');
+        },
+      },
+      {
+        id: 'title',
+        icon: 'door',
+        label: '返回标题界面',
+        sub: '自动保存快照',
+        run: handleReturnTitle,
+      },
+    ];
+
+    if (EDITION.canQuitDesktopApp) {
+      items.push({
+        id: 'quit',
+        icon: 'quit',
+        label: '退出游戏',
+        sub: '保存并关闭',
+        run: handleQuitGame,
+      });
+    }
+
+    return items;
+  }, [
+    crtLevel,
+    activeSlotId,
+    muted,
+    bgmVolume,
+    onResume,
+    refreshSlots,
+    handleReturnTitle,
+    handleQuitGame,
+  ]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    if (!open) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        if (view !== 'main') {
+          setConfirmDeleteSlot(null);
+          setView('main');
+        } else {
+          onResume();
+        }
+        return;
+      }
+
+      if (inInput || view !== 'main') return;
+
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setFocusedIdx((prev) => (prev + 1) % mainMenuItems.length);
+      } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setFocusedIdx((prev) => (prev - 1 + mainMenuItems.length) % mainMenuItems.length);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        mainMenuItems[focusedIdx]?.run();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open, view, focusedIdx, mainMenuItems, onResume]);
+
+  // Gamepad navigation
+  const gpRef = useRef({ view, focusedIdx, mainMenuItems, onResume });
+  gpRef.current = { view, focusedIdx, mainMenuItems, onResume };
+
+  useEffect(() => {
+    if (!open) return;
+
+    return subscribeGamepadFrame((snap) => {
+      if (snap.connected) {
+        setGamepadName((prev) => (prev === snap.padName ? prev : snap.padName || 'Standard Gamepad'));
+      }
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const withinOpenGuard = now - openedAtRef.current < 180;
+      const st = gpRef.current;
+
+      if (!withinOpenGuard && snap.justPressed.start) {
+        soundEngine.playClick();
+        st.onResume();
+        return;
+      }
+
+      if (!withinOpenGuard && snap.justPressed.cancel) {
+        soundEngine.playClick();
+        if (st.view !== 'main') {
+          setConfirmDeleteSlot(null);
+          setView('main');
+        } else {
+          st.onResume();
+        }
+        return;
+      }
+
+      if (snap.justPressed.lb || snap.justPressed.rb) {
+        soundEngine.playClick();
+        const curIdx = VIEW_TABS.findIndex((t) => t.id === st.view);
+        const delta = snap.justPressed.rb ? 1 : -1;
+        const nextTab = VIEW_TABS[(curIdx + delta + VIEW_TABS.length) % VIEW_TABS.length];
+        setConfirmDeleteSlot(null);
+        setView(nextTab.id);
+        return;
+      }
+
+      if (st.view !== 'main') return;
+
+      if (snap.navDown) {
+        soundEngine.playClick();
+        setFocusedIdx((prev) => (prev + 1) % st.mainMenuItems.length);
+      } else if (snap.navUp) {
+        soundEngine.playClick();
+        setFocusedIdx((prev) => (prev - 1 + st.mainMenuItems.length) % st.mainMenuItems.length);
+      } else if (snap.justPressed.confirm) {
+        st.mainMenuItems[st.focusedIdx]?.run();
+      }
+    });
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleQuickSaveSnapshot = () => {
+    soundEngine.playSecretUnlock();
+    saveActiveSlotSnapshot();
+    refreshSlots();
+    showToast(`已将当前进度保存至 存档 ${activeSlotId}`);
+  };
+
+  const handleSwitchSlot = (slotId: SaveSlotId) => {
+    soundEngine.playSecretUnlock();
+    switchToSaveSlot(slotId);
+    refreshSlots();
+    onSaveSlotChanged();
+    showToast(`已切换至 存档 ${slotId}，角色与小镇数据已刷新`);
+  };
+
+  const handleCreateSlot = (slotId: SaveSlotId) => {
+    soundEngine.playSecretUnlock();
+    const draft = newSlotNames[slotId]?.trim() || undefined;
+    createNewSaveInSlot(slotId, draft);
+    setNewSlotNames((prev) => ({ ...prev, [slotId]: '' }));
+    refreshSlots();
+    onSaveSlotChanged();
+    showToast(`已在 存档 ${slotId} 创建并切换至新冒险`);
+  };
+
+  const handleDuplicateSlot = (fromSlot: SaveSlotId) => {
+    if (!firstEmptySlotId) return;
+    soundEngine.playClick();
+    const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
+    if (copied) {
+      refreshSlots();
+      onSaveSlotChanged();
+      showToast(`已将 存档 ${fromSlot} 复制到 存档 ${firstEmptySlotId}`);
+    }
+  };
+
+  const handleConfirmDeleteSlot = (slotId: SaveSlotId) => {
+    soundEngine.playClick();
+    deleteSaveSlot(slotId);
+    setConfirmDeleteSlot(null);
+    refreshSlots();
+    onSaveSlotChanged();
+    showToast(`已清空 存档 ${slotId}`);
+  };
+
+  const handleToggleMute = () => {
+    worldBgmEngine.unlock();
+    worldBgmEngine.toggleMute();
+    setMuted(worldBgmEngine.getStatus().muted);
+  };
+
+  const handleBgmVolumeChange = (nextVol: number) => {
+    worldBgmEngine.unlock();
+    worldBgmEngine.setVolume(nextVol);
+    setBgmVolume(worldBgmEngine.getStatus().volume);
+    if (nextVol > 0 && muted) {
+      worldBgmEngine.setMuted(false);
+      setMuted(false);
+    }
+  };
+
+  const handleSfxVolumeChange = (nextVol: number) => {
+    soundEngine.setSfxVolume(nextVol);
+    setSfxVolume(soundEngine.getSfxVolume());
+  };
+
+  const handleSetCrt = (next: WebGL2CrtLevel) => {
+    soundEngine.playClick();
+    setCrtLevel(next);
+    saveWebGL2Prefs({ ...loadWebGL2Prefs(), crtLevel: next });
+  };
+
+  const handleToggleFullscreen = async () => {
+    soundEngine.playClick();
+    const next = await toggleAppFullscreen();
+    setIsFullscreen(next);
+    setSteamStatus(getSteamBridgeStatus());
+  };
+
+  const handleCloudSync = async () => {
+    if (cloudSyncing) return;
+    soundEngine.playClick();
+    setCloudSyncing(true);
+    try {
+      saveActiveSlotSnapshot();
+      const ok = await pushSteamCloudBackup();
+      setSteamStatus(getSteamBridgeStatus());
+      if (ok) {
+        soundEngine.playSecretUnlock();
+        showToast('Steam Cloud / 桌面云端存档已同步');
+      } else {
+        showToast('当前为浏览器预览模式，请点击「跨设备同步码」导出备份');
+      }
+    } finally {
+      setCloudSyncing(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-3 sm:p-4"
+      onClick={() => {
+        soundEngine.playClick();
+        onResume();
+      }}
+    >
+      <div
+        data-px-theme="cabin"
+        data-testid="game-pause-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="游戏暂停菜单"
+        className="px-modal max-h-[92vh] w-full max-w-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header Bar */}
+        <div className="px-modal-head">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelUiIcon name="menu" size={18} />
+            <h2 className="truncate text-sm font-black sm:text-base">游戏暂停</h2>
+            <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex">
+              <PixelUiIcon name="compass" size={11} />
+              <span className="max-w-[140px] truncate">{zoneLabel || '福瑞小镇'}</span>
+            </span>
+            <span className="px-plate !py-0.5 text-[10px]">存档 {activeSlotId}</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {gamepadName && (
+              <span
+                className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex"
+                title={gamepadName}
+              >
+                <PixelUiIcon name="gamepad" size={11} />
+                <span>手柄</span>
+              </span>
+            )}
+            <button
+              type="button"
+              aria-label="继续冒险"
+              onClick={() => {
+                soundEngine.playClick();
+                onResume();
+              }}
+              className="px-close text-xs font-black"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        {/* Clean View Switcher Tabs */}
+        <div className="grid grid-cols-4 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2">
+          {VIEW_TABS.map((tab) => {
+            const active = view === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-pause-tab={tab.id}
+                data-active={active ? 'true' : 'false'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setConfirmDeleteSlot(null);
+                  setView(tab.id);
+                }}
+                className={`px-btn justify-center !min-h-[28px] !px-1.5 text-[11px] ${
+                  active ? 'px-btn-accent' : ''
+                }`}
+              >
+                <PixelUiIcon name={tab.icon} size={13} />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex flex-col gap-3 overflow-y-auto p-4">
+          {toast && (
+            <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+              <PixelUiIcon name="check" size={14} />
+              <span>{toast}</span>
+            </div>
+          )}
+
+          {/* VIEW 1: MAIN MENU */}
+          {view === 'main' && (
+            <div className="flex flex-col gap-2">
+              {mainMenuItems.map((item, idx) => {
+                const focused = idx === focusedIdx;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-pause-action={item.id}
+                    onMouseEnter={() => setFocusedIdx(idx)}
+                    onClick={item.run}
+                    className={`px-touch-pill flex w-full items-center justify-between !px-3.5 !py-2.5 text-left ${
+                      item.primary ? 'px-touch-honey' : 'px-touch-parchment'
+                    }`}
+                    style={
+                      focused
+                        ? { outline: '2px solid #fde047', outlineOffset: '-4px' }
+                        : undefined
+                    }
+                  >
+                    <span className="flex items-center gap-2 text-xs font-black sm:text-sm">
+                      <PixelUiIcon name={item.icon} size={16} />
+                      <span>{focused ? `▸ ${item.label}` : item.label}</span>
+                    </span>
+                    {item.sub && (
+                      <span className="text-[10px] font-bold opacity-85 sm:text-[11px]">
+                        {item.sub}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#c79557] pt-2 text-[10px] font-bold text-[#754a26]">
+                <span>所在区域：{zoneLabel || '福瑞小镇'}</span>
+                <span>↑↓ / 十字键 选择 · Enter / A 确认 · LB/RB 切换分页</span>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 2: 3-SLOT SAVE SWITCHER */}
+          {view === 'slots' && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleQuickSaveSnapshot}
+                  className="px-touch-pill px-touch-honey flex items-center gap-1.5 !px-3 !py-1.5 text-xs font-black"
+                >
+                  <PixelUiIcon name="save" size={14} />
+                  <span>保存当前槽位 (存档 {activeSlotId})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    saveActiveSlotSnapshot();
+                    onOpenSaveBackup();
+                  }}
+                  className="px-btn !min-h-[30px] !px-2.5 text-xs"
+                >
+                  <PixelUiIcon name="backup" size={14} />
+                  <span>跨设备同步码 / 备份</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {slots.map((slot) => {
+                  const isActive = slot.slotId === activeSlotId;
+                  const isConfirmingDelete = confirmDeleteSlot === slot.slotId;
+
+                  return (
+                    <div
+                      key={slot.slotId}
+                      data-testid={`pause-slot-card-${slot.slotId}`}
+                      className="px-card p-3"
+                      style={
+                        isActive
+                          ? { outline: '2px solid #e7a93b', outlineOffset: '-4px' }
+                          : undefined
+                      }
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-plate !py-0.5 text-[11px]">存档 {slot.slotId}</span>
+                          {isActive && (
+                            <span className="border-2 border-[#2a170b] bg-[#3bb873] px-1.5 py-0.5 text-[10px] font-black text-[#f3fff8]">
+                              当前游玩
+                            </span>
+                          )}
+                          {!slot.empty ? (
+                            <span className="text-xs font-black text-[#2a170b]">
+                              {slot.charName} ·{' '}
+                              <span className="font-bold text-[#754a26]">
+                                {getSpeciesLabel(slot.species)}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-[#754a26]">空存档槽位</span>
+                          )}
+                        </div>
+                        {!slot.empty && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                            <PixelUiIcon name="clock" size={11} />
+                            <span>{formatSlotTimestamp(slot.updatedAt)}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {!slot.empty ? (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#d4a96f] pt-2">
+                          <div className="flex items-center gap-3 text-[11px] font-black text-[#3b210e]">
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name="honey" size={13} />
+                              <span>{slot.honeyCoins}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name="trophy" size={13} />
+                              <span>
+                                {slot.achievementsUnlocked}/{slot.achievementsTotal}
+                              </span>
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name="sword" size={13} />
+                              <span>{slot.dungeonClears} 次通关</span>
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!isActive ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSwitchSlot(slot.slotId)}
+                                className="px-touch-pill px-touch-honey flex items-center gap-1 !px-2.5 !py-1 text-[11px] font-black"
+                              >
+                                <PixelUiIcon name="play" size={12} />
+                                <span>切换至此档</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleQuickSaveSnapshot}
+                                className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                              >
+                                <PixelUiIcon name="check" size={12} />
+                                <span>刷新快照</span>
+                              </button>
+                            )}
+
+                            {firstEmptySlotId !== null && (
+                              <button
+                                type="button"
+                                onClick={() => handleDuplicateSlot(slot.slotId)}
+                                className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                              >
+                                <PixelUiIcon name="copy" size={12} />
+                                <span>复制到空槽</span>
+                              </button>
+                            )}
+
+                            {isConfirmingDelete ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleConfirmDeleteSlot(slot.slotId)}
+                                  className="px-touch-pill px-touch-carmine !px-2 !py-1 text-[11px] font-black"
+                                >
+                                  确认删除
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    soundEngine.playClick();
+                                    setConfirmDeleteSlot(null);
+                                  }}
+                                  className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                                >
+                                  取消
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playClick();
+                                  setConfirmDeleteSlot(slot.slotId);
+                                }}
+                                className="px-btn !min-h-[26px] !px-2 text-[11px]"
+                              >
+                                <PixelUiIcon name="trash" size={12} />
+                                <span>删除</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-[#d4a96f] pt-2">
+                          <input
+                            type="text"
+                            maxLength={12}
+                            value={newSlotNames[slot.slotId]}
+                            onChange={(e) =>
+                              setNewSlotNames((prev) => ({
+                                ...prev,
+                                [slot.slotId]: e.target.value,
+                              }))
+                            }
+                            placeholder="新角色昵称（留空默认东东）"
+                            aria-label={`新建存档 ${slot.slotId} 昵称`}
+                            className="min-w-[140px] flex-1 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-xs font-bold text-[#2a170b] outline-none focus:border-[#b47822]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleCreateSlot(slot.slotId)}
+                            className="px-touch-pill px-touch-herb flex items-center gap-1 !px-3 !py-1 text-[11px] font-black"
+                          >
+                            <PixelUiIcon name="sparkle" size={12} />
+                            <span>新建并切换</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setView('main');
+                }}
+                className="px-btn justify-center !py-1.5 text-xs"
+              >
+                返回暂停主菜单 (Esc / B)
+              </button>
+            </div>
+          )}
+
+          {/* VIEW 3: AUDIO / VIDEO / STEAM SETTINGS */}
+          {view === 'settings' && (
+            <div className="flex flex-col gap-3">
+              {/* BGM Volume + Mute */}
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name={muted ? 'mute' : 'music'} size={14} />
+                    <span>背景音乐音量</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-plate !py-0.5 text-[10px]">
+                      {muted ? '已静音' : `${Math.round(bgmVolume * 100)}%`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleToggleMute}
+                      className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                    >
+                      {muted ? '开启音乐' : '静音'}
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(bgmVolume * 100)}
+                  onChange={(e) => handleBgmVolumeChange(Number(e.target.value) / 100)}
+                  aria-label="背景音乐音量"
+                  className="mt-2 w-full accent-[#b47822]"
+                />
+              </div>
+
+              {/* SFX Volume + Test */}
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name="volume" size={14} />
+                    <span>互动音效音量</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-plate !py-0.5 text-[10px]">
+                      {Math.round(sfxVolume * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => soundEngine.playSecretUnlock()}
+                      className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                    >
+                      试听音效
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(sfxVolume * 100)}
+                  onChange={(e) => handleSfxVolumeChange(Number(e.target.value) / 100)}
+                  aria-label="互动音效音量"
+                  className="mt-2 w-full accent-[#b47822]"
+                />
+              </div>
+
+              {/* CRT Filter */}
+              <div className="px-card p-3">
+                <div className="flex items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name="arcade" size={14} />
+                  <span>复古 CRT 扫描线滤镜</span>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'off', label: '关闭' },
+                      { id: 'subtle', label: '轻度' },
+                      { id: 'classic', label: '经典' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={crtLevel === opt.id ? 'true' : 'false'}
+                      onClick={() => handleSetCrt(opt.id)}
+                      className={`px-btn justify-center !min-h-[28px] text-[11px] ${
+                        crtLevel === opt.id ? 'px-btn-accent' : ''
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Fullscreen Toggle */}
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                className="px-btn justify-between !py-2 text-xs"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="fullscreen" size={14} />
+                  <span>窗口 / 全屏切换</span>
+                </span>
+                <span className="px-plate !py-0.5 text-[10px]">
+                  {isFullscreen ? '全屏模式' : '窗口模式'}
+                </span>
+              </button>
+
+              {/* Steam Cloud Sync */}
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name="save" size={14} />
+                    <span>Steam Cloud / 桌面云备份</span>
+                  </span>
+                  <span className="px-plate !py-0.5 text-[10px]">{steamStatus.modeLabel}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-[#754a26]">
+                    玩家：{steamStatus.playerName}
+                    {steamStatus.cloudSyncedAt
+                      ? ` · 上次同步 ${formatSlotTimestamp(steamStatus.cloudSyncedAt)}`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={cloudSyncing}
+                    onClick={handleCloudSync}
+                    className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                  >
+                    <PixelUiIcon name="backup" size={12} />
+                    <span>{cloudSyncing ? '同步中...' : '手动同步云端'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setView('main');
+                }}
+                className="px-btn justify-center !py-1.5 text-xs"
+              >
+                返回暂停主菜单 (Esc / B)
+              </button>
+            </div>
+          )}
+
+          {/* VIEW 4: KEYBOARD & GAMEPAD CONTROLS */}
+          {view === 'controls' && (
+            <div className="flex flex-col gap-3">
+              {/* Town Exploration Table */}
+              <div className="px-card p-3">
+                <div className="mb-2 flex items-center justify-between border-b-2 border-[#c79557] pb-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name="compass" size={14} />
+                    <span>小镇探索操作</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-[#754a26]">
+                    键盘 / Xbox · PS · Steam Deck
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5 text-[11px]">
+                  {TOWN_CONTROL_ROWS.map((row) => (
+                    <div
+                      key={row.action}
+                      className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-[#e2c28b] pb-1 last:border-b-0 last:pb-0"
+                    >
+                      <span className="font-black text-[#3b210e]">{row.action}</span>
+                      <span className="border border-[#2a170b] bg-[#f7e7c5] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
+                        {row.keyboard}
+                      </span>
+                      <span className="px-plate !py-0.5 text-[10px]">{row.gamepad}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Dungeon Combat Table */}
+              <div className="px-card p-3">
+                <div className="mb-2 flex items-center justify-between border-b-2 border-[#c79557] pb-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name="sword" size={14} />
+                    <span>地下城动作战斗</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                    <PixelUiIcon name="gamepad" size={12} />
+                    <span>{gamepadName ? '已识别手柄' : '即插即用'}</span>
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5 text-[11px]">
+                  {DUNGEON_CONTROL_ROWS.map((row) => (
+                    <div
+                      key={row.action}
+                      className="grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-[#e2c28b] pb-1 last:border-b-0 last:pb-0"
+                    >
+                      <span className="font-black text-[#3b210e]">{row.action}</span>
+                      <span className="border border-[#2a170b] bg-[#f7e7c5] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
+                        {row.keyboard}
+                      </span>
+                      <span className="px-plate !py-0.5 text-[10px]">{row.gamepad}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenKeybinds && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onOpenKeybinds();
+                    }}
+                    className="px-touch-pill px-touch-honey flex flex-1 items-center justify-center gap-1.5 !py-2 text-xs font-black"
+                  >
+                    <PixelUiIcon name="keyboard" size={15} />
+                    <span>自定义键盘按键绑定</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setView('main');
+                  }}
+                  className="px-btn flex-1 justify-center !py-2 text-xs"
+                >
+                  返回暂停主菜单 (Esc / B)
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

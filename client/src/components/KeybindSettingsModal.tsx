@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Mouse, RotateCcw, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { RotateCcw, X } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   DEFAULT_KEYBINDS,
   DUNGEON_ACTIONS,
@@ -13,6 +14,19 @@ import {
   type KeybindMap,
 } from '../lib/keybinds';
 import { soundEngine } from '../lib/sound';
+
+const ACTION_ICON_MAP: Record<DungeonActionId, PixelUiIconName> = {
+  attack: 'sword',
+  dash: 'firework',
+  spell: 'wand',
+  jump: 'star',
+  moveLeft: 'keyboard',
+  moveRight: 'keyboard',
+  up: 'keyboard',
+  down: 'keyboard',
+  heal: 'heart',
+  interact: 'door',
+};
 
 interface KeybindSettingsModalProps {
   keybinds: KeybindMap;
@@ -142,7 +156,7 @@ export function KeybindSettingsModal({
         {/* Header */}
         <div className="px-modal-head">
           <div className="flex items-center gap-2">
-            <Keyboard className="h-4 w-4 text-[#fbbf24]" />
+            <PixelUiIcon name="keyboard" size={20} />
             <h2 className="text-sm font-black tracking-wide sm:text-base">
               键位设置
             </h2>
@@ -174,7 +188,7 @@ export function KeybindSettingsModal({
               }
               className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/60 bg-sky-500/15 px-3 py-1.5 text-xs font-black text-sky-200 transition hover:bg-sky-500/25"
             >
-              <Mouse className="h-3.5 w-3.5" />
+              <PixelUiIcon name="sparkle" size={15} />
               一键：鼠标右键冲刺
             </button>
             <button
@@ -191,7 +205,7 @@ export function KeybindSettingsModal({
                 onClick={onOpenTouchLayout}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-500/18 px-3 py-1.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/30"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-cyan-300" />
+                <PixelUiIcon name="gamepad" size={16} />
                 自定义摇杆与触控按键
               </button>
             )}
@@ -204,7 +218,7 @@ export function KeybindSettingsModal({
         {/* Listening Prompt or Status Notice */}
         {listening ? (
           <div className="flex items-center justify-center gap-2 border-b border-sky-500/40 bg-sky-500/20 px-5 py-2.5 text-xs font-black text-sky-100">
-            <Sparkles className="h-4 w-4 animate-pulse text-sky-300" />
+            <PixelUiIcon name="sparkle" size={16} className="animate-pulse" />
             <span>
               正在为「
               {DUNGEON_ACTIONS.find((a) => a.id === listening.actionId)?.label}
@@ -212,8 +226,9 @@ export function KeybindSettingsModal({
             </span>
           </div>
         ) : notice ? (
-          <div className="border-b border-emerald-500/30 bg-emerald-500/10 px-5 py-2 text-xs font-bold text-emerald-200">
-            ✓ {notice}
+          <div className="flex items-center gap-1.5 border-b border-emerald-500/30 bg-emerald-500/10 px-5 py-2 text-xs font-bold text-emerald-200">
+            <PixelUiIcon name="check" size={14} />
+            <span>{notice}</span>
           </div>
         ) : null}
 
@@ -235,7 +250,7 @@ export function KeybindSettingsModal({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-black text-slate-100">
-                      <span>{action.emoji}</span>
+                      <PixelUiIcon name={ACTION_ICON_MAP[action.id]} size={15} />
                       <span>{action.label}</span>
                     </div>
                     <div className="truncate text-[10px] text-slate-400">{action.desc}</div>

@@ -1,6 +1,7 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon } from './PixelUiIcons';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -1066,6 +1067,7 @@ export function PixelOutdoorWorld({
     state: 'idle' as 'idle' | 'walking' | 'happy',
   });
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
   const zoneCooldownRef = useRef<number>(0);
   const npcsRef = useRef<TownNpcRuntime[]>(
     createZoneNpcs(zone, skyMode, {
@@ -1142,6 +1144,9 @@ export function PixelOutdoorWorld({
     season,
     hasDialogue: Boolean(dialogue),
     emotePickerOpen,
+    mobileMenuOpen,
+    stationBoardOpen,
+    k404LoungeOpen,
     zooCleared,
     railwayPurified,
   });
@@ -1164,6 +1169,9 @@ export function PixelOutdoorWorld({
     season,
     hasDialogue: Boolean(dialogue),
     emotePickerOpen,
+    mobileMenuOpen,
+    stationBoardOpen,
+    k404LoungeOpen,
     zooCleared,
     railwayPurified,
   };
@@ -1458,6 +1466,120 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
+  // Native Gamepad navigation & movement (source-separated from keyboard keys)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+    };
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const s = stateRef.current;
+      const hasOtherDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+        (el) => el.getAttribute('aria-label') !== '小镇菜单'
+      );
+      if (s.fishing || s.gachaSpinning || s.stationBoardOpen || s.k404LoungeOpen || hasOtherDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (!EDITION.isPureGame && snap.justPressed.start) {
+        clearGamepadDirs();
+        setMobileMenuOpen((v) => !v);
+        return;
+      }
+
+      if (snap.justPressed.cancel) {
+        if (s.hasDialogue) {
+          setDialogue(null);
+          return;
+        }
+        if (s.emotePickerOpen) {
+          setEmotePickerOpen(false);
+          return;
+        }
+        if (s.mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          return;
+        }
+      }
+
+      if (s.mobileMenuOpen) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        if (s.hasDialogue) {
+          setDialogue(null);
+        } else {
+          quickInteractRef.current();
+        }
+      }
+
+      if (snap.justPressed.spell && !s.hasDialogue) {
+        setEmotePickerOpen((v) => !v);
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          pathQueueRef.current = [];
+          if (pendingActionRef.current || activeActionRef.current) {
+            clearActiveActionRef.current(true);
+          }
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
+    };
+  }, []);
+
   // Smooth realistic train physics: Arriving (ease-out braking) -> Docked at platform -> Departing!
   const TRAIN_DOCK_PROGRESS = 188;
   useEffect(() => {
@@ -1505,10 +1627,10 @@ export function PixelOutdoorWorld({
       let dx = 0;
       let dy = 0;
       const speed = 128 * dtSec;
-      if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
-      if (keys.has('d') || keys.has('arrowright')) dx += speed;
-      if (keys.has('w') || keys.has('arrowup')) dy -= speed;
-      if (keys.has('s') || keys.has('arrowdown')) dy += speed;
+      if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
+      if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
+      if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) dy -= speed;
+      if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) dy += speed;
       if (dx !== 0 && dy !== 0) {
         dx *= Math.SQRT1_2;
         dy *= Math.SQRT1_2;
@@ -4309,9 +4431,10 @@ export function PixelOutdoorWorld({
                           soundEngine.playClick();
                           onOpenTrophyHall();
                         }}
-                        className="rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
                       >
-                        🏆 成就待领 ({unclaimedAchievements})
+                        <PixelUiIcon name="trophy" size={12} />
+                        <span>成就待领 ({unclaimedAchievements})</span>
                       </button>
                     )}
                     {showFortuneBadge && onOpenDailyFortune && (
@@ -4322,9 +4445,10 @@ export function PixelOutdoorWorld({
                           soundEngine.playClick();
                           onOpenDailyFortune();
                         }}
-                        className="rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
                       >
-                        🎋 今日免费签/转盘
+                        <PixelUiIcon name="fortune" size={12} />
+                        <span>今日免费签/转盘</span>
                       </button>
                     )}
                   </div>

@@ -1,22 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
   ChevronDown,
   ChevronRight,
-  ClipboardCopy,
-  Database,
-  Download,
-  FileJson,
-  HardDrive,
-  Image as ImageIcon,
-  Link2,
   RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Upload,
-  AlertTriangle,
   X,
 } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import {
   applyCompactSyncData,
@@ -55,7 +44,7 @@ interface ScannedSaveEntry {
 interface CategorySummary {
   id: BackupCategoryId;
   title: string;
-  emoji: string;
+  icon: PixelUiIconName;
   subtitle: string;
   entries: ScannedSaveEntry[];
   totalBytes: number;
@@ -74,23 +63,23 @@ const BACKUP_APP_ID = 'dongdong-cabin';
 
 const CATEGORY_META: Record<
   BackupCategoryId,
-  { title: string; emoji: string; subtitle: string; badgeClass: string }
+  { title: string; icon: PixelUiIconName; subtitle: string; badgeClass: string }
 > = {
   character_decor: {
     title: '角色与装修',
-    emoji: '🏡',
+    icon: 'decor',
     subtitle: '角色外观 · 宠物羁绊 · 家具布局 · 偏好设置',
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-400/70',
   },
   pastoral_collection: {
     title: '田园生活与收藏',
-    emoji: '🌻',
+    icon: 'spring',
     subtitle: '小镇经济 · 农田花圃 · 料理成就 · 相册八音盒',
     badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-400/70',
   },
   arcade_dungeon: {
     title: '游艺厅与地牢战绩',
-    emoji: '🕹️',
+    icon: 'arcade',
     subtitle: '21+ 街机纪录 · 空洞地牢 · 无尽塔 · 躺平发育',
     badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-400/70',
   },
@@ -489,7 +478,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       return {
         id,
         title: meta.title,
-        emoji: meta.emoji,
+        icon: meta.icon,
         subtitle: meta.subtitle,
         entries: catEntries,
         totalBytes,
@@ -757,8 +746,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#fef08a] bg-gradient-to-br from-[#fde047] via-[#f59e0b] to-[#b45309] text-xl">
-                💾
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#fef08a] bg-gradient-to-br from-[#fde047] via-[#f59e0b] to-[#b45309]">
+                <PixelUiIcon name="save" size={22} />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -769,7 +758,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     东东小镇 · 全站存档备份与云端迁移舱
                   </h2>
                   <span className="hidden items-center gap-1 rounded-full border border-[#fbbf24]/50 bg-[#fbbf24]/20 px-2 py-0.5 text-[10px] font-extrabold text-[#fde68a] sm:inline-flex">
-                    <ShieldCheck className="h-3 w-3" />
+                    <PixelUiIcon name="shield" size={13} />
                     SAFE VAULT v1
                   </span>
                 </div>
@@ -806,7 +795,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   : 'border-transparent bg-transparent text-[#e7c79a] hover:bg-[#4a2111]/80 hover:text-[#fef3c7]'
               }`}
             >
-              <FileJson className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="save" size={16} />
               <span className="truncate">JSON 存档</span>
             </button>
 
@@ -822,7 +811,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   : 'border-transparent bg-transparent text-[#e7c79a] hover:bg-[#4a2111]/80 hover:text-[#fef3c7]'
               }`}
             >
-              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="backup" size={16} />
               <span className="truncate">跨设备同步码</span>
             </button>
 
@@ -839,7 +828,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   : 'border-transparent bg-transparent text-[#e7c79a] hover:bg-[#4a2111]/80 hover:text-[#fef3c7]'
               }`}
             >
-              <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+              <PixelUiIcon name="passport" size={16} />
               <span className="truncate">荣耀名片 PNG</span>
             </button>
           </div>
@@ -860,11 +849,11 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-2.5">
                     <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500 bg-emerald-600 text-white">
-                      <Sparkles className="h-4 w-4" />
+                      <PixelUiIcon name="firework" size={18} />
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-black text-emerald-900">
-                        🎉 存档安全恢复成功！已写入 {restoreResult.restoredCount} 项东东小镇档案
+                        存档安全恢复成功！已写入 {restoreResult.restoredCount} 项东东小镇档案
                       </div>
                       <p className="mt-0.5 text-[11px] font-medium text-emerald-800/90">
                         来源：{restoreResult.sourceName} · 恢复体积 {formatKb(restoreResult.restoredBytes)}
@@ -896,7 +885,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             {/* Validation / IO Error Alert */}
             {importError && (
               <div className="flex items-start gap-2.5 rounded-xl border-2 border-rose-500/80 bg-rose-50 px-3.5 py-2.5 text-rose-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <PixelUiIcon name="warning" size={16} className="mt-0.5" />
                 <div className="flex-1 text-xs font-bold leading-relaxed">{importError}</div>
                 <button
                   type="button"
@@ -912,7 +901,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             {/* Export Notice */}
             {exportNotice && (
               <div className="flex items-center gap-2 rounded-xl border border-amber-500/80 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900">
-                <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                <PixelUiIcon name="check" size={16} />
                 <span className="truncate">{exportNotice}</span>
               </div>
             )}
@@ -924,7 +913,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-2">
                 <div className="flex items-center gap-2">
-                  <Database className="h-4 w-4 text-[#92400e]" />
+                  <PixelUiIcon name="chest" size={16} />
                   <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
                     当前浏览器全站存档清单
                   </h3>
@@ -932,7 +921,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
 
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full border border-[#c68a28]/70 bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#78350f]">
-                    <HardDrive className="h-3 w-3" />
+                    <PixelUiIcon name="save" size={13} />
                     {entries.length} 项键位 · {formatKb(totalBytes)}
                   </span>
                   <button
@@ -981,7 +970,10 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   <tfoot>
                     <tr className="border-t-2 border-[#d4b581] bg-[#f7ebd0] font-black text-[#451a03]">
                       <td className="px-3 py-2 text-xs">
-                        📦 全部 <code className="font-mono text-[11px] text-[#92400e]">dongdong_*</code> 存档合计
+                        <span className="inline-flex items-center gap-1.5">
+                          <PixelUiIcon name="chest" size={15} />
+                          <span>全部 <code className="font-mono text-[11px] text-[#92400e]">dongdong_*</code> 存档合计</span>
+                        </span>
                       </td>
                       <td className="px-2 py-2 text-right font-mono text-xs">
                         {entries.length} 项
@@ -1005,14 +997,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileJson className="h-4 w-4 text-[#92400e]" />
+                  <PixelUiIcon name="backup" size={16} />
                   <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
                     一键备份导出（跨设备 / 换浏览器迁移）
                   </h3>
                 </div>
                 {copiedBadge && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800">
-                    <Check className="h-3 w-3" />
+                    <PixelUiIcon name="check" size={13} />
                     已复制到剪贴板
                   </span>
                 )}
@@ -1024,8 +1016,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   onClick={handleExportDownload}
                   className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#78350f] bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] px-4 py-2.5 text-xs font-black text-[#3b1506] transition-transform hover:brightness-105 active:scale-[0.98] sm:text-sm"
                 >
-                  <Download className="h-4 w-4 shrink-0" />
-                  <span>📥 导出全站 JSON 存档文件</span>
+                  <PixelUiIcon name="save" size={16} />
+                  <span>导出全站 JSON 存档文件</span>
                 </button>
 
                 <button
@@ -1035,13 +1027,13 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 >
                   {copiedBadge ? (
                     <>
-                      <Check className="h-4 w-4 shrink-0 text-emerald-700" />
-                      <span className="text-emerald-800">✅ 已复制存档代码！</span>
+                      <PixelUiIcon name="check" size={16} />
+                      <span className="text-emerald-800">已复制存档代码！</span>
                     </>
                   ) : (
                     <>
-                      <ClipboardCopy className="h-4 w-4 shrink-0" />
-                      <span>📋 复制存档代码</span>
+                      <PixelUiIcon name="copy" size={16} />
+                      <span>复制存档代码</span>
                     </>
                   )}
                 </button>
@@ -1052,13 +1044,13 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Upload className="h-4 w-4 text-[#92400e]" />
+                  <PixelUiIcon name="unlock" size={16} />
                   <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
                     安全校验导入与存档恢复
                   </h3>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/60 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                  <ShieldCheck className="h-3 w-3" />
+                  <PixelUiIcon name="shield" size={13} />
                   仅写入 dongdong_* 键位
                 </span>
               </div>
@@ -1080,8 +1072,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   }}
                   className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#3f6212] bg-gradient-to-b from-[#84cc16] to-[#4d7c0f] px-4 py-2.5 text-xs font-black text-white transition-transform hover:brightness-105 active:scale-[0.98] sm:text-sm"
                 >
-                  <Upload className="h-4 w-4 shrink-0" />
-                  <span>📤 导入 JSON 存档恢复</span>
+                  <PixelUiIcon name="backup" size={16} />
+                  <span>导入 JSON 存档恢复</span>
                 </button>
 
                 <button
@@ -1093,7 +1085,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   }}
                   className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#b4741a] bg-[#fdf6e3] px-3.5 py-2.5 text-xs font-extrabold text-[#78350f] transition-colors hover:bg-[#fef3c7]"
                 >
-                  {showPasteArea ? '收起粘贴框' : '📝 粘贴 JSON 代码恢复'}
+                  <PixelUiIcon name="notes" size={15} />
+                  <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码恢复'}</span>
                 </button>
               </div>
 
@@ -1116,7 +1109,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       onClick={handlePasteRestore}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#78350f] bg-[#d97706] px-3 py-1.5 text-xs font-black text-white transition-colors hover:bg-[#b45309] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <PixelUiIcon name="shield" size={15} />
                       校验并恢复存档
                     </button>
                   </div>
@@ -1133,13 +1126,13 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3.5">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-2">
                     <div className="flex items-center gap-2">
-                      <Link2 className="h-4 w-4 text-[#92400e]" />
+                      <PixelUiIcon name="backup" size={16} />
                       <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
-                        🔗 生成跨设备紧凑同步码（Gzip + CRC32 校验）
+                        生成跨设备紧凑同步码（Gzip + CRC32 校验）
                       </h3>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#c68a28]/70 bg-[#fef3c7] px-2 py-0.5 text-[10px] font-extrabold text-[#78350f]">
-                      <ShieldCheck className="h-3 w-3" />
+                      <PixelUiIcon name="shield" size={13} />
                       {entries.length} 项档案 · {formatKb(totalBytes)}
                     </span>
                   </div>
@@ -1157,13 +1150,13 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     >
                       {syncCopiedBadge ? (
                         <>
-                          <Check className="h-4 w-4 shrink-0 text-emerald-900" />
-                          <span>✅ 已生成并复制同步码！</span>
+                          <PixelUiIcon name="check" size={16} />
+                          <span>已生成并复制同步码！</span>
                         </>
                       ) : (
                         <>
-                          <ClipboardCopy className="h-4 w-4 shrink-0" />
-                          <span>{syncGenerating ? '正在压缩打包…' : '⚡ 一键生成并复制同步码'}</span>
+                          <PixelUiIcon name="copy" size={16} />
+                          <span>{syncGenerating ? '正在压缩打包…' : '一键生成并复制同步码'}</span>
                         </>
                       )}
                     </button>
@@ -1174,7 +1167,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                         onClick={handleCopyExistingSyncCode}
                         className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#92400e] bg-[#fef3c7] px-3.5 py-2.5 text-xs font-black text-[#451a03] transition-colors hover:bg-[#fde68a]"
                       >
-                        <ClipboardCopy className="h-3.5 w-3.5" />
+                        <PixelUiIcon name="copy" size={15} />
                         再次复制
                       </button>
                     )}
@@ -1217,13 +1210,13 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3.5">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Upload className="h-4 w-4 text-[#92400e]" />
+                      <PixelUiIcon name="save" size={16} />
                       <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
-                        📥 粘贴同步码校验与一键恢复
+                        粘贴同步码校验与一键恢复
                       </h3>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/60 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                      <ShieldCheck className="h-3 w-3" />
+                      <PixelUiIcon name="shield" size={13} />
                       先验 CRC32 再写入
                     </span>
                   </div>
@@ -1243,8 +1236,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       onClick={handleManualVerifySyncCode}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#b4741a] bg-[#fdf6e3] px-3 py-1.5 text-xs font-extrabold text-[#78350f] transition-colors hover:bg-[#fef3c7] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      {syncVerifying ? '正在校验 CRC32…' : '🔍 校验同步码'}
+                      <PixelUiIcon name="shield" size={14} />
+                      <span>{syncVerifying ? '正在校验 CRC32…' : '校验同步码'}</span>
                     </button>
 
                     {syncPasteInput.trim() && (
@@ -1256,9 +1249,10 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                           setSyncPreview(null);
                           setConfirmSyncRestore(false);
                         }}
-                        className="cursor-pointer text-[11px] font-bold text-[#92400e] underline decoration-dashed underline-offset-2 hover:text-[#451a03]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[#92400e] underline decoration-dashed underline-offset-2 hover:text-[#451a03]"
                       >
-                        清空输入
+                        <PixelUiIcon name="trash" size={13} />
+                        <span>清空输入</span>
                       </button>
                     )}
                   </div>
@@ -1266,7 +1260,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   {/* Verification Result Box */}
                   {syncPreview && !syncPreview.ok && (
                     <div className="mt-2.5 flex items-start gap-2 rounded-xl border-2 border-rose-500/80 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <PixelUiIcon name="warning" size={16} className="mt-0.5" />
                       <span>{syncPreview.error}</span>
                     </div>
                   )}
@@ -1276,7 +1270,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-emerald-900">
-                            <Check className="h-4 w-4 text-emerald-700" />
+                            <PixelUiIcon name="check" size={16} />
                             <span>CRC32 校验通过！检测到 {syncPreview.keyCount} 项合法存档</span>
                           </div>
                           <div className="text-[11px] font-medium text-emerald-800/90">
@@ -1297,7 +1291,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                             }}
                             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#3f6212] bg-gradient-to-b from-[#84cc16] to-[#4d7c0f] px-3.5 py-2 text-xs font-black text-white transition-transform hover:brightness-105 active:scale-[0.98]"
                           >
-                            <Upload className="h-3.5 w-3.5" />
+                            <PixelUiIcon name="backup" size={15} />
                             一键恢复存档
                           </button>
                         ) : (
@@ -1307,7 +1301,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                               onClick={handleApplySyncCodeRestore}
                               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-emerald-900 bg-gradient-to-b from-emerald-500 to-emerald-700 px-3.5 py-2 text-xs font-black text-white transition-transform hover:brightness-105 active:scale-[0.98]"
                             >
-                              <Sparkles className="h-3.5 w-3.5" />
+                              <PixelUiIcon name="sparkle" size={15} />
                               确认覆盖写入（恢复后刷新）
                             </button>
                             <button
@@ -1334,9 +1328,9 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3.5">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-2">
                   <div className="flex items-center gap-2">
-                    <ImageIcon className="h-4 w-4 text-[#92400e]" />
+                    <PixelUiIcon name="passport" size={16} />
                     <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
-                      🪪 《东东的小屋》纯像素荣耀名片 PNG（960×540）
+                      《东东的小屋》纯像素荣耀名片 PNG（960×540）
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -1375,7 +1369,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#92400e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] px-4 py-2.5 text-xs font-black text-[#451a03] transition-colors hover:from-[#fef9c3] hover:to-[#fcd34d] active:scale-[0.98] sm:w-40 sm:text-sm"
                   >
                     <RefreshCw className="h-4 w-4 shrink-0" />
-                    <span>🔄 刷新名片</span>
+                    <span>刷新名片</span>
                   </button>
 
                   <button
@@ -1383,13 +1377,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     onClick={handleDownloadHonorCard}
                     className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#78350f] bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] px-4 py-2.5 text-xs font-black text-[#3b1506] transition-transform hover:brightness-105 active:scale-[0.98] sm:text-sm"
                   >
-                    <Download className="h-4 w-4 shrink-0" />
-                    <span>📥 下载高清名片 PNG</span>
+                    <PixelUiIcon name="camera" size={16} />
+                    <span>下载高清名片 PNG</span>
                   </button>
                 </div>
 
                 <p className="mt-2.5 text-[11px] font-medium leading-relaxed text-[#78350f]">
-                  ✨ 实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜂蜜币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊/无尽试炼战绩，纯整数像素离屏绘制，可直接分享给好友！
+                  <PixelUiIcon name="sparkle" size={13} className="mr-1 -mt-0.5" />
+                  实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜂蜜币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊/无尽试炼战绩，纯整数像素离屏绘制，可直接分享给好友！
                 </p>
               </section>
             )}
@@ -1404,8 +1399,9 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               'linear-gradient(135deg, #3a180c 0%, #2b1108 100%)',
           }}
         >
-          <span className="truncate">
-            💡 建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」即可载入全部进度
+          <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+            <PixelUiIcon name="sparkle" size={14} />
+            <span className="truncate">建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」即可载入全部进度</span>
           </span>
           <span className="hidden shrink-0 font-mono text-[10px] text-[#fde68a]/80 sm:inline">
             ESC 关闭
@@ -1448,7 +1444,7 @@ function FragmentRow({ category, badgeClass, expanded, onToggle }: FragmentRowPr
                 <span className="inline-block h-3.5 w-3.5" />
               )}
             </span>
-            <span className="text-sm">{category.emoji}</span>
+            <PixelUiIcon name={category.icon} size={16} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-extrabold text-[#451a03]">{category.title}</span>

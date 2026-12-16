@@ -1,0 +1,626 @@
+/**
+ * 3-Slot Save Manager for 《福瑞小镇》 (Furry Town).
+ *
+ * Stores slot pointer & snapshots outside the `dongdong_*` localStorage prefix
+ * so swapping live `dongdong_*` keys between slots never overwrites slot metadata.
+ */
+
+import {
+  DEFAULT_CHARACTER_NAMES,
+  isSpeciesNicknameLocked,
+  loadOrCreateCharacter,
+  loadOrCreatePet,
+  saveCharacter,
+  savePet,
+  updateSpeciesNickname,
+  type CharacterConfig,
+  type CharacterSpecies,
+  type PetConfig,
+} from './character';
+import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { getAchievementSummary, TOWN_ACHIEVEMENTS } from './townAchievements';
+import { getTownHoneyCoins } from './townEconomy';
+
+export type SaveSlotId = 1 | 2 | 3;
+
+export interface SaveSlotSummary {
+  slotId: SaveSlotId;
+  empty: boolean;
+  charName: string;
+  species: string;
+  honeyCoins: number;
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+  dungeonClears: number;
+  updatedAt: number;
+  keyCount: number;
+  character?: CharacterConfig;
+  pet?: PetConfig;
+}
+
+interface StoredSaveSlotEnvelope {
+  version: 1;
+  updatedAt: number;
+  data: Record<string, string>;
+  meta: SaveSlotSummary;
+}
+
+const DONGDONG_KEY_PREFIX = 'dongdong_';
+const ACTIVE_SLOT_STORAGE_KEY = 'furry_town_active_slot_v1';
+const SLOT_IDS: readonly [SaveSlotId, SaveSlotId, SaveSlotId] = [1, 2, 3];
+
+const CHAR_STORAGE_KEYS = [
+  'dongdong_cabin_character_v1',
+  'dongdong_world_character_v1',
+] as const;
+
+const PET_STORAGE_KEYS = [
+  'dongdong_cabin_pet_v1',
+  'dongdong_world_pet_v1',
+] as const;
+
+const LEGACY_HONEY_COINS_KEY = 'dongdong_town_honey_coins_v1';
+
+function getSlotStorageKey(slotId: SaveSlotId): string {
+  return `furry_town_slot_data_${slotId}_v1`;
+}
+
+function hasLocalStorage(): boolean {
+  try {
+    return typeof window !== 'undefined' && Boolean(window.localStorage);
+  } catch {
+    return false;
+  }
+}
+
+function normalizeSlotId(raw: string | null): SaveSlotId {
+  if (raw === '2') return 2;
+  if (raw === '3') return 3;
+  return 1;
+}
+
+function setActiveSlotPointer(slotId: SaveSlotId): void {
+  if (!hasLocalStorage()) return;
+  try {
+    window.localStorage.setItem(ACTIVE_SLOT_STORAGE_KEY, String(slotId));
+  } catch {
+    // Ignore storage quota or restricted-mode errors
+  }
+}
+
+function collectLiveDongdongData(): Record<string, string> {
+  const data: Record<string, string> = {};
+  if (!hasLocalStorage()) return data;
+  try {
+    const storage = window.localStorage;
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key && key.startsWith(DONGDONG_KEY_PREFIX)) {
+        keys.push(key);
+      }
+    }
+    keys.sort((a, b) => a.localeCompare(b));
+    for (const key of keys) {
+      const val = storage.getItem(key);
+      if (val !== null) {
+        data[key] = val;
+      }
+    }
+  } catch {
+    return {};
+  }
+  return data;
+}
+
+function clearLiveDongdongData(): void {
+  if (!hasLocalStorage()) return;
+  try {
+    const storage = window.localStorage;
+    const toRemove: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key && key.startsWith(DONGDONG_KEY_PREFIX)) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      storage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function applyDongdongDataToLive(data: Record<string, string>): void {
+  if (!hasLocalStorage()) return;
+  try {
+    const storage = window.localStorage;
+    for (const [key, value] of Object.entries(data)) {
+      if (key.startsWith(DONGDONG_KEY_PREFIX) && typeof value === 'string') {
+        storage.setItem(key, value);
+      }
+    }
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function createEmptySlotSummary(slotId: SaveSlotId): SaveSlotSummary {
+  return {
+    slotId,
+    empty: true,
+    charName: '',
+    species: '',
+    honeyCoins: 0,
+    achievementsUnlocked: 0,
+    achievementsTotal: TOWN_ACHIEVEMENTS.length,
+    dungeonClears: 0,
+    updatedAt: 0,
+    keyCount: 0,
+  };
+}
+
+function parseJsonSafe<T>(raw: string | undefined): T | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return parsed as T;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function extractCharacterFromData(data: Record<string, string>): CharacterConfig | undefined {
+  for (const key of CHAR_STORAGE_KEYS) {
+    const parsed = parseJsonSafe<CharacterConfig>(data[key]);
+    if (parsed && typeof parsed.species === 'string') {
+      return parsed;
+    }
+  }
+  return undefined;
+}
+
+function extractPetFromData(data: Record<string, string>): PetConfig | undefined {
+  for (const key of PET_STORAGE_KEYS) {
+    const parsed = parseJsonSafe<PetConfig>(data[key]);
+    if (parsed && typeof parsed.species === 'string') {
+      return parsed;
+    }
+  }
+  return undefined;
+}
+
+function readLiveHoneyCoins(data: Record<string, string>): number {
+  try {
+    const unified = getTownHoneyCoins();
+    if (Number.isFinite(unified) && unified >= 0) {
+      return Math.floor(unified);
+    }
+  } catch {
+    // Fallback below
+  }
+  const legacyRaw = data[LEGACY_HONEY_COINS_KEY];
+  if (legacyRaw !== undefined) {
+    const n = Number(legacyRaw);
+    if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+  }
+  return 0;
+}
+
+function buildSummaryFromLive(
+  slotId: SaveSlotId,
+  data: Record<string, string>,
+  updatedAt: number
+): SaveSlotSummary {
+  const keyCount = Object.keys(data).length;
+  if (keyCount === 0) {
+    return createEmptySlotSummary(slotId);
+  }
+
+  const character = extractCharacterFromData(data);
+  const pet = extractPetFromData(data);
+
+  const species = character?.species ?? 'dongdong';
+  const defaultSpeciesName =
+    DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? '东东';
+  const charName = character?.nickname?.trim() || defaultSpeciesName;
+
+  const honeyCoins = readLiveHoneyCoins(data);
+
+  let achievementsUnlocked = 0;
+  let achievementsTotal = TOWN_ACHIEVEMENTS.length;
+  try {
+    const ach = getAchievementSummary();
+    achievementsUnlocked = ach.unlocked;
+    achievementsTotal = ach.total;
+  } catch {
+    // Keep defaults
+  }
+
+  let dungeonClears = 0;
+  try {
+    dungeonClears = loadDungeonClearRecords().length;
+  } catch {
+    dungeonClears = 0;
+  }
+
+  return {
+    slotId,
+    empty: false,
+    charName,
+    species,
+    honeyCoins,
+    achievementsUnlocked,
+    achievementsTotal,
+    dungeonClears,
+    updatedAt,
+    keyCount,
+    ...(character ? { character } : {}),
+    ...(pet ? { pet } : {}),
+  };
+}
+
+function readSlotEnvelope(slotId: SaveSlotId): StoredSaveSlotEnvelope | null {
+  if (!hasLocalStorage()) return null;
+  try {
+    const raw = window.localStorage.getItem(getSlotStorageKey(slotId));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const env = parsed as Partial<StoredSaveSlotEnvelope>;
+    if (!env.data || typeof env.data !== 'object' || Array.isArray(env.data)) {
+      return null;
+    }
+
+    const cleanData: Record<string, string> = {};
+    for (const [k, v] of Object.entries(env.data as Record<string, unknown>)) {
+      if (k.startsWith(DONGDONG_KEY_PREFIX) && typeof v === 'string') {
+        cleanData[k] = v;
+      }
+    }
+
+    const keyCount = Object.keys(cleanData).length;
+    if (keyCount === 0) return null;
+
+    const updatedAt =
+      typeof env.updatedAt === 'number' && Number.isFinite(env.updatedAt) && env.updatedAt > 0
+        ? env.updatedAt
+        : Date.now();
+
+    const rawMeta = env.meta;
+    const character = rawMeta?.character ?? extractCharacterFromData(cleanData);
+    const pet = rawMeta?.pet ?? extractPetFromData(cleanData);
+    const species = rawMeta?.species || character?.species || 'dongdong';
+    const defaultSpeciesName =
+      DEFAULT_CHARACTER_NAMES[species as CharacterSpecies] ?? '东东';
+    const charName = rawMeta?.charName || character?.nickname?.trim() || defaultSpeciesName;
+
+    const meta: SaveSlotSummary = {
+      slotId,
+      empty: false,
+      charName,
+      species,
+      honeyCoins:
+        typeof rawMeta?.honeyCoins === 'number' && Number.isFinite(rawMeta.honeyCoins)
+          ? Math.max(0, Math.floor(rawMeta.honeyCoins))
+          : 0,
+      achievementsUnlocked:
+        typeof rawMeta?.achievementsUnlocked === 'number' &&
+        Number.isFinite(rawMeta.achievementsUnlocked)
+          ? Math.max(0, Math.floor(rawMeta.achievementsUnlocked))
+          : 0,
+      achievementsTotal:
+        typeof rawMeta?.achievementsTotal === 'number' &&
+        Number.isFinite(rawMeta.achievementsTotal) &&
+        rawMeta.achievementsTotal > 0
+          ? Math.floor(rawMeta.achievementsTotal)
+          : TOWN_ACHIEVEMENTS.length,
+      dungeonClears:
+        typeof rawMeta?.dungeonClears === 'number' && Number.isFinite(rawMeta.dungeonClears)
+          ? Math.max(0, Math.floor(rawMeta.dungeonClears))
+          : 0,
+      updatedAt,
+      keyCount,
+      ...(character ? { character } : {}),
+      ...(pet ? { pet } : {}),
+    };
+
+    return {
+      version: 1,
+      updatedAt,
+      data: cleanData,
+      meta,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSlotEnvelope(slotId: SaveSlotId, envelope: StoredSaveSlotEnvelope): void {
+  if (!hasLocalStorage()) return;
+  try {
+    window.localStorage.setItem(getSlotStorageKey(slotId), JSON.stringify(envelope));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+export function getActiveSlotId(): SaveSlotId {
+  if (!hasLocalStorage()) return 1;
+  try {
+    return normalizeSlotId(window.localStorage.getItem(ACTIVE_SLOT_STORAGE_KEY));
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * On first boot, if no slot has data yet AND `localStorage` already has live
+ * `dongdong_*` keys, automatically snapshot them into Slot 1 and set active slot = 1
+ * for zero-data-loss migration from single-save mode.
+ */
+export function ensureSlotsInitialized(): void {
+  if (!hasLocalStorage()) return;
+  const anySlotHasData = SLOT_IDS.some((id) => readSlotEnvelope(id) !== null);
+  if (anySlotHasData) return;
+
+  const liveData = collectLiveDongdongData();
+  if (Object.keys(liveData).length > 0) {
+    setActiveSlotPointer(1);
+    const updatedAt = Date.now();
+    const meta = buildSummaryFromLive(1, liveData, updatedAt);
+    writeSlotEnvelope(1, {
+      version: 1,
+      updatedAt,
+      data: liveData,
+      meta,
+    });
+  }
+}
+
+/**
+ * Captures all current live `dongdong_*` keys in `localStorage` into the active slot,
+ * refreshes its metadata, and returns the updated summary.
+ */
+export function saveActiveSlotSnapshot(options?: { allowCreateIfEmpty?: boolean }): SaveSlotSummary {
+  const slotId = getActiveSlotId();
+  if (!hasLocalStorage()) {
+    return createEmptySlotSummary(slotId);
+  }
+
+  // Never resurrect a deleted/empty slot passively unless explicitly creating/saving a run
+  if (!options?.allowCreateIfEmpty && readSlotEnvelope(slotId) === null) {
+    return createEmptySlotSummary(slotId);
+  }
+
+  const liveData = collectLiveDongdongData();
+  if (Object.keys(liveData).length === 0) {
+    return createEmptySlotSummary(slotId);
+  }
+
+  const updatedAt = Date.now();
+  const meta = buildSummaryFromLive(slotId, liveData, updatedAt);
+  writeSlotEnvelope(slotId, {
+    version: 1,
+    updatedAt,
+    data: liveData,
+    meta,
+  });
+  return meta;
+}
+
+/**
+ * Ensures slots are initialized and the active slot snapshot is fresh,
+ * then returns summaries for slots 1, 2, and 3.
+ */
+export function listSaveSlots(): [SaveSlotSummary, SaveSlotSummary, SaveSlotSummary] {
+  ensureSlotsInitialized();
+  const activeSlot = getActiveSlotId();
+  if (readSlotEnvelope(activeSlot) !== null) {
+    const liveData = collectLiveDongdongData();
+    if (Object.keys(liveData).length > 0) {
+      saveActiveSlotSnapshot();
+    }
+  }
+
+  const s1 = readSlotEnvelope(1)?.meta ?? createEmptySlotSummary(1);
+  const s2 = readSlotEnvelope(2)?.meta ?? createEmptySlotSummary(2);
+  const s3 = readSlotEnvelope(3)?.meta ?? createEmptySlotSummary(3);
+  return [s1, s2, s3];
+}
+
+/**
+ * Persists current live `dongdong_*` keys into the currently active slot (unless
+ * empty/deleted), clears live `dongdong_*` keys, restores target slot's keys,
+ * updates the active slot pointer, and returns the target slot summary.
+ */
+export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
+  ensureSlotsInitialized();
+  const currentSlot = getActiveSlotId();
+  const liveData = collectLiveDongdongData();
+  const hasLiveData = Object.keys(liveData).length > 0;
+
+  if (currentSlot === slotId) {
+    if (hasLiveData) {
+      return saveActiveSlotSnapshot();
+    }
+    const existing = readSlotEnvelope(slotId);
+    if (existing) {
+      applyDongdongDataToLive(existing.data);
+      const refreshedMeta = buildSummaryFromLive(slotId, existing.data, existing.updatedAt);
+      writeSlotEnvelope(slotId, {
+        version: 1,
+        updatedAt: existing.updatedAt,
+        data: existing.data,
+        meta: refreshedMeta,
+      });
+      return refreshedMeta;
+    }
+    return createEmptySlotSummary(slotId);
+  }
+
+  // Save previous active slot first ONLY if it already exists and holds live data
+  if (hasLiveData && readSlotEnvelope(currentSlot) !== null) {
+    saveActiveSlotSnapshot();
+  }
+
+  clearLiveDongdongData();
+  setActiveSlotPointer(slotId);
+
+  const targetEnvelope = readSlotEnvelope(slotId);
+  if (!targetEnvelope) {
+    return createEmptySlotSummary(slotId);
+  }
+
+  applyDongdongDataToLive(targetEnvelope.data);
+  const refreshedMeta = buildSummaryFromLive(
+    slotId,
+    targetEnvelope.data,
+    targetEnvelope.updatedAt
+  );
+  writeSlotEnvelope(slotId, {
+    version: 1,
+    updatedAt: targetEnvelope.updatedAt,
+    data: targetEnvelope.data,
+    meta: refreshedMeta,
+  });
+  return refreshedMeta;
+}
+
+/**
+ * Creates a brand-new save inside `slotId`:
+ * saves previous active slot first (if different and non-empty), switches active slot,
+ * clears all `dongdong_*` keys, initializes a fresh default character (with optional
+ * custom name) and pet, snapshots into `slotId`, and returns the new summary.
+ */
+export function createNewSaveInSlot(
+  slotId: SaveSlotId,
+  initialName?: string
+): SaveSlotSummary {
+  ensureSlotsInitialized();
+  const prevSlot = getActiveSlotId();
+  if (
+    prevSlot !== slotId &&
+    readSlotEnvelope(prevSlot) !== null &&
+    Object.keys(collectLiveDongdongData()).length > 0
+  ) {
+    saveActiveSlotSnapshot();
+  }
+
+  setActiveSlotPointer(slotId);
+  clearLiveDongdongData();
+
+  let character = loadOrCreateCharacter();
+  const trimmedName = typeof initialName === 'string' ? initialName.trim() : '';
+  if (trimmedName) {
+    if (isSpeciesNicknameLocked(character.species) && trimmedName !== character.nickname) {
+      // Switch to customizable fox species so the player's custom name is preserved cleanly
+      character = updateSpeciesNickname(
+        {
+          ...character,
+          species: 'fox',
+          hairColor: '#ea580c',
+          skinColor: '#fff7ed',
+        },
+        trimmedName
+      );
+    } else {
+      character = updateSpeciesNickname(character, trimmedName);
+    }
+    saveCharacter(character);
+  }
+
+  const pet = loadOrCreatePet();
+  savePet(pet);
+
+  return saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+}
+
+/**
+ * Copies a snapshot from `fromSlot` to `toSlot` (updating `updatedAt`).
+ * If `toSlot` is currently active, also applies the copied keys to live `dongdong_*`.
+ */
+export function duplicateSaveSlot(
+  fromSlot: SaveSlotId,
+  toSlot: SaveSlotId
+): SaveSlotSummary | null {
+  ensureSlotsInitialized();
+  const activeSlot = getActiveSlotId();
+
+  if (fromSlot === activeSlot && Object.keys(collectLiveDongdongData()).length > 0) {
+    saveActiveSlotSnapshot();
+  }
+
+  const source = readSlotEnvelope(fromSlot);
+  if (!source) {
+    return null;
+  }
+
+  if (fromSlot === toSlot) {
+    return source.meta;
+  }
+
+  const updatedAt = Date.now();
+  const clonedData: Record<string, string> = { ...source.data };
+  const clonedMeta: SaveSlotSummary = {
+    ...source.meta,
+    slotId: toSlot,
+    empty: false,
+    updatedAt,
+    keyCount: Object.keys(clonedData).length,
+    ...(source.meta.character ? { character: { ...source.meta.character } } : {}),
+    ...(source.meta.pet ? { pet: { ...source.meta.pet } } : {}),
+  };
+
+  writeSlotEnvelope(toSlot, {
+    version: 1,
+    updatedAt,
+    data: clonedData,
+    meta: clonedMeta,
+  });
+
+  if (toSlot === activeSlot) {
+    clearLiveDongdongData();
+    applyDongdongDataToLive(clonedData);
+  }
+
+  return clonedMeta;
+}
+
+/**
+ * Removes `furry_town_slot_data_<slotId>_v1`. If `slotId` is currently active,
+ * clears live `dongdong_*` keys so the slot stays cleanly empty until the user
+ * creates a new save or switches to another slot.
+ */
+export function deleteSaveSlot(slotId: SaveSlotId): void {
+  if (!hasLocalStorage()) return;
+  try {
+    window.localStorage.removeItem(getSlotStorageKey(slotId));
+  } catch {
+    // Ignore storage errors
+  }
+
+  if (getActiveSlotId() === slotId) {
+    clearLiveDongdongData();
+    // If another populated slot exists, seamlessly make it the active slot so live
+    // storage reflects a real save and the deleted slot stays permanently empty.
+    const fallbackSlot = SLOT_IDS.find((id) => id !== slotId && readSlotEnvelope(id) !== null);
+    if (fallbackSlot) {
+      setActiveSlotPointer(fallbackSlot);
+      const fallbackEnv = readSlotEnvelope(fallbackSlot);
+      if (fallbackEnv) {
+        applyDongdongDataToLive(fallbackEnv.data);
+      }
+    }
+  }
+}

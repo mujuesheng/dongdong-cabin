@@ -1,0 +1,19 @@
+{
+  "name": "furry-town-desktop",
+  "version": "0.9.0",
+  "private": true,
+  "description": "《福瑞小镇》 (Furry Town) Steam Commercial Desktop Shell powered by Electron & steamworks.js",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "electron .",
+    "pack": "electron-builder --dir --config electron-builder.yml",
+    "dist:win": "electron-builder --win --config electron-builder.yml"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "^0.3.1"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

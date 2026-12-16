@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Disc3,
-  Moon,
-  Music2,
-  Pin,
-  RefreshCw,
-  Sparkles,
-  Sun,
-  Sunset,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import type { SkyMode } from './PixelCabinExterior';
 import { soundEngine } from '../lib/sound';
 import {
@@ -835,21 +824,16 @@ export function TownJukeboxModal({
                     'linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #b45309 100%)',
                 }}
               >
-                <Disc3
-                  className={`w-5 h-5 text-[#451a03] ${
-                    bgmStatus.playing ? 'animate-spin' : ''
-                  }`}
-                  style={bgmStatus.playing ? { animationDuration: '4.5s' } : undefined}
-                />
+                <PixelUiIcon name="jukebox" size={22} />
               </div>
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fef3c7]">
-                    🎵 小镇黑胶点唱机 &amp; 调音台
+                    小镇黑胶点唱机 &amp; 调音台
                   </h2>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <Sparkles className="w-3 h-3" />
+                    <PixelUiIcon name="sparkle" size={13} />
                     9 首场景原声
                   </span>
                 </div>
@@ -879,12 +863,12 @@ export function TownJukeboxModal({
               >
                 {bgmStatus.muted ? (
                   <>
-                    <VolumeX className="w-3.5 h-3.5" />
+                    <PixelUiIcon name="mute" size={15} />
                     <span>已静音</span>
                   </>
                 ) : (
                   <>
-                    <Volume2 className="w-3.5 h-3.5" />
+                    <PixelUiIcon name="volume" size={15} />
                     <span>播放中</span>
                   </>
                 )}
@@ -922,7 +906,7 @@ export function TownJukeboxModal({
             <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/75 border-2 border-[#8c5828] flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[#451a03]">
-                  <span>🎵</span>
+                  <PixelUiIcon name="music" size={16} />
                   <span>场景 BGM 音量</span>
                 </div>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-[#4a210f] text-[#fde68a] border border-[#b4741a]">
@@ -938,9 +922,9 @@ export function TownJukeboxModal({
                   aria-label={bgmStatus.muted ? '开启 BGM' : '静音 BGM'}
                 >
                   {bgmStatus.muted || bgmVolume <= 0.001 ? (
-                    <VolumeX className="w-3.5 h-3.5 text-[#fca5a5]" />
+                    <PixelUiIcon name="mute" size={15} />
                   ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-[#86efac]" />
+                    <PixelUiIcon name="volume" size={15} />
                   )}
                 </button>
                 <input
@@ -971,7 +955,7 @@ export function TownJukeboxModal({
             <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/75 border-2 border-[#8c5828] flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[#451a03]">
-                  <span>🔔</span>
+                  <PixelUiIcon name="volume" size={16} />
                   <span>互动音效 SFX 音量</span>
                 </div>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-[#4a210f] text-[#fde68a] border border-[#b4741a]">
@@ -993,9 +977,10 @@ export function TownJukeboxModal({
                 <button
                   type="button"
                   onClick={handlePreviewSfx}
-                  className="px-2 py-1 rounded-lg text-[11px] font-black bg-[#b45309] hover:bg-[#92400e] text-[#fef3c7] border-2 border-[#593318] shrink-0 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black bg-[#b45309] hover:bg-[#92400e] text-[#fef3c7] border-2 border-[#593318] shrink-0 transition-colors cursor-pointer"
                 >
-                  🔊 试听
+                  <PixelUiIcon name="volume" size={13} />
+                  <span>试听</span>
                 </button>
               </div>
 
@@ -1017,7 +1002,7 @@ export function TownJukeboxModal({
             <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/75 border-2 border-[#8c5828] flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-black text-[#451a03]">
-                  <span>🎧</span>
+                  <PixelUiIcon name="musicbox" size={16} />
                   <span>氛围音量</span>
                 </div>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-black tabular-nums bg-[#4a210f] text-[#fde68a] border border-[#b4741a]">
@@ -1061,8 +1046,9 @@ export function TownJukeboxModal({
           <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/65 border-2 border-[#8c5828] flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-black text-[#451a03]">
-                  🎧 氛围白噪音混音层
+                <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#451a03]">
+                  <PixelUiIcon name="musicbox" size={16} />
+                  <span>氛围白噪音混音层</span>
                 </span>
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
@@ -1109,7 +1095,8 @@ export function TownJukeboxModal({
           <div className="rounded-xl p-2.5 sm:p-3 bg-[#e9c88b]/60 border-2 border-[#8c5828] flex flex-wrap items-center justify-between gap-2.5">
             <div>
               <div className="text-xs font-black text-[#451a03] flex items-center gap-1.5">
-                <span>🌤️ 天色声学滤镜预览</span>
+                <PixelUiIcon name="sun" size={16} />
+                <span>天色声学滤镜预览</span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] border border-[#d99b38]">
                   实时真空管调色
                 </span>
@@ -1136,11 +1123,11 @@ export function TownJukeboxModal({
                     title={opt.shortDesc}
                   >
                     {opt.id === 'day' ? (
-                      <Sun className="w-3.5 h-3.5 text-[#f59e0b]" />
+                      <PixelUiIcon name="sun" size={15} />
                     ) : opt.id === 'sunset' ? (
-                      <Sunset className="w-3.5 h-3.5 text-[#ea580c]" />
+                      <PixelUiIcon name="sunset" size={15} />
                     ) : (
-                      <Moon className="w-3.5 h-3.5 text-[#818cf8]" />
+                      <PixelUiIcon name="star" size={15} />
                     )}
                     <span>{opt.label}</span>
                     {isWorldSky && (
@@ -1164,17 +1151,19 @@ export function TownJukeboxModal({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-[#451a03]">
-                  📀 全镇 9 大生态原声黑胶曲库
+                <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[#451a03]">
+                  <PixelUiIcon name="jukebox" size={17} />
+                  <span>全镇 9 大生态原声黑胶曲库</span>
                 </h3>
                 {isLocked && lockedTrack ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-[#b45309] text-[#fef3c7] border border-[#593318]">
-                    <Pin className="w-3 h-3" />
+                    <PixelUiIcon name="lock" size={13} />
                     已锁定：{lockedTrack.title}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#dcfce7] text-[#166534] border border-[#86efac]">
-                    🗺️ 随地图自动切换
+                    <PixelUiIcon name="map" size={13} />
+                    <span>随地图自动切换</span>
                   </span>
                 )}
               </div>
@@ -1185,8 +1174,8 @@ export function TownJukeboxModal({
                   onClick={handleUnlockAutoSwitch}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-[#fdf3d8] hover:bg-[#fef08a] text-[#593318] border-2 border-[#8c5828] transition-colors cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>🔄 恢复随地图自动切换</span>
+                  <PixelUiIcon name="unlock" size={14} />
+                  <span>恢复随地图自动切换</span>
                 </button>
               )}
             </div>
@@ -1282,9 +1271,15 @@ export function TownJukeboxModal({
 
                     <div className="pt-1 border-t border-current/15 flex items-center justify-between text-[10.5px] font-black">
                       {isTrackLocked ? (
-                        <span className="text-[#fde047]">📌 已锁定此曲目</span>
+                        <span className="inline-flex items-center gap-1 text-[#fde047]">
+                          <PixelUiIcon name="lock" size={12} />
+                          <span>已锁定此曲目</span>
+                        </span>
                       ) : isTrackPlaying ? (
-                        <span className="text-[#15803d]">▶ 当前场景原声</span>
+                        <span className="inline-flex items-center gap-1 text-[#15803d]">
+                          <PixelUiIcon name="play" size={12} />
+                          <span>当前场景原声</span>
+                        </span>
                       ) : (
                         <span className="text-[#92400e] group-hover:text-[#451a03]">
                           点击试听并锁定
@@ -1307,7 +1302,7 @@ export function TownJukeboxModal({
           }}
         >
           <div className="text-[11px] font-bold text-[#593318] flex items-center gap-1.5">
-            <Music2 className="w-3.5 h-3.5 text-[#92400e] shrink-0" />
+            <PixelUiIcon name="music" size={15} />
             <span>
               {isLocked
                 ? '已开启全镇曲目锁定：漫步到任意场景都不会切歌'
@@ -1322,7 +1317,8 @@ export function TownJukeboxModal({
                 onClick={handleOpenMusicBoxWorkshop}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-[#4a210f] hover:bg-[#643018] text-[#fef08a] border-2 border-[#d99b38] transition-colors cursor-pointer"
               >
-                <span>🎹 打开像素八音盒作曲工坊</span>
+                <PixelUiIcon name="musicbox" size={16} />
+                <span>打开像素八音盒作曲工坊</span>
               </button>
             )}
           </div>

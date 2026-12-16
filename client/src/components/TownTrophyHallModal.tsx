@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Check, Gift, Sparkles, Trophy, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_CATEGORY_MAP,
@@ -14,9 +15,16 @@ import { getTownHoneyCoins } from '../lib/townEconomy';
 import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
 import { soundEngine } from '../lib/sound';
 
+const CATEGORY_ICON_MAP: Record<AchievementCategory, PixelUiIconName> = {
+  life: 'spring',
+  dungeon: 'sword',
+  dorm: 'door',
+  arcade: 'arcade',
+};
+
 const STORY_TROPHY_SHELF: readonly {
   bookId: StoryBookId;
-  emoji: string;
+  icon: PixelUiIconName;
   title: string;
   landmark: string;
   storyTitle: string;
@@ -24,7 +32,7 @@ const STORY_TROPHY_SHELF: readonly {
 }[] = [
   {
     bookId: 'gaokao',
-    emoji: '🏅',
+    icon: 'star',
     title: '723分反杀状元匾',
     landmark: '绒谷第一学园',
     storyTitle: '《重启高三 · 绒毛状元反杀录》',
@@ -32,7 +40,7 @@ const STORY_TROPHY_SHELF: readonly {
   },
   {
     bookId: 'zhenjiaqianjin',
-    emoji: '👑',
+    icon: 'crown',
     title: '昭盛控股金印',
     landmark: '昭盛绒光集团大楼',
     storyTitle: '《真假千金 · 昭盛股权大翻盘》',
@@ -40,7 +48,7 @@ const STORY_TROPHY_SHELF: readonly {
   },
   {
     bookId: 'moshi',
-    emoji: '🛡️',
+    icon: 'shield',
     title: '曙光钢铁盾',
     landmark: '雾岭三层老宅堡垒',
     storyTitle: '《末世重生 · 72小时坚果堡垒》',
@@ -289,15 +297,15 @@ export function TownTrophyHallModal({
             {/* Title Crest */}
             <div className="flex min-w-0 items-center gap-3">
               <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde047] via-[#f59e0b] to-[#b45309] border-2 border-[#fef08a] shadow-[0_0_20px_rgba(251,191,36,0.45)] shrink-0">
-                <Trophy className="w-6 h-6 text-[#451a03] drop-shadow-sm" />
+                <PixelUiIcon name="trophy" size={24} />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg sm:text-xl font-black tracking-wide text-[#fef3c7] drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]">
-                    🏆 东东小镇 · 全站成就殿堂
+                    东东小镇 · 全站成就殿堂
                   </h2>
                   <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <Sparkles className="w-3 h-3" />
+                    <PixelUiIcon name="sparkle" size={14} />
                     {summary.total} 项全球成就
                   </span>
                 </div>
@@ -318,7 +326,7 @@ export function TownTrophyHallModal({
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#f59e0b]/80 bg-[#5a2d12] px-3 py-2 text-xs font-black text-[#fef08a] shadow-sm transition hover:bg-[#78350f] cursor-pointer"
                 >
-                  <span>📜</span>
+                  <PixelUiIcon name="notes" size={16} />
                   <span>每日悬赏</span>
                 </button>
               )}
@@ -329,7 +337,7 @@ export function TownTrophyHallModal({
                     'linear-gradient(180deg, #5a2d12 0%, #3b1c0b 100%)',
                 }}
               >
-                <span className="text-base leading-none">🍯</span>
+                <PixelUiIcon name="honey" size={20} />
                 <div className="flex flex-col leading-tight">
                   <span className="text-[10px] font-semibold text-[#fcd34d]/85">
                     蜜罐币钱包
@@ -341,9 +349,10 @@ export function TownTrophyHallModal({
                 {toast && (
                   <span
                     key={toast.id}
-                    className="absolute -bottom-3 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-[#facc15] text-[#451a03] shadow border border-[#fef08a] animate-bounce"
+                    className="absolute -bottom-3 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-[#facc15] text-[#451a03] shadow border border-[#fef08a] animate-bounce"
                   >
-                    +{toast.coins} 🍯
+                    <span>+{toast.coins}</span>
+                    <PixelUiIcon name="honey" size={12} />
                   </span>
                 )}
               </div>
@@ -373,7 +382,7 @@ export function TownTrophyHallModal({
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
                 <div className="flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#fbbf24]" />
+                  <PixelUiIcon name="star" size={16} />
                   <span className="font-extrabold text-[#fef3c7]">
                     {summary.unlocked} / {summary.total} 成就已解锁
                   </span>
@@ -388,10 +397,11 @@ export function TownTrophyHallModal({
                       {summary.claimed}/{summary.total}
                     </strong>
                   </span>
-                  <span className="hidden sm:inline">
+                  <span className="hidden sm:inline-flex items-center gap-1">
                     累计赏金{' '}
-                    <strong className="text-[#fbbf24]">
-                      {summary.earnedCoins}/{summary.totalRewardPool} 🍯
+                    <strong className="inline-flex items-center gap-0.5 text-[#fbbf24]">
+                      <span>{summary.earnedCoins}/{summary.totalRewardPool}</span>
+                      <PixelUiIcon name="honey" size={13} />
                     </strong>
                   </span>
                 </div>
@@ -422,15 +432,16 @@ export function TownTrophyHallModal({
                     'linear-gradient(180deg, #fef08a 0%, #fbbf24 52%, #d97706 100%)',
                 }}
               >
-                <Gift className="w-4 h-4 animate-bounce" />
-                <span>🎁 一键领取全部奖励</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-[#451a03]/15 text-[#451a03] text-[11px] font-black">
-                  +{summary.unclaimedCoins} 🍯
+                <PixelUiIcon name="chest" size={18} className="animate-bounce" />
+                <span>一键领取全部奖励</span>
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#451a03]/15 text-[#451a03] text-[11px] font-black">
+                  <span>+{summary.unclaimedCoins}</span>
+                  <PixelUiIcon name="honey" size={13} />
                 </span>
               </button>
             ) : (
               <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#b4741a]/45 bg-[#2a120a]/60 text-xs font-bold text-[#d6b384]">
-                <Check className="w-3.5 h-3.5 text-[#fbbf24]" />
+                <PixelUiIcon name="check" size={15} />
                 {summary.claimed === summary.total
                   ? '全站荣誉已圆满集齐！'
                   : '暂无待领取赏金'}
@@ -452,7 +463,9 @@ export function TownTrophyHallModal({
                       : 'border-[#78350f]/50 bg-[#1f0d06]/70 opacity-75'
                   }`}
                 >
-                  <span className={`text-xl ${unlocked ? '' : 'grayscale opacity-50'}`}>{item.emoji}</span>
+                  <span className={`inline-flex shrink-0 items-center justify-center ${unlocked ? '' : 'grayscale opacity-50'}`}>
+                    <PixelUiIcon name={item.icon} size={22} />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-xs font-black text-[#fef3c7]">
@@ -496,7 +509,7 @@ export function TownTrophyHallModal({
                 : 'bg-[#2a120a]/75 text-[#e7c79a] border-[#78350f]/70 hover:border-[#d97706] hover:text-[#fef3c7]'
             }`}
           >
-            <span>🏆</span>
+            <PixelUiIcon name="trophy" size={16} />
             <span>全部 {TOWN_ACHIEVEMENTS.length}</span>
             <span
               className={`ml-0.5 px-1.5 py-0.2 rounded text-[10px] font-black ${
@@ -529,7 +542,7 @@ export function TownTrophyHallModal({
                     : 'bg-[#2a120a]/75 text-[#e7c79a] border-[#78350f]/70 hover:border-[#d97706] hover:text-[#fef3c7]'
                 }`}
               >
-                <span>{cat.emoji}</span>
+                <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={16} />
                 <span>{cat.label}</span>
                 <span
                   className={`ml-0.5 px-1.5 py-0.2 rounded text-[10px] font-black ${
@@ -555,11 +568,12 @@ export function TownTrophyHallModal({
           <div className="shrink-0 px-4 sm:px-5 pt-2.5 bg-[#f7ebd0]">
             <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border-2 border-[#f59e0b] bg-gradient-to-r from-[#fef3c7] via-[#fde68a] to-[#fef3c7] text-[#78350f] text-xs sm:text-sm font-extrabold shadow-sm">
               <div className="flex items-center gap-2">
-                <span>🎉</span>
+                <PixelUiIcon name="firework" size={16} />
                 <span>{toast.text}</span>
               </div>
-              <span className="shrink-0 px-2 py-0.5 rounded-lg bg-[#b45309] text-[#fef08a] font-black text-xs">
-                +{toast.coins} 🍯
+              <span className="shrink-0 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-[#b45309] text-[#fef08a] font-black text-xs">
+                <span>+{toast.coins}</span>
+                <PixelUiIcon name="honey" size={13} />
               </span>
             </div>
           </div>
@@ -593,8 +607,9 @@ export function TownTrophyHallModal({
                 >
                   {/* Claimable Shimmer Corner Tag */}
                   {claimable && (
-                    <span className="absolute -top-2 right-3 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#f59e0b] to-[#ea580c] text-white shadow border border-[#fef08a]">
-                      ✨ 可领取赏金
+                    <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#f59e0b] to-[#ea580c] text-white shadow border border-[#fef08a]">
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>可领取赏金</span>
                     </span>
                   )}
 
@@ -630,7 +645,7 @@ export function TownTrophyHallModal({
                               borderColor: catMeta.badgeBorder,
                             }}
                           >
-                            <span>{catMeta.emoji}</span>
+                            <PixelUiIcon name={CATEGORY_ICON_MAP[def.category]} size={12} />
                             <span>{catMeta.label}</span>
                           </span>
                         )}
@@ -682,7 +697,8 @@ export function TownTrophyHallModal({
                               'linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #d97706 100%)',
                           }}
                         >
-                          <span>领取 +{def.rewardCoins} 🍯</span>
+                          <span>领取 +{def.rewardCoins}</span>
+                          <PixelUiIcon name="honey" size={13} />
                         </button>
                       ) : claimed ? (
                         <div
@@ -692,12 +708,13 @@ export function TownTrophyHallModal({
                               'linear-gradient(180deg, #fef9c3 0%, #fde68a 100%)',
                           }}
                         >
-                          <Check className="w-3.5 h-3.5 stroke-[3] text-[#b45309]" />
+                          <PixelUiIcon name="check" size={14} />
                           <span>已领取</span>
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#ebdab7] text-[#7c5230] border border-[#c8a36c]">
-                          <span>+{def.rewardCoins} 🍯</span>
+                          <span>+{def.rewardCoins}</span>
+                          <PixelUiIcon name="honey" size={13} />
                         </div>
                       )}
                     </div>
@@ -716,9 +733,14 @@ export function TownTrophyHallModal({
               'linear-gradient(180deg, #3f1d10 0%, #2d130a 100%)',
           }}
         >
-          <span>
-            💡 所有领取的 <strong className="text-[#fde68a]">🍯 蜜罐币</strong>{' '}
-            自动同步至全站钱包，可用于风语酒馆扭蛋、农场洒水器与躺平宿舍强化商店。
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <PixelUiIcon name="sparkle" size={14} />
+            <span>所有领取的</span>
+            <strong className="inline-flex items-center gap-0.5 text-[#fde68a]">
+              <PixelUiIcon name="honey" size={13} />
+              <span>蜜罐币</span>
+            </strong>
+            <span>自动同步至全站钱包，可用于风语酒馆扭蛋、农场洒水器与躺平宿舍强化商店。</span>
           </span>
           <span className="font-bold text-[#fcd34d]/90">
             ESC 或点击外部关闭

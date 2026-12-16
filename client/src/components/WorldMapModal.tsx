@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, Compass, MapPin, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { DEFAULT_LYING_FLAT_SAVE, loadLyingFlatSave } from '../lib/lyingFlatTypes';
@@ -611,14 +612,14 @@ export function WorldMapModal({
 
   const headerTitle =
     mapLevel === 'country'
-      ? '🐾 绒星联邦 · 国家全图'
+      ? '绒星联邦 · 国家全图'
       : mapLevel === 'city'
-        ? '🏙️ 星绒海湾省 · 城市群图'
+        ? '星绒海湾省 · 城市群图'
         : mapLevel === 'towns'
-          ? '🏘️ 绒海市辖区 · 各个小镇'
+          ? '绒海市辖区 · 各个小镇'
           : selectedTown === 'seaside'
-            ? '🌊 潮汐灯塔海滨镇 · 内部全图'
-            : '🏡 东东绒谷小镇 · 内部全图';
+            ? '潮汐灯塔海滨镇 · 内部全图'
+            : '东东绒谷小镇 · 内部全图';
 
   // Active info bar content calculation
   const activeInfoZone = hoveredZone ?? currentZone;
@@ -3923,14 +3924,14 @@ export function WorldMapModal({
                 <span className="truncate">{backButtonLabel}</span>
               </button>
             ) : (
-              <span className="px-plate shrink-0">
-                <span>🌍</span>
+              <span className="px-plate inline-flex shrink-0 items-center gap-1.5">
+                <PixelUiIcon name="map" size={16} />
                 <span className="truncate">绒星联邦全图</span>
               </span>
             )}
 
             <div className="hidden min-w-0 items-center gap-1.5 text-sm font-black md:flex">
-              <Compass className="h-4 w-4 shrink-0 text-[#f2ca68]" />
+              <PixelUiIcon name="compass" size={18} />
               <span className="truncate tracking-wide">{headerTitle}</span>
             </div>
           </div>
@@ -3961,7 +3962,7 @@ export function WorldMapModal({
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
             >
-              <span>🌍</span>
+              <PixelUiIcon name="map" size={14} />
               <span>绒星联邦</span>
             </button>
             <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
@@ -3974,7 +3975,7 @@ export function WorldMapModal({
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
             >
-              <span>🏙️</span>
+              <PixelUiIcon name="hall" size={14} />
               <span>绒海市</span>
             </button>
             <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
@@ -3987,7 +3988,7 @@ export function WorldMapModal({
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
             >
-              <span>🏘️</span>
+              <PixelUiIcon name="compass" size={14} />
               <span>滨海群镇</span>
             </button>
             <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
@@ -4000,7 +4001,7 @@ export function WorldMapModal({
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
             >
-              <span>{selectedTown === 'seaside' ? '🌊' : '🏡'}</span>
+              <PixelUiIcon name={selectedTown === 'seaside' ? 'rain' : 'door'} size={14} />
               <span>{selectedTown === 'seaside' ? '潮汐灯塔海滨镇' : '东东绒谷小镇'}</span>
             </button>
           </nav>
@@ -4063,10 +4064,11 @@ export function WorldMapModal({
                         : 'bg-emerald-700 text-emerald-50'
               }`}
             >
-              {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
+              {activeBottomInfo.badgeTone === 'current' && <PixelUiIcon name="compass" size={12} />}
               {(activeBottomInfo.badgeTone === 'mystery' || activeBottomInfo.badgeTone === 'purified') && (
-                <Sparkles className="h-2.5 w-2.5" />
+                <PixelUiIcon name="sparkle" size={12} />
               )}
+              {activeBottomInfo.badgeTone === 'locked' && <PixelUiIcon name="lock" size={12} />}
               {activeBottomInfo.badgeText}
             </span>
             <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] sm:inline">

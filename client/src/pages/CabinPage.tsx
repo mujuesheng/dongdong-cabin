@@ -1,7 +1,13 @@
 import type { PoseBackdrop } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
+import { GamePauseModal } from '../components/GamePauseModal';
+import { GamepadToast } from '../components/GamepadToast';
 import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
+import { ensureSlotsInitialized, saveActiveSlotSnapshot } from '../lib/saveSlotManager';
+import { syncAchievementsToSteam, updateSteamRichPresence } from '../lib/steamBridge';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { loadKeybinds, saveKeybinds, type KeybindMap } from '../lib/keybinds';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -160,6 +166,9 @@ const PixelCanvasStudioModal = lazy(() =>
 const SaveBackupModal = lazy(() =>
   import('../components/SaveBackupModal').then((m) => ({ default: m.SaveBackupModal })),
 );
+const KeybindSettingsModal = lazy(() =>
+  import('../components/KeybindSettingsModal').then((m) => ({ default: m.KeybindSettingsModal })),
+);
 const TownDailyNewsModal = lazy(() =>
   import('../components/TownDailyNewsModal').then((m) => ({ default: m.TownDailyNewsModal })),
 );
@@ -230,6 +239,37 @@ function LazyModalFallback({ label = '加载星穹场景中...' }: { label?: str
 
 const SKY_ORDER: SkyMode[] = ['day', 'sunset', 'night'];
 const OUTDOOR_SET = new Set<WorldZone>(['pond', 'farm', 'yard', 'station', 'hotspring', 'market']);
+const FULLSCREEN_MINIGAME_ZONES = new Set<WorldZone>([
+  'dungeon',
+  'dorm',
+  'train',
+  'snowstorm_manor',
+  'lighthouse_mystery',
+  'maple_parade',
+  'midnight_zoo',
+  'ghost_ship',
+]);
+
+const ZONE_PRESENCE_LABELS: Partial<Record<WorldZone, string>> = {
+  yard: '小屋庭院',
+  living: '一楼客厅',
+  loft: '二楼阁楼',
+  sunroom: '星空展馆',
+  arcade: '像素游艺厅',
+  pond: '星光荷塘',
+  farm: '阳光牧场',
+  station: '绒谷车站',
+  hotspring: '樱花温泉',
+  market: '福瑞夜市',
+  seaside: '海风小镇',
+  aurora: '极光雪镇',
+  maple_town: '红枫古镇',
+  coral_island: '珊瑚秘岛',
+  zoo_plaza: '午夜动物园广场',
+  dungeon: '空洞肉鸽地牢',
+  dorm: '猛鬼宿舍',
+  train: 'K404 午夜列车',
+};
 
 export function CabinPage() {
   const navigate = useNavigate();
@@ -275,10 +315,17 @@ export function CabinPage() {
     sceneFadeTimersRef.current.push(swapTimer);
   };
 
-  const [character, setCharacter] = useState<CharacterConfig>(() => loadOrCreateCharacter());
+  const [character, setCharacter] = useState<CharacterConfig>(() => {
+    ensureSlotsInitialized();
+    return loadOrCreateCharacter();
+  });
   const [pet, setPet] = useState<PetConfig>(() => loadOrCreatePet());
   const [decor, setDecor] = useState<RoomDecorConfig>(() => loadRoomDecor());
   const [explored, setExplored] = useState<string[]>(() => loadExplorationProgress());
+  const [saveSlotEpoch, setSaveSlotEpoch] = useState(0);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const [keybindsOpen, setKeybindsOpen] = useState(false);
+  const [dungeonKeybinds, setDungeonKeybinds] = useState<KeybindMap>(() => loadKeybinds());
 
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<'character' | 'pet'>('character');
@@ -307,6 +354,11 @@ export function CabinPage() {
   const [muralOpen, setMuralOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [dailyNewsOpen, setDailyNewsOpen] = useState(false);
+  const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string; backdrop?: PoseBackdrop }>({
+    open: false,
+    dataUrl: null,
+    zoneLabel: '小屋庭院',
+  });
   const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => EDITION.showTitleScreen);
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
 
@@ -320,14 +372,58 @@ export function CabinPage() {
     return () => window.clearInterval(id);
   }, [zone]);
 
-  // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette shortcut
+  // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette + Steam Esc/Start Pause Menu
   useEffect(() => {
+    const canOpenPauseMenu = () => {
+      if (!EDITION.isPureGame || showTitleScreen || pauseOpen) return false;
+      if (FULLSCREEN_MINIGAME_ZONES.has(zone)) return false;
+      if (
+        studioOpen ||
+        decoratorOpen ||
+        mapOpen ||
+        arcadeOpen ||
+        trophyOpen ||
+        treasureOpen ||
+        viewer3DOpen ||
+        fortuneOpen ||
+        petCareOpen ||
+        aquariumOpen ||
+        musicBoxOpen ||
+        flowerGardenOpen ||
+        kitchenOpen ||
+        passportOpen ||
+        jukeboxOpen ||
+        guestbookOpen ||
+        guideOpen ||
+        questsOpen ||
+        csQuizOpen ||
+        pomodoroOpen ||
+        paletteOpen ||
+        muralOpen ||
+        backupOpen ||
+        dailyNewsOpen ||
+        keybindsOpen ||
+        photoModal.open
+      ) {
+        return false;
+      }
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+        return false;
+      }
+      return true;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (showTitleScreen) return;
+      if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
+        e.preventDefault();
+        setPauseOpen(true);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
@@ -337,8 +433,49 @@ export function CabinPage() {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [zone, showTitleScreen]);
+
+    const unsubscribeGamepad = subscribeGamepadFrame((snap) => {
+      if (!snap.connected || !snap.justPressed.start) return;
+      if (canOpenPauseMenu()) {
+        setPauseOpen(true);
+      }
+    });
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      unsubscribeGamepad();
+    };
+  }, [
+    zone,
+    showTitleScreen,
+    pauseOpen,
+    studioOpen,
+    decoratorOpen,
+    mapOpen,
+    arcadeOpen,
+    trophyOpen,
+    treasureOpen,
+    viewer3DOpen,
+    fortuneOpen,
+    petCareOpen,
+    aquariumOpen,
+    musicBoxOpen,
+    flowerGardenOpen,
+    kitchenOpen,
+    passportOpen,
+    jukeboxOpen,
+    guestbookOpen,
+    guideOpen,
+    questsOpen,
+    csQuizOpen,
+    pomodoroOpen,
+    paletteOpen,
+    muralOpen,
+    backupOpen,
+    dailyNewsOpen,
+    keybindsOpen,
+    photoModal.open,
+  ]);
 
   const handleExecuteCommand = (actionId: CommandActionId) => {
     switch (actionId) {
@@ -388,11 +525,6 @@ export function CabinPage() {
       case '3dview': open3DViewer('avatar'); break;
     }
   };
-  const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string; backdrop?: PoseBackdrop }>({
-    open: false,
-    dataUrl: null,
-    zoneLabel: '小屋庭院',
-  });
   const [fortuneReady, setFortuneReady] = useState<boolean>(() => hasDailyFortuneAvailable());
 
   const openPhotoStudio = (dataUrl: string | null, zoneLabel: string, backdrop?: PoseBackdrop) => {
@@ -414,7 +546,33 @@ export function CabinPage() {
     setFortuneReady(hasDailyFortuneAvailable());
     setMenuBadgeDismissed(isMenuBadgeDismissedToday(nextUnclaimed));
     setEquippedTitle(getEquippedTitle());
+    void syncAchievementsToSteam();
   };
+
+  const handleSaveSlotChanged = () => {
+    setCharacter(loadOrCreateCharacter());
+    setPet(loadOrCreatePet());
+    setDecor(loadRoomDecor());
+    setExplored(loadExplorationProgress());
+    setDungeonKeybinds(loadKeybinds());
+    setSaveSlotEpoch((n) => n + 1);
+    refreshAchievements();
+  };
+
+  useEffect(() => {
+    const label = showTitleScreen
+      ? '主界面'
+      : ZONE_PRESENCE_LABELS[zone] ?? '探索福瑞小镇';
+    updateSteamRichPresence(label);
+  }, [zone, showTitleScreen]);
+
+  useEffect(() => {
+    const onBeforeUnload = () => {
+      saveActiveSlotSnapshot();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   const handleDismissMenuBadge = () => {
     saveMenuBadgeDismissedToday(unclaimedAch);
@@ -435,17 +593,20 @@ export function CabinPage() {
     setCharacter(next);
     saveCharacter(next);
     setExplored(markExplorationDone('dressup'));
+    saveActiveSlotSnapshot();
   };
 
   const handleUpdatePet = (next: PetConfig) => {
     setPet(next);
     savePet(next);
     setExplored(markExplorationDone('pet'));
+    saveActiveSlotSnapshot();
   };
 
   const handleUpdateDecor = (next: RoomDecorConfig) => {
     setDecor(next);
     saveRoomDecor(next);
+    saveActiveSlotSnapshot();
   };
 
   const handleMarkExplored = (key: string) => {
@@ -875,6 +1036,7 @@ export function CabinPage() {
       ) : isOutdoor ? (
         <Suspense fallback={<LazyModalFallback label="加载户外小镇场景中..." />}>
           <PixelOutdoorWorld
+            key={`outdoor-${saveSlotEpoch}`}
             zone={zone as OutdoorZone}
             siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
             stats={settings?.stats}
@@ -917,6 +1079,7 @@ export function CabinPage() {
       ) : (
         <Suspense fallback={<LazyModalFallback label="加载小屋室内场景中..." />}>
           <PixelRoomInterior
+            key={`indoor-${saveSlotEpoch}`}
             room={zone as IndoorRoom}
             siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
             stats={settings?.stats}
@@ -970,13 +1133,50 @@ export function CabinPage() {
           skyMode={skyMode}
           onCycleSky={handleCycleSky}
           onStartGame={(openStudioAfter) => {
+            saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
             setShowTitleScreen(false);
             if (openStudioAfter) {
               openStudio('character');
             }
           }}
           onOpenBackup={() => setBackupOpen(true)}
+          onSaveSlotChanged={handleSaveSlotChanged}
         />
+      )}
+
+      {pauseOpen && (
+        <GamePauseModal
+          open={pauseOpen}
+          zoneLabel={ZONE_PRESENCE_LABELS[zone] ?? '福瑞小镇'}
+          onResume={() => setPauseOpen(false)}
+          onReturnToTitle={() => {
+            saveActiveSlotSnapshot();
+            setPauseOpen(false);
+            setShowTitleScreen(true);
+          }}
+          onOpenSaveBackup={() => {
+            setPauseOpen(false);
+            setBackupOpen(true);
+          }}
+          onOpenKeybinds={() => {
+            setPauseOpen(false);
+            setKeybindsOpen(true);
+          }}
+          onSaveSlotChanged={handleSaveSlotChanged}
+        />
+      )}
+
+      {keybindsOpen && (
+        <Suspense fallback={<LazyModalFallback label="加载键位绑定设置中..." />}>
+          <KeybindSettingsModal
+            keybinds={dungeonKeybinds}
+            onChange={(next) => {
+              setDungeonKeybinds(next);
+              saveKeybinds(next);
+            }}
+            onClose={() => setKeybindsOpen(false)}
+          />
+        </Suspense>
       )}
 
       {studioOpen && (
@@ -1332,6 +1532,7 @@ export function CabinPage() {
           />
         </Suspense>
       )}
+      <GamepadToast />
       {/* Smooth Cinema Fade-to-Black Scene Transition Curtain */}
       <div
         aria-hidden="true"

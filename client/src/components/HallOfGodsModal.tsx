@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Crown, Sparkles, Swords, Timer } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { DUNGEON_BIOMES, type BiomeDef } from '../lib/dungeonBiomes';
 import { BOSS_AI_CATALOG_24 } from '../lib/dungeonBossCatalog24';
 import {
@@ -27,6 +28,23 @@ export interface HallOfGodsModalProps {
   onChallengeBoss: (classId: FurryClassId, biomeId: string, bindings: DungeonBindingId[]) => void;
   onClose: () => void;
 }
+
+const CLASS_ICON_MAP: Record<FurryClassId, PixelUiIconName> = {
+  warrior: 'sword',
+  ranger: 'bow',
+  mage: 'wand',
+  summoner: 'paw',
+  student: 'book',
+};
+
+const BINDING_ICON_MAP: Record<DungeonBindingId, PixelUiIconName> = {
+  nail: 'sword',
+  shell: 'shield',
+  noHeal: 'heart',
+  soul: 'wand',
+  noRelics: 'lock',
+  radiant: 'skull',
+};
 
 type StageFilter = 'all' | 'stage1' | 'stage2' | 'stage3' | 'secret';
 
@@ -144,19 +162,22 @@ export function HallOfGodsModal({
         <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl [@media(max-height:540px)]:text-sm">
-              <Crown className="h-4 w-4 text-amber-300 sm:h-5 sm:w-5" />
+              <PixelUiIcon name="crown" size={20} />
               <span>众神殿堂</span>
             </h1>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-plate border-amber-400/70 text-[10px] font-black text-amber-200 sm:text-[11px]">
-                🥉 普通 {summary.attunedCount}/{summary.total}
+              <span className="px-plate inline-flex items-center gap-1 border-amber-400/70 text-[10px] font-black text-amber-200 sm:text-[11px]">
+                <PixelUiIcon name="shield" size={14} />
+                <span>普通 {summary.attunedCount}/{summary.total}</span>
               </span>
-              <span className="px-plate border-violet-400/70 text-[10px] font-black text-violet-200 sm:text-[11px]">
-                🥈 进阶 {summary.ascendedCount}/{summary.total}
+              <span className="px-plate inline-flex items-center gap-1 border-violet-400/70 text-[10px] font-black text-violet-200 sm:text-[11px]">
+                <PixelUiIcon name="star" size={14} />
+                <span>进阶 {summary.ascendedCount}/{summary.total}</span>
               </span>
-              <span className="px-plate border-cyan-300/80 text-[10px] font-black text-cyan-200 sm:text-[11px]">
-                ✨ 辐辉无伤 {summary.radiantCount}/{summary.total}
+              <span className="px-plate inline-flex items-center gap-1 border-cyan-300/80 text-[10px] font-black text-cyan-200 sm:text-[11px]">
+                <PixelUiIcon name="sparkle" size={14} />
+                <span>辐辉无伤 {summary.radiantCount}/{summary.total}</span>
               </span>
             </div>
           </div>
@@ -210,7 +231,7 @@ export function HallOfGodsModal({
                         : 'border-[var(--px-ink)] bg-[#1b1426] text-slate-300 opacity-85 hover:opacity-100'
                     }`}
                   >
-                    <span>{cls.emoji}</span>
+                    <PixelUiIcon name={CLASS_ICON_MAP[cls.id]} size={14} />
                     <span>{cls.name}</span>
                   </button>
                 );
@@ -227,8 +248,12 @@ export function HallOfGodsModal({
                     : '!border-cyan-400/70 !text-cyan-200'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                <span>一键辐辉无伤(1♥)</span>
+                <PixelUiIcon name="sparkle" size={14} />
+                <span className="inline-flex items-center gap-0.5">
+                  <span>一键辐辉无伤(1</span>
+                  <PixelUiIcon name="heart" size={11} />
+                  <span>)</span>
+                </span>
               </button>
               {bindingRules.count > 0 && (
                 <button
@@ -247,8 +272,9 @@ export function HallOfGodsModal({
 
           {/* Row 2: Compact 6-Binding Toggle Strip */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-black text-amber-200/90">
-              ⛓️ 束缚({bindingRules.count}):
+            <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-200/90">
+              <PixelUiIcon name="lock" size={13} />
+              <span>束缚({bindingRules.count}):</span>
             </span>
             {DUNGEON_BINDINGS.map((b) => {
               const active = selectedBindings.includes(b.id);
@@ -276,7 +302,7 @@ export function HallOfGodsModal({
                       : 'border-[var(--px-ink)] bg-[#1d152a] text-slate-300 opacity-80 hover:opacity-100'
                   }`}
                 >
-                  <span>{b.emoji}</span>
+                  <PixelUiIcon name={BINDING_ICON_MAP[b.id]} size={12} />
                   <span>{b.name}</span>
                   <span className="font-mono text-[9px] opacity-80">({b.shortName})</span>
                 </button>
@@ -405,7 +431,7 @@ export function HallOfGodsModal({
                               : 'border-slate-700 bg-slate-950/80 opacity-30 grayscale'
                           }`}
                         >
-                          🥉
+                          <PixelUiIcon name="shield" size={14} />
                         </span>
                         <span
                           title={
@@ -417,7 +443,7 @@ export function HallOfGodsModal({
                               : 'border-slate-700 bg-slate-950/80 opacity-30 grayscale'
                           }`}
                         >
-                          🥈
+                          <PixelUiIcon name="star" size={14} />
                         </span>
                         <span
                           title={
@@ -431,7 +457,7 @@ export function HallOfGodsModal({
                               : 'border-slate-700 bg-slate-950/80 opacity-30 grayscale'
                           }`}
                         >
-                          ✨
+                          <PixelUiIcon name="sparkle" size={14} />
                         </span>
                       </div>
                     </div>
@@ -443,21 +469,22 @@ export function HallOfGodsModal({
                           borderColor: `${biome.palette.midAccent}99`,
                           backgroundColor: `${biome.palette.skyMid}`,
                         }}
-                        className="rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black text-white"
+                        className="inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black text-white"
                       >
-                        ⚡ {aiScript.combatBadge}
+                        <PixelUiIcon name="skull" size={12} />
+                        <span>{aiScript.combatBadge}</span>
                       </span>
 
                       <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold">
                         <span
-                          className={`flex items-center gap-0.5 ${
+                          className={`flex items-center gap-1 ${
                             rec?.bestTimeMs !== null && rec?.bestTimeMs !== undefined
                               ? 'text-emerald-300'
                               : 'text-[var(--px-muted)]'
                           }`}
                           title="最佳单挑通关用时"
                         >
-                          <Timer className="h-3 w-3" />
+                          <PixelUiIcon name="clock" size={13} />
                           <span>{formatBestTime(rec?.bestTimeMs)}</span>
                         </span>
                         {rec && rec.attempts > 0 && (
@@ -486,7 +513,7 @@ export function HallOfGodsModal({
                       bindingRules.isRadiant ? '!border-cyan-300 !bg-cyan-950/80 !text-cyan-100' : 'px-btn-accent'
                     }`}
                   >
-                    <Swords className="h-3.5 w-3.5" />
+                    <PixelUiIcon name="sword" size={15} />
                     <span>
                       立即单挑
                       {bindingRules.isRadiant

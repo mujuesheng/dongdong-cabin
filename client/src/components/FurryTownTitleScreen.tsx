@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import titleKeyArtUrl from '../assets/scenes/furry_town_title_keyart.webp';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
-import type { CharacterConfig, PetConfig } from '../lib/character';
+import {
+  SPECIES_OPTIONS,
+  type CharacterConfig,
+  type PetConfig,
+} from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   cycleTownSeason,
@@ -12,13 +16,37 @@ import {
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { soundEngine } from '../lib/sound';
-import { EDITION, requestDesktopAppQuit } from '../lib/editionConfig';
+import { EDITION } from '../lib/editionConfig';
 import {
   loadWebGL2Prefs,
   saveWebGL2Prefs,
   type WebGL2CrtLevel,
 } from '../lib/webgl2/webgl2Config';
-import { PixelUiIcon } from './PixelUiIcons';
+import {
+  createNewSaveInSlot,
+  deleteSaveSlot,
+  duplicateSaveSlot,
+  ensureSlotsInitialized,
+  getActiveSlotId,
+  listSaveSlots,
+  switchToSaveSlot,
+  type SaveSlotId,
+  type SaveSlotSummary,
+} from '../lib/saveSlotManager';
+import {
+  getSteamBridgeStatus,
+  isAppFullscreen,
+  pushSteamCloudBackup,
+  quitDesktopGame,
+  toggleAppFullscreen,
+  type SteamBridgeStatus,
+} from '../lib/steamBridge';
+import {
+  getConnectedGamepadName,
+  subscribeGamepadConnection,
+  subscribeGamepadFrame,
+} from '../lib/gamepadEngine';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FurryTownTitleScreenProps {
   character: CharacterConfig;
@@ -27,6 +55,7 @@ export interface FurryTownTitleScreenProps {
   onCycleSky: () => void;
   onStartGame: (openStudioAfter?: boolean) => void;
   onOpenBackup: () => void;
+  onSaveSlotChanged?: () => void;
 }
 
 interface TitleParticle {
@@ -64,6 +93,70 @@ function createSeasonalParticles(season: TownSeason): TitleParticle[] {
   return list;
 }
 
+function getSpeciesLabel(speciesId: string): string {
+  const found = SPECIES_OPTIONS.find((opt) => opt.id === speciesId);
+  return found ? found.label : speciesId || '小镇旅人';
+}
+
+function formatSlotTimestamp(ts: number): string {
+  if (!ts || !Number.isFinite(ts)) return '尚未记录';
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function SlotPortraitCanvas({
+  character,
+  pet,
+}: {
+  character?: CharacterConfig;
+  pet?: PetConfig;
+}) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let raf = 0;
+    const draw = (now: number) => {
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, 64, 44);
+
+      // Cozy pixel meadow backdrop strip
+      ctx.fillStyle = '#d7ecfa';
+      ctx.fillRect(0, 0, 64, 28);
+      ctx.fillStyle = '#97c976';
+      ctx.fillRect(0, 28, 64, 16);
+      ctx.fillStyle = '#7bb05b';
+      ctx.fillRect(0, 28, 64, 2);
+
+      if (pet) {
+        drawWorldPet(ctx, 18, 39, pet, 'right', 'idle', now);
+      }
+      if (character) {
+        drawWorldCharacter(ctx, pet ? 43 : 32, 39, character, 'right', false, now, false);
+      }
+      raf = window.requestAnimationFrame(draw);
+    };
+
+    raf = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(raf);
+  }, [character, pet]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={128}
+      height={88}
+      className="pixel-art h-[66px] w-[96px] shrink-0 border-2 border-[#2a170b] bg-[#d7ecfa]"
+    />
+  );
+}
+
 export function FurryTownTitleScreen({
   character,
   pet,
@@ -71,33 +164,88 @@ export function FurryTownTitleScreen({
   onCycleSky,
   onStartGame,
   onOpenBackup,
+  onSaveSlotChanged,
 }: FurryTownTitleScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keyArtRef = useRef<HTMLImageElement | null>(null);
+
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [saveSlotsOpen, setSaveSlotsOpen] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(0);
-  const [quitHint, setQuitHint] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [entering, setEntering] = useState(false);
+
+  // Save slots state (3 independent localStorage slots)
+  const [slots, setSlots] = useState<[SaveSlotSummary, SaveSlotSummary, SaveSlotSummary]>(() => {
+    ensureSlotsInitialized();
+    return listSaveSlots();
+  });
+  const [activeSlotId, setActiveSlotId] = useState<SaveSlotId>(() => getActiveSlotId());
+  const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<SaveSlotId | null>(null);
+  const [newSlotNames, setNewSlotNames] = useState<Record<SaveSlotId, string>>({
+    1: '',
+    2: '',
+    3: '',
+  });
+
+  // Audio / Video / Steam settings state
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
+  const [bgmVolume, setBgmVolume] = useState<number>(() => worldBgmEngine.getStatus().volume);
+  const [sfxVolume, setSfxVolume] = useState<number>(() => soundEngine.getSfxVolume());
   const [crtLevel, setCrtLevel] = useState<WebGL2CrtLevel>(
     () => loadWebGL2Prefs().crtLevel ?? 'off'
   );
-  const [entering, setEntering] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isAppFullscreen());
+  const [steamStatus, setSteamStatus] = useState<SteamBridgeStatus>(() => getSteamBridgeStatus());
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [gamepadName, setGamepadName] = useState<string | null>(() => getConnectedGamepadName());
 
-  const hasExistingSave = useMemo(() => {
-    try {
-      return Boolean(
-        window.localStorage.getItem('dongdong_world_character_v1') ||
-          window.localStorage.getItem('dongdong_hollow_active_run_v1') ||
-          window.localStorage.getItem('dongdong_town_honey_coins_v1')
-      );
-    } catch {
-      return false;
-    }
+  const showToast = useCallback((msg: string) => {
+    setStatusToast(msg);
   }, []);
 
-  const honeyCoins = useMemo(() => getTownHoneyCoins(), []);
-  const charName = character.nickname?.trim() || '东东';
+  useEffect(() => {
+    if (!statusToast) return;
+    const t = window.setTimeout(() => setStatusToast(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [statusToast]);
+
+  const refreshSlots = useCallback(() => {
+    ensureSlotsInitialized();
+    setSlots(listSaveSlots());
+    setActiveSlotId(getActiveSlotId());
+  }, []);
+
+  // Keep fullscreen state in sync if toggled by OS / F11 / Esc
+  useEffect(() => {
+    const syncFs = () => {
+      setIsFullscreen(isAppFullscreen());
+      setSteamStatus(getSteamBridgeStatus());
+    };
+    document.addEventListener('fullscreenchange', syncFs);
+    return () => document.removeEventListener('fullscreenchange', syncFs);
+  }, []);
+
+  // Track gamepad connection for bottom indicator pill
+  useEffect(() => {
+    return subscribeGamepadConnection((info) => {
+      setGamepadName(info.connected ? info.padName : null);
+    });
+  }, []);
+
+  const activeSlot = slots[activeSlotId - 1];
+  const usedSlotsCount = useMemo(() => slots.filter((s) => !s.empty).length, [slots]);
+  const firstEmptySlotId = useMemo<SaveSlotId | null>(() => {
+    const empty = slots.find((s) => s.empty);
+    return empty ? empty.slotId : null;
+  }, [slots]);
+
+  const hasActiveSave = !activeSlot.empty;
+  const displayCharName = hasActiveSave
+    ? activeSlot.charName
+    : character.nickname?.trim() || '东东';
+  const displayHoneyCoins = hasActiveSave ? activeSlot.honeyCoins : getTownHoneyCoins();
   const seasonMeta = getTownSeasonMeta(season);
 
   // Preload bespoke 16:9 Furry Town Panoramic Key Art
@@ -254,20 +402,86 @@ export function FurryTownTitleScreen({
     return () => window.cancelAnimationFrame(raf);
   }, [character, pet, skyMode, season]);
 
-  const handleBegin = (openStudioAfter: boolean) => {
-    if (entering) return;
-    setEntering(true);
-    soundEngine.playSecretUnlock();
-    worldBgmEngine.unlock();
-    window.setTimeout(() => {
-      onStartGame(openStudioAfter);
-    }, 220);
-  };
+  const handleBegin = useCallback(
+    (openStudioAfter: boolean) => {
+      if (entering) return;
+      if (activeSlot.empty) {
+        createNewSaveInSlot(activeSlotId);
+        refreshSlots();
+        onSaveSlotChanged?.();
+      }
+      setEntering(true);
+      soundEngine.playSecretUnlock();
+      worldBgmEngine.unlock();
+      window.setTimeout(() => {
+        onStartGame(openStudioAfter);
+      }, 220);
+    },
+    [entering, activeSlot.empty, activeSlotId, refreshSlots, onSaveSlotChanged, onStartGame]
+  );
+
+  const handleEnterSlot = useCallback(
+    (slotId: SaveSlotId) => {
+      if (entering) return;
+      soundEngine.playSecretUnlock();
+      worldBgmEngine.unlock();
+      switchToSaveSlot(slotId);
+      refreshSlots();
+      onSaveSlotChanged?.();
+      setSaveSlotsOpen(false);
+      setConfirmDeleteSlot(null);
+      setEntering(true);
+      window.setTimeout(() => {
+        onStartGame(false);
+      }, 220);
+    },
+    [entering, refreshSlots, onSaveSlotChanged, onStartGame]
+  );
+
+  const handleCreateSlot = useCallback(
+    (slotId: SaveSlotId) => {
+      soundEngine.playSecretUnlock();
+      const draft = newSlotNames[slotId]?.trim() || undefined;
+      createNewSaveInSlot(slotId, draft);
+      setNewSlotNames((prev) => ({ ...prev, [slotId]: '' }));
+      setConfirmDeleteSlot(null);
+      refreshSlots();
+      onSaveSlotChanged?.();
+      showToast(`已在 存档 ${slotId} 创建新冒险，点击「进入此档」即可出发`);
+    },
+    [newSlotNames, refreshSlots, onSaveSlotChanged, showToast]
+  );
+
+  const handleDuplicateSlot = useCallback(
+    (fromSlot: SaveSlotId) => {
+      if (!firstEmptySlotId) return;
+      soundEngine.playClick();
+      const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
+      if (copied) {
+        refreshSlots();
+        onSaveSlotChanged?.();
+        showToast(`已将 存档 ${fromSlot} 复制到 存档 ${firstEmptySlotId}`);
+      }
+    },
+    [firstEmptySlotId, refreshSlots, onSaveSlotChanged, showToast]
+  );
+
+  const handleConfirmDeleteSlot = useCallback(
+    (slotId: SaveSlotId) => {
+      soundEngine.playClick();
+      deleteSaveSlot(slotId);
+      setConfirmDeleteSlot(null);
+      refreshSlots();
+      onSaveSlotChanged?.();
+      showToast(`已清空 存档 ${slotId}`);
+    },
+    [refreshSlots, onSaveSlotChanged, showToast]
+  );
 
   const menuActions = useMemo(() => {
     const items: Array<{
       id: string;
-      icon: 'play' | 'dressup' | 'settings' | 'quit';
+      icon: PixelUiIconName;
       label: string;
       sub?: string;
       run: () => void;
@@ -275,9 +489,21 @@ export function FurryTownTitleScreen({
       {
         id: 'continue',
         icon: 'play',
-        label: hasExistingSave ? '继续冒险' : '开始冒险',
-        sub: hasExistingSave ? `${charName} · ${honeyCoins}` : '踏入福瑞小镇',
+        label: hasActiveSave ? `继续冒险 · 存档 ${activeSlotId}` : `开始新冒险 · 存档 ${activeSlotId}`,
+        sub: hasActiveSave ? `${displayCharName} · ${displayHoneyCoins}` : '踏入福瑞小镇',
         run: () => handleBegin(false),
+      },
+      {
+        id: 'slots',
+        icon: 'save',
+        label: '选择存档槽位',
+        sub: `(${usedSlotsCount}/3 已用)`,
+        run: () => {
+          soundEngine.playClick();
+          refreshSlots();
+          setConfirmDeleteSlot(null);
+          setSaveSlotsOpen(true);
+        },
       },
       {
         id: 'studio',
@@ -293,6 +519,11 @@ export function FurryTownTitleScreen({
         sub: `CRT: ${crtLevel === 'classic' ? '经典' : crtLevel === 'subtle' ? '轻度' : '关闭'}`,
         run: () => {
           soundEngine.playClick();
+          setSteamStatus(getSteamBridgeStatus());
+          setIsFullscreen(isAppFullscreen());
+          setBgmVolume(worldBgmEngine.getStatus().volume);
+          setMuted(worldBgmEngine.getStatus().muted);
+          setSfxVolume(soundEngine.getSfxVolume());
           setSettingsOpen(true);
         },
       },
@@ -304,21 +535,56 @@ export function FurryTownTitleScreen({
         label: '退出游戏',
         run: () => {
           soundEngine.playClick();
-          const closed = requestDesktopAppQuit();
+          const closed = quitDesktopGame();
           if (!closed) {
-            setQuitHint('当前为网页预览模式，在 Electron 桌面端将直接退出游戏');
-            window.setTimeout(() => setQuitHint(null), 3200);
+            showToast('当前为网页预览模式，在 Electron 桌面端将直接退出游戏');
           }
         },
       });
     }
     return items;
-  }, [hasExistingSave, charName, honeyCoins, crtLevel]);
+  }, [
+    hasActiveSave,
+    activeSlotId,
+    displayCharName,
+    displayHoneyCoins,
+    usedSlotsCount,
+    crtLevel,
+    handleBegin,
+    refreshSlots,
+    showToast,
+  ]);
 
-  // Full keyboard navigation (ArrowUp/Down/W/S + Enter/Space)
+  const anyModalOpen = settingsOpen || saveSlotsOpen;
+
+  // Full keyboard navigation (ArrowUp/Down/W/S + Enter/Space + Escape)
   useEffect(() => {
-    if (settingsOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (settingsOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setSettingsOpen(false);
+          return;
+        }
+        if (saveSlotsOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setConfirmDeleteSlot(null);
+          setSaveSlotsOpen(false);
+          return;
+        }
+      }
+
+      if (anyModalOpen || inInput) return;
+
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
         soundEngine.playClick();
@@ -334,7 +600,53 @@ export function FurryTownTitleScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedIdx, menuActions, settingsOpen]);
+  }, [focusedIdx, menuActions, anyModalOpen, settingsOpen, saveSlotsOpen]);
+
+  // Gamepad navigation via subscribeGamepadFrame
+  const navStateRef = useRef({
+    anyModalOpen,
+    settingsOpen,
+    saveSlotsOpen,
+    focusedIdx,
+    menuActions,
+  });
+  navStateRef.current = {
+    anyModalOpen,
+    settingsOpen,
+    saveSlotsOpen,
+    focusedIdx,
+    menuActions,
+  };
+
+  useEffect(() => {
+    return subscribeGamepadFrame((snap) => {
+      if (snap.connected) {
+        setGamepadName((prev) => (prev === snap.padName ? prev : snap.padName || 'Standard Gamepad'));
+      }
+      const st = navStateRef.current;
+      if (st.anyModalOpen) {
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          if (st.settingsOpen) setSettingsOpen(false);
+          if (st.saveSlotsOpen) {
+            setConfirmDeleteSlot(null);
+            setSaveSlotsOpen(false);
+          }
+        }
+        return;
+      }
+
+      if (snap.navDown) {
+        soundEngine.playClick();
+        setFocusedIdx((prev) => (prev + 1) % st.menuActions.length);
+      } else if (snap.navUp) {
+        soundEngine.playClick();
+        setFocusedIdx((prev) => (prev - 1 + st.menuActions.length) % st.menuActions.length);
+      } else if (snap.justPressed.confirm) {
+        st.menuActions[st.focusedIdx]?.run();
+      }
+    });
+  }, []);
 
   const toggleMute = () => {
     worldBgmEngine.unlock();
@@ -342,12 +654,50 @@ export function FurryTownTitleScreen({
     setMuted(worldBgmEngine.getStatus().muted);
   };
 
-  const cycleCrt = () => {
+  const handleBgmVolumeChange = (nextVol: number) => {
+    worldBgmEngine.unlock();
+    worldBgmEngine.setVolume(nextVol);
+    setBgmVolume(worldBgmEngine.getStatus().volume);
+    if (nextVol > 0 && muted) {
+      worldBgmEngine.setMuted(false);
+      setMuted(false);
+    }
+  };
+
+  const handleSfxVolumeChange = (nextVol: number) => {
+    soundEngine.setSfxVolume(nextVol);
+    setSfxVolume(soundEngine.getSfxVolume());
+  };
+
+  const handleSetCrt = (next: WebGL2CrtLevel) => {
     soundEngine.playClick();
-    const next: WebGL2CrtLevel =
-      crtLevel === 'off' ? 'subtle' : crtLevel === 'subtle' ? 'classic' : 'off';
     setCrtLevel(next);
     saveWebGL2Prefs({ ...loadWebGL2Prefs(), crtLevel: next });
+  };
+
+  const handleToggleFullscreen = async () => {
+    soundEngine.playClick();
+    const next = await toggleAppFullscreen();
+    setIsFullscreen(next);
+    setSteamStatus(getSteamBridgeStatus());
+  };
+
+  const handleCloudSync = async () => {
+    if (cloudSyncing) return;
+    soundEngine.playClick();
+    setCloudSyncing(true);
+    try {
+      const ok = await pushSteamCloudBackup();
+      setSteamStatus(getSteamBridgeStatus());
+      if (ok) {
+        soundEngine.playSecretUnlock();
+        showToast('Steam Cloud / 桌面云端存档备份已完成');
+      } else {
+        showToast('当前为浏览器预览模式，请使用「跨设备同步码」手动导出备份');
+      }
+    } finally {
+      setCloudSyncing(false);
+    }
   };
 
   return (
@@ -451,7 +801,7 @@ export function FurryTownTitleScreen({
 
         {/* Lower-Right Indie Menu (keeps left-center cottage & foreground characters wide open!) */}
         <div className="flex w-full flex-col items-center sm:items-end">
-          <div className="stardew-wood flex w-full max-w-[292px] flex-col gap-1.5 p-2.5">
+          <div className="stardew-wood flex w-full max-w-[312px] flex-col gap-1.5 p-2.5">
             {menuActions.map((item, idx) => {
               const focused = idx === focusedIdx;
               const isPrimary = item.id === 'continue';
@@ -459,6 +809,7 @@ export function FurryTownTitleScreen({
                 <button
                   key={item.id}
                   type="button"
+                  data-menu-id={item.id}
                   onMouseEnter={() => setFocusedIdx(idx)}
                   onClick={item.run}
                   className={`px-touch-pill flex w-full items-center justify-between !px-3 !py-2 text-left ${
@@ -475,8 +826,8 @@ export function FurryTownTitleScreen({
                     <span>{focused ? `▸ ${item.label}` : item.label}</span>
                   </span>
                   {item.sub && (
-                    <span className="inline-flex max-w-[115px] items-center gap-1 truncate text-[10px] font-bold opacity-85">
-                      {isPrimary && hasExistingSave && <PixelUiIcon name="honey" size={11} />}
+                    <span className="inline-flex max-w-[116px] items-center gap-1 truncate text-[10px] font-bold opacity-85">
+                      {isPrimary && hasActiveSave && <PixelUiIcon name="honey" size={11} />}
                       <span className="truncate">{item.sub}</span>
                     </span>
                   )}
@@ -485,9 +836,9 @@ export function FurryTownTitleScreen({
             })}
           </div>
 
-          {quitHint && (
+          {statusToast && !anyModalOpen && (
             <div className="stardew-tag mt-2 px-3 py-1 text-[11px] font-black">
-              {quitHint}
+              {statusToast}
             </div>
           )}
         </div>
@@ -495,65 +846,449 @@ export function FurryTownTitleScreen({
 
       {/* Bottom Version & Controls Strip */}
       <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-3 text-[11px] font-black text-[#fef3d6] sm:px-6">
-        <span className="px-plate">{EDITION.versionLabel}</span>
+        <div className="flex items-center gap-1.5">
+          <span className="px-plate">{EDITION.versionLabel}</span>
+          {gamepadName && (
+            <span
+              data-testid="title-gamepad-pill"
+              className="px-plate inline-flex items-center gap-1"
+              title={gamepadName}
+            >
+              <PixelUiIcon name="gamepad" size={12} />
+              <span>手柄已连接</span>
+            </span>
+          )}
+        </div>
         <span className="px-plate hidden sm:inline-flex">
-          ↑↓ 选择 · Enter 进入 · 100% 离线本地存档
+          {gamepadName
+            ? '↑↓ / 十字键 选择 · Enter / A 进入 · 100% 离线本地存档'
+            : '↑↓ / 十字键 选择 · Enter / A 进入 · 100% 离线本地存档'}
         </span>
       </div>
 
-      {/* Inline Settings Modal */}
-      {settingsOpen && (
+      {/* 3-Slot Independent Save Picker Pixel Modal */}
+      {saveSlotsOpen && (
         <div
-          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setSettingsOpen(false)}
+          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-3 sm:p-5"
+          onClick={() => {
+            setConfirmDeleteSlot(null);
+            setSaveSlotsOpen(false);
+          }}
         >
           <div
-            className="stardew-wood w-full max-w-sm p-4"
+            data-px-theme="cabin"
+            data-testid="save-slots-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="选择存档槽位"
+            className="px-modal max-h-[92vh] w-full max-w-3xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#b88246] pb-2">
-              <div className="flex items-center gap-2 text-sm font-black text-[#2a170b]">
-                <PixelUiIcon name="settings" size={16} />
-                <span>《{EDITION.appTitle}》系统设置</span>
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2">
+                <PixelUiIcon name="save" size={18} />
+                <h2 className="text-sm font-black sm:text-base">
+                  冒险存档槽位 ({usedSlotsCount}/3 已用)
+                </h2>
               </div>
               <button
                 type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="px-btn !min-h-[24px] !px-2 text-[11px]"
+                aria-label="关闭存档面板"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setConfirmDeleteSlot(null);
+                  setSaveSlotsOpen(false);
+                }}
+                className="px-close text-xs font-black"
               >
-                关闭
+                ×
               </button>
             </div>
 
-            <div className="mt-3 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={toggleMute}
-                className="px-btn justify-between !py-2"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <PixelUiIcon name={muted ? 'mute' : 'music'} size={14} />
-                  <span>背景音乐与音效</span>
-                </span>
-                <span className="px-plate !py-0.5 text-[10px]">
-                  {muted ? '已静音' : '开启'}
-                </span>
-              </button>
+            <div className="overflow-y-auto p-4">
+              {statusToast && (
+                <div className="mb-3 flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+                  <PixelUiIcon name="check" size={14} />
+                  <span>{statusToast}</span>
+                </div>
+              )}
 
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {slots.map((slot) => {
+                  const isActive = slot.slotId === activeSlotId;
+                  const isConfirmingDelete = confirmDeleteSlot === slot.slotId;
+
+                  return (
+                    <div
+                      key={slot.slotId}
+                      data-testid={`save-slot-card-${slot.slotId}`}
+                      className="px-card flex flex-col justify-between p-3"
+                      style={
+                        isActive
+                          ? { outline: '2px solid #e7a93b', outlineOffset: '-4px' }
+                          : undefined
+                      }
+                    >
+                      <div>
+                        {/* Card Top Badge Row */}
+                        <div className="flex items-center justify-between border-b-2 border-[#c79557] pb-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-plate !py-0.5 text-[11px]">
+                              存档 {slot.slotId}
+                            </span>
+                            {isActive && (
+                              <span className="border-2 border-[#2a170b] bg-[#3bb873] px-1.5 py-0.5 text-[10px] font-black text-[#f3fff8]">
+                                当前
+                              </span>
+                            )}
+                          </div>
+                          {!slot.empty && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                              <PixelUiIcon name="clock" size={11} />
+                              <span>{formatSlotTimestamp(slot.updatedAt)}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Populated Slot Content */}
+                        {!slot.empty ? (
+                          <div className="mt-2.5 flex flex-col gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <SlotPortraitCanvas character={slot.character} pet={slot.pet} />
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-black text-[#2a170b]">
+                                  {slot.charName}
+                                </div>
+                                <div className="mt-0.5 truncate text-[11px] font-bold text-[#754a26]">
+                                  {getSpeciesLabel(slot.species)}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-1 border-2 border-[#c79557] bg-[#f7e7c5] p-1.5 text-[10px] font-black text-[#3b210e]">
+                              <div className="flex flex-col items-center gap-0.5">
+                                <PixelUiIcon name="honey" size={13} />
+                                <span>{slot.honeyCoins}</span>
+                              </div>
+                              <div className="flex flex-col items-center gap-0.5">
+                                <PixelUiIcon name="trophy" size={13} />
+                                <span>
+                                  {slot.achievementsUnlocked}/{slot.achievementsTotal}
+                                </span>
+                              </div>
+                              <div className="flex flex-col items-center gap-0.5">
+                                <PixelUiIcon name="sword" size={13} />
+                                <span>{slot.dungeonClears} 次</span>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          /* Empty Slot Content */
+                          <div className="mt-3 flex flex-col items-center gap-2 py-2 text-center">
+                            <div className="flex h-12 w-12 items-center justify-center border-2 border-dashed border-[#b88246] bg-[#f6e6c4]">
+                              <PixelUiIcon name="sparkle" size={20} />
+                            </div>
+                            <div className="text-xs font-black text-[#5c3618]">空存档槽位</div>
+                            <input
+                              type="text"
+                              maxLength={12}
+                              value={newSlotNames[slot.slotId]}
+                              onChange={(e) =>
+                                setNewSlotNames((prev) => ({
+                                  ...prev,
+                                  [slot.slotId]: e.target.value,
+                                }))
+                              }
+                              placeholder="自定义昵称（可选）"
+                              aria-label={`存档 ${slot.slotId} 角色昵称`}
+                              className="w-full border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-xs font-bold text-[#2a170b] outline-none focus:border-[#b47822]"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Slot Action Buttons */}
+                      <div className="mt-3 flex flex-col gap-1.5 border-t-2 border-[#d4a96f] pt-2.5">
+                        {!slot.empty ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleEnterSlot(slot.slotId)}
+                              className="px-touch-pill px-touch-honey flex w-full items-center justify-center gap-1.5 !py-1.5 text-xs font-black"
+                            >
+                              <PixelUiIcon name="play" size={14} />
+                              <span>进入此档</span>
+                            </button>
+
+                            {isConfirmingDelete ? (
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleConfirmDeleteSlot(slot.slotId)}
+                                  className="px-touch-pill px-touch-carmine flex items-center justify-center gap-1 !py-1 text-[11px] font-black"
+                                >
+                                  <PixelUiIcon name="trash" size={12} />
+                                  <span>确认删除</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    soundEngine.playClick();
+                                    setConfirmDeleteSlot(null);
+                                  }}
+                                  className="px-touch-pill px-touch-parchment flex items-center justify-center !py-1 text-[11px] font-black"
+                                >
+                                  取消
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                {firstEmptySlotId !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDuplicateSlot(slot.slotId)}
+                                    className="px-btn flex-1 justify-center !min-h-[28px] !px-2 text-[11px]"
+                                    title={`复制到 存档 ${firstEmptySlotId}`}
+                                  >
+                                    <PixelUiIcon name="copy" size={12} />
+                                    <span>复制到空槽</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    soundEngine.playClick();
+                                    setConfirmDeleteSlot(slot.slotId);
+                                  }}
+                                  className="px-btn justify-center !min-h-[28px] !px-2 text-[11px]"
+                                  aria-label={`删除存档 ${slot.slotId}`}
+                                >
+                                  <PixelUiIcon name="trash" size={12} />
+                                  <span>删除</span>
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleCreateSlot(slot.slotId)}
+                            className="px-touch-pill px-touch-herb flex w-full items-center justify-center gap-1.5 !py-1.5 text-xs font-black"
+                          >
+                            <PixelUiIcon name="play" size={14} />
+                            <span>新建冒险存档</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Footer: Cross-device Sync + Steam Cloud Status */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSaveSlotsOpen(false);
+                    onOpenBackup();
+                  }}
+                  className="px-btn !min-h-[30px] !px-3 text-xs"
+                >
+                  <PixelUiIcon name="backup" size={14} />
+                  <span>跨设备同步码 / 备份</span>
+                </button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-plate inline-flex items-center gap-1.5 text-[11px]">
+                    <PixelUiIcon name={steamStatus.steamConnected ? 'check' : 'save'} size={12} />
+                    <span>{steamStatus.modeLabel}</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-[#754a26]">Esc / B 返回</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upgraded Audio / Video / Steam Settings Modal */}
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-4"
+          onClick={() => setSettingsOpen(false)}
+        >
+          <div
+            data-px-theme="cabin"
+            data-testid="title-settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="画面与音频设置"
+            className="px-modal max-h-[92vh] w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2">
+                <PixelUiIcon name="settings" size={17} />
+                <h2 className="text-sm font-black">《{EDITION.appTitle}》画面与音频设置</h2>
+              </div>
               <button
                 type="button"
-                onClick={cycleCrt}
-                className="px-btn justify-between !py-2"
+                aria-label="关闭设置"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSettingsOpen(false);
+                }}
+                className="px-close text-xs font-black"
               >
-                <span className="inline-flex items-center gap-1.5">
+                ×
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3 overflow-y-auto p-4">
+              {statusToast && (
+                <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-black text-[#3b210e]">
+                  <PixelUiIcon name="check" size={13} />
+                  <span>{statusToast}</span>
+                </div>
+              )}
+
+              {/* Independent BGM Volume + Mute */}
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name={muted ? 'mute' : 'music'} size={14} />
+                    <span>背景音乐音量</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-plate !py-0.5 text-[10px]">
+                      {muted ? '静音' : `${Math.round(bgmVolume * 100)}%`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={toggleMute}
+                      className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                    >
+                      {muted ? '取消静音' : '静音'}
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(bgmVolume * 100)}
+                  onChange={(e) => handleBgmVolumeChange(Number(e.target.value) / 100)}
+                  aria-label="背景音乐音量"
+                  className="mt-2 w-full accent-[#b47822]"
+                />
+              </div>
+
+              {/* Independent SFX Volume + Test Chime */}
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name="volume" size={14} />
+                    <span>互动音效音量</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-plate !py-0.5 text-[10px]">
+                      {Math.round(sfxVolume * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => soundEngine.playSecretUnlock()}
+                      className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                    >
+                      试听
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(sfxVolume * 100)}
+                  onChange={(e) => handleSfxVolumeChange(Number(e.target.value) / 100)}
+                  aria-label="互动音效音量"
+                  className="mt-2 w-full accent-[#b47822]"
+                />
+              </div>
+
+              {/* CRT Scanline Filter */}
+              <div className="px-card p-3">
+                <div className="flex items-center gap-1.5 text-xs font-black">
                   <PixelUiIcon name="arcade" size={14} />
-                  <span>复古 CRT 像素滤镜</span>
+                  <span>CRT 扫描线滤镜</span>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'off', label: '关闭' },
+                      { id: 'subtle', label: '轻度' },
+                      { id: 'classic', label: '经典' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={crtLevel === opt.id ? 'true' : 'false'}
+                      onClick={() => handleSetCrt(opt.id)}
+                      className={`px-btn justify-center !min-h-[28px] text-[11px] ${
+                        crtLevel === opt.id ? 'px-btn-accent' : ''
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Window / Fullscreen Toggle */}
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                className="px-btn justify-between !py-2 text-xs"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="fullscreen" size={14} />
+                  <span>窗口 / 全屏切换</span>
                 </span>
                 <span className="px-plate !py-0.5 text-[10px]">
-                  {crtLevel === 'classic' ? '经典' : crtLevel === 'subtle' ? '轻度' : '关闭'}
+                  {isFullscreen ? '当前：全屏' : '当前：窗口'}
                 </span>
               </button>
 
+              {/* Steam / Desktop Bridge + Cloud Backup */}
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name="save" size={14} />
+                    <span>Steam / 桌面桥接</span>
+                  </span>
+                  <span className="px-plate !py-0.5 text-[10px]">{steamStatus.modeLabel}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-[#754a26]">
+                    玩家：{steamStatus.playerName}
+                    {steamStatus.cloudSyncedAt
+                      ? ` · 上次云备份 ${formatSlotTimestamp(steamStatus.cloudSyncedAt)}`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={cloudSyncing}
+                    onClick={handleCloudSync}
+                    className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                  >
+                    <PixelUiIcon name="backup" size={12} />
+                    <span>{cloudSyncing ? '同步中...' : '云端备份'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Cross-device sync shortcut */}
               <button
                 type="button"
                 onClick={() => {
@@ -561,7 +1296,7 @@ export function FurryTownTitleScreen({
                   setSettingsOpen(false);
                   onOpenBackup();
                 }}
-                className="px-btn justify-between !py-2"
+                className="px-btn justify-between !py-2 text-xs"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <PixelUiIcon name="backup" size={14} />
@@ -569,10 +1304,10 @@ export function FurryTownTitleScreen({
                 </span>
                 <span className="px-plate !py-0.5 text-[10px]">打开</span>
               </button>
-            </div>
 
-            <div className="mt-3 border-t-2 border-[#b88246] pt-2 text-[10px] font-bold text-[#754a26]">
-              离线原生运行 · 字体：方舟像素体（SIL OFL 1.1）· 发行目标：{EDITION.target}
+              <div className="border-t-2 border-[#b88246] pt-2 text-[10px] font-bold text-[#754a26]">
+                离线原生运行 · 字体：方舟像素体（SIL OFL 1.1）· 发行目标：{EDITION.target} · Esc / B 关闭
+              </div>
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Gamepad2, Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -52,12 +53,12 @@ type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' 
 
 type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
 
-const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoji: string }> = [
-  { id: 'all', label: '全部 29', emoji: '🕹️' },
-  { id: 'flagship', label: '大型/3D/竞速', emoji: '🌌' },
-  { id: 'action', label: '动作/射击/音游', emoji: '⚡' },
-  { id: 'board', label: '棋牌/桌游/大富翁', emoji: '🃏' },
-  { id: 'puzzle', label: '益智/刷题/消消', emoji: '🧩' },
+const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; icon: PixelUiIconName }> = [
+  { id: 'all', label: '全部 29', icon: 'arcade' },
+  { id: 'flagship', label: '大型/3D/竞速', icon: 'cube3d' },
+  { id: 'action', label: '动作/射击/音游', icon: 'sword' },
+  { id: 'board', label: '棋牌/桌游/大富翁', icon: 'crown' },
+  { id: 'puzzle', label: '益智/刷题/消消', icon: 'book' },
 ];
 
 const ARCADE_GAMES: Array<{
@@ -512,9 +513,9 @@ export function FurryArcadeHubModal({
             {/* Header */}
             <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
               <div className="flex items-center gap-2">
-                <Gamepad2 className="h-5 w-5 text-cyan-300 [@media(max-height:540px)]:h-4 [@media(max-height:540px)]:w-4" />
+                <PixelUiIcon name="arcade" size={20} />
                 <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
-                  🕹️ 福瑞像素游艺厅
+                  福瑞像素游艺厅
                 </h2>
                 <span className="px-plate text-[10px] sm:text-[11px]">
                   {ARCADE_GAMES.length} 款机台
@@ -522,8 +523,9 @@ export function FurryArcadeHubModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="px-plate text-amber-200">
-                  🍯 {coins}
+                <span className="px-plate inline-flex items-center gap-1 text-amber-200">
+                  <PixelUiIcon name="honey" size={14} />
+                  <span>{coins}</span>
                 </span>
                 <button
                   type="button"
@@ -535,7 +537,8 @@ export function FurryArcadeHubModal({
                   title="传送至可漫游的实体像素游艺厅房间，点击微缩游戏机台游玩"
                   className="px-btn"
                 >
-                  🏛️ 实体游艺厅
+                  <PixelUiIcon name="hall" size={15} />
+                  <span>实体游艺厅</span>
                 </button>
                 {onOpenGameCards && (
                   <button
@@ -547,7 +550,8 @@ export function FurryArcadeHubModal({
                     }}
                     className="px-btn"
                   >
-                    🎮 名片墙
+                    <PixelUiIcon name="gamepad" size={15} />
+                    <span>名片墙</span>
                   </button>
                 )}
                 <button
@@ -584,7 +588,7 @@ export function FurryArcadeHubModal({
                     }}
                     className={`px-btn shrink-0 ${isActive ? 'px-btn-accent' : ''}`}
                   >
-                    <span>{cat.emoji}</span>
+                    <PixelUiIcon name={cat.icon} size={15} />
                     <span>{cat.label}</span>
                     {cat.id !== 'all' && (
                       <span className="rounded-[2px] bg-black/30 px-1 text-[10px] opacity-85">{count}</span>
@@ -618,7 +622,7 @@ export function FurryArcadeHubModal({
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2 text-[11px] font-black text-amber-300">
                     <span className="inline-flex items-center gap-1">
-                      <Sparkles className="h-3 w-3" />
+                      <PixelUiIcon name="play" size={13} />
                       立即开玩
                     </span>
                     <span className="transition-transform group-hover:translate-x-1">▶</span>
@@ -662,10 +666,10 @@ export function FurryArcadeHubModal({
           fallback={
             <div data-px-theme="arcade" className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 text-2xl animate-pulse">
-                  <span>🌌</span>
-                  <span>🐾</span>
-                  <span>✨</span>
+                <div className="flex items-center gap-2 animate-pulse">
+                  <PixelUiIcon name="cube3d" size={24} />
+                  <PixelUiIcon name="paw" size={24} />
+                  <PixelUiIcon name="sparkle" size={24} />
                 </div>
                 <div className="text-sm font-black tracking-wide text-cyan-200">
                   加载 3D 星穹滑翔跑酷中...
@@ -787,10 +791,10 @@ export function FurryArcadeHubModal({
           fallback={
             <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 text-2xl animate-pulse">
-                  <span>📐</span>
-                  <span>∫</span>
-                  <span>✨</span>
+                <div className="flex items-center gap-2 animate-pulse">
+                  <PixelUiIcon name="book" size={24} />
+                  <PixelUiIcon name="star" size={24} />
+                  <PixelUiIcon name="sparkle" size={24} />
                 </div>
                 <div className="text-sm font-black tracking-wide text-amber-200">
                   加载吉米多维奇数学分析自习室中...
@@ -811,10 +815,10 @@ export function FurryArcadeHubModal({
           fallback={
             <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 text-2xl animate-pulse">
-                  <span>💻</span>
-                  <span>⚡</span>
-                  <span>✨</span>
+                <div className="flex items-center gap-2 animate-pulse">
+                  <PixelUiIcon name="keyboard" size={24} />
+                  <PixelUiIcon name="star" size={24} />
+                  <PixelUiIcon name="sparkle" size={24} />
                 </div>
                 <div className="text-sm font-black tracking-wide text-cyan-200">
                   加载力扣热题 100 在线判题工坊中...
@@ -835,10 +839,10 @@ export function FurryArcadeHubModal({
           fallback={
             <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 text-2xl animate-pulse">
-                  <span>🎓</span>
-                  <span>📖</span>
-                  <span>✨</span>
+                <div className="flex items-center gap-2 animate-pulse">
+                  <PixelUiIcon name="book" size={24} />
+                  <PixelUiIcon name="trophy" size={24} />
+                  <PixelUiIcon name="sparkle" size={24} />
                 </div>
                 <div className="text-sm font-black tracking-wide text-emerald-200">
                   加载高考六科学院中...

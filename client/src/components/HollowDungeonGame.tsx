@@ -50,6 +50,7 @@ import {
   type DungeonTouchAction,
   type TouchDirectionState,
 } from './DungeonTouchControls';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { KeybindSettingsModal } from './KeybindSettingsModal';
 import { FurryClassSelectModal, type SavedRoguelikeRunSummary } from './FurryClassSelectModal';
 import { DungeonMiniMap } from './DungeonMiniMap';
@@ -2087,7 +2088,10 @@ export function HollowDungeonGame({
   const [portraitHintDismissed, setPortraitHintDismissed] = useState(false);
   const lastRealMouseMoveRef = useRef<number>(0);
   const lastTouchPointerRef = useRef<number>(0);
+  const kbHeldCodesRef = useRef<Set<string>>(new Set());
   const touchHeldCodesRef = useRef<Set<string>>(new Set());
+  const gamepadHeldByActionRef = useRef<Partial<Record<DungeonActionId, string>>>({});
+  const gamepadHealHoldMsRef = useRef<number>(0);
   const touchDirRef = useRef<TouchDirectionState>({
     left: false,
     right: false,
@@ -2101,15 +2105,72 @@ export function HollowDungeonGame({
     return slots?.[0] ?? slots?.[1] ?? null;
   }, []);
 
+  const isCodeHeldByGamepad = useCallback((code: string): boolean => {
+    const heldMap = gamepadHeldByActionRef.current;
+    for (const key in heldMap) {
+      if (heldMap[key as DungeonActionId] === code) return true;
+    }
+    return false;
+  }, []);
+
+  const clearAllGamepadInputs = useCallback(() => {
+    const sim = simRef.current;
+    const heldMap = gamepadHeldByActionRef.current;
+    const codes = Object.values(heldMap);
+    gamepadHeldByActionRef.current = {};
+    gamepadHealHoldMsRef.current = 0;
+    for (const code of codes) {
+      if (
+        code &&
+        !kbHeldCodesRef.current.has(code) &&
+        !touchHeldCodesRef.current.has(code)
+      ) {
+        sim.keys.delete(code);
+      }
+    }
+  }, []);
+
+  const setGamepadActionState = useCallback(
+    (action: DungeonActionId, pressed: boolean, forceJustPressed = false) => {
+      const sim = simRef.current;
+      const heldMap = gamepadHeldByActionRef.current;
+      const prevCode = heldMap[action];
+      if (pressed) {
+        const code = prevCode ?? getPrimaryActionCode(action);
+        if (!code) return;
+        const wasHeldByPad = prevCode !== undefined;
+        heldMap[action] = code;
+        const wasDown = sim.keys.has(code);
+        sim.keys.add(code);
+        if ((!wasDown && !wasHeldByPad) || forceJustPressed) {
+          sim.justPressed.add(code);
+        }
+      } else {
+        if (prevCode === undefined) return;
+        delete heldMap[action];
+        if (
+          !isCodeHeldByGamepad(prevCode) &&
+          !kbHeldCodesRef.current.has(prevCode) &&
+          !touchHeldCodesRef.current.has(prevCode)
+        ) {
+          sim.keys.delete(prevCode);
+        }
+      }
+    },
+    [getPrimaryActionCode, isCodeHeldByGamepad]
+  );
+
   const clearAllTouchInputs = useCallback(() => {
     const sim = simRef.current;
     for (const code of touchHeldCodesRef.current) {
-      sim.keys.delete(code);
+      if (!kbHeldCodesRef.current.has(code) && !isCodeHeldByGamepad(code)) {
+        sim.keys.delete(code);
+      }
     }
     touchHeldCodesRef.current.clear();
     touchDirRef.current = { left: false, right: false, up: false, down: false };
     touchActionHeldRef.current = {};
-  }, []);
+  }, [isCodeHeldByGamepad]);
 
   const setTouchKeyState = useCallback(
     (action: DungeonActionId, pressed: boolean) => {
@@ -2123,10 +2184,12 @@ export function HollowDungeonGame({
         if (!wasDown) sim.justPressed.add(code);
       } else {
         touchHeldCodesRef.current.delete(code);
-        sim.keys.delete(code);
+        if (!kbHeldCodesRef.current.has(code) && !isCodeHeldByGamepad(code)) {
+          sim.keys.delete(code);
+        }
       }
     },
-    [getPrimaryActionCode]
+    [getPrimaryActionCode, isCodeHeldByGamepad]
   );
 
   const handleTouchDirectionChange = useCallback(
@@ -2188,9 +2251,11 @@ export function HollowDungeonGame({
     setShowKeybinds(false);
     simRef.current.keys.clear();
     simRef.current.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
     setEditingTouchLayout(true);
-  }, [clearAllTouchInputs]);
+  }, [clearAllTouchInputs, clearAllGamepadInputs]);
 
   useEffect(() => {
     const updateViewport = () => {
@@ -2265,9 +2330,10 @@ export function HollowDungeonGame({
   }, [showTouchGamepad, clearAllTouchInputs]);
 
   useEffect(() => {
-    // Clear transient touch-held keys cleanly on floor switches
+    // Clear transient touch/gamepad-held keys cleanly on floor switches
     clearAllTouchInputs();
-  }, [floorMap.floorCode, clearAllTouchInputs]);
+    clearAllGamepadInputs();
+  }, [floorMap.floorCode, clearAllTouchInputs, clearAllGamepadInputs]);
 
   useEffect(() => {
     // Prevent stale combat buttons across room transitions while preserving held joystick movement
@@ -5689,6 +5755,7 @@ export function HollowDungeonGame({
 
       const code = normalizeKeyboardEvent(e);
       if (!code) return;
+      kbHeldCodesRef.current.add(code);
       if (!simRef.current.keys.has(code)) {
         simRef.current.justPressed.add(code);
       }
@@ -5696,7 +5763,12 @@ export function HollowDungeonGame({
     };
     const up = (e: KeyboardEvent) => {
       const code = normalizeKeyboardEvent(e);
-      if (code) simRef.current.keys.delete(code);
+      if (code) {
+        kbHeldCodesRef.current.delete(code);
+        if (!touchHeldCodesRef.current.has(code) && !isCodeHeldByGamepad(code)) {
+          simRef.current.keys.delete(code);
+        }
+      }
     };
     const mouseMove = (e: MouseEvent) => {
       if (
@@ -5717,12 +5789,19 @@ export function HollowDungeonGame({
     };
     const mouseUp = (e: MouseEvent) => {
       const code = normalizeMouseButton(e.button);
-      if (code) simRef.current.keys.delete(code);
+      if (code) {
+        kbHeldCodesRef.current.delete(code);
+        if (!touchHeldCodesRef.current.has(code) && !isCodeHeldByGamepad(code)) {
+          simRef.current.keys.delete(code);
+        }
+      }
     };
     const onBlur = () => {
       simRef.current.keys.clear();
       simRef.current.justPressed.clear();
+      kbHeldCodesRef.current.clear();
       clearAllTouchInputs();
+      clearAllGamepadInputs();
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -5736,7 +5815,228 @@ export function HollowDungeonGame({
       window.removeEventListener('mouseup', mouseUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, []);
+  }, [clearAllTouchInputs, clearAllGamepadInputs, isCodeHeldByGamepad]);
+
+  // Native Gamepad Controls (Xbox / PS / Switch / Steam Deck via W3C Gamepad API)
+  useEffect(() => {
+    const isTypingInInput = (): boolean => {
+      if (typeof document === 'undefined') return false;
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return false;
+      const tag = el.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        el.isContentEditable
+      );
+    };
+
+    let lastFrameMs = performance.now();
+
+    const unsub = subscribeGamepadFrame((snap) => {
+      const now = performance.now();
+      const dt = Math.min(64, Math.max(0, now - lastFrameMs));
+      lastFrameMs = now;
+
+      if (!snap.connected || isTypingInInput()) {
+        clearAllGamepadInputs();
+        return;
+      }
+
+      // Popup dismissal with A / B / Start
+      if (popupRef.current !== null) {
+        clearAllGamepadInputs();
+        if (
+          snap.justPressed.confirm ||
+          snap.justPressed.cancel ||
+          snap.justPressed.start
+        ) {
+          dismissPopup();
+        }
+        return;
+      }
+
+      // Start button toggles pause/menu or closes active overlays / skips cutscene cleanly
+      if (snap.justPressed.start) {
+        if (showKeybindsRef.current) {
+          setShowKeybinds(false);
+          soundEngine.playClick();
+          return;
+        }
+        if (editingTouchLayoutRef.current) {
+          setEditingTouchLayout(false);
+          soundEngine.playClick();
+          return;
+        }
+        if (mapExpandedRef.current) {
+          setMapExpanded(false);
+          soundEngine.playClick();
+          return;
+        }
+        if (trainingPickerOpenRef.current) {
+          setTrainingPickerOpen(false);
+          trainingPickerOpenRef.current = false;
+          soundEngine.playClick();
+          return;
+        }
+        if (showCodexRef.current) {
+          setShowCodex(false);
+          showCodexRef.current = false;
+          soundEngine.playClick();
+          return;
+        }
+        if (isCutsceneActive(simRef.current.cam)) {
+          skipCutscene(simRef.current.cam);
+          return;
+        }
+        if (
+          !showClassSelectRef.current &&
+          !showInstructorRef.current &&
+          !showAdminRef.current &&
+          !hallOfGodsOpenRef.current &&
+          relicDraftRef.current === null &&
+          bossPostDraftRef.current === null &&
+          !bossRushClearedRef.current &&
+          victoryCertRef.current === null &&
+          endlessIntermissionRef.current === null &&
+          endlessGameOverRef.current === null
+        ) {
+          setMenuOpen((prev) => {
+            const next = !prev;
+            if (next) clearAllGamepadInputs();
+            return next;
+          });
+          soundEngine.playClick();
+          return;
+        }
+      }
+
+      // Pause/menu open: B closes cleanly, gameplay actions stay paused
+      if (menuOpenRef.current) {
+        clearAllGamepadInputs();
+        if (snap.justPressed.cancel) {
+          setMenuOpen(false);
+          soundEngine.playClick();
+        }
+        return;
+      }
+
+      // Blocking modals suspend gameplay input cleanly
+      if (
+        showClassSelectRef.current ||
+        showKeybindsRef.current ||
+        editingTouchLayoutRef.current ||
+        victoryCertRef.current !== null ||
+        mapExpandedRef.current ||
+        showInstructorRef.current ||
+        showAdminRef.current ||
+        showCodexRef.current ||
+        hallOfGodsOpenRef.current ||
+        trainingPickerOpenRef.current ||
+        relicDraftRef.current !== null ||
+        bossPostDraftRef.current !== null ||
+        bossRushClearedRef.current ||
+        endlessIntermissionRef.current !== null ||
+        endlessGameOverRef.current !== null
+      ) {
+        clearAllGamepadInputs();
+        return;
+      }
+
+      // Select button toggles full dungeon map cleanly
+      if (snap.justPressed.select) {
+        clearAllGamepadInputs();
+        setMapExpanded((v) => !v);
+        soundEngine.playClick();
+        return;
+      }
+
+      // LB / RB cycle equipped weapon slots cleanly
+      if (snap.justPressed.rb) {
+        const len = inventoryRef.current.length;
+        if (len > 1) {
+          const nextIdx = (activeSlotRef.current + 1) % len;
+          activeSlotRef.current = nextIdx;
+          setActiveSlot(nextIdx);
+          soundEngine.playClick();
+        }
+      } else if (snap.justPressed.lb) {
+        const len = inventoryRef.current.length;
+        if (len > 1) {
+          const prevIdx = (activeSlotRef.current - 1 + len) % len;
+          activeSlotRef.current = prevIdx;
+          setActiveSlot(prevIdx);
+          soundEngine.playClick();
+        }
+      }
+
+      // Directional stick / D-pad movement
+      const moveLeft = snap.moveX < -0.25;
+      const moveRight = snap.moveX > 0.25;
+      const moveUp = snap.moveY < -0.45;
+      const moveDown = snap.moveY > 0.45;
+
+      // Release stationary mouse aim lock while actively playing with gamepad
+      const hasActiveGamepadInput =
+        moveLeft ||
+        moveRight ||
+        moveUp ||
+        moveDown ||
+        snap.held.confirm ||
+        snap.held.attack ||
+        snap.held.cancel ||
+        snap.held.spell ||
+        snap.held.lt ||
+        snap.held.rt;
+      if (hasActiveGamepadInput && now - lastRealMouseMoveRef.current > 350) {
+        simRef.current.mouseActive = false;
+      }
+
+      setGamepadActionState('moveLeft', moveLeft);
+      setGamepadActionState('moveRight', moveRight);
+      setGamepadActionState('up', moveUp);
+      setGamepadActionState('down', moveDown);
+
+      // Confirm (A) -> Jump (justPressed + hold for variable jump height)
+      setGamepadActionState('jump', snap.held.confirm, snap.justPressed.confirm);
+
+      // Attack (X) -> Weapon attack (supports hold for auto-fire / combo)
+      setGamepadActionState('attack', snap.held.attack, snap.justPressed.attack);
+
+      // Cancel (B) -> Shadow Dash (justPressed)
+      setGamepadActionState('dash', snap.held.cancel, snap.justPressed.cancel);
+
+      // Spell (Y) -> Soul Blast (justPressed)
+      setGamepadActionState('spell', snap.held.spell, snap.justPressed.spell);
+
+      // LT -> Focus Heal (hold: immediate trigger + continuous focus while held)
+      if (snap.held.lt) {
+        let triggerHeal = snap.justPressed.lt;
+        if (triggerHeal) {
+          gamepadHealHoldMsRef.current = 0;
+        } else {
+          gamepadHealHoldMsRef.current += dt;
+          if (gamepadHealHoldMsRef.current >= 460) {
+            gamepadHealHoldMsRef.current -= 460;
+            triggerHeal = true;
+          }
+        }
+        setGamepadActionState('heal', true, triggerHeal);
+      } else {
+        gamepadHealHoldMsRef.current = 0;
+        setGamepadActionState('heal', false);
+      }
+
+      // RT -> Interact / Bench (justPressed)
+      setGamepadActionState('interact', snap.held.rt, snap.justPressed.rt);
+    });
+
+    return () => {
+      unsub();
+      clearAllGamepadInputs();
+    };
+  }, [clearAllGamepadInputs, setGamepadActionState]);
 
   // Main 60FPS Simulation & Multi-Screen Camera Engine
   useEffect(() => {
@@ -14899,6 +15199,7 @@ export function HollowDungeonGame({
             const code = normalizeMouseButton(e.button);
             if (!code) return;
             if (e.button !== 0) e.preventDefault();
+            kbHeldCodesRef.current.add(code);
             if (!simRef.current.keys.has(code)) {
               simRef.current.justPressed.add(code);
             }

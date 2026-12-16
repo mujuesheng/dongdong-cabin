@@ -1,0 +1,38 @@
+appId: com.furrytown.game
+productName: Furry Town
+copyright: Copyright © 2026 Furry Town Studio
+
+directories:
+  output: release
+
+asar: true
+asarUnpack:
+  - node_modules/steamworks.js/**
+
+files:
+  - main.cjs
+  - preload.cjs
+  - package.json
+
+extraResources:
+  - from: ../client/dist-steam
+    to: dist-steam
+    filter:
+      - "**/*"
+
+win:
+  artifactName: FurryTown-${version}-${arch}-${target}.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 福瑞小镇 Furry Town
