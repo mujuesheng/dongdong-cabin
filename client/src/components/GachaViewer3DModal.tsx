@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Lock, RotateCcw, Sparkles, User, X } from 'lucide-react';
+import { Lock, RotateCcw, User, X } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import {
   GACHA_ITEMS,
@@ -2109,7 +2110,30 @@ export function GachaViewer3DModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
+      data-px-theme="magic"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3"
+      style={
+        {
+          '--px-ink': '#090714',
+          '--px-head-bg': '#241c3d',
+          '--px-head-fg': '#fef3c7',
+          '--px-frame-hi': '#8b74c7',
+          '--px-frame-lo': '#140f26',
+          '--px-bg': '#15121d',
+          '--px-bg-2': '#0f0c18',
+          '--px-fg': '#f5f0ff',
+          '--px-muted': '#a89ec4',
+          '--px-accent': '#f59e0b',
+          '--px-accent-fg': '#261304',
+          '--px-btn-bg': '#322652',
+          '--px-btn-bg2': '#211938',
+          '--px-btn-hi': '#6f5ca3',
+          '--px-btn-lo': '#120d21',
+          '--px-btn-fg': '#fef3c7',
+          '--px-badge-bg': '#120d21',
+          '--px-badge-fg': '#fde68a',
+        } as React.CSSProperties
+      }
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -2120,26 +2144,27 @@ export function GachaViewer3DModal({
       aria-modal="true"
       aria-label="3D 福瑞手办展示台"
     >
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/40 bg-[#15121d] text-stone-100 shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
+      <div className="px-modal max-h-[90vh] w-full max-w-5xl text-stone-100">
         {/* Top Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#1c1728] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap gap-3 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-300">
-              <Sparkles className="h-4 w-4" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
+              <PixelUiIcon name="cube3d" size={18} />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-bold tracking-wide text-amber-100 sm:text-base">
+              <h2 className="truncate text-sm font-black tracking-wide text-amber-100 sm:text-base">
                 3D 福瑞手办 &amp; 角色展示台
               </h2>
-              <p className="truncate text-[11px] text-stone-400">
+              <p className="truncate text-[11px] text-purple-200/80">
                 WebGL 实时渲染 · 360° 交互转盘 · 灯光棚切换
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-200 sm:inline-flex">
-              🎁 已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}
+            <span className="px-plate hidden sm:inline-flex">
+              <PixelUiIcon name="treasure" size={14} />
+              <span>已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}</span>
             </span>
             <button
               type="button"
@@ -2147,7 +2172,7 @@ export function GachaViewer3DModal({
                 soundEngine.playClick();
                 onClose();
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-stone-300 transition hover:bg-white/15 hover:text-white"
+              className="px-close"
               aria-label="关闭展示台"
             >
               <X className="h-4 w-4" />
@@ -2156,9 +2181,9 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[1fr_308px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 bg-[#15121d] md:grid-cols-[1fr_308px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
-          <div className="flex min-h-0 flex-col border-b border-white/10 md:border-r md:border-b-0">
+          <div className="flex min-h-0 flex-col border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
             {/* WebGL Viewport */}
             <div
               className="relative min-h-[300px] flex-1 overflow-hidden select-none"
@@ -2173,7 +2198,7 @@ export function GachaViewer3DModal({
               {/* WebGL Fallback Notice */}
               {webglError && (
                 <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#15121d]/95 p-6 text-center">
-                  <div className="text-3xl">✨</div>
+                  <PixelUiIcon name="sparkle" size={28} />
                   <p className="mt-2 max-w-md text-xs font-semibold text-rose-300 sm:text-sm">
                     {webglError}
                   </p>
@@ -2193,13 +2218,11 @@ export function GachaViewer3DModal({
                         soundEngine.playClick();
                         setStudioId(pid);
                       }}
-                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-md transition ${
-                        active
-                          ? 'border-amber-300/80 bg-amber-400/25 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
-                          : 'border-white/15 bg-black/40 text-stone-300 hover:border-white/30 hover:bg-black/60'
-                      }`}
+                      data-active={active ? 'true' : undefined}
+                      className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
                     >
-                      {p.emoji} {p.label}
+                      <span>{p.emoji}</span>
+                      <span>{p.label}</span>
                     </button>
                   );
                 })}
@@ -2213,19 +2236,18 @@ export function GachaViewer3DModal({
                     soundEngine.playClick();
                     setAutoSpin((prev) => !prev);
                   }}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-md transition ${
-                    autoSpin
-                      ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-100'
-                      : 'border-white/15 bg-black/40 text-stone-300 hover:bg-black/60'
+                  data-active={autoSpin ? 'true' : undefined}
+                  className={`px-btn text-xs ${
+                    autoSpin ? '!border-emerald-300 !text-emerald-200' : ''
                   }`}
                 >
-                  🔄 自动旋转
+                  <span>🔄 自动旋转</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleResetView}
                   title="重置视角"
-                  className="flex items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-xs font-medium text-stone-200 backdrop-blur-md transition hover:border-white/30 hover:bg-black/60"
+                  className="px-btn text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">重置</span>
@@ -2235,7 +2257,7 @@ export function GachaViewer3DModal({
               {/* Unowned Lock Hint Banner */}
               {isLocked && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-4">
-                  <div className="flex items-center gap-2 rounded-full border border-purple-300/40 bg-black/65 px-3.5 py-1.5 text-xs font-semibold text-purple-100 shadow-lg backdrop-blur-md">
+                  <div className="flex items-center gap-2 border-2 border-amber-400/75 bg-[#120d21]/95 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[3px_3px_0_#090714]">
                     <Lock className="h-3.5 w-3.5 text-amber-300" />
                     <span>尚未拥有 · 前往风语酒馆幸运扭蛋机解锁</span>
                   </div>
@@ -2243,25 +2265,25 @@ export function GachaViewer3DModal({
               )}
 
               {/* Bottom-left Interaction Hint */}
-              <div className="pointer-events-none absolute bottom-2.5 left-3 rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[11px] text-stone-300/90 backdrop-blur-sm">
+              <div className="pointer-events-none absolute bottom-2.5 left-3 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
                 🖱️ 拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放
               </div>
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="shrink-0 border-t border-white/10 bg-[#191524] px-4 py-3">
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-4 py-3">
               {selectedId === 'avatar' || !activeItem ? (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-lg">{speciesMeta.emoji}</span>
-                      <h3 className="truncate text-sm font-bold text-amber-100">
+                      <h3 className="truncate text-sm font-black text-amber-100">
                         {character.nickname}
                       </h3>
-                      <span className="rounded-full border border-amber-400/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                      <span className="border-2 border-amber-400/60 bg-amber-950/75 px-2 py-0.5 text-[11px] font-bold text-amber-200">
                         专属 3D 角色
                       </span>
-                      <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-stone-300">
+                      <span className="border-2 border-[var(--px-ink)] bg-[#251e38] px-2 py-0.5 text-[11px] font-bold text-stone-200">
                         {speciesMeta.label}
                       </span>
                     </div>
@@ -2275,12 +2297,12 @@ export function GachaViewer3DModal({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="text-lg">{isLocked ? '🔮' : activeItem.emoji}</span>
-                      <h3 className="truncate text-sm font-bold text-stone-100">
+                      <h3 className="truncate text-sm font-black text-stone-100">
                         {activeItem.name}
                       </h3>
                       {activeRarityMeta && (
                         <span
-                          className="rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                          className="border-2 px-2 py-0.5 text-[11px] font-bold"
                           style={{
                             color: activeRarityMeta.textColor,
                             backgroundColor: activeRarityMeta.bgColor,
@@ -2292,10 +2314,10 @@ export function GachaViewer3DModal({
                       )}
                     </div>
                     <span
-                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      className={`shrink-0 border-2 px-2.5 py-0.5 text-[11px] font-bold ${
                         isLocked
-                          ? 'border-stone-600/60 bg-stone-800/80 text-stone-400'
-                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                          ? 'border-stone-600 bg-stone-900 text-stone-300'
+                          : 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200'
                       }`}
                     >
                       {isLocked ? '🔒 未解锁' : `✓ 已拥有 ×${activeOwnedCount}`}
@@ -2306,7 +2328,7 @@ export function GachaViewer3DModal({
                       ? '封印在星霜水晶中的神秘手办——前往风语酒馆幸运扭蛋机解锁后即可点亮真身！'
                       : activeItem.desc}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] italic text-amber-200/80">
+                  <p className="mt-0.5 truncate text-[11px] italic text-amber-200/85">
                     {isLocked ? '提示：前往风语酒馆幸运扭蛋机解锁' : activeItem.flavor}
                   </p>
                 </div>
@@ -2317,34 +2339,34 @@ export function GachaViewer3DModal({
           {/* Right Column: Compact Figurine Shelf */}
           <div className="flex min-h-0 flex-col bg-[#161320]">
             {/* Pinned Avatar Showcase Entry */}
-            <div className="shrink-0 border-b border-white/10 p-2.5">
+            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2.5">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   setSelectedId('avatar');
                 }}
-                className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
+                className={`flex w-full cursor-pointer items-center gap-2.5 border-2 px-3 py-2 text-left transition ${
                   selectedId === 'avatar'
-                    ? 'border-amber-400/80 bg-amber-500/20 shadow-[0_0_14px_rgba(251,191,36,0.2)]'
-                    : 'border-white/10 bg-white/[0.04] hover:border-amber-400/40 hover:bg-white/[0.08]'
+                    ? 'border-amber-300 bg-[#2d2147] shadow-[inset_0_2px_0_rgba(253,224,71,0.25),2px_2px_0_#090714]'
+                    : 'border-[var(--px-ink)] bg-[#1f1930] hover:border-amber-400/60 hover:bg-[#27203d]'
                 }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-500/20 text-lg">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70 text-lg">
                   {speciesMeta.emoji}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <User className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <span className="truncate text-xs font-bold text-amber-100">
+                    <span className="truncate text-xs font-black text-amber-100">
                       我的 3D 角色
                     </span>
                   </div>
-                  <div className="truncate text-[11px] text-stone-400">
+                  <div className="truncate text-[11px] text-stone-300">
                     {character.nickname}
                   </div>
                 </div>
-                <span className="shrink-0 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                <span className="shrink-0 border border-amber-400/60 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
                   定制
                 </span>
               </button>
@@ -2365,10 +2387,9 @@ export function GachaViewer3DModal({
                       soundEngine.playClick();
                       setFilter(tab.id);
                     }}
-                    className={`rounded-lg border py-1 text-[11px] font-semibold transition ${
-                      filter === tab.id
-                        ? 'border-amber-400/60 bg-amber-400/20 text-amber-100'
-                        : 'border-white/10 bg-white/[0.03] text-stone-400 hover:bg-white/[0.07] hover:text-stone-200'
+                    data-active={filter === tab.id ? 'true' : undefined}
+                    className={`px-btn w-full py-1 text-[11px] ${
+                      filter === tab.id ? 'px-btn-accent' : ''
                     }`}
                   >
                     {tab.label}
@@ -2380,7 +2401,7 @@ export function GachaViewer3DModal({
             {/* Scrollable 16-Item Figurine Shelf */}
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
               {filteredItems.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-3 py-8 text-center text-xs text-stone-400">
+                <div className="border-2 border-dashed border-[#4d3f70] bg-[#1c172b] px-3 py-8 text-center text-xs text-stone-300">
                   还没有扭到该分类的手办哦，快去风语酒馆的幸运扭蛋机试试手气吧！
                 </div>
               ) : (
@@ -2398,16 +2419,16 @@ export function GachaViewer3DModal({
                         soundEngine.playClick();
                         setSelectedId(item.id);
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+                      className={`flex w-full cursor-pointer items-center gap-2.5 border-2 px-2.5 py-2 text-left transition ${
                         active
-                          ? 'border-amber-300/80 bg-white/12 shadow-[0_0_12px_rgba(251,191,36,0.18)]'
+                          ? 'border-amber-300 bg-[#2d2247] shadow-[inset_0_2px_0_rgba(253,224,71,0.22),2px_2px_0_#090714]'
                           : owned
-                            ? 'border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.07]'
-                            : 'border-white/[0.06] bg-black/25 opacity-75 hover:opacity-100'
+                            ? 'border-[var(--px-ink)] bg-[#1f1930] hover:border-[#6f5ca3] hover:bg-[#261f3b]'
+                            : 'border-[var(--px-ink)] bg-[#130f1e] opacity-80 hover:opacity-100'
                       }`}
                     >
                       <div
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-base"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base"
                         style={{
                           backgroundColor: owned ? rMeta.bgColor : '#18181b',
                           borderColor: owned ? rMeta.borderColor : '#3f3f46',
@@ -2416,16 +2437,16 @@ export function GachaViewer3DModal({
                         {owned ? item.emoji : '🔒'}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-stone-100">
+                        <div className="truncate text-xs font-bold text-stone-100">
                           {item.name}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5">
                           <span
-                            className="inline-block h-1.5 w-1.5 rounded-full"
+                            className="inline-block h-2 w-2 border border-black/70"
                             style={{ backgroundColor: rMeta.color }}
                           />
                           <span
-                            className="text-[10px] font-medium"
+                            className="text-[10px] font-bold"
                             style={{ color: rMeta.textColor }}
                           >
                             {rMeta.label}
@@ -2434,11 +2455,11 @@ export function GachaViewer3DModal({
                       </div>
                       <div className="shrink-0">
                         {owned ? (
-                          <span className="rounded-md border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                          <span className="border border-emerald-400/60 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
                             ×{count}
                           </span>
                         ) : (
-                          <span className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-stone-400">
+                          <span className="border border-stone-700 bg-stone-900 px-1.5 py-0.5 text-[10px] font-bold text-stone-400">
                             未解锁
                           </span>
                         )}

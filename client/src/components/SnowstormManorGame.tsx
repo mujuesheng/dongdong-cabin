@@ -2234,7 +2234,7 @@ export function SnowstormManorGame({
     if (!showNotebook) return null;
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
         onClick={() => setShowNotebook(false)}
       >
         <div
@@ -2806,7 +2806,7 @@ export function SnowstormManorGame({
       {/* MAIN 16:9 KOI-DENSITY SNOWSTORM MANOR STAGE */}
       <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -2825,7 +2825,7 @@ export function SnowstormManorGame({
           {/* Top-Center Toast Pill */}
           {toast && (
             <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 border-2 px-3 py-1 text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] ${
                 toast.tone === 'unlock'
                   ? 'border-emerald-400/75 bg-emerald-950/92 text-emerald-100'
                   : toast.tone === 'clue'
@@ -2862,7 +2862,7 @@ export function SnowstormManorGame({
                 }
               >
                 <div
-                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
+                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto border-2 px-2.5 py-1.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
                     isNarratorBeat
                       ? 'border-sky-400/70 bg-[#10182d]/95 text-sky-100'
                       : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
@@ -2895,7 +2895,7 @@ export function SnowstormManorGame({
             {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
               <div
                 onClick={advanceBeat}
-                className="pointer-events-auto no-scrollbar absolute right-3 bottom-2.5 left-3 z-20 max-h-[54cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+                className="pointer-events-auto no-scrollbar absolute right-3 bottom-2.5 left-3 z-20 max-h-[54cqh] cursor-pointer overflow-y-auto border-2 border-amber-400/80 bg-[#0d1220]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
               >
                 <div className="flex items-center justify-between text-xs font-black text-amber-300">
                   <span>{resolvedSpeakerName}</span>
@@ -3122,7 +3122,7 @@ export function SnowstormManorGame({
         {mobileMenuOpen && (
           <>
             <div
-              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+              className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
             <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
@@ -3429,7 +3429,7 @@ export function SnowstormManorGame({
       {/* 1-Step High-Risk Taboo Prompt for Dining Hall Poisoned Blackberry Wine Chalice */}
       {showWineTrapPrompt && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
           onClick={() => setShowWineTrapPrompt(false)}
         >
           <div

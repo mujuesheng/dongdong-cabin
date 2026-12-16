@@ -2909,27 +2909,28 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-3 backdrop-blur-sm"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onClick={onClose}
     >
       <div
-        className={`flex max-h-[94vh] w-full max-w-[820px] flex-col overflow-hidden rounded-2xl border-2 ${activeTheme.modalBorder} bg-[#080718] text-slate-100 shadow-[0_0_45px_rgba(34,211,238,0.22)]`}
+        className="px-modal relative max-h-[94vh] w-full max-w-[820px] bg-[#080718] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
         <div
-          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-700/70 bg-gradient-to-r ${activeTheme.headerBg} px-3.5 py-2`}
+          className="px-modal-head flex-wrap gap-2 px-3.5 py-2"
         >
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-cyan-400/55 bg-cyan-500/15 text-lg">
+            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
               ⚡
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-white sm:text-base">
+                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
                   ⚡ 福瑞霓虹像素弹珠台
                 </h2>
-                <span className="hidden rounded-md border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200 sm:inline-block">
+                <span className="px-badge hidden sm:inline-flex text-[10px]">
                   TIER {hud.difficultyTier}
                 </span>
               </div>
@@ -2940,7 +2941,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           </div>
 
           {/* 3 Table Theme Selector Pills */}
-          <div className="flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950/65 p-1">
+          <div className="flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-1">
             {THEME_LIST.map((t) => {
               const selected = t.id === themeId;
               return (
@@ -2951,10 +2952,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     setThemeId(t.id);
                     if (!muted) soundEngine.playClick();
                   }}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                  className={`px-2 py-1 text-[11px] font-bold border transition cursor-pointer ${
                     selected
-                      ? 'bg-gradient-to-r from-cyan-500/35 to-fuchsia-500/35 text-white ring-1 ring-cyan-300/70'
-                      : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-200'
+                      ? 'border-cyan-300 bg-[#2a1554] text-white'
+                      : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                   title={t.label}
                 >
@@ -2967,14 +2968,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
           {/* Wallet + Controls */}
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-200">
+            <div className="px-plate text-xs text-amber-200">
               <span>🍯</span>
               <span>{walletCoins}</span>
             </div>
             <button
               type="button"
               onClick={restartGame}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/80 text-slate-200 transition hover:border-amber-400/70 hover:text-amber-200"
+              className="px-btn px-btn-icon"
               title="重开一局"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -2982,7 +2983,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/80 text-slate-200 transition hover:border-cyan-400/70 hover:text-cyan-200"
+              className="px-btn px-btn-icon"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2990,7 +2991,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/50 bg-rose-500/15 text-rose-200 transition hover:bg-rose-500/30"
+              className="px-close"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -3002,7 +3003,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden p-2.5 sm:flex-row sm:items-stretch sm:p-3">
           {/* Left: 460×660 Neon Pinball Canvas Cabinet */}
           <div className="relative flex min-h-0 flex-1 items-center justify-center">
-            <div className="relative flex h-full max-h-[calc(94vh-86px)] items-center justify-center overflow-hidden rounded-xl border-2 border-slate-700/90 bg-[#050512] shadow-inner">
+            <div className="relative flex h-full max-h-[calc(94vh-86px)] items-center justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#050512] shadow-[inset_0_0_0_2px_var(--px-frame)]">
               <canvas
                 ref={canvasRef}
                 width={CANVAS_W}
@@ -3013,7 +3014,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* Multiball Live Badge */}
               {hud.isMultiball && hud.phase === 'playing' && (
-                <div className="pointer-events-none absolute left-2.5 top-2 flex items-center gap-1 rounded-full border border-amber-300/80 bg-amber-500/25 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                <div className="pointer-events-none absolute left-2.5 top-2 flex items-center gap-1 border-2 border-amber-300 bg-[#2b1708] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
                   <Sparkles className="h-3 w-3" />
                   <span>🌟 MULTIBALL ×{hud.activeBalls}</span>
                 </div>
@@ -3021,7 +3022,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* Game Over Summary Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/94 px-5 text-center">
                   <div className="text-3xl">⚡</div>
                   <h3 className="mt-1 text-2xl font-black tracking-wide text-white">
                     弹珠台结算
@@ -3030,7 +3031,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     {activeTheme.emoji} {activeTheme.label}
                   </p>
 
-                  <div className="mt-3 w-full max-w-[270px] rounded-xl border border-slate-700/90 bg-slate-900/85 p-3">
+                  <div className="px-card mt-3 w-full max-w-[270px] p-3">
                     <div className="text-[11px] font-bold text-slate-400">最终得分</div>
                     <div className="font-mono text-3xl font-black text-cyan-200">
                       {hud.score.toLocaleString()}
@@ -3058,7 +3059,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   </div>
 
                   {hud.sessionCoinsAwarded > 0 && (
-                    <div className="mt-3 rounded-lg border border-amber-400/65 bg-amber-500/20 px-3.5 py-1.5 text-xs font-black text-amber-200">
+                    <div className="mt-3 border-2 border-amber-400 bg-[#2b1908] px-3.5 py-1.5 text-xs font-black text-amber-200">
                       🍯 获得 +{hud.sessionCoinsAwarded} 蜜罐币！
                     </div>
                   )}
@@ -3067,7 +3068,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     <button
                       type="button"
                       onClick={restartGame}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-gradient-to-r from-cyan-500 via-sky-500 to-fuchsia-500 px-5 py-2 text-xs font-black text-white transition hover:brightness-110 active:scale-95"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>再来一局</span>
@@ -3075,7 +3076,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     <button
                       type="button"
                       onClick={onClose}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -3088,7 +3089,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           {/* Right: Compact Telemetry HUD & Interactive Tactile Controls */}
           <div className="flex w-full shrink-0 flex-col justify-between gap-2 sm:w-[290px]">
             {/* Scoreboard Card */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#110f29]/95 p-3">
+            <div className="px-card p-3">
               <div className="flex items-center justify-between text-[11px] font-bold">
                 <span className="text-slate-400">实时得分</span>
                 <span className="inline-flex items-center gap-1 text-amber-300">
@@ -3100,19 +3101,19 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <span className="font-mono text-2xl font-black tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
-                <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-black text-cyan-200">
+                <span className="px-badge font-mono text-xs text-cyan-200">
                   ×{hud.multiplier}
                 </span>
               </div>
 
               <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-slate-800 pt-2">
-                <div className="rounded-lg bg-slate-900/75 px-2 py-1.5">
+                <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-2 py-1.5">
                   <div className="text-[10px] text-slate-400">剩余弹珠</div>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     {Array.from({ length: INITIAL_BALLS }).map((_, idx) => (
                       <span
                         key={idx}
-                        className={`h-3 w-3 rounded-full border ${
+                        className={`h-3 w-3 rounded-full px-keep-circle border ${
                           idx < hud.ballsLeft
                             ? 'border-cyan-200 bg-cyan-400'
                             : 'border-slate-700 bg-slate-800'
@@ -3124,7 +3125,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     </span>
                   </div>
                 </div>
-                <div className="rounded-lg bg-slate-900/75 px-2 py-1.5">
+                <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-2 py-1.5">
                   <div className="text-[10px] text-slate-400">球台状态</div>
                   <div className="mt-0.5 truncate text-xs font-black text-amber-300">
                     {hud.isMultiball
@@ -3136,7 +3137,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
 
             {/* Missions Card: F·U·R Rollovers + 4 Star Targets + Shield */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#110f29]/95 p-3">
+            <div className="px-card p-3">
               {/* F·U·R Rollover Row */}
               <div className="flex items-center justify-between text-[11px] font-bold">
                 <span className="text-slate-300">✨ 顶道 F·U·R 倍率</span>
@@ -3148,10 +3149,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   return (
                     <div
                       key={letter}
-                      className={`rounded-lg border py-1 text-center font-mono text-xs font-black transition ${
+                      className={`border-2 py-1 text-center font-mono text-xs font-black transition ${
                         lit
-                          ? 'border-amber-300 bg-amber-400/25 text-amber-200'
-                          : 'border-slate-700 bg-slate-900/70 text-slate-500'
+                          ? 'border-amber-300 bg-[#3a2609] text-amber-200'
+                          : 'border-[var(--px-ink)] bg-[#0e0a20] text-slate-500'
                       }`}
                     >
                       {letter}
@@ -3169,10 +3170,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 {hud.dropTargetsDown.map((down, idx) => (
                   <div
                     key={idx}
-                    className={`rounded-lg border py-1 text-center text-xs font-black transition ${
+                    className={`border-2 py-1 text-center text-xs font-black transition ${
                       down
-                        ? 'border-amber-300 bg-amber-400/25 text-amber-200'
-                        : 'border-slate-700 bg-slate-900/70 text-slate-500'
+                        ? 'border-amber-300 bg-[#3a2609] text-amber-200'
+                        : 'border-[var(--px-ink)] bg-[#0e0a20] text-slate-500'
                     }`}
                   >
                     {down ? '★' : '☆'}
@@ -3181,7 +3182,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </div>
 
               {/* Ball-Save Shield Status */}
-              <div className="mt-2.5 flex items-center justify-between rounded-lg border border-slate-700/80 bg-slate-900/75 px-2.5 py-1.5 text-[11px]">
+              <div className="mt-2.5 flex items-center justify-between border-2 border-[var(--px-ink)] bg-[#0e0a20] px-2.5 py-1.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
                   <Shield className="h-3.5 w-3.5" />
                   落洞保护盾
@@ -3205,7 +3206,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
 
             {/* Interactive Controls Deck (Mouse / Touch + Live Keyboard Mirror) */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#110f29]/95 p-3">
+            <div className="px-card p-3">
               {/* Spring Plunger Launch Control + Tension Bar */}
               <div className="mb-2">
                 <div className="mb-1 flex items-center justify-between text-[10px] font-bold">
@@ -3214,9 +3215,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     {Math.round(hud.plungerCharge * 100)}%
                   </span>
                 </div>
-                <div className="mb-1.5 h-2 overflow-hidden rounded-full bg-slate-900">
+                <div className="px-bar mb-1.5 h-2.5">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-[width] duration-75"
+                    className="px-bar-fill bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-[width] duration-75"
                     style={{ width: `${Math.round(hud.plungerCharge * 100)}%` }}
                   />
                 </div>
@@ -3229,10 +3230,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }}
                   onPointerUp={() => releasePlunger()}
                   onPointerCancel={() => releasePlunger()}
-                  className={`w-full select-none rounded-xl border-2 px-3 py-2 text-xs font-black transition active:scale-[0.98] ${
+                  className={`w-full select-none border-2 px-3 py-2 text-xs font-black transition active:scale-[0.98] ${
                     hud.waitingLaunch && hud.phase === 'playing'
-                      ? 'border-amber-300 bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110'
-                      : 'cursor-not-allowed border-slate-700 bg-slate-800/70 text-slate-500'
+                      ? 'border-amber-300 bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110 cursor-pointer'
+                      : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-500'
                   }`}
                 >
                   {hud.waitingLaunch
@@ -3252,10 +3253,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }}
                   onPointerUp={() => setLeftFlipper(false)}
                   onPointerCancel={() => setLeftFlipper(false)}
-                  className={`select-none rounded-xl border-2 py-2.5 text-xs font-black transition ${
+                  className={`select-none border-2 py-2.5 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
-                      ? 'border-amber-300 bg-amber-500/35 text-amber-100'
-                      : 'border-cyan-400/65 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25'
+                      ? 'border-amber-300 bg-[#472d08] text-amber-100'
+                      : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 hover:brightness-115'
                   }`}
                 >
                   ◀ 左挡板
@@ -3273,10 +3274,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }}
                   onPointerUp={() => setRightFlipper(false)}
                   onPointerCancel={() => setRightFlipper(false)}
-                  className={`select-none rounded-xl border-2 py-2.5 text-xs font-black transition ${
+                  className={`select-none border-2 py-2.5 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
-                      ? 'border-amber-300 bg-amber-500/35 text-amber-100'
-                      : 'border-fuchsia-400/65 bg-fuchsia-500/15 text-fuchsia-100 hover:bg-fuchsia-500/25'
+                      ? 'border-amber-300 bg-[#472d08] text-amber-100'
+                      : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 hover:brightness-115'
                   }`}
                 >
                   右挡板 ▶
@@ -3291,10 +3292,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 type="button"
                 disabled={hud.phase !== 'playing' || hud.nudgeCooldown > 0 || hud.waitingLaunch}
                 onClick={triggerNudge}
-                className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-bold transition ${
+                className={`mt-2 flex w-full items-center justify-center gap-1.5 border-2 px-3 py-1.5 text-[11px] font-bold transition ${
                   hud.nudgeCooldown <= 0 && !hud.waitingLaunch && hud.phase === 'playing'
-                    ? 'border-sky-400/60 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
-                    : 'cursor-not-allowed border-slate-700 bg-slate-900/70 text-slate-500'
+                    ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 hover:brightness-115 cursor-pointer'
+                    : 'cursor-not-allowed border-slate-700 bg-slate-900 text-slate-500'
                 }`}
               >
                 <Zap className="h-3.5 w-3.5" />
@@ -3307,7 +3308,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
 
             {/* Compact Bumper Cast & Tip */}
-            <div className="rounded-xl border border-slate-800 bg-[#0d0c20] px-3 py-2 text-[10px] text-slate-400">
+            <div className="border-2 border-[var(--px-ink)] bg-[#0d0c20] px-3 py-2 text-[10px] text-slate-400">
               <div className="flex items-center justify-between font-bold text-slate-300">
                 <span>🦊 狐狸 +100</span>
                 <span>🐱 猫咪 +100</span>

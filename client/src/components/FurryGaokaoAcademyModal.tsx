@@ -1042,7 +1042,8 @@ export function FurryGaokaoAcademyModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/85 p-2 sm:p-3 backdrop-blur-xs"
+      data-px-theme="school"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1069,43 +1070,43 @@ export function FurryGaokaoAcademyModal({
         role="dialog"
         aria-modal="true"
         aria-label="高考突击·六科零基础趣味通关学院"
-        className="relative flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/65 bg-[#0c1222] text-slate-100 shadow-[0_0_50px_rgba(16,185,129,0.28)]"
+        className="px-modal relative max-h-[94dvh] w-full max-w-6xl bg-[#0c1222] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Toast Banner */}
         {toastMsg && (
-          <div className="pointer-events-none absolute top-14 left-1/2 z-50 -translate-x-1/2 rounded-full border border-emerald-300/80 bg-emerald-950/95 px-4 py-1.5 text-xs font-extrabold text-emerald-100 shadow-lg gk-pop">
+          <div className="pointer-events-none absolute top-14 left-1/2 z-50 -translate-x-1/2 border-2 border-emerald-300 bg-emerald-950 px-4 py-1.5 text-xs font-extrabold text-emerald-100 shadow-[3px_3px_0_rgba(0,0,0,0.75)] gk-pop">
             {toastMsg}
           </div>
         )}
 
         {/* ==================== COMPACT TOP BAR ==================== */}
-        <div className="shrink-0 border-b border-emerald-500/30 bg-gradient-to-r from-[#0e1b2e] via-[#101c33] to-[#132234] px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:540px)]:py-1.5">
+        <div className="px-modal-head flex-col items-stretch gap-0 px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:540px)]:py-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Title + Level + XP */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/60 bg-emerald-500/20 text-lg [@media(max-height:540px)]:h-7 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:text-base">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg [@media(max-height:540px)]:h-7 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:text-base">
                 🎓
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm sm:text-base font-black tracking-wide text-emerald-200 truncate [@media(max-height:540px)]:text-xs">
+                  <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)] truncate [@media(max-height:540px)]:text-xs">
                     高考突击 · 六科零基础趣味通关学院
                   </h2>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="px-badge text-[10px]">
                     Lv.{levelInfo.level} {levelInfo.title}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center gap-2 [@media(max-height:540px)]:hidden">
-                  <div className="h-1.5 w-28 sm:w-36 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
+                  <div className="px-bar h-2 w-28 sm:w-36">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-300"
+                      className="px-bar-fill bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-300"
                       style={{ width: `${levelInfo.pct}%` }}
                     />
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className="text-[10px] font-bold text-amber-100/85">
                     XP {save.xp} · 已学 {save.readChapterIds.length}/{CURRICULUM.totalChapters} 讲 · 已掌握{' '}
                     {save.masteredQuestionIds.length}/{GAOKAO_QUIZ_BANK.length} 题
                   </span>
@@ -1116,20 +1117,20 @@ export function FurryGaokaoAcademyModal({
             {/* Right HUD Pills */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span
-                className="inline-flex items-center gap-1 rounded-lg border border-orange-400/50 bg-orange-500/15 px-2 py-1 text-[11px] font-black text-orange-200"
+                className="px-plate text-[11px] text-orange-200"
                 title={`历史最高连胜：${save.bestStreak}`}
               >
                 <Flame className="h-3.5 w-3.5 text-orange-400" />
                 <span>{save.streak}</span>
               </span>
               <span
-                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-black text-cyan-200"
+                className="px-plate text-[11px] text-cyan-200"
                 title="根据你已学讲义和掌握真题动态估算的当前总分"
               >
                 <GraduationCap className="h-3.5 w-3.5 text-cyan-300" />
                 <span>预估 {scoreEstimate.total}/750</span>
               </span>
-              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/55 bg-amber-500/15 px-2.5 py-1 text-[11px] font-black text-amber-200">
+              <span className="px-plate text-[11px] text-amber-200">
                 🍯 {coins}
               </span>
               <button
@@ -1138,7 +1139,7 @@ export function FurryGaokaoAcademyModal({
                   soundEngine.playClick();
                   onClose();
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:border-rose-400/60 hover:bg-rose-500/20 hover:text-rose-200 transition-colors cursor-pointer"
+                className="px-close"
                 aria-label="关闭学院"
               >
                 <X className="h-4 w-4" />
@@ -1171,21 +1172,18 @@ export function FurryGaokaoAcademyModal({
                     setActiveTab(tab.id);
                     if (tab.id !== 'wrong') setWrongBattleActive(false);
                   }}
-                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition-all cursor-pointer [@media(max-height:540px)]:py-1 [@media(max-height:540px)]:text-[11px] ${
-                    active
-                      ? 'border-emerald-300 bg-emerald-400/20 text-emerald-100 shadow-xs'
-                      : 'border-slate-700/80 bg-slate-900/75 text-slate-300 hover:border-slate-500 hover:text-white'
-                  }`}
+                  className={`px-tab shrink-0 [@media(max-height:540px)]:py-1 [@media(max-height:540px)]:text-[11px]`}
+                  data-active={active ? 'true' : undefined}
                 >
                   <span>{tab.label}</span>
                   {tab.badge && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      className={`px-1.5 py-0.5 text-[10px] font-extrabold border border-[var(--px-ink)] ${
                         tab.id === 'wrong' && wrongQuestions.length > 0
-                          ? 'bg-rose-500/25 text-rose-200 border border-rose-400/50'
+                          ? 'bg-rose-900 text-rose-100'
                           : tab.id === 'plan' && dailyAllDone && !dailyClaimed
                             ? 'bg-amber-400 text-slate-950 animate-pulse'
-                            : 'bg-white/10 text-slate-200'
+                            : 'bg-black/30 text-inherit'
                       }`}
                     >
                       {tab.badge}
@@ -1205,7 +1203,7 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'study' && (
             <div className="min-h-0 flex-1 flex flex-col overflow-hidden">
               {/* 6-Subject Switcher Strip */}
-              <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto border-b border-slate-800 bg-[#0f172a]/90 px-3 py-2 [@media(max-height:540px)]:py-1">
+              <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-2 [@media(max-height:540px)]:py-1">
                 {SUBJECT_LIST.map((sub) => {
                   const st = SUBJECT_STYLE[sub.id];
                   const active = sub.id === selectedSubjectId;
@@ -1215,15 +1213,15 @@ export function FurryGaokaoAcademyModal({
                       key={sub.id}
                       type="button"
                       onClick={() => handleSelectSubject(sub.id)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer [@media(max-height:540px)]:py-1 ${
+                      className={`shrink-0 inline-flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer [@media(max-height:540px)]:py-1 ${
                         active
                           ? `${st.border} ${st.activeBg} ${st.text} ring-1 ring-inset ring-white/15`
-                          : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white'
                       }`}
                     >
                       <span>{sub.emoji}</span>
                       <span>{sub.name}</span>
-                      <span className="rounded-md bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                      <span className="bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
                         {doneCount}/{sub.chapters.length}
                       </span>
                     </button>
@@ -1232,28 +1230,28 @@ export function FurryGaokaoAcademyModal({
               </div>
 
               {/* Mobile / Tablet Chapter Picker + Lesson/Quiz Switcher */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/80 px-3 py-1.5 lg:hidden">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-slate-900 px-3 py-1.5 lg:hidden">
                 <button
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
                     setChapterDrawerOpen((v) => !v);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1 text-xs font-bold text-slate-100 max-w-[58%] truncate cursor-pointer"
+                  className="inline-flex items-center gap-1.5 border-2 border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-100 max-w-[58%] truncate cursor-pointer"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
                   <span className="truncate">{currentChapter.shortTitle}</span>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 </button>
 
-                <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950/80 p-0.5">
+                <div className="inline-flex border-2 border-slate-700 bg-slate-950 p-0.5">
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
                       setMobilePane('lesson');
                     }}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
+                    className={`px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
                       mobilePane === 'lesson'
                         ? 'bg-emerald-400 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -1267,7 +1265,7 @@ export function FurryGaokaoAcademyModal({
                       soundEngine.playClick();
                       setMobilePane('quiz');
                     }}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
+                    className={`px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
                       mobilePane === 'quiz'
                         ? 'bg-amber-400 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -1280,7 +1278,7 @@ export function FurryGaokaoAcademyModal({
 
               {/* Mobile Collapsible Chapter Drawer */}
               {chapterDrawerOpen && (
-                <div className="shrink-0 max-h-56 overflow-y-auto border-b border-emerald-400/40 bg-[#0b1324] p-2 lg:hidden gk-pop">
+                <div className="shrink-0 max-h-56 overflow-y-auto border-b-2 border-emerald-400 bg-[#0b1324] p-2 lg:hidden gk-pop">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {currentSubject.chapters.map((ch) => {
                       const isSel = ch.id === currentChapter.id;
@@ -1291,10 +1289,10 @@ export function FurryGaokaoAcademyModal({
                           key={ch.id}
                           type="button"
                           onClick={() => handleSelectChapter(currentSubject.id, ch.id)}
-                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                          className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                             isSel
-                              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100 font-black'
-                              : 'border-slate-800 bg-slate-900/75 text-slate-300 hover:border-slate-600'
+                              ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100 font-black'
+                              : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
                           }`}
                         >
                           <span className="truncate">
@@ -1302,7 +1300,7 @@ export function FurryGaokaoAcademyModal({
                           </span>
                           <span className="shrink-0 flex items-center gap-1 text-[10px]">
                             {qCount > 0 && (
-                              <span className="rounded bg-amber-500/20 px-1 text-amber-200">
+                              <span className="bg-[#362208] px-1 text-amber-200">
                                 {qCount}题
                               </span>
                             )}
@@ -1318,8 +1316,8 @@ export function FurryGaokaoAcademyModal({
               {/* Main 3-Column Desktop Layout (Sidebar + Lesson Pane + RPG Quiz Pane) */}
               <div className="min-h-0 flex-1 grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1.18fr)_minmax(0,1fr)] overflow-hidden">
                 {/* LEFT SIDEBAR: Chapters (Desktop Only) */}
-                <aside className="hidden lg:flex flex-col min-h-0 border-r border-slate-800 bg-[#0a101f]">
-                  <div className="shrink-0 border-b border-slate-800 px-3 py-2.5">
+                <aside className="hidden lg:flex flex-col min-h-0 border-r-2 border-[var(--px-ink)] bg-[#0a101f]">
+                  <div className="shrink-0 border-b-2 border-[var(--px-ink)] px-3 py-2.5">
                     <div className="text-xs font-black text-slate-100 flex items-center justify-between">
                       <span>
                         {currentSubject.emoji} {currentSubject.name}目录
@@ -1342,10 +1340,10 @@ export function FurryGaokaoAcademyModal({
                           key={ch.id}
                           type="button"
                           onClick={() => handleSelectChapter(currentSubject.id, ch.id)}
-                          className={`w-full flex items-start justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
+                          className={`w-full flex items-start justify-between gap-1.5 border-2 px-2.5 py-2 text-left transition cursor-pointer ${
                             isSel
-                              ? 'border-emerald-400/75 bg-emerald-500/18 text-emerald-100'
-                              : 'border-transparent bg-slate-900/50 text-slate-300 hover:border-slate-700 hover:bg-slate-800/70'
+                              ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
+                              : 'border-slate-800/80 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
                           }`}
                         >
                           <div className="min-w-0 flex-1">
@@ -1362,7 +1360,7 @@ export function FurryGaokaoAcademyModal({
                                 <span className="text-slate-500">待学习</span>
                               )}
                               {qCount > 0 && (
-                                <span className="rounded bg-amber-500/15 px-1 text-amber-300 font-bold">
+                                <span className="bg-[#362208] px-1 text-amber-300 font-bold">
                                   ⚔️ {qCount}题
                                 </span>
                               )}
@@ -1378,22 +1376,22 @@ export function FurryGaokaoAcademyModal({
                 {/* CENTER PANE: Plain-Chinese Markdown Lesson */}
                 <section
                   ref={lessonScrollRef}
-                  className={`min-h-0 flex-1 overflow-y-auto border-r border-slate-800/90 bg-[#0d1426] p-3.5 sm:p-5 ${
+                  className={`min-h-0 flex-1 overflow-y-auto border-r-2 border-[var(--px-ink)] bg-[#0d1426] p-3.5 sm:p-5 ${
                     mobilePane === 'lesson' ? 'block' : 'hidden lg:block'
                   }`}
                 >
                   {/* Lesson Header Banner */}
-                  <div className="mb-4 rounded-xl border border-emerald-400/35 bg-gradient-to-br from-emerald-950/45 via-slate-900/80 to-sky-950/40 p-3.5">
+                  <div className="mb-4 border-2 border-emerald-400/60 bg-[#0f2424] p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
+                      <span className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-950 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
                         {currentSubject.emoji} {currentSubject.name} · {currentSubject.examTag}
                       </span>
                       {readChapterSet.has(currentChapter.id) ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
+                        <span className="inline-flex items-center gap-1 border border-emerald-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
                           <CheckCircle2 className="h-3 w-3" /> 已学打卡
                         </span>
                       ) : (
-                        <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                        <span className="border border-amber-400/50 bg-[#362208] px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
                           读完底部打卡 +15 XP & +5 🍯
                         </span>
                       )}
@@ -1419,12 +1417,12 @@ export function FurryGaokaoAcademyModal({
                       remarkPlugins={[remarkGfm]}
                       components={{
                         h1: ({ children }) => (
-                          <h1 className="mt-4 mb-2 border-b border-emerald-500/30 pb-1.5 text-lg font-black text-emerald-200">
+                          <h1 className="mt-4 mb-2 border-b-2 border-emerald-500/40 pb-1.5 text-lg font-black text-emerald-200">
                             {children}
                           </h1>
                         ),
                         h2: ({ children }) => (
-                          <h2 className="mt-5 mb-2 flex items-center gap-1.5 rounded-lg border-l-4 border-emerald-400 bg-emerald-500/10 px-3 py-1.5 text-sm sm:text-base font-black text-emerald-100">
+                          <h2 className="mt-5 mb-2 flex items-center gap-1.5 border-l-4 border-emerald-400 bg-emerald-950/60 px-3 py-1.5 text-sm sm:text-base font-black text-emerald-100">
                             {children}
                           </h2>
                         ),
@@ -1437,7 +1435,7 @@ export function FurryGaokaoAcademyModal({
                           <p className="my-2 leading-relaxed text-slate-200/95">{children}</p>
                         ),
                         blockquote: ({ children }) => (
-                          <blockquote className="my-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs sm:text-[13px] text-amber-100/95">
+                          <blockquote className="my-3 border-2 border-amber-400/50 bg-[#24170a] px-3.5 py-2.5 text-xs sm:text-[13px] text-amber-100/95">
                             {children}
                           </blockquote>
                         ),
@@ -1453,30 +1451,30 @@ export function FurryGaokaoAcademyModal({
                         ),
                         hr: () => <hr className="my-4 border-slate-700/70" />,
                         code: ({ children }) => (
-                          <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-cyan-200">
+                          <code className="border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-cyan-200">
                             {children}
                           </code>
                         ),
                         pre: ({ children }) => (
-                          <pre className="my-3 overflow-x-auto rounded-xl border border-slate-700 bg-slate-950/90 p-3 text-xs text-cyan-100">
+                          <pre className="my-3 overflow-x-auto border-2 border-slate-700 bg-slate-950 p-3 text-xs text-cyan-100">
                             {children}
                           </pre>
                         ),
                         table: ({ children }) => (
-                          <div className="my-3 overflow-x-auto rounded-xl border border-slate-700/80">
+                          <div className="my-3 overflow-x-auto border-2 border-slate-700">
                             <table className="w-full border-collapse text-xs">{children}</table>
                           </div>
                         ),
                         thead: ({ children }) => (
-                          <thead className="bg-slate-800/90 text-emerald-200">{children}</thead>
+                          <thead className="bg-slate-800 text-emerald-200">{children}</thead>
                         ),
                         th: ({ children }) => (
-                          <th className="border border-slate-700/80 px-2.5 py-1.5 text-left font-extrabold">
+                          <th className="border border-slate-700 px-2.5 py-1.5 text-left font-extrabold">
                             {children}
                           </th>
                         ),
                         td: ({ children }) => (
-                          <td className="border border-slate-700/70 px-2.5 py-1.5 text-slate-200">
+                          <td className="border border-slate-700 px-2.5 py-1.5 text-slate-200">
                             {children}
                           </td>
                         ),
@@ -1487,11 +1485,11 @@ export function FurryGaokaoAcademyModal({
                   </article>
 
                   {/* Bottom Prominent Lesson Check-in CTA */}
-                  <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-2xl border-2 border-emerald-400/55 bg-gradient-to-r from-emerald-950/70 via-teal-950/60 to-sky-950/70 p-3.5">
+                  <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 border-2 border-emerald-400/75 bg-[#0e2624] p-3.5">
                     <button
                       type="button"
                       onClick={handleCheckInLesson}
-                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 px-4 py-2.5 text-xs sm:text-sm font-black text-slate-950 transition cursor-pointer shadow-md"
+                      className="px-btn px-btn-accent flex-1 py-2.5 text-xs sm:text-sm"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span>
@@ -1503,7 +1501,7 @@ export function FurryGaokaoAcademyModal({
                     <button
                       type="button"
                       onClick={handleGoNextChapter}
-                      className="shrink-0 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-600 bg-slate-900/90 hover:bg-slate-800 px-3.5 py-2.5 text-xs font-bold text-slate-200 transition cursor-pointer"
+                      className="px-btn shrink-0 px-3.5 py-2.5 text-xs"
                     >
                       <span>下一讲</span>
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -1519,13 +1517,13 @@ export function FurryGaokaoAcademyModal({
                 >
                   {/* Cute Chapter Study Monster Banner + HP Bar */}
                   <div
-                    className={`rounded-2xl border-2 p-3 transition-all ${currentBoss.badgeClass} ${
+                    className={`border-2 p-3 transition-all ${currentBoss.badgeClass} ${
                       bossHitPulse ? 'gk-boss-shake ring-2 ring-amber-300' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-950/60 text-xl">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-slate-950 text-xl">
                           {currentBoss.emoji}
                         </div>
                         <div className="min-w-0">
@@ -1533,7 +1531,7 @@ export function FurryGaokaoAcademyModal({
                             <span className="text-sm font-black text-white truncate">
                               {currentBoss.name}
                             </span>
-                            <span className="rounded-full bg-slate-950/60 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                            <span className="border border-white/20 bg-slate-950 px-2 py-0.5 text-[10px] font-bold text-slate-200">
                               {currentBoss.title}
                             </span>
                           </div>
@@ -1552,9 +1550,9 @@ export function FurryGaokaoAcademyModal({
                     </div>
 
                     {/* Live Monster HP Bar */}
-                    <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full border border-slate-700/80 bg-slate-950/80">
+                    <div className="px-bar mt-2.5 h-3 w-full">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-300"
+                        className="px-bar-fill bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-300"
                         style={{
                           width: `${Math.max(0, Math.round((bossHp / Math.max(1, bossMaxHp)) * 100))}%`,
                         }}
@@ -1569,7 +1567,7 @@ export function FurryGaokaoAcademyModal({
                       </span>
                       <div className="flex items-center gap-2">
                         {battleCombo >= 2 && (
-                          <span className="rounded-full bg-orange-500/25 border border-orange-400/60 px-2 py-0.5 text-[10px] font-black text-orange-200">
+                          <span className="bg-[#362208] border border-orange-400 px-2 py-0.5 text-[10px] font-black text-orange-200">
                             🔥 {battleCombo} 连击{battleCombo >= 3 ? ' · 暴击×2伤!' : ''}
                           </span>
                         )}
@@ -1579,7 +1577,7 @@ export function FurryGaokaoAcademyModal({
                             soundEngine.playClick();
                             initChapterBattle(selectedSubjectId, selectedChapterId, masteredSet);
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-slate-950/50 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 border border-white/25 bg-slate-950 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-800 cursor-pointer"
                           title="重新抽本节练习题"
                         >
                           <RotateCcw className="h-3 w-3" /> 换题重打
@@ -1589,14 +1587,14 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {/* Furry Coach Speech Bubble */}
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                  <div className="flex items-start gap-2 border-2 border-amber-400/50 bg-[#24170a] px-3 py-2 text-xs text-amber-100">
                     <span className="text-base shrink-0 leading-none mt-0.5">{speciesEmoji}</span>
                     <p className="leading-relaxed">{coachSpeech}</p>
                   </div>
 
                   {/* VICTORY CARD */}
                   {isBattleFinished ? (
-                    <div className="rounded-2xl border-2 border-emerald-400/70 bg-gradient-to-br from-emerald-950/75 via-slate-900/90 to-amber-950/50 p-5 text-center space-y-3 gk-pop">
+                    <div className="border-2 border-emerald-400 bg-[#0d2622] p-5 text-center space-y-3 gk-pop">
                       <div className="text-4xl">🏆🎉{currentBoss.emoji}</div>
                       <h4 className="text-lg font-black text-emerald-200">
                         讨伐成功！{currentBoss.name} 已被击退！
@@ -1605,7 +1603,7 @@ export function FurryGaokaoAcademyModal({
                         本轮答对 <strong className="text-emerald-300">{battleCorrect}</strong> 题，
                         章节考点稳稳拿捏！战利品已存入你的钱包：
                       </p>
-                      <div className="inline-flex items-center gap-3 rounded-xl border border-amber-400/50 bg-slate-950/75 px-4 py-2 text-sm font-black">
+                      <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-slate-950 px-4 py-2 text-sm font-black">
                         <span className="text-amber-300">+{battleVictoryCoins} 🍯 蜜罐币</span>
                         <span className="text-cyan-300">+25 XP</span>
                       </div>
@@ -1616,7 +1614,7 @@ export function FurryGaokaoAcademyModal({
                             soundEngine.playDoorOpen();
                             initChapterBattle(selectedSubjectId, selectedChapterId, masteredSet);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-xs font-extrabold text-slate-100 cursor-pointer"
+                          className="px-btn px-3.5 py-2 text-xs"
                         >
                           <Swords className="h-3.5 w-3.5 text-amber-300" />
                           再刷一轮巩固
@@ -1624,7 +1622,7 @@ export function FurryGaokaoAcademyModal({
                         <button
                           type="button"
                           onClick={handleGoNextChapter}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-slate-950 cursor-pointer"
+                          className="px-btn px-btn-accent px-4 py-2 text-xs"
                         >
                           <span>进入下一讲继续冲</span>
                           <ChevronRight className="h-3.5 w-3.5" />
@@ -1634,17 +1632,17 @@ export function FurryGaokaoAcademyModal({
                   ) : currentBattleQuestion ? (
                     /* ACTIVE QUESTION CARD */
                     <div className="space-y-2.5 gk-pop" key={currentBattleQuestion.id}>
-                      <div className="rounded-xl border border-slate-700/90 bg-slate-900/90 p-3.5 space-y-2.5">
+                      <div className="border-2 border-slate-700 bg-slate-900 p-3.5 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span
-                              className={`rounded-md border px-2 py-0.5 text-[10px] font-black ${
+                              className={`border px-2 py-0.5 text-[10px] font-black ${
                                 difficultyBadge(currentBattleQuestion.difficulty).cls
                               }`}
                             >
                               {difficultyBadge(currentBattleQuestion.difficulty).label}
                             </span>
-                            <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                            <span className="border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
                               {currentBattleQuestion.topic}
                             </span>
                           </div>
@@ -1668,7 +1666,7 @@ export function FurryGaokaoAcademyModal({
                                 setCoachSpeech(pickRandom(COACH_REACTIONS.hintUsed));
                               }
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 border-2 border-amber-400/60 bg-[#362208] hover:brightness-115 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition cursor-pointer"
                           >
                             <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
                             <span>
@@ -1684,11 +1682,11 @@ export function FurryGaokaoAcademyModal({
                               battleEliminated.length > 0
                             }
                             onClick={handleBattleFiftyFifty}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                            className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
                               battleFiftyLeft > 0 &&
                               battleSelectedOpt === null &&
                               battleEliminated.length === 0
-                                ? 'border-cyan-400/55 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer'
+                                ? 'border-cyan-400/70 bg-[#0d2a3d] text-cyan-200 hover:brightness-115 cursor-pointer'
                                 : 'border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
                             }`}
                           >
@@ -1698,7 +1696,7 @@ export function FurryGaokaoAcademyModal({
                         </div>
 
                         {battleShowHint && (
-                          <div className="rounded-xl border border-amber-400/45 bg-amber-950/45 px-3 py-2 text-xs leading-relaxed text-amber-100 gk-pop">
+                          <div className="border-2 border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs leading-relaxed text-amber-100 gk-pop">
                             <strong className="text-amber-300">💡 大白话口诀提示：</strong>
                             {currentBattleQuestion.metaphorHint}
                           </div>
@@ -1714,24 +1712,24 @@ export function FurryGaokaoAcademyModal({
                           const isSelected = battleSelectedOpt === idx;
 
                           let btnCls =
-                            'border-slate-700/90 bg-slate-900/90 hover:border-emerald-400/65 hover:bg-slate-800/95 text-slate-100 cursor-pointer';
+                            'border-slate-700 bg-slate-900 hover:border-emerald-400 hover:bg-slate-800 text-slate-100 cursor-pointer';
                           let badgeCls = 'border-slate-600 bg-slate-800 text-slate-200';
 
                           if (isEliminated && !revealed) {
                             btnCls =
-                              'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-45 cursor-not-allowed';
+                              'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-45 cursor-not-allowed';
                             badgeCls = 'border-slate-800 bg-slate-900 text-slate-600';
                           } else if (revealed) {
                             if (isCorrectOpt) {
                               btnCls =
-                                'border-emerald-400 bg-emerald-500/20 text-emerald-100 cursor-default';
+                                'border-emerald-400 bg-[#0d2b22] text-emerald-100 cursor-default';
                               badgeCls = 'border-emerald-400 bg-emerald-400 text-slate-950';
                             } else if (isSelected) {
-                              btnCls = 'border-rose-400 bg-rose-500/20 text-rose-100 cursor-default';
+                              btnCls = 'border-rose-400 bg-[#361119] text-rose-100 cursor-default';
                               badgeCls = 'border-rose-400 bg-rose-400 text-slate-950';
                             } else {
                               btnCls =
-                                'border-slate-800 bg-slate-900/50 text-slate-500 cursor-default';
+                                'border-slate-800 bg-slate-900/70 text-slate-500 cursor-default';
                               badgeCls = 'border-slate-800 bg-slate-900 text-slate-600';
                             }
                           }
@@ -1742,10 +1740,10 @@ export function FurryGaokaoAcademyModal({
                               type="button"
                               disabled={revealed || isEliminated}
                               onClick={() => handleBattleAnswer(idx)}
-                              className={`flex items-start gap-2.5 rounded-xl border-2 px-3 py-2.5 text-left transition-all ${btnCls}`}
+                              className={`flex items-start gap-2.5 border-2 px-3 py-2.5 text-left transition-all ${btnCls}`}
                             >
                               <span
-                                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs font-black ${badgeCls}`}
+                                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-black ${badgeCls}`}
                               >
                                 {OPTION_LETTERS[idx]}
                               </span>
@@ -1766,10 +1764,10 @@ export function FurryGaokaoAcademyModal({
                       {/* Instant Friendly Explanation */}
                       {battleSelectedOpt !== null && (
                         <div
-                          className={`rounded-xl border-2 p-3 space-y-2.5 gk-pop ${
+                          className={`border-2 p-3 space-y-2.5 gk-pop ${
                             battleSelectedOpt === currentBattleQuestion.correctIndex
-                              ? 'border-emerald-400/60 bg-emerald-500/12'
-                              : 'border-rose-400/55 bg-rose-500/12'
+                              ? 'border-emerald-400 bg-[#0d2b22]'
+                              : 'border-rose-400 bg-[#361119]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1800,7 +1798,7 @@ export function FurryGaokaoAcademyModal({
                                     true,
                                   );
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/25 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 cursor-pointer"
+                                className="inline-flex items-center gap-1 border-2 border-sky-400/60 bg-[#0e263b] hover:brightness-115 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 cursor-pointer"
                               >
                                 <BookOpen className="h-3.5 w-3.5" />
                                 <span>📖 回到对应讲义看看</span>
@@ -1813,7 +1811,7 @@ export function FurryGaokaoAcademyModal({
                             <button
                               type="button"
                               onClick={handleBattleNext}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs font-black text-slate-950 transition cursor-pointer"
+                              className="px-btn px-btn-accent px-4 py-2 text-xs"
                             >
                               <span>
                                 {battleIdx + 1 >= battleDeck.length
@@ -1837,14 +1835,14 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'plan' && (
             <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 gk-pop">
               {/* Daily 3-Step Check-in Treasure Tracker */}
-              <div className="rounded-2xl border-2 border-amber-400/55 bg-gradient-to-r from-amber-950/50 via-slate-900/90 to-emerald-950/45 p-4">
+              <div className="border-2 border-amber-400/75 bg-[#1b1a29] p-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-base font-black text-amber-200">
                         📅 今日三步零基础打卡任务
                       </span>
-                      <span className="rounded-full bg-amber-400/20 border border-amber-400/50 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                      <span className="bg-[#362208] border border-amber-400/60 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                         每天可领 +25 🍯 & +40 XP
                       </span>
                     </div>
@@ -1857,12 +1855,12 @@ export function FurryGaokaoAcademyModal({
                     type="button"
                     disabled={!dailyAllDone || dailyClaimed}
                     onClick={handleClaimDailyReward}
-                    className={`shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-black transition ${
+                    className={`shrink-0 inline-flex items-center justify-center gap-1.5 border-2 px-4 py-2.5 text-xs font-black transition ${
                       dailyClaimed
-                        ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 cursor-default'
+                        ? 'border-emerald-400/60 bg-emerald-950 text-emerald-300 cursor-default'
                         : dailyAllDone
-                          ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 hover:from-amber-300 hover:to-yellow-200 cursor-pointer animate-pulse'
-                          : 'border border-slate-700 bg-slate-800/80 text-slate-400 cursor-not-allowed'
+                          ? 'border-amber-200 bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 hover:from-amber-300 hover:to-yellow-200 cursor-pointer animate-pulse'
+                          : 'border-slate-700 bg-slate-800 text-slate-400 cursor-not-allowed'
                     }`}
                   >
                     <Award className="h-4 w-4" />
@@ -1907,17 +1905,17 @@ export function FurryGaokaoAcademyModal({
                         soundEngine.playClick();
                         item.action();
                       }}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition cursor-pointer ${
+                      className={`flex items-center justify-between gap-2 border-2 px-3 py-2 text-left text-xs transition cursor-pointer ${
                         item.done
-                          ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100'
-                          : 'border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-amber-400/50'
+                          ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
+                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400'
                       }`}
                     >
                       <span className="font-bold">{item.label}</span>
                       <span
-                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                        className={`shrink-0 px-1.5 py-0.5 text-[10px] font-black ${
                           item.done
-                            ? 'bg-emerald-400/25 text-emerald-200'
+                            ? 'bg-emerald-950 text-emerald-200'
                             : 'bg-slate-800 text-slate-400'
                         }`}
                       >
@@ -1940,14 +1938,14 @@ export function FurryGaokaoAcademyModal({
                         soundEngine.playClick();
                         updateSave((prev) => ({ ...prev, chosenPlan: plan.id }));
                       }}
-                      className={`flex flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition cursor-pointer ${
+                      className={`flex flex-col justify-between border-2 p-3.5 text-left transition cursor-pointer ${
                         active
                           ? `${plan.accentBorder} ${plan.accentBg} ring-1 ring-inset ring-white/15`
-                          : 'border-slate-800 bg-slate-900/75 hover:border-slate-600'
+                          : 'border-slate-800 bg-slate-900 hover:border-slate-600'
                       }`}
                     >
                       <div>
-                        <span className="inline-block rounded-full bg-slate-950/70 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                        <span className="inline-block border border-amber-400/40 bg-slate-950 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
                           {plan.badge}
                         </span>
                         <h3 className="mt-2 text-sm font-black text-white">{plan.title}</h3>
@@ -1964,7 +1962,7 @@ export function FurryGaokaoAcademyModal({
 
               {/* Active Plan Summary + Daily Routine & Phases */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                <div className="rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4 space-y-3">
+                <div className="border-2 border-slate-700 bg-slate-900 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-sm font-black text-emerald-200">
                       ⏰ 每日黄金作息块（{selectedPlan.dailyHours}）
@@ -1973,14 +1971,14 @@ export function FurryGaokaoAcademyModal({
                       目标：{selectedPlan.targetScore}
                     </span>
                   </div>
-                  <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-2.5 text-xs leading-relaxed text-emerald-100">
+                  <p className="border-2 border-emerald-400/45 bg-[#0d2b22] p-2.5 text-xs leading-relaxed text-emerald-100">
                     {selectedPlan.summary}
                   </p>
                   <div className="space-y-2">
                     {selectedPlan.dailyBlocks.map((b, i) => (
                       <div
                         key={i}
-                        className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5"
+                        className="border-2 border-slate-800 bg-slate-950 p-2.5"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs font-black text-white">
                           <span>{b.time}</span>
@@ -1992,7 +1990,7 @@ export function FurryGaokaoAcademyModal({
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4 space-y-3">
+                <div className="border-2 border-slate-700 bg-slate-900 p-4 space-y-3">
                   <h4 className="text-sm font-black text-sky-200">
                     🚩 阶段通关路线图（0 → 450 及格线 → 550+）
                   </h4>
@@ -2000,7 +1998,7 @@ export function FurryGaokaoAcademyModal({
                     {selectedPlan.phases.map((ph, i) => (
                       <div
                         key={i}
-                        className="rounded-xl border border-slate-700/70 bg-slate-950/65 p-3 space-y-1"
+                        className="border-2 border-slate-700 bg-slate-950 p-3 space-y-1"
                       >
                         <div className="text-xs font-black text-amber-200">{ph.stage}</div>
                         <p className="text-xs text-slate-200 leading-relaxed">
@@ -2035,7 +2033,7 @@ export function FurryGaokaoAcademyModal({
                     return (
                       <div
                         key={m.subjectId}
-                        className={`rounded-2xl border ${st.border} bg-slate-900/85 p-3.5 flex flex-col justify-between space-y-2.5`}
+                        className={`border-2 ${st.border} bg-slate-900 p-3.5 flex flex-col justify-between space-y-2.5`}
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
@@ -2043,7 +2041,7 @@ export function FurryGaokaoAcademyModal({
                               {m.emoji} {m.name}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${st.pillBg} ${st.text}`}
+                              className={`border border-white/15 px-2 py-0.5 text-[10px] font-black ${st.pillBg} ${st.text}`}
                             >
                               {m.roiLabel}
                             </span>
@@ -2061,9 +2059,9 @@ export function FurryGaokaoAcademyModal({
                             </span>
                             <span className="font-black text-emerald-300">{pct}%</span>
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                          <div className="px-bar h-2 w-full">
                             <div
-                              className={`h-full rounded-full ${st.bar}`}
+                              className={`px-bar-fill ${st.bar}`}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -2076,7 +2074,7 @@ export function FurryGaokaoAcademyModal({
                                   key={cid}
                                   type="button"
                                   onClick={() => handleSelectChapter(m.subjectId, cid, true)}
-                                  className="rounded-md border border-slate-700 bg-slate-950/75 hover:border-emerald-400/60 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:text-emerald-200 transition cursor-pointer"
+                                  className="border border-slate-700 bg-slate-950 hover:border-emerald-400 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:text-emerald-200 transition cursor-pointer"
                                 >
                                   📖 {chap.shortTitle.slice(0, 10)}
                                 </button>
@@ -2098,7 +2096,7 @@ export function FurryGaokaoAcademyModal({
           {activeTab === 'blitz' && (
             <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-5 gk-pop">
               {blitzPhase === 'ready' && (
-                <div className="mx-auto max-w-2xl rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-amber-950/45 via-slate-900/95 to-indigo-950/60 p-6 text-center space-y-4">
+                <div className="mx-auto max-w-2xl border-2 border-amber-400 bg-[#1a1829] p-6 text-center space-y-4 shadow-[4px_4px_0_rgba(0,0,0,0.65)]">
                   <div className="text-5xl">⚡🎓🔥</div>
                   <h3 className="text-xl sm:text-2xl font-black text-amber-200">
                     5 分钟 · 六科全能闪电战
@@ -2113,7 +2111,7 @@ export function FurryGaokaoAcademyModal({
                     {SUBJECT_LIST.map((sub) => (
                       <div
                         key={sub.id}
-                        className="rounded-xl border border-slate-700/80 bg-slate-950/70 py-2 px-1 text-center"
+                        className="border-2 border-slate-700 bg-slate-950 py-2 px-1 text-center"
                       >
                         <div className="text-xl">{sub.emoji}</div>
                         <div className="mt-0.5 text-[11px] font-black text-slate-200">
@@ -2129,7 +2127,7 @@ export function FurryGaokaoAcademyModal({
                   <button
                     type="button"
                     onClick={startBlitz}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-300 hover:from-amber-300 hover:to-emerald-200 px-7 py-3 text-sm font-black text-slate-950 shadow-lg transition cursor-pointer"
+                    className="px-btn px-btn-accent px-7 py-3 text-sm"
                   >
                     <Zap className="h-4 w-4" />
                     <span>立刻开启 6 科闪电战！</span>
@@ -2140,19 +2138,19 @@ export function FurryGaokaoAcademyModal({
               {blitzPhase === 'playing' && currentBlitzQ && (
                 <div className="mx-auto max-w-3xl space-y-3 gk-pop" key={currentBlitzQ.id}>
                   {/* Blitz HUD */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-slate-900/90 px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-amber-400/60 bg-slate-900 px-3.5 py-2.5">
                     <div className="flex items-center gap-2">
                       {blitzDeck.map((q, i) => {
                         const sub = SUBJECT_BY_ID[q.subjectId];
                         return (
                           <span
                             key={q.id}
-                            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm transition ${
+                            className={`flex h-7 w-7 items-center justify-center border-2 text-sm transition ${
                               i === blitzIdx
-                                ? 'border-amber-300 bg-amber-400/25 scale-110'
+                                ? 'border-amber-300 bg-[#362208] scale-110'
                                 : i < blitzIdx
-                                  ? 'border-emerald-400/50 bg-emerald-500/20 opacity-75'
-                                  : 'border-slate-700 bg-slate-800/60 opacity-50'
+                                  ? 'border-emerald-400 bg-[#0d2b22] opacity-80'
+                                  : 'border-slate-700 bg-slate-800 opacity-50'
                             }`}
                             title={sub.name}
                           >
@@ -2163,25 +2161,25 @@ export function FurryGaokaoAcademyModal({
                     </div>
 
                     <div className="flex items-center gap-2 text-xs font-black">
-                      <span className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-cyan-200 tabular-nums">
+                      <span className="px-plate text-cyan-200 tabular-nums">
                         ⏱️ {blitzElapsedSec}s
                       </span>
-                      <span className="rounded-lg border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-amber-200">
+                      <span className="px-plate text-amber-200">
                         <Trophy className="inline h-3.5 w-3.5 mr-1 text-amber-300" />
                         {blitzScore}
                       </span>
-                      <span className="rounded-lg border border-orange-400/45 bg-orange-500/15 px-2.5 py-1 text-orange-200">
+                      <span className="px-plate text-orange-200">
                         🔥 {blitzCombo}连
                       </span>
                     </div>
                   </div>
 
                   {/* Question Box */}
-                  <div className="rounded-2xl border border-slate-700 bg-slate-900/95 p-4 space-y-3">
+                  <div className="border-2 border-slate-700 bg-slate-900 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`rounded-lg border px-2.5 py-0.5 text-xs font-black ${
+                          className={`border-2 px-2.5 py-0.5 text-xs font-black ${
                             SUBJECT_STYLE[currentBlitzQ.subjectId].border
                           } ${SUBJECT_STYLE[currentBlitzQ.subjectId].pillBg} ${
                             SUBJECT_STYLE[currentBlitzQ.subjectId].text
@@ -2191,7 +2189,7 @@ export function FurryGaokaoAcademyModal({
                           {SUBJECT_BY_ID[currentBlitzQ.subjectId].name}
                         </span>
                         <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-black ${
+                          className={`border px-2 py-0.5 text-[10px] font-black ${
                             difficultyBadge(currentBlitzQ.difficulty).cls
                           }`}
                         >
@@ -2206,7 +2204,7 @@ export function FurryGaokaoAcademyModal({
                             soundEngine.playClick();
                             setBlitzShowHint((v) => !v);
                           }}
-                          className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
+                          className="border-2 border-amber-400/60 bg-[#362208] px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
                         >
                           💡 {blitzShowHint ? '收起提示' : '免费看口诀'}
                         </button>
@@ -2218,11 +2216,11 @@ export function FurryGaokaoAcademyModal({
                             blitzEliminated.length > 0
                           }
                           onClick={handleBlitzFifty}
-                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                          className={`border-2 px-2.5 py-1 text-[11px] font-bold ${
                             blitzFiftyLeft > 0 &&
                             blitzSelectedOpt === null &&
                             blitzEliminated.length === 0
-                              ? 'border-cyan-400/55 bg-cyan-500/15 text-cyan-200 cursor-pointer'
+                              ? 'border-cyan-400/70 bg-[#0d2a3d] text-cyan-200 cursor-pointer'
                               : 'border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
                           }`}
                         >
@@ -2236,7 +2234,7 @@ export function FurryGaokaoAcademyModal({
                     </h4>
 
                     {blitzShowHint && (
-                      <div className="rounded-xl border border-amber-400/40 bg-amber-950/40 px-3 py-2 text-xs text-amber-100">
+                      <div className="border-2 border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
                         <strong className="text-amber-300">💡 大白话提示：</strong>
                         {currentBlitzQ.metaphorHint}
                       </div>
@@ -2251,16 +2249,16 @@ export function FurryGaokaoAcademyModal({
                       const isCor = idx === currentBlitzQ.correctIndex;
                       const isSel = blitzSelectedOpt === idx;
                       let cls =
-                        'border-slate-700 bg-slate-900/90 hover:border-amber-400/65 text-slate-100 cursor-pointer';
+                        'border-slate-700 bg-slate-900 hover:border-amber-400 text-slate-100 cursor-pointer';
                       if (isElim && !rev) {
                         cls =
-                          'border-slate-800 bg-slate-950/50 text-slate-600 line-through opacity-45 cursor-not-allowed';
+                          'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-45 cursor-not-allowed';
                       } else if (rev) {
                         cls = isCor
-                          ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
+                          ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
                           : isSel
-                            ? 'border-rose-400 bg-rose-500/20 text-rose-100'
-                            : 'border-slate-800 bg-slate-900/50 text-slate-500';
+                            ? 'border-rose-400 bg-[#361119] text-rose-100'
+                            : 'border-slate-800 bg-slate-900/70 text-slate-500';
                       }
                       return (
                         <button
@@ -2268,9 +2266,9 @@ export function FurryGaokaoAcademyModal({
                           type="button"
                           disabled={rev || isElim}
                           onClick={() => handleBlitzAnswer(idx)}
-                          className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition ${cls}`}
+                          className={`flex items-start gap-2.5 border-2 p-3 text-left transition ${cls}`}
                         >
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/15 bg-slate-950/60 text-xs font-black">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-white/20 bg-slate-950 text-xs font-black">
                             {OPTION_LETTERS[idx]}
                           </span>
                           <span className="text-xs sm:text-[13px] font-semibold leading-relaxed">
@@ -2282,7 +2280,7 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {blitzSelectedOpt !== null && (
-                    <div className="rounded-xl border-2 border-emerald-400/45 bg-slate-900/95 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 gk-pop">
+                    <div className="border-2 border-emerald-400/65 bg-slate-900 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 gk-pop">
                       <p className="text-xs leading-relaxed text-slate-200 flex-1">
                         <strong className="text-amber-300">📖 速记解析：</strong>
                         {currentBlitzQ.explanation}
@@ -2290,7 +2288,7 @@ export function FurryGaokaoAcademyModal({
                       <button
                         type="button"
                         onClick={handleBlitzNext}
-                        className="shrink-0 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 text-xs font-black text-slate-950 cursor-pointer"
+                        className="px-btn px-btn-accent shrink-0 px-4 py-2 text-xs"
                       >
                         {blitzIdx + 1 >= blitzDeck.length ? '开启战利品宝箱 🎁' : '下一科 →'}
                       </button>
@@ -2300,32 +2298,32 @@ export function FurryGaokaoAcademyModal({
               )}
 
               {blitzPhase === 'done' && (
-                <div className="mx-auto max-w-xl rounded-2xl border-2 border-emerald-400/65 bg-gradient-to-br from-emerald-950/65 via-slate-900/95 to-amber-950/50 p-6 text-center space-y-4 gk-pop">
+                <div className="mx-auto max-w-xl border-2 border-emerald-400 bg-[#0d2424] p-6 text-center space-y-4 gk-pop">
                   <div className="text-5xl">🏆⚡🎁</div>
                   <h3 className="text-xl font-black text-emerald-200">
                     六科闪电战通关！宝箱已开启！
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-2.5">
+                    <div className="border-2 border-slate-700 bg-slate-950 p-2.5">
                       <div className="text-[10px] text-slate-400">答对题数</div>
                       <div className="text-lg font-black text-emerald-300">
                         {blitzCorrect} / {blitzDeck.length}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-2.5">
+                    <div className="border-2 border-slate-700 bg-slate-950 p-2.5">
                       <div className="text-[10px] text-slate-400">闪电得分</div>
                       <div className="text-lg font-black text-amber-300">{blitzScore}</div>
                     </div>
-                    <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-2.5">
+                    <div className="border-2 border-slate-700 bg-slate-950 p-2.5">
                       <div className="text-[10px] text-slate-400">最高连击</div>
                       <div className="text-lg font-black text-orange-300">🔥 {blitzMaxCombo}</div>
                     </div>
-                    <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-2.5">
+                    <div className="border-2 border-slate-700 bg-slate-950 p-2.5">
                       <div className="text-[10px] text-slate-400">总用时</div>
                       <div className="text-lg font-black text-cyan-300">{blitzElapsedSec}s</div>
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-3 rounded-xl border border-amber-400/55 bg-amber-500/15 px-5 py-2 text-sm font-black">
+                  <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-[#362208] px-5 py-2 text-sm font-black">
                     <span className="text-amber-200">🎁 +{blitzRewardCoins} 🍯 蜜罐币</span>
                     <span className="text-cyan-200">+30 XP</span>
                   </div>
@@ -2333,7 +2331,7 @@ export function FurryGaokaoAcademyModal({
                     <button
                       type="button"
                       onClick={startBlitz}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-2.5 text-xs font-black text-slate-950 cursor-pointer"
+                      className="px-btn px-btn-accent px-5 py-2.5 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       再来一轮闪电战
@@ -2341,7 +2339,7 @@ export function FurryGaokaoAcademyModal({
                     <button
                       type="button"
                       onClick={() => setActiveTab('study')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-xs font-bold text-slate-100 cursor-pointer"
+                      className="px-btn px-4 py-2.5 text-xs"
                     >
                       回到边学边刷
                     </button>
@@ -2359,7 +2357,7 @@ export function FurryGaokaoAcademyModal({
               {wrongBattleActive && currentWrongQ ? (
                 /* INSTANT WRONG-QUESTION ELIMINATION BATTLE */
                 <div className="mx-auto max-w-3xl space-y-3 gk-pop" key={currentWrongQ.id}>
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400/55 bg-rose-950/35 px-4 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/75 bg-[#361119] px-4 py-2.5">
                     <div className="flex items-center gap-2">
                       <Shield className="h-4 w-4 text-rose-300" />
                       <span className="text-sm font-black text-rose-100">
@@ -2367,20 +2365,20 @@ export function FurryGaokaoAcademyModal({
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
+                      <span className="border border-emerald-400/60 bg-emerald-950 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
                         已消灭 {wrongBattleCleared} 题
                       </span>
                       <button
                         type="button"
                         onClick={() => setWrongBattleActive(false)}
-                        className="rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-200 cursor-pointer"
+                        className="px-btn text-[11px]"
                       >
                         返回列表
                       </button>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-700 bg-slate-900/95 p-4 space-y-2.5">
+                  <div className="border-2 border-slate-700 bg-slate-900 p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-amber-200">
                         {SUBJECT_BY_ID[currentWrongQ.subjectId].emoji}{' '}
@@ -2392,7 +2390,7 @@ export function FurryGaokaoAcademyModal({
                           soundEngine.playClick();
                           setWrongBattleHint((v) => !v);
                         }}
-                        className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
+                        className="border-2 border-amber-400/60 bg-[#362208] px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
                       >
                         💡 {wrongBattleHint ? '收起提示' : '看大白话提示'}
                       </button>
@@ -2401,7 +2399,7 @@ export function FurryGaokaoAcademyModal({
                       {currentWrongQ.prompt}
                     </p>
                     {wrongBattleHint && (
-                      <div className="rounded-xl border border-amber-400/40 bg-amber-950/40 px-3 py-2 text-xs text-amber-100">
+                      <div className="border-2 border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
                         💡 {currentWrongQ.metaphorHint}
                       </div>
                     )}
@@ -2413,13 +2411,13 @@ export function FurryGaokaoAcademyModal({
                       const isCor = idx === currentWrongQ.correctIndex;
                       const isSel = wrongBattleSelected === idx;
                       let cls =
-                        'border-slate-700 bg-slate-900/90 hover:border-emerald-400/65 text-slate-100 cursor-pointer';
+                        'border-slate-700 bg-slate-900 hover:border-emerald-400 text-slate-100 cursor-pointer';
                       if (rev) {
                         cls = isCor
-                          ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
+                          ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
                           : isSel
-                            ? 'border-rose-400 bg-rose-500/20 text-rose-100'
-                            : 'border-slate-800 bg-slate-900/50 text-slate-500';
+                            ? 'border-rose-400 bg-[#361119] text-rose-100'
+                            : 'border-slate-800 bg-slate-900/70 text-slate-500';
                       }
                       return (
                         <button
@@ -2427,9 +2425,9 @@ export function FurryGaokaoAcademyModal({
                           type="button"
                           disabled={rev}
                           onClick={() => handleWrongBattleAnswer(idx)}
-                          className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition ${cls}`}
+                          className={`flex items-start gap-2.5 border-2 p-3 text-left transition ${cls}`}
                         >
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/15 bg-slate-950/60 text-xs font-black">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-white/20 bg-slate-950 text-xs font-black">
                             {OPTION_LETTERS[idx]}
                           </span>
                           <span className="text-xs sm:text-[13px] font-semibold leading-relaxed">
@@ -2441,7 +2439,7 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {wrongBattleSelected !== null && (
-                    <div className="rounded-xl border-2 border-emerald-400/45 bg-slate-900/95 p-3.5 space-y-2.5 gk-pop">
+                    <div className="border-2 border-emerald-400/65 bg-slate-900 p-3.5 space-y-2.5 gk-pop">
                       <div className="text-xs font-black text-emerald-200">
                         {wrongBattleSelected === currentWrongQ.correctIndex
                           ? '🎉 啪！这道错题已被成功消灭，从错题本永久移除！+3 🍯 +12 XP'
@@ -2460,14 +2458,14 @@ export function FurryGaokaoAcademyModal({
                               true,
                             )
                           }
-                          className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-200 cursor-pointer"
+                          className="border-2 border-sky-400/60 bg-[#0e263b] px-3 py-1.5 text-xs font-bold text-sky-200 cursor-pointer"
                         >
                           📖 去看本节大白话讲义
                         </button>
                         <button
                           type="button"
                           onClick={handleWrongBattleNext}
-                          className="rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-slate-950 cursor-pointer"
+                          className="px-btn px-btn-accent px-4 py-2 text-xs"
                         >
                           {wrongBattleIdx + 1 >= wrongBattleDeck.length
                             ? '完成消灭战 🏆'
@@ -2479,7 +2477,7 @@ export function FurryGaokaoAcademyModal({
                 </div>
               ) : wrongQuestions.length === 0 ? (
                 /* EMPTY STATE */
-                <div className="mx-auto max-w-lg rounded-2xl border-2 border-emerald-400/45 bg-emerald-950/30 p-7 text-center space-y-3">
+                <div className="mx-auto max-w-lg border-2 border-emerald-400/65 bg-[#0d2424] p-7 text-center space-y-3">
                   <div className="text-5xl">✨🐶🏆</div>
                   <h3 className="text-lg font-black text-emerald-200">
                     错题急救本干干净净！0 道未解决错题！
@@ -2491,7 +2489,7 @@ export function FurryGaokaoAcademyModal({
                     <button
                       type="button"
                       onClick={() => setActiveTab('study')}
-                      className="rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-black text-slate-950 cursor-pointer"
+                      className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
                       去边学边刷闯关
                     </button>
@@ -2501,7 +2499,7 @@ export function FurryGaokaoAcademyModal({
                         setActiveTab('blitz');
                         startBlitz();
                       }}
-                      className="rounded-xl border border-amber-400/60 bg-amber-500/15 px-4 py-2 text-xs font-black text-amber-200 cursor-pointer"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       ⚡ 来一局闪电战
                     </button>
@@ -2510,7 +2508,7 @@ export function FurryGaokaoAcademyModal({
               ) : (
                 /* WRONG QUESTION LIST GROUPED BY SUBJECT */
                 <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-2 border-rose-400/50 bg-gradient-to-r from-rose-950/45 via-slate-900/90 to-amber-950/40 p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-2 border-rose-400/70 bg-[#24131c] p-4">
                     <div>
                       <h3 className="text-base font-black text-rose-200">
                         🩹 错题急救本（待消灭 {wrongQuestions.length} 题）
@@ -2522,7 +2520,7 @@ export function FurryGaokaoAcademyModal({
                     <button
                       type="button"
                       onClick={() => startWrongBattle()}
-                      className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-400 to-amber-300 hover:from-rose-300 hover:to-amber-200 px-4 py-2.5 text-xs font-black text-slate-950 shadow-md cursor-pointer"
+                      className="px-btn px-btn-accent shrink-0 px-4 py-2.5 text-xs"
                     >
                       <Swords className="h-4 w-4" />
                       <span>⚔️ 一键开启错题消灭战</span>
@@ -2540,7 +2538,7 @@ export function FurryGaokaoAcademyModal({
                           <button
                             type="button"
                             onClick={() => startWrongBattle(questions)}
-                            className="rounded-lg border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
+                            className="border-2 border-amber-400/60 bg-[#362208] hover:brightness-115 px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
                           >
                             ⚔️ 只消灭{subject.name}错题
                           </button>
@@ -2550,10 +2548,10 @@ export function FurryGaokaoAcademyModal({
                           {questions.map((q) => (
                             <div
                               key={q.id}
-                              className="rounded-xl border border-slate-700/85 bg-slate-900/85 p-3.5 space-y-2"
+                              className="border-2 border-slate-700 bg-slate-900 p-3.5 space-y-2"
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                                <span className="border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
                                   考点：{q.topic}
                                 </span>
                                 <button
@@ -2561,7 +2559,7 @@ export function FurryGaokaoAcademyModal({
                                   onClick={() =>
                                     handleSelectChapter(q.subjectId, q.chapterId, true)
                                   }
-                                  className="inline-flex items-center gap-1 rounded-md border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 px-2 py-0.5 text-[10px] font-bold text-sky-200 cursor-pointer"
+                                  className="inline-flex items-center gap-1 border border-sky-400/60 bg-[#0e263b] hover:brightness-115 px-2 py-0.5 text-[10px] font-bold text-sky-200 cursor-pointer"
                                 >
                                   <BookOpen className="h-3 w-3" />
                                   看对应讲义
@@ -2574,7 +2572,7 @@ export function FurryGaokaoAcademyModal({
                                 ✅ 正确答案：{OPTION_LETTERS[q.correctIndex]}.{' '}
                                 {q.options[q.correctIndex]}
                               </div>
-                              <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-100 leading-relaxed">
+                              <p className="border border-amber-400/40 bg-[#24170a] px-2.5 py-1.5 text-[11px] text-amber-100 leading-relaxed">
                                 <strong className="text-amber-300">💡 口诀：</strong>
                                 {q.metaphorHint}
                               </p>
@@ -2594,7 +2592,7 @@ export function FurryGaokaoAcademyModal({
         </div>
 
         {/* Footer Micro-Tip Bar (Desktop Only) */}
-        <div className="hidden sm:flex shrink-0 items-center justify-between border-t border-slate-800/90 bg-[#080d1a] px-4 py-1.5 text-[10px] text-slate-400 [@media(max-height:540px)]:hidden">
+        <div className="hidden sm:flex shrink-0 items-center justify-between border-t-2 border-[var(--px-ink)] bg-[#080d1a] px-4 py-1.5 text-[10px] text-slate-400 [@media(max-height:540px)]:hidden">
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3 w-3 text-emerald-400" />
             <span>

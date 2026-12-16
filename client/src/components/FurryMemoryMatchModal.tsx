@@ -1038,7 +1038,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 backdrop-blur-sm p-2 sm:p-3"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1115,7 +1116,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         role="dialog"
         aria-modal="true"
         aria-label="福瑞像素记忆翻牌大挑战"
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#23152a] via-[#181326] to-[#121a2a] text-amber-50 shadow-2xl"
+        className="px-modal relative w-full max-w-4xl max-h-[92vh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Combo / Skill Toast */}
@@ -1125,12 +1126,12 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 px-3"
           >
             <div
-              className={`fmm-toast-in flex items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold shadow-lg ${
+              className={`fmm-toast-in flex items-center gap-2 border-2 px-3.5 py-1.5 text-xs sm:text-sm font-extrabold shadow-[3px_3px_0_rgba(0,0,0,0.75)] ${
                 feedback.tone === 'cyan'
-                  ? 'border-cyan-300/90 bg-gradient-to-r from-cyan-950/95 via-sky-950/95 to-indigo-950/95 text-cyan-100'
+                  ? 'border-cyan-300 bg-[#082f49] text-cyan-100'
                   : feedback.tone === 'violet'
-                    ? 'border-fuchsia-300/90 bg-gradient-to-r from-violet-950/95 via-fuchsia-950/95 to-amber-950/95 text-amber-100'
-                    : 'border-amber-300/90 bg-gradient-to-r from-[#3f2209]/95 to-[#2b1538]/95 text-amber-100'
+                    ? 'border-fuchsia-300 bg-[#3b0764] text-amber-100'
+                    : 'border-amber-300 bg-[#3f2209] text-amber-100'
               }`}
             >
               <span className="text-base leading-none">{feedback.emoji}</span>
@@ -1143,21 +1144,21 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         )}
 
         {/* Top Header Bar */}
-        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 border-b border-amber-400/35 bg-gradient-to-r from-[#351b38]/95 via-[#241638]/95 to-[#18223a]/95 shrink-0">
+        <div className="px-modal-head gap-2 px-3.5 sm:px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-amber-300/75 bg-gradient-to-br from-fuchsia-500/30 to-amber-500/30 text-xl shrink-0">
+            <span className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl shrink-0">
               🃏
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-amber-100 truncate">
+                <h2 className="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
                   福瑞像素记忆翻牌大挑战
                 </h2>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-fuchsia-300/50 bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-bold text-fuchsia-200">
+                <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
                   <Sparkles className="w-3 h-3" /> 18 组福瑞与小镇图鉴
                 </span>
               </div>
-              <p className="text-[11px] text-amber-200/75 truncate">
+              <p className="text-[11px] text-amber-200/85 truncate">
                 {playerSpecies.emoji} {character.nickname} · 连击翻倍加分 · 通关赢取小镇统一蜜罐币
               </p>
             </div>
@@ -1165,13 +1166,13 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
           <div className="flex items-center gap-2 shrink-0">
             <div
-              className="flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-950/75 px-2.5 py-1 text-xs sm:text-sm font-extrabold text-amber-200"
+              className="px-plate text-xs sm:text-sm text-amber-200"
               title="小镇统一蜜罐币余额"
             >
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
-            <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-violet-400/45 bg-violet-950/65 px-2.5 py-1 text-xs font-bold text-violet-100">
+            <div className="px-plate hidden sm:inline-flex text-xs text-violet-100">
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
               <span>通关 {bestSave.totalClears} 次</span>
             </div>
@@ -1181,7 +1182,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                 soundEngine.playClick();
                 onClose();
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-300/45 bg-slate-900/75 text-amber-100 hover:bg-rose-600/85 hover:border-rose-300 transition-colors cursor-pointer"
+              className="px-close"
               title="关闭 (ESC)"
               aria-label="关闭福瑞像素记忆翻牌大挑战"
             >
@@ -1191,7 +1192,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         </div>
 
         {/* Difficulty Selector Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 px-3 sm:px-4 py-2 border-b border-white/10 bg-slate-950/45 shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 px-3 sm:px-4 py-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] shrink-0">
           {DIFFICULTIES.map((diff) => {
             const active = diff.id === difficultyId;
             const rec = bestSave.records[diff.id];
@@ -1203,10 +1204,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   soundEngine.playClick();
                   startBoard(diff.id);
                 }}
-                className={`group flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-left transition-all cursor-pointer ${
+                className={`group flex items-center justify-between gap-1.5 border-2 px-2.5 py-1.5 text-left transition-all cursor-pointer ${
                   active
-                    ? `${diff.activeTabClass} shadow-md`
-                    : 'border-white/15 bg-slate-900/70 text-slate-200 hover:border-amber-300/50 hover:bg-slate-800/80'
+                    ? `${diff.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
+                    : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-200 hover:border-amber-300/70 hover:brightness-110'
                 }`}
               >
                 <div className="min-w-0">
@@ -1260,11 +1261,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-3 p-3 sm:p-3.5 overflow-y-auto md:overflow-hidden">
           {/* Card Board Arena */}
           <div
-            className={`relative flex-1 min-w-0 flex flex-col items-center justify-center rounded-2xl border bg-gradient-to-br p-2.5 sm:p-3 ${difficulty.boardTintClass}`}
+            className={`relative flex-1 min-w-0 flex flex-col items-center justify-center border-2 bg-gradient-to-br p-2.5 sm:p-3 ${difficulty.boardTintClass}`}
           >
             {/* Peek Active Banner */}
             {isPeeking && (
-              <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full border border-cyan-300/85 bg-cyan-950/90 px-3 py-0.5 text-[11px] font-extrabold text-cyan-100">
+              <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 border-2 border-cyan-300 bg-cyan-950 px-3 py-0.5 text-[11px] font-extrabold text-cyan-100">
                 <Eye className="w-3.5 h-3.5 text-cyan-300" />
                 <span>星光透视中 {(peekMsLeft / 1000).toFixed(1)}s</span>
               </div>
@@ -1300,7 +1301,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     <div className={`fmm-card-inner ${isFaceUp ? 'is-flipped' : ''}`}>
                       {/* CARD BACK (Unflipped) */}
                       <div
-                        className="fmm-card-face flex flex-col items-center justify-center rounded-xl border-2 transition-transform duration-150 group-hover:scale-[1.03] group-active:scale-[0.97] overflow-hidden"
+                        className="fmm-card-face flex flex-col items-center justify-center border-2 transition-transform duration-150 group-hover:scale-[1.03] group-active:scale-[0.97] overflow-hidden"
                         style={{
                           background: `linear-gradient(145deg, ${difficulty.cardBackFrom} 0%, ${difficulty.cardBackTo} 100%)`,
                           borderColor: difficulty.cardBackBorder,
@@ -1308,7 +1309,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                       >
                         {/* Subtle Pixel-Tile Pattern Overlay */}
                         <div
-                          className="pointer-events-none absolute inset-1 rounded-lg border border-white/15 opacity-80"
+                          className="pointer-events-none absolute inset-1 border border-white/15 opacity-80"
                           style={{
                             backgroundImage:
                               'radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)',
@@ -1331,7 +1332,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
                       {/* CARD FRONT (Revealed) */}
                       <div
-                        className={`fmm-card-face fmm-card-front flex flex-col items-center justify-center rounded-xl border-2 overflow-hidden px-1 ${
+                        className={`fmm-card-face fmm-card-front flex flex-col items-center justify-center border-2 overflow-hidden px-1 ${
                           card.matched
                             ? 'ring-2 ring-amber-300/95 ring-offset-1 ring-offset-slate-950'
                             : isMismatch
@@ -1354,7 +1355,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                         {/* Golden Shimmer Sheen on Matched Cards */}
                         {card.matched && (
                           <>
-                            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+                            <div className="pointer-events-none absolute inset-0 overflow-hidden">
                               <div
                                 className="fmm-gold-sheen absolute inset-y-0 w-1/2"
                                 style={{
@@ -1371,7 +1372,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
                         {cardLayout.showTag && (
                           <span
-                            className="pointer-events-none absolute top-1 left-1 rounded px-1 py-0.5 text-[9px] font-extrabold leading-none"
+                            className="pointer-events-none absolute top-1 left-1 px-1 py-0.5 text-[9px] font-extrabold leading-none"
                             style={{
                               backgroundColor: 'rgba(255,255,255,0.65)',
                               color: card.theme.text,
@@ -1399,8 +1400,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
             {/* Victory Celebration Overlay */}
             {victory && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-slate-950/82 backdrop-blur-[3px] p-3">
-                <div className="fmm-toast-in w-full max-w-md rounded-2xl border-2 border-amber-300/90 bg-gradient-to-b from-[#2e1a3a] via-[#1e1530] to-[#151828] p-4 sm:p-5 text-center shadow-2xl">
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0b0a16]/90 p-3">
+                <div className="px-modal fmm-toast-in w-full max-w-md p-4 sm:p-5 text-center">
                   <div className="flex items-center justify-center gap-1.5 text-2xl sm:text-3xl mb-1">
                     {[1, 2, 3].map((s) => (
                       <span
@@ -1428,7 +1429,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
                   {/* Stats Summary Grid */}
                   <div className="grid grid-cols-3 gap-2 mt-3">
-                    <div className="rounded-xl border border-white/15 bg-slate-900/75 px-2 py-2">
+                    <div className="px-card px-2 py-2">
                       <div className="text-[10px] text-slate-400 font-semibold">通关用时</div>
                       <div className="text-sm font-extrabold font-mono text-sky-200">
                         {formatTime(victory.elapsedSec)}
@@ -1437,7 +1438,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                         <div className="text-[9px] font-bold text-emerald-300">新纪录!</div>
                       )}
                     </div>
-                    <div className="rounded-xl border border-white/15 bg-slate-900/75 px-2 py-2">
+                    <div className="px-card px-2 py-2">
                       <div className="text-[10px] text-slate-400 font-semibold">翻牌步数</div>
                       <div className="text-sm font-extrabold font-mono text-amber-200">
                         {victory.moves} 步
@@ -1446,7 +1447,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                         最高 {victory.maxStreak} 连击
                       </div>
                     </div>
-                    <div className="rounded-xl border border-white/15 bg-slate-900/75 px-2 py-2">
+                    <div className="px-card px-2 py-2">
                       <div className="text-[10px] text-slate-400 font-semibold">本局总分</div>
                       <div className="text-sm font-extrabold font-mono text-fuchsia-200">
                         {victory.score}
@@ -1458,7 +1459,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   </div>
 
                   {/* Honey Coin Reward Breakdown */}
-                  <div className="mt-3 rounded-xl border border-amber-400/50 bg-amber-950/45 px-3 py-2.5 text-left text-xs space-y-1">
+                  <div className="mt-3 border-2 border-amber-400/60 bg-[#2b1708] px-3 py-2.5 text-left text-xs space-y-1">
                     <div className="flex items-center justify-between text-amber-100/90">
                       <span>基础通关奖励</span>
                       <span className="font-bold text-amber-200">+{victory.baseCoins} 🍯</span>
@@ -1493,7 +1494,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                         soundEngine.playClick();
                         startBoard(difficultyId);
                       }}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/75 bg-gradient-to-b from-amber-400 to-amber-600 px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:brightness-110 transition cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-600 px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:brightness-110 transition cursor-pointer"
                     >
                       <RotateCcw className="w-4 h-4" />
                       再来一局
@@ -1507,7 +1508,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                           const nextIdx = nextOrder.indexOf(difficultyId) + 1;
                           startBoard(nextOrder[Math.min(nextIdx, nextOrder.length - 1)]);
                         }}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-fuchsia-300/75 bg-gradient-to-b from-violet-500 to-fuchsia-600 px-3 py-2 text-xs sm:text-sm font-extrabold text-white hover:brightness-110 transition cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 border-fuchsia-300 bg-gradient-to-b from-violet-500 to-fuchsia-600 px-3 py-2 text-xs sm:text-sm font-extrabold text-white hover:brightness-110 transition cursor-pointer"
                       >
                         <Crown className="w-4 h-4" />
                         挑战下一难度
@@ -1522,9 +1523,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           {/* Right HUD & Skill Panel */}
           <div className="w-full md:w-[238px] shrink-0 flex flex-col gap-2.5">
             {/* Live Match Stats */}
-            <div className="rounded-2xl border border-white/12 bg-slate-900/70 p-3 space-y-2.5">
+            <div className="px-card p-3 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-sky-400/25 bg-sky-950/35 px-2.5 py-2">
+                <div className="border-2 border-sky-400/40 bg-[#0d1f36] px-2.5 py-2">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-sky-300/85">
                     <Clock className="w-3 h-3" /> 用时
                   </div>
@@ -1532,7 +1533,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     {formatTime(elapsedSec)}
                   </div>
                 </div>
-                <div className="rounded-xl border border-amber-400/25 bg-amber-950/35 px-2.5 py-2">
+                <div className="border-2 border-amber-400/40 bg-[#2a1909] px-2.5 py-2">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-amber-300/85">
                     <Zap className="w-3 h-3" /> 翻牌步数
                   </div>
@@ -1550,16 +1551,16 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     {matchedPairs} / {difficulty.pairs} 对
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden border border-white/10">
+                <div className="px-bar h-2.5 w-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-fuchsia-400 transition-all duration-300"
+                    className="px-bar-fill bg-gradient-to-r from-emerald-400 via-amber-300 to-fuchsia-400 transition-all duration-300"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
               </div>
 
               {/* Combo Streak & Score */}
-              <div className="flex items-center justify-between rounded-xl border border-fuchsia-400/30 bg-fuchsia-950/35 px-2.5 py-2">
+              <div className="flex items-center justify-between border-2 border-fuchsia-400/40 bg-[#280f36] px-2.5 py-2">
                 <div>
                   <div className="flex items-center gap-1 text-[10px] font-bold text-fuchsia-200/85">
                     <Flame className="w-3 h-3 text-orange-400" /> 连击倍率
@@ -1585,17 +1586,17 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             </div>
 
             {/* Peek Vision Skill Card */}
-            <div className="rounded-2xl border border-cyan-400/35 bg-gradient-to-b from-cyan-950/45 to-indigo-950/45 p-3">
+            <div className="px-card border-cyan-400/50 bg-[#0d1f38] p-3">
               <div className="flex items-center justify-between mb-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-100">
                   <span>👁️</span>
                   <span>星光透视技能</span>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                  className={`px-2 py-0.5 text-[10px] font-extrabold border ${
                     peekCharges > 0
-                      ? 'bg-cyan-400/25 border border-cyan-300/60 text-cyan-200'
-                      : 'bg-slate-800 border border-slate-600 text-slate-400'
+                      ? 'bg-cyan-950 border-cyan-300/70 text-cyan-200'
+                      : 'bg-slate-800 border-slate-600 text-slate-400'
                   }`}
                 >
                   剩余 {peekCharges} 次
@@ -1603,18 +1604,18 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               </div>
               <p className="text-[11px] text-cyan-100/75 leading-relaxed mb-2">
                 短暂翻开全部未配对卡牌 <span className="font-bold text-cyan-200">1.5 秒</span>
-                ，每局免费 1 次（快捷键 <kbd className="rounded bg-slate-800 px-1 text-[10px]">P</kbd>）。
+                ，每局免费 1 次（快捷键 <kbd className="border border-slate-600 bg-slate-800 px-1 text-[10px]">P</kbd>）。
               </p>
               <button
                 type="button"
                 disabled={peekCharges <= 0 || isPeeking || isBusy || status === 'won'}
                 onClick={handleActivatePeek}
-                className={`w-full inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 border-2 px-3 py-2 text-xs font-extrabold transition cursor-pointer ${
                   isPeeking
-                    ? 'border-cyan-300 bg-cyan-500/30 text-cyan-100'
+                    ? 'border-cyan-300 bg-cyan-900 text-cyan-100'
                     : peekCharges > 0 && status !== 'won'
-                      ? 'border-cyan-300/80 bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 hover:brightness-110'
-                      : 'border-slate-700 bg-slate-800/70 text-slate-500 cursor-not-allowed'
+                      ? 'border-cyan-200 bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 hover:brightness-110'
+                      : 'border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -1627,7 +1628,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             </div>
 
             {/* Star Target & Difficulty Best Record */}
-            <div className="rounded-2xl border border-white/12 bg-slate-900/70 p-3 space-y-2 text-[11px]">
+            <div className="px-card p-3 space-y-2 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 font-extrabold text-amber-200">
                   <Star className="w-3.5 h-3.5 text-amber-300" />
@@ -1675,7 +1676,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   soundEngine.playClick();
                   startBoard(difficultyId);
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-500/20 px-3 py-2 text-xs font-extrabold text-amber-100 hover:bg-amber-500/30 transition cursor-pointer"
+                className="px-btn px-btn-accent flex-1 py-2 text-xs"
                 title="重新洗牌 (快捷键 R)"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -1687,7 +1688,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   soundEngine.playClick();
                   onClose();
                 }}
-                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-slate-800/80 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                className="px-btn py-2 text-xs"
               >
                 返回
               </button>

@@ -2435,16 +2435,17 @@ export function SpookyPacManModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 backdrop-blur-sm"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="实时 2D 光追手电筒 · 恐怖吃豆人"
     >
-      <div className="relative flex w-full max-w-[920px] max-h-[96vh] flex-col overflow-hidden rounded-2xl border-2 border-indigo-500/40 bg-[#0b0d1b] text-slate-100 shadow-2xl">
+      <div className="px-modal w-full max-w-[920px] max-h-[96vh] text-slate-100">
         {/* Top Arcade Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-500/25 bg-gradient-to-r from-[#141730] via-[#1a1333] to-[#141730] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-300">
+            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300">
               <Ghost className="h-5 w-5" />
             </div>
             <div>
@@ -2452,16 +2453,16 @@ export function SpookyPacManModal({
                 <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-200">
                   👻 2D 光追手电筒 · 恐怖吃豆人
                 </h2>
-                <span className="rounded-md border border-violet-400/40 bg-violet-500/20 px-2 py-0.5 text-[11px] font-bold text-violet-200">
+                <span className="px-plate text-[11px] text-violet-200">
                   Stage {hud.stage} · {hud.stageName}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">{hud.stageSubtitle}</p>
+              <p className="text-[11px] text-[var(--px-muted)]">{hud.stageSubtitle}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200">
+            <div className="px-plate py-1 text-xs text-amber-200">
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
@@ -2470,7 +2471,7 @@ export function SpookyPacManModal({
               type="button"
               onClick={toggleMute}
               title={muted ? '开启音效 (M)' : '静音 (M)'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-indigo-400 hover:text-white transition-colors"
+              className="px-btn px-btn-icon"
             >
               {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
             </button>
@@ -2480,7 +2481,7 @@ export function SpookyPacManModal({
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (Space)"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-indigo-400 hover:text-white disabled:opacity-40 transition-colors"
+              className="px-btn px-btn-icon disabled:opacity-40"
             >
               {hud.phase === 'paused' ? <Play className="h-4 w-4 text-amber-300" /> : <Pause className="h-4 w-4" />}
             </button>
@@ -2492,7 +2493,7 @@ export function SpookyPacManModal({
                 onClose();
               }}
               title="关闭 (Esc)"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30 transition-colors"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2500,20 +2501,20 @@ export function SpookyPacManModal({
         </div>
 
         {/* Live Telemetry Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-b border-slate-800/90 bg-[#0f1226] px-4 py-2 text-xs">
-          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
-            <span className="text-slate-400">得分</span>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 text-xs">
+          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+            <span className="text-[var(--px-muted)]">得分</span>
             <span className="font-mono font-extrabold text-amber-300">{hud.score}</span>
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
-            <span className="flex items-center gap-1 text-slate-400">
+          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+            <span className="flex items-center gap-1 text-[var(--px-muted)]">
               <Trophy className="h-3.5 w-3.5 text-yellow-400" />
               最高
             </span>
             <span className="font-mono font-bold text-yellow-200">{hud.bestScore}</span>
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
-            <span className="text-slate-400">生命</span>
+          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+            <span className="text-[var(--px-muted)]">生命</span>
             <span className="flex items-center gap-0.5">
               {[0, 1, 2].map((idx) => (
                 <Heart
@@ -2525,8 +2526,8 @@ export function SpookyPacManModal({
               ))}
             </span>
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
-            <span className="flex items-center gap-1 text-slate-400">
+          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+            <span className="flex items-center gap-1 text-[var(--px-muted)]">
               <Flashlight className="h-3.5 w-3.5 text-amber-300" />
               光锥
             </span>
@@ -2534,8 +2535,8 @@ export function SpookyPacManModal({
               {hud.beamDeg}°{hud.flickerEnabled ? ' ⚡' : ''}
             </span>
           </div>
-          <div className="col-span-2 sm:col-span-1 flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
-            <span className="text-slate-400">星豆</span>
+          <div className="col-span-2 sm:col-span-1 flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+            <span className="text-[var(--px-muted)]">星豆</span>
             <span className="font-mono font-bold text-emerald-300">
               {pelletsCollected}/{hud.totalPellets} ({progressPct}%)
             </span>
@@ -2544,7 +2545,7 @@ export function SpookyPacManModal({
 
         {/* Main 840x560 Ray-Traced Canvas Viewport */}
         <div className="relative flex flex-1 items-center justify-center bg-[#04050d] p-2 sm:p-3 overflow-hidden">
-          <div className="relative w-full max-w-[840px] aspect-[3/2] overflow-hidden rounded-xl border-2 border-indigo-500/35 bg-[#05060f]">
+          <div className="relative w-full max-w-[840px] aspect-[3/2] overflow-hidden border-2 border-[var(--px-ink)] bg-[#05060f] shadow-[4px_4px_0_0_#070412]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
@@ -2555,14 +2556,14 @@ export function SpookyPacManModal({
 
             {/* Active Power Orb Golden Radiance Bar */}
             {hud.powerTimer > 0 && hud.phase === 'playing' && (
-              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-amber-300/60 bg-amber-950/85 px-3 py-1">
+              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 border-2 border-amber-400 bg-[#1a1106]/94 px-3 py-1 shadow-[3px_3px_0_0_#070412]">
                 <Sparkles className="h-3.5 w-3.5 text-amber-300 animate-pulse" />
                 <span className="text-[11px] font-extrabold text-amber-200">
                   星光充能 · 追咬影鬼！
                 </span>
-                <div className="h-2 w-24 overflow-hidden rounded-full bg-amber-950 border border-amber-500/40">
+                <div className="px-bar h-2.5 w-24">
                   <div
-                    className="h-full bg-gradient-to-r from-amber-400 to-yellow-200 transition-all duration-100"
+                    className="px-bar-fill bg-gradient-to-r from-amber-400 to-yellow-200 transition-all duration-100"
                     style={{ width: `${Math.min(100, (hud.powerTimer / POWER_DURATION) * 100)}%` }}
                   />
                 </div>
@@ -2574,9 +2575,9 @@ export function SpookyPacManModal({
 
             {/* Ready / Start Overlay */}
             {hud.phase === 'ready' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/78 p-4 text-center backdrop-blur-[2px]">
-                <div className="max-w-lg rounded-2xl border border-indigo-400/40 bg-[#10142a]/95 p-5 shadow-2xl">
-                  <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-200">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4 text-center">
+                <div className="px-card max-w-lg bg-[#0e0c1d]/95 p-5">
+                  <div className="px-plate mb-2 inline-flex items-center gap-1.5 px-3 py-1 text-xs text-amber-200">
                     <Flashlight className="h-3.5 w-3.5" />
                     192 束实时 2D 光追射线 · 真实墙体动态投影
                   </div>
@@ -2600,7 +2601,7 @@ export function SpookyPacManModal({
                     ].map((item) => (
                       <div
                         key={item.s}
-                        className="rounded-lg border border-indigo-500/25 bg-indigo-950/45 px-1.5 py-1.5"
+                        className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1.5"
                       >
                         <div className="font-black text-indigo-200">{item.s}</div>
                         <div className="truncate text-slate-300">{item.name}</div>
@@ -2620,9 +2621,9 @@ export function SpookyPacManModal({
                         syncHudFromWorld(w);
                       }
                     }}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-2.5 text-sm font-black text-slate-950 hover:from-amber-400 hover:to-orange-400 active:scale-95 transition-all cursor-pointer"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
                   >
-                    <Play className="h-4 w-4 fill-slate-950" />
+                    <Play className="h-4 w-4 fill-current" />
                     开启光追探险 (WASD / 方向键)
                   </button>
                 </div>
@@ -2631,17 +2632,17 @@ export function SpookyPacManModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 backdrop-blur-[2px]">
-                <div className="rounded-2xl border border-indigo-400/40 bg-[#10142a]/95 px-7 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88">
+                <div className="px-card bg-[#0e0c1d]/95 px-7 py-5 text-center">
                   <div className="text-lg font-black text-amber-200">⏸️ 探险已暂停</div>
                   <p className="mt-1 text-xs text-slate-400">影鬼们正屏息躲在阴影里等你回来……</p>
                   <div className="mt-4 flex items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={togglePause}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
+                      className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
-                      <Play className="h-3.5 w-3.5 fill-slate-950" />
+                      <Play className="h-3.5 w-3.5 fill-current" />
                       继续游戏
                     </button>
                     <button
@@ -2650,7 +2651,7 @@ export function SpookyPacManModal({
                         soundEngine.playClick();
                         initFreshGame(true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       重新开始
@@ -2662,15 +2663,15 @@ export function SpookyPacManModal({
 
             {/* Stage Clear Overlay */}
             {hud.phase === 'stageClear' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/78 p-4 backdrop-blur-[2px]">
-                <div className="max-w-md rounded-2xl border-2 border-amber-400/50 bg-[#131731]/95 px-6 py-5 text-center shadow-2xl">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
+                <div className="px-card max-w-md bg-[#0e0c1d]/95 px-6 py-5 text-center">
                   <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
                     Stage {hud.stage} Cleared!
                   </div>
                   <h3 className="mt-1 text-2xl font-black text-white">
                     ✨ {hud.stageName} 通关！
                   </h3>
-                  <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-500/20 px-4 py-2 text-base font-black text-amber-200">
+                  <div className="px-plate mt-3 inline-flex items-center gap-2 px-4 py-2 text-base text-amber-200">
                     <span>通关奖励已入账</span>
                     <span className="text-amber-300">+{hud.lastStageReward} 🍯</span>
                   </div>
@@ -2681,7 +2682,7 @@ export function SpookyPacManModal({
                   <button
                     type="button"
                     onClick={advanceToNextStage}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-6 py-2.5 text-sm font-black text-slate-950 hover:from-emerald-300 hover:to-teal-300 active:scale-95 transition-all cursor-pointer"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
                   >
                     <Sparkles className="h-4 w-4" />
                     进入 Stage {hud.stage + 1} (Space)
@@ -2692,8 +2693,8 @@ export function SpookyPacManModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/82 p-4 backdrop-blur-[2px]">
-                <div className="w-full max-w-md rounded-2xl border-2 border-rose-500/45 bg-[#161024]/95 px-6 py-5 text-center shadow-2xl">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-4">
+                <div className="px-card w-full max-w-md bg-[#120b1d]/95 px-6 py-5 text-center">
                   <div className="text-3xl">👻</div>
                   <h3 className="mt-1 text-2xl font-black text-rose-300">手电筒熄灭了…</h3>
                   <p className="mt-1 text-xs text-slate-400">
@@ -2701,25 +2702,25 @@ export function SpookyPacManModal({
                   </p>
 
                   <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
                       <div className="text-slate-400">本局得分</div>
                       <div className="mt-0.5 font-mono text-lg font-black text-amber-300">
                         {hud.score}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
                       <div className="text-slate-400">历史最高</div>
                       <div className="mt-0.5 font-mono text-lg font-black text-yellow-200">
                         {hud.bestScore}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
                       <div className="text-slate-400">吞噬影鬼</div>
                       <div className="mt-0.5 font-mono text-base font-black text-sky-300">
                         {hud.ghostsEatenTotal} 只
                       </div>
                     </div>
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5">
+                    <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2.5">
                       <div className="text-amber-200/80">本局蜜罐币</div>
                       <div className="mt-0.5 font-mono text-base font-black text-amber-300">
                         +{hud.coinsEarnedRun} 🍯
@@ -2734,7 +2735,7 @@ export function SpookyPacManModal({
                         soundEngine.playClick();
                         initFreshGame(true);
                       }}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-5 py-2.5 text-sm font-black text-slate-950 hover:from-amber-300 hover:to-orange-300 active:scale-95 transition-all cursor-pointer"
+                      className="px-btn px-btn-accent px-5 py-2.5 text-sm"
                     >
                       <RotateCcw className="h-4 w-4" />
                       再来一局 (Space)
@@ -2745,7 +2746,7 @@ export function SpookyPacManModal({
                         soundEngine.playClick();
                         onClose();
                       }}
-                      className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      className="px-btn px-4 py-2.5 text-xs"
                     >
                       返回小镇
                     </button>
@@ -2757,15 +2758,15 @@ export function SpookyPacManModal({
         </div>
 
         {/* Bottom Controls + Mobile / Clickable D-Pad */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-500/25 bg-[#0f1226] px-4 py-2.5">
-          <div className="flex flex-col gap-1 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
+          <div className="flex flex-col gap-1 text-[11px] text-[var(--px-muted)]">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
                 WASD / ↑↓←→
               </span>
               <span>丝滑预输入转向</span>
               <span className="text-slate-600">•</span>
-              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
                 Space
               </span>
               <span>暂停</span>
@@ -2776,7 +2777,7 @@ export function SpookyPacManModal({
                 </>
               )}
             </div>
-            <div className="text-slate-500">
+            <div className="text-slate-400">
               🌟 吃下星光能量球后 7 秒内可反杀影鬼，连击奖励 +200 → +400 → +800 → +1600！
             </div>
           </div>
@@ -2792,7 +2793,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('up');
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+                className="px-btn h-9 w-9 p-0"
               >
                 <ArrowUp className="h-4 w-4" />
               </button>
@@ -2804,7 +2805,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('left');
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+                className="px-btn h-9 w-9 p-0"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -2815,7 +2816,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('down');
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+                className="px-btn h-9 w-9 p-0"
               >
                 <ArrowDown className="h-4 w-4" />
               </button>
@@ -2826,7 +2827,7 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('right');
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+                className="px-btn h-9 w-9 p-0"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>

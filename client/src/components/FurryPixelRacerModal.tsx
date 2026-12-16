@@ -2701,16 +2701,17 @@ export function FurryPixelRacerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2.5 backdrop-blur-sm"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2.5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-cyan-400/60 bg-[#0b1022] text-slate-100">
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100">
         {/* Header Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-700/80 bg-[#111831] px-4 py-2">
+        <div className="px-modal-head flex-wrap px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-cyan-400/60 bg-cyan-500/20 text-lg">
+            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
               🏎️
             </div>
             <div>
@@ -2718,29 +2719,26 @@ export function FurryPixelRacerModal({
                 <h2 className="text-sm font-black tracking-wide text-cyan-200 sm:text-base">
                   霓虹星穹像素赛车
                 </h2>
-                <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                <span className="px-plate text-[10px] text-amber-200">
                   {cfg.emoji} {cfg.name} · {cfg.difficultyLabel}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--px-muted)]">
                 {speciesMeta?.emoji ?? '🦊'} {character.nickname} · OutRun 伪3D像素狂飙 · 拾取蜜罐金币充能氮气冲线
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-200">
+            <div className="px-plate py-1 text-xs text-amber-200">
               <span>🍯</span>
               <span className="font-mono">{walletCoins}</span>
             </div>
             <button
               type="button"
               onClick={toggleAutoCruise}
-              className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
-                autoCruise
-                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                  : 'border-slate-600 bg-slate-800/80 text-slate-300'
-              }`}
+              data-active={autoCruise ? 'true' : undefined}
+              className={`px-btn text-[11px] ${autoCruise ? 'px-btn-accent' : ''}`}
               title="切换自动油门辅助（开启后自动加速，也可随时用 W/↑ 或 S/↓ 控制）"
             >
               巡航:{autoCruise ? '开' : '关'}
@@ -2749,7 +2747,7 @@ export function FurryPixelRacerModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="rounded-lg border border-slate-600 bg-slate-800/80 p-1.5 text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200 disabled:opacity-40"
+              className="px-btn px-btn-icon disabled:opacity-40"
               title="暂停 / 继续 (P)"
             >
               {hud.phase === 'paused' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
@@ -2757,7 +2755,7 @@ export function FurryPixelRacerModal({
             <button
               type="button"
               onClick={toggleSfx}
-              className="rounded-lg border border-slate-600 bg-slate-800/80 p-1.5 text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200"
+              className="px-btn px-btn-icon"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -2765,7 +2763,7 @@ export function FurryPixelRacerModal({
             <button
               type="button"
               onClick={() => startRace()}
-              className="rounded-lg border border-slate-600 bg-slate-800/80 p-1.5 text-slate-200 transition hover:border-cyan-400/60 hover:text-cyan-200"
+              className="px-btn px-btn-icon"
               title="重新发车"
             >
               <RotateCcw className="h-4 w-4" />
@@ -2773,7 +2771,7 @@ export function FurryPixelRacerModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-rose-500/50 bg-rose-500/15 p-1.5 text-rose-200 transition hover:bg-rose-500/30"
+              className="px-close"
               title="关闭 (ESC)"
             >
               <X className="h-4 w-4" />
@@ -2782,7 +2780,7 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* 3 Progressive Tracks Selector Strip */}
-        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b border-slate-800 bg-[#090e1d] px-3 py-1.5 sm:grid-cols-3">
+        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 sm:grid-cols-3">
           {TRACK_ORDER.map((tid) => {
             const t = TRACK_CONFIGS[tid];
             const active = hud.trackId === tid;
@@ -2792,10 +2790,10 @@ export function FurryPixelRacerModal({
                 key={tid}
                 type="button"
                 onClick={() => selectTrack(tid)}
-                className={`flex items-center justify-between rounded-lg border px-2.5 py-1 text-left transition ${
+                className={`flex items-center justify-between border-2 px-2.5 py-1 text-left transition ${
                   active
-                    ? 'border-cyan-400 bg-cyan-500/20 text-white'
-                    : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:bg-slate-800/80'
+                    ? 'border-cyan-400 bg-cyan-950/75 text-white'
+                    : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-300 hover:border-slate-400'
                 }`}
               >
                 <div className="min-w-0">
@@ -2806,7 +2804,7 @@ export function FurryPixelRacerModal({
                 </div>
                 <div className="ml-1.5 flex shrink-0 flex-col items-end">
                   {active && (
-                    <span className="rounded bg-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                    <span className="border border-[var(--px-ink)] bg-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
                       已选
                     </span>
                   )}
@@ -2825,7 +2823,7 @@ export function FurryPixelRacerModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 lg:flex-row">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-[610px] overflow-hidden rounded-xl border-2 border-slate-700 bg-slate-950">
+            <div className="relative w-full max-w-[610px] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
               <canvas
                 ref={canvasRef}
                 width={CANVAS_W}
@@ -2836,7 +2834,7 @@ export function FurryPixelRacerModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090e20]/82 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
                   <div className="text-4xl">{cfg.emoji}</div>
                   <h3 className="mt-1 text-xl font-black text-cyan-200">
                     霓虹星穹像素赛车
@@ -2848,15 +2846,15 @@ export function FurryPixelRacerModal({
                     <strong className="text-orange-300">Space / Shift</strong> 启动氮气冲刺！
                   </p>
                   <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[10px]">
-                    <div className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1.5">
+                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="font-black text-amber-200">🍯 蜜罐金币</div>
                       <div className="text-slate-300">得分 + 充能 +1 🍯</div>
                     </div>
-                    <div className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2 py-1.5">
+                    <div className="border-2 border-cyan-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="font-black text-cyan-200">🏎️ 极速超车</div>
                       <div className="text-slate-300">连击 +100~500 分</div>
                     </div>
-                    <div className="rounded-lg border border-fuchsia-400/40 bg-fuchsia-500/15 px-2 py-1.5">
+                    <div className="border-2 border-fuchsia-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="font-black text-fuchsia-200">🏁 冲线评级</div>
                       <div className="text-slate-300">S/A/B 丰厚蜜罐奖</div>
                     </div>
@@ -2864,7 +2862,7 @@ export function FurryPixelRacerModal({
                   <button
                     type="button"
                     onClick={() => startRace()}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-cyan-300 bg-gradient-to-r from-cyan-400 to-amber-400 px-6 py-2 text-sm font-black text-slate-950 transition hover:brightness-110"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2 text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>引擎点火出发！（空格 / Enter）</span>
@@ -2874,14 +2872,14 @@ export function FurryPixelRacerModal({
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090e20]/82 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
                   <div className="text-3xl">⏸️</div>
                   <h3 className="mt-1 text-lg font-black text-cyan-200">比赛已暂停</h3>
                   <div className="mt-3 flex gap-2.5">
                     <button
                       type="button"
                       onClick={togglePause}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-cyan-400 px-5 py-1.5 text-xs font-black text-slate-950 transition hover:brightness-110"
+                      className="px-btn px-btn-accent px-5 py-1.5 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       <span>继续冲刺 (P)</span>
@@ -2889,7 +2887,7 @@ export function FurryPixelRacerModal({
                     <button
                       type="button"
                       onClick={() => startRace()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800 px-4 py-1.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-1.5 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>重新发车</span>
@@ -2900,13 +2898,13 @@ export function FurryPixelRacerModal({
 
               {/* Finished Checkered Celebration Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0b24]/88 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0b24]/94 px-5 text-center">
                   <div className="text-3xl">🏁</div>
-                  <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-500/20 px-3 py-0.5 text-xs font-black text-amber-200">
+                  <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>冲线完赛！评级 {hud.finalRank}</span>
                     {hud.isNewBestTime && (
-                      <span className="ml-1 rounded bg-rose-500 px-1.5 text-[10px] text-white">
+                      <span className="ml-1 border border-[var(--px-ink)] bg-rose-600 px-1.5 text-[10px] text-white">
                         最快新纪录!
                       </span>
                     )}
@@ -2925,7 +2923,7 @@ export function FurryPixelRacerModal({
                       🍯 拾取 <strong className="text-amber-300">{hud.coinsCollected}</strong>
                     </span>
                   </div>
-                  <div className="mt-2.5 rounded-xl border border-amber-400/60 bg-amber-500/15 px-4 py-1.5 text-xs font-bold text-amber-200">
+                  <div className="px-plate mt-2.5 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
                     🍯 完赛奖励 +{hud.totalCoinsEarned} 蜜罐币
                     <span className="ml-1 text-[11px] text-amber-300/90">
                       (赛道 +{cfg.basePrize}
@@ -2937,7 +2935,7 @@ export function FurryPixelRacerModal({
                     <button
                       type="button"
                       onClick={() => startRace()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-gradient-to-r from-cyan-400 to-amber-400 px-5 py-2 text-xs font-black text-slate-950 transition hover:brightness-110"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>再飙一局</span>
@@ -2945,7 +2943,7 @@ export function FurryPixelRacerModal({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -2955,7 +2953,7 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
-            <div className="mt-2 flex w-full max-w-[610px] flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5">
+            <div className="mt-2 flex w-full max-w-[610px] flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1.5">
               <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
                 {hud.lastCallout}
               </span>
@@ -2963,31 +2961,29 @@ export function FurryPixelRacerModal({
                 <button
                   type="button"
                   {...bindHoldInput('left')}
-                  className="select-none rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1 text-xs font-black text-slate-100 active:border-cyan-400 active:bg-cyan-500/30"
+                  className="px-btn select-none px-2.5 py-1 text-xs"
                 >
                   ◀ 左
                 </button>
                 <button
                   type="button"
                   {...bindHoldInput('right')}
-                  className="select-none rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1 text-xs font-black text-slate-100 active:border-cyan-400 active:bg-cyan-500/30"
+                  className="px-btn select-none px-2.5 py-1 text-xs"
                 >
                   右 ▶
                 </button>
                 <button
                   type="button"
                   {...bindHoldInput('down')}
-                  className="select-none rounded-lg border border-rose-500/50 bg-rose-500/15 px-2.5 py-1 text-xs font-black text-rose-200 active:bg-rose-500/35"
+                  className="px-btn select-none px-2.5 py-1 text-xs text-rose-200"
                 >
                   刹车
                 </button>
                 <button
                   type="button"
                   {...bindHoldInput('nitro')}
-                  className={`select-none rounded-lg border px-2.5 py-1 text-xs font-black transition ${
-                    hud.nitroActive
-                      ? 'border-cyan-300 bg-cyan-400 text-slate-950'
-                      : 'border-amber-400/60 bg-amber-500/20 text-amber-200 active:bg-cyan-400 active:text-slate-950'
+                  className={`px-btn select-none px-2.5 py-1 text-xs ${
+                    hud.nitroActive ? 'px-btn-accent' : ''
                   }`}
                 >
                   🔥 氮气
@@ -2999,9 +2995,9 @@ export function FurryPixelRacerModal({
           {/* Right Compact Telemetry & Track Info Panel */}
           <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[236px]">
             {/* Speed & Time Telemetry */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 p-2.5">
+            <div className="px-card p-2.5">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--px-muted)]">
                   <Gauge className="h-3.5 w-3.5 text-cyan-300" />
                   实时时速
                 </span>
@@ -3020,7 +3016,7 @@ export function FurryPixelRacerModal({
                   <span className="ml-1 text-xs font-bold text-slate-400">km/h</span>
                 </span>
                 {hud.nitroActive && (
-                  <span className="rounded bg-cyan-500/30 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">
+                  <span className="border border-cyan-400 bg-cyan-500/30 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">
                     🔥 TURBO
                   </span>
                 )}
@@ -3034,9 +3030,9 @@ export function FurryPixelRacerModal({
                 </span>
                 <span className="font-mono text-cyan-200">{hud.nitro}%</span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="px-bar mt-1 h-2.5">
                 <div
-                  className="h-full rounded-full transition-all duration-75"
+                  className="px-bar-fill transition-all duration-75"
                   style={{
                     width: `${clamp(hud.nitro, 0, 100)}%`,
                     backgroundColor: hud.nitroActive ? '#22d3ee' : hud.nitro >= 15 ? '#f59e0b' : '#64748b',
@@ -3054,32 +3050,32 @@ export function FurryPixelRacerModal({
                   {hud.distanceM}/{hud.targetDistanceM}m
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="px-bar mt-1 h-2.5">
                 <div
-                  className="h-full rounded-full transition-all duration-75"
+                  className="px-bar-fill transition-all duration-75"
                   style={{ width: `${progressPct}%`, backgroundColor: cfg.accentColor }}
                 />
               </div>
             </div>
 
             {/* Score, Overtake Combo & Coins */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 p-2.5">
+            <div className="px-card p-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-400">赛道得分</span>
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">赛道得分</span>
                 <span className="font-mono text-sm font-black text-white">
                   {hud.score.toLocaleString()}
                 </span>
               </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t border-slate-700/70 pt-1.5 text-[11px]">
-                <div className="rounded-lg bg-slate-900/70 px-2 py-1">
-                  <div className="text-[10px] text-slate-400">超车 / 连击</div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-1.5 text-[11px]">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                  <div className="text-[10px] text-[var(--px-muted)]">超车 / 连击</div>
                   <div className="font-mono font-black text-cyan-300">
                     <Flame className="mr-0.5 inline h-3 w-3 text-orange-400" />
                     {hud.overtakes} · ×{hud.overtakeCombo}
                   </div>
                 </div>
-                <div className="rounded-lg bg-slate-900/70 px-2 py-1">
-                  <div className="text-[10px] text-slate-400">拾取蜜罐币</div>
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                  <div className="text-[10px] text-[var(--px-muted)]">拾取蜜罐币</div>
                   <div className="font-mono font-black text-amber-300">
                     🍯 +{hud.coinsCollected}
                   </div>
@@ -3088,7 +3084,7 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Track Rank Targets & Best Record */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 p-2.5">
+            <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-amber-200">
                 <span className="inline-flex items-center gap-1">
                   <Trophy className="h-3.5 w-3.5 text-amber-300" />
@@ -3099,17 +3095,17 @@ export function FurryPixelRacerModal({
                 </span>
               </div>
               <div className="space-y-1 text-[10px]">
-                <div className="flex items-center justify-between rounded-md bg-slate-900/70 px-2 py-1">
+                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <span className="font-bold text-amber-300">🏆 个人最快</span>
                   <span className="font-mono font-bold text-white">
                     {trackBest ? `${trackBest.bestRank} · ${formatRaceTime(trackBest.bestTimeSec)}` : '暂无纪录'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between rounded-md bg-slate-900/70 px-2 py-1">
+                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <span className="font-bold text-yellow-200">S 级目标 (+20 🍯)</span>
                   <span className="font-mono text-yellow-200">≤ {formatRaceTime(cfg.sRankTime)}</span>
                 </div>
-                <div className="flex items-center justify-between rounded-md bg-slate-900/70 px-2 py-1">
+                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <span className="font-bold text-sky-200">A 级目标 (+10 🍯)</span>
                   <span className="font-mono text-sky-200">≤ {formatRaceTime(cfg.aRankTime)}</span>
                 </div>
@@ -3117,7 +3113,7 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact Key Hints */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 px-2.5 py-2 text-[10px] leading-relaxed text-slate-300">
+            <div className="px-card px-2.5 py-2 text-[10px] leading-relaxed text-slate-300">
               <div className="font-bold text-cyan-200">🎮 赛车操控指南</div>
               <div className="mt-1 space-y-0.5">
                 <div>
@@ -3140,7 +3136,7 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Footer Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#070b18] px-4 py-1.5 text-[11px] text-slate-400">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
           <span>
             操作：<strong className="text-slate-200">A/D 或 ←/→</strong> 过弯 ·{' '}
             <strong className="text-slate-200">W/S 或 ↑/↓</strong> 油门/刹车 ·{' '}

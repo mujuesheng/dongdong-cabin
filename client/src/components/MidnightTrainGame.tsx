@@ -1979,7 +1979,7 @@ export function MidnightTrainGame({
     if (!showManual) return null;
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
         onClick={() => setShowManual(false)}
       >
         <div
@@ -2121,7 +2121,7 @@ export function MidnightTrainGame({
     };
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
         onClick={() => setShowArchive(false)}
       >
         <div
@@ -2733,7 +2733,7 @@ export function MidnightTrainGame({
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-amber-500/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
             style={{ containerType: 'size' }}
           >
             <canvas
@@ -2753,7 +2753,7 @@ export function MidnightTrainGame({
             {/* Toast Pill (Top-Center inside Stage) */}
             {toast && (
               <div
-                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 rounded-full border px-3 py-1 text-center text-[11px] font-black shadow-lg backdrop-blur-xs max-md:top-9 [@media(max-height:540px)]:top-9 ${
+                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:top-9 [@media(max-height:540px)]:top-9 ${
                   toast.tone === 'good'
                     ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
                     : toast.tone === 'anomaly'
@@ -2788,7 +2788,7 @@ export function MidnightTrainGame({
                 }
               >
                 <div
-                  className={`max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                  className={`max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
                     isNarratorBeat
                       ? 'border-amber-400/70 bg-[#121629]/94 text-amber-100'
                       : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
@@ -2831,7 +2831,7 @@ export function MidnightTrainGame({
             {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
               <div
                 onClick={advanceBeat}
-                className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+                className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-400/80 bg-[#0a1310]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
               >
                 <div className="flex items-center justify-between text-xs font-black text-amber-300">
                   <span>{resolvedSpeakerName}</span>
@@ -2887,7 +2887,7 @@ export function MidnightTrainGame({
         {mobileMenuOpen && (
           <>
             <div
-              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
+              className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
             <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">

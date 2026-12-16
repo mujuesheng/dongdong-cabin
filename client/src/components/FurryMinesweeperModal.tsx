@@ -1117,7 +1117,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2.5 backdrop-blur-xs sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2.5 sm:p-4"
       onClick={onClose}
     >
       {/* Scoped tactile keyframes for flood-fill ripples, shockwave, radar ping & confetti */}
@@ -1207,7 +1208,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
       <div
         ref={modalCardRef}
-        className="stardew-wood relative flex max-h-[92vh] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl"
+        className="px-modal relative max-h-[92vh] w-full max-w-[920px]"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -1238,26 +1239,26 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         )}
 
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c89454] bg-gradient-to-r from-[#f8dfac] via-[#fae7bf] to-[#f8dfac] px-4 py-2.5 sm:px-5">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fef3c7] text-xl shadow-[0_2px_0_0_#593318]">
+            <div className="flex h-10 w-10 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7] text-xl shadow-[2px_2px_0_var(--px-ink)]">
               💣
             </div>
             <div>
-              <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
+              <h2 className="text-base font-black text-[var(--px-head-fg)] sm:text-lg">
                 💣 福瑞像素扫雷
               </h2>
-              <p className="text-[11px] font-semibold text-[#754822] sm:text-xs">
+              <p className="text-[11px] font-semibold text-amber-200/90 sm:text-xs">
                 首击必开安全岛 · 点击数字快速连开 · 通关赢取真实蜜罐币！
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="stardew-tag flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-black sm:text-sm">
+            <div className="px-plate text-xs sm:text-sm">
               <span>🍯</span>
               <span className="tabular-nums">{coins}</span>
-              <span className="hidden text-[11px] font-bold text-[#754822] sm:inline">蜜罐币</span>
+              <span className="hidden text-[11px] font-bold opacity-85 sm:inline">蜜罐币</span>
             </div>
             <button
               type="button"
@@ -1265,7 +1266,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 soundEngine.playClick();
                 onClose();
               }}
-              className="rounded-lg p-1.5 text-[#593318] transition-colors hover:bg-[#593318]/10"
+              className="px-close"
               aria-label="关闭扫雷弹窗"
             >
               <X className="h-5 w-5" />
@@ -1288,7 +1289,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start rounded-xl border-2 px-3 py-2 text-left transition-all ${
+                  className={`group relative flex flex-col items-start border-2 px-3 py-2 text-left transition-all cursor-pointer ${
                     active
                       ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_3px_0_0_#3d2210] -translate-y-0.5`
                       : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:-translate-y-0.5 hover:bg-[#fff2ce]'
@@ -1299,9 +1300,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       {diff.emoji} {diff.label}
                     </span>
                     <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                      className={`px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
                         active
-                          ? 'bg-black/20 text-white'
+                          ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
                       }`}
                     >
@@ -1329,10 +1330,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Arcade HUD Bar: Mine Counter | Mascot Instant-Restart | Timer + Best */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-3 py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_3px_0_0_rgba(61,34,16,0.35)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-3 py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_3px_0_0_rgba(61,34,16,0.35)]">
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
                 <span className="text-sm">💣</span>
                 <span
                   className={`font-mono text-lg font-black tracking-wider tabular-nums ${
@@ -1345,9 +1346,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
               <div className="hidden flex-col sm:flex">
                 <span className="text-[10px] font-extrabold text-[#6b3e1b]">安全区进度</span>
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  <div className="h-2 w-20 overflow-hidden rounded-full border border-[#593318] bg-[#fff5d6]">
+                  <div className="px-bar h-2.5 w-20 bg-[#fff5d6]">
                     <div
-                      className="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-200"
+                      className="px-bar-fill bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-200"
                       style={{ width: `${clearProgressPct}%` }}
                     />
                   </div>
@@ -1366,7 +1367,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 resetGame();
               }}
               title="点击小狐狸立即重新开始 (快捷键 R)"
-              className={`stardew-btn flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-black sm:text-sm ${
+              className={`stardew-btn flex items-center gap-2 px-3.5 py-1.5 text-xs font-black sm:text-sm cursor-pointer ${
                 status === 'won'
                   ? 'ring-2 ring-amber-300 ring-offset-1 ring-offset-[#e0bc7a]'
                   : status === 'lost'
@@ -1397,7 +1398,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   </span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
                 <span className="text-sm">⏱️</span>
                 <span className="font-mono text-lg font-black tracking-wider text-amber-300 tabular-nums">
                   {formatLedNumber(elapsedSecondsInt)}
@@ -1416,7 +1417,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   soundEngine.playClick();
                   setFlagMode((prev) => !prev);
                 }}
-                className={`flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                className={`flex items-center gap-1.5 border-2 px-3 py-1.5 text-xs font-black transition-all cursor-pointer ${
                   flagMode
                     ? 'border-[#991b1b] bg-gradient-to-b from-[#fb7185] to-[#e11d48] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_2px_0_0_#7f1d1d]'
                     : 'border-[#593318] bg-[#fff5d6] text-[#4c2c14] shadow-[0_2px_0_0_#593318] hover:bg-[#ffefc2]'
@@ -1431,12 +1432,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 type="button"
                 disabled={status === 'won' || status === 'lost'}
                 onClick={handleRadarHint}
-                className={`flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                className={`flex items-center gap-1.5 border-2 px-3 py-1.5 text-xs font-black transition-all ${
                   status === 'won' || status === 'lost'
                     ? 'cursor-not-allowed border-[#b98344] bg-[#efe2c4] text-[#9b764e] opacity-60'
                     : freeHintsLeft > 0
-                      ? 'border-[#0f766e] bg-gradient-to-b from-[#5eead4] to-[#14b8a6] text-[#042f2e] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_#115e59] hover:brightness-105'
-                      : 'border-[#593318] bg-gradient-to-b from-[#fde68a] to-[#f59e0b] text-[#451a03] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_#593318] hover:brightness-105'
+                      ? 'cursor-pointer border-[#0f766e] bg-gradient-to-b from-[#5eead4] to-[#14b8a6] text-[#042f2e] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_#115e59] hover:brightness-105'
+                      : 'cursor-pointer border-[#593318] bg-gradient-to-b from-[#fde68a] to-[#f59e0b] text-[#451a03] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_#593318] hover:brightness-105'
                 }`}
               >
                 <Radar className="h-3.5 w-3.5" />
@@ -1451,7 +1452,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Live Toast / Controls Hint */}
             <div className="text-[11px] font-bold text-[#754822]">
               {statusTip ? (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/70 bg-amber-100 px-2.5 py-1 text-[#78350f]">
+                <span className="inline-flex items-center gap-1 border-2 border-amber-600 bg-amber-100 px-2.5 py-1 text-[#78350f]">
                   <Sparkles className="h-3 w-3 text-amber-600" />
                   {statusTip}
                 </span>
@@ -1467,7 +1468,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           <div className="relative flex flex-col items-center">
             <div
               key={boardShakeTick}
-              className={`w-full overflow-x-auto rounded-2xl border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_4px_0_0_rgba(40,20,8,0.4)] ${
+              className={`w-full overflow-x-auto border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_4px_0_0_rgba(40,20,8,0.4)] ${
                 status === 'lost' ? 'ms-board-shake' : ''
               }`}
               onContextMenu={(e) => e.preventDefault()}
@@ -1475,7 +1476,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
               <div className="flex min-w-fit justify-center">
                 <div
                   ref={gridRef}
-                  className="grid select-none rounded-lg border-2 border-black/45 bg-black/35 p-1"
+                  className="grid select-none border-2 border-black/45 bg-black/35 p-1"
                   style={{
                     gridTemplateColumns: `repeat(${config.cols}, ${config.cellSizePx}px)`,
                     gap: '2px',
@@ -1530,7 +1531,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                             animationDelay:
                               cell.revealed && !cell.isMine ? `${rippleDelayMs}ms` : undefined,
                           }}
-                          className={`relative flex items-center justify-center rounded-[4px] font-black leading-none transition-transform duration-75 ${
+                          className={`relative flex items-center justify-center font-black leading-none transition-transform duration-75 ${
                             config.fontSizeClass
                           } ${
                             cell.revealed
@@ -1551,12 +1552,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                         >
                           {/* Bomb Explosion Shockwave Ring */}
                           {isShockOrigin && (
-                            <span className="ms-shockwave pointer-events-none absolute inset-0 z-20 rounded-full border-amber-300 bg-rose-500/25" />
+                            <span className="ms-shockwave pointer-events-none absolute inset-0 z-20 rounded-full px-keep-circle border-amber-300 bg-rose-500/25" />
                           )}
 
                           {/* Radar Ping Reticle Ring */}
                           {isRadarHit && (
-                            <span className="ms-radar-ring pointer-events-none absolute inset-0 z-20 rounded-full border-2 border-cyan-300 shadow-[0_0_10px_#22d3ee]" />
+                            <span className="ms-radar-ring pointer-events-none absolute inset-0 z-20 rounded-full px-keep-circle border-2 border-cyan-300 shadow-[0_0_10px_#22d3ee]" />
                           )}
 
                           {/* Cell Content */}
@@ -1608,14 +1609,14 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Victory / Loss Result Banner */}
             {(status === 'won' || status === 'lost') && (
               <div
-                className={`ms-banner-pop mt-3 flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 shadow-[0_4px_0_0_rgba(40,20,8,0.35)] ${
+                className={`ms-banner-pop mt-3 flex w-full flex-wrap items-center justify-between gap-3 border-2 px-4 py-3 shadow-[0_4px_0_0_rgba(40,20,8,0.35)] ${
                   status === 'won'
                     ? 'border-[#b45309] bg-gradient-to-r from-[#fef3c7] via-[#fde68a] to-[#fef3c7] text-[#451a03]'
                     : 'border-[#991b1b] bg-gradient-to-r from-[#fee2e2] via-[#fecaca] to-[#fee2e2] text-[#7f1d1d]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-current/25 bg-white/75 text-2xl">
+                  <div className="flex h-11 w-11 items-center justify-center border-2 border-current/25 bg-white/80 text-2xl">
                     {status === 'won' ? '🎉' : '💥'}
                   </div>
                   <div>
@@ -1626,7 +1627,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                           : '哎呀！踩到隐藏的地雷啦！'}
                       </span>
                       {status === 'won' && isNewRecord && (
-                        <span className="rounded-full border border-amber-600 bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#451a03]">
+                        <span className="border-2 border-amber-700 bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#451a03]">
                           ✨ 新纪录!
                         </span>
                       )}
@@ -1656,7 +1657,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       soundEngine.playClick();
                       resetGame();
                     }}
-                    className="stardew-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black sm:text-sm"
+                    className="stardew-btn flex items-center gap-1.5 px-3.5 py-2 text-xs font-black sm:text-sm cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>再来一局</span>
@@ -1669,7 +1670,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                         soundEngine.playClick();
                         resetGame(nextDifficulty.id);
                       }}
-                      className="flex items-center gap-1.5 rounded-xl border-2 border-[#4c1d95] bg-gradient-to-b from-[#a78bfa] to-[#7c3aed] px-3.5 py-2 text-xs font-black text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_3px_0_0_#3b0764] transition-transform hover:-translate-y-0.5 sm:text-sm"
+                      className="flex items-center gap-1.5 border-2 border-[#4c1d95] bg-gradient-to-b from-[#a78bfa] to-[#7c3aed] px-3.5 py-2 text-xs font-black text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_3px_0_0_#3b0764] transition-transform hover:-translate-y-0.5 sm:text-sm cursor-pointer"
                     >
                       <span>
                         挑战 {nextDifficulty.emoji} {nextDifficulty.label} (+{nextDifficulty.reward}🍯)

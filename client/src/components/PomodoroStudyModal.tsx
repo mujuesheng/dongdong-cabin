@@ -24,6 +24,7 @@ import {
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface PomodoroStudyModalProps {
   open: boolean;
@@ -1569,29 +1570,30 @@ export function PomodoroStudyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 backdrop-blur-xs sm:p-3"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="东东计科·像素自习室与专注番茄钟"
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-4 border-[#592c17] bg-[#fcf2dc] text-[#3d2111]"
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cozy Mahogany Library Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#8c4322] bg-gradient-to-r from-[#5c2614] via-[#7c3218] to-[#5c2614] px-4 py-2 text-[#fff7ed] sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#f59e0b] bg-[#3b1608] text-xl">
-              🍅
+        {/* Cozy Oak Library Header */}
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="clock" size={20} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="text-sm font-black tracking-wide text-[#fef3c7] sm:text-base">
+                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
                   东东计科 · 像素自习室与专注番茄钟
                 </h2>
                 <span
-                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black"
+                  className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black"
                   style={{
                     backgroundColor: studyRank.bg,
                     borderColor: studyRank.border,
@@ -1601,33 +1603,33 @@ export function PomodoroStudyModal({
                   <span>{studyRank.emoji}</span>
                   <span>{studyRank.label}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f59e0b]/65 bg-[#3b1608]/90 px-2.5 py-0.5 text-[11px] font-bold text-[#fde68a]">
+                <span className="px-plate text-[11px]">
                   <span>
                     累计 <strong className="text-[#fef08a]">{persisted.totalMinutes}</strong> 分钟
                   </span>
-                  <span className="text-[#f59e0b]/70">·</span>
+                  <span className="opacity-70">·</span>
                   <span>
                     <strong className="text-[#fef08a]">{persisted.completedSessions}</strong> 轮番茄
                   </span>
                 </span>
               </div>
-              <p className="mt-0.5 text-[11px] font-medium text-[#fed7aa]">
+              <p className="mt-0.5 text-[11px] font-medium text-[#fde59c]/90">
                 陪伴小友：{character.nickname} &amp; {pet.name} · 专注学习赢取小镇蜜罐币奖学金
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#f59e0b] bg-[#3b1608] px-2.5 py-1 text-xs font-black text-[#fef08a]">
-              <span>🍯</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="px-plate text-xs">
+              <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
-              <span className="text-[11px] font-bold text-[#fdba74]">蜜罐币</span>
+              <span className="text-[11px] font-bold opacity-85">蜜罐币</span>
             </div>
             <button
               type="button"
               onClick={handleClose}
               aria-label="关闭像素自习室"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#f59e0b] bg-[#3b1608] text-[#fef3c7] transition-colors hover:bg-[#b45309]"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1635,12 +1637,12 @@ export function PomodoroStudyModal({
         </div>
 
         {/* Main 2-Column Cozy Study Body */}
-        <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 md:grid-cols-12 sm:p-3.5">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto bg-[#ebd1a1] p-3 text-[var(--px-fg)] md:grid-cols-12 sm:p-3.5">
           {/* LEFT COLUMN (7 cols): Study Desk Canvas + Pomodoro Timer */}
           <div className="flex flex-col gap-3 md:col-span-7">
             {/* Cozy Pixel Study Desk Companion Canvas (340 x 168) */}
-            <div className="overflow-hidden rounded-xl border-3 border-[#6e3b1f] bg-[#2a170e] p-1.5">
-              <div className="relative overflow-hidden rounded-lg border-2 border-[#3b2012]">
+            <div className="overflow-hidden border-2 border-[var(--px-ink)] bg-[#2a170e] p-1.5 shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_rgba(42,23,11,0.45)]">
+              <div className="relative overflow-hidden border-2 border-[#1a0d07]">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_W}
@@ -1662,16 +1664,16 @@ export function PomodoroStudyModal({
 
             {/* Celebration Banner */}
             {celebration && (
-              <div className="flex items-start gap-2.5 rounded-xl border-2 border-[#f59e0b] bg-gradient-to-r from-[#fef3c7] via-[#fde68a] to-[#fef3c7] px-3 py-2 text-[#78350f]">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#d97706]" />
+              <div className="px-card flex items-start gap-2.5 !bg-[#fef3c7] px-3 py-2 text-[#451a03]">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#b45309]" />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-black sm:text-sm">{celebration.title}</div>
-                  <div className="text-[11px] font-medium text-[#92400e]">{celebration.detail}</div>
+                  <div className="text-[11px] font-semibold text-[#78350f]">{celebration.detail}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCelebration(null)}
-                  className="rounded-md px-1.5 py-0.5 text-xs font-bold text-[#92400e] hover:bg-[#fcd34d]/50"
+                  className="border border-[var(--px-ink)] bg-[#fae094] px-1.5 py-0.5 text-xs font-black text-[#381e0c] hover:brightness-105"
                   aria-label="收起庆祝提示"
                 >
                   ✕
@@ -1680,7 +1682,7 @@ export function PomodoroStudyModal({
             )}
 
             {/* Timer Card: Presets + Segmented Pixel Progress Ring + Controls */}
-            <div className="flex flex-1 flex-col justify-between gap-3 rounded-xl border-2 border-[#c89660] bg-[#fff9eb] p-3">
+            <div className="px-card flex flex-1 flex-col justify-between gap-3 p-3">
               {/* 4 Preset Mode Pills */}
               <div className="grid grid-cols-2 gap-1.5">
                 {TIMER_PRESETS.map((preset) => {
@@ -1690,20 +1692,19 @@ export function PomodoroStudyModal({
                       key={preset.id}
                       type="button"
                       onClick={() => handleSelectPreset(preset.id)}
-                      className={`flex items-center justify-between rounded-lg border-2 px-2.5 py-1.5 text-left text-xs font-bold transition-all ${
-                        selected
-                          ? 'border-[#9a3412] bg-[#ffedd5] text-[#7c2d12]'
-                          : 'border-[#e5cfa8] bg-[#fcf5e5] text-[#5c3921] hover:border-[#c89660] hover:bg-[#fef3c7]/70'
+                      data-active={selected ? 'true' : undefined}
+                      className={`px-btn w-full justify-between px-2.5 py-1.5 text-left text-xs ${
+                        selected ? 'px-btn-accent' : ''
                       }`}
                     >
                       <span className="truncate">
                         {preset.emoji} {preset.shortLabel}
                       </span>
                       <span
-                        className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                        className={`ml-1 shrink-0 border border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
                           selected
-                            ? 'bg-[#9a3412] text-[#fef3c7]'
-                            : 'bg-[#efe1c2] text-[#7c4a21]'
+                            ? 'bg-[#351b09] text-[#fef3c7]'
+                            : 'bg-[#fff6e0] text-[#5c3317]'
                         }`}
                       >
                         {preset.rewardCoins > 0 ? `+${preset.rewardCoins} 🍯` : '休息'}
@@ -1714,7 +1715,7 @@ export function PomodoroStudyModal({
               </div>
 
               {/* Segmented Pixel Ring + Clock + Action Buttons */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#e5cfa8] bg-[#fdf4df] px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-[var(--px-card-border)] bg-[#f6e6c4] px-3.5 py-2.5">
                 <div className="flex items-center gap-3.5">
                   {/* Crisp 24-Block Segmented Pixel Progress Ring */}
                   <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
@@ -1746,20 +1747,20 @@ export function PomodoroStudyModal({
                       })}
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="font-mono text-xl font-black tracking-tight text-[#3d2111] tabular-nums">
+                      <span className="font-mono text-xl font-black tracking-tight text-[#3b210e] tabular-nums">
                         {formatClock(secondsLeft)}
                       </span>
-                      <span className="text-[10px] font-bold text-[#8c5230]">
+                      <span className="text-[10px] font-bold text-[#754a26]">
                         {Math.round(progress * 100)}%
                       </span>
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-xs font-black text-[#7c2d12] sm:text-sm">
+                    <div className="text-xs font-black text-[#5c2614] sm:text-sm">
                       {activePreset.emoji} {activePreset.label}
                     </div>
-                    <div className="mt-1 text-[11px] font-medium text-[#7c4a21]">
+                    <div className="mt-1 text-[11px] font-semibold text-[#6b4222]">
                       {running
                         ? activePreset.isBreak
                           ? '闭目养神喝口温水，稍后再战~'
@@ -1776,10 +1777,8 @@ export function PomodoroStudyModal({
                   <button
                     type="button"
                     onClick={handleToggleRun}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-xs font-black transition-colors sm:text-sm ${
-                      running
-                        ? 'border-[#b45309] bg-[#fde68a] text-[#78350f] hover:bg-[#fcd34d]'
-                        : 'border-[#7c2d12] bg-[#ea580c] text-[#fff7ed] hover:bg-[#c2410c]'
+                    className={`px-btn px-4 py-2 text-xs sm:text-sm ${
+                      running ? '' : 'px-btn-accent'
                     }`}
                   >
                     {running ? (
@@ -1799,7 +1798,7 @@ export function PomodoroStudyModal({
                     onClick={handleReset}
                     title="重置计时器"
                     aria-label="重置计时器"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#c89660] bg-[#fcf2dc] text-[#6e3b1f] transition-colors hover:bg-[#f3dfb8]"
+                    className="px-btn h-9 w-9 px-0"
                   >
                     <RotateCcw className="h-4 w-4" />
                   </button>
@@ -1811,15 +1810,15 @@ export function PomodoroStudyModal({
           {/* RIGHT COLUMN (5 cols): Web Audio Ambient Synth + Study To-Do Checklist */}
           <div className="flex flex-col gap-3 md:col-span-5">
             {/* Web Audio Procedural White-Noise Synthesizer */}
-            <div className="rounded-xl border-2 border-[#c89660] bg-[#fff9eb] p-3">
+            <div className="px-card p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   {ambientMode === 'off' ? (
-                    <VolumeX className="h-4 w-4 text-[#8c5230]" />
+                    <VolumeX className="h-4 w-4 text-[#754a26]" />
                   ) : (
-                    <Volume2 className="h-4 w-4 text-[#ea580c]" />
+                    <Volume2 className="h-4 w-4 text-[#c2410c]" />
                   )}
-                  <h3 className="text-xs font-black text-[#592c17] sm:text-sm">
+                  <h3 className="text-xs font-black text-[#3b210e] sm:text-sm">
                     白噪音合成器（实时 Web Audio）
                   </h3>
                 </div>
@@ -1830,10 +1829,8 @@ export function PomodoroStudyModal({
                     worldBgmEngine.toggleMute();
                   }}
                   title="快捷开关小镇背景音乐"
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors ${
-                    bgmStatus.muted
-                      ? 'border-[#d6bc95] bg-[#f5ead4] text-[#8c5230]'
-                      : 'border-[#0284c7] bg-[#e0f2fe] text-[#0369a1]'
+                  className={`px-btn min-h-0 px-2 py-1 text-[10px] ${
+                    bgmStatus.muted ? '' : 'px-btn-accent'
                   }`}
                 >
                   <Music className="h-3 w-3" />
@@ -1849,16 +1846,17 @@ export function PomodoroStudyModal({
                       key={opt.id}
                       type="button"
                       onClick={() => handleSelectAmbient(opt.id)}
-                      className={`flex flex-col rounded-lg border-2 px-2.5 py-1.5 text-left transition-all ${
+                      data-active={active ? 'true' : undefined}
+                      className={`flex cursor-pointer flex-col border-2 px-2.5 py-1.5 text-left transition-all ${
                         active
-                          ? 'border-[#9a3412] bg-[#ffedd5] text-[#7c2d12]'
-                          : 'border-[#e5cfa8] bg-[#fcf5e5] text-[#5c3921] hover:border-[#c89660]'
+                          ? 'border-[var(--px-ink)] bg-[#fae094] text-[#2a170b] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]'
+                          : 'border-[#c89660] bg-[#f6e6c4] text-[#4a2612] hover:border-[var(--px-ink)] hover:bg-[#fae8bc]'
                       }`}
                     >
                       <span className="text-xs font-black">
                         {opt.emoji} {opt.label}
                       </span>
-                      <span className="text-[10px] font-medium text-[#8c5230]">
+                      <span className="text-[10px] font-semibold text-[#754a26]">
                         {opt.desc}
                       </span>
                     </button>
@@ -1867,8 +1865,8 @@ export function PomodoroStudyModal({
               </div>
 
               {/* Volume Slider (0 - 100%) */}
-              <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-[#e5cfa8] bg-[#fdf4df] px-2.5 py-1.5">
-                <span className="text-[11px] font-bold text-[#6e3b1f]">音量</span>
+              <div className="mt-2.5 flex items-center gap-2 border-2 border-[var(--px-card-border)] bg-[#f6e6c4] px-2.5 py-1.5">
+                <span className="text-[11px] font-bold text-[#4a2612]">音量</span>
                 <input
                   type="range"
                   min={0}
@@ -1876,29 +1874,29 @@ export function PomodoroStudyModal({
                   value={persisted.ambientVolume}
                   onChange={(e) => handleVolumeChange(Number(e.target.value))}
                   aria-label="环境白噪音音量"
-                  className="h-1.5 flex-1 cursor-pointer accent-[#ea580c]"
+                  className="px-range flex-1"
                 />
-                <span className="w-9 text-right font-mono text-[11px] font-black text-[#7c2d12] tabular-nums">
+                <span className="w-9 text-right font-mono text-[11px] font-black text-[#3b210e] tabular-nums">
                   {persisted.ambientVolume}%
                 </span>
               </div>
             </div>
 
             {/* Study Session To-Do Checklist */}
-            <div className="flex flex-1 flex-col rounded-xl border-2 border-[#c89660] bg-[#fff9eb] p-2.5 sm:p-3">
+            <div className="px-card flex flex-1 flex-col p-2.5 sm:p-3">
               <div className="mb-1.5 flex items-center justify-between gap-2">
-                <h3 className="text-xs font-black text-[#592c17] sm:text-sm">
+                <h3 className="text-xs font-black text-[#3b210e] sm:text-sm">
                   📝 本次自习任务清单
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[#efe1c2] px-2 py-0.5 text-[10px] font-black text-[#7c4a21]">
+                  <span className="px-badge text-[10px]">
                     已完成 {doneTodoCount}/{persisted.todos.length}
                   </span>
                   {doneTodoCount > 0 && (
                     <button
                       type="button"
                       onClick={handleClearDoneTodos}
-                      className="text-[10px] font-bold text-[#b45309] underline-offset-2 hover:underline"
+                      className="cursor-pointer text-[10px] font-bold text-[#9a3412] underline-offset-2 hover:underline"
                     >
                       清理已完成
                     </button>
@@ -1907,9 +1905,9 @@ export function PomodoroStudyModal({
               </div>
 
               {/* 1-Click CS Grade Review Checklist Presets */}
-              <div className="mb-2 rounded-lg border border-[#e5cfa8] bg-[#fdf4df] p-1.5">
+              <div className="mb-2 border-2 border-[var(--px-card-border)] bg-[#f6e6c4] p-1.5">
                 <div className="mb-1 flex items-center justify-between gap-1 px-0.5">
-                  <span className="text-[10px] font-black text-[#7c4a21]">
+                  <span className="text-[10px] font-black text-[#5c3317]">
                     ⚡ 计科年级复习模板（一键导入）
                   </span>
                   {templateNotice && (
@@ -1925,7 +1923,7 @@ export function PomodoroStudyModal({
                       type="button"
                       onClick={() => handleApplyGradeTemplate(tpl)}
                       title={`一键加入${tpl.label}复习清单（自动去重）`}
-                      className="inline-flex items-center justify-center gap-1 rounded-md border border-[#d6bc95] bg-[#fff9eb] px-1.5 py-1 text-[11px] font-black text-[#5c3921] transition-colors hover:border-[#ea580c] hover:bg-[#ffedd5] hover:text-[#7c2d12]"
+                      className="px-btn min-h-0 px-1.5 py-1 text-[11px]"
                     >
                       <span>{tpl.emoji}</span>
                       <span className="truncate">{tpl.label}</span>
@@ -1942,11 +1940,11 @@ export function PomodoroStudyModal({
                   onChange={(e) => setNewTodoText(e.target.value)}
                   maxLength={64}
                   placeholder="例如：复习操作系统 PV 信号量..."
-                  className="min-w-0 flex-1 rounded-lg border-2 border-[#d6bc95] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-medium text-[#3d2111] placeholder:text-[#a6835c] focus:border-[#ea580c] focus:outline-none"
+                  className="min-w-0 flex-1 border-2 border-[var(--px-ink)] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-medium text-[#3b210e] placeholder:text-[#8c6239] focus:border-[#d97706] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border-2 border-[#7c2d12] bg-[#9a3412] px-2.5 py-1.5 text-xs font-black text-[#fff7ed] transition-colors hover:bg-[#7c2d12]"
+                  className="px-btn px-btn-accent shrink-0 px-2.5 py-1.5 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>添加</span>
@@ -1955,9 +1953,9 @@ export function PomodoroStudyModal({
 
               <div className="flex max-h-[190px] flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 lg:max-h-[215px]">
                 {persisted.todos.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-[#d6bc95] bg-[#fdf6e7] py-6 text-center text-xs font-medium text-[#8c5230]">
+                  <div className="flex flex-1 flex-col items-center justify-center border-2 border-dashed border-[#b88246] bg-[#f6e6c4] py-6 text-center text-xs font-medium text-[#754a26]">
                     <span>清单空空如也 ✨</span>
-                    <span className="mt-0.5 text-[11px] text-[#a6835c]">
+                    <span className="mt-0.5 text-[11px] text-[#8c6239]">
                       添加一个学习小目标，开启高效番茄钟吧！
                     </span>
                   </div>
@@ -1965,20 +1963,20 @@ export function PomodoroStudyModal({
                   persisted.todos.map((todo) => (
                     <div
                       key={todo.id}
-                      className={`group flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors ${
+                      className={`group flex items-center gap-2 border-2 px-2.5 py-1.5 transition-colors ${
                         todo.done
-                          ? 'border-[#bbf7d0] bg-[#f0fdf4]'
-                          : 'border-[#e5cfa8] bg-[#fcf5e5] hover:border-[#c89660]'
+                          ? 'border-[#16a34a] bg-[#dcfce7]'
+                          : 'border-[#c89660] bg-[#f6e6c4] hover:border-[var(--px-ink)]'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => handleToggleTodo(todo.id)}
                         aria-label={todo.done ? '标记为未完成' : '标记为已完成'}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors ${
+                        className={`flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border-2 transition-colors ${
                           todo.done
-                            ? 'border-[#16a34a] bg-[#22c55e] text-white'
-                            : 'border-[#a16207] bg-white hover:border-[#ea580c]'
+                            ? 'border-[#14532d] bg-[#22c55e] text-white'
+                            : 'border-[var(--px-ink)] bg-white hover:border-[#ea580c]'
                         }`}
                       >
                         {todo.done && <Check className="h-3 w-3 stroke-[3]" />}
@@ -1986,10 +1984,10 @@ export function PomodoroStudyModal({
                       <button
                         type="button"
                         onClick={() => handleToggleTodo(todo.id)}
-                        className={`min-w-0 flex-1 break-words text-left text-xs font-semibold ${
+                        className={`min-w-0 flex-1 cursor-pointer break-words text-left text-xs font-semibold ${
                           todo.done
-                            ? 'text-[#15803d] line-through decoration-2'
-                            : 'text-[#3d2111]'
+                            ? 'text-[#14532d] line-through decoration-2'
+                            : 'text-[#3b210e]'
                         }`}
                       >
                         {todo.text}
@@ -1998,7 +1996,7 @@ export function PomodoroStudyModal({
                         type="button"
                         onClick={() => handleDeleteTodo(todo.id)}
                         aria-label="删除任务"
-                        className="shrink-0 rounded p-1 text-[#a6835c] opacity-70 transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626] hover:opacity-100"
+                        className="shrink-0 cursor-pointer p-1 text-[#8c6239] opacity-75 transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626] hover:opacity-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

@@ -1204,7 +1204,7 @@ function PlayingCardView({
   if (mini) {
     return (
       <div
-        className={`relative flex flex-col items-center justify-center rounded-md border border-[#8a6d43] bg-gradient-to-b from-[#fffdf7] to-[#f4ebd9] shadow-sm select-none ${
+        className={`relative flex flex-col items-center justify-center border-2 border-[#2a170b] bg-gradient-to-b from-[#fffdf7] to-[#f4ebd9] shadow-[2px_2px_0_0_rgba(20,10,4,0.55)] select-none ${
           isJoker
             ? 'h-11 w-8 px-0.5'
             : 'h-11 w-8'
@@ -1233,7 +1233,7 @@ function PlayingCardView({
   if (compact) {
     return (
       <div
-        className={`relative flex flex-col justify-between rounded-lg border-2 border-[#6e5230] bg-gradient-to-b from-[#fffef9] to-[#f3ead6] p-1 shadow-[0_3px_6px_rgba(0,0,0,0.35)] select-none ${
+        className={`relative flex flex-col justify-between border-2 border-[#2a170b] bg-gradient-to-b from-[#fffef9] to-[#f3ead6] p-1 shadow-[3px_3px_0_0_rgba(16,8,4,0.5)] select-none ${
           isJoker ? 'h-[72px] w-[50px]' : 'h-[72px] w-[50px]'
         }`}
         style={style}
@@ -1270,12 +1270,12 @@ function PlayingCardView({
         onPointerEnter?.();
       }}
       style={style}
-      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between rounded-xl border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
+      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
         selected
-          ? '-translate-y-[14px] border-amber-400 shadow-[0_12px_20px_rgba(251,191,36,0.45),0_0_0_2px_rgba(251,191,36,0.9)]'
+          ? '-translate-y-[14px] border-amber-400 shadow-[4px_6px_0_0_rgba(20,10,4,0.7),0_0_0_2px_rgba(251,191,36,0.95)]'
           : highlighted
-            ? '-translate-y-[5px] border-emerald-400 shadow-[0_6px_14px_rgba(52,211,153,0.4)]'
-            : 'border-[#7c5d37] shadow-[0_5px_10px_rgba(0,0,0,0.42)] hover:-translate-y-[4px]'
+            ? '-translate-y-[5px] border-emerald-400 shadow-[4px_4px_0_0_rgba(16,8,4,0.65)]'
+            : 'border-[#2a170b] shadow-[3px_4px_0_0_rgba(16,8,4,0.6)] hover:-translate-y-[4px]'
       } ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
     >
       {/* Top-Left Pip */}
@@ -1321,7 +1321,7 @@ function PlayingCardView({
 
       {/* Subtle golden sheen when selected */}
       {selected && (
-        <div className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-tr from-amber-300/10 via-transparent to-yellow-200/25" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-amber-300/10 via-transparent to-yellow-200/25" />
       )}
     </button>
   );
@@ -1330,8 +1330,8 @@ function PlayingCardView({
 function CardBackMini({ count }: { count: number }) {
   return (
     <div className="flex items-center gap-1.5">
-      <div className="relative flex h-11 w-8 items-center justify-center rounded-md border-2 border-amber-300/80 bg-gradient-to-br from-rose-700 via-red-800 to-amber-900 shadow-md">
-        <div className="flex h-8 w-5 items-center justify-center rounded-sm border border-amber-200/40 bg-red-950/40 text-xs">
+      <div className="relative flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 via-red-800 to-amber-900 shadow-[2px_2px_0_0_rgba(16,8,4,0.65)]">
+        <div className="flex h-8 w-5 items-center justify-center border border-amber-200/50 bg-red-950/50 text-xs">
           🐾
         </div>
       </div>
@@ -1344,7 +1344,7 @@ function CardBackMini({ count }: { count: number }) {
           {count} 张
         </span>
         {count <= 2 && count > 0 && (
-          <span className="mt-0.5 rounded bg-rose-600/90 px-1 py-0.5 text-[9px] font-black text-white">
+          <span className="mt-0.5 border border-[#2a170b] bg-rose-600 px-1 py-0.5 text-[9px] font-black text-white">
             {count === 1 ? '报单!' : '报双!'}
           </span>
         )}
@@ -1413,14 +1413,14 @@ function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
 
       {/* Main Banner Ribbon */}
       <div
-        className={`landlord-banner-pop relative flex flex-col items-center rounded-2xl border-2 bg-gradient-to-r px-8 py-3.5 text-center shadow-[0_14px_38px_rgba(0,0,0,0.65)] ${themeMap[banner.kind]}`}
+        className={`landlord-banner-pop relative flex flex-col items-center border-2 bg-gradient-to-r px-8 py-3.5 text-center shadow-[6px_6px_0_0_rgba(12,6,4,0.8)] ${themeMap[banner.kind]}`}
       >
-        <div className="flex items-center gap-2 text-2xl font-black tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)] sm:text-3xl">
+        <div className="flex items-center gap-2 text-2xl font-black tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.85)] sm:text-3xl">
           <span>{banner.emoji}</span>
           <span>{banner.title}</span>
           <span>{banner.emoji}</span>
         </div>
-        <div className="mt-1 rounded-full bg-black/35 px-3 py-0.5 text-xs font-bold text-amber-100">
+        <div className="mt-1 border border-[#2a170b] bg-black/55 px-3 py-0.5 text-xs font-bold text-amber-100">
           {banner.actorName} · {banner.subtitle}
         </div>
       </div>
@@ -2187,7 +2187,8 @@ export function FurryLandlordModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -2229,7 +2230,7 @@ export function FurryLandlordModal({
       `}</style>
 
       <div
-        className={`relative flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-4 border-[#593318] bg-[#16362b] text-amber-50 shadow-[0_20px_60px_rgba(0,0,0,0.75)] ${
+        className={`px-modal max-h-[95vh] w-full max-w-5xl text-amber-50 ${
           tableShaking ? 'landlord-table-shake' : ''
         }`}
       >
@@ -2237,23 +2238,23 @@ export function FurryLandlordModal({
         {/* =================================================================== */}
         {/* HEADER BAR                                                          */}
         {/* =================================================================== */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#593318] bg-gradient-to-r from-[#3f2312] via-[#593318] to-[#3f2312] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-amber-300/70 bg-gradient-to-br from-emerald-700 to-emerald-950 text-xl shadow-inner">
+            <span className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-emerald-900 text-xl">
               🃏
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-black tracking-wide text-amber-100 sm:text-lg">
+                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
                   福瑞欢乐斗地主
                 </h2>
                 {phase !== 'lobby' && (
-                  <span className="rounded-full border border-amber-300/50 bg-black/35 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                  <span className="px-plate text-[11px] text-amber-200">
                     {arena.emoji} {arena.name}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-amber-200/75">
+              <p className="text-[11px] text-amber-200/85">
                 54张正宗牌型 · 三家博弈 · 实时蜜罐币结算
               </p>
             </div>
@@ -2262,7 +2263,7 @@ export function FurryLandlordModal({
           <div className="flex flex-wrap items-center gap-2">
             {/* Live Stake & Multiplier HUD */}
             {phase !== 'lobby' && (
-              <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-black/35 px-2.5 py-1 text-xs font-bold">
+              <div className="px-plate py-1 text-xs">
                 <span className="text-amber-200">底分 {arena.baseStake}🍯</span>
                 <span className="text-amber-500/70">|</span>
                 <span className="text-sky-200">叫分 {highestBid || '-'}分</span>
@@ -2279,7 +2280,7 @@ export function FurryLandlordModal({
             )}
 
             {/* Unified Honey Coin Wallet */}
-            <div className="flex items-center gap-1.5 rounded-xl border-2 border-amber-400/60 bg-amber-950/75 px-3 py-1 text-sm font-black text-amber-200 shadow-inner">
+            <div className="px-plate px-3 py-1 text-sm text-amber-200">
               <span>🍯</span>
               <span>{coins}</span>
             </div>
@@ -2291,7 +2292,7 @@ export function FurryLandlordModal({
                 soundEngine.playClick();
                 setShowRules((v) => !v);
               }}
-              className="flex items-center gap-1 rounded-lg border-2 border-amber-300/40 bg-amber-900/50 px-2.5 py-1.5 text-xs font-bold text-amber-100 transition hover:bg-amber-800/70"
+              className="px-btn"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">牌型规则</span>
@@ -2308,7 +2309,7 @@ export function FurryLandlordModal({
                   setSettlement(null);
                   setVfxBanner(null);
                 }}
-                className="flex items-center gap-1 rounded-lg border-2 border-amber-300/40 bg-stone-800/75 px-2.5 py-1.5 text-xs font-bold text-amber-100 transition hover:bg-stone-700/85"
+                className="px-btn"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>换场馆</span>
@@ -2322,7 +2323,7 @@ export function FurryLandlordModal({
                 onClose();
               }}
               aria-label="关闭斗地主"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-amber-300/40 bg-rose-900/70 text-amber-100 transition hover:bg-rose-700"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2333,7 +2334,7 @@ export function FurryLandlordModal({
         {/* COLLAPSIBLE RULES POPOVER                                           */}
         {/* =================================================================== */}
         {showRules && (
-          <div className="border-b-2 border-amber-400/30 bg-[#1f140d]/95 px-4 py-3 text-xs text-amber-100/90">
+          <div className="border-b-2 border-[var(--px-ink)] bg-[#1f140d] px-4 py-3 text-xs text-amber-100/90">
             <div className="flex items-start justify-between gap-3">
               <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
@@ -2358,7 +2359,7 @@ export function FurryLandlordModal({
               <button
                 type="button"
                 onClick={() => setShowRules(false)}
-                className="rounded-md bg-amber-800/70 px-2 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-700"
+                className="px-btn text-[11px]"
               >
                 收起
               </button>
@@ -2372,9 +2373,9 @@ export function FurryLandlordModal({
         {phase === 'lobby' ? (
           <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-5 sm:p-6">
             {/* Welcome Banner */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/40 bg-black/25 px-4 py-3">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-4 py-3 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-600 to-orange-800 text-2xl shadow-md">
+                <div className="flex h-12 w-12 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-br from-amber-600 to-orange-800 text-2xl shadow-[2px_2px_0_0_#2a170b]">
                   {playerSpeciesEmoji}
                 </div>
                 <div>
@@ -2389,7 +2390,7 @@ export function FurryLandlordModal({
               </div>
 
               {sessionStats.games > 0 && (
-                <div className="flex items-center gap-3 rounded-xl border border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-xs font-bold">
+                <div className="px-plate py-1.5 text-xs">
                   <span>今日战绩 {sessionStats.wins}/{sessionStats.games}胜</span>
                   {sessionStats.streak >= 2 && (
                     <span className="text-amber-300">🔥 {sessionStats.streak}连胜</span>
@@ -2417,19 +2418,19 @@ export function FurryLandlordModal({
                       soundEngine.playClick();
                       setArenaId(item.id);
                     }}
-                    className={`group relative flex flex-col justify-between rounded-2xl border-2 bg-gradient-to-b p-4 text-left transition-all duration-150 ${
+                    className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b p-4 text-left transition-all duration-150 ${
                       item.accentBg
                     } ${
                       isSelected
-                        ? `${item.accentBorder} -translate-y-1 shadow-[0_10px_28px_rgba(251,191,36,0.28),0_0_0_2px_rgba(251,191,36,0.75)]`
-                        : 'border-white/15 opacity-90 hover:-translate-y-0.5 hover:border-amber-300/50 hover:opacity-100'
+                        ? `${item.accentBorder} -translate-y-1 shadow-[5px_5px_0_0_#2a170b,0_0_0_2px_rgba(251,191,36,0.85)]`
+                        : 'border-[var(--px-ink)] opacity-90 shadow-[3px_3px_0_0_rgba(12,6,4,0.65)] hover:-translate-y-0.5 hover:border-amber-300 hover:opacity-100'
                     }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-4xl drop-shadow">{item.emoji}</span>
                         <div className="flex flex-col items-end gap-1">
-                          <span className="rounded-full bg-black/40 px-2.5 py-0.5 text-xs font-black text-amber-300">
+                          <span className="px-plate text-xs text-amber-300">
                             底分 {item.baseStake} 🍯
                           </span>
                           <span className="text-xs text-amber-400">
@@ -2442,7 +2443,7 @@ export function FurryLandlordModal({
                       <h3 className="mt-3 text-lg font-black text-white">{item.name}</h3>
                       <p className="text-xs font-bold text-amber-200/85">{item.subtitle}</p>
 
-                      <div className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-100">
+                      <div className="mt-2.5 inline-flex items-center gap-1 border border-amber-300/40 bg-black/35 px-2.5 py-0.5 text-[11px] font-bold text-amber-100">
                         <Sparkles className="h-3 w-3 text-amber-300" />
                         <span>{item.badgeText}</span>
                       </div>
@@ -2452,15 +2453,15 @@ export function FurryLandlordModal({
                       </p>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
+                    <div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3">
                       <span className="text-[11px] font-semibold text-amber-200/75">
                         3分+炸弹最高可赢 {item.baseStake * 3 * 4 * 2}+ 🍯
                       </span>
                       <span
-                        className={`rounded-lg px-2.5 py-1 text-xs font-black ${
+                        className={`border border-[var(--px-ink)] px-2.5 py-1 text-xs font-black ${
                           isSelected
                             ? 'bg-amber-400 text-[#3d2210]'
-                            : 'bg-white/10 text-amber-100 group-hover:bg-white/20'
+                            : 'bg-black/35 text-amber-100 group-hover:bg-black/55'
                         }`}
                       >
                         {isSelected ? '已选定 ✓' : '选择'}
@@ -2476,7 +2477,7 @@ export function FurryLandlordModal({
               <button
                 type="button"
                 onClick={() => startNewMatch(arenaId)}
-                className="stardew-btn flex items-center gap-2.5 rounded-2xl px-10 py-3.5 text-base font-black tracking-wide shadow-[0_6px_0_#593318] sm:text-lg"
+                className="stardew-btn flex items-center gap-2.5 px-10 py-3.5 text-base font-black tracking-wide sm:text-lg"
               >
                 <span>🃏</span>
                 <span>
@@ -2496,14 +2497,14 @@ export function FurryLandlordModal({
           /* ================================================================= */
           <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-3 sm:p-4">
             {/* Subtle decorative table felt border */}
-            <div className="pointer-events-none absolute inset-2.5 rounded-2xl border border-amber-300/15" />
+            <div className="pointer-events-none absolute inset-2.5 border-2 border-amber-300/20" />
 
             {/* Full-Table Dramatic VFX Banner Overlay */}
             <DramaticVfxOverlay banner={vfxBanner} />
 
             {/* Floating Toast Notification */}
             {toastMsg && (
-              <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full border border-amber-300/60 bg-black/80 px-4 py-1.5 text-xs font-bold text-amber-100 shadow-lg backdrop-blur">
+              <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1.5 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412]">
                 {toastMsg}
               </div>
             )}
@@ -2512,7 +2513,7 @@ export function FurryLandlordModal({
             {/* TOP ROW: 3 LANDLORD BOTTOM CARDS (底牌)                         */}
             {/* --------------------------------------------------------------- */}
             <div className="relative z-10 flex items-center justify-center">
-              <div className="flex items-center gap-3 rounded-2xl border border-amber-300/30 bg-black/30 px-4 py-1.5 shadow-inner">
+              <div className="flex items-center gap-3 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-4 py-1.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.6)]">
                 <span className="text-xs font-black text-amber-200/90">
                   {bottomRevealed ? '👑 地主底牌' : '🎴 神秘底牌'}
                 </span>
@@ -2523,7 +2524,7 @@ export function FurryLandlordModal({
                     ) : (
                       <div
                         key={idx}
-                        className="flex h-11 w-8 items-center justify-center rounded-md border border-amber-300/70 bg-gradient-to-br from-rose-700 to-amber-900 text-xs shadow"
+                        className="flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 to-amber-900 text-xs shadow-[2px_2px_0_0_rgba(12,6,4,0.6)]"
                       >
                         🐾
                       </div>
@@ -2531,7 +2532,7 @@ export function FurryLandlordModal({
                   )}
                 </div>
                 {phase === 'playing' && (
-                  <span className="hidden rounded-lg bg-emerald-950/80 px-2 py-0.5 text-[11px] font-bold text-emerald-200 sm:inline">
+                  <span className="hidden border border-emerald-400/50 bg-emerald-950/90 px-2 py-0.5 text-[11px] font-bold text-emerald-200 sm:inline">
                     {lastPlay
                       ? `当前需压制：${lastPlay.label}`
                       : '自由出牌回合'}
@@ -2547,20 +2548,20 @@ export function FurryLandlordModal({
               {/* LEFT AI: Seat 2 (🦊 算盘狐·小九) */}
               <div className="col-span-4 flex flex-col items-start gap-2 sm:col-span-3">
                 <div
-                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 rounded-2xl border-2 bg-black/35 p-2.5 transition ${
+                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 p-2.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 2 && phase !== 'settled'
-                      ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
-                      : 'border-white/15'
+                      ? 'border-amber-400 shadow-[4px_4px_0_0_#2a170b]'
+                      : 'border-[var(--px-ink)]'
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <div
-                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-amber-200/60 bg-gradient-to-br text-2xl shadow ${seatMetas[2].avatarBg}`}
+                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-br text-2xl ${seatMetas[2].avatarBg}`}
                     >
                       {seatMetas[2].emoji}
                       {landlordSeat !== null && (
                         <span
-                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/70 text-[10px] shadow ${
+                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] text-[10px] ${
                             landlordSeat === 2 ? 'bg-amber-500' : 'bg-emerald-600'
                           }`}
                           title={landlordSeat === 2 ? '地主' : '农民'}
@@ -2586,14 +2587,14 @@ export function FurryLandlordModal({
                   <div className="flex items-center justify-between">
                     <CardBackMini count={hands[2].length} />
                     {currentTurn === 2 && phase !== 'settled' && (
-                      <span className="animate-pulse rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                      <span className="animate-pulse border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                         思考中...
                       </span>
                     )}
                   </div>
 
                   {seatBubbles[2] && (
-                    <div className="rounded-lg bg-amber-100/95 px-2 py-1 text-[11px] font-black text-[#3d2210] shadow">
+                    <div className="border-2 border-[var(--px-ink)] bg-amber-100 px-2 py-1 text-[11px] font-black text-[#3d2210] shadow-[2px_2px_0_0_#2a170b]">
                       {seatBubbles[2]}
                     </div>
                   )}
@@ -2607,7 +2608,7 @@ export function FurryLandlordModal({
                   {/* Seat 2 (Left) Play */}
                   <div className="flex min-h-[74px] flex-1 items-center justify-start">
                     {tablePlays[2] === 'pass' ? (
-                      <span className="rounded-full border border-white/20 bg-black/40 px-3 py-1 text-xs font-black text-amber-100/75">
+                      <span className="border-2 border-[var(--px-ink)] bg-[#0c1d17]/90 px-3 py-1 text-xs font-black text-amber-100/80">
                         不出
                       </span>
                     ) : Array.isArray(tablePlays[2]) ? (
@@ -2627,7 +2628,7 @@ export function FurryLandlordModal({
                   {/* Seat 1 (Right) Play */}
                   <div className="flex min-h-[74px] flex-1 items-center justify-end">
                     {tablePlays[1] === 'pass' ? (
-                      <span className="rounded-full border border-white/20 bg-black/40 px-3 py-1 text-xs font-black text-amber-100/75">
+                      <span className="border-2 border-[var(--px-ink)] bg-[#0c1d17]/90 px-3 py-1 text-xs font-black text-amber-100/80">
                         不出
                       </span>
                     ) : Array.isArray(tablePlays[1]) ? (
@@ -2648,18 +2649,18 @@ export function FurryLandlordModal({
                 {/* Player's Last Played Cards (Bottom Center) */}
                 <div className="flex min-h-[76px] w-full items-center justify-center">
                   {phase === 'bidding' ? (
-                    <div className="rounded-2xl border border-amber-300/35 bg-black/30 px-4 py-2 text-center">
+                    <div className="border-2 border-amber-400/70 bg-[#0b231b]/92 px-4 py-2 text-center shadow-[3px_3px_0_0_#1a0f08]">
                       <div className="text-xs font-black text-amber-200">
                         📣 叫地主阶段 · 当前最高分：{highestBid} 分
                       </div>
-                      <div className="mt-0.5 text-[11px] text-emerald-200/80">
+                      <div className="mt-0.5 text-[11px] text-emerald-200/85">
                         {currentTurn === 0
                           ? '轮到你叫分啦！3分直接抢下地主！'
                           : `等待 ${seatMetas[currentTurn].name} 决定叫分...`}
                       </div>
                     </div>
                   ) : tablePlays[0] === 'pass' ? (
-                    <span className="rounded-full border border-white/20 bg-black/40 px-4 py-1 text-xs font-black text-amber-100/80">
+                    <span className="border-2 border-[var(--px-ink)] bg-[#0c1d17]/90 px-4 py-1 text-xs font-black text-amber-100/80">
                       不出
                     </span>
                   ) : Array.isArray(tablePlays[0]) ? (
@@ -2674,7 +2675,7 @@ export function FurryLandlordModal({
                       ))}
                     </div>
                   ) : (
-                    <span className="rounded-full bg-black/20 px-3 py-1 text-xs font-semibold text-emerald-100/60">
+                    <span className="border border-emerald-400/35 bg-[#092018]/80 px-3 py-1 text-xs font-semibold text-emerald-100/80">
                       {currentTurn === 0 ? '轮到你出牌！' : `等待 ${seatMetas[currentTurn].name} 出牌...`}
                     </span>
                   )}
@@ -2684,20 +2685,20 @@ export function FurryLandlordModal({
               {/* RIGHT AI: Seat 1 (🐻 豪爽棕熊·大壮) */}
               <div className="col-span-4 flex flex-col items-end gap-2 sm:col-span-3">
                 <div
-                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 rounded-2xl border-2 bg-black/35 p-2.5 transition ${
+                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 p-2.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 1 && phase !== 'settled'
-                      ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
-                      : 'border-white/15'
+                      ? 'border-amber-400 shadow-[4px_4px_0_0_#2a170b]'
+                      : 'border-[var(--px-ink)]'
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <div
-                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-amber-200/60 bg-gradient-to-br text-2xl shadow ${seatMetas[1].avatarBg}`}
+                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-br text-2xl ${seatMetas[1].avatarBg}`}
                     >
                       {seatMetas[1].emoji}
                       {landlordSeat !== null && (
                         <span
-                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/70 text-[10px] shadow ${
+                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] text-[10px] ${
                             landlordSeat === 1 ? 'bg-amber-500' : 'bg-emerald-600'
                           }`}
                           title={landlordSeat === 1 ? '地主' : '农民'}
@@ -2723,14 +2724,14 @@ export function FurryLandlordModal({
                   <div className="flex items-center justify-between">
                     <CardBackMini count={hands[1].length} />
                     {currentTurn === 1 && phase !== 'settled' && (
-                      <span className="animate-pulse rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                      <span className="animate-pulse border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                         思考中...
                       </span>
                     )}
                   </div>
 
                   {seatBubbles[1] && (
-                    <div className="rounded-lg bg-amber-100/95 px-2 py-1 text-[11px] font-black text-[#3d2210] shadow">
+                    <div className="border-2 border-[var(--px-ink)] bg-amber-100 px-2 py-1 text-[11px] font-black text-[#3d2210] shadow-[2px_2px_0_0_#2a170b]">
                       {seatBubbles[1]}
                     </div>
                   )}
@@ -2749,7 +2750,7 @@ export function FurryLandlordModal({
                     <button
                       type="button"
                       onClick={() => handleBidAction(0, 0)}
-                      className="rounded-xl border-2 border-stone-400/60 bg-stone-700/90 px-4 py-2 text-sm font-black text-stone-100 shadow-md transition hover:bg-stone-600 active:translate-y-0.5"
+                      className="px-btn px-4 py-2 text-sm"
                     >
                       不叫
                     </button>
@@ -2761,12 +2762,12 @@ export function FurryLandlordModal({
                           type="button"
                           disabled={disabled}
                           onClick={() => handleBidAction(0, score)}
-                          className={`rounded-xl border-2 px-5 py-2 text-sm font-black shadow-md transition ${
+                          className={`px-btn px-5 py-2 text-sm ${
                             disabled
-                              ? 'cursor-not-allowed border-white/10 bg-black/25 text-white/30'
+                              ? 'cursor-not-allowed opacity-35'
                               : score === 3
-                                ? 'border-amber-200 bg-gradient-to-b from-amber-400 to-orange-500 text-[#3d2210] hover:brightness-110 active:translate-y-0.5'
-                                : 'border-emerald-300/70 bg-gradient-to-b from-emerald-500 to-emerald-700 text-white hover:brightness-110 active:translate-y-0.5'
+                                ? 'px-btn-accent'
+                                : ''
                           }`}
                         >
                           {score === 3 ? '👑 叫 3 分' : `叫 ${score} 分`}
@@ -2783,10 +2784,10 @@ export function FurryLandlordModal({
                       type="button"
                       disabled={!canPass}
                       onClick={() => executePass(0)}
-                      className={`rounded-xl border-2 px-4 py-2 text-sm font-black shadow-md transition ${
+                      className={`px-btn px-4 py-2 text-sm ${
                         canPass
-                          ? 'border-stone-300/60 bg-stone-700/90 text-stone-100 hover:bg-stone-600 active:translate-y-0.5'
-                          : 'cursor-not-allowed border-white/10 bg-black/25 text-white/30'
+                          ? ''
+                          : 'cursor-not-allowed opacity-35'
                       }`}
                     >
                       跳过不出
@@ -2796,16 +2797,14 @@ export function FurryLandlordModal({
                     <button
                       type="button"
                       onClick={handleSmartHint}
-                      className={`flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-sm font-black shadow-md transition active:translate-y-0.5 ${
-                        arena.hintHighlight
-                          ? 'animate-pulse border-yellow-200 bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-500 text-[#3d2210] shadow-[0_0_18px_rgba(250,204,21,0.75)] hover:brightness-110'
-                          : 'border-sky-300/70 bg-gradient-to-b from-sky-500 to-blue-700 text-white hover:brightness-110'
+                      className={`px-btn px-4 py-2 text-sm ${
+                        arena.hintHighlight ? 'px-btn-accent animate-pulse' : ''
                       }`}
                     >
                       <Lightbulb className="h-4 w-4" />
                       <span>{arena.hintHighlight ? '智能提示' : '提示'}</span>
                       {playerHintOptions.length > 0 && (
-                        <span className="rounded-full bg-black/20 px-1.5 text-[11px]">
+                        <span className="border border-[var(--px-ink)] bg-black/25 px-1.5 text-[11px]">
                           {playerHintOptions.length}
                         </span>
                       )}
@@ -2819,7 +2818,7 @@ export function FurryLandlordModal({
                           soundEngine.playClick();
                           setSelectedIds(new Set());
                         }}
-                        className="rounded-xl border-2 border-white/25 bg-black/40 px-3 py-2 text-xs font-bold text-amber-100 transition hover:bg-black/60"
+                        className="px-btn px-3 py-2 text-xs"
                       >
                         重选
                       </button>
@@ -2830,12 +2829,12 @@ export function FurryLandlordModal({
                       type="button"
                       disabled={!selectedEval}
                       onClick={handlePlayerPlayClick}
-                      className={`flex items-center gap-1.5 rounded-xl border-2 px-5 py-2 text-sm font-black shadow-md transition ${
+                      className={`px-btn px-5 py-2 text-sm ${
                         selectedEval
                           ? selectedEval.isBombLike
-                            ? 'border-yellow-200 bg-gradient-to-b from-rose-500 via-red-600 to-orange-600 text-white shadow-[0_0_20px_rgba(244,63,94,0.65)] hover:brightness-110 active:translate-y-0.5'
-                            : 'border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e16] hover:brightness-110 active:translate-y-0.5'
-                          : 'cursor-not-allowed border-white/15 bg-black/30 text-white/40'
+                            ? 'bg-rose-600 text-white'
+                            : 'px-btn-accent'
+                          : 'cursor-not-allowed opacity-40'
                       }`}
                     >
                       {selectedEval?.isBombLike ? (
@@ -2851,7 +2850,7 @@ export function FurryLandlordModal({
                 )}
 
                 {phase === 'playing' && !isPlayerTurn && (
-                  <div className="rounded-full border border-amber-300/30 bg-black/35 px-4 py-1.5 text-xs font-bold text-amber-200">
+                  <div className="px-plate px-4 py-1.5 text-xs text-amber-200">
                     ⏳ 正在等待 {seatMetas[currentTurn].emoji} {seatMetas[currentTurn].name} 出牌...
                   </div>
                 )}
@@ -2861,16 +2860,16 @@ export function FurryLandlordModal({
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
                   <div
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-xl border-2 bg-gradient-to-br text-xl shadow ${
+                    className={`relative flex h-9 w-9 items-center justify-center border-2 bg-gradient-to-br text-xl ${
                       isPlayerTurn && phase !== 'settled'
-                        ? 'border-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.55)]'
-                        : 'border-amber-200/50'
+                        ? 'border-amber-300 shadow-[2px_2px_0_0_#2a170b]'
+                        : 'border-[var(--px-ink)]'
                     } ${seatMetas[0].avatarBg}`}
                   >
                     {seatMetas[0].emoji}
                     {landlordSeat !== null && (
                       <span
-                        className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-white/70 text-[9px] ${
+                        className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center border border-[var(--px-ink)] text-[9px] ${
                           landlordSeat === 0 ? 'bg-amber-500' : 'bg-emerald-600'
                         }`}
                       >
@@ -2884,16 +2883,16 @@ export function FurryLandlordModal({
                     </span>
                     {landlordSeat !== null && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-black ${
+                        className={`border border-[var(--px-ink)] px-2 py-0.5 text-[11px] font-black ${
                           landlordSeat === 0
-                            ? 'bg-amber-500/90 text-[#3d2210]'
-                            : 'bg-emerald-600/90 text-white'
+                            ? 'bg-amber-500 text-[#3d2210]'
+                            : 'bg-emerald-600 text-white'
                         }`}
                       >
                         {landlordSeat === 0 ? '👑 地主 (×2)' : '🌾 农民'}
                       </span>
                     )}
-                    <span className="rounded-md bg-black/35 px-2 py-0.5 text-xs font-bold text-amber-200">
+                    <span className="px-plate text-xs text-amber-200">
                       手牌 {playerHand.length} 张
                     </span>
                   </div>
@@ -2931,12 +2930,12 @@ export function FurryLandlordModal({
             {/* SETTLEMENT OVERLAY MODAL                                        */}
             {/* =============================================================== */}
             {phase === 'settled' && settlement && (
-              <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-                <div className="w-full max-w-lg rounded-2xl border-4 border-[#593318] bg-gradient-to-b from-[#f9e7c3] to-[#ebd09a] p-5 text-[#3d2210] shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
+              <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#090814]/88 p-4">
+                <div className="stardew-wood w-full max-w-lg p-5 text-[#3d2210]">
                   {/* Victory / Defeat Header */}
                   <div className="flex flex-col items-center text-center">
                     <div
-                      className={`flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#593318] text-4xl shadow-md ${
+                      className={`flex h-16 w-16 items-center justify-center border-2 border-[#2a170b] text-4xl shadow-[3px_3px_0_0_#2a170b] ${
                         settlement.playerWon
                           ? 'bg-gradient-to-br from-amber-300 to-yellow-500'
                           : 'bg-gradient-to-br from-stone-300 to-stone-400'
@@ -2948,14 +2947,14 @@ export function FurryLandlordModal({
                       {settlement.playerWon ? '大获全胜！' : '惜败一局，下把翻盘！'}
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs font-black">
-                      <span className="rounded-full bg-[#593318] px-3 py-0.5 text-amber-200">
+                      <span className="border-2 border-[#2a170b] bg-[#593318] px-3 py-0.5 text-amber-200">
                         {settlement.winnerTeam === 'landlord' ? '👑 地主方胜出' : '🌾 农民方胜出'}
                       </span>
-                      <span className="rounded-full bg-amber-800/15 px-2.5 py-0.5 text-[#593318]">
+                      <span className="border-2 border-[#2a170b] bg-[#ebd1a1] px-2.5 py-0.5 text-[#593318]">
                         你的身份：{settlement.playerIsLandlord ? '地主' : '农民'}
                       </span>
                       {settlement.springType !== 'none' && (
-                        <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-white">
+                        <span className="border-2 border-[#2a170b] bg-rose-600 px-2.5 py-0.5 text-white">
                           {settlement.springType === 'spring' ? '🌸 春天 ×2' : '⚡ 反春 ×2'}
                         </span>
                       )}
@@ -2963,8 +2962,8 @@ export function FurryLandlordModal({
                   </div>
 
                   {/* Transparent Formula Breakdown */}
-                  <div className="mt-4 rounded-xl border-2 border-[#c89454] bg-[#fff8e7] p-3.5 text-xs">
-                    <div className="mb-2 flex items-center justify-between border-b border-[#e4c898] pb-1.5 font-black text-[#593318]">
+                  <div className="px-card mt-4 p-3.5 text-xs">
+                    <div className="mb-2 flex items-center justify-between border-b-2 border-[#c89454] pb-1.5 font-black text-[#593318]">
                       <span className="flex items-center gap-1">
                         <Trophy className="h-3.5 w-3.5 text-amber-600" />
                         蜜罐币结算明细
@@ -3005,7 +3004,7 @@ export function FurryLandlordModal({
                       </div>
                     </div>
 
-                    <div className="mt-2.5 flex items-center justify-between border-t-2 border-dashed border-[#d8b37c] pt-2.5 text-base font-black">
+                    <div className="mt-2.5 flex items-center justify-between border-t-2 border-dashed border-[#c89454] pt-2.5 text-base font-black">
                       <span className="text-xs font-bold text-[#78512c]">
                         {settlement.baseStake} × {settlement.bidScore} × {settlement.bombMultiplier}
                         {settlement.springMultiplier > 1 ? ` × ${settlement.springMultiplier}` : ''}
@@ -3028,7 +3027,7 @@ export function FurryLandlordModal({
                     {([2, 1] as SeatIndex[]).map((s) => (
                       <div
                         key={s}
-                        className="rounded-lg border border-[#c89454]/70 bg-[#f6e3ba]/80 px-2.5 py-1.5"
+                        className="border-2 border-[#2a170b] bg-[#f6e3ba] px-2.5 py-1.5"
                       >
                         <div className="font-black text-[#593318]">
                           {seatMetas[s].emoji} {seatMetas[s].name}
@@ -3039,7 +3038,7 @@ export function FurryLandlordModal({
                             {hands[s].map((c) => (
                               <span
                                 key={c.id}
-                                className={`rounded bg-white/90 px-1 py-0.5 text-[10px] ${
+                                className={`border border-[#8a6d43] bg-white px-1 py-0.5 text-[10px] ${
                                   c.isRed ? 'text-rose-600' : 'text-slate-800'
                                 }`}
                               >
@@ -3054,7 +3053,7 @@ export function FurryLandlordModal({
 
                   {/* Current Wallet + Actions */}
                   <div className="mt-4 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 rounded-xl border border-[#c89454] bg-[#fff5db] px-3 py-2 text-xs font-black">
+                    <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fff5db] px-3 py-2 text-xs font-black">
                       <Crown className="h-4 w-4 text-amber-600" />
                       <span>当前余额：{settlement.coinsAfter} 🍯</span>
                     </div>
@@ -3067,14 +3066,14 @@ export function FurryLandlordModal({
                           setPhase('lobby');
                           setSettlement(null);
                         }}
-                        className="rounded-xl border-2 border-[#593318] bg-[#f4d799] px-3.5 py-2 text-xs font-black text-[#3d2210] transition hover:brightness-105"
+                        className="px-btn px-3.5 py-2 text-xs"
                       >
                         换场馆
                       </button>
                       <button
                         type="button"
                         onClick={() => startNewMatch(arenaId)}
-                        className="stardew-btn rounded-xl px-5 py-2 text-sm font-black"
+                        className="stardew-btn px-5 py-2 text-sm font-black"
                       >
                         🃏 再来一局
                       </button>

@@ -2101,7 +2101,7 @@ export function MapleNightParadeGame({
     if (!showNotebook) return null;
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
         onClick={() => setShowNotebook(false)}
       >
         <div
@@ -2727,7 +2727,7 @@ export function MapleNightParadeGame({
         style={{ containerType: 'size' }}
       >
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-red-500/40 bg-[#130916] shadow-[0_0_40px_rgba(0,0,0,0.82)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden border-2 border-red-500/50 bg-[#130916] shadow-[0_0_40px_rgba(0,0,0,0.82)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -2746,7 +2746,7 @@ export function MapleNightParadeGame({
           {/* Top-Center Toast Pill */}
           {toast && (
             <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border px-3 py-1 text-center text-[11px] font-black shadow-lg backdrop-blur-xs max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
+              className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[calc(100%-16px)] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
                 toast.tone === 'unlock'
                   ? 'border-amber-300/80 bg-amber-950/92 text-amber-100'
                   : toast.tone === 'rule'
@@ -2781,7 +2781,7 @@ export function MapleNightParadeGame({
               }
             >
               <div
-                className={`no-scrollbar max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
+                className={`no-scrollbar max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
                   isNarratorBeat
                     ? 'border-red-400/75 bg-[#200d1c]/95 text-amber-100'
                     : 'border-[#7c2d12] bg-[#fffbeb]/97 text-[#29170a]'
@@ -2814,7 +2814,7 @@ export function MapleNightParadeGame({
           {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
             <div
               onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-red-400/75 bg-[#190a18]/94 px-3.5 py-2 shadow-2xl"
+              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer border-2 border-red-400/80 bg-[#190a18]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
             >
               <div className="flex items-center justify-between text-xs font-black text-amber-300">
                 <span>{resolvedSpeakerName}</span>
@@ -3039,7 +3039,7 @@ export function MapleNightParadeGame({
         {mobileMenuOpen && (
           <>
             <div
-              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+              className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
             <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">

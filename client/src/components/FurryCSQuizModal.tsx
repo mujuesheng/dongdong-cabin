@@ -2379,7 +2379,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 backdrop-blur-sm p-2 sm:p-3"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -2414,32 +2415,32 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         role="dialog"
         aria-modal="true"
         aria-label="东东计科·福瑞刷题像素擂台"
-        className="relative flex flex-col w-full max-w-4xl max-h-[94dvh] rounded-2xl border-2 border-amber-400/50 bg-[#0f172a] text-slate-100 overflow-hidden csquiz-pixel-grid"
+        className="px-modal relative w-full max-w-4xl max-h-[94dvh] bg-[#0f172a] text-slate-100 csquiz-pixel-grid"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Header Bar */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-700/80 bg-slate-900/95">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 text-lg">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
               🧠
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-200 truncate">
+                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
                   东东计科 · 福瑞刷题像素擂台
                 </h2>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+                <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
                   {speciesEmoji} {character.nickname}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-300 truncate">
                 10大计科与数理核心课程 · 100道高频真题精析 · 柯基教官在线护航
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200">
+            <div className="px-plate text-xs text-amber-200">
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
@@ -2451,7 +2452,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   soundEngine.playClick();
                   setPhase('lobby');
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800/90 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50 hover:text-amber-200 transition-colors cursor-pointer"
+                className="px-btn text-xs"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>选科大厅</span>
@@ -2465,7 +2466,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                 onClose();
               }}
               aria-label="关闭刷题擂台"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-rose-400/60 hover:bg-rose-500/20 hover:text-rose-200 transition-colors cursor-pointer"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2478,21 +2479,21 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           {phase === 'lobby' && (
             <div className="space-y-3.5 csquiz-pop-in">
               {/* Career Stats + Relaxed Mode Toggle Row */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-slate-700/80 bg-slate-900/80 p-3">
+              <div className="px-card flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3">
                 <div className="grid grid-cols-4 gap-2 flex-1">
-                  <div className="rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-center border border-slate-700/60">
+                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
                     <div className="text-[10px] text-slate-400">累计刷题</div>
                     <div className="text-sm font-extrabold text-slate-100">{saveData.totalAnswered}</div>
                   </div>
-                  <div className="rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-center border border-slate-700/60">
+                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
                     <div className="text-[10px] text-slate-400">总正确率</div>
                     <div className="text-sm font-extrabold text-emerald-300">{overallAccuracy}%</div>
                   </div>
-                  <div className="rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-center border border-slate-700/60">
+                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
                     <div className="text-[10px] text-slate-400">历史最高分</div>
                     <div className="text-sm font-extrabold text-amber-300">{saveData.bestScore}</div>
                   </div>
-                  <div className="rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-center border border-slate-700/60">
+                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
                     <div className="text-[10px] text-slate-400">最长连对</div>
                     <div className="text-sm font-extrabold text-orange-300">🔥 {saveData.bestStreak}</div>
                   </div>
@@ -2504,10 +2505,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     soundEngine.playClick();
                     setUntimedMode((v) => !v);
                   }}
-                  className={`shrink-0 inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                  className={`shrink-0 inline-flex items-center justify-center gap-2 border-2 px-3.5 py-2.5 text-xs font-bold transition-all cursor-pointer ${
                     untimedMode
-                      ? 'border-violet-400/70 bg-violet-500/20 text-violet-200'
-                      : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                      ? 'border-violet-400 bg-[#2b1447] text-violet-200'
+                      : 'border-emerald-400/70 bg-[#0d2b22] text-emerald-200 hover:brightness-115'
                   }`}
                 >
                   {untimedMode ? (
@@ -2528,20 +2529,20 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               <button
                 type="button"
                 onClick={() => startMatch('all')}
-                className="group w-full text-left rounded-xl border-2 border-amber-400/55 bg-gradient-to-r from-amber-500/18 via-indigo-500/18 to-violet-500/18 hover:from-amber-500/28 hover:via-indigo-500/25 hover:to-violet-500/25 px-4 py-3 transition-all cursor-pointer"
+                className="group w-full text-left border-2 border-amber-400/80 bg-[#241838] hover:bg-[#2d1e47] px-4 py-3 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/20 text-2xl">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-amber-400/75 bg-[#362208] text-2xl">
                       🎲
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-base font-extrabold text-amber-200">全科综合挑战</span>
-                        <span className="rounded-full bg-amber-400/20 border border-amber-400/50 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                        <span className="bg-[#362208] border border-amber-400/60 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                           10科各抽 1 题 · 共 100 题库
                         </span>
-                        <span className="rounded-full bg-emerald-400/15 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span className="bg-[#0d2b22] border border-emerald-400/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                           🍯 最高 +85 奖学金
                         </span>
                       </div>
@@ -2551,7 +2552,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     </div>
                   </div>
 
-                  <div className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 group-hover:bg-amber-300 transition-colors self-start sm:self-center">
+                  <div className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs self-start sm:self-center">
                     <Zap className="h-3.5 w-3.5" />
                     <span>立刻开考 →</span>
                   </div>
@@ -2566,10 +2567,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     soundEngine.playDoorOpen();
                     setGaokaoOpen(true);
                   }}
-                  className="group flex flex-col justify-between text-left rounded-xl border-2 border-emerald-400/70 bg-gradient-to-r from-emerald-950/90 via-teal-950/75 to-sky-950/90 hover:from-emerald-900/90 hover:via-teal-900/75 hover:to-sky-900/90 px-3.5 py-3 transition-all cursor-pointer shadow-md"
+                  className="group flex flex-col justify-between text-left border-2 border-emerald-400/80 bg-[#0d2624] hover:bg-[#123330] px-3.5 py-3 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
                 >
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-300/65 bg-emerald-400/15 text-xl">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-emerald-300/75 bg-[#0a362c] text-xl">
                       🎓
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2577,7 +2578,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         <span className="text-sm font-black text-emerald-200">
                           🎓 高考六科零基础学院
                         </span>
-                        <span className="rounded-full bg-emerald-400/20 border border-emerald-300/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                        <span className="bg-[#0a362c] border border-emerald-300/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
                           6科85讲·180题
                         </span>
                       </div>
@@ -2588,7 +2589,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
                   <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
                     <span className="text-[10px] font-bold text-emerald-200/85">100%离线·零基础友好</span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-300 to-teal-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-teal-200">
+                    <span className="inline-flex items-center gap-1 border border-emerald-950 bg-gradient-to-r from-emerald-300 to-teal-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-teal-200">
                       <Sparkles className="h-3 w-3" />
                       进入通关学院 →
                     </span>
@@ -2601,10 +2602,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     soundEngine.playDoorOpen();
                     setDemidovichOpen(true);
                   }}
-                  className="group flex flex-col justify-between text-left rounded-xl border-2 border-indigo-400/65 bg-gradient-to-r from-indigo-950/90 via-amber-950/45 to-violet-950/85 hover:from-indigo-900/90 hover:via-amber-900/55 hover:to-violet-900/85 px-3.5 py-3 transition-all cursor-pointer shadow-md"
+                  className="group flex flex-col justify-between text-left border-2 border-indigo-400/80 bg-[#1a1638] hover:bg-[#221c47] px-3.5 py-3 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
                 >
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/65 bg-amber-400/15 text-xl">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-amber-300/75 bg-[#362208] text-xl">
                       📐
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2612,7 +2613,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         <span className="text-sm font-black text-amber-200">
                           📐 吉米多维奇 · LaTeX 数学分析
                         </span>
-                        <span className="rounded-full bg-indigo-400/20 border border-indigo-300/50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
+                        <span className="bg-indigo-950 border border-indigo-300/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
                           8章 60 名题
                         </span>
                       </div>
@@ -2623,7 +2624,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
                   <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
                     <span className="text-[10px] font-bold text-amber-200/85">数学分析 · AI 评阅</span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-amber-300 to-yellow-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-amber-200 group-hover:to-yellow-200">
+                    <span className="inline-flex items-center gap-1 border border-amber-950 bg-gradient-to-r from-amber-300 to-yellow-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-amber-200 group-hover:to-yellow-200">
                       <Sparkles className="h-3 w-3" />
                       进入数分自习室 →
                     </span>
@@ -2636,10 +2637,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     soundEngine.playDoorOpen();
                     setLeetcodeOpen(true);
                   }}
-                  className="group flex flex-col justify-between text-left rounded-xl border-2 border-cyan-400/65 bg-gradient-to-r from-cyan-950/90 via-slate-900/85 to-indigo-950/90 hover:from-cyan-900/90 hover:via-slate-800/85 hover:to-indigo-900/90 px-3.5 py-3 transition-all cursor-pointer shadow-md"
+                  className="group flex flex-col justify-between text-left border-2 border-cyan-400/80 bg-[#0d1f38] hover:bg-[#11294a] px-3.5 py-3 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
                 >
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-300/65 bg-cyan-400/15 text-xl">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-cyan-300/75 bg-[#0a2c3d] text-xl">
                       💻
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2647,7 +2648,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         <span className="text-sm font-black text-cyan-200">
                           💻 力扣热题 100 · 算法在线判题
                         </span>
-                        <span className="rounded-full bg-cyan-400/20 border border-cyan-300/50 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+                        <span className="bg-cyan-950 border border-cyan-300/60 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
                           15 专题 100 题
                         </span>
                       </div>
@@ -2658,7 +2659,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
                   <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
                     <span className="text-[10px] font-bold text-cyan-200/85">首通 +10/+18/+28 🍯</span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-300 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-cyan-200">
+                    <span className="inline-flex items-center gap-1 border border-cyan-950 bg-gradient-to-r from-emerald-300 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-cyan-200">
                       <Sparkles className="h-3 w-3" />
                       进入算法工坊 →
                     </span>
@@ -2686,10 +2687,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       soundEngine.playClick();
                       setLobbyFilter('all');
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
                       lobbyFilter === 'all'
-                        ? 'border-amber-400/80 bg-amber-400/20 text-amber-200'
-                        : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500 hover:text-slate-100'
+                        ? 'border-amber-400 bg-[#362208] text-amber-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-slate-100'
                     }`}
                   >
                     <span>🎲</span>
@@ -2706,10 +2707,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           soundEngine.playClick();
                           setLobbyFilter((prev) => (prev === sub.id ? 'all' : sub.id));
                         }}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                        className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
                           active
                             ? `${sub.accentBorder} ${sub.accentBg} ${sub.accentText} ring-1 ring-inset ring-white/15`
-                            : 'border-slate-700/90 bg-slate-900/75 text-slate-300 hover:border-slate-500 hover:text-slate-100'
+                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-slate-100'
                         }`}
                       >
                         <span>{sub.emoji}</span>
@@ -2737,13 +2738,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         key={sub.id}
                         type="button"
                         onClick={() => startMatch(sub.id)}
-                        className={`group flex flex-col justify-between text-left rounded-xl border ${sub.accentBorder} bg-slate-900/85 hover:bg-slate-800/90 p-2.5 transition-all cursor-pointer`}
+                        className={`group flex flex-col justify-between text-left border-2 ${sub.accentBorder} bg-slate-900 hover:bg-slate-800 p-2.5 transition-all cursor-pointer`}
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
                               <span
-                                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${sub.accentBorder} ${sub.accentBg} text-base`}
+                                className={`flex h-7 w-7 shrink-0 items-center justify-center border ${sub.accentBorder} ${sub.accentBg} text-base`}
                               >
                                 {sub.emoji}
                               </span>
@@ -2752,7 +2753,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                               </span>
                             </div>
                             <span
-                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${sub.accentBg} ${sub.accentText}`}
+                              className={`shrink-0 px-1.5 py-0.5 text-[10px] font-bold ${sub.accentBg} ${sub.accentText}`}
                             >
                               10 题
                             </span>
@@ -2771,9 +2772,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                               {m.bestAccuracy > 0 ? `最高 ${m.bestAccuracy}%` : '开始刷题 →'}
                             </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div className="px-bar h-2 w-full">
                             <div
-                              className={`h-full rounded-full transition-all duration-300 ${sub.barColor}`}
+                              className={`px-bar-fill transition-all duration-300 ${sub.barColor}`}
                               style={{ width: `${masteryPct}%` }}
                             />
                           </div>
@@ -2785,7 +2786,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* Corgi Instructor Cozy Tip Footer */}
-              <div className="flex items-center gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-100/90">
+              <div className="flex items-center gap-2.5 border-2 border-amber-400/45 bg-[#24170a] px-3.5 py-2 text-xs text-amber-100/90">
                 <span className="text-lg shrink-0">🐶</span>
                 <p className="leading-relaxed">
                   <strong className="text-amber-300">柯基教官小贴士：</strong>
@@ -2801,9 +2802,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           {phase === 'playing' && currentQuestion && (
             <div className="space-y-3 csquiz-pop-in">
               {/* Arena HUD Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2">
+              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-xs font-bold text-indigo-200">
+                  <span className="px-badge text-xs">
                     {activeSubjectLabel}
                   </span>
                   <span className="text-xs font-extrabold text-slate-200">
@@ -2823,7 +2824,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       return (
                         <span
                           key={q.id}
-                          className={`h-2 w-2 rounded-full transition-colors ${dotClass}`}
+                          className={`h-2 w-2 rounded-full px-keep-circle transition-colors ${dotClass}`}
                         />
                       );
                     })}
@@ -2832,14 +2833,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* Score */}
-                  <div className="flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-xs font-extrabold text-amber-200">
+                  <div className="px-plate text-xs text-amber-200">
                     <Trophy className="h-3.5 w-3.5 text-amber-300" />
                     <span>{score}</span>
                   </div>
 
                   {/* Live Earned Coins */}
                   <div
-                    className="flex items-center gap-1 rounded-lg border border-yellow-400/45 bg-yellow-500/15 px-2 py-1 text-xs font-extrabold text-yellow-200"
+                    className="px-plate text-xs text-yellow-200"
                     title="每答对一题立刻入账全镇钱包，击败期末 Boss 还能再领额外宝箱！"
                   >
                     <span>🍯</span>
@@ -2848,10 +2849,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
                   {/* Combo Multiplier */}
                   <div
-                    className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-extrabold ${
+                    className={`flex items-center gap-1 border-2 px-2.5 py-1 text-xs font-extrabold ${
                       streak >= 2
-                        ? 'border-orange-400/60 bg-orange-500/20 text-orange-200 csquiz-streak-pulse'
-                        : 'border-slate-700 bg-slate-800/80 text-slate-300'
+                        ? 'border-orange-400 bg-[#3a1d08] text-orange-200 csquiz-streak-pulse'
+                        : 'border-slate-700 bg-slate-800 text-slate-300'
                     }`}
                   >
                     <Flame className={`h-3.5 w-3.5 ${streak >= 2 ? 'text-orange-400' : 'text-slate-400'}`} />
@@ -2866,15 +2867,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       fiftyFiftyLeft <= 0 || currentAnswer !== null || eliminatedIndices.length > 0
                     }
                     onClick={handleUseFiftyFifty}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
+                    className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-xs font-bold transition-all ${
                       fiftyFiftyLeft > 0 && currentAnswer === null && eliminatedIndices.length === 0
-                        ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30 cursor-pointer'
-                        : 'border-slate-700/70 bg-slate-800/50 text-slate-500 cursor-not-allowed'
+                        ? 'border-cyan-400 bg-[#0d2e3d] text-cyan-200 hover:brightness-115 cursor-pointer'
+                        : 'border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed'
                     }`}
                     title="排除两个错误选项（每局2次）"
                   >
                     <span>💡 50/50</span>
-                    <span className="rounded bg-slate-950/60 px-1 text-[10px]">{fiftyFiftyLeft}</span>
+                    <span className="bg-slate-950/70 px-1 text-[10px]">{fiftyFiftyLeft}</span>
                   </button>
 
                   {/* Relaxed Untimed Toggle */}
@@ -2884,10 +2885,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       soundEngine.playClick();
                       setUntimedMode((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 border-2 px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                       untimedMode
-                        ? 'border-violet-400/60 bg-violet-500/20 text-violet-200'
-                        : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:border-violet-400/40'
+                        ? 'border-violet-400 bg-[#2b1447] text-violet-200'
+                        : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-violet-400/60'
                     }`}
                     title="切换刷题无时限模式"
                   >
@@ -2897,14 +2898,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* RPG Finals Boss HP Bar + Furry Study Coach Strip */}
-              <div className="rounded-xl border border-rose-400/35 bg-gradient-to-r from-slate-900/95 via-rose-950/35 to-slate-900/95 px-3 py-2 [@media(max-height:540px)]:py-1.5">
+              <div className="border-2 border-rose-400/55 bg-[#1e1222] px-3 py-2 [@media(max-height:540px)]:py-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-lg shrink-0">{bossSlain ? '🏆' : activeBoss.emoji}</span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-extrabold text-rose-200 truncate">{activeBoss.name}</span>
-                        <span className="rounded border border-rose-400/35 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
+                        <span className="border border-rose-400/50 bg-rose-950 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
                           {bossSlain ? '已斩杀 · 宝箱解锁 +20🍯' : activeBoss.title}
                         </span>
                       </div>
@@ -2913,12 +2914,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   <div className="flex items-center gap-2 text-[11px] font-extrabold tabular-nums">
                     {lastBossHit && currentAnswer && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                        className={`px-2 py-0.5 text-[10px] font-extrabold border ${
                           lastBossHit.dmg > 0
                             ? lastBossHit.crit
-                              ? 'bg-amber-400/25 text-amber-200 border border-amber-400/60'
-                              : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/50'
-                            : 'bg-rose-500/20 text-rose-200 border border-rose-400/50'
+                              ? 'bg-[#362208] text-amber-200 border-amber-400'
+                              : 'bg-[#0d2b22] text-emerald-200 border-emerald-400'
+                            : 'bg-[#361119] text-rose-200 border-rose-400'
                         }`}
                       >
                         {lastBossHit.dmg > 0
@@ -2931,9 +2932,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     </span>
                   </div>
                 </div>
-                <div className="mt-1.5 h-2 w-full rounded-full bg-slate-800 overflow-hidden border border-slate-700/80">
+                <div className="px-bar mt-1.5 h-2.5 w-full">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
+                    className={`px-bar-fill transition-all duration-300 ${
                       bossSlain
                         ? 'bg-emerald-400'
                         : bossHp > 50
@@ -2962,7 +2963,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
               {/* Countdown Bar */}
               {untimedMode ? (
-                <div className="flex items-center justify-between rounded-lg border border-violet-400/35 bg-violet-500/12 px-3 py-1.5 text-xs text-violet-200">
+                <div className="flex items-center justify-between border-2 border-violet-400/50 bg-[#1e1233] px-3 py-1.5 text-xs text-violet-200">
                   <span className="font-semibold">🧘 刷题无时限模式 · 慢慢思考，吃透每一个计科考点</span>
                   <span className="text-[11px] text-violet-300">
                     答对预计倍率 ×{nextMultiplierPreview.toFixed(nextMultiplierPreview % 1 === 0 ? 1 : 2)}
@@ -2983,9 +2984,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       {currentAnswer ? '已作答' : `${timeSecDisplay}s`}
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden border border-slate-700/70">
+                  <div className="px-bar h-2.5 w-full">
                     <div
-                      className={`h-full rounded-full transition-all duration-100 ${timerBarColor}`}
+                      className={`px-bar-fill transition-all duration-100 ${timerBarColor}`}
                       style={{ width: `${timePct}%` }}
                     />
                   </div>
@@ -2993,16 +2994,16 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               )}
 
               {/* Question Prompt Card */}
-              <div className="rounded-xl border border-slate-700/90 bg-slate-900/95 p-4">
+              <div className="px-card bg-slate-900 p-4">
                 <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
+                      className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-bold ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
                     >
                       <span>{SUBJECT_MAP[currentQuestion.subject].emoji}</span>
                       <span>{SUBJECT_MAP[currentQuestion.subject].name}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+                    <span className="inline-flex items-center gap-1 border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
                       <HelpCircle className="h-3 w-3 text-amber-300" />
                       <span>考点：{currentQuestion.topic}</span>
                     </span>
@@ -3026,25 +3027,25 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   const revealed = currentAnswer !== null;
 
                   let cardClass =
-                    'border-slate-700/90 bg-slate-900/85 hover:border-amber-400/60 hover:bg-slate-800/95 text-slate-100 cursor-pointer';
+                    'border-slate-700 bg-slate-900 hover:border-amber-400 hover:bg-slate-800 text-slate-100 cursor-pointer';
                   let keycapClass = 'border-slate-600 bg-slate-800 text-slate-200';
 
                   if (isEliminated && !revealed) {
                     cardClass =
-                      'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-50 cursor-not-allowed';
+                      'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-50 cursor-not-allowed';
                     keycapClass = 'border-slate-800 bg-slate-900 text-slate-600';
                   } else if (revealed) {
                     if (isCorrectOpt) {
                       cardClass =
-                        'border-emerald-400/80 bg-emerald-500/18 text-emerald-100 cursor-default';
+                        'border-emerald-400 bg-[#0d2b22] text-emerald-100 cursor-default';
                       keycapClass = 'border-emerald-400 bg-emerald-500 text-slate-950';
                     } else if (isSelected && !isCorrectOpt) {
                       cardClass =
-                        'border-rose-400/80 bg-rose-500/18 text-rose-100 cursor-default';
+                        'border-rose-400 bg-[#361119] text-rose-100 cursor-default';
                       keycapClass = 'border-rose-400 bg-rose-500 text-slate-950';
                     } else {
                       cardClass =
-                        'border-slate-800 bg-slate-900/50 text-slate-500 cursor-default';
+                        'border-slate-800 bg-slate-900/70 text-slate-500 cursor-default';
                       keycapClass = 'border-slate-800 bg-slate-900 text-slate-600';
                     }
                   }
@@ -3055,10 +3056,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       type="button"
                       disabled={revealed || isEliminated}
                       onClick={() => submitAnswer(idx, false)}
-                      className={`flex items-start gap-2.5 text-left rounded-xl border-2 p-3 transition-all ${cardClass}`}
+                      className={`flex items-start gap-2.5 text-left border-2 p-3 transition-all ${cardClass}`}
                     >
                       <span
-                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs font-extrabold ${keycapClass}`}
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-extrabold ${keycapClass}`}
                       >
                         {OPTION_LETTERS[idx]}
                       </span>
@@ -3090,10 +3091,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                 );
                 return (
                   <div
-                    className={`rounded-xl border-2 p-3.5 csquiz-pop-in ${
+                    className={`border-2 p-3.5 csquiz-pop-in ${
                       currentAnswer.isCorrect
-                        ? 'border-emerald-400/55 bg-emerald-500/12'
-                        : 'border-amber-400/55 bg-amber-500/12'
+                        ? 'border-emerald-400 bg-[#0d2b22]'
+                        : 'border-amber-400 bg-[#2d1c08]'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -3103,7 +3104,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                             {reaction.emoji} {reaction.headline}
                           </span>
                           {currentAnswer.isCorrect ? (
-                            <span className="rounded-full bg-emerald-400/20 border border-emerald-400/50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200">
+                            <span className="bg-emerald-950 border border-emerald-400 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200">
                               +{currentAnswer.earnedPoints} 分 (×
                               {currentAnswer.multiplierUsed.toFixed(
                                 currentAnswer.multiplierUsed % 1 === 0 ? 1 : 2
@@ -3111,7 +3112,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                               )
                             </span>
                           ) : (
-                            <span className="rounded-full bg-rose-400/20 border border-rose-400/45 px-2 py-0.5 text-[11px] font-bold text-rose-200">
+                            <span className="bg-rose-950 border border-rose-400 px-2 py-0.5 text-[11px] font-bold text-rose-200">
                               正确答案：{OPTION_LETTERS[currentQuestion.correctIndex]}
                             </span>
                           )}
@@ -3125,12 +3126,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       <button
                         type="button"
                         onClick={handleNextQuestion}
-                        className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors cursor-pointer self-end sm:self-center"
+                        className="px-btn px-btn-accent shrink-0 px-4 py-2.5 text-xs sm:text-sm self-end sm:self-center"
                       >
                         <span>
                           {currentIndex + 1 >= questions.length ? '查看学霸成绩单 🎓' : '下一题 →'}
                         </span>
-                        <span className="hidden sm:inline text-[10px] font-bold bg-slate-950/15 px-1.5 py-0.5 rounded">
+                        <span className="hidden sm:inline text-[10px] font-bold bg-slate-950/20 px-1.5 py-0.5">
                           Enter
                         </span>
                       </button>
@@ -3146,21 +3147,21 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
             <div className="space-y-3.5 csquiz-pop-in">
               {/* Hero Grade & Scholarship Card */}
               <div
-                className={`rounded-2xl border-2 p-4 ${resultStats.grade.borderClass} ${resultStats.grade.bgClass}`}
+                className={`border-2 p-4 ${resultStats.grade.borderClass} ${resultStats.grade.bgClass}`}
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-extrabold bg-slate-950/60 ${resultStats.grade.borderClass} ${resultStats.grade.textClass}`}
+                        className={`inline-flex items-center gap-1.5 border-2 px-3 py-1 text-sm font-extrabold bg-slate-950 ${resultStats.grade.borderClass} ${resultStats.grade.textClass}`}
                       >
                         {resultStats.grade.badge}
                       </span>
-                      <span className="rounded-full border border-slate-600/80 bg-slate-900/75 px-2.5 py-0.5 text-xs font-semibold text-slate-200">
+                      <span className="border-2 border-slate-600 bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-slate-200">
                         {activeSubjectLabel}
                       </span>
                       {isNewBestScore && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
+                        <span className="inline-flex items-center gap-1 border border-amber-950 bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
                           <Sparkles className="h-3 w-3" /> 新纪录!
                         </span>
                       )}
@@ -3172,7 +3173,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
 
                   {/* Scholarship Pill */}
-                  <div className="shrink-0 flex flex-col items-start md:items-end gap-1 rounded-xl border border-amber-400/50 bg-slate-950/65 px-4 py-2.5">
+                  <div className="shrink-0 flex flex-col items-start md:items-end gap-1 border-2 border-amber-400/70 bg-slate-950 px-4 py-2.5">
                     <div className="text-[11px] font-semibold text-amber-200/90 flex items-center gap-1">
                       <Award className="h-3.5 w-3.5 text-amber-300" />
                       <span>本轮蜜罐币总入账</span>
@@ -3187,11 +3188,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
                 {/* 4 Key Metrics */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3.5">
-                  <div className="rounded-xl border border-slate-700/70 bg-slate-950/55 px-3 py-2 text-center">
+                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
                     <div className="text-[11px] text-slate-400">本轮总分</div>
                     <div className="text-lg font-extrabold text-amber-300">{score}</div>
                   </div>
-                  <div className="rounded-xl border border-slate-700/70 bg-slate-950/55 px-3 py-2 text-center">
+                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
                     <div className="text-[11px] text-slate-400">正确率</div>
                     <div className="text-lg font-extrabold text-emerald-300">
                       {resultStats.accuracy}%{' '}
@@ -3200,11 +3201,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </span>
                     </div>
                   </div>
-                  <div className="rounded-xl border border-slate-700/70 bg-slate-950/55 px-3 py-2 text-center">
+                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
                     <div className="text-[11px] text-slate-400">最高连对</div>
                     <div className="text-lg font-extrabold text-orange-300">🔥 {maxStreak}</div>
                   </div>
-                  <div className="rounded-xl border border-slate-700/70 bg-slate-950/55 px-3 py-2 text-center">
+                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
                     <div className="text-[11px] text-slate-400">刷题模式</div>
                     <div className="text-sm font-extrabold text-indigo-200 mt-1">
                       {untimedMode ? '🧘 无时限' : '⏱️ 20秒擂台'}
@@ -3220,10 +3221,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   {records.map((rec, idx) => (
                     <span
                       key={`${rec.question.id}-${idx}`}
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold ${
+                      className={`inline-flex h-5 w-5 items-center justify-center text-[10px] font-extrabold ${
                         rec.isCorrect
-                          ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50'
-                          : 'bg-rose-500/25 text-rose-300 border border-rose-400/50'
+                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-400'
+                          : 'bg-rose-950 text-rose-300 border border-rose-400'
                       }`}
                     >
                       {idx + 1}
@@ -3235,7 +3236,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   <button
                     type="button"
                     onClick={() => startMatch(selectedSubject)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition-colors cursor-pointer"
+                    className="px-btn px-btn-accent px-3.5 py-2 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>再来一局</span>
@@ -3246,7 +3247,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       soundEngine.playClick();
                       setPhase('lobby');
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-xs font-bold text-slate-100 transition-colors cursor-pointer"
+                    className="px-btn px-3.5 py-2 text-xs"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
                     <span>换个科目</span>
@@ -3256,7 +3257,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
               {/* Missed Questions Review Notebook */}
               {resultStats.missed.length === 0 ? (
-                <div className="rounded-xl border border-emerald-400/45 bg-emerald-500/12 p-4 text-center space-y-1">
+                <div className="border-2 border-emerald-400/70 bg-[#0d2b22] p-4 text-center space-y-1">
                   <div className="text-2xl">🏆🐶✨</div>
                   <div className="text-sm font-extrabold text-emerald-200">
                     完美 10/10 零错题通关！
@@ -3280,11 +3281,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       return (
                         <div
                           key={`missed-${rec.question.id}-${idx}`}
-                          className="rounded-xl border border-slate-700/90 bg-slate-900/90 p-3 space-y-1.5"
+                          className="border-2 border-slate-700 bg-slate-900 p-3 space-y-1.5"
                         >
                           <div className="flex items-center gap-2 flex-wrap">
                             <span
-                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${sub.accentBorder} ${sub.accentBg} ${sub.accentText}`}
+                              className={`border px-1.5 py-0.5 text-[10px] font-bold ${sub.accentBorder} ${sub.accentBg} ${sub.accentText}`}
                             >
                               {sub.emoji} {sub.name}
                             </span>
@@ -3307,7 +3308,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                               {rec.question.options[rec.question.correctIndex]}
                             </span>
                           </div>
-                          <p className="text-[11px] leading-relaxed text-amber-100/85 bg-amber-500/8 border border-amber-400/20 rounded-lg px-2.5 py-1.5">
+                          <p className="text-[11px] leading-relaxed text-amber-100/85 bg-[#24170a] border border-amber-400/35 px-2.5 py-1.5">
                             <strong className="text-amber-300">🐶 精析：</strong>
                             {rec.question.explanation}
                           </p>

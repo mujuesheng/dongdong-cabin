@@ -1452,7 +1452,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const pct = allDeaths.length > 0 ? Math.round((discoveredDeathIds.length / allDeaths.length) * 100) : 0;
 
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3">
         <div className="px-modal max-h-[88dvh] w-full max-w-2xl">
           <div className="px-modal-head">
             <div className="flex items-center gap-2.5">
@@ -1529,7 +1529,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const renderActDrawerModal = () => {
     if (!showActDrawer) return null;
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3">
         <div className="px-modal max-h-[86dvh] w-full max-w-xl">
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
@@ -2026,7 +2026,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden rounded-xl border-2 border-amber-400/45 bg-[#0e091b] shadow-2xl max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
             style={{ containerType: 'size' }}
           >
             {/* Native 1280×720 2× Pixel Canvas */}
@@ -2140,7 +2140,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   aria-label="点击继续旁白"
                 >
                   <div
-                    className="max-h-[64cqh] overflow-y-auto rounded-xl border-2 border-amber-300/80 bg-[#140c26]/94 px-3 py-2 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.65)] transition hover:border-amber-200"
+                    className="max-h-[64cqh] overflow-y-auto border-2 border-amber-300/85 bg-[#140c26]/96 px-3 py-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] transition hover:border-amber-200"
                     style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
                   >
                     <div className="mb-0.5 flex items-center justify-between gap-2">
@@ -2178,7 +2178,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   e.stopPropagation();
                   advanceBeat();
                 }}
-                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-amber-300/75 bg-[#140c26]/94 px-3.5 py-2 shadow-2xl max-md:block [@media(max-height:540px)]:block"
+                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-300/80 bg-[#140c26]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:block [@media(max-height:540px)]:block"
               >
                 <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-200">
                   <span className="inline-flex items-center gap-1">
@@ -2213,7 +2213,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             {/* +25 🍯 Climax Minigame Reward Toast */}
             {minigameRewardToast && (
               <div className="pointer-events-none absolute top-3 left-1/2 z-30 max-w-[92%] -translate-x-1/2">
-                <div className="rounded-xl border-2 border-amber-300/85 bg-[#150d28]/95 px-3.5 py-1.5 text-center text-[11px] font-extrabold text-amber-100 shadow-xl sm:text-xs">
+                <div className="border-2 border-amber-300/85 bg-[#150d28]/96 px-3.5 py-1.5 text-center text-[11px] font-extrabold text-amber-100 shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] sm:text-xs">
                   {minigameRewardToast}
                 </div>
               </div>
@@ -2421,7 +2421,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         {mobileMenuOpen && (
           <>
             <div
-              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
+              className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
             <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">

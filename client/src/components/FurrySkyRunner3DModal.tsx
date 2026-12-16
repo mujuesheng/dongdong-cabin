@@ -2349,32 +2349,33 @@ export function FurrySkyRunner3DModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 p-2 sm:p-4 backdrop-blur-sm"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Three.js 3D 星穹滑翔跑酷"
     >
-      <div className="flex w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border-2 border-cyan-400/45 bg-[#0b1024] text-slate-100 shadow-[0_0_50px_rgba(56,189,248,0.28)]">
+      <div className="px-modal w-full max-w-[920px] text-slate-100">
         {/* Top Header HUD */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/25 bg-gradient-to-r from-[#0e1530] via-[#141a3d] to-[#0e1530] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-500/15 text-lg shadow-inner">
+            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
               🌌
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-black tracking-wide text-white">
+                <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
                   星穹滑翔跑酷 3D
                 </h2>
-                <span className="rounded-md border border-cyan-400/40 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
+                <span className="px-plate font-mono text-[10px]">
                   Three.js WebGL
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+              <div className="flex items-center gap-2 text-[11px] text-[var(--px-muted)]">
                 <span>飞行员：{character.nickname}</span>
                 <span>•</span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.2 text-[10px] font-bold ${currentZone.badgeClass}`}
+                  className={`inline-flex items-center gap-1 border-2 px-2 py-0.2 text-[10px] font-bold ${currentZone.badgeClass}`}
                 >
                   {currentZone.emoji} Zone {currentZone.id} · {currentZone.name}
                 </span>
@@ -2385,7 +2386,7 @@ export function FurrySkyRunner3DModal({
           {/* Live Telemetry Stats */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {/* Hearts + Shield */}
-            <div className="flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5">
+            <div className="px-plate py-1.5">
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => (
                 <Heart
                   key={idx}
@@ -2397,7 +2398,7 @@ export function FurrySkyRunner3DModal({
                 />
               ))}
               {hud.hasShield && (
-                <span className="ml-1 inline-flex items-center gap-0.5 rounded-md bg-sky-500/25 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                <span className="ml-1 inline-flex items-center gap-0.5 border border-sky-400/70 bg-sky-500/25 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
                   <Shield className="h-3 w-3" />
                   护盾
                 </span>
@@ -2405,17 +2406,17 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Distance */}
-            <div className="rounded-xl border border-indigo-400/30 bg-indigo-950/60 px-2.5 py-1 text-center">
-              <div className="text-[10px] text-indigo-300/80">距离</div>
+            <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1 text-center">
+              <div className="text-[10px] text-indigo-300/85">距离</div>
               <div className="font-mono text-sm font-black text-white">{hud.distance}m</div>
             </div>
 
             {/* Score & Combo */}
-            <div className="rounded-xl border border-amber-400/30 bg-amber-950/40 px-2.5 py-1 text-center">
-              <div className="flex items-center justify-center gap-1 text-[10px] text-amber-200/80">
+            <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1 text-center">
+              <div className="flex items-center justify-center gap-1 text-[10px] text-amber-200/85">
                 <span>得分</span>
                 {hud.combo >= 2 && (
-                  <span className="rounded bg-amber-400/25 px-1 font-mono text-[9px] font-black text-amber-200">
+                  <span className="border border-amber-400/60 bg-amber-400/25 px-1 font-mono text-[9px] font-black text-amber-200">
                     x{hud.combo}
                   </span>
                 )}
@@ -2424,11 +2425,11 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Honey Wallet */}
-            <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 font-mono text-xs font-bold text-amber-200">
+            <div className="px-plate hidden sm:inline-flex py-1.5 font-mono text-xs text-amber-200">
               <span>🍯</span>
               <span>{hud.walletCoins}</span>
               {hud.honeyCrystals > 0 && (
-                <span className="rounded bg-amber-400/25 px-1 text-[10px] text-amber-100">
+                <span className="border border-amber-400/60 bg-amber-400/25 px-1 text-[10px] text-amber-100">
                   +{hud.honeyCrystals * 2}
                 </span>
               )}
@@ -2440,7 +2441,7 @@ export function FurrySkyRunner3DModal({
                 type="button"
                 onClick={() => setMuted((m) => !m)}
                 title={muted ? '开启音效' : '静音'}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+                className="px-btn px-btn-icon"
               >
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
@@ -2449,7 +2450,7 @@ export function FurrySkyRunner3DModal({
                   type="button"
                   onClick={() => controlsRef.current.togglePause()}
                   title={hud.phase === 'paused' ? '继续' : '暂停 (P)'}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+                  className="px-btn px-btn-icon"
                 >
                   {hud.phase === 'paused' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
                 </button>
@@ -2461,7 +2462,7 @@ export function FurrySkyRunner3DModal({
                   onClose();
                 }}
                 aria-label="关闭窗口"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30 cursor-pointer"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2471,19 +2472,19 @@ export function FurrySkyRunner3DModal({
 
         {/* 3D WebGL Viewport Container */}
         <div className="relative flex items-center justify-center bg-[#060916] px-2 py-2 sm:px-3">
-          <div className="relative w-full max-w-[880px] aspect-[880/520] overflow-hidden rounded-xl border border-cyan-400/30 bg-slate-950 shadow-2xl">
+          <div className="relative w-full max-w-[880px] aspect-[880/520] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
             {/* Three.js Canvas Mount */}
             <div ref={mountRef} className="h-full w-full" />
 
             {/* WebGL Fallback Error */}
             {webglError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/95 p-6 text-center">
                 <div className="text-4xl">🌌</div>
                 <p className="mt-3 max-w-md text-sm font-bold text-rose-300">{webglError}</p>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="mt-4 rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer"
+                  className="px-btn mt-4 px-4 py-2 text-xs"
                 >
                   返回小镇
                 </button>
@@ -2495,20 +2496,20 @@ export function FurrySkyRunner3DModal({
               <>
                 {/* Zone Transition Banner */}
                 {hud.zoneToast && (
-                  <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-slate-950/75 px-5 py-1.5 text-sm font-black tracking-wide text-white shadow-lg backdrop-blur-md">
+                  <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border-2 border-[var(--px-frame-hi)] bg-[#0e0c1d]/92 px-5 py-1.5 text-sm font-black tracking-wide text-white shadow-[4px_4px_0_0_#070412]">
                     {hud.zoneToast}
                   </div>
                 )}
 
                 {/* Event Pop Toast */}
                 {hud.eventToast && (
-                  <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 rounded-lg border border-amber-300/40 bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-100 backdrop-blur-sm">
+                  <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 border-2 border-amber-400 bg-[#1a1208]/92 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_0_#070412]">
                     {hud.eventToast}
                   </div>
                 )}
 
                 {/* Turbo Boost Bar (Bottom-Left inside viewport) */}
-                <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1 rounded-xl border border-cyan-400/35 bg-slate-950/70 px-3 py-2 backdrop-blur-sm">
+                <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1 border-2 border-[var(--px-ink)] bg-[#0e0c1d]/92 px-3 py-2 shadow-[3px_3px_0_0_#070412]">
                   <div className="flex items-center justify-between gap-3 text-[11px] font-bold">
                     <span className="flex items-center gap-1 text-cyan-200">
                       <Zap className="h-3.5 w-3.5 text-amber-300" />
@@ -2520,9 +2521,9 @@ export function FurrySkyRunner3DModal({
                     </span>
                     <span className="font-mono text-amber-200">{hud.boostCharge}%</span>
                   </div>
-                  <div className="h-2 w-44 overflow-hidden rounded-full bg-slate-800">
+                  <div className="px-bar h-2.5 w-44">
                     <div
-                      className={`h-full transition-all duration-100 ${
+                      className={`px-bar-fill transition-all duration-100 ${
                         hud.boostActive
                           ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300'
                           : boostReady
@@ -2535,18 +2536,18 @@ export function FurrySkyRunner3DModal({
                 </div>
 
                 {/* Live Best Distance Pill (Bottom-Right inside viewport) */}
-                <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/65 px-3 py-1.5 text-[11px] font-bold text-slate-300 backdrop-blur-sm">
+                <div className="pointer-events-none absolute bottom-3 right-3 px-plate bg-[#0e0c1d]/92 px-3 py-1.5 text-[11px] font-bold text-slate-200">
                   <Trophy className="h-3.5 w-3.5 text-amber-300" />
                   <span>最佳：{Math.max(hud.bestDistance, hud.distance)}m</span>
                 </div>
               </>
             )}
 
-            {/* Ready / Title Overlay (Live 3D Pilot hovering behind glass card!) */}
+            {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
             {hud.phase === 'ready' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/48 p-4 backdrop-blur-[1.5px]">
-                <div className="w-full max-w-lg rounded-2xl border-2 border-cyan-400/45 bg-[#0c132b]/90 px-6 py-5 text-center shadow-[0_0_40px_rgba(34,211,238,0.22)]">
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-0.5 text-[11px] font-bold text-cyan-200">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/75 p-4">
+                <div className="px-card w-full max-w-lg bg-[#0e0c1d]/94 px-6 py-5 text-center">
+                  <div className="px-plate inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-cyan-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     Three.js 3D 实时光影 · 5 大星穹生态递进
                   </div>
@@ -2562,7 +2563,7 @@ export function FurrySkyRunner3DModal({
                     {ZONES.map((z) => (
                       <div
                         key={z.id}
-                        className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-1 py-1.5"
+                        className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1.5"
                       >
                         <div className="text-sm">{z.emoji}</div>
                         <div className="mt-0.5 font-bold text-slate-200 truncate">{z.name}</div>
@@ -2573,19 +2574,19 @@ export function FurrySkyRunner3DModal({
 
                   {/* Quick Legend */}
                   <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-300">
-                    <span className="rounded-md border border-slate-700 bg-slate-800/90 px-2 py-0.5">
+                    <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-cyan-300">A/D 或 ←/→</b> 切换三轨
                     </span>
-                    <span className="rounded-md border border-slate-700 bg-slate-800/90 px-2 py-0.5">
+                    <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-amber-300">Space / W / ↑</b> 跳跃 & 二段空翻
                     </span>
-                    <span className="rounded-md border border-slate-700 bg-slate-800/90 px-2 py-0.5">
+                    <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-pink-300">Shift</b> 满能涡轮无敌
                     </span>
                   </div>
 
                   {hud.bestDistance > 0 && (
-                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-0.5 text-xs font-bold text-amber-200">
+                    <div className="px-plate mt-3 inline-flex items-center gap-1.5 px-3 py-0.5 text-xs text-amber-200">
                       <Trophy className="h-3.5 w-3.5" />
                       历史最远纪录：{hud.bestDistance}m（最高分 {hud.bestScore}）
                     </div>
@@ -2595,7 +2596,7 @@ export function FurrySkyRunner3DModal({
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 px-7 py-2.5 text-sm font-black text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                      className="px-btn px-btn-accent px-7 py-2.5 text-sm"
                     >
                       <Flame className="h-4 w-4" />
                       启动滑板出发！(Space)
@@ -2607,8 +2608,8 @@ export function FurrySkyRunner3DModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
-                <div className="w-full max-w-xs rounded-2xl border border-cyan-400/40 bg-[#0e1530]/95 p-6 text-center shadow-2xl">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
+                <div className="px-card w-full max-w-xs bg-[#0e0c1d]/95 p-6 text-center">
                   <h3 className="text-xl font-black text-white">⏸️ 滑翔暂停</h3>
                   <p className="mt-1 text-xs text-slate-400">
                     当前位于 {currentZone.emoji} {currentZone.name} · {hud.distance}m
@@ -2617,7 +2618,7 @@ export function FurrySkyRunner3DModal({
                     <button
                       type="button"
                       onClick={() => controlsRef.current.togglePause()}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 px-5 py-2 text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                      className="px-btn px-btn-accent w-full py-2 text-sm"
                     >
                       <Play className="h-4 w-4" />
                       继续滑翔 (P)
@@ -2625,7 +2626,7 @@ export function FurrySkyRunner3DModal({
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      className="px-btn w-full py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       重新开始
@@ -2637,12 +2638,12 @@ export function FurrySkyRunner3DModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 p-4 backdrop-blur-[2px]">
-                <div className="w-full max-w-md rounded-2xl border-2 border-amber-400/50 bg-[#12132b]/95 px-6 py-5 text-center shadow-2xl">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-4">
+                <div className="px-card w-full max-w-md bg-[#0e0c1d]/95 px-6 py-5 text-center">
                   <div className="flex items-center justify-center gap-2">
                     <span className="text-3xl">{currentZone.emoji}</span>
                     {hud.isNewBest && (
-                      <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-2.5 py-0.5 text-xs font-black text-amber-200">
+                      <span className="px-plate border-amber-400 text-xs text-amber-200">
                         🏆 新纪录！
                       </span>
                     )}
@@ -2653,25 +2654,25 @@ export function FurrySkyRunner3DModal({
                   </p>
 
                   <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
                       <div className="text-slate-400">滑翔距离</div>
                       <div className="mt-0.5 font-mono text-lg font-black text-cyan-300">
                         {hud.distance} m
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
                       <div className="text-slate-400">历史最远</div>
                       <div className="mt-0.5 font-mono text-lg font-black text-yellow-200">
                         {hud.bestDistance} m
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
                       <div className="text-slate-400">最高连击 / 得分</div>
                       <div className="mt-0.5 font-mono text-sm font-black text-violet-300">
                         {hud.maxCombo} 连击 · {hud.score}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/15 p-2.5">
+                    <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2.5">
                       <div className="text-amber-200/90">已入账蜜罐币</div>
                       <div className="mt-0.5 font-mono text-base font-black text-amber-300">
                         +{hud.coinsEarnedRun} 🍯
@@ -2687,7 +2688,7 @@ export function FurrySkyRunner3DModal({
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-amber-300 px-5 py-2.5 text-sm font-black text-slate-950 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                      className="px-btn px-btn-accent px-5 py-2.5 text-sm"
                     >
                       <RotateCcw className="h-4 w-4" />
                       再来一局 (Space)
@@ -2698,7 +2699,7 @@ export function FurrySkyRunner3DModal({
                         playSfx(() => soundEngine.playClick());
                         onClose();
                       }}
-                      className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      className="px-btn px-4 py-2.5 text-xs"
                     >
                       返回小镇
                     </button>
@@ -2710,25 +2711,25 @@ export function FurrySkyRunner3DModal({
         </div>
 
         {/* Bottom Controls + Mouse / Touch Interactive Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cyan-500/20 bg-[#0d132b] px-4 py-2.5">
-          <div className="flex flex-col gap-1 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
+          <div className="flex flex-col gap-1 text-[11px] text-[var(--px-muted)]">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
                 A / D / ← / →
               </span>
               <span>切道</span>
               <span className="text-slate-600">•</span>
-              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
                 Space / W / ↑
               </span>
               <span>跳跃 & 二段跳</span>
               <span className="text-slate-600">•</span>
-              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
                 Shift
               </span>
               <span>满能涡轮</span>
             </div>
-            <div className="text-slate-500">
+            <div className="text-slate-400">
               🌟 穿过金星环叠加连击并充能 · 🍯 采集蜜晶直赚蜜罐币 · 🛡️ 护盾可抵挡一次撞击
             </div>
           </div>
@@ -2742,7 +2743,7 @@ export function FurrySkyRunner3DModal({
                 e.preventDefault();
                 controlsRef.current.moveLane(-1);
               }}
-              className="flex h-10 items-center gap-1 rounded-xl border border-cyan-400/35 bg-cyan-950/75 px-3 text-xs font-bold text-cyan-200 hover:bg-cyan-900/80 active:scale-95 transition-transform cursor-pointer"
+              className="px-btn h-10 px-3 text-xs"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">左轨</span>
@@ -2755,7 +2756,7 @@ export function FurrySkyRunner3DModal({
                 e.preventDefault();
                 controlsRef.current.jump();
               }}
-              className="flex h-10 items-center gap-1 rounded-xl border border-amber-400/45 bg-amber-500/20 px-3.5 text-xs font-black text-amber-200 hover:bg-amber-500/30 active:scale-95 transition-transform cursor-pointer"
+              className="px-btn px-btn-accent h-10 px-3.5 text-xs"
             >
               <ArrowUp className="h-4 w-4" />
               <span>跳跃</span>
@@ -2769,10 +2770,10 @@ export function FurrySkyRunner3DModal({
                 e.preventDefault();
                 controlsRef.current.triggerBoost();
               }}
-              className={`flex h-10 items-center gap-1 rounded-xl border px-3 text-xs font-black transition-all ${
+              className={`px-btn h-10 px-3 text-xs ${
                 boostReady
-                  ? 'border-yellow-300/70 bg-gradient-to-r from-amber-400 to-cyan-300 text-slate-950 shadow-[0_0_16px_rgba(250,204,21,0.5)] active:scale-95 cursor-pointer'
-                  : 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
+                  ? 'px-btn-accent'
+                  : 'opacity-45 cursor-not-allowed'
               }`}
             >
               <Zap className="h-4 w-4" />
@@ -2786,7 +2787,7 @@ export function FurrySkyRunner3DModal({
                 e.preventDefault();
                 controlsRef.current.moveLane(1);
               }}
-              className="flex h-10 items-center gap-1 rounded-xl border border-cyan-400/35 bg-cyan-950/75 px-3 text-xs font-bold text-cyan-200 hover:bg-cyan-900/80 active:scale-95 transition-transform cursor-pointer"
+              className="px-btn h-10 px-3 text-xs"
             >
               <span className="hidden sm:inline">右轨</span>
               <ArrowRight className="h-4 w-4" />

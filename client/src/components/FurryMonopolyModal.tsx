@@ -895,7 +895,7 @@ function PixelDice({
   const pips = DICE_PIPS[value] ?? DICE_PIPS[6];
   return (
     <div
-      className={`relative grid grid-cols-3 grid-rows-3 gap-1 p-2 w-14 h-14 rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 to-amber-200 shadow-lg select-none ${
+      className={`relative grid grid-cols-3 grid-rows-3 gap-1 p-2 w-14 h-14 border-2 border-[#2a170b] bg-gradient-to-br from-amber-50 to-amber-200 shadow-[3px_3px_0_rgba(0,0,0,0.65)] select-none ${
         rolling ? 'fmp-dice-tumble' : 'fmp-dice-settle'
       }`}
     >
@@ -906,7 +906,7 @@ function PixelDice({
           <div key={idx} className="flex items-center justify-center">
             {active && (
               <span
-                className={`block rounded-full ${
+                className={`block rounded-full px-keep-circle ${
                   isCenterRed
                     ? 'w-3 h-3 bg-rose-600'
                     : 'w-2.5 h-2.5 bg-slate-900'
@@ -2282,7 +2282,8 @@ export function FurryMonopolyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-3"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -2320,27 +2321,27 @@ export function FurryMonopolyModal({
         role="dialog"
         aria-modal="true"
         aria-label="福瑞大富翁·东东小镇环游记"
-        className="relative w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#1f162a] via-[#171326] to-[#111827] text-amber-50 shadow-2xl"
+        className="px-modal relative w-full max-w-5xl max-h-[92vh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Compact Header Bar */}
-        <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-amber-400/35 bg-gradient-to-r from-[#2e1c13]/95 via-[#251738]/95 to-[#162038]/95 shrink-0">
+        <div className="px-modal-head gap-2 px-3 sm:px-4 py-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/30 to-orange-500/30 text-lg shrink-0">
+            <span className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg shrink-0">
               🎲
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-100 truncate">
+                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
                   福瑞大富翁 · 东东小镇环游记
                 </h2>
                 {game.phase !== 'lobby' && (
-                  <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200 shrink-0">
+                  <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0">
                     {getDifficultyMeta(game.difficulty).emoji} 第 {game.round}/{game.maxRounds} 回合
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-amber-200/70 truncate">
+              <p className="text-[11px] text-amber-200/80 truncate">
                 20 格环城地产 · 三人商战 · 购地升级地标赢蜜罐币
               </p>
             </div>
@@ -2353,11 +2354,7 @@ export function FurryMonopolyModal({
                 soundEngine.playClick();
                 setFastMode((v) => !v);
               }}
-              className={`flex items-center gap-1 rounded-xl border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                fastMode
-                  ? 'border-cyan-300/80 bg-cyan-500/25 text-cyan-100'
-                  : 'border-slate-600/70 bg-slate-900/60 text-slate-300 hover:border-amber-300/50'
-              }`}
+              className={`px-btn text-[11px] ${fastMode ? 'px-btn-accent' : ''}`}
               title="切换动画与对手速度"
             >
               <FastForward className="w-3.5 h-3.5" />
@@ -2365,14 +2362,14 @@ export function FurryMonopolyModal({
             </button>
 
             <div
-              className="flex items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-950/75 px-2.5 py-1 text-xs font-extrabold text-amber-200"
+              className="px-plate text-xs text-amber-200"
               title="小镇统一蜜罐币余额"
             >
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
 
-            <div className="hidden sm:flex items-center gap-1 rounded-xl border border-violet-400/45 bg-violet-950/65 px-2 py-1 text-[11px] font-bold text-violet-100">
+            <div className="px-plate hidden sm:inline-flex text-[11px] text-violet-100">
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
               <span>
                 {saveData.wins}胜 · 最高¥{saveData.bestNetWorth}
@@ -2385,7 +2382,7 @@ export function FurryMonopolyModal({
                 soundEngine.playClick();
                 onClose();
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-300/45 bg-slate-900/75 text-amber-100 hover:bg-rose-600/85 hover:border-rose-300 transition-colors cursor-pointer"
+              className="px-close"
               title="关闭 (ESC)"
               aria-label="关闭福瑞大富翁"
             >
@@ -2399,7 +2396,7 @@ export function FurryMonopolyModal({
           {/* Left: 20-Tile Square Ring Board */}
           <div className="flex-1 min-w-0 min-h-0 flex items-center justify-center">
             <div
-              className="relative w-full aspect-square max-w-[630px] max-h-[calc(92vh-82px)] grid grid-cols-6 grid-rows-6 gap-1 p-1.5 rounded-2xl border-2 border-amber-400/45 bg-[#120e1e]"
+              className="relative w-full aspect-square max-w-[630px] max-h-[calc(92vh-82px)] grid grid-cols-6 grid-rows-6 gap-1 p-1.5 border-2 border-[var(--px-ink)] bg-[#120e1e] shadow-[inset_0_0_0_2px_var(--px-frame)]"
             >
               {/* 20 Perimeter Tiles */}
               {BOARD_TILES.map((tile) => {
@@ -2437,13 +2434,13 @@ export function FurryMonopolyModal({
                             ? owner.color
                             : 'rgba(148,163,184,0.28)',
                     }}
-                    className={`relative flex flex-col justify-between overflow-hidden rounded-lg border-2 bg-gradient-to-b ${tile.tileBg} p-1 text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
+                    className={`relative flex flex-col justify-between overflow-hidden border-2 bg-gradient-to-b ${tile.tileBg} p-1 text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
                       isActiveTarget ? 'ring-2 ring-amber-300/80 z-10' : ''
                     }`}
                   >
                     {/* Top District / Ownership Strip */}
                     <div
-                      className="flex items-center justify-between gap-0.5 rounded px-1 py-0.5 text-[9px] font-extrabold leading-none"
+                      className="flex items-center justify-between gap-0.5 px-1 py-0.5 text-[9px] font-extrabold leading-none"
                       style={{
                         backgroundColor: owner ? owner.color : `${tile.bandColor}38`,
                         color: owner ? '#0f172a' : '#fef3c7',
@@ -2477,16 +2474,16 @@ export function FurryMonopolyModal({
                     <div className="flex items-center justify-center">
                       {tile.kind === 'property' ? (
                         <span
-                          className={`rounded px-1 py-0.5 text-[9px] font-extrabold leading-none ${
+                          className={`px-1 py-0.5 text-[9px] font-extrabold leading-none ${
                             rentInfo
-                              ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
-                              : 'bg-slate-900/75 text-slate-200 border border-slate-600/50'
+                              ? 'bg-[#362208] text-amber-200 border border-amber-300/50'
+                              : 'bg-slate-900 text-slate-200 border border-slate-600/60'
                           }`}
                         >
                           {rentInfo ? `租¥${rentInfo.rent}` : `¥${tile.price}`}
                         </span>
                       ) : (
-                        <span className="rounded bg-slate-900/70 px-1 py-0.5 text-[9px] font-bold leading-none text-amber-200/90 truncate max-w-full">
+                        <span className="bg-slate-900 px-1 py-0.5 text-[9px] font-bold leading-none text-amber-200/90 truncate max-w-full">
                           {tile.subtitle}
                         </span>
                       )}
@@ -2503,7 +2500,7 @@ export function FurryMonopolyModal({
                             <span
                               key={p.id}
                               style={{ backgroundColor: p.color }}
-                              className={`flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full border-2 border-white text-[11px] sm:text-xs shadow-md ${
+                              className={`flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full px-keep-circle border-2 border-white text-[11px] sm:text-xs shadow-md ${
                                 isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
                               }`}
                               title={p.name}
@@ -2521,13 +2518,13 @@ export function FurryMonopolyModal({
               {/* Center 4x4 Courtyard */}
               <div
                 style={{ gridRow: '2 / 6', gridColumn: '2 / 6' }}
-                className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-amber-400/35 bg-gradient-to-br from-[#231936]/95 via-[#1b162d]/95 to-[#131d2f]/95 p-2.5 sm:p-3"
+                className="relative flex flex-col justify-between overflow-hidden border-2 border-[var(--px-frame-hi)] bg-gradient-to-br from-[#231936] via-[#1b162d] to-[#131d2f] p-2.5 sm:p-3"
               >
                 {/* Lobby Mode: Difficulty Selector Right Inside Courtyard */}
                 {game.phase === 'lobby' ? (
                   <div className="flex flex-col justify-between h-full gap-2">
                     <div className="text-center">
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+                      <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
                         <Sparkles className="w-3.5 h-3.5" /> 东东小镇大富翁巡回赛
                       </div>
                       <h3 className="mt-1.5 text-base sm:text-lg font-extrabold text-amber-100">
@@ -2549,10 +2546,10 @@ export function FurryMonopolyModal({
                               soundEngine.playClick();
                               setSelectedDifficulty(diff.id);
                             }}
-                            className={`flex items-center justify-between gap-2 rounded-xl border-2 px-2.5 py-2 text-left transition-all cursor-pointer ${
+                            className={`flex items-center justify-between gap-2 border-2 px-2.5 py-2 text-left transition-all cursor-pointer ${
                               active
-                                ? 'border-amber-300 bg-amber-500/20 text-amber-50'
-                                : 'border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-amber-400/50'
+                                ? 'border-amber-300 bg-[#35220e] text-amber-50'
+                                : 'border-[var(--px-ink)] bg-[#19122e] text-slate-300 hover:border-amber-400/60'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -2566,7 +2563,7 @@ export function FurryMonopolyModal({
                                 </div>
                               </div>
                             </div>
-                            <span className="shrink-0 rounded-lg border border-amber-300/50 bg-amber-950/75 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
+                            <span className="shrink-0 border border-amber-300/60 bg-amber-950 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
                               {diff.badge}
                             </span>
                           </button>
@@ -2577,7 +2574,7 @@ export function FurryMonopolyModal({
                     <button
                       type="button"
                       onClick={() => startNewGame(selectedDifficulty)}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2.5 text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-lg"
+                      className="w-full flex items-center justify-center gap-2 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2.5 text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
                     >
                       <Dice5 className="w-4 h-4" />
                       <span>立即出发 · 开始环游！</span>
@@ -2595,7 +2592,7 @@ export function FurryMonopolyModal({
                           ? '东东小镇首富诞生！'
                           : `环游商战结算 · 第 ${game.placement} 名`}
                       </h3>
-                      <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-500/20 px-3 py-0.5 text-xs font-extrabold text-amber-200">
+                      <div className="mt-1 inline-flex items-center gap-1.5 border-2 border-amber-300 bg-[#362208] px-3 py-0.5 text-xs font-extrabold text-amber-200">
                         <span>🍯 结算奖励 +{game.rewardEarned} 蜜罐币</span>
                       </div>
                     </div>
@@ -2607,10 +2604,10 @@ export function FurryMonopolyModal({
                         return (
                           <div
                             key={p.id}
-                            className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 ${
+                            className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1.5 ${
                               idx === 0
-                                ? 'border-amber-300/80 bg-amber-500/15'
-                                : 'border-slate-700/80 bg-slate-900/65'
+                                ? 'border-amber-300 bg-[#33200a]'
+                                : 'border-[var(--px-ink)] bg-[#19122e]'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -2643,7 +2640,7 @@ export function FurryMonopolyModal({
                       <button
                         type="button"
                         onClick={() => startNewGame(game.difficulty)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 py-2 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-2 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>再来一局</span>
@@ -2651,7 +2648,7 @@ export function FurryMonopolyModal({
                       <button
                         type="button"
                         onClick={returnToLobby}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-500/70 bg-slate-800/80 py-2 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-700 cursor-pointer"
+                        className="px-btn py-2 text-xs sm:text-sm"
                       >
                         <span>切换赛制</span>
                       </button>
@@ -2661,11 +2658,11 @@ export function FurryMonopolyModal({
                   /* Active Match Courtyard */
                   <div className="flex flex-col justify-between h-full gap-2">
                     {/* Top Turn Status + Round Bar */}
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-950/65 px-2.5 py-1.5">
+                    <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           style={{ backgroundColor: currentPlayer.color }}
-                          className="flex h-6 w-6 items-center justify-center rounded-full border border-white text-xs shrink-0"
+                          className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-xs shrink-0"
                         >
                           {currentPlayer.emoji}
                         </span>
@@ -2680,9 +2677,9 @@ export function FurryMonopolyModal({
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-[10px] text-slate-400">进度</div>
-                        <div className="w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden mt-0.5">
+                        <div className="px-bar w-20 h-2 mt-0.5">
                           <div
-                            className="h-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all"
+                            className="px-bar-fill bg-gradient-to-r from-emerald-400 to-amber-400 transition-all"
                             style={{
                               width: `${Math.min(100, Math.round((game.round / game.maxRounds) * 100))}%`,
                             }}
@@ -2697,9 +2694,9 @@ export function FurryMonopolyModal({
                         const dec = game.pendingDecision;
                         const tile = BOARD_TILES[dec.tileIndex];
                         return (
-                          <div className="flex-1 flex flex-col justify-between rounded-xl border-2 border-emerald-400/75 bg-gradient-to-b from-emerald-950/75 to-slate-950/90 p-2.5">
+                          <div className="flex-1 flex flex-col justify-between border-2 border-emerald-400 bg-gradient-to-b from-[#0b2b22] to-[#0e1526] p-2.5">
                             <div className="flex items-start gap-2">
-                              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-300/60 bg-slate-900/80 text-2xl shrink-0">
+                              <span className="flex h-10 w-10 items-center justify-center border-2 border-amber-300/70 bg-slate-900 text-2xl shrink-0">
                                 {tile.emoji}
                               </span>
                               <div className="min-w-0 flex-1">
@@ -2707,7 +2704,7 @@ export function FurryMonopolyModal({
                                   <span className="text-sm font-black text-amber-100">
                                     {tile.name}
                                   </span>
-                                  <span className="rounded-full bg-emerald-500/25 border border-emerald-300/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                                  <span className="bg-emerald-950 border border-emerald-300/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
                                     {dec.type === 'buy'
                                       ? '购地建摊'
                                       : `升至 ${LEVEL_LABELS[dec.nextLevel]}`}
@@ -2729,10 +2726,10 @@ export function FurryMonopolyModal({
                                   return (
                                     <div
                                       key={lv}
-                                      className={`rounded-lg border px-1 py-1 ${
+                                      className={`border-2 px-1 py-1 ${
                                         highlight
-                                          ? 'border-amber-300 bg-amber-500/20 text-amber-100'
-                                          : 'border-slate-700/80 bg-slate-900/70 text-slate-400'
+                                          ? 'border-amber-300 bg-[#362208] text-amber-100'
+                                          : 'border-[var(--px-ink)] bg-[#141026] text-slate-400'
                                       }`}
                                     >
                                       <div className="text-[9px] font-bold">
@@ -2751,7 +2748,7 @@ export function FurryMonopolyModal({
                               <button
                                 type="button"
                                 onClick={handleConfirmDecision}
-                                className="flex items-center justify-center gap-1 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 to-teal-500 py-2 text-xs font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                                className="flex items-center justify-center gap-1 border-2 border-emerald-200 bg-gradient-to-r from-emerald-500 to-teal-500 py-2 text-xs font-black text-slate-950 hover:brightness-110 cursor-pointer"
                               >
                                 <Building2 className="w-3.5 h-3.5" />
                                 <span>
@@ -2761,7 +2758,7 @@ export function FurryMonopolyModal({
                               <button
                                 type="button"
                                 onClick={handleSkipDecision}
-                                className="rounded-xl border border-slate-500/70 bg-slate-800/85 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                                className="px-btn py-2 text-xs"
                               >
                                 暂不需要 (S)
                               </button>
@@ -2770,20 +2767,20 @@ export function FurryMonopolyModal({
                         );
                       })()
                     ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center gap-2.5 rounded-xl border border-amber-400/25 bg-slate-950/50 px-2.5 py-2 text-center">
+                      <div className="flex-1 flex flex-col items-center justify-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-2 text-center">
                         {/* Event / Status Banner */}
                         {game.banner && (
                           <div
-                            className={`w-full rounded-xl border px-2.5 py-1.5 text-center ${
+                            className={`w-full border-2 px-2.5 py-1.5 text-center ${
                               game.banner.tone === 'gold'
-                                ? 'border-amber-300/70 bg-amber-500/15 text-amber-100'
+                                ? 'border-amber-300 bg-[#33200a] text-amber-100'
                                 : game.banner.tone === 'emerald'
-                                  ? 'border-emerald-300/70 bg-emerald-500/15 text-emerald-100'
+                                  ? 'border-emerald-300 bg-[#0d2e24] text-emerald-100'
                                   : game.banner.tone === 'rose'
-                                    ? 'border-rose-400/70 bg-rose-500/15 text-rose-100'
+                                    ? 'border-rose-400 bg-[#361119] text-rose-100'
                                     : game.banner.tone === 'violet'
-                                      ? 'border-violet-400/70 bg-violet-500/15 text-violet-100'
-                                      : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
+                                      ? 'border-violet-400 bg-[#26123d] text-violet-100'
+                                      : 'border-sky-400 bg-[#0e2438] text-sky-100'
                             }`}
                           >
                             <div className="text-xs sm:text-sm font-extrabold leading-tight">
@@ -2806,10 +2803,10 @@ export function FurryMonopolyModal({
                               type="button"
                               disabled={!isHumanRollReady}
                               onClick={() => executeRoll(runIdRef.current)}
-                              className={`flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-xs sm:text-sm font-black transition-all ${
+                              className={`flex items-center gap-1.5 border-2 px-4 py-2 text-xs sm:text-sm font-black transition-all ${
                                 isHumanRollReady
-                                  ? 'border-amber-300 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-slate-950 hover:brightness-110 active:scale-95 cursor-pointer shadow-lg'
-                                  : 'border-slate-700 bg-slate-800/80 text-slate-400 cursor-not-allowed'
+                                  ? 'border-amber-200 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-slate-950 hover:brightness-110 active:scale-95 cursor-pointer shadow-[3px_3px_0_var(--px-ink)]'
+                                  : 'border-slate-700 bg-slate-800 text-slate-400 cursor-not-allowed'
                               }`}
                             >
                               <Dice5 className="w-4 h-4" />
@@ -2835,7 +2832,7 @@ export function FurryMonopolyModal({
 
                     {/* Bottom Courtyard Inspector / Tip Strip */}
                     {inspectedTileDef ? (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-400/50 bg-sky-950/60 px-2.5 py-1.5 text-[11px]">
+                      <div className="flex items-center justify-between gap-2 border-2 border-sky-400/70 bg-[#0e2438] px-2.5 py-1.5 text-[11px]">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-base shrink-0">{inspectedTileDef.emoji}</span>
                           <div className="min-w-0">
@@ -2865,7 +2862,7 @@ export function FurryMonopolyModal({
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-700/60 bg-slate-900/55 px-2.5 py-1 text-[10px] text-slate-300">
+                      <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#140e26] px-2.5 py-1 text-[10px] text-slate-300">
                         <span className="flex items-center gap-1 truncate">
                           <Info className="w-3 h-3 text-amber-300 shrink-0" />
                           <span>经过起点 +300 · 温泉亭 +100 · 地标联运高额收租</span>
@@ -2884,7 +2881,7 @@ export function FurryMonopolyModal({
           {/* Right Sidebar: Tycoon Standings + Live Town Event Log */}
           <div className="w-full lg:w-[276px] shrink-0 flex flex-col gap-2 min-h-0">
             {/* 3 Tycoon Cards */}
-            <div className="rounded-xl border border-amber-400/35 bg-slate-950/70 p-2 flex flex-col gap-1.5 shrink-0">
+            <div className="px-card p-2 flex flex-col gap-1.5 shrink-0">
               <div className="flex items-center justify-between px-0.5">
                 <span className="flex items-center gap-1 text-xs font-extrabold text-amber-200">
                   <Crown className="w-3.5 h-3.5 text-amber-300" />
@@ -2908,19 +2905,19 @@ export function FurryMonopolyModal({
                     style={{
                       borderColor: isTurn ? p.color : 'rgba(71,85,105,0.65)',
                     }}
-                    className={`rounded-xl border-2 px-2.5 py-1.5 transition-all ${
+                    className={`border-2 px-2.5 py-1.5 transition-all ${
                       p.bankrupt
-                        ? 'bg-slate-900/40 opacity-55'
+                        ? 'bg-[#120d22] opacity-55'
                         : isTurn
-                          ? 'bg-slate-900/95'
-                          : 'bg-slate-900/65'
+                          ? 'bg-[#261645]'
+                          : 'bg-[#160f2b]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           style={{ backgroundColor: p.color }}
-                          className="flex h-6 w-6 items-center justify-center rounded-full border border-white text-xs shrink-0"
+                          className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-xs shrink-0"
                         >
                           {p.emoji}
                         </span>
@@ -2930,12 +2927,12 @@ export function FurryMonopolyModal({
                               {p.name}
                             </span>
                             {p.id === 'player' && (
-                              <span className="rounded bg-emerald-500/25 px-1 text-[9px] font-bold text-emerald-200 shrink-0">
+                              <span className="bg-emerald-950 border border-emerald-400/50 px-1 text-[9px] font-bold text-emerald-200 shrink-0">
                                 你
                               </span>
                             )}
                             {isTurn && (
-                              <span className="rounded bg-amber-400/25 px-1 text-[9px] font-bold text-amber-200 shrink-0">
+                              <span className="bg-amber-950 border border-amber-400/60 px-1 text-[9px] font-bold text-amber-200 shrink-0">
                                 行动中
                               </span>
                             )}
@@ -2952,7 +2949,7 @@ export function FurryMonopolyModal({
                       </span>
                     </div>
 
-                    <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg bg-slate-950/70 px-1.5 py-1 text-center">
+                    <div className="mt-1.5 grid grid-cols-3 gap-1 border border-[var(--px-ink)] bg-[#0f0a1f] px-1.5 py-1 text-center">
                       <div>
                         <div className="text-[9px] text-slate-400">现金</div>
                         <div className="text-[11px] font-extrabold text-emerald-300">
@@ -2978,7 +2975,7 @@ export function FurryMonopolyModal({
             </div>
 
             {/* Live Event Feed Log */}
-            <div className="flex-1 min-h-[160px] rounded-xl border border-amber-400/30 bg-slate-950/70 p-2 flex flex-col overflow-hidden">
+            <div className="px-card flex-1 min-h-[160px] p-2 flex flex-col overflow-hidden">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-800 shrink-0">
                 <span className="flex items-center gap-1 text-xs font-extrabold text-amber-200">
                   <ScrollText className="w-3.5 h-3.5 text-amber-300" />
@@ -2994,16 +2991,16 @@ export function FurryMonopolyModal({
                 {game.logs.map((entry) => (
                   <div
                     key={entry.id}
-                    className={`rounded-lg border px-2 py-1 text-[11px] leading-snug ${
+                    className={`border px-2 py-1 text-[11px] leading-snug ${
                       entry.tone === 'gold'
-                        ? 'border-amber-400/40 bg-amber-500/10 text-amber-100'
+                        ? 'border-amber-400/50 bg-[#2c1c08] text-amber-100'
                         : entry.tone === 'good'
-                          ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-100'
+                          ? 'border-emerald-400/45 bg-[#0c261d] text-emerald-100'
                           : entry.tone === 'bad'
-                            ? 'border-rose-400/35 bg-rose-500/10 text-rose-100'
+                            ? 'border-rose-400/45 bg-[#2e1017] text-rose-100'
                             : entry.tone === 'event'
-                              ? 'border-violet-400/35 bg-violet-500/10 text-violet-100'
-                              : 'border-slate-800 bg-slate-900/65 text-slate-200'
+                              ? 'border-violet-400/45 bg-[#221138] text-violet-100'
+                              : 'border-slate-800 bg-[#140e26] text-slate-200'
                     }`}
                   >
                     <span className="mr-1 text-[10px] text-slate-400 font-bold">
@@ -3022,7 +3019,7 @@ export function FurryMonopolyModal({
                     <button
                       type="button"
                       onClick={() => startNewGame(game.difficulty)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/15 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/25 cursor-pointer"
+                      className="px-btn px-btn-accent flex-1 py-1 text-[11px]"
                     >
                       <RotateCcw className="w-3 h-3" />
                       重开本局
@@ -3030,7 +3027,7 @@ export function FurryMonopolyModal({
                     <button
                       type="button"
                       onClick={returnToLobby}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-slate-600/70 bg-slate-800/75 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      className="px-btn flex-1 py-1 text-[11px]"
                     >
                       <Zap className="w-3 h-3" />
                       切换难度

@@ -2858,7 +2858,7 @@ export function PixelRoomInterior({
 
             <div className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:520px)]:p-2">
               {hasMobileBadge && (
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs">
+                <div className="px-card mb-2.5 flex flex-wrap items-center justify-between gap-2 !border-rose-500 !bg-rose-50 px-2.5 py-2 text-[11px] font-black text-rose-950">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
                     <span>待领提醒：</span>
@@ -3477,11 +3477,11 @@ export function PixelRoomInterior({
       {/* Mystery Chest Puzzle Modal */}
       {chestModalOpen && (
         <div
-          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-4"
+          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75 p-3 sm:p-4"
           onClick={() => setChestModalOpen(false)}
         >
           <div
-            className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
+            className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -3494,7 +3494,7 @@ export function PixelRoomInterior({
               </button>
             </div>
             {chestUnlocked ? (
-              <div className="mt-4 rounded-xl border-2 border-[#593318] bg-[#fff8e1] p-4 text-center">
+              <div className="px-card mt-4 p-4 text-center">
                 <div className="text-4xl">🏆</div>
                 <div className="mt-2 text-sm font-black text-amber-950">恭喜解开小屋的第一个像素谜题！</div>
                 <p className="mt-1.5 text-xs font-semibold text-amber-900/85">
@@ -3535,7 +3535,7 @@ export function PixelRoomInterior({
                     </div>
                   ))}
                 </div>
-                <button type="button" onClick={handleTryChestCode} className="stardew-btn mt-5 w-full rounded-xl py-2.5 text-sm font-black">
+                <button type="button" onClick={handleTryChestCode} className="stardew-btn mt-5 w-full py-2.5 text-sm font-black">
                   尝试开锁
                 </button>
               </>
@@ -3547,10 +3547,10 @@ export function PixelRoomInterior({
       {/* Exploration Journal Modal */}
       {journalOpen && (
         <div
-          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-4"
+          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75 p-3 sm:p-4"
           onClick={() => setJournalOpen(false)}
         >
-          <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
               <div className="flex items-center gap-2 text-base font-black">
                 <Trophy className="h-5 w-5 text-amber-700" />
@@ -3566,8 +3566,8 @@ export function PixelRoomInterior({
                 return (
                   <div
                     key={g.key}
-                    className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 ${
-                      done ? 'border-emerald-700/50 bg-emerald-50/90' : 'border-[#d4a66a] bg-[#fffaf0]'
+                    className={`px-card flex items-center gap-3 px-3 py-2.5 ${
+                      done ? '!border-emerald-700 !bg-emerald-50' : ''
                     }`}
                   >
                     <span className={`text-2xl ${done ? '' : 'grayscale opacity-60'}`}>{g.emoji}</span>
@@ -3630,14 +3630,14 @@ export function PixelRoomInterior({
 
         return (
           <div
-            className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-[#040717]/80 p-3 backdrop-blur-xs sm:p-4"
+            className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3 sm:p-4"
             onClick={() => setObservatoryOpen(false)}
             role="dialog"
             aria-modal="true"
             aria-label="穹顶观星与流星许愿台"
           >
             <div
-              className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-[#0b102c] via-[#121942] to-[#0a0f29] text-amber-50 shadow-2xl"
+              className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden border-[3px] border-amber-400 bg-[#0d1333] text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
@@ -3720,7 +3720,7 @@ export function PixelRoomInterior({
                   </div>
 
                   {activeStar && (
-                    <div className="mt-3 w-full rounded-xl border border-indigo-400/35 bg-indigo-950/60 p-3 text-center">
+                    <div className="mt-3 w-full border-2 border-indigo-400/60 bg-[#121a45] p-3 text-center shadow-[3px_3px_0_0_rgba(5,7,20,0.75)]">
                       <div className="flex items-center justify-center gap-2">
                         <span className="text-xl">{activeStar.emoji}</span>
                         <span className="text-sm font-black text-amber-200">{activeStar.name}</span>
@@ -3762,7 +3762,7 @@ export function PixelRoomInterior({
                             key={c.id}
                             type="button"
                             onClick={() => handleInspectStar(c.id)}
-                            className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-all ${
+                            className={`flex items-center gap-2 border-2 px-2.5 py-2 text-left transition ${
                               selected
                                 ? 'border-amber-300 bg-indigo-800/75 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
                                 : 'border-indigo-500/35 bg-indigo-950/60 hover:border-amber-400/60 hover:bg-indigo-900/60'
@@ -3786,7 +3786,7 @@ export function PixelRoomInterior({
                   </div>
 
                   {wishMessage && (
-                    <div className="rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-2 text-xs font-bold leading-relaxed text-amber-100">
+                    <div className="border-2 border-amber-300/70 bg-[#2b2010] px-3 py-2 text-xs font-bold leading-relaxed text-amber-100">
                       {wishMessage}
                     </div>
                   )}
@@ -3799,7 +3799,7 @@ export function PixelRoomInterior({
                         soundEngine.playClick();
                         onCycleSky();
                       }}
-                      className="flex-1 rounded-xl border border-sky-400/60 bg-sky-950/80 px-3 py-2.5 text-xs font-black text-sky-100 transition hover:bg-sky-900"
+                      className="flex-1 border-2 border-sky-400/80 bg-[#0c2642] px-3 py-2.5 text-xs font-black text-sky-100 shadow-[3px_3px_0_0_rgba(5,7,20,0.8)] transition hover:bg-sky-900"
                     >
                       {skyMode === 'night'
                         ? '🌌 当前已是星夜天象 · 切换昼夜'
@@ -3808,7 +3808,7 @@ export function PixelRoomInterior({
                     <button
                       type="button"
                       onClick={handleObservatoryWish}
-                      className="flex-1 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-yellow-400 px-3 py-2.5 text-xs font-black text-amber-950 shadow-md transition hover:brightness-105"
+                      className="px-btn px-btn-accent flex-1 !py-2.5 !text-xs"
                     >
                       {wishClaimedToday ? '🌠 再次对流星许愿' : '🌠 对流星许愿 (+10 🍯 每日)'}
                     </button>
@@ -3826,7 +3826,7 @@ export function PixelRoomInterior({
           onClick={() => setCsDialogOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-xl border-2 border-sky-400 bg-[#0b1730]/95 p-4 text-sky-50 shadow-[0_14px_40px_rgba(2,6,23,0.75)]"
+            className="w-full max-w-md border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2 border-b border-sky-500/30 pb-2.5">
@@ -3915,7 +3915,7 @@ export function PixelRoomInterior({
           onClick={() => setDdDialogOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-xl border-2 border-amber-400 bg-[#231409]/95 p-4 text-amber-50 shadow-[0_14px_40px_rgba(2,6,23,0.75)]"
+            className="w-full max-w-md border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2 border-b border-amber-500/30 pb-2.5">

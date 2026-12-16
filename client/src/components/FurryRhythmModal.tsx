@@ -2911,41 +2911,42 @@ export function FurryRhythmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 backdrop-blur-sm"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素节奏大师"
     >
-      <div className="relative flex w-full max-w-[820px] max-h-[96vh] flex-col overflow-hidden rounded-2xl border-2 border-fuchsia-500/45 bg-[#090c1a] text-slate-100 shadow-2xl">
+      <div className="px-modal w-full max-w-[820px] max-h-[96vh] text-slate-100">
         {/* Top Arcade Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-fuchsia-500/25 bg-gradient-to-r from-[#181130] via-[#221238] to-[#121933] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-200">
+            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-fuchsia-200">
               <Music className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-fuchsia-100">
+                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
                   🎵 福瑞像素节奏大师
                 </h2>
-                <span className="rounded-md border border-sky-400/40 bg-sky-500/20 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+                <span className="px-plate text-[11px] text-sky-200">
                   4-Key · D F J K
                 </span>
                 {hud.fever && hud.phase === 'playing' && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-gradient-to-r from-pink-500/35 to-amber-500/35 px-2 py-0.5 text-[11px] font-black text-yellow-200">
+                  <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-pink-600/80 to-amber-600/80 px-2 py-0.5 text-[11px] font-black text-yellow-200">
                     <Flame className="h-3 w-3 text-amber-300" />
                     FEVER ×2
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--px-muted)]">
                 实时 Web Audio 合成节拍 · 像素星爆特效 · 通关赢取 🍯 蜜罐币
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200">
+            <div className="px-plate py-1 text-xs text-amber-200">
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
@@ -2954,7 +2955,7 @@ export function FurryRhythmModal({
               type="button"
               onClick={toggleMute}
               title={muted ? '开启音乐 (M)' : '静音 (M)'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-fuchsia-400 hover:text-white transition-colors cursor-pointer"
+              className="px-btn px-btn-icon"
             >
               {muted ? (
                 <VolumeX className="h-4 w-4 text-rose-400" />
@@ -2968,7 +2969,7 @@ export function FurryRhythmModal({
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               title="暂停 / 继续 (Space)"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-fuchsia-400 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-btn px-btn-icon disabled:opacity-40"
             >
               {hud.phase === 'paused' ? (
                 <Play className="h-4 w-4 text-amber-300" />
@@ -2985,7 +2986,7 @@ export function FurryRhythmModal({
                 onClose();
               }}
               title="关闭 (Esc)"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30 transition-colors cursor-pointer"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2994,7 +2995,7 @@ export function FurryRhythmModal({
 
         {/* Main 720x520 Canvas Stage */}
         <div className="relative flex flex-1 flex-col items-center justify-center bg-[#060814] p-2 sm:p-3 overflow-y-auto">
-          <div className="relative w-full max-w-[720px] aspect-[720/520] overflow-hidden rounded-xl border-2 border-indigo-500/40 bg-[#070a18]">
+          <div className="relative w-full max-w-[720px] aspect-[720/520] overflow-hidden border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
@@ -3006,11 +3007,11 @@ export function FurryRhythmModal({
 
             {/* Song Selection Overlay */}
             {hud.phase === 'select' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/82 p-3 sm:p-5 backdrop-blur-[2px] overflow-y-auto">
-                <div className="w-full max-w-[650px] rounded-2xl border border-fuchsia-400/35 bg-[#101329]/95 p-4 sm:p-5">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-3 sm:p-5 overflow-y-auto">
+                <div className="px-card w-full max-w-[650px] bg-[#0e0c1d]/95 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/15 px-2.5 py-0.5 text-[11px] font-bold text-fuchsia-200">
+                      <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200">
                         <Sparkles className="h-3 w-3" />
                         3 首渐进式合成曲目 · 15连击触发 FEVER ×2
                       </div>
@@ -3018,7 +3019,7 @@ export function FurryRhythmModal({
                         选择曲目，开启福瑞音游舞台！
                       </h3>
                     </div>
-                    <div className="text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-lg px-2.5 py-1.5">
+                    <div className="text-[11px] text-slate-300 bg-[var(--px-badge-bg)] border-2 border-[var(--px-ink)] px-2.5 py-1.5">
                       <div>
                         键位：<span className="font-mono font-bold text-sky-300">D</span>{' '}
                         <span className="font-mono font-bold text-emerald-300">F</span>{' '}
@@ -3042,17 +3043,17 @@ export function FurryRhythmModal({
                             soundEngine.playClick();
                             setSelectedSongId(song.id);
                           }}
-                          className={`group relative flex flex-col justify-between rounded-xl border-2 bg-gradient-to-b ${song.cardGrad} p-3 text-left transition-all cursor-pointer ${
+                          className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-3 text-left transition-all cursor-pointer ${
                             isSel
-                              ? 'border-yellow-300 scale-[1.02] ring-2 ring-yellow-300/30'
-                              : 'border-slate-700/80 hover:border-slate-500'
+                              ? 'border-yellow-300 shadow-[3px_3px_0_0_#070412] brightness-110'
+                              : 'border-[var(--px-ink)] hover:border-slate-400'
                           }`}
                         >
                           <div>
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-xl">{song.emoji}</span>
                               <span
-                                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold ${song.badgeClass}`}
+                                className={`border px-1.5 py-0.5 text-[10px] font-extrabold ${song.badgeClass}`}
                               >
                                 {song.difficultyCn}
                               </span>
@@ -3095,9 +3096,9 @@ export function FurryRhythmModal({
                     <button
                       type="button"
                       onClick={() => startSong(selectedSong.id)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-yellow-300/70 bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-400 px-6 py-2.5 text-sm font-black text-slate-950 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                      className="px-btn px-btn-accent px-6 py-2.5 text-sm"
                     >
-                      <Play className="h-4 w-4 fill-slate-950" />
+                      <Play className="h-4 w-4 fill-current" />
                       开始演奏「{selectedSong.title}」
                     </button>
                   </div>
@@ -3107,8 +3108,8 @@ export function FurryRhythmModal({
 
             {/* Pause Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/78 backdrop-blur-[2px]">
-                <div className="rounded-2xl border border-fuchsia-400/40 bg-[#10142a]/95 px-7 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88">
+                <div className="px-card bg-[#0e0c1d]/95 px-7 py-5 text-center">
                   <div className="text-lg font-black text-amber-200">⏸️ 演奏已暂停</div>
                   <p className="mt-1 text-xs text-slate-400">
                     {selectedSong.emoji} {selectedSong.title} · {selectedSong.bpm} BPM
@@ -3117,15 +3118,15 @@ export function FurryRhythmModal({
                     <button
                       type="button"
                       onClick={togglePause}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
+                      className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
-                      <Play className="h-3.5 w-3.5 fill-slate-950" />
+                      <Play className="h-3.5 w-3.5 fill-current" />
                       继续演奏
                     </button>
                     <button
                       type="button"
                       onClick={() => startSong(selectedSong.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       重新开始
@@ -3133,7 +3134,7 @@ export function FurryRhythmModal({
                     <button
                       type="button"
                       onClick={returnToSongSelect}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-950/70 px-4 py-2 text-xs font-bold text-indigo-200 hover:bg-indigo-900/70 cursor-pointer"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       返回选曲
                     </button>
@@ -3144,8 +3145,8 @@ export function FurryRhythmModal({
 
             {/* Results Overlay */}
             {hud.phase === 'results' && results && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/85 p-3 sm:p-5 backdrop-blur-[2px] overflow-y-auto">
-                <div className="w-full max-w-[540px] rounded-2xl border-2 border-fuchsia-400/45 bg-[#10132a]/95 p-4 sm:p-5">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-3 sm:p-5 overflow-y-auto">
+                <div className="px-card w-full max-w-[540px] bg-[#0e0c1d]/95 p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -3153,12 +3154,12 @@ export function FurryRhythmModal({
                           {selectedSong.emoji} {selectedSong.title}
                         </span>
                         {results.isFullCombo && (
-                          <span className="rounded-full border border-yellow-300/70 bg-yellow-400/20 px-2 py-0.5 text-[10px] font-black text-yellow-200">
+                          <span className="px-plate border-yellow-300 text-[10px] text-yellow-200">
                             ★ FULL COMBO!
                           </span>
                         )}
                         {results.isNewBest && (
-                          <span className="rounded-full border border-sky-300/70 bg-sky-400/20 px-2 py-0.5 text-[10px] font-black text-sky-200">
+                          <span className="px-plate border-sky-300 text-[10px] text-sky-200">
                             🏆 NEW BEST!
                           </span>
                         )}
@@ -3172,7 +3173,7 @@ export function FurryRhythmModal({
 
                     {/* Big Letter Rank Badge */}
                     <div
-                      className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-gradient-to-br ${rankColors[results.rank]}`}
+                      className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${rankColors[results.rank]}`}
                     >
                       <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                         RANK
@@ -3183,25 +3184,25 @@ export function FurryRhythmModal({
 
                   {/* Stats Grid */}
                   <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div className="rounded-xl border border-slate-700/70 bg-slate-900/80 px-2 py-2">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-2">
                       <div className="text-[10px] text-slate-400">精准度</div>
                       <div className="font-mono text-base font-black text-emerald-300">
                         {results.accuracy.toFixed(1)}%
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-700/70 bg-slate-900/80 px-2 py-2">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-2">
                       <div className="text-[10px] text-slate-400">最大连击</div>
                       <div className="font-mono text-base font-black text-amber-300">
                         {results.maxCombo}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-slate-700/70 bg-slate-900/80 px-2 py-2">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-2">
                       <div className="text-[10px] text-slate-400">总音符</div>
                       <div className="font-mono text-base font-black text-sky-300">
                         {results.totalNotes}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-2 py-2">
+                    <div className="border-2 border-amber-400/70 bg-amber-950/60 px-2 py-2">
                       <div className="text-[10px] text-amber-200">获得蜜罐币</div>
                       <div className="font-mono text-base font-black text-yellow-200">
                         +{results.totalCoinsEarned} 🍯
@@ -3210,7 +3211,7 @@ export function FurryRhythmModal({
                   </div>
 
                   {/* Judgment Detail Bar */}
-                  <div className="mt-2.5 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-2 text-center text-xs font-mono">
+                  <div className="mt-2.5 grid grid-cols-4 gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2 text-center text-xs font-mono">
                     <div>
                       <div className="text-[10px] font-bold text-yellow-300">PERFECT</div>
                       <div className="font-black text-white">{results.perfect}</div>
@@ -3242,7 +3243,7 @@ export function FurryRhythmModal({
                     <button
                       type="button"
                       onClick={() => startSong(selectedSong.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       再挑战一次
@@ -3251,16 +3252,16 @@ export function FurryRhythmModal({
                       <button
                         type="button"
                         onClick={() => startSong(nextSong.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/70 bg-gradient-to-r from-fuchsia-500 to-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                        className="px-btn px-btn-accent px-4 py-2 text-xs"
                       >
-                        <Play className="h-3.5 w-3.5 fill-slate-950" />
+                        <Play className="h-3.5 w-3.5 fill-current" />
                         下一首：{nextSong.emoji} {nextSong.title}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={returnToSongSelect}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-950/70 px-4 py-2 text-xs font-bold text-indigo-200 hover:bg-indigo-900/70 cursor-pointer"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       返回选曲
                     </button>
@@ -3285,8 +3286,8 @@ export function FurryRhythmModal({
                   onPointerUp={() => handleLaneRelease(lane.lane)}
                   onPointerLeave={() => handleLaneRelease(lane.lane)}
                   onPointerCancel={() => handleLaneRelease(lane.lane)}
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 bg-gradient-to-b ${lane.padBg} ${lane.padBorder} py-2.5 sm:py-3 transition-transform cursor-pointer touch-none ${
-                    isDown ? 'scale-95 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'
+                  className={`flex flex-col items-center justify-center border-2 bg-gradient-to-b shadow-[0_3px_0_0_#070412] ${lane.padBg} ${lane.padBorder} py-2.5 sm:py-3 transition-transform cursor-pointer touch-none ${
+                    isDown ? 'translate-y-0.5 brightness-150 ring-2 ring-white/70' : 'hover:brightness-115'
                   }`}
                 >
                   <span className={`font-mono text-lg sm:text-xl font-black leading-none ${lane.padText}`}>

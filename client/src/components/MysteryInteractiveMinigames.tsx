@@ -14,13 +14,13 @@ import {
   RotateCw,
   Shield,
   Sliders,
-  Sparkles,
   Volume2,
   Waves,
   X,
   Zap,
 } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon } from './PixelUiIcons';
 
 // ============================================================================
 // Public Types & Exports
@@ -737,7 +737,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
 
       {/* Live guidance banner */}
       <div
-        className={`w-full max-w-md rounded-xl border px-3.5 py-2 text-center transition-colors ${
+        className={`w-full max-w-md rounded-none border-2 px-3.5 py-2 text-center transition-colors ${
           inZone
             ? 'bg-amber-500/20 border-amber-300/70 text-amber-100'
             : 'bg-slate-900/70 border-cyan-400/30 text-cyan-100'
@@ -914,7 +914,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           onPointerLeave={() => {
             holdDirRef.current = 0;
           }}
-          className="px-3.5 py-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
+          className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           逆时针拨动
@@ -934,7 +934,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           onPointerLeave={() => {
             holdDirRef.current = 0;
           }}
-          className="px-3.5 py-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
+          className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
           顺时针拨动
           <RotateCw className="w-3.5 h-3.5" />
@@ -1132,7 +1132,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
           return (
             <div
               key={ring.id}
-              className={`rounded-xl border px-3 py-2 flex items-center gap-3 transition-colors ${
+              className={`rounded-none border-2 px-3 py-2 flex items-center gap-3 transition-colors ${
                 isLocked
                   ? 'bg-emerald-950/40 border-emerald-400/50'
                   : 'bg-slate-900/65 border-amber-500/25'
@@ -1292,7 +1292,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         </span>
       </div>
 
-      <div className="w-full max-w-md rounded-xl bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100">
+      <div className="w-full max-w-md rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100">
         {feedback}
       </div>
 
@@ -1367,7 +1367,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           </svg>
 
           <div className="flex flex-col gap-2.5 w-36">
-            <div className="rounded-xl bg-slate-900/70 border border-amber-500/30 p-3 text-center">
+            <div className="rounded-none bg-slate-900/70 border border-amber-500/30 p-3 text-center">
               <div className="text-[11px] text-slate-400">当前张力</div>
               <div
                 className={`text-2xl font-mono font-bold mt-0.5 ${
@@ -1386,7 +1386,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
                 setWeightPct(next);
                 tryLockWeight(next);
               }}
-              className="px-3 py-2 rounded-xl bg-amber-600/30 hover:bg-amber-600/45 border border-amber-400/50 text-amber-100 text-xs font-medium active:scale-95"
+              className="px-3 py-2 rounded-none bg-amber-600/30 hover:bg-amber-600/45 border border-amber-400/50 text-amber-100 text-xs font-medium active:scale-95"
             >
               ↑ 拉紧一格链条
             </button>
@@ -1454,7 +1454,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           <button
             type="button"
             onClick={handleEngageRatchet}
-            className={`px-7 py-2.5 rounded-xl border-2 font-semibold text-sm transition-all active:scale-95 ${
+            className={`px-7 py-2.5 rounded-none border-2 font-semibold text-sm transition-all active:scale-95 ${
               inPendulumZone
                 ? 'bg-emerald-500/35 border-emerald-300 text-emerald-50'
                 : 'bg-amber-600/30 border-amber-400/60 text-amber-100 hover:bg-amber-600/45'
@@ -1584,7 +1584,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       {/* Misty Seascape + Fresnel Beams SVG */}
-      <svg viewBox="0 0 360 180" className="w-full max-w-[380px] rounded-xl border border-teal-400/35 bg-[#0a131c]">
+      <svg viewBox="0 0 360 180" className="w-full max-w-[380px] rounded-none border-2 border-teal-400/35 bg-[#0a131c]">
         <defs>
           <linearGradient id="seaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#0e1e2c" />
@@ -1669,7 +1669,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
             return (
               <div
                 key={p.id}
-                className={`rounded-xl border px-3 py-2 flex items-center gap-3 ${
+                className={`rounded-none border-2 px-3 py-2 flex items-center gap-3 ${
                   ok ? 'bg-emerald-950/40 border-emerald-400/50' : 'bg-slate-900/70 border-teal-500/25'
                 }`}
               >
@@ -1705,7 +1705,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               return (
                 <div
                   key={i}
-                  className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+                  className={`px-3.5 py-1.5 rounded-none border-2 text-xs font-semibold transition-all ${
                     done
                       ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
                       : current
@@ -1725,7 +1725,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
             onPointerDown={handleHornDown}
             onPointerUp={handleHornUp}
             onPointerCancel={handleHornUp}
-            className="relative overflow-hidden px-7 py-3.5 rounded-2xl bg-gradient-to-b from-amber-500/35 to-amber-700/40 hover:from-amber-500/45 hover:to-amber-700/50 border-2 border-amber-300/70 text-amber-50 font-bold text-sm flex items-center gap-2 active:scale-95 select-none touch-none"
+            className="relative overflow-hidden px-7 py-3.5 rounded-none bg-gradient-to-b from-amber-500/35 to-amber-700/40 hover:from-amber-500/45 hover:to-amber-700/50 border-2 border-amber-300/70 text-amber-50 font-bold text-sm flex items-center gap-2 active:scale-95 select-none touch-none"
           >
             <div
               className="absolute inset-y-0 left-0 bg-amber-300/35 transition-none"
@@ -1857,7 +1857,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
       <svg
         ref={scopeRef}
         viewBox="0 0 360 170"
-        className="w-full max-w-[400px] rounded-xl border-2 border-sky-400/40 bg-[#06111e] touch-none select-none cursor-crosshair"
+        className="w-full max-w-[400px] rounded-none border-2 border-sky-400/40 bg-[#06111e] touch-none select-none cursor-crosshair"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           setDraggingScope(true);
@@ -1926,7 +1926,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 
       {/* Freq & Amp Sliders */}
       <div className="w-full max-w-md space-y-2">
-        <div className="rounded-xl bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
+        <div className="rounded-none bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
           <span className="w-20 text-xs text-sky-100 font-medium">频率 Freq</span>
           <input
             type="range"
@@ -1939,7 +1939,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           />
           <span className="w-14 text-right font-mono text-xs text-cyan-200">{freq.toFixed(2)} Hz</span>
         </div>
-        <div className="rounded-xl bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
+        <div className="rounded-none bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
           <span className="w-20 text-xs text-sky-100 font-medium">振幅 Amp</span>
           <input
             type="range"
@@ -2094,7 +2094,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
           <svg
             ref={parchmentRef}
             viewBox="0 0 340 200"
-            className="w-full max-w-[390px] rounded-xl border-2 border-violet-400/40 touch-none select-none cursor-none"
+            className="w-full max-w-[390px] rounded-none border-2 border-violet-400/40 touch-none select-none cursor-none"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               updateUvFromPointer(e);
@@ -2166,12 +2166,12 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3.5 w-full py-1">
-          <div className="px-4 py-1.5 rounded-xl bg-cyan-950/50 border border-cyan-400/40 text-xs text-cyan-200 flex items-center gap-2">
+          <div className="px-4 py-1.5 rounded-none bg-cyan-950/50 border border-cyan-400/40 text-xs text-cyan-200 flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-cyan-300" />
             紫外线线索：建园档案室密码为 <strong className="text-amber-300 font-mono text-sm">0 - 4 - 0 - 4</strong>
           </div>
 
-          <div className="flex items-center justify-center gap-3 sm:gap-4 p-4 rounded-2xl bg-[#1a1410] border-2 border-amber-500/45">
+          <div className="flex items-center justify-center gap-3 sm:gap-4 p-4 rounded-none bg-[#1a1410] border-2 border-amber-500/45">
             {digits.map((digit, idx) => {
               const matched = digit === TARGET_ZOO_CODE[idx];
               return (
@@ -2184,7 +2184,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                     ▲
                   </button>
                   <div
-                    className={`w-14 h-16 rounded-xl border-2 flex items-center justify-center font-mono text-3xl font-extrabold select-none touch-none cursor-ns-resize transition-colors ${
+                    className={`w-14 h-16 rounded-none border-2 flex items-center justify-center font-mono text-3xl font-extrabold select-none touch-none cursor-ns-resize transition-colors ${
                       matched
                         ? 'bg-emerald-950/60 border-emerald-400 text-emerald-200'
                         : 'bg-gradient-to-b from-[#2b2016] via-[#1c150e] to-[#2b2016] border-amber-400/50 text-amber-100'
@@ -2412,7 +2412,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               key={hole.id}
               type="button"
               onClick={() => handleHoleTap(hole.id)}
-              className={`flex-1 py-2.5 rounded-xl border text-center transition-all active:scale-95 ${
+              className={`flex-1 py-2.5 rounded-none border-2 text-center transition-all active:scale-95 ${
                 isTarget
                   ? 'bg-amber-500/30 border-amber-300 text-amber-50 font-bold'
                   : 'bg-slate-900/75 border-rose-500/30 text-rose-100 hover:bg-rose-950/50'
@@ -2784,7 +2784,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           <svg
             ref={chassisRef}
             viewBox="0 0 340 165"
-            className="w-full max-w-[390px] rounded-xl border-2 border-indigo-400/40 bg-[#141722] touch-none select-none cursor-grab active:cursor-grabbing"
+            className="w-full max-w-[390px] rounded-none border-2 border-indigo-400/40 bg-[#141722] touch-none select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingWire(true);
@@ -2845,7 +2845,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
       ) : (
         <div className="flex flex-col items-center gap-3 w-full max-w-md">
           {/* Illuminated Shortwave Scale + VU Meter SVG */}
-          <svg viewBox="0 0 360 132" className="w-full rounded-xl border-2 border-amber-500/45 bg-[#16120e]">
+          <svg viewBox="0 0 360 132" className="w-full rounded-none border-2 border-amber-500/45 bg-[#16120e]">
             {/* Warm Vacuum Tube Glow */}
             {[42, 74, 106].map((gx) => (
               <g key={gx}>
@@ -2899,7 +2899,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           </svg>
 
           {/* Tuning Slider + Readout */}
-          <div className="w-full rounded-xl bg-slate-900/80 border border-amber-500/35 px-3.5 py-2.5 space-y-2">
+          <div className="w-full rounded-none bg-slate-900/80 border border-amber-500/35 px-3.5 py-2.5 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-amber-200 flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5 text-amber-300" />
@@ -2924,7 +2924,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           </div>
 
           {/* Decoded Rescue Telegram Box */}
-          <div className="w-full rounded-xl bg-[#0d121a] border border-indigo-400/35 p-3 min-h-[78px] space-y-1">
+          <div className="w-full rounded-none bg-[#0d121a] border border-indigo-400/35 p-3 min-h-[78px] space-y-1">
             <div className="flex items-center justify-between text-[11px] text-indigo-300">
               <span>短波解码电文</span>
               <span>{inLockBand ? `解码中 ${Math.round(decodeProgress * 100)}%` : '沙沙电流杂音……'}</span>
@@ -3209,7 +3209,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
               <button
                 type="button"
                 onClick={() => advanceMinutes(11)}
-                className="px-3.5 py-1.5 rounded-xl bg-amber-600/30 hover:bg-amber-600/45 border border-amber-400/50 text-amber-100 text-xs font-medium active:scale-95"
+                className="px-3.5 py-1.5 rounded-none bg-amber-600/30 hover:bg-amber-600/45 border border-amber-400/50 text-amber-100 text-xs font-medium active:scale-95"
               >
                 ↻ 顺时针拨动分针
               </button>
@@ -3218,7 +3218,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
         </div>
       ) : (
         <div className="w-full max-w-lg flex flex-col gap-3">
-          <div className="rounded-xl bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100">
+          <div className="rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100">
             {deductionHint}
           </div>
 
@@ -3241,7 +3241,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                     const cardId = e.dataTransfer.getData('text/plain') as EvidenceItem['id'];
                     if (cardId) tryPlaceEvidence(slot.slotId, cardId);
                   }}
-                  className={`rounded-xl border-2 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-all ${
+                  className={`rounded-none border-2 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-all ${
                     placedCard
                       ? 'bg-emerald-950/45 border-emerald-400/60'
                       : selectedCard
@@ -3288,7 +3288,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                     soundEngine.playClick();
                     setSelectedCard(isSelected ? null : card.id);
                   }}
-                  className={`rounded-xl border-2 p-2.5 text-left transition-all ${
+                  className={`rounded-none border-2 p-2.5 text-left transition-all ${
                     isUsed
                       ? 'opacity-35 border-slate-700 bg-slate-900/40 cursor-not-allowed'
                       : isSelected
@@ -3635,7 +3635,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
       {/* Live Watch Digital Readout + Tactile Hold Button */}
       <div className="flex items-center justify-center gap-3 flex-wrap">
         <div
-          className={`px-3.5 py-1.5 rounded-xl border font-mono text-sm font-bold flex items-center gap-1.5 ${
+          className={`px-3.5 py-1.5 rounded-none border-2 font-mono text-sm font-bold flex items-center gap-1.5 ${
             isBroken
               ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-200'
               : 'bg-slate-950/80 border-red-500/45 text-red-200'
@@ -3653,7 +3653,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
             onPointerUp={stopHoldRewind}
             onPointerLeave={stopHoldRewind}
             onPointerCancel={stopHoldRewind}
-            className="px-4 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/55 text-amber-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95 select-none touch-none"
+            className="px-4 py-1.5 rounded-none bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/55 text-amber-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95 select-none touch-none"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             按住逆时针倒拨
@@ -3797,7 +3797,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
           <svg
             ref={ticketSvgRef}
             viewBox="0 0 360 194"
-            className="w-full max-w-[400px] rounded-xl border-2 border-amber-500/40 bg-[#17110d] touch-none select-none cursor-ew-resize"
+            className="w-full max-w-[400px] rounded-none border-2 border-amber-500/40 bg-[#17110d] touch-none select-none cursor-ew-resize"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingPuncher(true);
@@ -3930,7 +3930,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
           <button
             type="button"
             onClick={() => triggerPunch()}
-            className={`px-5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+            className={`px-5 py-2 rounded-none border-2 text-xs font-bold transition-all active:scale-95 ${
               alignedIdx >= 0
                 ? 'bg-amber-500/35 border-amber-300 text-amber-50 shadow-lg'
                 : 'bg-slate-900/75 border-amber-500/35 text-amber-200/80 hover:bg-amber-950/50'
@@ -3952,7 +3952,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
           <svg
             ref={leverSvgRef}
             viewBox="0 0 360 215"
-            className="w-full max-w-[400px] rounded-xl border-2 border-amber-500/45 bg-[#15110e] touch-none select-none cursor-ns-resize"
+            className="w-full max-w-[400px] rounded-none border-2 border-amber-500/45 bg-[#15110e] touch-none select-none cursor-ns-resize"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingThrottle(true);
@@ -4071,7 +4071,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
             <button
               type="button"
               onClick={() => applyThrottle(throttle + 26)}
-              className="px-4 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-xs font-semibold active:scale-95"
+              className="px-4 py-1.5 rounded-none bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-xs font-semibold active:scale-95"
             >
               ▲ 推动黄金推进闸 (+25%)
             </button>
@@ -4226,7 +4226,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
           <svg
             ref={omrSvgRef}
             viewBox="0 0 360 230"
-            className="w-full max-w-[404px] rounded-xl border-2 border-violet-400/45 bg-[#12101f] touch-none select-none cursor-crosshair"
+            className="w-full max-w-[404px] rounded-none border-2 border-violet-400/45 bg-[#12101f] touch-none select-none cursor-crosshair"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingLens(true);
@@ -4374,7 +4374,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
           <svg
             ref={sealSvgRef}
             viewBox="0 0 360 230"
-            className="w-full max-w-[404px] rounded-xl border-2 border-fuchsia-400/50 bg-[#141022] touch-none select-none cursor-grab active:cursor-grabbing"
+            className="w-full max-w-[404px] rounded-none border-2 border-fuchsia-400/50 bg-[#141022] touch-none select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => {
               if (completedRef.current) return;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -4680,7 +4680,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
               return (
                 <div
                   key={num}
-                  className={`px-3 py-1.5 rounded-xl border text-center transition-all ${
+                  className={`px-3 py-1.5 rounded-none border-2 text-center transition-all ${
                     done
                       ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                       : active
@@ -4883,7 +4883,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
           <svg
             ref={breakerSvgRef}
             viewBox="0 0 360 210"
-            className="w-full max-w-[400px] rounded-xl border-2 border-red-500/45 bg-[#140e0e] touch-none select-none cursor-ns-resize"
+            className="w-full max-w-[400px] rounded-none border-2 border-red-500/45 bg-[#140e0e] touch-none select-none cursor-ns-resize"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingBreaker(true);
@@ -4987,7 +4987,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
             <button
               type="button"
               onClick={() => applyBreakerPull(breakerPull + 35)}
-              className="px-4 py-1.5 rounded-xl bg-red-600/35 hover:bg-red-600/45 border border-red-400/60 text-red-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95"
+              className="px-4 py-1.5 rounded-none bg-red-600/35 hover:bg-red-600/45 border border-red-400/60 text-red-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95"
             >
               <Power className="w-3.5 h-3.5" />
               向下拉动全城直播红闸 ({Math.round(breakerPull)}%)
@@ -5170,7 +5170,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           <svg
             ref={doorSvgRef}
             viewBox="0 0 360 228"
-            className={`w-full max-w-[404px] rounded-xl border-2 transition-transform duration-75 bg-[#121614] touch-none select-none cursor-ew-resize ${
+            className={`w-full max-w-[404px] rounded-none border-2 transition-transform duration-75 bg-[#121614] touch-none select-none cursor-ew-resize ${
               hordeBang ? 'border-red-400/80 translate-x-[2px]' : 'border-emerald-500/40'
             }`}
             onPointerDown={(e) => {
@@ -5317,7 +5317,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           </div>
 
           {/* 3 Illuminated Solar Bunker Power Faders */}
-          <div className="w-full grid grid-cols-3 gap-3 rounded-xl bg-[#0e1513] border-2 border-emerald-500/35 p-3.5">
+          <div className="w-full grid grid-cols-3 gap-3 rounded-none bg-[#0e1513] border-2 border-emerald-500/35 p-3.5">
             {SOLAR_CHANNELS.map((ch, idx) => {
               const val = faders[idx];
               const isSafe = val >= 65 && val <= 85;
@@ -5331,7 +5331,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
                   {/* Interactive Vertical Fader Rail (Pointer-Captured Drag) */}
                   <div
-                    className="relative w-12 h-36 rounded-xl bg-slate-950 border border-slate-700/90 touch-none select-none cursor-ns-resize overflow-hidden"
+                    className="relative w-12 h-36 rounded-none bg-slate-950 border border-slate-700/90 touch-none select-none cursor-ns-resize overflow-hidden"
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -5487,7 +5487,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               key={pl.id}
               type="button"
               onClick={() => handlePick(pl)}
-              className={`text-left rounded-xl border-2 px-3.5 py-2.5 transition-all cursor-pointer ${
+              className={`text-left rounded-none border-2 px-3.5 py-2.5 transition-all cursor-pointer ${
                 isWrong
                   ? 'border-red-500 bg-red-950/80 text-red-100 scale-95'
                   : isPicked
@@ -5560,7 +5560,7 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 
   return (
     <div className="flex flex-col items-center gap-2.5">
-      <div className="w-full max-w-md rounded-xl border border-fuchsia-400/35 bg-[#090814] p-2">
+      <div className="w-full max-w-md rounded-none border-2 border-fuchsia-400/35 bg-[#090814] p-2">
         <svg viewBox="0 0 360 205" className="w-full h-[min(200px,38vh)] min-h-[140px] select-none">
           {/* Optical guide grid */}
           <line x1="25" y1="60" x2="110" y2="60" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
@@ -5707,14 +5707,14 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
         <button
           type="button"
           onClick={() => sendSignal('.')}
-          className="flex-1 py-2.5 rounded-xl border-2 border-sky-400/70 bg-sky-950/70 hover:bg-sky-900/80 text-sm font-black text-sky-100 active:scale-95 transition cursor-pointer"
+          className="flex-1 py-2.5 rounded-none border-2 border-sky-400/70 bg-sky-950/70 hover:bg-sky-900/80 text-sm font-black text-sky-100 active:scale-95 transition cursor-pointer"
         >
           ⚡ 短闪 ( · )
         </button>
         <button
           type="button"
           onClick={() => sendSignal('-')}
-          className="flex-1 py-2.5 rounded-xl border-2 border-amber-400/75 bg-amber-950/70 hover:bg-amber-900/80 text-sm font-black text-amber-100 active:scale-95 transition cursor-pointer"
+          className="flex-1 py-2.5 rounded-none border-2 border-amber-400/75 bg-amber-950/70 hover:bg-amber-900/80 text-sm font-black text-amber-100 active:scale-95 transition cursor-pointer"
         >
           🔥 长闪 ( — )
         </button>
@@ -5763,7 +5763,7 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         <button
           type="button"
           onClick={() => rotateStone(0)}
-          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+          className={`w-24 py-2 rounded-none border-2 text-center transition cursor-pointer ${
             dirs[0] === TALISMAN_STONES[0].targetDir
               ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
@@ -5779,7 +5779,7 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         <button
           type="button"
           onClick={() => rotateStone(3)}
-          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+          className={`w-24 py-2 rounded-none border-2 text-center transition cursor-pointer ${
             dirs[3] === TALISMAN_STONES[3].targetDir
               ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
@@ -5800,7 +5800,7 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         <button
           type="button"
           onClick={() => rotateStone(1)}
-          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+          className={`w-24 py-2 rounded-none border-2 text-center transition cursor-pointer ${
             dirs[1] === TALISMAN_STONES[1].targetDir
               ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
@@ -5816,7 +5816,7 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         <button
           type="button"
           onClick={() => rotateStone(2)}
-          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+          className={`w-24 py-2 rounded-none border-2 text-center transition cursor-pointer ${
             dirs[2] === TALISMAN_STONES[2].targetDir
               ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
@@ -5928,34 +5928,51 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 backdrop-blur-sm p-2 [@media(min-height:520px)]:p-4"
+      data-px-theme="mystery"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 [@media(min-height:520px)]:p-4"
+      style={
+        {
+          '--px-ink': '#090714',
+          '--px-head-bg': '#221a38',
+          '--px-head-fg': '#fef3c7',
+          '--px-frame-hi': '#8b74c7',
+          '--px-frame-lo': '#130e24',
+          '--px-bg': '#14111f',
+          '--px-bg-2': '#0d0b16',
+          '--px-fg': '#f1f5f9',
+          '--px-muted': '#a89ec4',
+          '--px-accent': '#f59e0b',
+          '--px-accent-fg': '#261304',
+          '--px-btn-bg': '#31254f',
+          '--px-btn-bg2': '#1f1736',
+          '--px-btn-hi': '#735ea8',
+          '--px-btn-lo': '#120d21',
+          '--px-btn-fg': '#fef3c7',
+          '--px-badge-bg': '#120d21',
+          '--px-badge-fg': '#fde68a',
+        } as React.CSSProperties
+      }
       role="dialog"
       aria-modal="true"
       aria-label={meta.title}
     >
       <div
-        className={`relative w-full max-w-xl max-h-[95vh] overflow-y-auto rounded-2xl border-2 ${meta.accentBorder} bg-gradient-to-b ${meta.accentGlow} text-slate-100 shadow-2xl`}
+        className="px-modal relative w-full max-w-xl max-h-[95vh] text-slate-100"
       >
-        {/* Decorative Brass Corner Rivets */}
-        <span className="pointer-events-none absolute top-2.5 left-2.5 w-2 h-2 rounded-full bg-amber-400/50" />
-        <span className="pointer-events-none absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-amber-400/50" />
-        <span className="pointer-events-none absolute bottom-2.5 left-2.5 w-2 h-2 rounded-full bg-amber-400/50" />
-        <span className="pointer-events-none absolute bottom-2.5 right-2.5 w-2 h-2 rounded-full bg-amber-400/50" />
-
         {/* Header */}
-        <div className="px-4 py-2 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:pt-4 [@media(min-height:520px)]:pb-3 border-b border-amber-500/20 flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className={`px-2 py-0.5 rounded-full text-[10px] [@media(min-height:520px)]:text-[11px] font-medium border ${meta.accentBadge}`}>
+        <div className="px-modal-head items-start gap-3 px-4 py-2 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:pt-3.5 [@media(min-height:520px)]:pb-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`px-2 py-0.5 border-2 text-[10px] [@media(min-height:520px)]:text-[11px] font-black ${meta.accentBadge}`}>
                 {meta.chapterTag}
               </span>
-              <span className="text-[10px] [@media(min-height:520px)]:text-[11px] text-amber-300/75 flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
+              <span className="text-[10px] [@media(min-height:520px)]:text-[11px] text-amber-300/90 flex items-center gap-1 font-bold">
+                <PixelUiIcon name="sparkle" size={12} />
                 实感互动机关
               </span>
             </div>
-            <h3 className="text-sm [@media(min-height:520px)]:text-lg font-bold text-amber-50 mt-0.5 [@media(min-height:520px)]:mt-1 tracking-wide">{meta.title}</h3>
-            <p className="text-[11px] [@media(min-height:520px)]:text-xs text-slate-300/85 mt-0.5 leading-snug [@media(min-height:520px)]:leading-relaxed">{meta.subtitle}</p>
+            <h3 className="text-sm [@media(min-height:520px)]:text-lg font-black text-amber-50 mt-0.5 [@media(min-height:520px)]:mt-1 tracking-wide">{meta.title}</h3>
+            <p className="text-[11px] [@media(min-height:520px)]:text-xs text-slate-200/90 mt-0.5 leading-snug [@media(min-height:520px)]:leading-relaxed">{meta.subtitle}</p>
           </div>
           <button
             type="button"
@@ -5964,21 +5981,23 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
               onClose();
             }}
             aria-label="关闭机关"
-            className="shrink-0 w-7 h-7 [@media(min-height:520px)]:w-8 [@media(min-height:520px)]:h-8 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-amber-500/30 text-amber-200 flex items-center justify-center transition-colors"
+            className="px-close shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Interactive Stage Body */}
-        <div className="px-3 py-2 [@media(min-height:520px)]:px-6 [@media(min-height:520px)]:py-4">{renderGame()}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto bg-gradient-to-b ${meta.accentGlow} px-3 py-2 [@media(min-height:520px)]:px-6 [@media(min-height:520px)]:py-4`}>
+          {renderGame()}
+        </div>
 
         {/* Footer with gentle tip & delayed accessibility assist */}
-        <div className="px-4 py-1.5 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:py-2.5 border-t border-amber-500/15 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="shrink-0 px-4 py-1.5 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:py-2.5 border-t-2 border-[var(--px-ink)] bg-[#140f24] flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
             onClick={() => setShowTip((v) => !v)}
-            className="text-amber-300/85 hover:text-amber-200 flex items-center gap-1"
+            className="text-amber-300 hover:text-amber-200 flex items-center gap-1 font-bold cursor-pointer"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             {showTip ? meta.helperTip : '操作提示'}
@@ -5991,7 +6010,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
                   soundEngine.playSecretUnlock();
                   handleSuccess();
                 }}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 transition-colors"
+                className="px-btn px-btn-accent min-h-0 px-2.5 py-1 text-[11px]"
               >
                 ✦ 自动辅助校准
               </button>
@@ -5999,7 +6018,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-2.5 py-1 rounded-lg bg-slate-900/60 hover:bg-slate-800 border border-slate-700/70 text-slate-300"
+              className="px-btn min-h-0 px-2.5 py-1 text-[11px]"
             >
               暂离
             </button>
@@ -6008,11 +6027,11 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
         {/* Celebratory Completion Stamp Overlay */}
         {completedBanner && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/75 backdrop-blur-[2px] rounded-2xl animate-fadeIn">
-            <div className="px-7 py-5 rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-900/90 to-slate-950/95 text-center shadow-2xl">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/88 animate-fadeIn">
+            <div className="px-7 py-5 border-2 border-amber-300 bg-[#1a132c] text-center shadow-[inset_0_2px_0_rgba(253,224,71,0.28),5px_5px_0_#090714]">
               <CheckCircle2 className="w-11 h-11 text-emerald-300 mx-auto mb-2" />
               <div className="text-lg font-extrabold text-amber-100 tracking-wider">机关校准完成！</div>
-              <div className="text-xs text-amber-200/85 mt-1">正在推进剧情线索……</div>
+              <div className="text-xs text-amber-200/90 mt-1">正在推进剧情线索……</div>
             </div>
           </div>
         )}

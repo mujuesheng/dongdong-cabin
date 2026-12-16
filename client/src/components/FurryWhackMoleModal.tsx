@@ -2199,16 +2199,17 @@ export function FurryWhackMoleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-[#0d1324] text-slate-100">
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100">
         {/* Header Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-700/80 bg-[#121a30] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-400/60 bg-amber-500/20 text-lg">
+            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
               🔨
             </div>
             <div>
@@ -2216,25 +2217,25 @@ export function FurryWhackMoleModal({
                 <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
                   福瑞像素疾风打地鼠
                 </h2>
-                <span className="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                <span className="px-plate text-[10px] text-emerald-200">
                   {currentModeCfg.emoji} {currentModeCfg.name}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--px-muted)]">
                 {speciesMeta?.emoji ?? '🦊'} {character.nickname} · 3×3像素草地地洞 · 12连击开启 FEVER ×2
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-200">
+            <div className="px-plate py-1 text-xs text-amber-200">
               <span>🍯</span>
               <span className="font-mono">{walletCoins}</span>
             </div>
             <button
               type="button"
               onClick={toggleSfx}
-              className="rounded-lg border border-slate-600 bg-slate-800/80 p-1.5 text-slate-200 transition hover:border-amber-400/60 hover:text-amber-200"
+              className="px-btn px-btn-icon"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -2242,7 +2243,7 @@ export function FurryWhackMoleModal({
             <button
               type="button"
               onClick={() => startRound()}
-              className="rounded-lg border border-slate-600 bg-slate-800/80 p-1.5 text-slate-200 transition hover:border-amber-400/60 hover:text-amber-200"
+              className="px-btn px-btn-icon"
               title="重新开始本局"
             >
               <RotateCcw className="h-4 w-4" />
@@ -2250,7 +2251,7 @@ export function FurryWhackMoleModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-rose-500/50 bg-rose-500/15 p-1.5 text-rose-200 transition hover:bg-rose-500/30"
+              className="px-close"
               title="关闭 (ESC)"
             >
               <X className="h-4 w-4" />
@@ -2259,7 +2260,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* 3 Progressive Modes Selector Bar */}
-        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b border-slate-800 bg-[#0b1020] px-3 py-2 sm:grid-cols-3">
+        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-2 sm:grid-cols-3">
           {MODE_ORDER.map((modeId) => {
             const m = MODE_CONFIGS[modeId];
             const active = hud.mode === modeId;
@@ -2268,10 +2269,10 @@ export function FurryWhackMoleModal({
                 key={modeId}
                 type="button"
                 onClick={() => selectMode(modeId)}
-                className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left transition ${
+                className={`flex items-center justify-between border-2 px-2.5 py-1.5 text-left transition ${
                   active
-                    ? 'border-amber-400 bg-amber-500/20 text-white'
-                    : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:bg-slate-800/80'
+                    ? 'border-amber-400 bg-amber-950/75 text-white'
+                    : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-300 hover:border-slate-400'
                 }`}
               >
                 <div className="min-w-0">
@@ -2281,7 +2282,7 @@ export function FurryWhackMoleModal({
                   <div className="truncate text-[10px] text-slate-300/90">{m.subtitle}</div>
                 </div>
                 {active && (
-                  <span className="ml-1.5 shrink-0 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                  <span className="ml-1.5 shrink-0 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
                     已选
                   </span>
                 )}
@@ -2294,7 +2295,7 @@ export function FurryWhackMoleModal({
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row">
           {/* Left Canvas Stage */}
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-[580px] overflow-hidden rounded-xl border-2 border-slate-700 bg-slate-950">
+            <div className="relative w-full max-w-[580px] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
               <canvas
                 ref={canvasRef}
                 width={CANVAS_W}
@@ -2309,7 +2310,7 @@ export function FurryWhackMoleModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b1122]/82 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
                   <div className="text-4xl">🔨</div>
                   <h3 className="mt-1 text-xl font-black text-amber-200">
                     福瑞像素疾风打地鼠
@@ -2321,15 +2322,15 @@ export function FurryWhackMoleModal({
                     <strong className="text-sky-300">Q/W/E · A/S/D · Z/X/C (或 1–9)</strong> 极速出锤！
                   </p>
                   <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[10px]">
-                    <div className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1.5">
+                    <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="font-black text-amber-200">🦊 宝藏狐 / 👑 史莱姆王</div>
                       <div className="text-slate-300">直掉 +2 / +5 🍯</div>
                     </div>
-                    <div className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-1.5">
+                    <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="font-black text-sky-200">⏱️ 发条时钟兔</div>
                       <div className="text-slate-300">延长 +4 秒时间</div>
                     </div>
-                    <div className="rounded-lg border border-rose-400/40 bg-rose-500/15 px-2 py-1.5">
+                    <div className="border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="font-black text-rose-200">💣 避开炸弹哥布林</div>
                       <div className="text-slate-300">12连击 FEVER ×2!</div>
                     </div>
@@ -2337,7 +2338,7 @@ export function FurryWhackMoleModal({
                   <button
                     type="button"
                     onClick={() => startRound()}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-2 text-sm font-black text-slate-950 transition hover:brightness-110"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2 text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>挥锤开战！（空格 / Enter）</span>
@@ -2347,13 +2348,13 @@ export function FurryWhackMoleModal({
 
               {/* Finished Summary Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/88 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
                   <div className="text-4xl">{hud.rankEmoji}</div>
-                  <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-500/20 px-3 py-0.5 text-xs font-black text-amber-200">
+                  <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{hud.rankTitle}</span>
                     {(hud.isNewBestScore || hud.isNewBestCombo) && (
-                      <span className="ml-1 rounded bg-rose-500 px-1.5 text-[10px] text-white">
+                      <span className="ml-1 border border-[var(--px-ink)] bg-rose-600 px-1.5 text-[10px] text-white">
                         新纪录!
                       </span>
                     )}
@@ -2375,7 +2376,7 @@ export function FurryWhackMoleModal({
                       🦊 宝藏狐 <strong className="text-amber-300">{hud.foxesCaught}</strong>
                     </span>
                   </div>
-                  <div className="mt-2.5 rounded-xl border border-amber-400/60 bg-amber-500/15 px-4 py-1.5 text-xs font-bold text-amber-200">
+                  <div className="px-plate mt-2.5 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
                     🍯 回合结算 +{hud.completionCoins} 蜜罐币
                     {hud.instantCoins > 0
                       ? `（含局内直掉 +${hud.instantCoins}，共 +${hud.completionCoins + hud.instantCoins} 🍯）`
@@ -2385,7 +2386,7 @@ export function FurryWhackMoleModal({
                     <button
                       type="button"
                       onClick={() => startRound()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2 text-xs font-black text-slate-950 transition hover:brightness-110"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>再来一局</span>
@@ -2393,7 +2394,7 @@ export function FurryWhackMoleModal({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -2403,9 +2404,9 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="mt-2 flex w-full max-w-[580px] items-center justify-between rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs">
+            <div className="mt-2 flex w-full max-w-[580px] items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
               <span className="truncate font-bold text-amber-200">{hud.lastCallout}</span>
-              <span className="shrink-0 pl-2 font-mono text-[10px] text-slate-400">
+              <span className="shrink-0 pl-2 font-mono text-[10px] text-[var(--px-muted)]">
                 命中 {hud.hits} · 挥空 {hud.misses} · 炸弹 {hud.bombsHit}
               </span>
             </div>
@@ -2414,9 +2415,9 @@ export function FurryWhackMoleModal({
           {/* Right Compact HUD Panel */}
           <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[244px]">
             {/* Score & Personal Best */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 p-2.5">
+            <div className="px-card p-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-400">当前得分</span>
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
                   <Trophy className="h-3 w-3" />
                   最高 {best.bestScore}
@@ -2427,21 +2428,21 @@ export function FurryWhackMoleModal({
                   {hud.score.toLocaleString()}
                 </span>
                 {hud.isFever && (
-                  <span className="rounded bg-fuchsia-500/30 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
+                  <span className="border border-fuchsia-400 bg-fuchsia-950 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
                     🔥 FEVER ×2
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t border-slate-700/70 pt-1.5 text-[11px]">
-                <div className="rounded-lg bg-slate-900/70 px-2 py-1">
-                  <div className="text-[10px] text-slate-400">当前连击</div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-1.5 text-[11px]">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                  <div className="text-[10px] text-[var(--px-muted)]">当前连击</div>
                   <div className="font-mono font-black text-orange-300">
                     <Flame className="mr-0.5 inline h-3 w-3" />
                     {hud.combo}
                   </div>
                 </div>
-                <div className="rounded-lg bg-slate-900/70 px-2 py-1">
-                  <div className="text-[10px] text-slate-400">历史最高连击</div>
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                  <div className="text-[10px] text-[var(--px-muted)]">历史最高连击</div>
                   <div className="font-mono font-black text-amber-300">
                     ⚡ {Math.max(best.bestCombo, hud.maxCombo)}
                   </div>
@@ -2450,7 +2451,7 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Timer & Fever Gauge */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 p-2.5">
+            <div className="px-card p-2.5">
               <div className="flex items-center justify-between text-[11px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
                   <Timer className="h-3.5 w-3.5 text-sky-300" />
@@ -2464,9 +2465,9 @@ export function FurryWhackMoleModal({
                   {hud.timeLeft.toFixed(1)}s
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="px-bar mt-1 h-2.5">
                 <div
-                  className="h-full rounded-full transition-all duration-75"
+                  className="px-bar-fill transition-all duration-75"
                   style={{
                     width: `${timePct}%`,
                     backgroundColor:
@@ -2484,9 +2485,9 @@ export function FurryWhackMoleModal({
                   {hud.isFever ? 'MAX ×2!' : `${hud.combo} / ${FEVER_THRESHOLD}`}
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="px-bar mt-1 h-2.5">
                 <div
-                  className="h-full rounded-full transition-all duration-75"
+                  className="px-bar-fill transition-all duration-75"
                   style={{
                     width: `${feverPct}%`,
                     backgroundColor: hud.isFever ? '#e879f9' : '#f59e0b',
@@ -2496,7 +2497,7 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* 5 Critters Field Guide */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 p-2.5">
+            <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-amber-200">
                 <span className="inline-flex items-center gap-1">
                   <Hammer className="h-3.5 w-3.5 text-amber-300" />
@@ -2511,7 +2512,7 @@ export function FurryWhackMoleModal({
                     return (
                       <div
                         key={kind}
-                        className="flex items-center justify-between rounded-md bg-slate-900/70 px-2 py-1"
+                        className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1"
                       >
                         <span className="truncate font-bold text-slate-200">
                           {spec.emoji} {spec.name}
@@ -2530,13 +2531,13 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Keyboard Quick Map */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#121931]/90 px-2.5 py-2 text-[10px] text-slate-300">
+            <div className="px-card px-2.5 py-2 text-[10px] text-slate-300">
               <div className="font-bold text-sky-200">⌨️ 键盘九宫格直敲</div>
               <div className="mt-1 grid grid-cols-3 gap-1 text-center font-mono text-[10px]">
                 {BURROW_LAYOUT.map((b) => (
                   <span
                     key={b.keyLabel}
-                    className="rounded border border-slate-700 bg-slate-900/80 py-0.5 text-amber-200"
+                    className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-0.5 text-amber-200"
                   >
                     {b.keyLabel} / {b.digitLabel}
                   </span>
@@ -2547,7 +2548,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Footer Hint Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#080d1a] px-4 py-1.5 text-[11px] text-slate-400">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
           <span>
             操作：<strong className="text-slate-200">鼠标直击 3×3 地洞</strong> ·{' '}
             <strong className="text-amber-300">Q/W/E · A/S/D · Z/X/C</strong> 或{' '}

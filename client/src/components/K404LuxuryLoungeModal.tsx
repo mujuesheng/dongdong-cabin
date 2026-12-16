@@ -26,6 +26,7 @@ import {
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface K404LuxuryLoungeModalProps {
   open: boolean;
@@ -1507,43 +1508,48 @@ export function K404LuxuryLoungeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+      data-px-theme="lantern"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
+      role="dialog"
+      aria-modal="true"
+      aria-label="K404 星穹豪华观景车厢"
       onClick={onClose}
     >
       <div
-        className="game-no-select relative flex max-h-[calc(100dvh-16px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1030] via-[#150c28] to-[#0e081c] text-amber-50 shadow-2xl"
+        className="px-modal game-no-select relative max-h-[calc(100dvh-16px)] w-full max-w-4xl text-[var(--px-fg)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi Stardust Particle Overlay */}
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* Header Bar */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-400/35 bg-gradient-to-r from-[#241442] via-[#2e1854] to-[#1e1238] px-3.5 py-2">
+        <div className="px-modal-head flex-wrap gap-2 px-3.5 py-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-300/60 bg-amber-400/20 text-base">
-              ✨
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#4a1013] shadow-[inset_0_2px_0_#c9473d,inset_0_-2px_0_#24090c]">
+              <PixelUiIcon name="sparkle" size={18} />
             </span>
             <div className="min-w-0">
-              <div className="truncate text-xs font-black tracking-wide text-amber-200 sm:text-sm">
+              <h2 className="truncate text-xs font-black tracking-wide text-[var(--px-head-fg)] sm:text-sm">
                 K404 星穹豪华观景车厢 · VIP 净化专列
-              </div>
-              <div className="truncate text-[10px] font-bold text-purple-200/80">
-                全景观星穹顶 · 留声机爵士旋律 · 每日特调吧台 +12 🍯
+              </h2>
+              <div className="truncate text-[10px] font-bold text-[#f7c98e]">
+                全景观星穹顶 · 留声机爵士旋律 · 每日特调吧台 +12 蜜罐币
               </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className="rounded-lg border border-amber-400/40 bg-amber-950/70 px-2.5 py-1 text-xs font-black text-amber-200">
-              🍯 {coins}
+            <span className="px-plate text-xs">
+              <PixelUiIcon name="honey" size={14} />
+              <span>{coins}</span>
             </span>
             <button
               type="button"
               onClick={handleToggleLoungeMute}
               aria-label={loungeMuted ? '开启留声机爵士配乐' : '静音留声机配乐'}
               title={loungeMuted ? '开启留声机爵士配乐' : '静音留声机配乐'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/40 bg-[#2b1a4d] text-amber-100 transition hover:bg-[#3c246b]"
+              className="px-btn px-btn-icon"
             >
-              {loungeMuted ? <VolumeX className="h-4 w-4 text-purple-300" /> : <Volume2 className="h-4 w-4 text-amber-300" />}
+              {loungeMuted ? <VolumeX className="h-4 w-4 text-amber-200" /> : <Volume2 className="h-4 w-4 text-amber-300" />}
             </button>
             <button
               type="button"
@@ -1552,7 +1558,7 @@ export function K404LuxuryLoungeModal({
                 onClose();
               }}
               aria-label="离开观景车厢"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/40 bg-[#2b1a4d] text-amber-100 transition hover:bg-[#3c246b]"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1564,7 +1570,7 @@ export function K404LuxuryLoungeModal({
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
             {/* Left / Top: 640x360 Walkable Koi-Density Lounge Canvas + Interactive Hitboxes */}
             <div className="space-y-2 lg:col-span-7">
-              <div className="relative overflow-hidden rounded-xl border-2 border-amber-400/60 bg-[#0c0718] shadow-inner">
+              <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#0c0718] shadow-[inset_0_0_0_2px_var(--px-frame-hi),3px_3px_0_rgba(10,6,4,0.55)]">
                 <canvas
                   ref={canvasRef}
                   width={LOUNGE_W * 2}
@@ -1677,25 +1683,25 @@ export function K404LuxuryLoungeModal({
                   })}
                 </svg>
 
-                <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 rounded-lg border border-amber-300/45 bg-[#120924]/85 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#24090c]/92 px-2 py-0.5 text-[10px] font-black text-amber-200">
                   <span>{activeSceneMeta.emoji}</span>
                   <span>窗景：{activeSceneMeta.label}</span>
                 </div>
                 {loungeToast ? (
                   <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
-                    <div className="rounded-lg border border-amber-300/65 bg-[#140a28]/92 px-2.5 py-1 text-[10px] font-black text-amber-100 shadow-lg">
+                    <div className="border-2 border-amber-300 bg-[#24090c]/95 px-2.5 py-1 text-[10px] font-black text-amber-100">
                       {loungeToast}
                     </div>
                   </div>
                 ) : (
-                  <div className="pointer-events-none absolute right-2 bottom-2 rounded-lg border border-purple-300/40 bg-[#120924]/80 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                  <div className="pointer-events-none absolute right-2 bottom-2 border-2 border-[var(--px-ink)] bg-[#24090c]/90 px-2 py-0.5 text-[10px] font-bold text-[#ffefd4]">
                     {seatedSpot ? '🛋️ 正在卡座赏星海 · 按 WASD 起身' : 'WASD / 点击地毯自由漫步 · 点击沙发可坐下'}
                   </div>
                 )}
               </div>
 
               {/* Touch & Quick Walk Strip for Tablets / Phones + Desktop Hint */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-[#180e2e]/90 px-2.5 py-1.5">
+              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -1703,7 +1709,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('a', false)}
                     onPointerLeave={() => holdMove('a', false)}
                     onPointerCancel={() => holdMove('a', false)}
-                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向左走"
                   >
                     ◀
@@ -1714,7 +1720,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('w', false)}
                     onPointerLeave={() => holdMove('w', false)}
                     onPointerCancel={() => holdMove('w', false)}
-                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向上走"
                   >
                     ▲
@@ -1725,7 +1731,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('s', false)}
                     onPointerLeave={() => holdMove('s', false)}
                     onPointerCancel={() => holdMove('s', false)}
-                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向下走"
                   >
                     ▼
@@ -1736,7 +1742,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('d', false)}
                     onPointerLeave={() => holdMove('d', false)}
                     onPointerCancel={() => holdMove('d', false)}
-                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向右走"
                   >
                     ▶
@@ -1751,7 +1757,7 @@ export function K404LuxuryLoungeModal({
                         LOUNGE_HOTSPOTS.find((s) => s.id === 'sofa')!;
                       handleHotspotClick(spot);
                     }}
-                    className="rounded-lg border border-amber-300/60 bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-100 hover:bg-amber-400/30"
+                    className="px-btn px-btn-accent px-2.5 py-1 text-[11px]"
                   >
                     {nearbySpotId
                       ? `✨ 互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label}`
@@ -1763,13 +1769,13 @@ export function K404LuxuryLoungeModal({
               </div>
 
               {/* 🎵 观景窗景模式切换 */}
-              <div className="rounded-xl border border-purple-400/35 bg-[#20133a]/85 p-2.5">
+              <div className="px-card p-2.5">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
-                    <span>🎵</span>
+                    <PixelUiIcon name="music" size={14} />
                     <span>全景观景窗景模式</span>
                   </div>
-                  <span className="truncate text-[10px] font-semibold text-purple-200/80">
+                  <span className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
                     {activeSceneMeta.desc}
                   </span>
                 </div>
@@ -1781,11 +1787,8 @@ export function K404LuxuryLoungeModal({
                         key={sc.id}
                         type="button"
                         onClick={() => handleSceneChange(sc.id)}
-                        className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-black transition active:scale-95 ${
-                          active
-                            ? 'border-amber-300 bg-gradient-to-b from-amber-400/30 to-purple-600/40 text-amber-100 shadow-sm'
-                            : 'border-purple-400/30 bg-[#140b26] text-purple-200/85 hover:border-amber-300/60 hover:text-amber-100'
-                        }`}
+                        data-active={active ? 'true' : undefined}
+                        className={`px-btn w-full py-1.5 text-xs ${active ? 'px-btn-accent' : ''}`}
                       >
                         <span>{sc.emoji}</span>
                         <span>{sc.label}</span>
@@ -1799,13 +1802,13 @@ export function K404LuxuryLoungeModal({
             {/* Right / Bottom: 🍸 Starlight Bar + 🚂 Express Travel */}
             <div className="flex flex-col justify-between gap-2.5 lg:col-span-5">
               {/* 🍸 星穹海盐特调吧台 */}
-              <div className="rounded-xl border border-amber-400/40 bg-[#20133a]/90 p-2.5 sm:p-3">
+              <div className="px-card p-2.5 sm:p-3">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
                     <span>🍸</span>
                     <span>星穹海盐特调吧台</span>
                   </div>
-                  <span className="rounded-md border border-amber-400/40 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="px-badge text-[10px]">
                     {dailyRewardClaimed ? '免费无限续杯 ✨' : '每日首杯 +12 🍯'}
                   </span>
                 </div>
@@ -1818,32 +1821,32 @@ export function K404LuxuryLoungeModal({
                         key={drink.id}
                         type="button"
                         onClick={() => handleOrderDrink(drink)}
-                        className={`group flex w-full items-center justify-between gap-2 rounded-xl border p-2 text-left transition active:scale-[0.99] ${
+                        className={`group flex w-full cursor-pointer items-center justify-between gap-2 border-2 p-2 text-left transition ${
                           selected
-                            ? 'border-amber-300 bg-gradient-to-r from-[#341c5e] to-[#281548]'
-                            : 'border-purple-400/30 bg-[#150c28]/90 hover:border-amber-300/65 hover:bg-[#231442]'
+                            ? 'border-amber-300 bg-[#521d23] shadow-[inset_0_2px_0_rgba(253,224,71,0.22)]'
+                            : 'border-[var(--px-ink)] bg-[#290f13] hover:border-amber-300/80 hover:bg-[#42181e]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-base"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base"
                             style={{
-                              borderColor: `${drink.accent}88`,
-                              backgroundColor: `${drink.accent}24`,
+                              borderColor: `${drink.accent}cc`,
+                              backgroundColor: `${drink.accent}28`,
                             }}
                           >
                             {drink.emoji}
                           </span>
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-black text-amber-100">
+                            <div className="truncate text-xs font-black text-[#ffefd4]">
                               {drink.name}
                             </div>
-                            <div className="truncate text-[10px] font-semibold text-purple-200/80">
+                            <div className="truncate text-[10px] font-semibold text-[#e6bfa8]">
                               {drink.tagline}
                             </div>
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-200 group-hover:bg-amber-400/30">
+                        <span className="shrink-0 border border-amber-400/70 bg-[#4a1013] px-2 py-0.5 text-[10px] font-black text-amber-200 group-hover:bg-amber-400 group-hover:text-[#361206]">
                           点单品尝
                         </span>
                       </button>
@@ -1853,30 +1856,30 @@ export function K404LuxuryLoungeModal({
 
                 {/* Tasting Feedback Box */}
                 {drinkBanner ? (
-                  <div className="mt-2 rounded-lg border border-amber-300/50 bg-[#140a26] p-2 text-[11px] leading-relaxed">
+                  <div className="mt-2 border-2 border-amber-400/70 bg-[#240b0e] p-2 text-[11px] leading-relaxed">
                     <div className="flex items-center justify-between gap-1 font-black text-amber-200">
                       <span>
                         {drinkBanner.drink.emoji} 已奉上「{drinkBanner.drink.name}」
                       </span>
                       {drinkBanner.rewarded ? (
-                        <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
+                        <span className="border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
                           🎉 +12 🍯
                         </span>
                       ) : (
-                        <span className="text-[10px] text-purple-300">VIP 免费畅饮</span>
+                        <span className="text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-purple-100/90">{drinkBanner.drink.tasteNote}</p>
+                    <p className="mt-0.5 text-[#ffefd4]/95">{drinkBanner.drink.tasteNote}</p>
                   </div>
                 ) : (
-                  <div className="mt-2 rounded-lg border border-purple-400/25 bg-[#140a26]/70 px-2.5 py-2 text-[11px] font-semibold text-purple-200/85">
+                  <div className="mt-2 border-2 border-[var(--px-ink)] bg-[#240b0e] px-2.5 py-2 text-[11px] font-semibold text-[#f0d0ba]">
                     ✨ 净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
                   </div>
                 )}
               </div>
 
               {/* 🚂 快捷发车按钮 */}
-              <div className="rounded-xl border border-amber-400/35 bg-[#1b1033]/90 p-2.5">
+              <div className="px-card p-2.5">
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-200">
                   <TrainFront className="h-3.5 w-3.5 text-amber-300" />
                   <span>K404 星穹专列 · 快捷直达</span>
@@ -1891,7 +1894,7 @@ export function K404LuxuryLoungeModal({
                         loungePlayerRef.current?.stop(0.2);
                         onTravelTo('seaside');
                       }}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-300/70 bg-gradient-to-b from-cyan-500/85 to-blue-700/90 px-3 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 active:scale-95"
+                      className="px-btn flex-1 !bg-[#1d5e8a] !text-white"
                     >
                       <span>🌊</span>
                       <span>直达潮汐海滨镇</span>
@@ -1906,7 +1909,7 @@ export function K404LuxuryLoungeModal({
                         loungePlayerRef.current?.stop(0.2);
                         onTravelTo('station');
                       }}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/70 bg-gradient-to-b from-amber-400 to-amber-600 px-3 py-2 text-xs font-black text-[#261103] shadow-md transition hover:brightness-105 active:scale-95"
+                      className="px-btn px-btn-accent flex-1"
                     >
                       <span>🚉</span>
                       <span>返回森林车站</span>
@@ -1918,7 +1921,7 @@ export function K404LuxuryLoungeModal({
                       soundEngine.playClick();
                       onClose();
                     }}
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-purple-300/40 bg-[#2a194d] px-3 py-2 text-xs font-black text-purple-100 transition hover:bg-[#382266] active:scale-95"
+                    className="px-btn"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                     <span>返回站台</span>

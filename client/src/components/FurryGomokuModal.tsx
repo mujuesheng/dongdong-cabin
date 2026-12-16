@@ -1736,7 +1736,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-3"
+      data-px-theme="manor-purified"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1744,35 +1745,35 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         }
       }}
     >
-      <div className="relative w-full max-w-[1060px] max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-br from-[#1b1429] via-[#171225] to-[#231710] text-amber-50 shadow-2xl">
+      <div className="px-modal relative w-full max-w-[1060px] max-h-[92vh] text-amber-50">
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Header */}
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-amber-400/30 bg-gradient-to-r from-[#2c1a10]/90 via-[#221735]/90 to-[#1c132d]/90 shrink-0">
+        <div className="px-modal-head gap-3 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/60 bg-amber-500/20 text-xl shrink-0">
+            <span className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl shrink-0">
               ♟️
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-extrabold tracking-wide text-amber-100 truncate">
+                <h2 className="text-base sm:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
                   福瑞星辰五子棋
                 </h2>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-amber-300/45 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
                   <Sparkles className="w-3 h-3" /> 15×15 暖木星盘
                 </span>
               </div>
-              <p className="text-[11px] text-amber-200/75 truncate">
+              <p className="text-[11px] text-amber-200/85 truncate">
                 连成五子赢取蜜罐币 · 支持悔棋、棋圣提示与先/后手切换
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-950/70 px-2.5 py-1 text-xs sm:text-sm font-extrabold text-amber-200">
+            <div className="px-plate text-xs sm:text-sm text-amber-200">
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
-            <div className="hidden md:flex items-center gap-1.5 rounded-xl border border-violet-400/40 bg-violet-950/60 px-2.5 py-1 text-xs font-bold text-violet-200">
+            <div className="px-plate hidden md:inline-flex text-xs text-violet-200">
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
               <span>连胜 {stats.currentStreak}</span>
               <span className="text-violet-300/60">|</span>
@@ -1784,7 +1785,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 soundEngine.playClick();
                 onClose();
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-300/40 bg-slate-900/70 text-amber-100 hover:bg-rose-600/80 hover:border-rose-300 transition-colors cursor-pointer"
+              className="px-close"
               title="关闭 (ESC)"
               aria-label="关闭五子棋"
             >
@@ -1798,7 +1799,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           {/* Left: Handcrafted 15x15 Wooden-Starlight Goban */}
           <div className="flex flex-col items-center justify-center shrink-0">
             <div
-              className="relative rounded-2xl p-1.5 bg-gradient-to-br from-amber-500/35 via-amber-800/40 to-violet-500/25 border border-amber-300/50"
+              className="relative p-1.5 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
               style={{
                 width: 'min(568px, 69vh, calc(100vw - 36px))',
                 height: 'min(568px, 69vh, calc(100vw - 36px))',
@@ -1806,7 +1807,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             >
               <canvas
                 ref={canvasRef}
-                className={`w-full h-full rounded-xl block select-none ${
+                className={`w-full h-full block select-none ${
                   isPlayerTurn ? 'cursor-pointer' : 'cursor-default'
                 }`}
                 onMouseMove={(e) => {
@@ -1824,17 +1825,17 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               />
 
               {/* Compact Top Status Pill Overlaid Cleanly */}
-              <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-slate-950/80 px-3 py-0.5 text-[11px] font-bold text-amber-100 backdrop-blur-xs whitespace-nowrap">
+              <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-3 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
                 {status === 'playing' ? (
                   aiThinking ? (
                     <>
-                      <span className="inline-block h-2 w-2 rounded-full bg-violet-400 animate-pulse" />
+                      <span className="inline-block h-2 w-2 rounded-full px-keep-circle bg-violet-400 animate-pulse" />
                       <span>{opponent.shortName} 落子思考中…</span>
                     </>
                   ) : (
                     <>
                       <span
-                        className={`inline-block h-2.5 w-2.5 rounded-full border ${
+                        className={`inline-block h-2.5 w-2.5 rounded-full px-keep-circle border ${
                           playerStone === 1
                             ? 'bg-slate-900 border-sky-300'
                             : 'bg-white border-slate-400'
@@ -1857,7 +1858,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           {/* Right: Opponent Selection, Live Reaction, Match Controls & Stats */}
           <div className="w-full lg:w-[376px] flex flex-col justify-between gap-2.5 min-h-0">
             {/* 1. 3 Progressive Opponents Selector */}
-            <div className="rounded-xl border border-amber-400/30 bg-slate-900/65 p-2.5">
+            <div className="px-card p-2.5">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[11px] font-bold tracking-wide text-amber-200/85">
                   选择福瑞棋手（难度渐进）
@@ -1875,10 +1876,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       key={opp.id}
                       type="button"
                       onClick={() => startNewGame(opp.id, playerSide)}
-                      className={`relative flex flex-col items-center rounded-xl border px-1.5 py-2 text-center transition-all cursor-pointer ${
+                      className={`relative flex flex-col items-center border-2 px-1.5 py-2 text-center transition-all cursor-pointer ${
                         selected
-                          ? `bg-gradient-to-b ${opp.activeTabClass} scale-[1.01]`
-                          : 'border-slate-700/80 bg-slate-950/55 text-slate-300 hover:border-amber-400/50 hover:bg-slate-800/70'
+                          ? `bg-gradient-to-b ${opp.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
+                          : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/80 hover:border-amber-400/70 hover:bg-[#331e11]'
                       }`}
                     >
                       <span className="text-xl leading-none">{opp.emoji}</span>
@@ -1889,7 +1890,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                         {opp.tierLabel} · +{opp.reward}🍯
                       </span>
                       {wins > 0 && (
-                        <span className="mt-1 rounded-full bg-emerald-500/20 border border-emerald-400/45 px-1.5 py-px text-[10px] font-bold text-emerald-200">
+                        <span className="mt-1 bg-emerald-950 border border-emerald-400/60 px-1.5 py-px text-[10px] font-bold text-emerald-200">
                           胜 {wins}
                         </span>
                       )}
@@ -1900,10 +1901,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             </div>
 
             {/* 2. Active Opponent Profile & Chinese Speech Bubble */}
-            <div className={`rounded-xl border ${opponent.accentRing} bg-gradient-to-br from-slate-900/90 to-[#1f1633]/90 p-3`}>
+            <div className={`px-card border-2 ${opponent.accentRing} p-3`}>
               <div className="flex items-center gap-2.5">
                 <div
-                  className={`flex h-11 w-11 items-center justify-center rounded-xl border bg-gradient-to-br ${opponent.avatarBg} text-2xl shrink-0`}
+                  className={`flex h-11 w-11 items-center justify-center border-2 bg-gradient-to-br ${opponent.avatarBg} text-2xl shrink-0`}
                 >
                   {opponent.emoji}
                 </div>
@@ -1912,36 +1913,36 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                     <span className="text-sm font-extrabold text-amber-100 truncate">
                       {opponent.name}
                     </span>
-                    <span className={`rounded-md border px-1.5 py-px text-[10px] font-bold ${opponent.badgeClass}`}>
+                    <span className={`border px-1.5 py-px text-[10px] font-bold ${opponent.badgeClass}`}>
                       {opponent.stars} {opponent.tierLabel}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-300/85 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-amber-100/75 mt-0.5 leading-snug">
                     {opponent.titleDesc}
                   </p>
                 </div>
               </div>
 
               {/* Speech Bubble */}
-              <div className="relative mt-2.5 rounded-xl border border-amber-300/35 bg-amber-950/45 px-3 py-2 text-xs leading-relaxed text-amber-100">
+              <div className="relative mt-2.5 border-2 border-amber-400/45 bg-[#22140a] px-3 py-2 text-xs leading-relaxed text-amber-100">
                 <span className="font-bold text-amber-300 mr-1">「{opponent.shortName}」</span>
                 <span>{speech}</span>
               </div>
             </div>
 
             {/* 3. Side Selector (执黑先手 / 执白后手) & Versus Strip */}
-            <div className="rounded-xl border border-amber-400/30 bg-slate-900/65 p-2.5 space-y-2">
+            <div className="px-card p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-base">{playerEmoji}</span>
                   <span className="font-bold text-amber-100 truncate max-w-[110px]">
                     {character.nickname}
                   </span>
-                  <span className="rounded-md bg-slate-800 border border-slate-600 px-1.5 py-px text-[10px] font-bold text-amber-200 shrink-0">
+                  <span className="px-badge text-[10px] shrink-0">
                     {playerStone === 1 ? '⚫ 执黑' : '⚪ 执白'}
                   </span>
                 </div>
-                <span className="text-[11px] text-slate-400 shrink-0">
+                <span className="text-[11px] text-amber-200/70 shrink-0">
                   手数 {moves.length}
                   {lastAiMs !== null ? ` · AI ${lastAiMs}ms` : ''}
                 </span>
@@ -1953,10 +1954,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   onClick={() => {
                     if (playerSide !== 'black') startNewGame(opponentId, 'black');
                   }}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                     playerSide === 'black'
-                      ? 'border-amber-300 bg-amber-500/25 text-amber-100'
-                      : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/50'
+                      ? 'border-amber-300 bg-amber-600/35 text-amber-100'
+                      : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
                   }`}
                 >
                   <span>⚫</span>
@@ -1967,10 +1968,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   onClick={() => {
                     if (playerSide !== 'white') startNewGame(opponentId, 'white');
                   }}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                     playerSide === 'white'
-                      ? 'border-amber-300 bg-amber-500/25 text-amber-100'
-                      : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/50'
+                      ? 'border-amber-300 bg-amber-600/35 text-amber-100'
+                      : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
                   }`}
                 >
                   <span>⚪</span>
@@ -1982,12 +1983,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             {/* 4. Result Banner (only when game ended) OR Quick Tip Strip */}
             {status !== 'playing' ? (
               <div
-                className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
+                className={`border-2 p-2.5 flex items-center justify-between gap-2 ${
                   status === 'player_won'
-                    ? 'border-amber-300/80 bg-gradient-to-r from-amber-500/25 to-emerald-500/20'
+                    ? 'border-amber-300 bg-[#3a250d]'
                     : status === 'ai_won'
-                      ? 'border-rose-400/60 bg-rose-950/50'
-                      : 'border-sky-400/60 bg-sky-950/50'
+                      ? 'border-rose-400/80 bg-[#3a1218]'
+                      : 'border-sky-400/80 bg-[#10253a]'
                 }`}
               >
                 <div className="min-w-0">
@@ -2009,7 +2010,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                     <button
                       type="button"
                       onClick={() => startNewGame(nextOpponentId, playerSide)}
-                      className="rounded-lg border border-violet-300 bg-violet-500/35 px-2.5 py-1.5 text-xs font-extrabold text-white hover:bg-violet-500/55 transition-colors cursor-pointer"
+                      className="px-btn text-xs"
                     >
                       挑战下一位 →
                     </button>
@@ -2017,14 +2018,14 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   <button
                     type="button"
                     onClick={() => startNewGame(opponentId, playerSide)}
-                    className="rounded-lg border border-amber-300 bg-amber-500/35 px-2.5 py-1.5 text-xs font-extrabold text-amber-50 hover:bg-amber-500/55 transition-colors cursor-pointer"
+                    className="px-btn px-btn-accent text-xs"
                   >
                     再来一局
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-700/70 bg-slate-950/45 px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+              <div className="border-2 border-[var(--px-ink)] bg-[#20130a] px-3 py-2 text-[11px] text-amber-100/85 flex items-center justify-between gap-2">
                 <span>
                   {hintCell
                     ? `💡 棋圣提示：建议落子 ${formatCoord(hintCell.row, hintCell.col)}`
@@ -2042,10 +2043,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 type="button"
                 disabled={!canUndo}
                 onClick={handleUndo}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-2.5 text-xs font-extrabold transition-all ${
                   canUndo
-                    ? 'border-sky-400/60 bg-sky-500/20 text-sky-100 hover:bg-sky-500/35 cursor-pointer'
-                    : 'border-slate-700/60 bg-slate-900/40 text-slate-500 cursor-not-allowed'
+                    ? 'border-sky-400/75 bg-[#112a40] text-sky-100 hover:brightness-115 cursor-pointer'
+                    : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
                 }`}
               >
                 <Undo2 className="w-3.5 h-3.5" />
@@ -2056,10 +2057,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 type="button"
                 disabled={!isPlayerTurn}
                 onClick={handleHint}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-2.5 text-xs font-extrabold transition-all ${
                   isPlayerTurn
-                    ? 'border-emerald-400/65 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/35 cursor-pointer'
-                    : 'border-slate-700/60 bg-slate-900/40 text-slate-500 cursor-not-allowed'
+                    ? 'border-emerald-400/75 bg-[#103025] text-emerald-100 hover:brightness-115 cursor-pointer'
+                    : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
                 }`}
               >
                 <Lightbulb className="w-3.5 h-3.5" />
@@ -2069,7 +2070,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               <button
                 type="button"
                 onClick={() => startNewGame(opponentId, playerSide)}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/65 bg-amber-500/20 py-2.5 text-xs font-extrabold text-amber-100 hover:bg-amber-500/35 transition-all cursor-pointer"
+                className="px-btn px-btn-accent py-2.5 text-xs"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>重开</span>

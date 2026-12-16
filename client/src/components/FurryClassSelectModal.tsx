@@ -201,7 +201,7 @@ export function FurryClassSelectModal({
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:p-1.5"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-4 [@media(max-height:540px)]:p-1.5"
     >
       <div
         ref={modalRef}

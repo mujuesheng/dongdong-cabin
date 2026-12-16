@@ -2840,36 +2840,37 @@ export function FurryNeonBreakoutModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-3 backdrop-blur-xs"
+      data-px-theme="arcade"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-[960px] flex-col overflow-hidden rounded-2xl border-2 border-cyan-400/80 bg-[#0b0e1f] text-slate-100 shadow-[0_0_42px_rgba(34,211,238,0.28)]"
+        className="px-modal max-h-[92vh] w-full max-w-[960px] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-cyan-500/35 bg-gradient-to-r from-[#181036] via-[#111938] to-[#1a1030] px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-pink-400/60 bg-pink-500/15 text-lg">
+            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
               🧱
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-white sm:text-base">
+                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
                   福瑞霓虹像素打砖块
                 </h2>
-                <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+                <span className="px-plate text-[10px]">
                   {hud.loop > 0 ? `无尽 Loop+${hud.loop + 1}` : `第 ${currentStage.number}/5 关`}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-[var(--px-muted)]">
                 {currentStage.emoji} {currentStage.name} · {currentStage.subtitle}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-200">
+            <div className="px-plate py-1 text-xs text-amber-200">
               <span>🍯</span>
               <span>{walletCoins}</span>
             </div>
@@ -2877,7 +2878,7 @@ export function FurryNeonBreakoutModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="flex h-8 items-center gap-1 rounded-lg border border-slate-600/80 bg-slate-800/80 px-2.5 text-xs font-bold text-slate-100 transition hover:border-cyan-400/70 hover:bg-slate-700/80 disabled:opacity-40"
+              className="px-btn disabled:opacity-40"
               title="暂停 / 继续 (P)"
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -2886,7 +2887,7 @@ export function FurryNeonBreakoutModal({
             <button
               type="button"
               onClick={() => startFreshRun(0)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/80 text-slate-200 transition hover:border-pink-400/70 hover:text-pink-200"
+              className="px-btn px-btn-icon"
               title="重新开始"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -2894,7 +2895,7 @@ export function FurryNeonBreakoutModal({
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/80 text-slate-200 transition hover:border-cyan-400/70 hover:text-cyan-200"
+              className="px-btn px-btn-icon"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2902,7 +2903,7 @@ export function FurryNeonBreakoutModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/50 bg-rose-500/15 text-rose-200 transition hover:bg-rose-500/30"
+              className="px-close"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -2914,7 +2915,7 @@ export function FurryNeonBreakoutModal({
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
           {/* Playfield Canvas Container */}
           <div className="relative flex flex-1 items-center justify-center">
-            <div className="relative w-full max-w-[680px] overflow-hidden rounded-xl border border-cyan-400/45 bg-[#090b18]">
+            <div className="relative w-full max-w-[680px] overflow-hidden border-2 border-[var(--px-ink)] bg-[#090b18] shadow-[4px_4px_0_0_#070412]">
               <canvas
                 ref={canvasRef}
                 width={CANVAS_W}
@@ -2929,8 +2930,8 @@ export function FurryNeonBreakoutModal({
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090c1d]/82 px-5 text-center backdrop-blur-[2px]">
-                  <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-pink-400/50 bg-pink-500/15 px-3 py-0.5 text-[11px] font-bold text-pink-200">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                  <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{playerEmoji} {character.nickname} 的霓虹弹球挑战</span>
                   </div>
@@ -2954,10 +2955,10 @@ export function FurryNeonBreakoutModal({
                             e.stopPropagation();
                             startFreshRun(st.index);
                           }}
-                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                          className={`px-btn text-[11px] ${
                             unlocked
-                              ? 'border-cyan-400/55 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/30'
-                              : 'cursor-not-allowed border-slate-700/70 bg-slate-900/60 text-slate-500'
+                              ? ''
+                              : 'cursor-not-allowed opacity-45'
                           }`}
                         >
                           {st.emoji} {st.number}关
@@ -2972,7 +2973,7 @@ export function FurryNeonBreakoutModal({
                       e.stopPropagation();
                       startFreshRun(0);
                     }}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-cyan-300 bg-gradient-to-r from-cyan-500 via-sky-500 to-fuchsia-500 px-6 py-2.5 text-sm font-black text-white shadow-lg transition hover:brightness-110 active:scale-95"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>开始挑战（第 1 关）</span>
@@ -2986,7 +2987,7 @@ export function FurryNeonBreakoutModal({
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090c1d]/80 px-4 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
                   <div className="text-3xl">⏸️</div>
                   <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
                   <p className="mt-1 text-xs text-slate-300">
@@ -2999,7 +3000,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         togglePause();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/80 bg-cyan-500/85 px-5 py-2 text-xs font-black text-slate-950 transition hover:bg-cyan-400"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       <span>继续游戏 (P)</span>
@@ -3010,7 +3011,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         startFreshRun(0);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-100 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>重开</span>
@@ -3021,16 +3022,16 @@ export function FurryNeonBreakoutModal({
 
               {/* Stage Clear Overlay */}
               {hud.phase === 'stageClear' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090c1d]/84 px-4 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/94 px-4 text-center">
                   <div className="text-3xl">✨</div>
                   <h3 className="mt-1 text-2xl font-black text-cyan-200">
                     {currentStage.emoji} {currentStage.name} 通关！
                   </h3>
                   <div className="mt-2 flex items-center gap-3 text-xs font-bold">
-                    <span className="rounded-lg border border-amber-400/60 bg-amber-500/20 px-3 py-1 text-amber-200">
+                    <span className="px-plate px-3 py-1 text-amber-200">
                       🍯 获得 +{hud.lastRewardCoins} 蜜罐币
                     </span>
-                    <span className="rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3 py-1 text-cyan-200">
+                    <span className="px-plate px-3 py-1 text-cyan-200">
                       总分 {hud.score}
                     </span>
                   </div>
@@ -3040,7 +3041,7 @@ export function FurryNeonBreakoutModal({
                       e.stopPropagation();
                       advanceNextStage();
                     }}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-2.5 text-sm font-black text-slate-950 transition hover:brightness-110"
+                    className="px-btn px-btn-accent mt-4 px-6 py-2.5 text-sm"
                   >
                     <Zap className="h-4 w-4 fill-current" />
                     <span>
@@ -3054,7 +3055,7 @@ export function FurryNeonBreakoutModal({
 
               {/* Full 5-Stage Victory Overlay */}
               {hud.phase === 'victory' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120922]/88 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120922]/94 px-5 text-center">
                   <div className="text-4xl">👑</div>
                   <h3 className="mt-1 text-2xl font-black text-amber-200">
                     全 5 关制霸！暗影机甲首领已击破！
@@ -3071,7 +3072,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         startEndlessLoop();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-fuchsia-300 bg-gradient-to-r from-fuchsia-500 to-amber-500 px-5 py-2 text-xs font-black text-white transition hover:brightness-110"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <Zap className="h-4 w-4" />
                       <span>继续挑战无尽 Loop+ (+1命)</span>
@@ -3082,7 +3083,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         startFreshRun(0);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/60 bg-cyan-500/20 px-4 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/35"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>重新从第 1 关</span>
@@ -3093,7 +3094,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -3103,7 +3104,7 @@ export function FurryNeonBreakoutModal({
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/86 px-5 text-center backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-5 text-center">
                   <div className="text-3xl">💫</div>
                   <h3 className="mt-1 text-2xl font-black text-rose-200">弹球能量耗尽</h3>
                   <p className="mt-1 text-xs text-slate-300">
@@ -3113,7 +3114,7 @@ export function FurryNeonBreakoutModal({
                     <strong className="text-cyan-300">{hud.maxCombo}x</strong>
                   </p>
                   {hud.lastRewardCoins > 0 && (
-                    <div className="mt-2 rounded-lg border border-amber-400/60 bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-200">
+                    <div className="px-plate mt-2 px-3 py-1 text-xs text-amber-200">
                       🍯 结算奖励 +{hud.lastRewardCoins} 蜜罐币（本局累计 +{hud.totalSessionCoins} 🍯）
                     </div>
                   )}
@@ -3124,7 +3125,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         startFreshRun(0);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-gradient-to-r from-cyan-500 to-fuchsia-500 px-5 py-2 text-xs font-black text-white transition hover:brightness-110"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>再来一局</span>
@@ -3135,7 +3136,7 @@ export function FurryNeonBreakoutModal({
                         e.stopPropagation();
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -3148,9 +3149,9 @@ export function FurryNeonBreakoutModal({
           {/* Right Compact Side Panel */}
           <div className="flex w-full shrink-0 flex-col gap-2.5 lg:w-[236px]">
             {/* Score & Lives Card */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-3">
+            <div className="px-card p-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-400">当前得分</span>
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
                   <Trophy className="h-3 w-3" />
                   最高 {best.bestScore}
@@ -3160,8 +3161,8 @@ export function FurryNeonBreakoutModal({
                 {hud.score.toLocaleString()}
               </div>
 
-              <div className="mt-2.5 flex items-center justify-between border-t border-slate-700/70 pt-2">
-                <span className="text-[11px] font-bold text-slate-400">生命</span>
+              <div className="mt-2.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-2">
+                <span className="text-[11px] font-bold text-[var(--px-muted)]">生命</span>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: MAX_LIVES }).map((_, idx) => (
                     <Heart
@@ -3177,20 +3178,20 @@ export function FurryNeonBreakoutModal({
               </div>
 
               <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">
+                <span className="text-[var(--px-muted)]">
                   连击 <strong className="text-amber-300">{hud.combo}x</strong>
                 </span>
-                <span className="text-slate-400">
+                <span className="text-[var(--px-muted)]">
                   在场弹球 <strong className="text-cyan-300">{hud.ballCount}/{MAX_BALLS}</strong>
                 </span>
               </div>
             </div>
 
             {/* Active Buff Timers */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-3">
+            <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span>⚡ 生效道具</span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] text-[var(--px-muted)]">
                   剩砖 {hud.bricksRemaining}
                 </span>
               </div>
@@ -3208,10 +3209,10 @@ export function FurryNeonBreakoutModal({
                   return (
                     <div
                       key={item.key}
-                      className={`rounded-lg border px-2 py-1.5 transition ${
+                      className={`border-2 px-2 py-1.5 transition ${
                         active
-                          ? 'border-cyan-400/60 bg-slate-800/95'
-                          : 'border-slate-800 bg-slate-900/60 opacity-55'
+                          ? 'border-cyan-400 bg-[#1a1338]'
+                          : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] opacity-55'
                       }`}
                     >
                       <div className="flex items-center justify-between text-[10px] font-bold">
@@ -3222,9 +3223,9 @@ export function FurryNeonBreakoutModal({
                           {active ? `${item.val.toFixed(1)}s` : '--'}
                         </span>
                       </div>
-                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-800">
+                      <div className="px-bar mt-1 h-1.5">
                         <div
-                          className="h-full rounded-full transition-all duration-100"
+                          className="px-bar-fill transition-all duration-100"
                           style={{
                             width: `${pct}%`,
                             backgroundColor: item.meta.color,
@@ -3238,7 +3239,7 @@ export function FurryNeonBreakoutModal({
             </div>
 
             {/* 6 Power-Ups Legend */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-3">
+            <div className="px-card p-3">
               <div className="mb-1.5 text-[11px] font-bold text-slate-300">
                 🎁 6种掉落道具
               </div>
@@ -3255,7 +3256,7 @@ export function FurryNeonBreakoutModal({
             </div>
 
             {/* 5-Stage Roadmap */}
-            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-3">
+            <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span>🗺️ 关卡进度</span>
                 <span className="text-[10px] text-amber-300">最高第 {best.maxStage} 关</span>
@@ -3267,12 +3268,12 @@ export function FurryNeonBreakoutModal({
                   return (
                     <div
                       key={st.index}
-                      className={`flex items-center justify-between rounded-md px-2 py-1 text-[10px] font-bold ${
+                      className={`flex items-center justify-between border px-2 py-1 text-[10px] font-bold ${
                         isCurrent
-                          ? 'border border-cyan-400/60 bg-cyan-500/20 text-white'
+                          ? 'border-cyan-400 bg-cyan-500/20 text-white'
                           : isCleared
-                            ? 'bg-emerald-500/10 text-emerald-300'
-                            : 'bg-slate-900/50 text-slate-400'
+                            ? 'border-emerald-500/50 bg-emerald-950/60 text-emerald-300'
+                            : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
                       }`}
                     >
                       <span className="truncate">
@@ -3290,7 +3291,7 @@ export function FurryNeonBreakoutModal({
         </div>
 
         {/* Footer Hint Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#090b19] px-4 py-1.5 text-[11px] text-slate-400">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 text-[11px] text-[var(--px-muted)]">
           <span>
             控制：<strong className="text-slate-200">鼠标移动</strong> /{' '}
             <strong className="text-slate-200">A·D</strong> /{' '}

@@ -258,7 +258,8 @@ export function TownTrophyHallModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="东东小镇全站成就殿堂"
@@ -269,124 +270,93 @@ export function TownTrophyHallModal({
         }
       }}
     >
-      {/* Golden-Mahogany Stardew Trophy Hall Outer Frame */}
-      <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] border-[4px] border-[#d99b26]"
-        style={{
-          background:
-            'linear-gradient(180deg, #4b2314 0%, #3a1a0e 16%, #2f140b 100%)',
-          boxShadow:
-            '0 24px 70px rgba(0,0,0,0.75), inset 0 0 0 2px rgba(254, 240, 138, 0.35)',
-        }}
-      >
-        {/* Decorative Brass Corner Rivets */}
-        <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] shadow-inner z-20" />
-        <span className="pointer-events-none absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] shadow-inner z-20" />
-        <span className="pointer-events-none absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] shadow-inner z-20" />
-        <span className="pointer-events-none absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#fef08a] to-[#b45309] shadow-inner z-20" />
-
-        {/* ==================== Mahogany Hall Header ==================== */}
-        <div
-          className="relative shrink-0 px-4 sm:px-5 pt-4 pb-3.5 border-b-2 border-[#b4741a]/70"
-          style={{
-            background:
-              'linear-gradient(135deg, #5e2c18 0%, #451e10 55%, #37160b 100%)',
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Title Crest */}
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde047] via-[#f59e0b] to-[#b45309] border-2 border-[#fef08a] shadow-[0_0_20px_rgba(251,191,36,0.45)] shrink-0">
-                <PixelUiIcon name="trophy" size={24} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-black tracking-wide text-[#fef3c7] drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]">
-                    东东小镇 · 全站成就殿堂
-                  </h2>
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/50">
-                    <PixelUiIcon name="sparkle" size={14} />
-                    {summary.total} 项全球成就
-                  </span>
-                </div>
-                <p className="text-xs text-[#e7c79a]/90 mt-0.5">
-                  记录你在田园生活、地牢肉鸽、躺平宿舍、三大剧情副本与 29 款游艺街机中的每一步闪耀足迹
-                </p>
-              </div>
+      {/* 16-Bit Warm-Oak Commercial RPG Trophy Hall Window */}
+      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
+        {/* ==================== Oak Ribbon Header ==================== */}
+        <div className="px-modal-head flex-wrap gap-3 px-4 py-3 sm:px-5">
+          {/* Title Crest */}
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="trophy" size={22} />
             </div>
-
-            {/* Wallet + Close */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
-              {onOpenDailyQuests && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onOpenDailyQuests();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#f59e0b]/80 bg-[#5a2d12] px-3 py-2 text-xs font-black text-[#fef08a] shadow-sm transition hover:bg-[#78350f] cursor-pointer"
-                >
-                  <PixelUiIcon name="notes" size={16} />
-                  <span>每日悬赏</span>
-                </button>
-              )}
-              <div
-                className="relative flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 border-[#f59e0b]/80 shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #5a2d12 0%, #3b1c0b 100%)',
-                }}
-              >
-                <PixelUiIcon name="honey" size={20} />
-                <div className="flex flex-col leading-tight">
-                  <span className="text-[10px] font-semibold text-[#fcd34d]/85">
-                    蜜罐币钱包
-                  </span>
-                  <span className="text-sm sm:text-base font-black text-[#fef08a] tabular-nums">
-                    {honeyCoins.toLocaleString()}
-                  </span>
-                </div>
-                {toast && (
-                  <span
-                    key={toast.id}
-                    className="absolute -bottom-3 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-[#facc15] text-[#451a03] shadow border border-[#fef08a] animate-bounce"
-                  >
-                    <span>+{toast.coins}</span>
-                    <PixelUiIcon name="honey" size={12} />
-                  </span>
-                )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl">
+                  东东小镇 · 全站成就殿堂
+                </h2>
+                <span className="px-badge hidden sm:inline-flex">
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span>{summary.total} 项全球成就</span>
+                </span>
               </div>
+              <p className="mt-0.5 text-xs font-semibold text-[#fde59c]/90">
+                记录你在田园生活、地牢肉鸽、躺平宿舍、三大剧情副本与 29 款游艺街机中的每一步闪耀足迹
+              </p>
+            </div>
+          </div>
 
+          {/* Wallet + Close */}
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-2.5">
+            {onOpenDailyQuests && (
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
-                  onClose();
+                  onOpenDailyQuests();
                 }}
-                className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#2a120a]/80 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/70 hover:border-[#fbbf24] transition-colors cursor-pointer"
-                aria-label="关闭成就殿堂"
+                className="px-btn"
               >
-                <X className="w-5 h-5" />
+                <PixelUiIcon name="notes" size={15} />
+                <span>每日悬赏</span>
               </button>
+            )}
+            <div className="px-plate relative px-3 py-1.5">
+              <PixelUiIcon name="honey" size={18} />
+              <div className="flex flex-col leading-tight">
+                <span className="text-[10px] font-bold text-[#fde59c]/85">
+                  蜜罐币钱包
+                </span>
+                <span className="text-sm font-black tabular-nums text-[#fef08a] sm:text-base">
+                  {honeyCoins.toLocaleString()}
+                </span>
+              </div>
+              {toast && (
+                <span
+                  key={toast.id}
+                  className="absolute -bottom-3 right-1 inline-flex items-center gap-0.5 border-2 border-[var(--px-ink)] bg-[#facc15] px-1.5 py-0.5 text-[10px] font-black text-[#381e0c] animate-bounce"
+                >
+                  <span>+{toast.coins}</span>
+                  <PixelUiIcon name="honey" size={12} />
+                </span>
+              )}
             </div>
-          </div>
 
-          {/* ==================== Overall Progress & Claim-All Bar ==================== */}
-          <div
-            className="mt-3.5 p-3 sm:p-3.5 rounded-xl border border-[#d99b26]/55 flex flex-col sm:flex-row sm:items-center gap-3"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(35, 14, 7, 0.72) 0%, rgba(56, 24, 12, 0.78) 100%)',
-            }}
-          >
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="px-close"
+              aria-label="关闭成就殿堂"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* ==================== Overall Progress, Claim-All & Story Relics Band ==================== */}
+        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#4a2612] px-4 py-3 text-[#fff3d1] sm:px-5">
+          {/* Overall Progress & Claim-All Bar */}
+          <div className="flex flex-col gap-3 border-2 border-[var(--px-ink)] bg-[#361b0c] p-3 shadow-[inset_0_2px_0_rgba(255,224,150,0.12),inset_0_-2px_0_rgba(0,0,0,0.45)] sm:flex-row sm:items-center sm:p-3.5">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
                   <PixelUiIcon name="star" size={16} />
                   <span className="font-extrabold text-[#fef3c7]">
                     {summary.unlocked} / {summary.total} 成就已解锁
                   </span>
-                  <span className="text-[#d6b384] font-semibold">
+                  <span className="font-semibold text-[#e7c79a]">
                     ({summary.pct}%)
                   </span>
                 </div>
@@ -397,7 +367,7 @@ export function TownTrophyHallModal({
                       {summary.claimed}/{summary.total}
                     </strong>
                   </span>
-                  <span className="hidden sm:inline-flex items-center gap-1">
+                  <span className="hidden items-center gap-1 sm:inline-flex">
                     累计赏金{' '}
                     <strong className="inline-flex items-center gap-0.5 text-[#fbbf24]">
                       <span>{summary.earnedCoins}/{summary.totalRewardPool}</span>
@@ -407,15 +377,13 @@ export function TownTrophyHallModal({
                 </div>
               </div>
 
-              {/* Gleaming Golden Progress Bar */}
-              <div className="h-3 w-full rounded-full bg-[#1f0d06] border border-[#92400e]/80 overflow-hidden p-[1px]">
+              {/* 16-Bit Segmented Golden Progress Bar */}
+              <div className="px-bar h-3.5 w-full">
                 <div
-                  className="h-full rounded-full transition-all duration-500 ease-out relative"
+                  className="px-bar-fill transition-all duration-300"
                   style={{
                     width: `${summary.pct}%`,
-                    background:
-                      'linear-gradient(90deg, #d97706 0%, #f59e0b 45%, #fde047 100%)',
-                    boxShadow: '0 0 12px rgba(251, 191, 36, 0.6)',
+                    backgroundColor: '#f59e0b',
                   }}
                 />
               </div>
@@ -426,30 +394,28 @@ export function TownTrophyHallModal({
               <button
                 type="button"
                 onClick={handleClaimAll}
-                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm text-[#451a03] border-2 border-[#fef08a] shadow-[0_0_22px_rgba(251,191,36,0.55)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #fef08a 0%, #fbbf24 52%, #d97706 100%)',
-                }}
+                className="px-btn px-btn-accent shrink-0 px-4 py-2 text-xs sm:text-sm"
               >
-                <PixelUiIcon name="chest" size={18} className="animate-bounce" />
+                <PixelUiIcon name="chest" size={16} className="animate-bounce" />
                 <span>一键领取全部奖励</span>
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#451a03]/15 text-[#451a03] text-[11px] font-black">
+                <span className="inline-flex items-center gap-0.5 border border-[var(--px-ink)] bg-[#351b09]/15 px-1.5 py-0.5 text-[11px] font-black text-[#351b09]">
                   <span>+{summary.unclaimedCoins}</span>
-                  <PixelUiIcon name="honey" size={13} />
+                  <PixelUiIcon name="honey" size={12} />
                 </span>
               </button>
             ) : (
-              <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#b4741a]/45 bg-[#2a120a]/60 text-xs font-bold text-[#d6b384]">
-                <PixelUiIcon name="check" size={15} />
-                {summary.claimed === summary.total
-                  ? '全站荣誉已圆满集齐！'
-                  : '暂无待领取赏金'}
+              <div className="px-plate shrink-0 px-3 py-2 text-xs">
+                <PixelUiIcon name="check" size={14} />
+                <span>
+                  {summary.claimed === summary.total
+                    ? '全站荣誉已圆满集齐！'
+                    : '暂无待领取赏金'}
+                </span>
               </div>
             )}
           </div>
 
-          {/* ==================== 3 Story Dungeon Relic Pedestals ==================== */}
+          {/* 3 Story Dungeon Relic Pedestals */}
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
             {STORY_TROPHY_SHELF.map((item) => {
               const unlocked = storySave.clearedBooks.includes(item.bookId);
@@ -457,10 +423,10 @@ export function TownTrophyHallModal({
               return (
                 <div
                   key={item.bookId}
-                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition ${
+                  className={`flex items-center gap-2.5 border-2 px-3 py-2 transition ${
                     unlocked
-                      ? `bg-gradient-to-r ${item.accent} shadow-md`
-                      : 'border-[#78350f]/50 bg-[#1f0d06]/70 opacity-75'
+                      ? `bg-gradient-to-r ${item.accent}`
+                      : 'border-[var(--px-ink)] bg-[#261208] opacity-80'
                   }`}
                 >
                   <span className={`inline-flex shrink-0 items-center justify-center ${unlocked ? '' : 'grayscale opacity-50'}`}>
@@ -472,16 +438,16 @@ export function TownTrophyHallModal({
                         {item.title}
                       </span>
                       <span
-                        className={`shrink-0 rounded px-1.5 py-0.2 text-[9px] font-black ${
+                        className={`shrink-0 border px-1.5 py-0.5 text-[9px] font-black ${
                           unlocked
-                            ? 'bg-emerald-400/25 text-emerald-200'
-                            : 'bg-black/40 text-amber-200/60'
+                            ? 'border-emerald-400/60 bg-emerald-950/75 text-emerald-200'
+                            : 'border-[var(--px-ink)] bg-black/45 text-amber-200/75'
                         }`}
                       >
                         {unlocked ? '已陈列' : '待解锁'}
                       </span>
                     </div>
-                    <div className="truncate text-[10px] font-semibold text-[#e7c79a]/80">
+                    <div className="truncate text-[10px] font-semibold text-[#e7c79a]">
                       {item.landmark} · 死法图鉴 {deathsFound}
                     </div>
                   </div>
@@ -492,36 +458,27 @@ export function TownTrophyHallModal({
         </div>
 
         {/* ==================== Category Filter Tabs ==================== */}
-        <div
-          className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-[#b4741a]/50 flex flex-wrap items-center gap-2"
-          style={{
-            background:
-              'linear-gradient(180deg, #421f11 0%, #34170c 100%)',
-          }}
-        >
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b-2 border-[var(--px-ink)] bg-[#5a3118] px-4 py-2.5 sm:px-5">
           {/* All Tab */}
           <button
             type="button"
             onClick={() => handleSelectTab('all')}
-            className={`relative shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all cursor-pointer ${
-              activeTab === 'all'
-                ? 'bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#451a03] border-[#fef9c3] shadow-[0_3px_10px_rgba(245,158,11,0.4)]'
-                : 'bg-[#2a120a]/75 text-[#e7c79a] border-[#78350f]/70 hover:border-[#d97706] hover:text-[#fef3c7]'
-            }`}
+            data-active={activeTab === 'all' ? 'true' : undefined}
+            className="px-tab shrink-0"
           >
-            <PixelUiIcon name="trophy" size={16} />
+            <PixelUiIcon name="trophy" size={15} />
             <span>全部 {TOWN_ACHIEVEMENTS.length}</span>
             <span
-              className={`ml-0.5 px-1.5 py-0.2 rounded text-[10px] font-black ${
+              className={`ml-0.5 border border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
                 activeTab === 'all'
-                  ? 'bg-[#451a03]/15 text-[#451a03]'
-                  : 'bg-black/25 text-[#fcd34d]'
+                  ? 'bg-[#381e0c]/15 text-[#381e0c]'
+                  : 'bg-[#2a170b]/55 text-[#fde59c]'
               }`}
             >
               {summary.unlocked}/{summary.total}
             </span>
             {summary.unclaimedReady > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ef4444] text-white text-[10px] font-black flex items-center justify-center border border-[#fef08a] shadow">
+              <span className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#dc3b3b] px-1 text-[10px] font-black text-white">
                 {summary.unclaimedReady}
               </span>
             )}
@@ -536,25 +493,22 @@ export function TownTrophyHallModal({
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelectTab(cat.id)}
-                className={`relative shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#451a03] border-[#fef9c3] shadow-[0_3px_10px_rgba(245,158,11,0.4)]'
-                    : 'bg-[#2a120a]/75 text-[#e7c79a] border-[#78350f]/70 hover:border-[#d97706] hover:text-[#fef3c7]'
-                }`}
+                data-active={isActive ? 'true' : undefined}
+                className="px-tab shrink-0"
               >
-                <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={16} />
+                <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={15} />
                 <span>{cat.label}</span>
                 <span
-                  className={`ml-0.5 px-1.5 py-0.2 rounded text-[10px] font-black ${
+                  className={`ml-0.5 border border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
                     isActive
-                      ? 'bg-[#451a03]/15 text-[#451a03]'
-                      : 'bg-black/25 text-[#fcd34d]'
+                      ? 'bg-[#381e0c]/15 text-[#381e0c]'
+                      : 'bg-[#2a170b]/55 text-[#fde59c]'
                   }`}
                 >
                   {st.unlocked}/{st.total}
                 </span>
                 {st.claimable > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ef4444] text-white text-[10px] font-black flex items-center justify-center border border-[#fef08a] shadow">
+                  <span className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#dc3b3b] px-1 text-[10px] font-black text-white">
                     {st.claimable}
                   </span>
                 )}
@@ -565,13 +519,13 @@ export function TownTrophyHallModal({
 
         {/* ==================== Celebration Toast Banner ==================== */}
         {toast && (
-          <div className="shrink-0 px-4 sm:px-5 pt-2.5 bg-[#f7ebd0]">
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border-2 border-[#f59e0b] bg-gradient-to-r from-[#fef3c7] via-[#fde68a] to-[#fef3c7] text-[#78350f] text-xs sm:text-sm font-extrabold shadow-sm">
+          <div className="shrink-0 bg-[#ebd1a1] px-4 pt-2.5 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#fef3c7] px-3.5 py-2 text-xs font-extrabold text-[#3b210e] shadow-[inset_0_2px_0_#fffbeb,3px_3px_0_rgba(42,23,11,0.3)] sm:text-sm">
               <div className="flex items-center gap-2">
                 <PixelUiIcon name="firework" size={16} />
                 <span>{toast.text}</span>
               </div>
-              <span className="shrink-0 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-[#b45309] text-[#fef08a] font-black text-xs">
+              <span className="px-badge shrink-0">
                 <span>+{toast.coins}</span>
                 <PixelUiIcon name="honey" size={13} />
               </span>
@@ -581,13 +535,15 @@ export function TownTrophyHallModal({
 
         {/* ==================== Parchment Trophy Cards Grid ==================== */}
         <div
-          className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5"
+          className="min-h-0 flex-1 overflow-y-auto p-4 text-[var(--px-fg)] sm:p-5"
           style={{
-            background:
-              'linear-gradient(180deg, #f7ebd0 0%, #f1dfb9 55%, #ebd4a5 100%)',
+            backgroundColor: '#ebd1a1',
+            backgroundImage:
+              'radial-gradient(rgba(92, 48, 16, 0.12) 1px, transparent 1px)',
+            backgroundSize: '12px 12px',
           }}
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             {visibleStatuses.map((item) => {
               const { def, clampedProgress, pct, unlocked, claimed, claimable } =
                 item;
@@ -597,17 +553,17 @@ export function TownTrophyHallModal({
               return (
                 <div
                   key={def.id}
-                  className={`relative rounded-xl p-3.5 border-2 transition-all duration-200 flex flex-col justify-between gap-3 ${
+                  className={`px-card relative flex flex-col justify-between gap-3 p-3.5 transition-all duration-150 ${
                     claimable
-                      ? 'bg-gradient-to-br from-[#fffbeb] via-[#fef3c7] to-[#fde68a]/80 border-[#f59e0b] shadow-[0_6px_20px_rgba(217,119,6,0.28)]'
+                      ? '!bg-[#fff7d6]'
                       : claimed
-                        ? 'bg-gradient-to-br from-[#fffdf7] to-[#f8eccf] border-[#d9a441] shadow-sm'
-                        : 'bg-[#fdf6e4]/90 border-[#cfa974]/80 hover:border-[#b4741a]'
-                  } ${isJustClaimed ? 'ring-2 ring-[#f59e0b] scale-[1.01]' : ''}`}
+                        ? '!bg-[#fffaf0]'
+                        : '!bg-[#f6e6c4]'
+                  } ${isJustClaimed ? 'outline-2 outline-[#d97706]' : ''}`}
                 >
                   {/* Claimable Shimmer Corner Tag */}
                   {claimable && (
-                    <span className="absolute -top-2 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#f59e0b] to-[#ea580c] text-white shadow border border-[#fef08a]">
+                    <span className="absolute -top-2.5 right-3 inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#ea580c] px-2 py-0.5 text-[10px] font-black text-[#fffbeb]">
                       <PixelUiIcon name="sparkle" size={12} />
                       <span>可领取赏金</span>
                     </span>
@@ -617,28 +573,28 @@ export function TownTrophyHallModal({
                   <div className="flex items-start gap-3">
                     {/* Medallion */}
                     <div
-                      className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl shrink-0 border-2 transition-all ${
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] text-2xl transition-all ${
                         unlocked
-                          ? 'bg-gradient-to-br from-[#fef08a] via-[#fbbf24] to-[#d97706] border-[#fffbeb] shadow-[0_4px_12px_rgba(217,119,6,0.38)]'
-                          : 'bg-[#e7d4b1] border-[#bfa06e] grayscale-[55%] opacity-80'
+                          ? 'bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-3px_0_#b47822]'
+                          : 'bg-[#dec59a] grayscale-[55%] opacity-80'
                       }`}
                     >
-                      <span className="drop-shadow-sm">{def.emoji}</span>
+                      <span>{def.emoji}</span>
                     </div>
 
                     {/* Text Body */}
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <h3
-                          className={`text-sm sm:text-[15px] font-black truncate ${
-                            unlocked ? 'text-[#451a03]' : 'text-[#6b4423]'
+                          className={`truncate text-sm font-black sm:text-[15px] ${
+                            unlocked ? 'text-[#2a170b]' : 'text-[#5c361a]'
                           }`}
                         >
                           {def.title}
                         </h3>
                         {activeTab === 'all' && (
                           <span
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold border"
+                            className="inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-bold"
                             style={{
                               backgroundColor: catMeta.badgeBg,
                               color: catMeta.badgeText,
@@ -650,36 +606,34 @@ export function TownTrophyHallModal({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#7c5230] mt-1 leading-relaxed">
+                      <p className="mt-1 text-xs leading-relaxed text-[#6b4222]">
                         {def.desc}
                       </p>
                     </div>
                   </div>
 
                   {/* Bottom Row: Progress Bar + Action Button / Stamp */}
-                  <div className="flex items-center gap-3 pt-1 border-t border-[#d4b079]/50">
+                  <div className="flex items-center gap-3 border-t-2 border-[#d4b079]/70 pt-2">
                     {/* Progress Meter */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex items-center justify-between text-[11px] font-bold">
                         <span
                           className={
-                            unlocked ? 'text-[#b45309]' : 'text-[#8c6239]'
+                            unlocked ? 'text-[#9a3412]' : 'text-[#754a26]'
                           }
                         >
                           {unlocked ? '已达成' : '当前进度'}
                         </span>
-                        <span className="tabular-nums text-[#5c3317] font-extrabold">
+                        <span className="font-extrabold tabular-nums text-[#3b210e]">
                           {clampedProgress} / {def.target}
                         </span>
                       </div>
-                      <div className="h-2 w-full rounded-full bg-[#e3cba0] border border-[#c49f68]/70 overflow-hidden">
+                      <div className="px-bar h-2.5 w-full">
                         <div
-                          className="h-full rounded-full transition-all duration-500"
+                          className="px-bar-fill transition-all duration-300"
                           style={{
                             width: `${pct}%`,
-                            background: unlocked
-                              ? 'linear-gradient(90deg, #d97706 0%, #f59e0b 55%, #facc15 100%)'
-                              : 'linear-gradient(90deg, #9a6b3e 0%, #c08a4b 100%)',
+                            backgroundColor: unlocked ? '#f59e0b' : '#b47822',
                           }}
                         />
                       </div>
@@ -691,28 +645,18 @@ export function TownTrophyHallModal({
                         <button
                           type="button"
                           onClick={() => handleClaimSingle(def.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black text-[#451a03] border-2 border-[#fef08a] shadow-[0_0_16px_rgba(245,158,11,0.55)] hover:brightness-105 active:scale-95 transition-all cursor-pointer"
-                          style={{
-                            background:
-                              'linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #d97706 100%)',
-                          }}
+                          className="px-btn px-btn-accent px-3 py-1.5 text-xs"
                         >
                           <span>领取 +{def.rewardCoins}</span>
                           <PixelUiIcon name="honey" size={13} />
                         </button>
                       ) : claimed ? (
-                        <div
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-black border-2 border-[#d99b26] text-[#92400e] shadow-inner select-none"
-                          style={{
-                            background:
-                              'linear-gradient(180deg, #fef9c3 0%, #fde68a 100%)',
-                          }}
-                        >
+                        <div className="inline-flex select-none items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fde68a] px-2.5 py-1 text-xs font-black text-[#451a03]">
                           <PixelUiIcon name="check" size={14} />
                           <span>已领取</span>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-[#ebdab7] text-[#7c5230] border border-[#c8a36c]">
+                        <div className="inline-flex items-center gap-1 border-2 border-[#a87c3e] bg-[#e9ce9c] px-2.5 py-1 text-xs font-extrabold text-[#4a2612]">
                           <span>+{def.rewardCoins}</span>
                           <PixelUiIcon name="honey" size={13} />
                         </div>
@@ -725,14 +669,8 @@ export function TownTrophyHallModal({
           </div>
         </div>
 
-        {/* ==================== Cozy Mahogany Footer ==================== */}
-        <div
-          className="shrink-0 px-4 sm:px-5 py-2.5 border-t-2 border-[#b4741a]/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#e7c79a]"
-          style={{
-            background:
-              'linear-gradient(180deg, #3f1d10 0%, #2d130a 100%)',
-          }}
-        >
+        {/* ==================== Cozy Oak Footer ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2.5 text-[11px] text-[#fff3d1] sm:px-5">
           <span className="inline-flex flex-wrap items-center gap-1">
             <PixelUiIcon name="sparkle" size={14} />
             <span>所有领取的</span>
@@ -742,7 +680,7 @@ export function TownTrophyHallModal({
             </strong>
             <span>自动同步至全站钱包，可用于风语酒馆扭蛋、农场洒水器与躺平宿舍强化商店。</span>
           </span>
-          <span className="font-bold text-[#fcd34d]/90">
+          <span className="font-bold text-[#fde59c]">
             ESC 或点击外部关闭
           </span>
         </div>

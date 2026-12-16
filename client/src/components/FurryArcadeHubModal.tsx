@@ -503,7 +503,7 @@ export function FurryArcadeHubModal({
       {!activeMini && (
         <div
           data-px-theme="arcade"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 backdrop-blur-xs sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2.5 sm:p-4"
           onClick={onClose}
         >
           <div
@@ -591,7 +591,7 @@ export function FurryArcadeHubModal({
                     <PixelUiIcon name={cat.icon} size={15} />
                     <span>{cat.label}</span>
                     {cat.id !== 'all' && (
-                      <span className="rounded-[2px] bg-black/30 px-1 text-[10px] opacity-85">{count}</span>
+                      <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[10px] opacity-90">{count}</span>
                     )}
                   </button>
                 );
@@ -664,7 +664,7 @@ export function FurryArcadeHubModal({
       {activeMini === 'skyrunner3d' && (
         <Suspense
           fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+            <div data-px-theme="arcade" className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/90 p-4">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 animate-pulse">
                   <PixelUiIcon name="cube3d" size={24} />
@@ -674,8 +674,8 @@ export function FurryArcadeHubModal({
                 <div className="text-sm font-black tracking-wide text-cyan-200">
                   加载 3D 星穹滑翔跑酷中...
                 </div>
-                <div className="h-2 w-40 overflow-hidden rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
-                  <div className="h-full w-1/2 animate-pulse bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400" />
+                <div className="px-bar h-2.5 w-40">
+                  <div className="px-bar-fill w-1/2 animate-pulse bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400" />
                 </div>
               </div>
             </div>
@@ -789,7 +789,7 @@ export function FurryArcadeHubModal({
       {activeMini === 'demidovich' && (
         <Suspense
           fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 animate-pulse">
                   <PixelUiIcon name="book" size={24} />
@@ -813,7 +813,7 @@ export function FurryArcadeHubModal({
       {activeMini === 'leetcode100' && (
         <Suspense
           fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 animate-pulse">
                   <PixelUiIcon name="keyboard" size={24} />
@@ -837,7 +837,7 @@ export function FurryArcadeHubModal({
       {activeMini === 'gaokao' && (
         <Suspense
           fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
               <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 animate-pulse">
                   <PixelUiIcon name="book" size={24} />

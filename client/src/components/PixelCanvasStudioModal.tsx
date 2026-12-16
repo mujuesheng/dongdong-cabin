@@ -29,6 +29,7 @@ import {
 } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins } from '../lib/townEconomy';
+import { PixelUiIcon } from './PixelUiIcons';
 
 type CanvasTool = 'brush' | 'fill' | 'eraser' | 'eyedropper';
 
@@ -134,7 +135,7 @@ function TemplateThumb({ template }: { template: MuralTemplate }) {
       ref={ref}
       width={32}
       height={32}
-      className="h-9 w-9 shrink-0 rounded-md border border-[#b8864b] bg-[#fffaf0]"
+      className="h-9 w-9 shrink-0 border-2 border-[var(--px-ink)] bg-[#fffaf0]"
       style={{ imageRendering: 'pixelated' }}
     />
   );
@@ -733,32 +734,37 @@ export function PixelCanvasStudioModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-5"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label="东东小屋·像素画板与客厅挂画工坊"
       onClick={onClose}
     >
       <div
-        className="stardew-wood flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Warm Artist-Easel Header */}
-        <div className="flex items-center justify-between gap-3 border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-xl">
-              🎨
+        <div className="px-modal-head flex-wrap gap-3 px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="decor" size={20} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
+                <h2 className="text-base font-black text-[var(--px-head-fg)] sm:text-lg">
                   东东小屋·像素画板与客厅挂画工坊
                 </h2>
                 {!firstRewardClaimed && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#c89454] bg-[#fde08d] px-2 py-0.5 text-[11px] font-black text-[#593318]">
-                    <Sparkles className="h-3 w-3 text-amber-700" />
-                    首画挂墙 +15 🍯
+                  <span className="px-badge">
+                    <Sparkles className="h-3 w-3 text-[#fde047]" />
+                    <span>首画挂墙 +15</span>
+                    <PixelUiIcon name="honey" size={12} />
                   </span>
                 )}
               </div>
-              <p className="text-xs font-semibold text-[#754822]">
+              <p className="text-xs font-semibold text-[#fde59c]/90">
                 手绘专属 16×16 像素艺术，装裱挂上一楼客厅墙面，或一键导出 256×256 高清 PNG！
               </p>
             </div>
@@ -767,21 +773,21 @@ export function PixelCanvasStudioModal({
             type="button"
             onClick={onClose}
             aria-label="关闭像素画板"
-            className="rounded-lg p-1.5 text-[#593318] hover:bg-[#593318]/10"
+            className="px-close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Status Toast Banner */}
         {statusToast && (
           <div
-            className={`border-b-2 px-5 py-2 text-xs font-black ${
+            className={`border-b-2 border-[var(--px-ink)] px-5 py-2 text-xs font-black ${
               statusToast.tone === 'gold'
-                ? 'border-[#d97706] bg-[#fef08a] text-[#713f12]'
+                ? 'bg-[#fef08a] text-[#451a03]'
                 : statusToast.tone === 'green'
-                ? 'border-[#16a34a] bg-[#dcfce7] text-[#14532d]'
-                : 'border-[#c89454] bg-[#fff5d6] text-[#593318]'
+                ? 'bg-[#dcfce7] text-[#14532d]'
+                : 'bg-[#fff5d6] text-[#3b210e]'
             }`}
           >
             {statusToast.text}
@@ -789,23 +795,20 @@ export function PixelCanvasStudioModal({
         )}
 
         {/* Main Easel Studio Body */}
-        <div className="flex-1 overflow-y-auto bg-[#fbf3df] p-4 text-[#3d2210] sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-4 text-[var(--px-fg)] sm:p-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Palette */}
             <div className="flex flex-col gap-3.5">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
-              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-2">
+              <div className="px-card flex flex-wrap items-center gap-1.5 p-2">
                 <button
                   type="button"
                   onClick={() => {
                     setTool('brush');
                     soundEngine.playClick();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1.5 text-xs font-black transition-all ${
-                    tool === 'brush'
-                      ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                      : 'border-[#e5c799] bg-[#fff5e1] text-[#6b4226] hover:border-[#b8864b]'
-                  }`}
+                  data-active={tool === 'brush' ? 'true' : undefined}
+                  className={`px-btn text-xs ${tool === 'brush' ? 'px-btn-accent' : ''}`}
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   <span>✏️ 画笔</span>
@@ -817,11 +820,8 @@ export function PixelCanvasStudioModal({
                     setTool('fill');
                     soundEngine.playClick();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1.5 text-xs font-black transition-all ${
-                    tool === 'fill'
-                      ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                      : 'border-[#e5c799] bg-[#fff5e1] text-[#6b4226] hover:border-[#b8864b]'
-                  }`}
+                  data-active={tool === 'fill' ? 'true' : undefined}
+                  className={`px-btn text-xs ${tool === 'fill' ? 'px-btn-accent' : ''}`}
                 >
                   <PaintBucket className="h-3.5 w-3.5" />
                   <span>🪣 油漆桶填充</span>
@@ -833,11 +833,8 @@ export function PixelCanvasStudioModal({
                     setTool('eraser');
                     soundEngine.playClick();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1.5 text-xs font-black transition-all ${
-                    tool === 'eraser'
-                      ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                      : 'border-[#e5c799] bg-[#fff5e1] text-[#6b4226] hover:border-[#b8864b]'
-                  }`}
+                  data-active={tool === 'eraser' ? 'true' : undefined}
+                  className={`px-btn text-xs ${tool === 'eraser' ? 'px-btn-accent' : ''}`}
                 >
                   <Eraser className="h-3.5 w-3.5" />
                   <span>🧽 橡皮擦</span>
@@ -849,11 +846,8 @@ export function PixelCanvasStudioModal({
                     setTool('eyedropper');
                     soundEngine.playClick();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1.5 text-xs font-black transition-all ${
-                    tool === 'eyedropper'
-                      ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                      : 'border-[#e5c799] bg-[#fff5e1] text-[#6b4226] hover:border-[#b8864b]'
-                  }`}
+                  data-active={tool === 'eyedropper' ? 'true' : undefined}
+                  className={`px-btn text-xs ${tool === 'eyedropper' ? 'px-btn-accent' : ''}`}
                 >
                   <Pipette className="h-3.5 w-3.5" />
                   <span>💧 吸管取色</span>
@@ -865,10 +859,11 @@ export function PixelCanvasStudioModal({
                     setMirrorMode((m) => !m);
                     soundEngine.playClick();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1.5 text-xs font-black transition-all ${
+                  data-active={mirrorMode ? 'true' : undefined}
+                  className={`px-btn text-xs ${
                     mirrorMode
-                      ? 'border-[#9f1239] bg-[#fecdd3] text-[#881337] shadow-[0_2px_0_0_#9f1239]'
-                      : 'border-[#e5c799] bg-[#fff5e1] text-[#6b4226] hover:border-[#b8864b]'
+                      ? '!border-[#881337] !bg-[#fecdd3] !text-[#881337]'
+                      : ''
                   }`}
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
@@ -883,11 +878,8 @@ export function PixelCanvasStudioModal({
                       soundEngine.playClick();
                     }}
                     title="显示/隐藏网格线"
-                    className={`inline-flex items-center gap-1 rounded-lg border-2 px-2 py-1.5 text-xs font-bold transition-all ${
-                      showGridLines
-                        ? 'border-[#8b5a2b] bg-[#f7e1b5] text-[#593318]'
-                        : 'border-[#e5c799] bg-[#fff5e1] text-[#8b5a2b]'
-                    }`}
+                    data-active={showGridLines ? 'true' : undefined}
+                    className={`px-btn px-btn-icon ${showGridLines ? 'px-btn-accent' : ''}`}
                   >
                     <Grid3X3 className="h-3.5 w-3.5" />
                   </button>
@@ -897,12 +889,12 @@ export function PixelCanvasStudioModal({
                     onClick={handleUndo}
                     disabled={undoStack.length === 0}
                     title="撤销上一步 (Ctrl+Z)"
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-[#d4a66a] bg-[#fff5e1] px-2.5 py-1.5 text-xs font-black text-[#593318] transition-all hover:border-[#8b5a2b] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
                     <span>↩️ 撤销</span>
                     {undoStack.length > 0 && (
-                      <span className="rounded bg-[#593318]/15 px-1 text-[10px]">
+                      <span className="border border-[var(--px-ink)] bg-[#381e0c]/15 px-1 text-[10px]">
                         {undoStack.length}
                       </span>
                     )}
@@ -912,7 +904,7 @@ export function PixelCanvasStudioModal({
                     type="button"
                     onClick={handleClearCanvas}
                     disabled={paintedPixelCount === 0}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-[#e5b3a3] bg-[#fff1ee] px-2.5 py-1.5 text-xs font-black text-[#991b1b] transition-all hover:border-[#dc2626] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="px-btn text-xs !text-[#881337] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <span>🧹 清空</span>
                   </button>
@@ -920,8 +912,8 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Wooden Easel Canvas Stage */}
-              <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#b8864b] bg-[#eed7ad] p-3.5 sm:p-4">
-                <div className="rounded-xl border-4 border-[#593318] bg-[#8b522c] p-1.5 shadow-[0_4px_0_0_#3d2210]">
+              <div className="px-card flex flex-col items-center justify-center !bg-[#e6c996] p-3.5 sm:p-4">
+                <div className="border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]">
                   <canvas
                     ref={editorCanvasRef}
                     width={EDITOR_CANVAS_PX}
@@ -934,11 +926,11 @@ export function PixelCanvasStudioModal({
                       setHoverCell(null);
                     }}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="block h-[272px] w-[272px] cursor-crosshair touch-none select-none rounded-sm border-2 border-[#3d2210] bg-[#fffdf7] sm:h-[320px] sm:w-[320px]"
+                    className="block h-[272px] w-[272px] cursor-crosshair touch-none select-none border-2 border-[#2a170b] bg-[#fffdf7] sm:h-[320px] sm:w-[320px]"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 </div>
-                <div className="mt-2.5 flex w-full max-w-[336px] items-center justify-between text-[11px] font-bold text-[#6b4226]">
+                <div className="mt-2.5 flex w-full max-w-[336px] items-center justify-between text-[11px] font-bold text-[#4a2612]">
                   <span>
                     {hoverCell
                       ? `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})`
@@ -951,19 +943,19 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* 24-Color Stardew / Neon Palette */}
-              <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
+              <div className="px-card p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-[#593318]">
-                    <Palette className="h-3.5 w-3.5 text-amber-700" />
+                  <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                    <Palette className="h-3.5 w-3.5 text-amber-800" />
                     <span>24 色绒谷·霓虹调色盘</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#754822]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#6b4222]">
                     <span
-                      className="inline-block h-4 w-4 rounded border-2 border-[#593318]"
+                      className="inline-block h-4 w-4 border-2 border-[var(--px-ink)]"
                       style={{ backgroundColor: activeColor }}
                     />
                     <span>{activeColorName}</span>
-                    <span className="font-mono text-[10px] opacity-75">
+                    <span className="font-mono text-[10px] opacity-80">
                       {activeColor.toUpperCase()}
                     </span>
                   </div>
@@ -984,10 +976,10 @@ export function PixelCanvasStudioModal({
                           soundEngine.playClick();
                         }}
                         style={{ backgroundColor: hex }}
-                        className={`h-7 w-full rounded-md border-2 transition-transform ${
+                        className={`h-7 w-full cursor-pointer border-2 transition-transform ${
                           selected
-                            ? 'scale-110 border-[#3d2210] ring-2 ring-[#facc15] ring-offset-1'
-                            : 'border-[#593318]/40 hover:scale-105 hover:border-[#3d2210]'
+                            ? 'scale-110 border-[var(--px-ink)] outline-2 outline-[#facc15]'
+                            : 'border-[#593318]/50 hover:scale-105 hover:border-[var(--px-ink)]'
                         }`}
                       />
                     );
@@ -999,23 +991,23 @@ export function PixelCanvasStudioModal({
             {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Actions */}
             <div className="flex flex-col gap-3.5">
               {/* Live Miniature Living Room Wall Preview */}
-              <div className="rounded-xl border-2 border-[#c89454] bg-[#fffaf0] p-3">
+              <div className="px-card p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-[#593318]">
-                    <Frame className="h-3.5 w-3.5 text-amber-700" />
+                  <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                    <Frame className="h-3.5 w-3.5 text-amber-800" />
                     <span>🖼️ 客厅墙面挂画实时预览</span>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                    className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-[10px] font-black ${
                       hasSavedOnWall
-                        ? 'bg-[#dcfce7] text-[#166534]'
-                        : 'bg-[#fef3c7] text-[#92400e]'
+                        ? 'bg-[#dcfce7] text-[#14532d]'
+                        : 'bg-[#fef3c7] text-[#78350f]'
                     }`}
                   >
                     {hasSavedOnWall ? '已挂墙展示' : '待挂墙'}
                   </span>
                 </div>
-                <div className="overflow-hidden rounded-lg border-2 border-[#593318] bg-[#f3dfc0]">
+                <div className="overflow-hidden border-2 border-[var(--px-ink)] bg-[#f3dfc0]">
                   <canvas
                     ref={previewCanvasRef}
                     width={224}
@@ -1024,18 +1016,18 @@ export function PixelCanvasStudioModal({
                     style={{ imageRendering: 'pixelated' }}
                   />
                 </div>
-                <p className="mt-2 text-[11px] font-semibold text-[#754822]">
+                <p className="mt-2 text-[11px] font-semibold text-[#6b4222]">
                   保存后将自动装裱在金边橡木画框中，挂在一楼客厅大床上方墙面！
                 </p>
               </div>
 
               {/* 4 Built-in Starter Templates */}
-              <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
+              <div className="px-card p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-black text-[#593318]">
+                  <span className="text-xs font-black text-[#3b210e]">
                     🌟 4 款可爱像素入门模板
                   </span>
-                  <span className="text-[10px] font-bold text-[#8b5a2b]">点击一键载入</span>
+                  <span className="text-[10px] font-bold text-[#754a26]">点击一键载入</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {MURAL_TEMPLATES.map((tpl) => (
@@ -1043,14 +1035,14 @@ export function PixelCanvasStudioModal({
                       key={tpl.id}
                       type="button"
                       onClick={() => handleApplyTemplate(tpl)}
-                      className="flex items-center gap-2 rounded-lg border-2 border-[#e2be8a] bg-[#fff5e1] p-2 text-left transition-all hover:border-[#8b5a2b] hover:bg-[#fde8bc]"
+                      className="flex cursor-pointer items-center gap-2 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-2 text-left transition-all hover:bg-[#fae094]"
                     >
                       <TemplateThumb template={tpl} />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-black text-[#3d2210]">
+                        <div className="truncate text-xs font-black text-[#3b210e]">
                           {tpl.emoji} {tpl.name}
                         </div>
-                        <div className="text-[10px] font-semibold text-[#8b5a2b]">16×16 像素</div>
+                        <div className="text-[10px] font-semibold text-[#754a26]">16×16 像素</div>
                       </div>
                     </button>
                   ))}
@@ -1062,25 +1054,26 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleSaveToWall}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#451a03] bg-[#f59e0b] px-4 py-2.5 text-sm font-black text-[#fffbeb] shadow-[0_3px_0_0_#78350f] transition-all hover:bg-[#d97706] active:translate-y-0.5 active:shadow-none"
+                  className="px-btn px-btn-accent w-full py-2.5 text-sm"
                 >
-                  <span>🖼️ 挂到客厅墙上 (保存)</span>
+                  <PixelUiIcon name="save" size={16} />
+                  <span>挂到客厅墙上 (保存)</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleExportPng}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#593318] bg-[#fff5d6] px-4 py-2 text-xs font-black text-[#3d2210] shadow-[0_2px_0_0_#593318] transition-all hover:bg-[#fde08d] active:translate-y-0.5 active:shadow-none"
+                  className="px-btn w-full py-2 text-xs"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>⬇️ 导出高清 256×256 PNG</span>
+                  <span>导出高清 256×256 PNG</span>
                 </button>
 
                 {hasSavedOnWall && (
                   <button
                     type="button"
                     onClick={handleUnhangWall}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d4a66a] bg-transparent px-3 py-1.5 text-[11px] font-bold text-[#8b5a2b] hover:bg-[#593318]/10 hover:text-[#593318]"
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3 py-1.5 text-[11px] font-bold text-[#6b4222] hover:bg-[#ebd1a1] hover:text-[#3b210e]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>暂时取下客厅墙面挂画</span>

@@ -4591,7 +4591,7 @@ export function LyingFlatGame({
               <div
                 aria-hidden="true"
                 onClick={() => setTopMenuOpen(false)}
-                className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[1px]"
+                className="fixed inset-0 z-[70] bg-[#06050c]/65"
               />
               <div
                 role="menu"
@@ -5111,7 +5111,7 @@ export function LyingFlatGame({
                       type="button"
                       onClick={sk.onClick}
                       disabled={isWaiting || isOnCd}
-                      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition ${
+                      className={`relative flex flex-col justify-between overflow-hidden border-2 px-2.5 py-1.5 text-left transition ${
                         isActive
                           ? sk.activeBtnClass
                           : isReady
@@ -5616,7 +5616,7 @@ export function LyingFlatGame({
 
         {/* Lobby Overlay (compact-adaptive on mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#070612]/78 p-2.5 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-2">
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2.5 sm:p-4 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-2">
             <div className="px-modal my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl">
               <div className="px-modal-head px-4 py-2.5 sm:px-5">
                 <div className="flex items-center gap-2">
@@ -5782,7 +5782,7 @@ export function LyingFlatGame({
 
         {/* Victory / Defeat Overlay */}
         {(hud.phase === 'victory' || hud.phase === 'defeat') && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#070612]/78 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2.5 sm:p-4">
             <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-md text-center">
               <div className="px-modal-head justify-center">
                 <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
@@ -5851,7 +5851,7 @@ export function LyingFlatGame({
         {/* 🍯 Honey Coin Permanent Shop & Dormitory Skins Modal */}
         {shopOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040e]/82 p-2 backdrop-blur-xs sm:p-3"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/82 p-2 sm:p-3"
             onClick={() => setShopOpen(false)}
           >
             <div
@@ -6078,7 +6078,7 @@ export function LyingFlatGame({
         {/* 📖 Interactive Dormitory Buildings & Dream Hunter Encyclopedia Modal */}
         {codexOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#05030e]/82 p-2 backdrop-blur-xs sm:p-3"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/82 p-2 sm:p-3"
             onClick={() => setCodexOpen(false)}
           >
             <div

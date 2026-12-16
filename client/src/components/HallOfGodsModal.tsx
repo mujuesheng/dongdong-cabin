@@ -151,7 +151,7 @@ export function HallOfGodsModal({
       aria-modal="true"
       aria-label="众神殿堂 24 Boss 雕像单挑"
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:p-1.5"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-4 [@media(max-height:540px)]:p-1.5"
     >
       <div
         ref={modalRef}

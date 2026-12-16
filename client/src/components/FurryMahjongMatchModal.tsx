@@ -1775,7 +1775,8 @@ export function FurryMahjongMatchModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
+      data-px-theme="train"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-3"
       onClick={() => {
         soundEngine.playClick();
         onClose();
@@ -1810,29 +1811,26 @@ export function FurryMahjongMatchModal({
 
       <div
         ref={modalCardRef}
-        className="relative flex w-full max-w-5xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-gradient-to-b from-[#173026] via-[#10241c] to-[#0a1712] text-amber-50"
-        style={{
-          boxShadow: '0 0 0 3px #091410, 0 18px 0 rgba(0, 0, 0, 0.35)',
-        }}
+        className="px-modal relative w-full max-w-5xl max-h-[92vh] text-amber-50"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Header Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-[#12261e]/95 px-4 py-2.5">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-amber-300/70 bg-gradient-to-b from-amber-200 to-amber-400 text-xl text-slate-950">
+            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-b from-amber-200 to-amber-400 text-xl text-slate-950">
               🀄
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-black tracking-wide text-amber-100 sm:text-lg">
+                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
                   福瑞像素麻将连连看
                 </h2>
-                <span className="hidden rounded-md border border-emerald-400/40 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 sm:inline">
+                <span className="px-badge hidden sm:inline-flex text-[10px]">
                   上海立体麻将 · 100%有解发牌
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-200/80">
+              <p className="text-[11px] text-emerald-200/85">
                 {speciesEmoji} {character.nickname} · 消除成对自由麻将牌，赢取小镇蜜罐币！
               </p>
             </div>
@@ -1840,7 +1838,7 @@ export function FurryMahjongMatchModal({
 
           <div className="flex items-center gap-2">
             {/* Unified Honey Coin Balance */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/45 bg-amber-950/60 px-2.5 py-1 text-xs font-black text-amber-200">
+            <div className="px-plate text-xs text-amber-200">
               <span>🍯</span>
               <span className="font-mono text-sm text-amber-100">{honeyCoins}</span>
             </div>
@@ -1851,7 +1849,7 @@ export function FurryMahjongMatchModal({
                 soundEngine.playClick();
                 onClose();
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/35 bg-emerald-950/80 text-amber-100 transition hover:border-amber-300 hover:bg-emerald-900"
+              className="px-close"
               aria-label="关闭窗口"
               title="关闭 (ESC)"
             >
@@ -1861,7 +1859,7 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Layout Selector + Live HUD Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-[#0d1d17] px-4 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-4 py-2">
           {/* 3 Progressive Layouts */}
           <div className="flex flex-wrap items-center gap-1.5">
             {LAYOUTS.map((layout) => {
@@ -1872,10 +1870,10 @@ export function FurryMahjongMatchModal({
                   key={layout.id}
                   type="button"
                   onClick={() => startNewGame(layout.id)}
-                  className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left transition ${
+                  className={`flex items-center gap-1.5 border-2 px-2.5 py-1.5 text-left transition cursor-pointer ${
                     active
                       ? `${layout.accentClass} font-black`
-                      : 'border-emerald-700/60 bg-emerald-950/60 text-emerald-100 hover:border-amber-300/50 hover:bg-emerald-900/60'
+                      : 'border-[var(--px-ink)] bg-[#142c23] text-emerald-100 hover:border-amber-300/70 hover:bg-[#1a3a2e]'
                   }`}
                 >
                   <span className="text-sm leading-none">{layout.emoji}</span>
@@ -1883,10 +1881,10 @@ export function FurryMahjongMatchModal({
                     <div className="flex items-center gap-1 text-xs font-extrabold">
                       <span>{layout.name}</span>
                       <span
-                        className={`rounded px-1 text-[10px] font-bold ${
+                        className={`px-1 text-[10px] font-bold ${
                           active
                             ? 'bg-slate-950/20 text-slate-950'
-                            : 'bg-emerald-900/80 text-emerald-200'
+                            : 'bg-emerald-950 text-emerald-200'
                         }`}
                       >
                         {layout.totalTiles}张
@@ -1912,7 +1910,7 @@ export function FurryMahjongMatchModal({
 
           {/* Live Counters */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-600/40 bg-emerald-950/70 px-2.5 py-1">
+            <div className="px-plate">
               <span className="text-emerald-300/80">剩余</span>
               <span className="font-mono font-black text-amber-100">
                 {remainingTilesCount}/{currentLayout.totalTiles}
@@ -1920,10 +1918,10 @@ export function FurryMahjongMatchModal({
             </div>
 
             <div
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${
+              className={`px-plate ${
                 availablePairs.length === 0 && remainingTilesCount > 0
-                  ? 'border-rose-400/70 bg-rose-950/70 text-rose-200'
-                  : 'border-emerald-600/40 bg-emerald-950/70 text-emerald-100'
+                  ? 'border-rose-400 bg-rose-950 text-rose-200'
+                  : ''
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
@@ -1933,9 +1931,9 @@ export function FurryMahjongMatchModal({
               </span>
             </div>
 
-            <div className="relative overflow-hidden rounded-lg border border-amber-400/40 bg-amber-950/50 px-2.5 py-1">
+            <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#2b1a08] px-2.5 py-1">
               <div
-                className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20 transition-all duration-100"
+                className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-all duration-100"
                 style={{ width: `${comboProgressPct}%` }}
               />
               <div className="relative flex items-center gap-1">
@@ -1950,12 +1948,12 @@ export function FurryMahjongMatchModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg border border-emerald-600/40 bg-emerald-950/70 px-2.5 py-1 font-mono font-bold text-emerald-100">
+            <div className="px-plate font-mono text-emerald-100">
               <Clock className="h-3.5 w-3.5 text-emerald-300" />
               <span>{formatClock(elapsedSec)}</span>
             </div>
 
-            <div className="hidden items-center gap-1 rounded-lg border border-amber-400/35 bg-slate-950/60 px-2.5 py-1 font-mono font-black text-amber-200 md:flex">
+            <div className="px-plate hidden font-mono text-amber-200 md:inline-flex">
               <Trophy className="h-3.5 w-3.5 text-amber-300" />
               <span>{score}</span>
             </div>
@@ -1973,16 +1971,16 @@ export function FurryMahjongMatchModal({
           }}
         >
           {/* Subtle woven table inner trim */}
-          <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-amber-300/20" />
-          <div className="pointer-events-none absolute inset-3.5 rounded-lg border border-dashed border-emerald-200/10" />
+          <div className="pointer-events-none absolute inset-2.5 border-2 border-amber-300/20" />
+          <div className="pointer-events-none absolute inset-3.5 border border-dashed border-emerald-200/15" />
 
           {/* Corner best-time stamp */}
-          <div className="pointer-events-none absolute left-5 top-4 z-10 flex items-center gap-2 text-[11px] font-bold text-emerald-100/70">
+          <div className="pointer-events-none absolute left-5 top-4 z-10 flex items-center gap-2 text-[11px] font-bold text-emerald-100/75">
             <span>
               {currentLayout.emoji} {currentLayout.name} · {currentLayout.layers}层牌阵
             </span>
             {currentBest.bestTime !== null && (
-              <span className="rounded bg-slate-950/45 px-1.5 py-0.5 font-mono text-amber-200/90">
+              <span className="border border-[var(--px-ink)] bg-[#091711] px-1.5 py-0.5 font-mono text-amber-200/90">
                 最佳 {formatClock(currentBest.bestTime)}
               </span>
             )}
@@ -1990,12 +1988,12 @@ export function FurryMahjongMatchModal({
 
           {/* Deadlock gentle inline banner when shuffles remain */}
           {isDeadlockWithShuffle && (
-            <div className="absolute top-3.5 z-30 flex items-center gap-2 rounded-xl border-2 border-amber-300 bg-amber-950/95 px-3.5 py-1.5 text-xs font-extrabold text-amber-100">
+            <div className="absolute top-3.5 z-30 flex items-center gap-2 border-2 border-amber-300 bg-[#2b1a08] px-3.5 py-1.5 text-xs font-extrabold text-amber-100">
               <span>⚠️ 局势陷入死局啦！</span>
               <button
                 type="button"
                 onClick={handleShuffle}
-                className="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-black text-slate-950 transition hover:bg-amber-300"
+                className="px-btn px-btn-accent text-xs"
               >
                 🔀 免费洗牌 ({shufflesLeft})
               </button>
@@ -2004,7 +2002,7 @@ export function FurryMahjongMatchModal({
 
           {/* Floating Toast */}
           {toastMsg && !isDeadlockWithShuffle && (
-            <div className="pointer-events-none absolute top-3.5 z-30 rounded-xl border border-amber-300/60 bg-slate-950/90 px-3.5 py-1.5 text-xs font-bold text-amber-100">
+            <div className="pointer-events-none absolute top-3.5 z-30 border-2 border-amber-300/80 bg-[#0b1712] px-3.5 py-1.5 text-xs font-bold text-amber-100">
               {toastMsg}
             </div>
           )}
@@ -2073,7 +2071,7 @@ export function FurryMahjongMatchModal({
                       ? `${kind.label}（可选择）`
                       : `${kind.label}（被上方或左右压住）`
                   }
-                  className={`group absolute flex items-center justify-center rounded-[6px] border-2 p-0 transition-transform duration-100 focus:outline-none ${
+                  className={`group absolute flex items-center justify-center border-2 p-0 transition-transform duration-100 focus:outline-none ${
                     isFree
                       ? 'cursor-pointer hover:-translate-y-1'
                       : 'cursor-not-allowed'
@@ -2101,17 +2099,17 @@ export function FurryMahjongMatchModal({
                 >
                   {/* Warm ivory highlight ring on hover for free tiles */}
                   {isFree && !isSelected && !isHinted && (
-                    <span className="pointer-events-none absolute -inset-[2px] rounded-[7px] border-2 border-transparent transition group-hover:border-amber-300" />
+                    <span className="pointer-events-none absolute -inset-[2px] border-2 border-transparent transition group-hover:border-amber-300" />
                   )}
 
                   {/* Selected / Hinted crisp indicator corners */}
                   {isSelected && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center rounded-full border border-amber-100 bg-amber-500 text-[9px] font-black text-slate-950">
+                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center border border-amber-100 bg-amber-500 text-[9px] font-black text-slate-950">
                       ✦
                     </span>
                   )}
                   {isHinted && !isSelected && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center rounded-full border border-emerald-100 bg-emerald-500 text-[9px] font-black text-slate-950">
+                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center border border-emerald-100 bg-emerald-500 text-[9px] font-black text-slate-950">
                       !
                     </span>
                   )}
@@ -2145,7 +2143,7 @@ export function FurryMahjongMatchModal({
             {bursts.map((burst) => (
               <div
                 key={burst.id}
-                className={`pointer-events-none absolute z-[9999] whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-black ${
+                className={`pointer-events-none absolute z-[9999] whitespace-nowrap border-2 px-2.5 py-0.5 text-xs font-black ${
                   burst.tone === 'gold'
                     ? 'border-yellow-200 bg-amber-500 text-slate-950'
                     : burst.tone === 'pink'
@@ -2165,9 +2163,9 @@ export function FurryMahjongMatchModal({
 
           {/* Deadlock Overlay (when 0 shuffles left) */}
           {status === 'deadlock' && (
-            <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-4">
-              <div className="w-full max-w-sm rounded-2xl border-2 border-rose-400/70 bg-[#181622] p-5 text-center">
-                <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-400/50 bg-rose-950/70 text-2xl">
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
+              <div className="px-modal w-full max-w-sm p-5 text-center">
+                <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-rose-400/70 bg-rose-950 text-2xl">
                   🀄
                 </div>
                 <h3 className="text-lg font-black text-rose-200">牌局陷入死局啦</h3>
@@ -2179,7 +2177,7 @@ export function FurryMahjongMatchModal({
                   <button
                     type="button"
                     onClick={() => startNewGame(layoutId)}
-                    className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:brightness-105"
+                    className="px-btn px-btn-accent px-4 py-2 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     再来一局
@@ -2191,18 +2189,15 @@ export function FurryMahjongMatchModal({
 
           {/* Victory Celebration Overlay */}
           {status === 'won' && victory && (
-            <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/78 p-4">
-              <div
-                className="w-full max-w-md rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-[#1e3a2f] via-[#132921] to-[#0d1c17] p-5 text-center"
-                style={{ boxShadow: '0 10px 0 rgba(0,0,0,0.45)' }}
-              >
-                <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-3xl text-slate-950">
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
+              <div className="px-modal w-full max-w-md p-5 text-center">
+                <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-3xl text-slate-950">
                   <Crown className="h-8 w-8" />
                 </div>
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-950/70 px-3 py-0.5 text-[11px] font-extrabold text-amber-200">
+                <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
                   <span>{victory.layout.emoji} {victory.layout.name} · 全清达成！</span>
                   {victory.isNewBestTime && (
-                    <span className="rounded bg-amber-300 px-1.5 text-[10px] font-black text-slate-950">
+                    <span className="bg-amber-300 px-1.5 text-[10px] font-black text-slate-950">
                       新纪录!
                     </span>
                   )}
@@ -2213,19 +2208,19 @@ export function FurryMahjongMatchModal({
 
                 {/* Stats Grid */}
                 <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                  <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/70 p-2">
+                  <div className="px-card p-2">
                     <div className="text-[10px] text-emerald-300/80">通关用时</div>
                     <div className="mt-0.5 font-mono text-sm font-black text-amber-100">
                       {formatClock(victory.elapsedSec)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/70 p-2">
+                  <div className="px-card p-2">
                     <div className="text-[10px] text-emerald-300/80">最高连击</div>
                     <div className="mt-0.5 font-mono text-sm font-black text-orange-300">
                       x{Math.max(1, victory.maxCombo)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/70 p-2">
+                  <div className="px-card p-2">
                     <div className="text-[10px] text-emerald-300/80">本局得分</div>
                     <div className="mt-0.5 font-mono text-sm font-black text-amber-200">
                       {victory.score}
@@ -2234,7 +2229,7 @@ export function FurryMahjongMatchModal({
                 </div>
 
                 {/* Honey Coin Reward Breakdown */}
-                <div className="mt-3 rounded-xl border border-amber-300/45 bg-amber-950/50 px-3.5 py-2.5 text-xs">
+                <div className="mt-3 border-2 border-amber-300/60 bg-[#2b1a08] px-3.5 py-2.5 text-xs">
                   <div className="flex items-center justify-between text-amber-100/90">
                     <span>通关基础奖励</span>
                     <span className="font-mono font-bold">+{victory.baseCoins} 🍯</span>
@@ -2259,7 +2254,7 @@ export function FurryMahjongMatchModal({
                   <button
                     type="button"
                     onClick={() => startNewGame(layoutId)}
-                    className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:brightness-105"
+                    className="px-btn px-btn-accent px-4 py-2 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     再玩本关
@@ -2270,7 +2265,7 @@ export function FurryMahjongMatchModal({
                       onClick={() =>
                         startNewGame(layoutId === 'sakura' ? 'market' : 'palace')
                       }
-                      className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-2 text-xs font-black text-slate-950 transition hover:brightness-105"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       挑战下一关
@@ -2283,18 +2278,18 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Bottom Action & Rule Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-amber-400/25 bg-[#0f211a] px-4 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleHint}
               disabled={status !== 'playing'}
-              className="flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-900/70 px-3 py-1.5 text-xs font-extrabold text-emerald-100 transition hover:border-emerald-300 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
+              className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
               title="智能高亮一对可消牌 (快捷键 H)"
             >
               <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
               <span>智能提示</span>
-              <span className="hidden rounded bg-slate-950/40 px-1 font-mono text-[10px] text-emerald-200/80 sm:inline">
+              <span className="hidden bg-slate-950/50 px-1 font-mono text-[10px] text-emerald-200/80 sm:inline">
                 H
               </span>
             </button>
@@ -2303,16 +2298,14 @@ export function FurryMahjongMatchModal({
               type="button"
               onClick={handleShuffle}
               disabled={(status !== 'playing' && status !== 'deadlock') || shufflesLeft <= 0}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                isDeadlockWithShuffle
-                  ? 'border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300'
-                  : 'border-amber-400/50 bg-amber-950/60 text-amber-100 hover:border-amber-300 hover:bg-amber-900/70'
+              className={`px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45 ${
+                isDeadlockWithShuffle ? 'px-btn-accent' : ''
               }`}
               title="保证有解地重新洗牌剩余牌面 (快捷键 S)"
             >
               <Shuffle className="h-3.5 w-3.5" />
               <span>洗牌重排</span>
-              <span className="rounded bg-slate-950/35 px-1.5 font-mono text-[10px]">
+              <span className="bg-slate-950/40 px-1.5 font-mono text-[10px]">
                 {shufflesLeft}/{MAX_SHUFFLES_PER_GAME}
               </span>
             </button>
@@ -2321,12 +2314,12 @@ export function FurryMahjongMatchModal({
               type="button"
               onClick={handleUndo}
               disabled={status !== 'playing' || undoStack.length === 0}
-              className="flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-950/60 px-3 py-1.5 text-xs font-extrabold text-sky-100 transition hover:border-sky-300 hover:bg-sky-900/70 disabled:cursor-not-allowed disabled:opacity-45"
+              className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
               title="撤销上一步消除 (快捷键 Z)"
             >
               <Undo2 className="h-3.5 w-3.5" />
               <span>悔棋</span>
-              <span className="hidden rounded bg-slate-950/40 px-1 font-mono text-[10px] text-sky-200/80 sm:inline">
+              <span className="hidden bg-slate-950/50 px-1 font-mono text-[10px] text-sky-200/80 sm:inline">
                 Z
               </span>
             </button>
@@ -2334,7 +2327,7 @@ export function FurryMahjongMatchModal({
             <button
               type="button"
               onClick={() => startNewGame(layoutId)}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-500/50 bg-slate-900/70 px-3 py-1.5 text-xs font-extrabold text-slate-200 transition hover:border-amber-300/60 hover:text-amber-100"
+              className="px-btn text-xs"
               title="重新发牌 (快捷键 R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -2343,7 +2336,7 @@ export function FurryMahjongMatchModal({
           </div>
 
           <div className="flex items-center gap-2 text-[11px] text-emerald-200/75">
-            <span className="inline-block h-2.5 w-2.5 rounded-sm border border-amber-200 bg-[#fffdf7]" />
+            <span className="inline-block h-2.5 w-2.5 border border-amber-200 bg-[#fffdf7]" />
             <span>亮色牌 = 可选（无压顶且左或右空出）</span>
             <span className="hidden text-emerald-300/50 md:inline">|</span>
             <span className="hidden text-amber-200/80 md:inline">
