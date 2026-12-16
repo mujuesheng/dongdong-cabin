@@ -47,6 +47,7 @@ import {
   type TavernDynamicPatron,
 } from '../lib/livingNpcSchedule';
 import { GachaponModal } from './GachaponModal';
+import { FriendGiftBar } from './FriendGiftBar';
 import {
   PLAYER_EMOTES,
   PLAYER_EMOTE_DURATION_MS,
@@ -171,7 +172,7 @@ export function PixelBuildingInterior({
   // Core UI state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
-  const [showAllTags, setShowAllTags] = useState(true);
+  const [showAllTags, setShowAllTags] = useState(false);
   const [emoteBarOpen, setEmoteBarOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [nearbyId, setNearbyId] = useState<string | null>(null);
@@ -1530,16 +1531,16 @@ export function PixelBuildingInterior({
               const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
               const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
 
-              const titleFs = useDetail ? 6.2 : 5.4;
-              const hintFs = 4.6;
+              const titleFs = useDetail ? 4.8 : 4.2;
+              const hintFs = 3.8;
               const boxW = Math.min(
-                useDetail ? 116 : 68,
+                useDetail ? 92 : 56,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs),
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
                 )
               );
-              const boxH = useDetail ? 17.5 : 11.2;
+              const boxH = useDetail ? 14.2 : 9.0;
               const cx = Math.max(boxW / 2 + 5, Math.min(INTERIOR_W - boxW / 2 - 5, sp.tagX));
               const ty = Math.max(6, Math.min(INTERIOR_H - boxH - 6, sp.tagY));
 
@@ -1580,7 +1581,7 @@ export function PixelBuildingInterior({
                   />
                   <text
                     x={cx}
-                    y={ty + (useDetail ? 7.6 : 7.5)}
+                    y={ty + (useDetail ? 6.0 : 5.9)}
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
@@ -1592,7 +1593,7 @@ export function PixelBuildingInterior({
                   {useDetail && (
                     <text
                       x={cx}
-                      y={ty + 14.3}
+                      y={ty + 11.4}
                       textAnchor="middle"
                       fontSize={hintFs}
                       fontWeight="700"
@@ -1864,6 +1865,14 @@ export function PixelBuildingInterior({
               <p className="px-card p-3 text-sm leading-relaxed font-bold">
                 「{activeNpcDialog.text}」
               </p>
+
+              <FriendGiftBar
+                npcId={activeNpcDialog.npc.id}
+                onGiftGiven={(res) => {
+                  setCoins(getTownHoneyCoins());
+                  setActiveNpcDialog((prev) => (prev ? { ...prev, text: res.replyText } : prev));
+                }}
+              />
 
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {activeNpcDialog.npc.specialAction && (

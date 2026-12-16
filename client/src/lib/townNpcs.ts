@@ -4086,26 +4086,27 @@ export function drawTownNpc(
     ctx.restore();
   }
 
-  // 4. Crisp floating wood/parchment nameplate badge (clamped inside [38, 602], 16:10-safe!)
+  // 4. Compact, non-obstructive wood/parchment nameplate badge (clamped inside [38, 602])
   ctx.save();
+  ctx.globalAlpha = isHovered ? 0.96 : 0.78;
   const label = isHovered
-    ? `💬 ${profile.shortName} · 点击聊天`
-    : `${npc.emoji} ${profile.shortName}`;
+    ? `💬 ${profile.shortName}`
+    : profile.shortName;
   ctx.font = isHovered
-    ? 'bold 9px "Microsoft YaHei", "PingFang SC", sans-serif'
-    : 'bold 8px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ? 'bold 6.4px "Microsoft YaHei", "PingFang SC", sans-serif'
+    : 'bold 5.6px "Microsoft YaHei", "PingFang SC", sans-serif';
 
   const textW = Math.ceil(ctx.measureText(label).width);
-  const padX = isHovered ? 6 : 5;
-  const boxW = Math.max(isHovered ? 74 : 44, textW + padX * 2);
-  const boxH = isHovered ? 16 : 13;
-  const bob = Math.round(Math.sin(timeMs / 340 + profile.bobPhaseOffset) * 1.2);
+  const padX = isHovered ? 4 : 3;
+  const boxW = Math.max(isHovered ? 38 : 26, textW + padX * 2);
+  const boxH = isHovered ? 11 : 9;
+  const bob = isHovered ? Math.round(Math.sin(timeMs / 320 + profile.bobPhaseOffset) * 0.8) : 0;
   const bx = Math.max(38, Math.min(602 - boxW, Math.round(drawX - boxW / 2)));
-  const by = Math.max(6, Math.round(drawY - profile.headWorldH - (isHovered ? 18 : 14) + bob));
+  const by = Math.max(6, Math.round(drawY - profile.headWorldH - (isHovered ? 13 : 10) + bob));
 
   // Crisp 1px pixel drop shadow (zero shadowBlur)
-  ctx.fillStyle = 'rgba(30, 15, 6, 0.36)';
-  ctx.fillRect(bx + 1, by + 2, boxW, boxH);
+  ctx.fillStyle = 'rgba(30, 15, 6, 0.28)';
+  ctx.fillRect(bx + 1, by + 1, boxW, boxH);
 
   // Outer pixel wood / warm-gold border
   ctx.fillStyle = isHovered ? '#b45309' : '#593318';
@@ -4115,30 +4116,20 @@ export function drawTownNpc(
   ctx.fillStyle = isHovered ? '#fef9c3' : '#fffbeb';
   ctx.fillRect(bx + 1, by + 1, boxW - 2, boxH - 2);
 
-  // Crisp top highlight bevel
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx + 1, by + 1, boxW - 2, 1);
-
-  // Small pointer triangle toward NPC head
-  const tailX = Math.max(bx + 5, Math.min(bx + boxW - 6, drawX));
-  ctx.fillStyle = isHovered ? '#b45309' : '#593318';
-  ctx.fillRect(tailX - 2, by + boxH, 5, 1);
-  ctx.fillRect(tailX - 1, by + boxH + 1, 3, 2);
-  ctx.fillStyle = isHovered ? '#fef9c3' : '#fffbeb';
-  ctx.fillRect(tailX - 1, by + boxH - 1, 3, 2);
+  // Tiny pointer pixel only when hovered
+  if (isHovered) {
+    const tailX = Math.max(bx + 4, Math.min(bx + boxW - 5, drawX));
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(tailX - 1, by + boxH, 3, 1.5);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(tailX, by + boxH - 1, 1, 1.5);
+  }
 
   // Tag text
   ctx.fillStyle = isHovered ? '#78350f' : '#451a03';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 0.5);
-
-  // Tiny twinkling pixel star on hover
-  if (isHovered && Math.floor(timeMs / 280) % 2 === 0) {
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(bx + boxW - 2, by - 3, 3, 1);
-    ctx.fillRect(bx + boxW - 1, by - 4, 1, 3);
-  }
+  ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 0.4);
 
   ctx.restore();
 }
@@ -4348,7 +4339,7 @@ function getNpcDialoguePool(
           actionKey: 'map',
         },
         {
-          text: '干完农活别忘了劳逸结合！夜市那边的实体像素电玩城里足足有 27 款内置小游戏，打完再去拉面馆跟拉面店长和溟溯一起嗦碗热面超满足！',
+          text: '干完农活别忘了劳逸结合！夜市那边的实体像素电玩城里足足有 29 款内置小游戏，打完再去拉面馆跟拉面店长和溟溯一起嗦碗热面超满足！',
           actionLabel: '🕹️ 前往像素电玩城',
           actionKey: 'arcade',
         },
@@ -4398,7 +4389,7 @@ function getNpcDialoguePool(
           actionKey: 'map',
         },
         {
-          text: '刚印好还热乎的《小镇晨报》特刊！上面汇总了 27 款内置游戏、风语酒馆委托板、二楼 404 门守夜塔防和全部隐藏彩蛋位置，快翻翻指南吧！',
+          text: '刚印好还热乎的《小镇晨报》特刊！上面汇总了 29 款内置游戏、风语酒馆委托板、二楼 404 门守夜塔防和全部隐藏彩蛋位置，快翻翻指南吧！',
           actionLabel: '📖 翻阅小镇游玩指南',
           actionKey: 'guide',
         },
@@ -4505,7 +4496,7 @@ function getNpcDialoguePool(
     case 'snowleopard_gamer':
       return [
         {
-          text: '哟，节奏卡得很准嘛～福瑞夜市的实体像素电玩城今晚火力全开，27 款复古小游戏（弹珠台、泡泡龙、OutRun 赛车、3D 跑酷、音游全都有）免投币畅玩，敢不敢来刷新我的纪录？',
+          text: '哟，节奏卡得很准嘛～福瑞夜市的实体像素电玩城今晚火力全开，29 款复古小游戏（弹珠台、泡泡龙、OutRun 赛车、3D 跑酷、音游全都有）免投币畅玩，敢不敢来刷新我的纪录？',
           actionLabel: '🕹️ 启动像素电玩城',
           actionKey: 'arcade',
         },

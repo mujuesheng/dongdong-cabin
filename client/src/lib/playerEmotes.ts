@@ -18,7 +18,7 @@ export interface PlayerEmoteDef {
   accentColor: string;
 }
 
-export const PLAYER_EMOTE_DURATION_MS = 2800;
+export const PLAYER_EMOTE_DURATION_MS = 2100;
 
 export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
@@ -333,61 +333,49 @@ export function drawPlayerEmote(
   // 1. Animated rising pixel particles around the player
   drawEmoteParticles(ctx, x, y, emote.id, elapsed, envAlpha, timeMs);
 
-  // 2. Crisp pixel speech pill right above the player's head
+  // 2. Compact crisp pixel speech pill right above the player's head
   const fullText = `${meta.emoji} ${meta.bubbleText}`;
-  ctx.font = 'bold 9.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
   const textWidth = Math.ceil(ctx.measureText(fullText).width);
-  const padX = 8;
-  const boxW = Math.max(66, textWidth + padX * 2);
-  const boxH = 19;
+  const padX = 5;
+  const boxW = Math.max(46, textWidth + padX * 2);
+  const boxH = 12.5;
 
-  // Snappy Animal-Crossing pop-in overshoot + gentle idle bob
-  const popOffset = elapsed < 180 ? Math.round((1 - elapsed / 180) * 6) : 0;
-  const bob = Math.round(Math.sin(timeMs / 210) * 1.5);
+  // Snappy pop-in overshoot + gentle idle bob
+  const popOffset = elapsed < 160 ? Math.round((1 - elapsed / 160) * 4) : 0;
+  const bob = Math.round(Math.sin(timeMs / 240) * 1.0);
   const rawX = Math.round(x - boxW / 2);
   const bx = Math.max(38, Math.min(602 - boxW, rawX));
-  const by = Math.max(8, Math.round(y - 72 + popOffset + bob));
+  const by = Math.max(8, Math.round(y - 62 + popOffset + bob));
 
-  ctx.globalAlpha = envAlpha;
+  ctx.globalAlpha = envAlpha * 0.92;
 
   // Crisp 1px pixel drop shadow
-  ctx.fillStyle = 'rgba(36, 18, 8, 0.36)';
-  ctx.fillRect(bx + 2, by + 2, boxW - 2, boxH);
-  ctx.fillRect(bx + 1, by + 3, boxW, boxH - 2);
+  ctx.fillStyle = 'rgba(36, 18, 8, 0.28)';
+  ctx.fillRect(bx + 1, by + 1.5, boxW - 1, boxH);
 
-  // Outer pixel pill border (1px notched corners for cozy pixel-art rounded look)
+  // Outer pixel pill border
   ctx.fillStyle = meta.borderColor;
   ctx.fillRect(bx + 1, by, boxW - 2, boxH);
   ctx.fillRect(bx, by + 1, boxW, boxH - 2);
 
   // Inner soft fill
   ctx.fillStyle = meta.fillColor;
-  ctx.fillRect(bx + 2, by + 1.5, boxW - 4, boxH - 3);
-  ctx.fillRect(bx + 1.5, by + 2, boxW - 3, boxH - 4);
-
-  // Top 1px bright sheen & bottom subtle themed accent line
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx + 3, by + 2, boxW - 6, 1);
-  ctx.fillStyle = meta.accentColor;
-  ctx.globalAlpha = envAlpha * 0.25;
-  ctx.fillRect(bx + 2, by + boxH - 3, boxW - 4, 1);
-  ctx.globalAlpha = envAlpha;
+  ctx.fillRect(bx + 1, by + 1, boxW - 2, boxH - 2);
 
   // Speech pointer tail aiming down toward player head
-  const tailX = Math.max(bx + 8, Math.min(bx + boxW - 8, Math.round(x)));
+  const tailX = Math.max(bx + 6, Math.min(bx + boxW - 6, Math.round(x)));
   ctx.fillStyle = meta.borderColor;
-  ctx.fillRect(tailX - 3, by + boxH, 6, 2);
-  ctx.fillRect(tailX - 2, by + boxH + 2, 4, 2);
-  ctx.fillRect(tailX - 1, by + boxH + 4, 2, 1);
+  ctx.fillRect(tailX - 2, by + boxH, 4, 1.5);
+  ctx.fillRect(tailX - 1, by + boxH + 1.5, 2, 1.5);
   ctx.fillStyle = meta.fillColor;
-  ctx.fillRect(tailX - 2, by + boxH - 1, 4, 2);
-  ctx.fillRect(tailX - 1, by + boxH + 1, 2, 2);
+  ctx.fillRect(tailX - 1, by + boxH - 1, 2, 2);
 
   // Crisp emote text
   ctx.fillStyle = meta.textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(fullText, bx + boxW / 2, by + boxH / 2 + 0.5);
+  ctx.fillText(fullText, bx + boxW / 2, by + boxH / 2 + 0.4);
 
   ctx.restore();
   ctx.globalAlpha = 1;

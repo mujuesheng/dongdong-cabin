@@ -9,6 +9,7 @@ import type { TownGuideModalKey } from '../components/TownGuideModal';
 import type { CommandActionId } from '../components/CommandPaletteModal';
 import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
+import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
 import { tickAutoFarm } from '../lib/farmState';
 import { worldBgmEngine, type WorldBgmZone } from '../lib/worldBgm';
 import {
@@ -431,6 +432,12 @@ export function CabinPage() {
   useEffect(() => {
     refreshAchievements();
   }, [zone, explored, arcadeOpen, studioOpen, trophyOpen, treasureOpen, fortuneOpen, petCareOpen, aquariumOpen, flowerGardenOpen, kitchenOpen, passportOpen]);
+
+  useEffect(() => {
+    const onBondChange = () => refreshAchievements();
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onBondChange);
+    return () => window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onBondChange);
+  }, []);
 
   const handleUpdateCharacter = (next: CharacterConfig) => {
     setCharacter(next);

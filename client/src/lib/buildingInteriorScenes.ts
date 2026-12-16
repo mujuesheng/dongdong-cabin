@@ -2483,25 +2483,29 @@ function drawInteriorNpc(
     ctx.restore();
   }
 
-  // Warm floating pixel nameplate right below feet
-  const label = `${npc.emoji} ${npc.shortName}`;
+  // Compact floating pixel nameplate right below feet
+  const label = npc.shortName;
   ctx.save();
-  ctx.font = 'bold 7.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.globalAlpha = hovered ? 0.96 : 0.78;
+  ctx.font = hovered
+    ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
+    : 'bold 5.5px "Microsoft YaHei", "PingFang SC", sans-serif';
   const tw = Math.ceil(ctx.measureText(label).width);
-  const pw = tw + 8;
+  const pw = tw + 6;
+  const ph = 8.5;
   const px0 = Math.round(npc.x - pw / 2);
-  const py0 = Math.round(npc.y + 4);
-  ctx.fillStyle = 'rgba(15, 14, 28, 0.82)';
-  ctx.fillRect(px0, py0, pw, 11);
+  const py0 = Math.round(npc.y + 3);
+  ctx.fillStyle = 'rgba(15, 14, 28, 0.76)';
+  ctx.fillRect(px0, py0, pw, ph);
   const borderCol = hovered ? '#fde047' : npc.accent;
   ctx.fillStyle = borderCol;
-  ctx.fillRect(px0, py0, pw, 1);
-  ctx.fillRect(px0, py0 + 10, pw, 1);
-  ctx.fillRect(px0, py0, 1, 11);
-  ctx.fillRect(px0 + pw - 1, py0, 1, 11);
+  ctx.fillRect(px0, py0, pw, 0.8);
+  ctx.fillRect(px0, py0 + ph - 0.8, pw, 0.8);
+  ctx.fillRect(px0, py0, 0.8, ph);
+  ctx.fillRect(px0 + pw - 0.8, py0, 0.8, ph);
   ctx.fillStyle = '#fef9c3';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, px0 + 4, py0 + 6);
+  ctx.fillText(label, px0 + 3, py0 + ph / 2 + 0.4);
   ctx.restore();
 }
 
@@ -6110,25 +6114,29 @@ function drawTavernPatron(
     rect(ctx, mx - 1, my - 3, 3, 2, '#fef9c3');
   }
 
-  // Crisp floating wooden nameplate below feet
-  const label = `${patron.emoji} ${patron.shortName}`;
+  // Compact floating wooden nameplate below feet
+  const label = patron.shortName;
   ctx.save();
-  ctx.font = 'bold 7.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.globalAlpha = hovered ? 0.96 : 0.78;
+  ctx.font = hovered
+    ? 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif'
+    : 'bold 5.5px "Microsoft YaHei", "PingFang SC", sans-serif';
   const tw = Math.ceil(ctx.measureText(label).width);
-  const pw = tw + 8;
+  const pw = tw + 6;
+  const ph = 8.5;
   const px0 = Math.round(patron.x - pw / 2);
-  const py0 = Math.round(patron.y + 4);
-  ctx.fillStyle = 'rgba(18, 13, 10, 0.86)';
-  ctx.fillRect(px0, py0, pw, 11);
+  const py0 = Math.round(patron.y + 3);
+  ctx.fillStyle = 'rgba(18, 13, 10, 0.78)';
+  ctx.fillRect(px0, py0, pw, ph);
   const borderCol = hovered ? '#fde047' : patron.accent;
   ctx.fillStyle = borderCol;
-  ctx.fillRect(px0, py0, pw, 1);
-  ctx.fillRect(px0, py0 + 10, pw, 1);
-  ctx.fillRect(px0, py0, 1, 11);
-  ctx.fillRect(px0 + pw - 1, py0, 1, 11);
+  ctx.fillRect(px0, py0, pw, 0.8);
+  ctx.fillRect(px0, py0 + ph - 0.8, pw, 0.8);
+  ctx.fillRect(px0, py0, 0.8, ph);
+  ctx.fillRect(px0 + pw - 0.8, py0, 0.8, ph);
   ctx.fillStyle = '#fef9c3';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, px0 + 4, py0 + 6);
+  ctx.fillText(label, px0 + 3, py0 + ph / 2 + 0.4);
   ctx.restore();
 }
 

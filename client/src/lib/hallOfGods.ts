@@ -205,7 +205,7 @@ export function recordHallOfGodsClear(
   const safeElapsed = Number.isFinite(elapsedMs) ? Math.max(0, Math.round(elapsedMs)) : 0;
 
   const unlockedRadiant = rules.isRadiant;
-  const unlockedAscended = rules.count >= 2;
+  const unlockedAscended = rules.isRadiant || rules.count >= 2;
   const nextAttuned = true;
   const nextAscended = prev.ascended || unlockedAscended;
   const nextRadiant = prev.radiant || unlockedRadiant;

@@ -228,7 +228,7 @@ export function HallOfGodsModal({
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                <span>✨ 一键辐辉无伤(1♥)</span>
+                <span>一键辐辉无伤(1♥)</span>
               </button>
               {bindingRules.count > 0 && (
                 <button
@@ -488,7 +488,7 @@ export function HallOfGodsModal({
                   >
                     <Swords className="h-3.5 w-3.5" />
                     <span>
-                      ⚔️ 立即单挑
+                      立即单挑
                       {bindingRules.isRadiant
                         ? ' · 辐辉 1♥'
                         : bindingRules.count > 0

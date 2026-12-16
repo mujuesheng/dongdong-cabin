@@ -98,7 +98,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   market: {
     badge: '户外景区',
     tagline: '灯火通明的福瑞夜市：拉面馆、风语酒馆（含扭蛋机）、RF魔导屋与实体电玩城',
-    highlights: ['🍜 拉面馆 & 海獭奶茶小馆', '🍺 风语酒馆（凌巽委托板 + 16款扭蛋机）', '🕹️ 实体像素电玩城（27款内置游戏）'],
+    highlights: ['🍜 拉面馆 & 海獭奶茶小馆', '🍺 风语酒馆（凌巽委托板 + 16款扭蛋机）', '🕹️ 实体像素电玩城（29款内置游戏）'],
     accentBorder: 'border-orange-700/40',
     accentBg: 'bg-orange-100/80',
     accentText: 'text-orange-900',
@@ -130,7 +130,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   arcade: {
     badge: '小屋室内',
     tagline: '可漫步实体像素游艺厅：16台微缩街机、赛车座舱、牌桌与刷题桌',
-    highlights: ['🕹️ 18台微缩可互动机台直达27款游戏', '🏎️ OutRun赛车舱 / 🔮 弹珠台 / 🌌 3D跑酷舱', '📐 吉米多维奇 / 💻 力扣100 / 🎓 计科抢答台'],
+    highlights: ['🕹️ 18台微缩可互动机台直达29款游戏', '🏎️ OutRun赛车舱 / 🔮 弹珠台 / 🌌 3D跑酷舱', '📐 吉米多维奇 / 💻 力扣100 / 🎓 计科抢答台'],
     accentBorder: 'border-fuchsia-700/45',
     accentBg: 'bg-fuchsia-100/85',
     accentText: 'text-fuchsia-950',
@@ -382,10 +382,10 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'arcade',
     emoji: '🕹️',
-    title: '25 款全品类像素电玩城',
+    title: '29 款全品类像素电玩城',
     category: '街机娱乐',
-    desc: '集结 🔐 6 室机关密室解谜、🧠 100 道计科期末真题（10 大科目）、⚡ 福瑞霓虹像素弹珠台、🫧 星光泡泡龙、🃏 21点茶馆、🏎️ OutRun 像素赛车、🌌 3D 星穹滑翔跑酷、🌙 躺平发育·猛鬼宿舍、🐾 福瑞的地牢冒险 等 25 款内置游戏！',
-    badgeText: '25 款内置游戏',
+    desc: '集结 🔐 6 室机关密室解谜、🧠 100 道计科期末真题（10 大科目）、⚡ 福瑞霓虹像素弹珠台、🫧 星光泡泡龙、🃏 21点茶馆、🏎️ OutRun 像素赛车、🌌 3D 星穹滑翔跑酷、🌙 躺平发育·猛鬼宿舍、🐾 福瑞的地牢冒险 等 29 款内置游戏！',
+    badgeText: '29 款内置游戏',
     modal: 'arcade',
   },
   {
@@ -468,7 +468,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     emoji: '🏆',
     title: '45 项全球成就殿堂',
     category: '荣誉收藏',
-    desc: '横跨漫游、垂钓、种植、25 款街机、地牢、刷题与互动NPC的 45 项全球成就勋章，达成即可领取蜜罐币！',
+    desc: '横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 53 项全球成就勋章，达成即可领取蜜罐币！',
     badgeText: '45 项全球成就',
     modal: 'trophy',
   },
@@ -772,7 +772,7 @@ export function TownGuideModal({
                     绒谷彩绘卷轴 · 全站百科指南
                   </span>
                   <span className="hidden rounded-full border border-amber-200/35 bg-black/25 px-2 py-0.5 text-[10px] font-bold text-amber-100/90 md:inline-flex">
-                    {WORLD_ZONES.length} 大区域 · 25 款游戏 · 45 项成就 · {FEATURE_CARDS.length} 大玩法
+                    {WORLD_ZONES.length} 大区域 · 29 款游戏 · 53 项成就 · {FEATURE_CARDS.length} 大玩法
                   </span>
                 </div>
                 <h2 className="mt-1 flex items-center gap-1.5 text-base font-black tracking-wide text-[#fff8df] sm:text-xl">
@@ -1082,7 +1082,7 @@ export function TownGuideModal({
                   </div>
                   <div className="rounded-lg border border-[#c89454]/45 bg-[#fffdf5]/85 p-2.5">
                     <strong className="font-black text-[#3d2210]">💾 全站 JSON 存档备份舱：</strong>
-                    点击冒险者护照右上角「存档备份舱」或按 <kbd className="rounded border border-[#593318] bg-[#fff8e0] px-1 font-mono text-[10px] font-black">Ctrl+K</kbd> 呼出命令面板，即可一键导出/导入全站 25 款游戏与 45 项成就存档！
+                    点击冒险者护照右上角「存档备份舱」或按 <kbd className="rounded border border-[#593318] bg-[#fff8e0] px-1 font-mono text-[10px] font-black">Ctrl+K</kbd> 呼出命令面板，即可一键导出/导入全站 29 款游戏与 53 项成就存档！
                   </div>
                   <div className="rounded-lg border border-[#c89454]/45 bg-[#fffdf5]/85 p-2.5">
                     <strong className="font-black text-[#3d2210]">⌨️ 自定义地牢键位 &amp; 热点标签：</strong>
@@ -1292,7 +1292,7 @@ export function TownGuideModal({
                     <p className="mt-2 text-xs leading-relaxed font-medium text-sky-950/85">
                       你的 <strong className="font-black text-sky-950">9 种福瑞物种 + 8 种宠物</strong> 形象（支持
                       <strong className="font-black text-sky-950"> 🖼️ 角色工坊 256×256 像素头像导出 + 盲盒造型</strong>）、
-                      <strong className="font-black text-sky-950">25 款内置游戏</strong>战绩（含
+                      <strong className="font-black text-sky-950">29 款内置游戏</strong>战绩（含
                       <strong className="font-black text-sky-950"> 🔐 6 室机关密室解谜</strong>）与
                       <strong className="font-black text-sky-950">45 项全球成就</strong>进度均可一键打包！打开
                       <strong className="font-black text-sky-950">「💾 全站 JSON 存档备份舱」</strong>

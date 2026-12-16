@@ -898,8 +898,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [open, onClose, handleMove]);
 
   const discoveredSet = useMemo(() => new Set<number>(saveData.discoveredTiers), [saveData.discoveredTiers]);

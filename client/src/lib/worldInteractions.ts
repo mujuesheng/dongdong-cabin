@@ -373,15 +373,17 @@ export class WorldInteractionVfxManager {
   }
 
   public spawnFeedbackPill(x: number, y: number, text: string, color = '#fef08a'): void {
-    this.pills.push({
-      x,
-      y,
-      text,
-      color,
-      elapsed: 0,
-      duration: 1.9,
-    });
-    if (this.pills.length > 5) this.pills.shift();
+    // Keep at most 1 active floating pill so rapid interactions never clutter/stack over the scene!
+    this.pills = [
+      {
+        x,
+        y,
+        text,
+        color,
+        elapsed: 0,
+        duration: 1.35,
+      },
+    ];
   }
 
   public spawnCoinToss(fromX: number, fromY: number, basinX: number, basinY: number): void {
@@ -907,26 +909,27 @@ export class WorldInteractionVfxManager {
       ctx.restore();
     }
 
-    // 6. Floating pixel feedback pills
+    // 6. Floating compact pixel feedback pill (max 1 active, subtle and non-obstructive)
     for (const pl of this.pills) {
       const t = pl.elapsed / pl.duration;
-      const alpha = t < 0.15 ? t / 0.15 : t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
-      const py = pl.y - t * 18;
+      const alpha = (t < 0.14 ? t / 0.14 : t > 0.68 ? Math.max(0, (1 - t) / 0.32) : 1) * 0.9;
+      const py = pl.y - t * 13;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", sans-serif';
+      ctx.font = 'bold 6.2px "Microsoft YaHei", "PingFang SC", sans-serif';
       const tw = Math.ceil(ctx.measureText(pl.text).width);
-      const pw = tw + 12;
+      const pw = tw + 8;
+      const ph = 10.5;
       const px0 = Math.max(6, Math.min(634 - pw, Math.round(pl.x - pw / 2)));
-      const py0 = Math.max(14, Math.round(py - 8));
-      ctx.fillStyle = 'rgba(15, 12, 30, 0.86)';
-      ctx.fillRect(px0, py0, pw, 15);
+      const py0 = Math.max(12, Math.round(py - 6));
+      ctx.fillStyle = 'rgba(15, 12, 30, 0.80)';
+      ctx.fillRect(px0, py0, pw, ph);
       ctx.strokeStyle = pl.color;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px0 + 0.5, py0 + 0.5, pw - 1, 14);
+      ctx.lineWidth = 0.85;
+      ctx.strokeRect(px0 + 0.5, py0 + 0.5, pw - 1, ph - 1);
       ctx.fillStyle = pl.color;
       ctx.textBaseline = 'middle';
-      ctx.fillText(pl.text, px0 + 6, py0 + 8);
+      ctx.fillText(pl.text, px0 + 4, py0 + ph / 2 + 0.4);
       ctx.restore();
     }
   }

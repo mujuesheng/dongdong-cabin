@@ -28,19 +28,20 @@ export default defineConfig({
             if (norm.includes('/node_modules/three/')) return 'vendor-three';
             if (norm.includes('/node_modules/katex/')) return 'vendor-katex';
             if (
-              norm.includes('/node_modules/highlight.js/') ||
-              norm.includes('/node_modules/lowlight/')
-            ) {
-              return 'vendor-highlight';
-            }
-            if (
               norm.includes('/node_modules/react-router') ||
               norm.includes('/node_modules/@remix-run/')
             ) {
               return 'vendor-router';
             }
             if (norm.includes('/node_modules/lucide-react/')) return 'vendor-icons';
-            return 'vendor-core';
+            if (
+              norm.includes('/node_modules/react/') ||
+              norm.includes('/node_modules/react-dom/') ||
+              norm.includes('/node_modules/scheduler/')
+            ) {
+              return 'vendor-core';
+            }
+            return undefined;
           }
           return undefined;
         },

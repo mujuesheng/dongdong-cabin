@@ -1891,12 +1891,12 @@ export function PixelPhotoStudioModal({
                     {isSavedCurrent ? (
                       <>
                         <Check className="w-4 h-4 text-emerald-800" />
-                        <span>💾 再次保存至小镇相册</span>
+                        <span>再次保存至小镇相册</span>
                       </>
                     ) : (
                       <>
                         <Save className="w-4 h-4" />
-                        <span>💾 保存至小镇相册</span>
+                        <span>保存至小镇相册</span>
                       </>
                     )}
                   </button>
@@ -1907,7 +1907,7 @@ export function PixelPhotoStudioModal({
                     className="pixel-btn px-4 py-2.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#052e16]"
                   >
                     <Download className="w-4 h-4" />
-                    <span>⬇️ 下载高清 PNG 留念</span>
+                    <span>下载高清 PNG 留念</span>
                   </button>
                 </div>
               </div>

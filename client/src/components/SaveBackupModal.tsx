@@ -807,7 +807,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               }`}
             >
               <FileJson className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">💾 JSON 存档</span>
+              <span className="truncate">JSON 存档</span>
             </button>
 
             <button
@@ -823,7 +823,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               }`}
             >
               <Link2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">🔗 跨设备同步码</span>
+              <span className="truncate">跨设备同步码</span>
             </button>
 
             <button
@@ -840,7 +840,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               }`}
             >
               <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">🪪 荣耀名片 PNG</span>
+              <span className="truncate">荣耀名片 PNG</span>
             </button>
           </div>
         </div>
@@ -887,7 +887,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-800 bg-gradient-to-b from-emerald-500 to-emerald-700 px-3.5 py-2 text-xs font-black text-white transition-transform hover:brightness-105 active:scale-[0.98]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    🔄 立即刷新生效
+                    立即刷新生效
                   </button>
                 </div>
               </div>

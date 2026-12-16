@@ -247,18 +247,8 @@ function ensureCharAccSheet(): LoadedSheet | null {
 }
 
 function ensureHumanHairSheet(): LoadedSheet | null {
-  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
-  if (!humanHairSheet) {
-    const img = new Image();
-    img.decoding = 'async';
-    const entry: LoadedSheet = { img, ready: false };
-    img.onload = () => {
-      entry.ready = img.naturalWidth >= 320;
-    };
-    img.src = `./sprites/nb3/player_human_hairs_64.webp?v=${NB3_ASSET_VER}`;
-    humanHairSheet = entry;
-  }
-  return humanHairSheet;
+  // Dedicated human hair sheet is not shipped; skip fetch to avoid runtime 404s.
+  return null;
 }
 
 export function preloadNb3AccessorySheets(): void {

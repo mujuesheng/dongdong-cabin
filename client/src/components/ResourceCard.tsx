@@ -61,14 +61,27 @@ const CARD_TYPE_STYLES: Partial<
   },
 };
 
+function inferEffectiveFileType(resource: ResourceItem): FileType {
+  if (resource.file_type && resource.file_type !== 'other') return resource.file_type;
+  const probe = `${resource.original_name || ''} ${resource.title || ''}`.toLowerCase();
+  if (/\.pptx?\b/.test(probe)) return 'ppt';
+  if (/\.docx?\b/.test(probe)) return 'word';
+  if (/\.xlsx?\b|\.csv\b/.test(probe)) return 'excel';
+  if (/\.pdf\b/.test(probe)) return 'pdf';
+  if (/\.(zip|rar|7z|tar|gz)\b/.test(probe)) return 'archive';
+  if (/\.(png|jpe?g|webp|gif|svg)\b/.test(probe)) return 'image';
+  return resource.file_type || 'other';
+}
+
 export function ResourceCard({
   resource,
   onPreview,
   compact = false,
   onDownloaded,
 }: ResourceCardProps) {
-  const meta = FILE_TYPE_META[resource.file_type] || FILE_TYPE_META.other;
-  const typeStyle = CARD_TYPE_STYLES[resource.file_type];
+  const effectiveType = inferEffectiveFileType(resource);
+  const meta = FILE_TYPE_META[effectiveType] || FILE_TYPE_META.other;
+  const typeStyle = CARD_TYPE_STYLES[effectiveType];
   const pillLabel = typeStyle?.label || meta.label;
   const pillClass = typeStyle?.pillClass || meta.badgeClass;
   const dotClass = typeStyle?.dotClass || 'bg-zinc-400';

@@ -34,6 +34,7 @@ import {
 import { getAchievementSummary } from './townAchievements';
 import { getTownHoneyCoins } from './townEconomy';
 import { getEquippedTitle, type PassportTitleDef } from './townPassport';
+import { getFriendBondSummary } from './friendBonding';
 
 const CARD_W = 960;
 const CARD_H = 540;
@@ -239,89 +240,20 @@ function readHallOfGodsStats(): HallOfGodsSnapshot {
 }
 
 function readFriendBondingStats(): FriendBondingSnapshot {
-  const empty: FriendBondingSnapshot = {
-    giftedFriends: 0,
-    maxBondCount: 0,
-    totalGifts: 0,
-  };
-  const parsed = safeJsonParse(safeGetItem(FRIEND_BONDING_KEY));
-  if (!parsed || typeof parsed !== 'object') return empty;
-
-  let entries: unknown[] = [];
-  if (Array.isArray(parsed)) {
-    entries = parsed;
-  } else {
-    const root = parsed as Record<string, unknown>;
-    const container =
-      root.friends ?? root.bonds ?? root.npcs ?? root.records ?? root.entries ?? root;
-    if (Array.isArray(container)) {
-      entries = container;
-    } else if (container && typeof container === 'object') {
-      const skipKeys = new Set([
-        'version',
-        'v',
-        'updatedAt',
-        'lastGiftDate',
-        'todayDate',
-        'giftedToday',
-        'dailyGiftedIds',
-        'totalGifts',
-      ]);
-      for (const [k, v] of Object.entries(container as Record<string, unknown>)) {
-        if (skipKeys.has(k)) continue;
-        entries.push(v);
-      }
-    }
+  try {
+    const summary = getFriendBondSummary();
+    return {
+      giftedFriends: summary.giftedUniqueCount,
+      maxBondCount: summary.maxBondCount,
+      totalGifts: summary.totalGifts,
+    };
+  } catch {
+    return {
+      giftedFriends: 0,
+      maxBondCount: 0,
+      totalGifts: 0,
+    };
   }
-
-  let giftedFriends = 0;
-  let maxBondCount = 0;
-  let totalGifts = 0;
-
-  for (const item of entries) {
-    if (typeof item === 'number' && Number.isFinite(item)) {
-      if (item > 0) giftedFriends += 1;
-      if (item >= 100) maxBondCount += 1;
-      continue;
-    }
-    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const rec = item as Record<string, unknown>;
-    const gifts =
-      asNonNegInt(rec.giftsGiven) ||
-      asNonNegInt(rec.giftCount) ||
-      asNonNegInt(rec.totalGifts) ||
-      asNonNegInt(rec.gifts);
-    const pts =
-      asNonNegInt(rec.points) ||
-      asNonNegInt(rec.xp) ||
-      asNonNegInt(rec.affection) ||
-      asNonNegInt(rec.affinity) ||
-      asNonNegInt(rec.bondPoints) ||
-      asNonNegInt(rec.score);
-    const hearts =
-      asNonNegInt(rec.hearts) ||
-      asNonNegInt(rec.heartLevel) ||
-      asNonNegInt(rec.bondLevel);
-    const lv = asNonNegInt(rec.level);
-    const tierStr = String(rec.tier ?? rec.rank ?? rec.status ?? '').toLowerCase();
-
-    totalGifts += gifts;
-    const isGifted = gifts > 0 || pts > 0 || hearts > 0 || lv >= 2 || Boolean(rec.gifted);
-    const isMax =
-      Boolean(rec.maxBond) ||
-      Boolean(rec.isMax) ||
-      Boolean(rec.maxed) ||
-      Boolean(rec.soulmate) ||
-      hearts >= 5 ||
-      lv >= 5 ||
-      pts >= 100 ||
-      /max|soulmate|bestie|pledged|full/.test(tierStr);
-
-    if (isGifted || isMax) giftedFriends += 1;
-    if (isMax) maxBondCount += 1;
-  }
-
-  return { giftedFriends, maxBondCount, totalGifts };
 }
 
 function readEndlessBestFloor(): number {
@@ -861,13 +793,24 @@ function drawHeaderBanner(ctx: CanvasRenderingContext2D, snap: HonorCardSnapshot
     '#fef3c7',
     '900 13px "Microsoft YaHei", "PingFang SC", monospace'
   );
+  const headerStatFont = '700 11px "Consolas", "Microsoft YaHei", monospace';
+  const compactCoins =
+    snap.honeyCoins >= 100000
+      ? `${(snap.honeyCoins / 1000).toFixed(1)}k`
+      : String(snap.honeyCoins);
+  const headerStatText = truncateText(
+    ctx,
+    `成就 ${snap.achievementsUnlocked}/${snap.achievementsTotal} · 🍯 ${compactCoins}`,
+    162,
+    headerStatFont
+  );
   drawPixelText(
     ctx,
-    `成就 ${snap.achievementsUnlocked}/${snap.achievementsTotal} · 🍯 ${snap.honeyCoins}`,
+    headerStatText,
     758,
     58,
     '#fcd34d',
-    '700 11px "Consolas", "Microsoft YaHei", monospace'
+    headerStatFont
   );
 }
 
@@ -1126,9 +1069,15 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
   );
 
   drawPixelText(ctx, '⛓️ 单局最高束缚数', col2X + 14, row1Y + 72, '#cbd5e1', labelFont);
-  drawPixelText(
+  const bindingValText = truncateText(
     ctx,
     `${snap.bestBindingCount} / 5 锁${snap.hasRadiantClear ? ' · 💀辐辉' : ''}`,
+    Math.max(88, cardW - 144),
+    valFont
+  );
+  drawPixelText(
+    ctx,
+    bindingValText,
     col2X + cardW - 14,
     row1Y + 70,
     snap.hasRadiantClear ? '#fde047' : '#c4b5fd',

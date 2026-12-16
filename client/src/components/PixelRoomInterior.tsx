@@ -653,6 +653,7 @@ export function PixelRoomInterior({
     pauseUntil: number;
     idlePose: Nb3ActionPose | null;
     reactUntilMs: number;
+    reactPose: Nb3ActionPose;
     greeting: string;
     statusLabel: string;
   }>({
@@ -670,6 +671,7 @@ export function PixelRoomInterior({
     pauseUntil: 0,
     idlePose: null,
     reactUntilMs: 0,
+    reactPose: 'cheer_joy',
     greeting: CUICUISHA_PROFILE.livingGreeting,
     statusLabel: '',
   });
@@ -690,6 +692,7 @@ export function PixelRoomInterior({
     maxY: number;
     idlePose: Nb3ActionPose | null;
     reactUntilMs: number;
+    reactPose: Nb3ActionPose;
     greeting: string;
     statusLabel: string;
   }>({
@@ -704,6 +707,7 @@ export function PixelRoomInterior({
     maxY: 318,
     idlePose: null,
     reactUntilMs: 0,
+    reactPose: 'cheer_joy',
     greeting: DONGDONG_PROFILE.livingGreeting,
     statusLabel: '',
   });
@@ -2038,7 +2042,7 @@ export function PixelRoomInterior({
             sortY: cs.y,
             draw: () => {
               const csPose: Nb3ActionPose | null =
-                timeMs < cs.reactUntilMs ? 'cheer_joy' : !cs.moving ? cs.idlePose : null;
+                timeMs < cs.reactUntilMs ? cs.reactPose : !cs.moving ? cs.idlePose : null;
               let drewCs = false;
               if (csPose && hasReady8fAction('town_cuicuisha', csPose)) {
                 if (csPose === 'sit_a' || csPose === 'hold_item') {
@@ -2069,24 +2073,25 @@ export function PixelRoomInterior({
                   shadowHalfW: 10,
                 });
               }
-              // Crisp pixel name badge positioned cleanly above ears (never obscuring face!)
+              // Compact pixel name badge positioned cleanly above ears (never obscuring face!)
               ctx.save();
-              ctx.font = 'bold 9px "ArkPixel", monospace';
-              const tag = '🦈 脆脆鲨';
+              ctx.globalAlpha = 0.8;
+              ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
+              const tag = '脆脆鲨';
               const tw = Math.ceil(ctx.measureText(tag).width);
-              const bx = Math.round(cs.x - (tw + 8) / 2);
-              const by = Math.round(cs.y - 62);
-              ctx.fillStyle = 'rgba(12, 24, 52, 0.86)';
-              ctx.fillRect(bx, by, tw + 8, 13);
+              const bx = Math.round(cs.x - (tw + 6) / 2);
+              const by = Math.round(cs.y - 59);
+              ctx.fillStyle = 'rgba(12, 24, 52, 0.78)';
+              ctx.fillRect(bx, by, tw + 6, 9.5);
               ctx.fillStyle = '#38bdf8';
-              ctx.fillRect(bx, by, tw + 8, 1);
-              ctx.fillRect(bx, by + 12, tw + 8, 1);
-              ctx.fillRect(bx, by, 1, 13);
-              ctx.fillRect(bx + tw + 7, by, 1, 13);
+              ctx.fillRect(bx, by, tw + 6, 0.8);
+              ctx.fillRect(bx, by + 8.7, tw + 6, 0.8);
+              ctx.fillRect(bx, by, 0.8, 9.5);
+              ctx.fillRect(bx + tw + 5.2, by, 0.8, 9.5);
               ctx.fillStyle = '#e0f2fe';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText(tag, Math.round(cs.x), by + 7);
+              ctx.fillText(tag, Math.round(cs.x), by + 5.1);
               ctx.restore();
             },
           });
@@ -2096,7 +2101,7 @@ export function PixelRoomInterior({
             sortY: dd.y,
             draw: () => {
               const ddPose: Nb3ActionPose | null =
-                timeMs < dd.reactUntilMs ? 'cheer_joy' : !dd.moving ? dd.idlePose : null;
+                timeMs < dd.reactUntilMs ? dd.reactPose : !dd.moving ? dd.idlePose : null;
               let drewDd = false;
               if (ddPose && hasReady8fAction('town_dongdong', ddPose)) {
                 if (ddPose === 'sit_a' || ddPose === 'hold_item') {
@@ -2127,24 +2132,25 @@ export function PixelRoomInterior({
                   shadowHalfW: 10,
                 });
               }
-              // Crisp pixel name badge positioned cleanly above ears (never obscuring face!)
+              // Compact pixel name badge positioned cleanly above ears (never obscuring face!)
               ctx.save();
-              ctx.font = 'bold 9px "ArkPixel", monospace';
-              const tag = '🦊 东东';
+              ctx.globalAlpha = 0.8;
+              ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
+              const tag = '东东';
               const tw = Math.ceil(ctx.measureText(tag).width);
-              const bx = Math.round(dd.x - (tw + 8) / 2);
-              const by = Math.round(dd.y - 62);
-              ctx.fillStyle = 'rgba(42, 22, 8, 0.88)';
-              ctx.fillRect(bx, by, tw + 8, 13);
+              const bx = Math.round(dd.x - (tw + 6) / 2);
+              const by = Math.round(dd.y - 59);
+              ctx.fillStyle = 'rgba(42, 22, 8, 0.80)';
+              ctx.fillRect(bx, by, tw + 6, 9.5);
               ctx.fillStyle = '#f59e0b';
-              ctx.fillRect(bx, by, tw + 8, 1);
-              ctx.fillRect(bx, by + 12, tw + 8, 1);
-              ctx.fillRect(bx, by, 1, 13);
-              ctx.fillRect(bx + tw + 7, by, 1, 13);
+              ctx.fillRect(bx, by, tw + 6, 0.8);
+              ctx.fillRect(bx, by + 8.7, tw + 6, 0.8);
+              ctx.fillRect(bx, by, 0.8, 9.5);
+              ctx.fillRect(bx + tw + 5.2, by, 0.8, 9.5);
               ctx.fillStyle = '#fef3c7';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText(tag, Math.round(dd.x), by + 7);
+              ctx.fillText(tag, Math.round(dd.x), by + 5.1);
               ctx.restore();
             },
           });
@@ -2439,8 +2445,8 @@ export function PixelRoomInterior({
                     : '🪵 点燃壁炉'
                   : tag.label;
               const text = isNear ? `${baseLabel} [E]` : baseLabel;
-              const fs = isFocused ? 5.3 : 4.9;
-              const boxH = isFocused ? 11.5 : 10.5;
+              const fs = isFocused ? 4.4 : 4.0;
+              const boxH = isFocused ? 9.2 : 8.4;
               const boxW = measureSvgLabelWidth(text, fs);
               const clampedX = Math.max(boxW / 2 + 10, Math.min(630 - boxW / 2, tag.tx));
               const pillY = Math.max(4, Math.min(344, tag.ty + 6));
@@ -3110,7 +3116,37 @@ export function PixelRoomInterior({
       {/* Mobile Bottom Room Switcher (< 768px) */}
       {!dialogue && !resting && (
         <div className="fixed right-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex justify-center md:hidden">
-          <div className="px-hud-bar w-full max-w-md justify-between">
+          <div className="px-hud-bar relative w-full max-w-md justify-between">
+            <div className="relative">
+              {emotePickerOpen && (
+                <div className="stardew-wood absolute bottom-full left-0 mb-2 flex w-40 flex-col gap-1 p-1.5 shadow-xl">
+                  {PLAYER_EMOTES.map((em) => (
+                    <button
+                      key={em.id}
+                      type="button"
+                      onClick={() => triggerPlayerEmote(em.id)}
+                      className="flex items-center justify-between rounded px-2 py-1 text-left text-[11px] font-black text-[#fef3c7] hover:bg-amber-900/60"
+                    >
+                      <span>{em.emoji} {em.label}</span>
+                      <kbd className="rounded bg-black/35 px-1 text-[9px] text-amber-200">{em.key}</kbd>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setEmotePickerOpen((v) => !v);
+                }}
+                data-active={emotePickerOpen}
+                title="角色动作与表情（1-7 快捷键）"
+                aria-label="角色动作与表情"
+                className="px-btn"
+              >
+                <span>🎭</span>
+              </button>
+            </div>
             {([
               ['living', '🛋️ 客厅'],
               ['loft', '🎮 阁楼'],
@@ -3652,6 +3688,13 @@ export function PixelRoomInterior({
               npcId="cuicuisha"
               onGiftGiven={(res) => {
                 const cs = cuicuishaRef.current;
+                cs.reactPose =
+                  res.reactionAction === 'sip_tea'
+                    ? 'hold_item'
+                    : res.reactionAction === 'dance_groove'
+                      ? 'dance_b'
+                      : 'cheer_joy';
+                cs.reactUntilMs = performance.now() + 3200;
                 setCsCuddleNote(res.replyText);
                 interactionVfxRef.current.spawnHeartBurst(
                   cs.x,
@@ -3734,6 +3777,13 @@ export function PixelRoomInterior({
               npcId="dongdong"
               onGiftGiven={(res) => {
                 const dd = dongdongRef.current;
+                dd.reactPose =
+                  res.reactionAction === 'sip_tea'
+                    ? 'hold_item'
+                    : res.reactionAction === 'dance_groove'
+                      ? 'dance_b'
+                      : 'cheer_joy';
+                dd.reactUntilMs = performance.now() + 3200;
                 setDdCuddleNote(res.replyText);
                 interactionVfxRef.current.spawnHeartBurst(
                   dd.x,

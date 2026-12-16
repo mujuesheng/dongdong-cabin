@@ -307,6 +307,8 @@ export function resolveBossIncomingDamage(
       rt.moveStage = 'stagger';
       rt.subTimerMs = 1250;
       rt.activeMove = null;
+      rt.antiKiteStage = 0;
+      rt.antiKiteTimerMs = 0;
       en.aiState = 'recover';
       earshotAudio.play('boss_shield_break', 1.0);
       return {
@@ -2278,12 +2280,15 @@ function spawnTimeStopBarrage(
   });
   const count = Math.max(8, mv.count ?? 10);
   const spd = (mv.speed ?? 10.2);
+  // Orient the guaranteed escape corridor toward room center so wall-corner casts are always escapable!
+  const centerAngle = (Math.atan2(en.homeFloorY - 90 - cy, room.width * 0.5 - cx) + Math.PI * 2) % (Math.PI * 2);
+  const gapIdx = Math.round((centerAngle / (Math.PI * 2)) * count) % count;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2;
     const sx = clampArenaX(room, cx + Math.cos(a) * rad);
     const sy = clampArenaY(en, room, cy + Math.sin(a) * rad);
-    // Leave 1 crisp escape corridor notch!
-    if (i === 0) continue;
+    // Leave 1 crisp escape corridor notch facing the open arena!
+    if (i === gapIdx) continue;
     spawnProjectile({
       x: sx,
       y: sy,
@@ -2467,7 +2472,8 @@ export function updateAndCheckBossHazards(
   dt: number,
   px: number,
   py: number,
-  dashInvulnMs: number
+  dashInvulnMs: number,
+  roomWidth = 960
 ): {
   hit: boolean;
   sourceX: number;
@@ -2517,6 +2523,15 @@ export function updateAndCheckBossHazards(
     // Dynamic hazard motion & special arena interactions (runs even during dash i-frames!)
     if (h.kind === 'sweeper_wheel') {
       h.x += h.vx * step;
+      const minX = 36 + h.radius * 0.5;
+      const maxX = Math.max(minX + 40, roomWidth - 36 - h.radius * 0.5);
+      if (h.x < minX) {
+        h.x = minX;
+        h.vx = Math.abs(h.vx);
+      } else if (h.x > maxX) {
+        h.x = maxX;
+        h.vx = -Math.abs(h.vx);
+      }
       pogoWheels.push({ x: h.x, y: h.y, r: h.radius });
     } else if (h.kind === 'phantom_clone') {
       h.x += h.vx * step;

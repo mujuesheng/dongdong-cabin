@@ -1135,7 +1135,7 @@ export function PixelArcadeHall({
                 className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
                 <Gamepad2 className="h-4 w-4" />
-                <span>28款目录</span>
+                <span>29款目录</span>
               </button>
               <button
                 type="button"

@@ -40,13 +40,13 @@ export function GamesPage() {
           <div className="min-w-0">
             <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border-2 border-rose-900/40 bg-rose-100 px-2.5 py-0.5 text-[11px] font-black text-rose-900 sm:text-xs dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200">
               <Gamepad2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">GAME CORNER · 东东的游戏机 & 25 款像素游艺厅</span>
+              <span className="truncate">GAME CORNER · 东东的游戏机 & 29 款像素游艺厅</span>
             </div>
             <h1 className="mt-2.5 text-2xl font-black text-zinc-900 sm:text-3xl dark:text-amber-50">
               我的游戏账号与名片墙
             </h1>
             <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
-              这里展示我平时常玩的游戏名片和账号截图，点击复制 UID / 好友码就能直接加我一起开黑！回到小屋还能畅玩 25 款自研福瑞像素小游戏～
+              这里展示我平时常玩的游戏名片和账号截图，点击复制 UID / 好友码就能直接加我一起开黑！回到小屋还能畅玩 29 款自研福瑞像素小游戏～
             </p>
           </div>
           <Link
@@ -54,11 +54,11 @@ export function GamesPage() {
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-2 border-violet-500/80 bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-black text-white shadow-md transition hover:scale-[1.02] hover:from-violet-500 hover:to-fuchsia-500 sm:w-auto"
           >
             <Home className="h-4 w-4 shrink-0" />
-            <span>返回东东小屋 · 畅玩 25 款游艺厅</span>
+            <span>返回东东小屋 · 畅玩 29 款游艺厅</span>
           </Link>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-4 sm:gap-2.5">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-2 md:grid-cols-4 sm:gap-2.5">
           {[
             { emoji: '🐾', title: '福瑞的地牢冒险', sub: '5职业·24生态·504武器' },
             { emoji: '🌙', title: '躺平发育·猛鬼宿舍', sub: '塔防 / 扮演猎梦者' },

@@ -532,7 +532,7 @@ export function TownPassportModal({
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-[#e7c79a]/90 truncate">
-                  25 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
+                  29 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
                 </p>
               </div>
             </div>

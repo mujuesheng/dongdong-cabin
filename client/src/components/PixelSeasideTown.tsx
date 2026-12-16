@@ -275,7 +275,7 @@ export function PixelSeasideTown({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [seasideSave, setSeasideSave] = useState<SeasideSaveState>(() => loadSeasideSave());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
-  const [showAllTags, setShowAllTags] = useState(true);
+  const [showAllTags, setShowAllTags] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [emoteBarOpen, setEmoteBarOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);

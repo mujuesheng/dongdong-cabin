@@ -1,6 +1,7 @@
 import { useEffect, type JSX } from 'react';
 import { Check, Coins, Lock, Sparkles, X } from 'lucide-react';
 import type { FurryClassId } from '../lib/furryWeapons';
+import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
 import { soundEngine } from '../lib/sound';
 
 export interface RunTalents {
@@ -240,15 +241,19 @@ export function InstructorUpgradeModal({
   gold,
   classId,
   talents,
+  activeBindings = [],
   onUpgrade,
   onClose,
 }: {
   gold: number;
   classId: FurryClassId;
   talents: RunTalents;
+  activeBindings?: DungeonBindingId[];
   onUpgrade: (key: TalentKey, cost: number) => void;
   onClose: () => void;
 }): JSX.Element {
+  const bindingRules = resolveBindingRules(activeBindings);
+  const vitalitySealed = bindingRules.maxHpCap !== null && bindingRules.noHeal;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -414,7 +419,12 @@ export function InstructorUpgradeModal({
 
                 {/* Right: Upgrade CTA */}
                 <div className="flex shrink-0 items-center justify-end sm:w-36">
-                  {isMaxed ? (
+                  {item.key === 'vitality' && vitalitySealed ? (
+                    <div className="inline-flex w-full flex-col items-center justify-center rounded-xl border border-rose-500/45 bg-rose-950/50 px-3 py-2 text-center text-[11px] font-black text-rose-200">
+                      <span>⛓️ 契约封印</span>
+                      <span className="text-[9px] font-bold opacity-80">锁血 + 禁回血生效</span>
+                    </div>
+                  ) : isMaxed ? (
                     <div className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-2.5 text-xs font-black text-emerald-300">
                       <Check className="h-3.5 w-3.5" />
                       已满级

@@ -117,7 +117,7 @@ export function PixelAuroraTown({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [manorCleared, setManorCleared] = useState<boolean>(() => isSnowstormManorCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
-  const [showAllTags, setShowAllTags] = useState(true);
+  const [showAllTags, setShowAllTags] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [nearbyId, setNearbyId] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<ActiveAuroraPanel>(null);

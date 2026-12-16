@@ -122,9 +122,9 @@ export const ARCADE_STATIONS: readonly ArcadeStationDef[] = [
   },
   {
     id: 'hub_kiosk',
-    label: '全部27款总目录机',
-    shortLabel: '27款总目录',
-    subLabel: '一键浏览全站27款完整游戏',
+    label: '全部29款总目录机',
+    shortLabel: '29款总目录',
+    subLabel: '一键浏览全站29款完整游戏',
     emoji: '🕹️',
     x: 494,
     y: 122,

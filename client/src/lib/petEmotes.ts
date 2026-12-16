@@ -57,45 +57,47 @@ export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): st
   if (ctx.pettingActive) {
     return `♥ ${ctx.petName}超开心!`;
   }
-  if (ctx.resting) {
-    const phase = Math.floor(timeMs / 4500) % 3;
-    return phase === 0 ? '💤 乖乖守夜中...' : phase === 2 ? '🌙 祝主人好梦~' : null;
-  }
-  if (ctx.soaking) {
-    const phase = Math.floor(timeMs / 4000) % 2;
-    const seasonSoak =
-      ctx.season === 'winter'
-        ? '🍊 雪见柚子汤真暖!'
-        : ctx.season === 'autumn'
-          ? '🍁 红叶落汤池啦!'
-          : ctx.season === 'summer'
-            ? '🍒 夏叶阴凉好舒服!'
-            : '🌸 头顶樱花瓣!';
-    return phase === 0 ? '♨️ 泡温泉好惬意~' : seasonSoak;
-  }
 
-  // Show a bubble for 3.4 seconds every 8.2 seconds
-  const CYCLE_MS = 8200;
-  const SHOW_MS = 3400;
+  // Keep pet bubbles calm and unintrusive: 2.2s whisper every 28s (~7.8% duty cycle)
+  // including while soaking or resting so the scene stays clean and peaceful!
+  const CYCLE_MS = 28000;
+  const SHOW_MS = 2200;
   const offset = timeMs % CYCLE_MS;
   if (offset > SHOW_MS) return null;
+
+  if (ctx.resting) {
+    const phase = Math.floor(timeMs / CYCLE_MS) % 2;
+    return phase === 0 ? '💤 守夜中...' : '🌙 好梦~';
+  }
+  if (ctx.soaking) {
+    const phase = Math.floor(timeMs / CYCLE_MS) % 2;
+    const seasonSoak =
+      ctx.season === 'winter'
+        ? '🍊 雪见柚子汤~'
+        : ctx.season === 'autumn'
+          ? '🍁 枫叶落汤池~'
+          : ctx.season === 'summer'
+            ? '🍒 夏阴好惬意~'
+            : '🌸 樱花泡汤~';
+    return phase === 0 ? '♨️ 暖呼呼~' : seasonSoak;
+  }
 
   if (ctx.zone === 'hotspring') {
     const slot = Math.floor(timeMs / CYCLE_MS) % 3;
     if (slot === 1) {
       return ctx.season === 'winter'
-        ? '❄️ 下雪泡汤最棒!'
+        ? '❄️ 下雪泡汤~'
         : ctx.season === 'autumn'
-          ? '🍁 枫叶温泉好美!'
+          ? '🍁 枫叶温泉~'
           : ctx.season === 'summer'
-            ? '🍒 夏樱结红果啦!'
-            : '🌸 樱花飘头上!';
+            ? '🍒 夏樱红果~'
+            : '🌸 樱花飘落~';
     }
   }
 
   const pool: string[] = [...ZONE_EMOTES[ctx.zone], ...SKY_EMOTES[ctx.skyMode]];
   if (ctx.musicOn) {
-    pool.push('♪ 哼着小曲摇尾巴~');
+    pool.push('♪ 摇尾巴~');
   }
 
   const slot = Math.floor(timeMs / CYCLE_MS);
@@ -104,7 +106,7 @@ export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): st
 }
 
 /**
- * Draws a crisp Stardew-style pixel speech bubble above the pet in 640x360 world coordinates.
+ * Draws a crisp, compact Stardew-style pixel speech bubble above the pet in 640x360 world coordinates.
  * Strictly avoids `shadowBlur` to preserve 60fps performance.
  */
 export function drawPetSpeechBubble(
@@ -116,46 +118,42 @@ export function drawPetSpeechBubble(
   isHeart = false
 ): void {
   ctx.save();
-  ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.globalAlpha = isHeart ? 0.94 : 0.84;
+  ctx.font = 'bold 5.2px "Microsoft YaHei", "PingFang SC", sans-serif';
   const metrics = ctx.measureText(text);
-  const padX = 4;
-  const boxW = Math.max(28, Math.ceil(metrics.width) + padX * 2);
-  const boxH = 12;
+  const padX = 3;
+  const boxW = Math.max(22, Math.ceil(metrics.width) + padX * 2);
+  const boxH = 9.5;
 
-  const bob = Math.round(Math.sin(timeMs / 260) * 1.2);
+  const bob = Math.round(Math.sin(timeMs / 360) * 0.7);
   const rawX = Math.round(petX - boxW / 2);
   const bx = Math.max(24, Math.min(616 - boxW, rawX));
-  const by = Math.max(8, Math.round(petY - 36 + bob));
+  const by = Math.max(8, Math.round(petY - 33 + bob));
 
   // Crisp 1px pixel drop shadow (no shadowBlur!)
-  ctx.fillStyle = 'rgba(45, 22, 8, 0.42)';
+  ctx.fillStyle = 'rgba(45, 22, 8, 0.30)';
   ctx.fillRect(bx + 1, by + 1, boxW, boxH);
 
   // Outer crisp 1px pixel border
-  ctx.fillStyle = isHeart ? '#9f1239' : '#3b200e';
+  ctx.fillStyle = isHeart ? '#9f1239' : '#593318';
   ctx.fillRect(bx, by, boxW, boxH);
 
   // Warm parchment / rose inner fill
   ctx.fillStyle = isHeart ? '#fff1f2' : '#fffbeb';
   ctx.fillRect(bx + 1, by + 1, boxW - 2, boxH - 2);
 
-  // Top inner highlight pixel line
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx + 1, by + 1, boxW - 2, 1);
-
   // Tiny compact pixel pointer tail pointing toward the pet
   const tailX = Math.max(bx + 4, Math.min(bx + boxW - 5, Math.round(petX)));
-  ctx.fillStyle = isHeart ? '#9f1239' : '#3b200e';
-  ctx.fillRect(tailX - 1, by + boxH, 3, 2);
-  ctx.fillRect(tailX, by + boxH + 2, 1, 1);
+  ctx.fillStyle = isHeart ? '#9f1239' : '#593318';
+  ctx.fillRect(tailX - 1, by + boxH, 3, 1.5);
   ctx.fillStyle = isHeart ? '#fff1f2' : '#fffbeb';
-  ctx.fillRect(tailX, by + boxH - 1, 1, 2);
+  ctx.fillRect(tailX, by + boxH - 1, 1, 1.5);
 
   // Crisp compact text
   ctx.fillStyle = isHeart ? '#be123c' : '#3b200e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, bx + boxW / 2, by + boxH / 2 + 0.5);
+  ctx.fillText(text, bx + boxW / 2, by + boxH / 2 + 0.4);
 
   ctx.restore();
 }

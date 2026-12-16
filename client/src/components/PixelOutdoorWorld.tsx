@@ -1006,7 +1006,7 @@ export function PixelOutdoorWorld({
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
-  const [showAllTags, setShowAllTags] = useState(true);
+  const [showAllTags, setShowAllTags] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1673,10 +1673,8 @@ export function PixelOutdoorWorld({
             interactionVfxRef.current.spawnWarmEmbers(
               drawCharX,
               drawCharY - 14,
-              7,
-              res.coinsEarned > 0
-                ? `♨️ 步入温泉自动换装！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-                : '♨️ 步入樱花温泉 · 暖呼呼泡汤中～'
+              6,
+              res.coinsEarned > 0 ? `+${res.coinsEarned}🍯` : undefined
             );
             if (clueRes.newlyFound) {
               setDialogue({
@@ -1688,7 +1686,6 @@ export function PixelOutdoorWorld({
           } else {
             setSoaking(false);
             soundEngine.playClick();
-            interactionVfxRef.current.spawnFeedbackPill(drawCharX, drawCharY - 34, '✨ 上岸自动穿回衣物！', '#fbcfe8');
           }
         }
         const effectiveCharacter = inOnsenWater ? { ...s.character, outfitStyle: 'none' as const } : s.character;
@@ -1928,22 +1925,22 @@ export function PixelOutdoorWorld({
           const nowP = performance.now();
           const alive: typeof farmPopupsRef.current = [];
           ctx.save();
-          ctx.font = 'bold 8.5px "Microsoft YaHei", sans-serif';
+          ctx.font = 'bold 6.2px "Microsoft YaHei", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           for (const pop of farmPopupsRef.current) {
             const age = nowP - pop.createdAt;
-            if (age > 1750) continue;
+            if (age > 1400) continue;
             alive.push(pop);
-            const prog = age / 1750;
-            const alpha = prog < 0.15 ? prog / 0.15 : prog > 0.72 ? (1 - prog) / 0.28 : 1;
+            const prog = age / 1400;
+            const alpha = (prog < 0.15 ? prog / 0.15 : prog > 0.7 ? (1 - prog) / 0.3 : 1) * 0.9;
             const col = pop.plotIndex % 3;
             const row = Math.floor(pop.plotIndex / 3);
             const cx = 243 + col * 78;
-            const cy = Math.round(212 + row * 30 - prog * 26);
+            const cy = Math.round(212 + row * 30 - prog * 18);
             const tw = Math.ceil(ctx.measureText(pop.text).width);
-            const bw = Math.max(46, tw + 10);
-            const bh = 14;
+            const bw = Math.max(34, tw + 8);
+            const bh = 10;
             const bx = Math.round(cx - bw / 2);
             const by = Math.round(cy - bh / 2);
             ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -2975,8 +2972,8 @@ export function PixelOutdoorWorld({
     }
     const isHovered = hovered === opts.id;
     if (!showAllTags && !isHovered) return null;
-    const fs = isHovered ? 5.3 : 4.9;
-    const boxH = isHovered ? 11.5 : 10.5;
+    const fs = isHovered ? 4.4 : 4.0;
+    const boxH = isHovered ? 9.2 : 8.4;
     const boxW = measureCompactOutdoorTagWidth(opts.text, fs);
     const clampedX = Math.max(boxW / 2 + 8, Math.min(632 - boxW / 2, opts.cx));
     const fill = opts.fill ?? '#fef3c7';
@@ -4840,7 +4837,7 @@ export function PixelOutdoorWorld({
                     if (targetNpc) {
                       const reactPose =
                         res.reactionAction === 'sip_tea'
-                          ? 'sit_b'
+                          ? 'hold_item'
                           : res.reactionAction === 'dance_groove'
                             ? 'dance_b'
                             : 'cheer_joy';
