@@ -13,6 +13,14 @@ import {
   updateBiomeEnemySignatureSkill,
   type BiomeEnemySpec,
 } from './biomeEnemyCatalog';
+import { resolveBossAIScript } from './dungeonBossCatalog24';
+import {
+  drawBossOrbitShieldAndAura,
+  ensureBossRuntime,
+  updateCalamityBossAI,
+  type BossArenaHazard,
+  type BossRuntimeState,
+} from './dungeonBossEngine';
 
 export type FurryEnemySpecies =
   | 'wolf'
@@ -114,6 +122,8 @@ export interface ActiveEnemy {
   dummyAnchorX?: number;
   dummyWobble?: number;
   dummyWobbleVel?: number;
+  /** Calamity-Grade 24-Boss independent runtime state (3 phases, orbit shield, stagger, desperation cycle) */
+  bossRuntime?: BossRuntimeState;
 }
 
 export interface EnemyProjectile {
@@ -760,9 +770,11 @@ export function spawnBiomeEnemies(
       const bossVariant: BossVariant = room.bossVariant ?? 'abyssOverlord';
       const dims = getEnemyDimensions('boss');
       const snap = snapToFloorBelow(room, sp.x, sp.y, sp.patrolMin, sp.patrolMax, dims.w * 0.5, dims.h);
-      const bossHp =
+      const bossScript = resolveBossAIScript(biomeBoss?.id, bossVariant);
+      const baseBossHp =
         computeEnemyHp('boss', floorDepth, false) + Math.round((biomeBoss?.hpBonus ?? 0) * 0.6);
-      result.push({
+      const bossHp = Math.round(baseBossHp * bossScript.hpMult);
+      const bossEnemy: ActiveEnemy = {
         id: sp.id,
         kind: 'boss',
         displayName: biomeBoss?.name ?? getDisplayName('boss', 0, bossVariant),
@@ -786,7 +798,9 @@ export function spawnBiomeEnemies(
         aiTimer: 920,
         aiState: 'patrol',
         grounded: true,
-      });
+      };
+      ensureBossRuntime(bossEnemy);
+      result.push(bossEnemy);
       return;
     }
 
@@ -959,6 +973,9 @@ export function updateEnemyAI(params: {
   floorDepth?: number;
   activeRoomProjCount?: number;
   cutscenePlaying: boolean;
+  bossHazards?: BossArenaHazard[];
+  activeNonBossCount?: number;
+  summonEscort?: (kind: EnemyKind, x: number, y: number) => void;
   spawnProjectile: (p: EnemyProjectile) => void;
   spawnRing: (x: number, y: number, r: number, color: string, life?: number) => void;
   spawnAfterimage: (x: number, y: number, color: string) => void;
@@ -983,6 +1000,9 @@ function updateEnemyAICore(params: {
   floorDepth?: number;
   activeRoomProjCount?: number;
   cutscenePlaying: boolean;
+  bossHazards?: BossArenaHazard[];
+  activeNonBossCount?: number;
+  summonEscort?: (kind: EnemyKind, x: number, y: number) => void;
   spawnProjectile: (p: EnemyProjectile) => void;
   spawnRing: (x: number, y: number, r: number, color: string, life?: number) => void;
   spawnAfterimage: (x: number, y: number, color: string) => void;
@@ -1826,178 +1846,29 @@ function updateEnemyAICore(params: {
   }
 
   // --------------------------------------------------------------------------
-  // 9. STAGE BOSSES: forestWolf / crystalQueen / abyssOverlord
+  // 9. CALAMITY-GRADE 24 INDEPENDENT BIOME BOSS AIs (All 55 Named Bosses!)
   // --------------------------------------------------------------------------
   if (en.kind === 'boss') {
-    const variant: BossVariant = en.bossVariant ?? 'abyssOverlord';
-    const enraged = en.hp <= en.maxHp * 0.5;
-    const cdScale = enraged ? 0.8 : 1.0;
-    const bossCol =
-      variant === 'forestWolf'
-        ? '#4ade80'
-        : variant === 'crystalQueen'
-        ? '#f472b6'
-        : '#38bdf8';
-
-    if (en.aiState === 'patrol' || en.aiState === 'recover') {
-      en.facing = dx < 0 ? -1 : 1;
-      en.vx *= Math.pow(0.85, step);
-      if (en.y < en.homeFloorY) {
-        en.y = Math.min(en.homeFloorY, en.y + 4.2 * step);
-      }
-      en.grounded = en.y >= en.homeFloorY;
-      en.x += en.vx * step;
-      clampPatrolX(en);
-
-      if (en.aiTimer <= 0 && !cutscenePlaying) {
-        const roll = Math.random();
-        if (roll < 0.36) {
-          // Telegraphed signature dash!
-          en.aiState = 'telegraph';
-          en.aiTimer = variant === 'crystalQueen' ? 360 : 420;
-          spawnRing(en.x, en.y - 28, 36, '#f43f5e', 300);
-        } else if (roll < 0.7) {
-          // High leap + shockwave ground slam!
-          en.aiState = 'jump';
-          en.grounded = false;
-          const jumpV = variant === 'abyssOverlord' ? -9.5 : -8.9;
-          en.vy = jumpV;
-          en.vx = Math.max(-5.2, Math.min(5.2, dx / 44));
-          en.aiTimer = 1100;
-          playDash();
-        } else {
-          // Signature ranged barrage!
-          en.aiState = 'orbCast';
-          en.aiTimer = Math.round(640 * cdScale);
-          const baseAng = Math.atan2(targetY - (en.y - 28), px - en.x);
-          if (variant === 'forestWolf') {
-            // 3-way emerald vine orbs + lobbed venom spore
-            for (let a = -1; a <= 1; a++) {
-              const ang = baseAng + a * 0.24;
-              spawnProjectile({
-                x: en.x,
-                y: en.y - 28,
-                vx: Math.cos(ang) * 3.8,
-                vy: Math.sin(ang) * 3.8,
-                life: 2600,
-                color: '#4ade80',
-                kind: 'orb',
-                radius: 6,
-              });
-            }
-            spawnProjectile({
-              x: en.x + en.facing * 12,
-              y: en.y - 34,
-              vx: en.facing * 3.6,
-              vy: -4.8,
-              life: 2400,
-              color: '#84cc16',
-              kind: 'venom',
-              gravity: 0.16,
-              radius: 6,
-            });
-          } else if (variant === 'crystalQueen') {
-            // 5-way iridescent prism fan!
-            const prismCols = ['#f472b6', '#c084fc', '#38bdf8', '#fde047', '#f472b6'];
-            for (let a = -2; a <= 2; a++) {
-              const ang = baseAng + a * 0.2;
-              spawnProjectile({
-                x: en.x,
-                y: en.y - 30,
-                vx: Math.cos(ang) * (enraged ? 4.8 : 4.2),
-                vy: Math.sin(ang) * (enraged ? 4.8 : 4.2),
-                life: 2600,
-                color: prismCols[a + 2],
-                kind: a === 0 ? 'bolt' : 'orb',
-                radius: 5,
-              });
-            }
-          } else {
-            // abyssOverlord: 5-orb void star barrage!
-            const spread = enraged ? 3 : 2;
-            for (let a = -spread; a <= spread; a++) {
-              const ang = baseAng + a * 0.2;
-              spawnProjectile({
-                x: en.x,
-                y: en.y - 28,
-                vx: Math.cos(ang) * 4.1,
-                vy: Math.sin(ang) * 4.1,
-                life: 2800,
-                color: a % 2 === 0 ? '#e0f2fe' : '#a78bfa',
-                kind: 'orb',
-                radius: 6,
-              });
-            }
-          }
-          spawnRing(en.x, en.y - 28, 36, bossCol, 280);
-          playDash();
-        }
-      }
-    } else if (en.aiState === 'telegraph') {
-      en.vx *= Math.pow(0.8, step);
-      en.x += en.vx * step;
-      clampPatrolX(en);
-      if (en.aiTimer <= 0) {
-        en.aiState = 'attack';
-        const dashSpd = variant === 'crystalQueen' ? 9.0 : variant === 'abyssOverlord' ? 8.6 : 7.8;
-        en.vx = en.facing * dashSpd;
-        en.aiTimer = 380;
-        playSlash();
-      }
-    } else if (en.aiState === 'attack') {
-      en.x += en.vx * step;
-      spawnAfterimage(en.x, en.y, bossCol);
-      if (en.x <= en.patrolMin || en.x >= en.patrolMax || en.aiTimer <= 0) {
-        clampPatrolX(en);
-        en.aiState = 'recover';
-        en.aiTimer = Math.round(760 * cdScale);
-      }
-    } else if (en.aiState === 'jump') {
-      en.vy += 0.36 * step;
-      en.x += en.vx * step;
-      en.y += en.vy * step;
-      clampPatrolX(en);
-      if (en.y >= en.homeFloorY) {
-        en.y = en.homeFloorY;
-        en.vy = 0;
-        en.vx = 0;
-        en.grounded = true;
-        addCameraShake(variant === 'abyssOverlord' ? 7.0 : 6.0, 220);
-        playHit();
-        spawnRing(en.x, en.homeFloorY - 2, 62, bossCol, 320);
-        const waveSpd = enraged ? 4.8 : 4.2;
-        spawnProjectile({
-          x: en.x - 18,
-          y: en.homeFloorY - 12,
-          vx: -waveSpd,
-          vy: 0,
-          life: 2200,
-          color: bossCol,
-          kind: 'wave',
-          radius: 10,
-        });
-        spawnProjectile({
-          x: en.x + 18,
-          y: en.homeFloorY - 12,
-          vx: waveSpd,
-          vy: 0,
-          life: 2200,
-          color: bossCol,
-          kind: 'wave',
-          radius: 10,
-        });
-        en.aiState = 'recover';
-        en.aiTimer = Math.round(840 * cdScale);
-      }
-    } else if (en.aiState === 'orbCast') {
-      en.vx *= Math.pow(0.86, step);
-      en.x += en.vx * step;
-      clampPatrolX(en);
-      if (en.aiTimer <= 0) {
-        en.aiState = 'recover';
-        en.aiTimer = Math.round(780 * cdScale);
-      }
-    }
+    updateCalamityBossAI({
+      en,
+      room: params.room,
+      px,
+      py,
+      dt,
+      step,
+      now,
+      cutscenePlaying,
+      hazards: params.bossHazards ?? [],
+      activeNonBossCount: params.activeNonBossCount ?? 0,
+      spawnProjectile,
+      spawnRing,
+      spawnAfterimage,
+      addCameraShake,
+      playDash,
+      playSlash,
+      playHit,
+      summonEscort: params.summonEscort,
+    });
   }
 }
 
@@ -2885,9 +2756,10 @@ export function drawEnemy(
   // 9. STAGE BOSSES: Custom 55-Boss Biome Renderer OR Fallback 3 Classic Bosses
   // --------------------------------------------------------------------------
   if (en.kind === 'boss') {
-    const bossEnraged = en.hp <= en.maxHp * 0.5;
+    const bossEnraged = (en.bossRuntime?.phase ?? 1) >= 2 || en.hp <= en.maxHp * 0.55;
     if (en.biomeBoss) {
       drawBiomeBoss(ctx, x, y, f, en.biomeBoss, en.aiState, flash, now, bossEnraged);
+      drawBossOrbitShieldAndAura(ctx, en, now);
       drawEnemyOverlays(ctx, en, now, true);
       return;
     }
@@ -2907,6 +2779,7 @@ export function drawEnemy(
         ? 3
         : 0;
     if (drawModularBoss(ctx, fallbackBossId, x, y, 58, bossFrame, f, flash, Math.round(Math.sin(now / 150) * 2))) {
+      drawBossOrbitShieldAndAura(ctx, en, now);
       drawEnemyOverlays(ctx, en, now, true);
       return;
     }
@@ -3022,6 +2895,7 @@ export function drawEnemy(
       rect(ctx, sx - 2, y - 20, 4, 8, '#334155');
     }
 
+    drawBossOrbitShieldAndAura(ctx, en, now);
     drawEnemyOverlays(ctx, en, now);
   }
 }

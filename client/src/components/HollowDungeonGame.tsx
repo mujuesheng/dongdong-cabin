@@ -77,6 +77,14 @@ import {
 } from '../lib/dungeonRelics';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { earshotAudio } from '../lib/earshotAudio';
+import { resolveBossAIScript } from '../lib/dungeonBossCatalog24';
+import {
+  drawBossArenaHazards,
+  ensureBossRuntime,
+  resolveBossIncomingDamage,
+  updateAndCheckBossHazards,
+  type BossArenaHazard,
+} from '../lib/dungeonBossEngine';
 import {
   drawSecretWall,
   spawnSecretWallForRoom,
@@ -1535,6 +1543,7 @@ function createInitialSim() {
     secretWallsByRoom: {} as Record<string, SecretWallEntity | null>,
     floatingTexts: [] as FloatingText[],
     enemyProjectiles: [] as EnemyProjectile[],
+    bossHazards: [] as BossArenaHazard[],
     particles: [] as Particle[],
     soulOrbs: [] as SoulOrb[],
     goldCoins: [] as GoldCoinOrb[],
@@ -1831,6 +1840,11 @@ export function HollowDungeonGame({
     bossHp: 0,
     bossMaxHp: 0,
     bossTitle: '',
+    bossCombatBadge: '',
+    bossPhase: 1 as 1 | 2 | 3,
+    bossShieldHp: 0,
+    bossShieldMaxHp: 0,
+    bossStaggered: false,
     summonSlotsUsed: 0,
     maxSummonSlots: 2,
     totalChests: 0,
@@ -2751,6 +2765,7 @@ export function HollowDungeonGame({
     sim.activeCheckpointId = null;
 
     sim.enemyProjectiles = [];
+    sim.bossHazards = [];
     sim.projectiles = [];
     sim.meowCats = [];
     sim.fallingStars = [];
@@ -3780,6 +3795,11 @@ export function HollowDungeonGame({
       bossHp: 0,
       bossMaxHp: 0,
       bossTitle: '',
+      bossCombatBadge: '',
+      bossPhase: 1,
+      bossShieldHp: 0,
+      bossShieldMaxHp: 0,
+      bossStaggered: false,
       summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: sim.totalChestsOpened,
@@ -3914,6 +3934,11 @@ export function HollowDungeonGame({
       bossHp: 0,
       bossMaxHp: 0,
       bossTitle: '',
+      bossCombatBadge: '',
+      bossPhase: 1,
+      bossShieldHp: 0,
+      bossShieldMaxHp: 0,
+      bossStaggered: false,
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: 2,
       totalChests: 0,
@@ -4020,6 +4045,11 @@ export function HollowDungeonGame({
       bossHp: 0,
       bossMaxHp: 0,
       bossTitle: '',
+      bossCombatBadge: '',
+      bossPhase: 1,
+      bossShieldHp: 0,
+      bossShieldMaxHp: 0,
+      bossStaggered: false,
       summonSlotsUsed: 0,
       maxSummonSlots: 2,
       totalChests: 0,
@@ -4226,6 +4256,11 @@ export function HollowDungeonGame({
       bossHp: 0,
       bossMaxHp: 0,
       bossTitle: '',
+      bossCombatBadge: '',
+      bossPhase: 1,
+      bossShieldHp: 0,
+      bossShieldMaxHp: 0,
+      bossStaggered: false,
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: 0,
@@ -4567,6 +4602,11 @@ export function HollowDungeonGame({
       bossHp: 0,
       bossMaxHp: 0,
       bossTitle: '',
+      bossCombatBadge: '',
+      bossPhase: 1,
+      bossShieldHp: 0,
+      bossShieldMaxHp: 0,
+      bossStaggered: false,
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: 0,
@@ -4874,6 +4914,11 @@ export function HollowDungeonGame({
       bossHp: 0,
       bossMaxHp: 0,
       bossTitle: '',
+      bossCombatBadge: '',
+      bossPhase: 1,
+      bossShieldHp: 0,
+      bossShieldMaxHp: 0,
+      bossStaggered: false,
       summonSlotsUsed: 0,
       maxSummonSlots: MAX_SUMMON_SLOTS,
       totalChests: 0,
@@ -4904,7 +4949,19 @@ export function HollowDungeonGame({
     for (let i = 0; i < count; i++) {
       const sx = Math.max(60, Math.min(room.width - 60, sim.px + sim.facing * (90 + i * 42)));
       const sy = meta.grounded ? sim.py : Math.max(90, sim.py - 85);
-      sim.enemies.push({
+      const bossVar =
+        resolvedKind === 'boss'
+          ? map.stage === 1
+            ? 'forestWolf'
+            : map.stage === 2
+            ? 'crystalQueen'
+            : 'abyssOverlord'
+          : undefined;
+      const bossHpScaled =
+        resolvedKind === 'boss'
+          ? Math.round(meta.hp * resolveBossAIScript(map.stageBoss.id, bossVar).hpMult)
+          : meta.hp;
+      const spawnedEn: ActiveEnemy = {
         id: `adm_en_${nextEntityUid++}`,
         kind: resolvedKind,
         displayName: resolvedKind === 'boss' ? map.stageBoss.name : meta.displayName,
@@ -4914,7 +4971,7 @@ export function HollowDungeonGame({
         biomeSkillTimer: meta.biomeSpec
           ? Math.round(meta.biomeSpec.combat.cooldownMs * 0.65)
           : undefined,
-        bossVariant: resolvedKind === 'boss' ? (map.stage === 1 ? 'forestWolf' : map.stage === 2 ? 'crystalQueen' : 'abyssOverlord') : undefined,
+        bossVariant: bossVar,
         biomeBoss: resolvedKind === 'boss' ? map.stageBoss : undefined,
         x: sx,
         y: sy,
@@ -4922,8 +4979,8 @@ export function HollowDungeonGame({
         vy: 0,
         w: meta.w,
         h: meta.h,
-        hp: meta.hp,
-        maxHp: meta.hp,
+        hp: bossHpScaled,
+        maxHp: bossHpScaled,
         patrolMin: Math.max(40, sx - 160),
         patrolMax: Math.min(room.width - 40, sx + 160),
         homeFloorY: sy,
@@ -4934,7 +4991,11 @@ export function HollowDungeonGame({
         aiState: 'patrol',
         grounded: meta.grounded,
         isElite: resolvedKind !== 'boss' && isElite,
-      });
+      };
+      if (resolvedKind === 'boss') {
+        ensureBossRuntime(spawnedEn);
+      }
+      sim.enemies.push(spawnedEn);
     }
     sim.clearedCombatRooms.delete(room.id);
     if (!isExitingRef.current) {
@@ -5430,9 +5491,29 @@ export function HollowDungeonGame({
           spawnText(en.x, en.y - en.h - 14, '格挡', '#cbd5e1');
         }
       }
-      const dmg = options?.rawExact
+      let dmg = options?.rawExact
         ? Math.max(0.5, Math.round(rawDmg * 10) / 10)
         : Math.round(effectiveDmg * talentPowerMult * relicTotalMult * vulnMult * (isCrit ? critMult : 1) * 10) / 10;
+
+      // Calamity Boss Orbiting Shield Core (55% DR -> Shatter Stun + 1.6x Punish Window!)
+      if (en.kind === 'boss' && !options?.rawExact && en.bossRuntime) {
+        const shieldRes = resolveBossIncomingDamage(en, dmg);
+        dmg = shieldRes.hpDmg;
+        if (shieldRes.shieldShattered) {
+          addShake(sim.cam, 10.5, 360);
+          sim.hitstopMs = Math.max(sim.hitstopMs, 110);
+          sim.soul = Math.min(100, sim.soul + 25);
+          spawnRing(en.x, en.y - en.h * 0.5, 78, '#38bdf8', 380);
+          spawnRing(en.x, en.y - en.h * 0.5, 52, '#fde047', 300);
+          spawnParticles(en.x, en.y - en.h * 0.5, '#38bdf8', 18, 4.4, 0.08, 'spark', '#fef08a');
+          spawnText(en.x, en.y - en.h - 22, '💥 破盾! 1.6×易伤', '#fde047', true);
+        } else if (shieldRes.shieldHit) {
+          spawnParticles(en.x, en.y - en.h * 0.55, '#38bdf8', 4, 2.5, 0.04, 'spark', '#e0f2fe');
+          if (!quietHit && Math.random() < 0.25) {
+            spawnText(en.x, en.y - en.h - 14, '🛡 星核护盾', '#38bdf8');
+          }
+        }
+      }
 
       en.hp -= dmg;
       if (en.isTrainingDummy) {
@@ -5787,6 +5868,7 @@ export function HollowDungeonGame({
       }
 
       if (en.hp <= 0 && en.kind === 'boss') {
+        sim.bossHazards = [];
         const map = floorMapRef.current;
         const prog = floorProgressRef.current;
         soundEngine.playBossDefeat();
@@ -11517,6 +11599,36 @@ export function HollowDungeonGame({
             : map.floorDepth,
           activeRoomProjCount: sim.enemyProjectiles.length,
           cutscenePlaying,
+          bossHazards: sim.bossHazards,
+          activeNonBossCount: sim.enemies.filter((e) => e.hp > 0 && e.kind !== 'boss').length,
+          summonEscort: (escortKind, sx, sy) => {
+            const escMeta = getEnemySpawnMetadata(escortKind, map.stage, false);
+            const clampX = Math.max(56, Math.min(room.width - 56, sx));
+            const spawnY = escMeta.grounded ? room.height - 48 : Math.max(96, Math.min(sy, room.height - 96));
+            sim.enemies.push({
+              id: `boss_esc_${nextEntityUid++}`,
+              kind: escMeta.kind,
+              displayName: escMeta.displayName,
+              variant: nextEntityUid % 3,
+              x: clampX,
+              y: spawnY,
+              vx: 0,
+              vy: 0,
+              w: escMeta.w,
+              h: escMeta.h,
+              hp: Math.max(6, Math.round(escMeta.hp * 0.58)),
+              maxHp: Math.max(6, Math.round(escMeta.hp * 0.58)),
+              patrolMin: Math.max(48, clampX - 180),
+              patrolMax: Math.min(room.width - 48, clampX + 180),
+              homeFloorY: spawnY,
+              facing: sim.px < clampX ? -1 : 1,
+              hurtFlash: 0,
+              burnMs: 0,
+              aiTimer: 520,
+              aiState: 'patrol',
+              grounded: escMeta.grounded,
+            });
+          },
           spawnProjectile: (p) => sim.enemyProjectiles.push(p),
           spawnRing: (x, y, r, color, life) => {
             spawnRing(x, y, r, color, life ?? 260);
@@ -11567,6 +11679,22 @@ export function HollowDungeonGame({
           } else if (!en.isTrainingDummy) {
             hurtPlayer(en.x, false);
           }
+        }
+      }
+
+      // Calamity Boss Arena Hazards (DoG Laser Grids, Sweeping Gigabeams, Yharon Pillars, Void Rifts)
+      if (sim.bossHazards.length > 0) {
+        const activeBoss = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
+        const hzHit = updateAndCheckBossHazards(
+          sim.bossHazards,
+          activeBoss,
+          dt,
+          sim.px,
+          sim.py,
+          sim.dashInvulnMs
+        );
+        if (hzHit.hit) {
+          hurtPlayer(hzHit.sourceX, false);
         }
       }
       // 💣 Relic: Dash Bomb fuse countdown & 78px golden star-bomb detonation!
@@ -12250,6 +12378,11 @@ export function HollowDungeonGame({
           bossHp: boss ? Math.max(0, Math.round(boss.hp * 10) / 10) : 0,
           bossMaxHp: boss ? boss.maxHp : 0,
           bossTitle: boss ? `👑 ${boss.biomeBoss?.name ?? boss.displayName}` : '',
+          bossCombatBadge: boss?.bossRuntime?.combatBadge ?? '',
+          bossPhase: boss?.bossRuntime?.phase ?? 1,
+          bossShieldHp: boss?.bossRuntime ? Math.max(0, Math.round(boss.bossRuntime.shieldHp)) : 0,
+          bossShieldMaxHp: boss?.bossRuntime ? Math.round(boss.bossRuntime.shieldMaxHp) : 0,
+          bossStaggered: Boolean(boss?.bossRuntime && boss.bossRuntime.staggerMs > 0),
           summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
           maxSummonSlots: sim.maxSummonSlots,
           totalChests: sim.totalChestsOpened,
@@ -12713,6 +12846,11 @@ export function HollowDungeonGame({
 
       for (const af of sim.afterimages) {
         drawSilhouetteAfterimage(ctx, af, charRef.current);
+      }
+
+      // Calamity Boss Arena Hazards (Laser Grids, Sweeping Gigabeams, Yharon Pillars, Dash Rails, Void Rifts)
+      if (sim.bossHazards.length > 0) {
+        drawBossArenaHazards(ctx, sim.bossHazards, now);
       }
 
       // Render Hired Wolf-Blade Mercenary Companion!
@@ -14683,32 +14821,47 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Boss HP Bar with Phase 2 Enrage (50%) & Final Desperation (25%) Golden Milestone Ticks */}
+      {/* Calamity-Grade Boss HP Bar (55% P2 灾厄觉醒 · 25% P3 终局绝望 · Orbiting Shield Core Bar · 1.6× Stagger Badge) */}
       {selectedClass && hud.bossMaxHp > 0 && hud.bossHp > 0 && (() => {
         const bossHpPct = Math.max(0, Math.min(100, (hud.bossHp / hud.bossMaxHp) * 100));
-        const inDesperation = bossHpPct <= 25;
-        const inEnrage = !inDesperation && bossHpPct <= 50;
-        const barGradient = inDesperation
-          ? 'from-rose-600 via-amber-400 to-yellow-100'
-          : inEnrage
-            ? 'from-fuchsia-600 via-rose-400 to-amber-200'
-            : 'from-violet-500 via-fuchsia-400 to-white';
+        const inDesperation = hud.bossPhase === 3 || bossHpPct <= 25;
+        const inEnrage = !inDesperation && (hud.bossPhase === 2 || bossHpPct <= 55);
+        const hasShield = hud.bossShieldMaxHp > 0 && hud.bossShieldHp > 0;
+        const shieldPct = hasShield
+          ? Math.max(0, Math.min(100, (hud.bossShieldHp / hud.bossShieldMaxHp) * 100))
+          : 0;
+        const barGradient = hud.bossStaggered
+          ? 'from-amber-400 via-yellow-200 to-white'
+          : inDesperation
+            ? 'from-rose-600 via-amber-400 to-yellow-100'
+            : inEnrage
+              ? 'from-fuchsia-600 via-rose-400 to-amber-200'
+              : 'from-violet-500 via-fuchsia-400 to-white';
         return (
-          <div className="pointer-events-none fixed inset-x-0 bottom-14 z-20 mx-auto max-w-lg px-4">
-            <div className="mb-1 flex items-center justify-between text-xs font-black tracking-widest text-slate-100">
-              <span className="flex items-center gap-1.5">
+          <div className="pointer-events-none fixed inset-x-0 bottom-14 z-20 mx-auto max-w-xl px-4">
+            <div className="mb-1 flex items-center justify-between gap-2 text-xs font-black tracking-wider text-slate-100">
+              <span className="flex flex-wrap items-center gap-1.5">
                 <span>{hud.bossTitle}</span>
-                {inDesperation ? (
+                {hud.bossCombatBadge && (
+                  <span className="rounded border border-slate-400/50 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-bold tracking-normal text-sky-200">
+                    {hud.bossCombatBadge}
+                  </span>
+                )}
+                {hud.bossStaggered ? (
+                  <span className="animate-pulse rounded border border-yellow-300 bg-amber-950/95 px-1.5 py-0.5 text-[11px] tracking-wider text-yellow-200">
+                    💥 破防易伤 1.6×
+                  </span>
+                ) : inDesperation ? (
                   <span className="rounded border border-amber-300/80 bg-rose-950/90 px-1.5 py-0.5 text-[11px] tracking-wider text-amber-200">
-                    ⚡ 绝境阶段
+                    💀 P3 终局绝望
                   </span>
                 ) : inEnrage ? (
                   <span className="rounded border border-amber-400/75 bg-fuchsia-950/85 px-1.5 py-0.5 text-[11px] tracking-wider text-amber-300">
-                    🔥 二阶段狂暴
+                    🔥 P2 灾厄觉醒
                   </span>
                 ) : null}
               </span>
-              <span className="tabular-nums">
+              <span className="shrink-0 tabular-nums">
                 {hud.bossHp} / {hud.bossMaxHp}
               </span>
             </div>
@@ -14719,7 +14872,7 @@ export function HollowDungeonGame({
                   style={{ width: `${bossHpPct}%` }}
                 />
               </div>
-              {/* 25% Final Desperation Milestone Pixel Notch */}
+              {/* 25% Phase 3 Desperation Milestone Pixel Notch */}
               <div
                 aria-hidden="true"
                 className="absolute inset-y-[-2px] left-[25%] -translate-x-1/2 flex flex-col items-center"
@@ -14730,18 +14883,36 @@ export function HollowDungeonGame({
                   }`}
                 />
               </div>
-              {/* 50% Phase 2 Enrage Milestone Pixel Notch */}
+              {/* 55% Phase 2 Calamity Awakening Milestone Pixel Notch */}
               <div
                 aria-hidden="true"
-                className="absolute inset-y-[-2px] left-[50%] -translate-x-1/2 flex flex-col items-center"
+                className="absolute inset-y-[-2px] left-[55%] -translate-x-1/2 flex flex-col items-center"
               >
                 <div
                   className={`h-full w-[3px] border border-[#09080f] transition-opacity duration-200 ${
-                    bossHpPct > 50 ? 'bg-amber-300' : 'bg-amber-900/60'
+                    bossHpPct > 55 ? 'bg-amber-300' : 'bg-amber-900/60'
                   }`}
                 />
               </div>
             </div>
+            {hasShield && (
+              <div className="mt-1 flex items-center gap-2">
+                <span className="shrink-0 text-[10px] font-black tracking-wider text-cyan-200">
+                  🛡 星核护盾
+                </span>
+                <div className="px-bar relative h-2 flex-1">
+                  <div className="h-full w-full overflow-hidden">
+                    <div
+                      className="px-bar-fill bg-gradient-to-r from-sky-500 via-cyan-300 to-white transition-all duration-100"
+                      style={{ width: `${shieldPct}%` }}
+                    />
+                  </div>
+                </div>
+                <span className="shrink-0 text-[10px] font-bold tabular-nums text-cyan-100">
+                  {hud.bossShieldHp}/{hud.bossShieldMaxHp}
+                </span>
+              </div>
+            )}
           </div>
         );
       })()}

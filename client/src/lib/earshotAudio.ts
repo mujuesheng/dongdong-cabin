@@ -32,6 +32,9 @@ export type EarshotSfxId =
   | 'status_haste'
   | 'boss_roar'
   | 'boss_defeat'
+  | 'boss_laser_charge'
+  | 'boss_laser_fire'
+  | 'boss_shield_break'
   | 'coin_jingle'
   | 'chest_unlock'
   | 'level_up'
@@ -57,7 +60,7 @@ export type EarshotSfxId =
   | 'break_crystal';
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
-const EARSHOT_VER = '20261214es3';
+const EARSHOT_VER = '20261216es4_boss24';
 
 const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?: number }> = {
   ui_click: { gain: 0.34, cooldownMs: 45, detune: 0.05 },
@@ -78,8 +81,11 @@ const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?:
   status_burn: { gain: 0.34, cooldownMs: 220, detune: 0.06 },
   status_stun: { gain: 0.32, cooldownMs: 220, detune: 0.05 },
   status_haste: { gain: 0.36, cooldownMs: 200, detune: 0.04 },
-  boss_roar: { gain: 0.50, cooldownMs: 500, detune: 0.03 },
+  boss_roar: { gain: 0.52, cooldownMs: 500, detune: 0.03 },
   boss_defeat: { gain: 0.54, cooldownMs: 500, detune: 0.02 },
+  boss_laser_charge: { gain: 0.36, cooldownMs: 260, detune: 0.03 },
+  boss_laser_fire: { gain: 0.44, cooldownMs: 220, detune: 0.04 },
+  boss_shield_break: { gain: 0.50, cooldownMs: 320, detune: 0.03 },
   coin_jingle: { gain: 0.34, cooldownMs: 55, detune: 0.07 },
   chest_unlock: { gain: 0.44, cooldownMs: 220, detune: 0.02 },
   level_up: { gain: 0.46, cooldownMs: 280, detune: 0.02 },
