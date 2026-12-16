@@ -1,5 +1,4 @@
 import { rect, bevelRect, hash2d } from './pixelRenderer';
-import { drawModularSpriteBottom } from './modularHdSprites';
 import {
   getBiomeById,
   pickBiomeBoss,
@@ -75,12 +74,76 @@ export interface ParkourCheckpoint {
   y: number;
 }
 
+export type ChestKind = 'weapon' | 'gold';
+export type ChestRarity = 'common' | 'fine' | 'epic' | 'legendary';
+
 export interface DungeonChest {
   id: string;
   x: number;
   y: number;
   tier: 'starter' | 'normal' | 'elite' | 'legendary';
+  /** 'weapon' = 武器箱, 'gold' = 金币箱 (defaults to 'weapon' for legacy saves) */
+  kind?: ChestKind;
+  /** Explicit 4-tier color rarity: common(白) / fine(蓝) / epic(紫) / legendary(金) */
+  rarity?: ChestRarity;
   label: string;
+}
+
+export function resolveChestKind(chest: DungeonChest): ChestKind {
+  return chest.kind ?? 'weapon';
+}
+
+export function resolveChestRarity(chest: DungeonChest): ChestRarity {
+  if (chest.rarity) return chest.rarity;
+  if (chest.tier === 'legendary') return 'legendary';
+  if (chest.tier === 'elite') return 'epic';
+  if (chest.tier === 'starter') return 'fine';
+  return 'common';
+}
+
+export function rarityToLegacyChestTier(rarity: ChestRarity): DungeonChest['tier'] {
+  if (rarity === 'legendary') return 'legendary';
+  if (rarity === 'epic') return 'elite';
+  if (rarity === 'fine') return 'starter';
+  return 'normal';
+}
+
+export function formatChestLabel(kind: ChestKind, rarity: ChestRarity, suffix?: string): string {
+  const colorName =
+    rarity === 'legendary' ? '金' : rarity === 'epic' ? '紫' : rarity === 'fine' ? '蓝' : '白';
+  const kindPrefix = kind === 'weapon' ? '⚔️' : '🪙';
+  const kindText = kind === 'weapon' ? '武器箱' : '金币箱';
+  return `${kindPrefix} ${colorName}${kindText}${suffix ? ` · ${suffix}` : ''}`;
+}
+
+/**
+ * Rolls a progression-balanced chest rarity (`common`白 / `fine`蓝 / `epic`紫 / `legendary`金)
+ * according to floor depth (1..15) and room role (`treasure` / `elite` / `combat`).
+ */
+export function rollProgressChestRarity(
+  floorDepth: number,
+  context: 'treasure' | 'elite' | 'combat',
+  rand: () => number = Math.random
+): ChestRarity {
+  const d = Math.max(1, Math.min(15, Math.round(floorDepth)));
+  const r = rand();
+  if (context === 'treasure') {
+    if (d <= 2) return r < 0.2 ? 'common' : 'fine'; // 1-1~1-2: mostly 蓝武器箱
+    if (d <= 5) return r < 0.55 ? 'fine' : 'epic'; // 1-3~1-5: 蓝/紫武器箱
+    if (d <= 8) return r < 0.2 ? 'fine' : r < 0.85 ? 'epic' : 'legendary'; // 2-1~2-3: 紫为主，小概率金
+    if (d <= 11) return r < 0.55 ? 'epic' : 'legendary'; // 2-4~3-1: 紫/金武器箱
+    return r < 0.25 ? 'epic' : 'legendary'; // 3-2~3-5: 金武器箱为主
+  }
+  if (context === 'elite') {
+    if (d <= 5) return r < 0.55 ? 'fine' : 'epic'; // Stage 1 精英房: 蓝/紫箱
+    if (d <= 10) return r < 0.65 ? 'epic' : 'legendary'; // Stage 2 精英房: 紫/金箱
+    return r < 0.25 ? 'epic' : 'legendary'; // Stage 3 精英房: 金箱为主
+  }
+  // Normal combat room clear (gold chest): gentle escalation from 白 -> 蓝 -> 紫 -> 金
+  if (d <= 3) return r < 0.7 ? 'common' : 'fine';
+  if (d <= 6) return r < 0.25 ? 'common' : r < 0.9 ? 'fine' : 'epic';
+  if (d <= 10) return r < 0.45 ? 'fine' : r < 0.92 ? 'epic' : 'legendary';
+  return r < 0.6 ? 'epic' : 'legendary';
 }
 
 export interface WeaponChoicePedestal {
@@ -1015,7 +1078,7 @@ function buildRoomDef(
     theme = cfg.primaryTheme;
     bench = { x: 128, y: floorY };
 
-    // Inviting starter chest ledge on 1-1 (always preserved cleanly!)
+    // Inviting starter Blue Weapon Chest on 1-1 (玩家刚进入游戏必给武器蓝箱!)
     const starterLedgeX = 270;
     const starterLedgeY = floorY - 64;
     if (stage === 1 && subFloor === 1) {
@@ -1025,7 +1088,9 @@ function buildRoomDef(
         x: starterLedgeX + 76,
         y: starterLedgeY,
         tier: 'starter',
-        label: '旅人启程宝箱',
+        kind: 'weapon',
+        rarity: 'fine',
+        label: formatChestLabel('weapon', 'fine', '启程赠礼'),
       });
     }
 
@@ -1127,18 +1192,20 @@ function buildRoomDef(
         },
       ];
     } else {
-      // Variant B: Classic Treasure Chest Reward Room
+      // Variant B: Treasure Vault Room — ALWAYS spawns a Weapon Chest scaled by floor progress!
       const slot =
         treasureLayout.chestSlots.length > 0
           ? rng.pick(treasureLayout.chestSlots)
           : { x: downShaft ? Math.round(downShaft.minX * 0.55) : Math.round(width * 0.5), y: floorY };
-      const tier: DungeonChest['tier'] = stage === 3 ? 'legendary' : 'elite';
+      const chestRarity = rollProgressChestRarity(floorDepth, 'treasure', () => rng.next());
       chests.push({
         id: `chest_vault_${stage}_${subFloor}`,
         x: Math.round(slot.x),
         y: Math.round(slot.y),
-        tier,
-        label: tier === 'legendary' ? '星穹秘藏神箱' : '秘境藏宝珍匣',
+        tier: rarityToLegacyChestTier(chestRarity),
+        kind: 'weapon',
+        rarity: chestRarity,
+        label: formatChestLabel('weapon', chestRarity, '宝库秘藏'),
       });
     }
   }
@@ -1349,15 +1416,17 @@ function buildRoomDef(
       { id: `${node.id}_cp3`, x: 1696, y: floorY }
     );
 
-    // Parkour Reward Chest cleanly placed on solid floor inside Reward Sanctuary (never over shaft!)
+    // Parkour Reward Weapon Chest cleanly placed on solid floor inside Reward Sanctuary (never over shaft!)
     const chestX = downShaft ? 1954 : 1860;
-    const rewardTier: DungeonChest['tier'] = stage >= 2 ? 'legendary' : 'elite';
+    const rewardRarity: ChestRarity = stage >= 2 ? 'legendary' : 'epic';
     chests.push({
       id: `chest_parkour_${stage}_${subFloor}`,
       x: chestX,
       y: floorY,
-      tier: rewardTier,
-      label: rewardTier === 'legendary' ? '绒锋试炼神宝盒' : '苦痛秘宝盒',
+      tier: rarityToLegacyChestTier(rewardRarity),
+      kind: 'weapon',
+      rarity: rewardRarity,
+      label: formatChestLabel('weapon', rewardRarity, '试炼秘藏'),
     });
   }
 
@@ -1504,13 +1573,15 @@ function buildRoomDef(
       hp: bossHp,
     });
 
-    // Victory Legendary Chest + Post-Boss Stage Portal (both cleanly on solid east floor)
+    // Victory Legendary Weapon Chest + Post-Boss Stage Portal (both cleanly on solid east floor)
     chests.push({
       id: `chest_boss_${stage}`,
       x: width - 252,
       y: floorY,
       tier: 'legendary',
-      label: cfg.bossChestLabel,
+      kind: 'weapon',
+      rarity: 'legendary',
+      label: formatChestLabel('weapon', 'legendary', cfg.bossChestLabel),
     });
 
     portal = {
@@ -1558,33 +1629,11 @@ function buildRoomDef(
     spikes.push(...combatLayout.spikes);
     traps.push(...combatLayout.traps);
 
-    const chestSlots: Array<{ x: number; y: number }> =
-      combatLayout.chestSlots.length > 0
-        ? combatLayout.chestSlots
-        : [{ x: Math.round(width * 0.5), y: floorY - 180 }];
-
-    // Chest spawning: Elite ALWAYS spawns a high-tier chest; Combat spawns 1+ randomized supply chests
-    if (isElite) {
-      const slot = rng.pick(chestSlots);
-      const tier: DungeonChest['tier'] = floorDepth >= 10 ? 'legendary' : 'elite';
-      chests.push({
-        id: `chest_elite_${node.id}`,
-        x: Math.round(slot.x),
-        y: Math.round(slot.y),
-        tier,
-        label: tier === 'legendary' ? '精英史诗宝箱' : '精英战利品宝箱',
-      });
-    } else if (!combatChestAssigned.done || rng.next() < 0.55) {
-      combatChestAssigned.done = true;
-      const slot = rng.pick(chestSlots);
-      chests.push({
-        id: `chest_combat_${node.id}`,
-        x: Math.round(slot.x),
-        y: Math.round(slot.y),
-        tier: stage === 3 && rng.next() < 0.35 ? 'elite' : 'normal',
-        label: '秘境补给宝箱',
-      });
-    }
+    // Normal combat rooms & Elite arenas now spawn chests ONLY upon room clear:
+    // - Combat room cleared -> 1 Gold Chest (rarity scaled by progress)
+    // - Elite room cleared  -> 2 Chests (1 Weapon Chest + 1 Gold Chest)
+    void combatChestAssigned;
+    void combatLayout.chestSlots;
 
     // Enemy Waves (scaled by floorDepth & elite multiplier)
     const leftMin = safeWingLeft(0);
@@ -2961,40 +3010,65 @@ export function drawSawblade(
 
 interface ChestPalette {
   body: string;
+  bodyShade: string;
   lid: string;
+  lidHi: string;
   trim: string;
+  trimHi: string;
   gem: string;
   aura: string;
+  pillBorder: string;
+  pillText: string;
 }
 
-const CHEST_PALETTES: Record<DungeonChest['tier'], ChestPalette> = {
-  starter: {
-    body: '#8b522c',
-    lid: '#a46438',
-    trim: '#eab308',
-    gem: '#fef08a',
-    aura: 'rgba(250, 204, 21, 0.25)',
+const CHEST_RARITY_PALETTES: Record<ChestRarity, ChestPalette> = {
+  common: {
+    body: '#94a3b8',
+    bodyShade: '#64748b',
+    lid: '#cbd5e1',
+    lidHi: '#f8fafc',
+    trim: '#475569',
+    trimHi: '#e2e8f0',
+    gem: '#f1f5f9',
+    aura: 'rgba(226, 232, 240, 0.24)',
+    pillBorder: '#e2e8f0',
+    pillText: '#f8fafc',
   },
-  normal: {
-    body: '#6b4f3a',
-    lid: '#85644a',
-    trim: '#10b981',
-    gem: '#6ee7b7',
-    aura: 'rgba(16, 185, 129, 0.28)',
+  fine: {
+    body: '#1d4ed8',
+    bodyShade: '#1e3a8a',
+    lid: '#2563eb',
+    lidHi: '#60a5fa',
+    trim: '#7dd3fc',
+    trimHi: '#e0f2fe',
+    gem: '#38bdf8',
+    aura: 'rgba(56, 189, 248, 0.34)',
+    pillBorder: '#38bdf8',
+    pillText: '#e0f2fe',
   },
-  elite: {
-    body: '#4c1d95',
-    lid: '#6d28d9',
-    trim: '#e2e8f0',
-    gem: '#d8b4fe',
-    aura: 'rgba(192, 132, 252, 0.34)',
+  epic: {
+    body: '#581c87',
+    bodyShade: '#3b0764',
+    lid: '#7e22ce',
+    lidHi: '#c084fc',
+    trim: '#e9d5ff',
+    trimHi: '#faf5ff',
+    gem: '#d946ef',
+    aura: 'rgba(192, 132, 252, 0.40)',
+    pillBorder: '#c084fc',
+    pillText: '#f3e8ff',
   },
   legendary: {
     body: '#b45309',
-    lid: '#f59e0b',
+    bodyShade: '#78350f',
+    lid: '#d97706',
+    lidHi: '#fde047',
     trim: '#fef08a',
+    trimHi: '#ffffff',
     gem: '#38bdf8',
-    aura: 'rgba(253, 224, 71, 0.45)',
+    aura: 'rgba(250, 204, 21, 0.48)',
+    pillBorder: '#facc15',
+    pillText: '#fef9c3',
   },
 };
 
@@ -3035,84 +3109,137 @@ export function drawTreasureChest(
   interactLabel: string,
   now: number
 ): void {
-  const pal = CHEST_PALETTES[chest.tier];
+  const rarity = resolveChestRarity(chest);
+  const kind = resolveChestKind(chest);
+  const pal = CHEST_RARITY_PALETTES[rarity];
   const cx = Math.round(chest.x);
   const cy = Math.round(chest.y);
-  const w = chest.tier === 'legendary' ? 32 : 28;
-  const h = chest.tier === 'legendary' ? 22 : 20;
+  const w = rarity === 'legendary' ? 34 : rarity === 'epic' ? 31 : 28;
+  const h = rarity === 'legendary' ? 24 : 21;
   const left = Math.round(cx - w / 2);
   const top = cy - h;
 
-  ctx.fillStyle = 'rgba(10, 8, 18, 0.45)';
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.shadowBlur = 0;
+
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(10, 8, 18, 0.50)';
   ctx.fillRect(left - 2, cy - 2, w + 4, 4);
 
+  // Rarity aura + rising sparkle motes while unopened
   if (!opened) {
-    const pulse = 0.72 + 0.28 * Math.sin(now * 0.005);
+    const pulse = 0.70 + 0.30 * Math.sin(now * 0.0055 + cx * 0.05);
     ctx.save();
     ctx.fillStyle = pal.aura;
     ctx.globalAlpha = pulse;
     ctx.beginPath();
-    ctx.arc(cx, top + h * 0.45, chest.tier === 'legendary' ? 24 : 17, 0, Math.PI * 2);
+    ctx.arc(cx, top + h * 0.45, rarity === 'legendary' ? 25 : rarity === 'epic' ? 21 : 17, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    if (chest.tier === 'legendary' || chest.tier === 'elite') {
-      const count = chest.tier === 'legendary' ? 6 : 3;
-      const rainbow = ['#fef08a', '#38bdf8', '#f472b6', '#4ade80', '#c084fc', '#fb923c'];
-      for (let i = 0; i < count; i++) {
-        const phase = (now * 0.002 + i * 1.1) % 1;
-        const px = cx + Math.sin(now * 0.003 + i * 2.3) * 14;
-        const py = cy - 4 - phase * 30;
-        const col = chest.tier === 'legendary' ? rainbow[i % rainbow.length] : pal.gem;
-        rect(ctx, px, py, 2, 2, col);
-      }
+    const moteCount = rarity === 'legendary' ? 6 : rarity === 'epic' ? 4 : rarity === 'fine' ? 2 : 0;
+    const rainbow = ['#fef08a', '#38bdf8', '#f472b6', '#4ade80', '#c084fc', '#fb923c'];
+    for (let i = 0; i < moteCount; i++) {
+      const phase = (now * 0.002 + i * 1.15) % 1;
+      const mx = Math.round(cx + Math.sin(now * 0.003 + i * 2.3) * 14);
+      const my = Math.round(cy - 4 - phase * 30);
+      const col =
+        rarity === 'legendary'
+          ? rainbow[i % rainbow.length]
+          : kind === 'gold' && i % 2 === 0
+            ? '#fde047'
+            : pal.gem;
+      rect(ctx, mx, my, 2, 2, col);
     }
   }
 
-  const chestHdW = chest.tier === 'legendary' ? 40 : 34;
-  const chestHdH = chest.tier === 'legendary' ? 36 : 30;
-  if (
-    drawModularSpriteBottom(
-      ctx,
-      'props',
-      opened ? 'prop_chest_open' : 'prop_chest_closed',
-      cx,
-      cy + 1,
-      chestHdW,
-      chestHdH
-    )
-  ) {
-    if (nearPlayer && !opened) {
-      drawInteractPill(ctx, cx, top - 6, interactLabel || chest.label, '#facc15', '#fef9c3', now);
-    }
-    return;
-  }
-
-  bevelRect(ctx, left, top + 7, w, h - 7, pal.body, '#1a1016');
-  rect(ctx, left + 2, top + 8, 3, h - 9, pal.trim);
-  rect(ctx, left + w - 5, top + 8, 3, h - 9, pal.trim);
+  // Chest Base Box (4-rarity colored armor body + shaded bottom + metallic corner bands)
+  bevelRect(ctx, left, top + 8, w, h - 8, pal.body, '#120c18');
+  rect(ctx, left + 2, cy - 4, w - 4, 3, pal.bodyShade);
+  // Twin vertical metal straps (thicker armored bands for Weapon Chest, golden coin-rim bands for Gold Chest!)
+  const strapCol = kind === 'gold' ? '#facc15' : pal.trim;
+  const strapHi = kind === 'gold' ? '#fef9c3' : pal.trimHi;
+  rect(ctx, left + 2, top + 9, 3, h - 10, strapCol);
+  rect(ctx, left + 2, top + 9, 1, h - 10, strapHi);
+  rect(ctx, left + w - 5, top + 9, 3, h - 10, strapCol);
+  rect(ctx, left + w - 5, top + 9, 1, h - 10, strapHi);
 
   if (opened) {
-    rect(ctx, left + 3, top + 6, w - 6, 4, '#140c14');
-    bevelRect(ctx, left + 1, top - 3, w - 2, 9, pal.lid, '#1a1016');
-    rect(ctx, left + 3, top - 2, w - 6, 2, pal.trim);
+    // Open dark interior + glowing loot residue (gold coins pile vs rarity weapon shimmer)
+    rect(ctx, left + 3, top + 6, w - 6, 5, '#120a16');
+    if (kind === 'gold') {
+      // Gleaming spilled coins inside opened Gold Chest
+      rect(ctx, left + 5, top + 8, w - 10, 2, '#ca8a04');
+      rect(ctx, left + 7, top + 7, 4, 2, '#facc15');
+      rect(ctx, cx - 1, top + 7, 5, 2, '#fde047');
+      rect(ctx, left + w - 11, top + 8, 3, 2, '#fef9c3');
+    } else {
+      rect(ctx, left + 6, top + 8, w - 12, 2, pal.gem);
+    }
+    // Tilted open lid
+    bevelRect(ctx, left + 1, top - 4, w - 2, 9, pal.lid, '#120c18');
+    rect(ctx, left + 3, top - 3, w - 6, 2, pal.lidHi);
+    rect(ctx, left + 3, top + 2, w - 6, 2, strapCol);
   } else {
-    bevelRect(ctx, left - 1, top, w + 2, 9, pal.lid, '#1a1016');
-    rect(ctx, left + 1, top + 1, 3, 7, pal.trim);
-    rect(ctx, left + w - 4, top + 1, 3, 7, pal.trim);
-    rect(ctx, left + 1, top + 7, w - 2, 2, pal.trim);
+    // Closed bevel lid with dome highlight
+    bevelRect(ctx, left - 1, top, w + 2, 10, pal.lid, '#120c18');
+    rect(ctx, left + 1, top + 1, w - 2, 2, pal.lidHi);
+    rect(ctx, left + 1, top + 1, 3, 8, strapCol);
+    rect(ctx, left + w - 4, top + 1, 3, 8, strapCol);
+    rect(ctx, left + 1, top + 8, w - 2, 2, strapCol);
 
-    const rainbowGem =
-      chest.tier === 'legendary'
-        ? ['#fef08a', '#38bdf8', '#f472b6', '#4ade80'][Math.floor(now / 180) % 4]
-        : pal.gem;
-    bevelRect(ctx, cx - 4, top + 5, 8, 8, pal.trim, '#1a1016');
-    rect(ctx, cx - 2, top + 7, 4, 4, rainbowGem);
-    rect(ctx, cx - 2, top + 7, 2, 1, '#ffffff');
+    // Legendary royal crown crest on lid top
+    if (rarity === 'legendary') {
+      rect(ctx, cx - 5, top - 2, 10, 2, '#facc15');
+      rect(ctx, cx - 4, top - 3, 2, 1, '#fef08a');
+      rect(ctx, cx - 1, top - 4, 2, 2, '#ffffff');
+      rect(ctx, cx + 2, top - 3, 2, 1, '#fef08a');
+    }
+
+    // Center Clasp Emblem: Distinct Weapon Crest (⚔️) vs Coin Medallion (🪙)!
+    if (kind === 'gold') {
+      // Gleaming octagonal gold coin medallion on front clasp
+      bevelRect(ctx, cx - 5, top + 5, 10, 9, '#b45309', '#120c18');
+      rect(ctx, cx - 3, top + 6, 6, 7, '#facc15');
+      rect(ctx, cx - 2, top + 7, 4, 5, '#fef08a');
+      rect(ctx, cx - 1, top + 8, 2, 3, '#b45309');
+      rect(ctx, cx - 2, top + 7, 1, 1, '#ffffff');
+    } else {
+      // Weapon Chest: Metallic diamond crest with vertical blade glint & rarity gem!
+      const coreGem =
+        rarity === 'legendary'
+          ? ['#fef08a', '#38bdf8', '#f472b6', '#4ade80'][Math.floor(now / 180) % 4]
+          : pal.gem;
+      bevelRect(ctx, cx - 5, top + 5, 10, 9, pal.trim, '#120c18');
+      rect(ctx, cx - 3, top + 7, 6, 5, '#1e1b2e');
+      // Tiny crisp sword-cross highlight inside emblem
+      rect(ctx, cx - 1, top + 6, 2, 7, coreGem);
+      rect(ctx, cx - 3, top + 9, 6, 1, pal.trimHi);
+      rect(ctx, cx - 1, top + 6, 1, 2, '#ffffff');
+    }
+
+    // Subtle floating mini-icon badge above closed chest so player tells Weapon vs Gold at a glance!
+    const bobY = Math.round(Math.sin(now * 0.005 + cx * 0.07) * 1.5);
+    const badgeY = top - (rarity === 'legendary' ? 9 : 7) + bobY;
+    if (kind === 'gold') {
+      // Mini spinning pixel coin above Gold Chest
+      rect(ctx, cx - 3, badgeY - 3, 6, 6, '#713f12');
+      rect(ctx, cx - 2, badgeY - 2, 4, 4, '#facc15');
+      rect(ctx, cx - 1, badgeY - 1, 2, 2, '#fef9c3');
+    } else {
+      // Mini pixel sword tip above Weapon Chest in its rarity color
+      rect(ctx, cx - 1, badgeY - 4, 2, 6, '#09080f');
+      rect(ctx, cx - 3, badgeY, 6, 2, '#09080f');
+      rect(ctx, cx - 1, badgeY - 3, 2, 4, pal.pillBorder);
+      rect(ctx, cx - 2, badgeY, 4, 1, '#ffffff');
+    }
   }
 
+  ctx.restore();
+
   if (nearPlayer && !opened) {
-    drawInteractPill(ctx, cx, top - 2, interactLabel || chest.label, '#facc15', '#fef9c3', now);
+    drawInteractPill(ctx, cx, top - 6, interactLabel || chest.label, pal.pillBorder, pal.pillText, now);
   }
 }
 

@@ -3257,6 +3257,71 @@ export function rollClassChestWeapon(
   return fallbackBucket.items[Math.floor(Math.random() * fallbackBucket.items.length)];
 }
 
+/**
+ * Exact probability weapon chest roller by explicit chest color rarity:
+ *   - 白箱 (common):    100% 白武
+ *   - 蓝箱 (fine):       70% 蓝武, 30% 白武
+ *   - 紫箱 (epic):       70% 紫武, 20% 蓝武, 10% 白武
+ *   - 金箱 (legendary):  60% 金武, 30% 紫武, 10% 蓝武
+ */
+export function rollWeaponByChestRarity(
+  classId: FurryClassId,
+  ownedIds: FurryWeaponId[],
+  chestRarity: WeaponRarity
+): FurryWeaponDef | null {
+  const ownedSet = new Set<FurryWeaponId>(ownedIds);
+  const unownedPool = FURRY_WEAPONS.filter(
+    (w) => w.classId === classId && !ownedSet.has(w.id) && !w.isStarter
+  );
+  if (unownedPool.length === 0) return null;
+
+  const CHEST_RARITY_TABLES: Record<WeaponRarity, Record<WeaponRarity, number>> = {
+    common: { common: 100, fine: 0, epic: 0, legendary: 0 },
+    fine: { common: 30, fine: 70, epic: 0, legendary: 0 },
+    epic: { common: 10, fine: 20, epic: 70, legendary: 0 },
+    legendary: { common: 0, fine: 10, epic: 30, legendary: 60 },
+  };
+
+  const weights = CHEST_RARITY_TABLES[chestRarity];
+  const order: WeaponRarity[] = ['legendary', 'epic', 'fine', 'common'];
+  const weightedBuckets = order
+    .map((rarity) => {
+      const items = unownedPool.filter((w) => w.rarity === rarity);
+      return { rarity, items, weight: items.length > 0 ? weights[rarity] : 0 };
+    })
+    .filter((b) => b.items.length > 0 && b.weight > 0);
+
+  const totalWeight = weightedBuckets.reduce((sum, b) => sum + b.weight, 0);
+  if (totalWeight > 0) {
+    let r = Math.random() * totalWeight;
+    for (const bucket of weightedBuckets) {
+      r -= bucket.weight;
+      if (r <= 0) {
+        return bucket.items[Math.floor(Math.random() * bucket.items.length)];
+      }
+    }
+    const last = weightedBuckets[weightedBuckets.length - 1];
+    return last.items[Math.floor(Math.random() * last.items.length)];
+  }
+
+  // If every weapon in the chest's table is already owned, pick closest remaining unowned class weapon
+  const fallbackOrder: WeaponRarity[] =
+    chestRarity === 'common'
+      ? ['common', 'fine', 'epic', 'legendary']
+      : chestRarity === 'fine'
+        ? ['fine', 'common', 'epic', 'legendary']
+        : chestRarity === 'epic'
+          ? ['epic', 'fine', 'legendary', 'common']
+          : ['legendary', 'epic', 'fine', 'common'];
+  for (const r of fallbackOrder) {
+    const items = unownedPool.filter((w) => w.rarity === r);
+    if (items.length > 0) {
+      return items[Math.floor(Math.random() * items.length)];
+    }
+  }
+  return unownedPool[Math.floor(Math.random() * unownedPool.length)];
+}
+
 // =============================================================================
 // ENTITY & VFX INTERFACES
 // =============================================================================

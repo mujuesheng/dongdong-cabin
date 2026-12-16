@@ -171,6 +171,7 @@ import {
   getFurryWeaponDef,
   getWarriorRarityRangeMult,
   rollClassChestWeapon,
+  rollWeaponByChestRarity,
   type BlackHoleOrb,
   type ChainLightningVfx,
   type FallingStarProjectile,
@@ -211,11 +212,17 @@ import {
   drawTreasureChest,
   drawVictoryTrophyPedestal,
   drawWeaponPedestal,
+  formatChestLabel,
   generateFloorMap,
   generateParkourDungeon,
   generateVictoryHallFloor,
   getSafeRoomTeleportSpawn,
   getSawbladePosition,
+  rarityToLegacyChestTier,
+  resolveChestKind,
+  resolveChestRarity,
+  rollProgressChestRarity,
+  type ChestRarity,
   type DungeonChest,
   type DungeonEnemySpawn,
   type DungeonPlatform,
@@ -510,6 +517,8 @@ interface RoomClearChestState {
   chest: DungeonChest;
   isElite: boolean;
   opened: boolean;
+  secondChest?: DungeonChest;
+  secondOpened?: boolean;
 }
 
 interface PedestalChoiceState {
@@ -594,7 +603,7 @@ interface SavedRoguelikeRun {
   killedEnemyIds: Set<string>;
   enemyRemainingHp: Record<string, number>;
   droppedWeaponsByRoom: Record<string, DroppedWeapon[]>;
-  clearChestsByRoom: Record<string, { chest: DungeonChest; isElite: boolean; opened: boolean }>;
+  clearChestsByRoom: Record<string, RoomClearChestState>;
   pedestalOffersByRoom: Record<string, { weaponIds: [FurryWeaponId, FurryWeaponId]; claimed: boolean }>;
   checkpointRoom: string;
   checkpointX: number;
@@ -662,7 +671,7 @@ interface PersistedRoguelikeRunV1 {
   enemyRemainingHp: Record<string, number>;
   brokenDestructibleIds: string[];
   droppedWeaponsByRoom: Record<string, DroppedWeapon[]>;
-  clearChestsByRoom: Record<string, { chest: DungeonChest; isElite: boolean; opened: boolean }>;
+  clearChestsByRoom: Record<string, RoomClearChestState>;
   pedestalOffersByRoom: Record<string, { weaponIds: FurryWeaponId[]; claimed: boolean }>;
   checkpointRoom: string;
   checkpointX: number;
@@ -2577,7 +2586,8 @@ export function HollowDungeonGame({
     tier: 'starter' | 'normal' | 'elite' | 'legendary',
     sourceTitle: string,
     fxX: number,
-    fxY: number
+    fxY: number,
+    explicitRarity?: ChestRarity
   ) => {
     const sim = simRef.current;
     if (getBindingRules().lockStarterWeapon) {
@@ -2588,7 +2598,9 @@ export function HollowDungeonGame({
     const clsId = classRef.current;
     const owned = inventoryRef.current;
     const depth = floorMapRef.current.floorDepth;
-    const rolled = rollClassChestWeapon(clsId, owned, tier, depth);
+    const rolled = explicitRarity
+      ? rollWeaponByChestRarity(clsId, owned, explicitRarity)
+      : rollClassChestWeapon(clsId, owned, tier, depth);
 
     if (rolled) {
       let nextInv: FurryWeaponId[];
@@ -2662,7 +2674,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     const ids = new Set<string>();
     for (const [rid, st] of Object.entries(sim.clearChestsByRoom)) {
-      if (!st.opened) ids.add(rid);
+      if (!st.opened || (st.secondChest && !st.secondOpened)) ids.add(rid);
     }
     for (const [rid, st] of Object.entries(sim.pedestalOffersByRoom)) {
       if (!st.claimed) ids.add(rid);
@@ -3235,9 +3247,14 @@ export function HollowDungeonGame({
     for (const [k, arr] of Object.entries(sim.droppedWeaponsByRoom)) {
       clonedDrops[k] = arr.map((d) => ({ ...d }));
     }
-    const clonedChests: Record<string, { chest: DungeonChest; isElite: boolean; opened: boolean }> = {};
+    const clonedChests: Record<string, RoomClearChestState> = {};
     for (const [k, v] of Object.entries(sim.clearChestsByRoom)) {
-      clonedChests[k] = { ...v, chest: { ...v.chest } };
+      clonedChests[k] = {
+        ...v,
+        chest: { ...v.chest },
+        secondChest: v.secondChest ? { ...v.secondChest } : undefined,
+        secondOpened: v.secondOpened,
+      };
     }
     const clonedPeds: Record<string, { weaponIds: [FurryWeaponId, FurryWeaponId]; claimed: boolean }> = {};
     for (const [k, v] of Object.entries(sim.pedestalOffersByRoom)) {
@@ -3537,10 +3554,14 @@ export function HollowDungeonGame({
     }
 
     const srcChests = midRunSnap ? midRunSnap.clearChestsByRoom : sim.clearChestsByRoom;
-    const clonedChests: Record<string, { chest: DungeonChest; isElite: boolean; opened: boolean }> =
-      {};
+    const clonedChests: Record<string, RoomClearChestState> = {};
     for (const [k, v] of Object.entries(srcChests)) {
-      clonedChests[k] = { ...v, chest: { ...v.chest } };
+      clonedChests[k] = {
+        ...v,
+        chest: { ...v.chest },
+        secondChest: v.secondChest ? { ...v.secondChest } : undefined,
+        secondOpened: v.secondOpened,
+      };
     }
 
     const srcPeds = midRunSnap ? midRunSnap.pedestalOffersByRoom : sim.pedestalOffersByRoom;
@@ -3867,7 +3888,12 @@ export function HollowDungeonGame({
     }
     sim.clearChestsByRoom = {};
     for (const [rid, entry] of Object.entries(persisted.clearChestsByRoom ?? {})) {
-      sim.clearChestsByRoom[rid] = { ...entry, chest: { ...entry.chest } };
+      sim.clearChestsByRoom[rid] = {
+        ...entry,
+        chest: { ...entry.chest },
+        secondChest: entry.secondChest ? { ...entry.secondChest } : undefined,
+        secondOpened: entry.secondOpened,
+      };
     }
     sim.pedestalOffersByRoom = {};
     for (const [rid, entry] of Object.entries(persisted.pedestalOffersByRoom ?? {})) {
@@ -5923,23 +5949,73 @@ export function HollowDungeonGame({
         : Math.round(room.width * 0.5);
       const cy = chosenPlat ? Math.round(chosenPlat.y) : room.height - 48;
       const isElite = room.kind === 'elite';
-      const chest: DungeonChest = {
-        id: `clear_chest_${room.id}`,
-        x: cx,
-        y: cy,
-        tier: isElite ? 'elite' : 'normal',
-        label: isElite ? '精英肃清战利品箱' : '清房战利品宝箱',
-      };
-      sim.clearChestsByRoom[room.id] = { chest, isElite, opened: false };
-      syncUnopenedChestRooms();
-      soundEngine.playSecretUnlock();
-      spawnRing(cx, cy - 16, 62, '#facc15', 380);
-      spawnRainbowConfetti(cx, cy - 20, 24, 3.8);
-      spawnText(cx, cy - 42, '📦 肃清宝箱已出现!', '#fef08a', true);
-      showLootBanner(
-        isElite ? '💀 精英房肃清！战利品宝箱已降临' : '🏆 区域肃清！战利品宝箱已出现',
-        '跟着屏幕边缘的金色宝箱箭头前往开启（大概率获大量金币，小概率爆出本阶职业武器！）'
-      );
+      const depth = floorMapRef.current.floorDepth;
+      if (isElite) {
+        const wRarity = rollProgressChestRarity(depth, 'elite');
+        const gRarity = rollProgressChestRarity(depth, 'elite');
+        const platMinX = chosenPlat ? chosenPlat.x + 22 : 80;
+        const platMaxX = chosenPlat ? chosenPlat.x + chosenPlat.w - 22 : room.width - 80;
+        const halfSpan = Math.min(24, Math.max(16, Math.floor((platMaxX - platMinX) * 0.45)));
+        const midX = Math.round(Math.max(platMinX + halfSpan, Math.min(platMaxX - halfSpan, cx)));
+        const leftX = midX - halfSpan;
+        const rightX = midX + halfSpan;
+        const weaponChest: DungeonChest = {
+          id: `clear_chest_w_${room.id}`,
+          x: leftX,
+          y: cy,
+          tier: rarityToLegacyChestTier(wRarity),
+          kind: 'weapon',
+          rarity: wRarity,
+          label: formatChestLabel('weapon', wRarity, '精英'),
+        };
+        const goldChest: DungeonChest = {
+          id: `clear_chest_g_${room.id}`,
+          x: rightX,
+          y: cy,
+          tier: rarityToLegacyChestTier(gRarity),
+          kind: 'gold',
+          rarity: gRarity,
+          label: formatChestLabel('gold', gRarity, '精英'),
+        };
+        sim.clearChestsByRoom[room.id] = {
+          chest: weaponChest,
+          isElite: true,
+          opened: false,
+          secondChest: goldChest,
+          secondOpened: false,
+        };
+        syncUnopenedChestRooms();
+        soundEngine.playSecretUnlock();
+        spawnRing(leftX, cy - 16, 56, '#c084fc', 380);
+        spawnRing(rightX, cy - 16, 56, '#facc15', 380);
+        spawnRainbowConfetti(midX, cy - 22, 30, 4.0);
+        spawnText(midX, cy - 44, '⚔️+🪙 精英双宝箱已降临!', '#fef08a', true);
+        showLootBanner(
+          '💀 精英房肃清！武器箱 + 金币箱双双降临',
+          '左侧为本职业武器箱（按稀有度阶梯概率出货），右侧为金币宝箱（稀有度越高金币越丰厚）！'
+        );
+      } else {
+        const gRarity = rollProgressChestRarity(depth, 'combat');
+        const goldChest: DungeonChest = {
+          id: `clear_chest_${room.id}`,
+          x: cx,
+          y: cy,
+          tier: rarityToLegacyChestTier(gRarity),
+          kind: 'gold',
+          rarity: gRarity,
+          label: formatChestLabel('gold', gRarity, '肃清'),
+        };
+        sim.clearChestsByRoom[room.id] = { chest: goldChest, isElite: false, opened: false };
+        syncUnopenedChestRooms();
+        soundEngine.playSecretUnlock();
+        spawnRing(cx, cy - 16, 58, '#facc15', 380);
+        spawnRainbowConfetti(cx, cy - 20, 22, 3.6);
+        spawnText(cx, cy - 42, '🪙 肃清金币箱已出现!', '#fef08a', true);
+        showLootBanner(
+          '🏆 区域肃清！金币宝箱已出现',
+          '跟着屏幕边缘的宝箱箭头前往开启，稀有度越高开出的金币越丰厚！'
+        );
+      }
 
       // Elite & Boss clears trigger a 3-choice Roguelike Relic Synergy Draft + Town Honey Coins!
       if (isElite || room.kind === 'boss') {
@@ -6999,6 +7075,59 @@ export function HollowDungeonGame({
       });
     };
 
+    const grantChestContents = (chest: DungeonChest) => {
+      const sim = simRef.current;
+      const kind = resolveChestKind(chest);
+      const rarity = resolveChestRarity(chest);
+      const fxMeta: Record<
+        ChestRarity,
+        { color: string; shake: number; radius: number; confetti: number; palette: PixelFxPaletteName; scale: number }
+      > = {
+        common: { color: '#e2e8f0', shake: 3.0, radius: 44, confetti: 14, palette: 'holy', scale: 0.62 },
+        fine: { color: '#38bdf8', shake: 3.8, radius: 52, confetti: 22, palette: 'holy', scale: 0.68 },
+        epic: { color: '#c084fc', shake: 5.0, radius: 64, confetti: 30, palette: 'gold', scale: 0.74 },
+        legendary: { color: '#facc15', shake: 6.5, radius: 78, confetti: 40, palette: 'gold', scale: 0.8 },
+      };
+      const fx = fxMeta[rarity];
+
+      soundEngine.playChestOpen();
+      addShake(sim.cam, fx.shake, 220);
+      pixelFxRef.current.spawn('collect_burst', chest.x, chest.y - 16, {
+        scale: fx.scale,
+        palette: fx.palette,
+        speed: 1.1,
+      });
+      spawnRing(chest.x, chest.y - 12, fx.radius, fx.color, 380);
+      spawnRainbowConfetti(chest.x, chest.y - 14, fx.confetti, 4.1);
+      spawnInteractAnim('chest', chest.x, chest.y - 8, fx.color, 940);
+
+      if (kind === 'weapon') {
+        grantClassWeapon(chest.tier, `开启「${chest.label}」`, chest.x, chest.y, rarity);
+      } else {
+        const depth = floorMapRef.current.floorDepth;
+        const goldAmount =
+          rarity === 'legendary'
+            ? 140 + depth * 6 + Math.floor(Math.random() * 41)
+            : rarity === 'epic'
+            ? 82 + depth * 4 + Math.floor(Math.random() * 27)
+            : rarity === 'fine'
+            ? 44 + depth * 3 + Math.floor(Math.random() * 17)
+            : 22 + depth * 2 + Math.floor(Math.random() * 11);
+
+        spawnGoldCoins(chest.x, chest.y - 14, goldAmount);
+        let heartMsg = '';
+        if (!getBindingRules().noHeal && sim.hp < sim.maxHp && Math.random() < 0.3) {
+          sim.hp = Math.min(sim.maxHp, sim.hp + 1);
+          heartMsg = ' 并回复 +1 ♥！';
+        }
+        spawnText(chest.x, chest.y - 36, `🪙 +${goldAmount} 金币!`, fx.color, true);
+        showLootBanner(
+          `🪙 开启「${chest.label}」获得 ${goldAmount} 金币！`,
+          `可在特殊房「!」寻找柯基教官升级召唤上限、追踪距离与强力天赋${heartMsg}`
+        );
+      }
+    };
+
     const openChest = (chest: RoguelikeRoomDef['chests'][number]) => {
       const sim = simRef.current;
       const prog = floorProgressRef.current;
@@ -7012,70 +7141,27 @@ export function HollowDungeonGame({
       floorProgressRef.current = updatedProg;
       sim.totalChestsOpened += 1;
 
-      soundEngine.playChestOpen();
-      addShake(sim.cam, chest.tier === 'legendary' ? 6.5 : 3.6, 220);
-      pixelFxRef.current.spawn('collect_burst', chest.x, chest.y - 16, {
-        scale: chest.tier === 'legendary' ? 0.78 : 0.66,
-        palette: chest.tier === 'legendary' ? 'gold' : 'holy',
-        speed: 1.1,
-      });
-      spawnRing(chest.x, chest.y - 12, chest.tier === 'legendary' ? 76 : 48, '#fef08a', 380);
-      spawnRainbowConfetti(chest.x, chest.y - 14, chest.tier === 'legendary' ? 38 : 20, 4.2);
-      spawnInteractAnim('chest', chest.x, chest.y - 8, chest.tier === 'legendary' ? '#facc15' : '#38bdf8', 960);
-
-      grantClassWeapon(chest.tier, `开启「${chest.label}」`, chest.x, chest.y);
+      grantChestContents(chest);
       persistRunFnRef.current(false);
     };
 
-    const openRoomClearChest = (roomIdKey: string) => {
+    const openRoomClearChest = (roomIdKey: string, slot: 'primary' | 'secondary' = 'primary') => {
       const sim = simRef.current;
       const entry = sim.clearChestsByRoom[roomIdKey];
-      if (!entry || entry.opened) return;
-      entry.opened = true;
+      if (!entry) return;
+      let targetChest: DungeonChest | undefined;
+      if (slot === 'secondary') {
+        if (!entry.secondChest || entry.secondOpened) return;
+        entry.secondOpened = true;
+        targetChest = entry.secondChest;
+      } else {
+        if (entry.opened) return;
+        entry.opened = true;
+        targetChest = entry.chest;
+      }
       sim.totalChestsOpened += 1;
       syncUnopenedChestRooms();
-
-      const { chest, isElite } = entry;
-      const depth = floorMapRef.current.floorDepth;
-      soundEngine.playChestOpen();
-      addShake(sim.cam, isElite ? 5.2 : 3.4, 200);
-      pixelFxRef.current.spawn('collect_burst', chest.x, chest.y - 16, {
-        scale: isElite ? 0.74 : 0.64,
-        palette: 'gold',
-        speed: 1.1,
-      });
-      spawnRing(chest.x, chest.y - 12, isElite ? 68 : 48, '#facc15', 360);
-      spawnRainbowConfetti(chest.x, chest.y - 14, isElite ? 32 : 20, 4.0);
-      spawnInteractAnim('chest', chest.x, chest.y - 8, isElite ? '#f59e0b' : '#facc15', 900);
-
-      // Gold-heavy reward with stage-scaled rare weapon chance!
-      const weaponChance = isElite ? 0.4 : 0.25;
-      const baseGold = isElite
-        ? 30 + depth * 4 + Math.floor(Math.random() * 16)
-        : 18 + depth * 3 + Math.floor(Math.random() * 14);
-
-      if (Math.random() < weaponChance) {
-        const smallGold = Math.round(baseGold * 0.45);
-        spawnGoldCoins(chest.x, chest.y - 14, smallGold);
-        grantClassWeapon(
-          isElite ? 'elite' : 'normal',
-          `开启「${chest.label}」(+${smallGold}金币)`,
-          chest.x,
-          chest.y
-        );
-      } else {
-        spawnGoldCoins(chest.x, chest.y - 14, baseGold);
-        let heartMsg = '';
-        if (!getBindingRules().noHeal && sim.hp < sim.maxHp && Math.random() < 0.35) {
-          sim.hp = Math.min(sim.maxHp, sim.hp + 1);
-          heartMsg = ' 并回复 +1 ♥！';
-        }
-        spawnText(chest.x, chest.y - 36, `🪙 +${baseGold} 金币!`, '#facc15', true);
-        showLootBanner(
-          `📦 开启「${chest.label}」获得 🪙 ${baseGold} 金币！`,
-          `可在特殊房「!」寻找柯基教官升级召唤上限、追踪距离与强力天赋${heartMsg}`
-        );
-      }
+      grantChestContents(targetChest);
       persistRunFnRef.current(false);
     };
 
@@ -10602,12 +10688,21 @@ export function HollowDungeonGame({
           }
         }
 
-        // 4) Room-Clear Chest + Static Treasure Chests
+        // 4) Room-Clear Chest(s) + Static Treasure Chests
         if (!didInteract) {
           const rc = sim.clearChestsByRoom[room.id];
-          if (rc && !rc.opened && Math.hypot(sim.px - rc.chest.x, sim.py - rc.chest.y) < 56) {
-            openRoomClearChest(room.id);
-            didInteract = true;
+          if (rc) {
+            const d1 = !rc.opened
+              ? Math.hypot(sim.px - rc.chest.x, sim.py - rc.chest.y)
+              : Infinity;
+            const d2 =
+              rc.secondChest && !rc.secondOpened
+                ? Math.hypot(sim.px - rc.secondChest.x, sim.py - rc.secondChest.y)
+                : Infinity;
+            if (Math.min(d1, d2) < 56) {
+              openRoomClearChest(room.id, d2 < d1 ? 'secondary' : 'primary');
+              didInteract = true;
+            }
           }
         }
         if (!didInteract) {
@@ -13556,15 +13651,36 @@ export function HollowDungeonGame({
       }
       const rcEntry = sim.clearChestsByRoom[room.id];
       if (rcEntry) {
-        const near = Math.hypot(sim.px - rcEntry.chest.x, sim.py - rcEntry.chest.y) < 56;
+        const near1 = Math.hypot(sim.px - rcEntry.chest.x, sim.py - rcEntry.chest.y) < 56;
+        const near2 =
+          rcEntry.secondChest != null &&
+          Math.hypot(sim.px - rcEntry.secondChest.x, sim.py - rcEntry.secondChest.y) < 56;
+        const preferSecond =
+          near1 &&
+          near2 &&
+          !rcEntry.opened &&
+          !rcEntry.secondOpened &&
+          rcEntry.secondChest != null &&
+          Math.hypot(sim.px - rcEntry.secondChest.x, sim.py - rcEntry.secondChest.y) <
+            Math.hypot(sim.px - rcEntry.chest.x, sim.py - rcEntry.chest.y);
         drawTreasureChest(
           ctx,
           rcEntry.chest,
           rcEntry.opened,
-          near,
+          near1 && !preferSecond,
           `[${interactKey}] ${rcEntry.chest.label}`,
           now
         );
+        if (rcEntry.secondChest) {
+          drawTreasureChest(
+            ctx,
+            rcEntry.secondChest,
+            Boolean(rcEntry.secondOpened),
+            near2 && (!near1 || rcEntry.opened || preferSecond),
+            `[${interactKey}] ${rcEntry.secondChest.label}`,
+            now
+          );
+        }
       }
 
       // Dropped Weapons on Ground (Glowing Rarity Pillar + Floating Pixel Weapon + [E] Swap Pill!)
@@ -14340,6 +14456,9 @@ export function HollowDungeonGame({
       // Points to any unopened chest (room-clear or static) ONLY inside the active room.id.
       const roomUnopenedChests: { id: string; x: number; y: number }[] = [];
       if (rcEntry && !rcEntry.opened) roomUnopenedChests.push(rcEntry.chest);
+      if (rcEntry && rcEntry.secondChest && !rcEntry.secondOpened) {
+        roomUnopenedChests.push(rcEntry.secondChest);
+      }
       for (const ch of room.chests) {
         if (!prog.openedChests.includes(ch.id)) roomUnopenedChests.push(ch);
       }
@@ -14402,7 +14521,10 @@ export function HollowDungeonGame({
           ctx.textAlign = 'left';
           ctx.fillText(`${distMeters}m`, ix - 5, iy + 3);
           ctx.restore();
-        } else if (rcEntry && ch.id === rcEntry.chest.id) {
+        } else if (
+          rcEntry &&
+          (ch.id === rcEntry.chest.id || ch.id === rcEntry.secondChest?.id)
+        ) {
           // Gentle bobbing golden beacon chevron right above the on-screen room-clear chest
           const bob = Math.sin(now * 0.009) * 4;
           ctx.save();
