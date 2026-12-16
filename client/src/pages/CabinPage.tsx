@@ -2,12 +2,11 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import type { SkyMode } from '../components/PixelCabinExterior';
-import { PixelOutdoorWorld, type OutdoorZone } from '../components/PixelOutdoorWorld';
-import { PixelRoomInterior, type IndoorRoom } from '../components/PixelRoomInterior';
-import { WorldMapModal } from '../components/WorldMapModal';
+import type { OutdoorZone } from '../components/PixelOutdoorWorld';
+import type { IndoorRoom } from '../components/PixelRoomInterior';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import type { TownGuideModalKey } from '../components/TownGuideModal';
-import { CommandPaletteModal, type CommandActionId } from '../components/CommandPaletteModal';
+import type { CommandActionId } from '../components/CommandPaletteModal';
 import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
 import { tickAutoFarm } from '../lib/farmState';
@@ -30,6 +29,18 @@ import {
   type WorldZone,
 } from '../lib/world';
 
+const PixelOutdoorWorld = lazy(() =>
+  import('../components/PixelOutdoorWorld').then((m) => ({ default: m.PixelOutdoorWorld })),
+);
+const PixelRoomInterior = lazy(() =>
+  import('../components/PixelRoomInterior').then((m) => ({ default: m.PixelRoomInterior })),
+);
+const WorldMapModal = lazy(() =>
+  import('../components/WorldMapModal').then((m) => ({ default: m.WorldMapModal })),
+);
+const CommandPaletteModal = lazy(() =>
+  import('../components/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal })),
+);
 const HollowDungeonGame = lazy(() =>
   import('../components/HollowDungeonGame').then((m) => ({ default: m.HollowDungeonGame })),
 );
@@ -863,90 +874,94 @@ export function CabinPage() {
           </Suspense>
         </ErrorBoundary>
       ) : isOutdoor ? (
-        <PixelOutdoorWorld
-          zone={zone as OutdoorZone}
-          siteTitle={settings?.site_title || '东东的小屋'}
-          stats={settings?.stats}
-          skyMode={skyMode}
-          character={character}
-          pet={pet}
-          onCycleSky={handleCycleSky}
-          onChangeZone={navigateToZone}
-          onOpenStudio={openStudio}
-          onOpenMap={() => setMapOpen(true)}
-          onOpenArcade={openArcadeHub}
-          onOpenTrophyHall={() => setTrophyOpen(true)}
-          onOpenTreasureHunt={() => setTreasureOpen(true)}
-          onOpen3DViewer={open3DViewer}
-          onOpenDailyFortune={() => setFortuneOpen(true)}
-          onOpenPetCare={() => {
-            setPetCareOpen(true);
-            handleMarkExplored('pet');
-          }}
-          onOpenAquarium={() => setAquariumOpen(true)}
-          onOpenMusicBox={() => setMusicBoxOpen(true)}
-          onOpenKitchen={() => setKitchenOpen(true)}
-          onOpenPassport={() => setPassportOpen(true)}
-          onOpenJukebox={() => setJukeboxOpen(true)}
-          onOpenGuestbook={() => setGuestbookOpen(true)}
-          onOpenGuide={() => setGuideOpen(true)}
-          onOpenDailyQuests={() => setQuestsOpen(true)}
-          onOpenCSQuiz={() => setCsQuizOpen(true)}
-          onOpenPomodoro={() => setPomodoroOpen(true)}
-          onOpenMuralStudio={() => setMuralOpen(true)}
-          onOpenDailyNews={() => setDailyNewsOpen(true)}
-          equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
-          onTakePhoto={openPhotoStudio}
-          dailyFortuneReady={fortuneReady}
-          unclaimedAchievements={unclaimedAch}
-          menuBadgeDismissed={menuBadgeDismissed}
-          onDismissMenuBadge={handleDismissMenuBadge}
-        />
+        <Suspense fallback={<LazyModalFallback label="加载户外小镇场景中..." />}>
+          <PixelOutdoorWorld
+            zone={zone as OutdoorZone}
+            siteTitle={settings?.site_title || '东东的小屋'}
+            stats={settings?.stats}
+            skyMode={skyMode}
+            character={character}
+            pet={pet}
+            onCycleSky={handleCycleSky}
+            onChangeZone={navigateToZone}
+            onOpenStudio={openStudio}
+            onOpenMap={() => setMapOpen(true)}
+            onOpenArcade={openArcadeHub}
+            onOpenTrophyHall={() => setTrophyOpen(true)}
+            onOpenTreasureHunt={() => setTreasureOpen(true)}
+            onOpen3DViewer={open3DViewer}
+            onOpenDailyFortune={() => setFortuneOpen(true)}
+            onOpenPetCare={() => {
+              setPetCareOpen(true);
+              handleMarkExplored('pet');
+            }}
+            onOpenAquarium={() => setAquariumOpen(true)}
+            onOpenMusicBox={() => setMusicBoxOpen(true)}
+            onOpenKitchen={() => setKitchenOpen(true)}
+            onOpenPassport={() => setPassportOpen(true)}
+            onOpenJukebox={() => setJukeboxOpen(true)}
+            onOpenGuestbook={() => setGuestbookOpen(true)}
+            onOpenGuide={() => setGuideOpen(true)}
+            onOpenDailyQuests={() => setQuestsOpen(true)}
+            onOpenCSQuiz={() => setCsQuizOpen(true)}
+            onOpenPomodoro={() => setPomodoroOpen(true)}
+            onOpenMuralStudio={() => setMuralOpen(true)}
+            onOpenDailyNews={() => setDailyNewsOpen(true)}
+            equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+            onTakePhoto={openPhotoStudio}
+            dailyFortuneReady={fortuneReady}
+            unclaimedAchievements={unclaimedAch}
+            menuBadgeDismissed={menuBadgeDismissed}
+            onDismissMenuBadge={handleDismissMenuBadge}
+          />
+        </Suspense>
       ) : (
-        <PixelRoomInterior
-          room={zone as IndoorRoom}
-          siteTitle={settings?.site_title || '东东的小屋'}
-          stats={settings?.stats}
-          skyMode={skyMode}
-          character={character}
-          pet={pet}
-          decor={decor}
-          explored={explored}
-          onMarkExplored={handleMarkExplored}
-          onCycleSky={handleCycleSky}
-          onChangeZone={navigateToZone}
-          onOpenStudio={openStudio}
-          onOpenDecorator={() => setDecoratorOpen(true)}
-          onOpenMap={() => setMapOpen(true)}
-          onOpenArcade={openArcadeHub}
-          onOpenTrophyHall={() => setTrophyOpen(true)}
-          onOpenTreasureHunt={() => setTreasureOpen(true)}
-          onOpen3DViewer={open3DViewer}
-          onOpenDailyFortune={() => setFortuneOpen(true)}
-          onOpenPetCare={() => {
-            setPetCareOpen(true);
-            handleMarkExplored('pet');
-          }}
-          onOpenAquarium={() => setAquariumOpen(true)}
-          onOpenMusicBox={() => setMusicBoxOpen(true)}
-          onOpenFlowerGarden={() => setFlowerGardenOpen(true)}
-          onOpenKitchen={() => setKitchenOpen(true)}
-          onOpenPassport={() => setPassportOpen(true)}
-          onOpenJukebox={() => setJukeboxOpen(true)}
-          onOpenGuestbook={() => setGuestbookOpen(true)}
-          onOpenGuide={() => setGuideOpen(true)}
-          onOpenDailyQuests={() => setQuestsOpen(true)}
-          onOpenCSQuiz={() => setCsQuizOpen(true)}
-          onOpenPomodoro={() => setPomodoroOpen(true)}
-          onOpenMuralStudio={() => setMuralOpen(true)}
-          onOpenDailyNews={() => setDailyNewsOpen(true)}
-          equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
-          onTakePhoto={openPhotoStudio}
-          dailyFortuneReady={fortuneReady}
-          unclaimedAchievements={unclaimedAch}
-          menuBadgeDismissed={menuBadgeDismissed}
-          onDismissMenuBadge={handleDismissMenuBadge}
-        />
+        <Suspense fallback={<LazyModalFallback label="加载小屋室内场景中..." />}>
+          <PixelRoomInterior
+            room={zone as IndoorRoom}
+            siteTitle={settings?.site_title || '东东的小屋'}
+            stats={settings?.stats}
+            skyMode={skyMode}
+            character={character}
+            pet={pet}
+            decor={decor}
+            explored={explored}
+            onMarkExplored={handleMarkExplored}
+            onCycleSky={handleCycleSky}
+            onChangeZone={navigateToZone}
+            onOpenStudio={openStudio}
+            onOpenDecorator={() => setDecoratorOpen(true)}
+            onOpenMap={() => setMapOpen(true)}
+            onOpenArcade={openArcadeHub}
+            onOpenTrophyHall={() => setTrophyOpen(true)}
+            onOpenTreasureHunt={() => setTreasureOpen(true)}
+            onOpen3DViewer={open3DViewer}
+            onOpenDailyFortune={() => setFortuneOpen(true)}
+            onOpenPetCare={() => {
+              setPetCareOpen(true);
+              handleMarkExplored('pet');
+            }}
+            onOpenAquarium={() => setAquariumOpen(true)}
+            onOpenMusicBox={() => setMusicBoxOpen(true)}
+            onOpenFlowerGarden={() => setFlowerGardenOpen(true)}
+            onOpenKitchen={() => setKitchenOpen(true)}
+            onOpenPassport={() => setPassportOpen(true)}
+            onOpenJukebox={() => setJukeboxOpen(true)}
+            onOpenGuestbook={() => setGuestbookOpen(true)}
+            onOpenGuide={() => setGuideOpen(true)}
+            onOpenDailyQuests={() => setQuestsOpen(true)}
+            onOpenCSQuiz={() => setCsQuizOpen(true)}
+            onOpenPomodoro={() => setPomodoroOpen(true)}
+            onOpenMuralStudio={() => setMuralOpen(true)}
+            onOpenDailyNews={() => setDailyNewsOpen(true)}
+            equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+            onTakePhoto={openPhotoStudio}
+            dailyFortuneReady={fortuneReady}
+            unclaimedAchievements={unclaimedAch}
+            menuBadgeDismissed={menuBadgeDismissed}
+            onDismissMenuBadge={handleDismissMenuBadge}
+          />
+        </Suspense>
       )}
 
       {studioOpen && (
@@ -974,16 +989,20 @@ export function CabinPage() {
         </Suspense>
       )}
 
-      <WorldMapModal
-        open={mapOpen}
-        currentZone={zone}
-        onSelectZone={navigateToZone}
-        onOpenArcade={() => {
-          setMapOpen(false);
-          openArcadeHub();
-        }}
-        onClose={() => setMapOpen(false)}
-      />
+      {mapOpen && (
+        <Suspense fallback={<LazyModalFallback label="加载世界交通地图中..." />}>
+          <WorldMapModal
+            open={mapOpen}
+            currentZone={zone}
+            onSelectZone={navigateToZone}
+            onOpenArcade={() => {
+              setMapOpen(false);
+              openArcadeHub();
+            }}
+            onClose={() => setMapOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {arcadeOpen && (
         <ErrorBoundary
@@ -1246,12 +1265,16 @@ export function CabinPage() {
         </Suspense>
       )}
 
-      <CommandPaletteModal
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        onJumpZone={(z) => navigateToZone(z)}
-        onExecuteAction={handleExecuteCommand}
-      />
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPaletteModal
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onJumpZone={(z) => navigateToZone(z)}
+            onExecuteAction={handleExecuteCommand}
+          />
+        </Suspense>
+      )}
 
       {muralOpen && (
         <Suspense fallback={<LazyModalFallback label="加载像素画板工坊中..." />}>

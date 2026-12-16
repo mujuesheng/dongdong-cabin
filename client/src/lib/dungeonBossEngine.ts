@@ -2471,12 +2471,14 @@ export function updateAndCheckBossHazards(
 ): {
   hit: boolean;
   sourceX: number;
+  hitKind?: BossArenaHazard['kind'];
   pullX: number;
   pullY: number;
   pogoWheels: Array<{ x: number; y: number; r: number }>;
 } {
   let hit = false;
   let sourceX = px;
+  let hitKind: BossArenaHazard['kind'] | undefined;
   let pullX = 0;
   let pullY = 0;
   const pogoWheels: Array<{ x: number; y: number; r: number }> = [];
@@ -2536,6 +2538,7 @@ export function updateAndCheckBossHazards(
       const dist = pointToSegmentDist(pCx, pCy, h.x1, h.y1, h.x2, h.y2);
       if (dist <= h.width * 0.5 + 6.5) {
         hit = true;
+        hitKind = 'laser_line';
         sourceX = (h.x1 + h.x2) * 0.5;
       }
     } else if (h.kind === 'sweep_beam') {
@@ -2546,6 +2549,7 @@ export function updateAndCheckBossHazards(
       const dist = pointToSegmentDist(pCx, pCy, h.ox, h.oy, ex, ey);
       if (dist <= h.width * 0.5 + 6.5) {
         hit = true;
+        hitKind = 'sweep_beam';
         sourceX = h.ox;
       }
     } else if (h.kind === 'pillar') {
@@ -2557,38 +2561,44 @@ export function updateAndCheckBossHazards(
         py - 28 <= h.floorY
       ) {
         hit = true;
+        hitKind = 'pillar';
         sourceX = h.x;
       }
     } else if (h.kind === 'rift_circle') {
       if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + 4) {
         hit = true;
+        hitKind = 'rift_circle';
         sourceX = h.x;
       }
     } else if (h.kind === 'gravity_vortex') {
       // Event horizon core hurts on direct touch
       if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius * 0.65 + 5) {
         hit = true;
+        hitKind = 'gravity_vortex';
         sourceX = h.x;
       }
     } else if (h.kind === 'floor_zone') {
       if (pCx + 6 >= h.x1 && pCx - 6 <= h.x2 && py >= h.floorY - h.height + 4 && py - 24 <= h.floorY) {
         hit = true;
+        hitKind = 'floor_zone';
         sourceX = (h.x1 + h.x2) * 0.5;
       }
     } else if (h.kind === 'sweeper_wheel') {
       if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + 6) {
         hit = true;
+        hitKind = 'sweeper_wheel';
         sourceX = h.x;
       }
     } else if (h.kind === 'phantom_clone') {
       if (Math.abs(pCx - h.x) <= 22 && py >= h.y - 46 && py - 28 <= h.y) {
         hit = true;
+        hitKind = 'phantom_clone';
         sourceX = h.x;
       }
     }
   }
 
-  return { hit, sourceX, pullX, pullY, pogoWheels };
+  return { hit, sourceX, hitKind, pullX, pullY, pogoWheels };
 }
 
 // ============================================================================

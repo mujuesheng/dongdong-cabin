@@ -18,6 +18,7 @@ import {
   toggleDungeonBinding,
   type DungeonBindingId,
 } from '../lib/dungeonBindings';
+import { getHallOfGodsSummary } from '../lib/hallOfGods';
 import { soundEngine } from '../lib/sound';
 
 export interface SavedRoguelikeRunSummary {
@@ -47,6 +48,7 @@ interface FurryClassSelectModalProps {
   onStartRun: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
   onStartParkour: (classId: FurryClassId) => void;
   onStartBossRush?: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
+  onOpenHallOfGods?: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
   onStartTraining?: (classId: FurryClassId) => void;
   onStartEndless?: (classId: FurryClassId, bindings?: DungeonBindingId[]) => void;
   clearRecordCount?: number;
@@ -124,6 +126,7 @@ export function FurryClassSelectModal({
   onStartRun,
   onStartParkour,
   onStartBossRush,
+  onOpenHallOfGods,
   onStartTraining,
   onStartEndless,
   clearRecordCount = 0,
@@ -600,6 +603,26 @@ export function FurryClassSelectModal({
                 <span>Boss 车轮战</span>
               </button>
             )}
+            {onOpenHallOfGods && (() => {
+              const hog = getHallOfGodsSummary();
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    onOpenHallOfGods(selected, selectedBindings);
+                  }}
+                  title="空洞骑士同款：任选 24 生态 Boss 雕像单挑，记录普通/进阶/辐辉无伤勋章！"
+                  className="px-btn shrink-0 !text-yellow-200"
+                >
+                  <span>🏛️</span>
+                  <span>众神殿堂</span>
+                  <span className="rounded-[2px] bg-black/35 px-1 font-mono text-[9px] font-black text-amber-300">
+                    {hog.attunedCount}/{hog.total}
+                  </span>
+                </button>
+              );
+            })()}
             {onStartEndless && (
               <button
                 type="button"

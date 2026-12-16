@@ -81,6 +81,17 @@ import {
   resolveBindingRules,
   type DungeonBindingId,
 } from '../lib/dungeonBindings';
+import {
+  recordHallOfGodsAttempt,
+  recordHallOfGodsClear,
+  resolveHallOfGodsBiome,
+} from '../lib/hallOfGods';
+import {
+  describeBossHazardCause,
+  drawBossOffscreenIndicators,
+  type BossLethalCauseKind,
+} from '../lib/bossEdgeIndicators';
+import { HallOfGodsModal } from './HallOfGodsModal';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { earshotAudio } from '../lib/earshotAudio';
 import { resolveBossAIScript } from '../lib/dungeonBossCatalog24';
@@ -1694,6 +1705,16 @@ export function HollowDungeonGame({
   const [showCodex, setShowCodex] = useState(false);
   const [ownedRelics, setOwnedRelics] = useState<DungeonRelicId[]>([]);
   const [activeBindings, setActiveBindings] = useState<DungeonBindingId[]>([]);
+  const [hallOfGodsOpen, setHallOfGodsOpen] = useState(false);
+  const [hallOfGodsDraft, setHallOfGodsDraft] = useState<{
+    classId: FurryClassId;
+    bindings: DungeonBindingId[];
+  }>({ classId: 'summoner', bindings: [] });
+  const hallOfGodsRef = useRef<{ active: boolean; biomeId: string; startedAtMs: number }>({
+    active: false,
+    biomeId: '',
+    startedAtMs: 0,
+  });
   const [relicDraftChoices, setRelicDraftChoices] = useState<DungeonRelicDef[] | null>(null);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<ActiveBgmStatus>(() => dungeonBgmEngine.getStatus());
@@ -2152,6 +2173,7 @@ export function HollowDungeonGame({
 
   const isBlockingModalOpen =
     !selectedClass ||
+    hallOfGodsOpen ||
     showKeybinds ||
     showInstructor ||
     showAdminModal ||
@@ -3685,6 +3707,7 @@ export function HollowDungeonGame({
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
     bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
     resetEndlessTower();
@@ -3885,6 +3908,7 @@ export function HollowDungeonGame({
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
     bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
     resetEndlessTower();
@@ -4030,6 +4054,7 @@ export function HollowDungeonGame({
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
     bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
     resetEndlessTower();
@@ -4343,6 +4368,176 @@ export function HollowDungeonGame({
     );
   };
 
+  const startHallOfGodsDuel = (
+    clsId: FurryClassId,
+    biomeId: string,
+    bindingsArg?: DungeonBindingId[]
+  ) => {
+    const biome = resolveHallOfGodsBiome(biomeId) ?? getBiomeById('forest');
+    const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
+    setActiveBindings(nextBindings);
+    activeBindingsRef.current = nextBindings;
+    const bRules = resolveBindingRules(nextBindings);
+    const cls = getFurryClassDef(clsId);
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const starterInv: FurryWeaponId[] =
+      bRules.lockStarterWeapon && clsId !== 'summoner'
+        ? [cls.starterWeaponId]
+        : cls.secondaryStarterWeaponId
+          ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
+          : [cls.starterWeaponId];
+    const starterSet = new Set<FurryWeaponId>(starterInv);
+    const clsWeapons = getClassWeapons(clsId);
+    const finePool = clsWeapons.filter((w) => w.rarity === 'fine' && !starterSet.has(w.id));
+    const epicPool = clsWeapons.filter((w) => w.rarity === 'epic' && !starterSet.has(w.id));
+    const bonusRare =
+      !bRules.lockStarterWeapon && finePool.length > 0
+        ? finePool[Math.floor(Math.random() * finePool.length)]
+        : null;
+    const bonusEpic =
+      !bRules.lockStarterWeapon && epicPool.length > 0
+        ? epicPool[Math.floor(Math.random() * epicPool.length)]
+        : null;
+    const duelInv: FurryWeaponId[] = [...starterInv];
+    if (bonusRare && !duelInv.includes(bonusRare.id)) duelInv.push(bonusRare.id);
+    if (bonusEpic && !duelInv.includes(bonusEpic.id)) duelInv.push(bonusEpic.id);
+
+    setHallOfGodsOpen(false);
+    setIsParkourMode(false);
+    isParkourModeRef.current = false;
+    setTrainingMode(false);
+    trainingModeRef.current = false;
+    setTrainingPickerOpen(false);
+    trainingPickerOpenRef.current = false;
+    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushClearedRef.current = false;
+    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    resetEndlessTower();
+    setOwnedRelics([]);
+    ownedRelicsRef.current = [];
+    setRelicDraftChoices(null);
+    relicDraftRef.current = null;
+    phoenixUsedRef.current = false;
+    savedRunRef.current = null;
+    setSavedFloorCode(null);
+    setTrialWeaponIds([]);
+    trialWeaponIdsRef.current = [];
+
+    const rawMap = generateFloorMap(biome.stage, 5, undefined, biome);
+    const rawBossRoom =
+      rawMap.rooms[rawMap.bossOrPortalRoomId] ??
+      rawMap.roomList.find((r) => r.kind === 'boss') ??
+      rawMap.rooms[rawMap.startRoomId];
+    const arenaRoom: RoguelikeRoomDef = {
+      ...rawBossRoom,
+      exits: {},
+      connections: {},
+      portal: undefined,
+      chests: [],
+    };
+    const duelMap: FloorMap = {
+      ...rawMap,
+      floorCode: `🏛️ 众神殿堂`,
+      startRoomId: arenaRoom.id,
+      bossOrPortalRoomId: arenaRoom.id,
+      rooms: { [arenaRoom.id]: arenaRoom },
+      roomList: [arenaRoom],
+    };
+    const freshProg: FloorProgress = {
+      visited: [arenaRoom.id],
+      openedChests: [],
+      usedEvents: [],
+      cutscenesSeen: [],
+      clearedBossRooms: [],
+    };
+
+    hallOfGodsRef.current = { active: true, biomeId: biome.id, startedAtMs: performance.now() };
+    recordHallOfGodsAttempt(biome.id);
+
+    setSelectedClass(clsId);
+    classRef.current = clsId;
+    showClassSelectRef.current = false;
+    setInventory(duelInv);
+    inventoryRef.current = duelInv;
+    setWeaponUpgrades({});
+    upgradesRef.current = {};
+    setTalents(INITIAL_RUN_TALENTS);
+    talentsRef.current = INITIAL_RUN_TALENTS;
+    setShowInstructor(false);
+    const equipIdx = duelInv.length - 1;
+    setActiveSlot(equipIdx);
+    activeSlotRef.current = equipIdx;
+    setFloorMap(duelMap);
+    floorMapRef.current = duelMap;
+    setFloorProgress(freshProg);
+    floorProgressRef.current = freshProg;
+    setPopup(null);
+    setLootToast(null);
+    setMapExpanded(false);
+
+    const sim = simRef.current;
+    sim.maxHp = startMaxHp;
+    sim.hp = startMaxHp;
+    sim.soul = Math.min(bRules.maxSoulCap, 100);
+    sim.gold = 0;
+    sim.maxSummonSlots = clsId === 'summoner' ? 4 : 2;
+    sim.minionTrackRange = 280;
+    sim.critChance = 0.1;
+    sim.comboCount = 0;
+    sim.comboTimerMs = 0;
+    sim.minions = [];
+    sim.hiredMercenary = null;
+    sim.droppedWeaponsByRoom = {};
+    sim.clearChestsByRoom = {};
+    sim.pedestalOffersByRoom = {};
+    sim.clearedCombatRooms.clear();
+    sim.killedEnemyIds.clear();
+    sim.enemyRemainingHp = {};
+    sim.brokenDestructibleIds.clear();
+    sim.keys.clear();
+    sim.justPressed.clear();
+    clearAllTouchInputs();
+
+    if (clsId === 'summoner') {
+      const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
+      const starterW = getFurryWeaponDef(staffId);
+      sim.minions.push({
+        id: `m_${nextEntityUid++}`,
+        kind: starterW.minionKind ?? 'finch',
+        x: 130,
+        y: arenaRoom.height - 60,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        slotCost: 1,
+        damage: starterW.damage,
+        attackCdMs: 0,
+        state: 'idle',
+        dashTimerMs: 0,
+        trail: [],
+        hueOffset: 0,
+        colorA: starterW.minionColorA,
+        colorB: starterW.minionColorB,
+        burn: starterW.burn,
+        speciesSkin: resolveMinionSpeciesSkin(starterW),
+        weaponId: starterW.id,
+        createdAt: performance.now(),
+      });
+    }
+
+    const spawnX = 160;
+    const spawnY = arenaRoom.height - 48;
+    sim.checkpointRoom = arenaRoom.id;
+    sim.checkpointX = spawnX;
+    sim.checkpointY = spawnY;
+    sim.arrivalBeamMs = 520;
+    enterRoom(arenaRoom.id, spawnX, spawnY, 0, 0, duelMap, freshProg);
+    showLootBanner(
+      `🏛️ 众神殿堂单挑 · ${biome.emoji} ${duelMap.stageBoss.name}`,
+      `${bRules.isRadiant ? '💀 辐辉 1♥ 无伤挑战开启！' : bRules.count > 0 ? `⛓️ 已启 ${bRules.count} 枚神居束缚！` : '击败首领即可点亮雕像勋章！'}`
+    );
+  };
+
   const resetEndlessTower = () => {
     const best = loadEndlessBestFloor();
     const idle: EndlessTowerState = {
@@ -4591,6 +4786,7 @@ export function HollowDungeonGame({
     dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
     bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
     savedRunRef.current = null;
@@ -4856,6 +5052,7 @@ export function HollowDungeonGame({
     setTrainingPickerOpen(false);
     trainingPickerOpenRef.current = false;
     bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
     bossRushClearedRef.current = false;
     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
     resetEndlessTower();
@@ -6003,6 +6200,46 @@ export function HollowDungeonGame({
         };
         setFloorProgress(nextProg);
         floorProgressRef.current = nextProg;
+
+        // Record statue light-up in Hall of Gods whenever ANY biome Boss is defeated!
+        const hogElapsed = hallOfGodsRef.current.active
+          ? Math.max(1000, performance.now() - hallOfGodsRef.current.startedAtMs)
+          : Math.max(5000, sim.runElapsedMs);
+        const hogResult = recordHallOfGodsClear(
+          hallOfGodsRef.current.active ? hallOfGodsRef.current.biomeId : map.biome.id,
+          hogElapsed,
+          activeBindingsRef.current
+        );
+
+        if (hallOfGodsRef.current.active) {
+          const bRules = getBindingRules();
+          const honeyReward = Math.round(35 * bRules.honeyMult);
+          addTownHoneyCoins(honeyReward);
+          const sec = (hogElapsed / 1000).toFixed(1);
+          const medalLabel =
+            hogResult.newlyUnlockedTier === 'radiant'
+              ? '✨ 解锁「辐辉无伤」金耀勋章！'
+              : hogResult.newlyUnlockedTier === 'ascended'
+                ? '🥈 解锁「进阶束缚」银辉勋章！'
+                : hogResult.newlyUnlockedTier === 'attuned'
+                  ? '🥉 雕像已点亮（普通勋章）！'
+                  : '🏆 首领讨伐成功！';
+          sim.keys.clear();
+          sim.justPressed.clear();
+          setPopup({
+            emoji: hogResult.record.radiant ? '✨' : '🏛️',
+            title: `🏛️ 众神殿堂讨伐成功 · ${en.biomeBoss?.name ?? en.displayName}`,
+            desc: `${medalLabel} 用时 ${sec}s · 获得 +${honeyReward} 🍯 蜜罐币！点击下方返回众神殿堂继续点亮其他雕像。`,
+            actionLabel: '🏛️ 返回众神殿堂',
+            onConfirm: () => {
+              hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
+              setHallOfGodsDraft({ classId: classRef.current, bindings: [...activeBindingsRef.current] });
+              setHallOfGodsOpen(true);
+            },
+          });
+          showLootBanner(`🏛️ ${en.biomeBoss?.name ?? en.displayName} 已击败 (${sec}s)`, `${medalLabel}`);
+          return;
+        }
 
         if (bossRushRef.current.active) {
           const bRules = getBindingRules();
@@ -11536,7 +11773,11 @@ export function HollowDungeonGame({
         if (label && label.length <= 6) spawnText(sim.px, sim.py - 50, label, '#7dd3fc');
       };
 
-      const hurtPlayer = (sourceX: number, isParkourHazard = false) => {
+      const hurtPlayer = (
+        sourceX: number,
+        isParkourHazard = false,
+        causeKind?: BossLethalCauseKind
+      ) => {
         if (sim.dashInvulnMs > 0) {
           triggerDashDodgeReward(sim.px, sim.py - 18, isParkourHazard ? '⚡ 闪避陷阱!' : '⚡ 闪避!');
           return;
@@ -11578,12 +11819,22 @@ export function HollowDungeonGame({
         }
 
         if (sim.hp <= 0) {
+          const deathCause = causeKind ? describeBossHazardCause(causeKind) : null;
           sim.hp = sim.maxHp;
-          if (bossRushRef.current.active) {
-            sim.soul = 100;
+          if (hallOfGodsRef.current.active) {
+            // Instant zero-friction Hollow-Knight radiant practice retry with lethal cause + counterplay tip!
+            startHallOfGodsDuel(classRef.current, hallOfGodsRef.current.biomeId, activeBindingsRef.current);
+            if (deathCause) {
+              showLootBanner(`💀 致命一击：${deathCause.title}`, `💡 破招提示：${deathCause.tip}`);
+            }
+          } else if (bossRushRef.current.active) {
+            sim.soul = Math.min(getBindingRules().maxSoulCap, 100);
             loadBossRushRound(bossRushRef.current.round as 1 | 2 | 3);
             spawnRing(sim.px, sim.py - 16, 48, '#f59e0b', 320);
             spawnText(sim.px, sim.py - 46, '👑 车轮战重聚 · 满血再战当前首领!', '#fde047', true);
+            if (deathCause) {
+              showLootBanner(`💀 致命一击：${deathCause.title}`, `💡 破招提示：${deathCause.tip}`);
+            }
           } else if (endlessTowerRef.current.active) {
             sim.hp = 0;
             sim.keys.clear();
@@ -11867,7 +12118,7 @@ export function HollowDungeonGame({
             spawnRing(en.x, en.y - en.h * 0.5, 30, curWeapon.colorCore, 210);
             // Visual skate bounce sparks only!
           } else if (!en.isTrainingDummy) {
-            hurtPlayer(en.x, false);
+            hurtPlayer(en.x, false, en.kind === 'boss' ? 'boss_body' : undefined);
           }
         }
       }
@@ -11891,7 +12142,7 @@ export function HollowDungeonGame({
           }
         }
         if (hzHit.hit) {
-          hurtPlayer(hzHit.sourceX, false);
+          hurtPlayer(hzHit.sourceX, false, hzHit.hitKind);
         }
       }
       // 💣 Relic: Dash Bomb fuse countdown & 78px golden star-bomb detonation!
@@ -13864,6 +14115,23 @@ export function HollowDungeonGame({
         }
       }
 
+      // Off-Screen Boss & Incoming Wheel/Phantom Edge Warning Arrows (Pure Pixel!)
+      {
+        const activeBossForEdge = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
+        if (activeBossForEdge || sim.bossHazards.length > 0) {
+          drawBossOffscreenIndicators(
+            ctx,
+            VIEW_W,
+            VIEW_H,
+            camX,
+            camY,
+            activeBossForEdge,
+            sim.bossHazards,
+            now
+          );
+        }
+      }
+
       if (sim.arrivalBeamMs > 0) {
         const at = sim.arrivalBeamMs / 520;
         const pxS = Math.round(sim.px - camX);
@@ -15024,6 +15292,7 @@ export function HollowDungeonGame({
                       trainingPickerOpenRef.current = false;
                       resetDpsStats();
                       bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
                       bossRushClearedRef.current = false;
                       setBossRushInfo({
                         active: false,
@@ -15407,6 +15676,20 @@ export function HollowDungeonGame({
                 soundEngine.playClick();
                 simRef.current.keys.clear();
                 simRef.current.justPressed.clear();
+                setHallOfGodsDraft({ classId: classRef.current, bindings: [...activeBindingsRef.current] });
+                setHallOfGodsOpen(true);
+              }}
+              title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
+              className="px-btn !min-h-[24px] !py-0.5 text-[10px] !text-yellow-200"
+            >
+              🏛️ 众神殿堂
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                simRef.current.keys.clear();
+                simRef.current.justPressed.clear();
                 setShowCodex(true);
               }}
               title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
@@ -15456,6 +15739,10 @@ export function HollowDungeonGame({
             onStartRun={startNewRoguelikeRun}
             onStartParkour={startParkourChallenge}
             onStartBossRush={startBossRush}
+            onOpenHallOfGods={(clsId, binds) => {
+              setHallOfGodsDraft({ classId: clsId, bindings: binds ?? [] });
+              setHallOfGodsOpen(true);
+            }}
             onStartTraining={startTrainingRange}
             onStartEndless={startEndlessTower}
             clearRecordCount={clearRecords.length}
@@ -15467,6 +15754,16 @@ export function HollowDungeonGame({
             onExitToCabin={() => handleExitToCabin(false)}
           />
         </div>
+      )}
+
+      {/* 🏛️ Hall of Gods — 24 Biome Boss Statues Solo Duel Selector */}
+      {hallOfGodsOpen && (
+        <HallOfGodsModal
+          initialClass={hallOfGodsDraft.classId}
+          initialBindings={hallOfGodsDraft.bindings}
+          onChallengeBoss={startHallOfGodsDuel}
+          onClose={() => setHallOfGodsOpen(false)}
+        />
       )}
 
       {/* Training Range Searchable 504-Weapon Picker Drawer */}
@@ -16001,6 +16298,7 @@ export function HollowDungeonGame({
                   onClick={() => {
                     soundEngine.playClick();
                     bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
                     bossRushClearedRef.current = false;
                     setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
                     setSelectedClass(null);
@@ -16144,6 +16442,7 @@ export function HollowDungeonGame({
             trainingPickerOpenRef.current = false;
             resetDpsStats();
             bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
             bossRushClearedRef.current = false;
             setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
             resetEndlessTower();

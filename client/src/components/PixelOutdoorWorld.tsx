@@ -87,6 +87,7 @@ import {
 import { FishingMiniGameModal } from './FishingMiniGameModal';
 import { GachaponModal } from './GachaponModal';
 import { FarmSeedBar } from './FarmSeedBar';
+import { FriendGiftBar } from './FriendGiftBar';
 import {
   buyAutoSprinkler,
   formatDurationZh,
@@ -146,6 +147,7 @@ interface Dialogue {
   text: string;
   actionLabel?: string;
   onAction?: () => void;
+  npcId?: string;
 }
 
 const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
@@ -2124,6 +2126,7 @@ export function PixelOutdoorWorld({
             text: dlg.text,
             actionLabel: dlg.actionLabel,
             onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
+            npcId: hitNpc.id,
           });
         },
         36
@@ -4827,6 +4830,31 @@ export function PixelOutdoorWorld({
             <div className="min-w-0 flex-1">
               <div className="text-xs font-black text-[#8c4a18]">{dialogue.speaker}</div>
               <p className="mt-1 text-sm leading-relaxed font-bold">{dialogue.text}</p>
+              {dialogue.npcId && (
+                <FriendGiftBar
+                  npcId={dialogue.npcId}
+                  onGiftGiven={(res) => {
+                    setHoneyCoins(getTownHoneyCoins());
+                    setDialogue((prev) => (prev ? { ...prev, text: res.replyText } : prev));
+                    const targetNpc = npcsRef.current.find((n) => n.id === dialogue.npcId);
+                    if (targetNpc) {
+                      const reactPose =
+                        res.reactionAction === 'sip_tea'
+                          ? 'sit_b'
+                          : res.reactionAction === 'dance_groove'
+                            ? 'dance_b'
+                            : 'cheer_joy';
+                      triggerTownNpcReaction(targetNpc, reactPose, 3200);
+                      interactionVfxRef.current.spawnHeartBurst(
+                        targetNpc.x,
+                        targetNpc.y - 22,
+                        res.leveledUp ? 12 : 7,
+                        res.leveledUp ? `💖 羁绊 Lv.${res.newLevel}!` : '❤️ 开心收礼！'
+                      );
+                    }
+                  }}
+                />
+              )}
               {dialogue.actionLabel && dialogue.onAction && (
                 <button
                   type="button"

@@ -11,7 +11,9 @@
 
 import { loadExplorationProgress } from './character';
 import { loadDiscoveredRelics } from './dungeonRelics';
+import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadFarmSave } from './farmState';
+import { getFriendBondSummary } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
 import { loadTreasureHuntState } from './townTreasureHunt';
 import { loadFlowerGarden } from './flowerGarden';
@@ -106,6 +108,7 @@ const MAHJONG_BEST_STORAGE_KEY = 'dongdong_mahjong_best_v1';
 const RACER_BEST_STORAGE_KEY = 'dongdong_racer_best_v1';
 const CSQUIZ_BEST_STORAGE_KEY = 'dongdong_csquiz_best_v1';
 const BUBBLE_BEST_STORAGE_KEY = 'dongdong_bubble_best_v1';
+const HALL_OF_GODS_STORAGE_KEY = 'dongdong_hall_of_gods_v1';
 
 export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
   {
@@ -492,6 +495,125 @@ function readBubbleMaxStage(): number {
   }
 }
 
+interface HallOfGodsSnapshot {
+  litCount: number;
+  radiantCount: number;
+}
+
+function isTierLitString(val: unknown): boolean {
+  if (typeof val !== 'string') return false;
+  const lower = val.toLowerCase();
+  return lower === 'attuned' || lower === 'ascended' || lower === 'radiant';
+}
+
+function isTierRadiantString(val: unknown): boolean {
+  return typeof val === 'string' && val.toLowerCase() === 'radiant';
+}
+
+function readHallOfGodsSnapshot(): HallOfGodsSnapshot {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { litCount: 0, radiantCount: 0 };
+    }
+    const raw = window.localStorage.getItem(HALL_OF_GODS_STORAGE_KEY);
+    if (!raw) return { litCount: 0, radiantCount: 0 };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return { litCount: 0, radiantCount: 0 };
+    }
+
+    let container: unknown = parsed;
+    if (!Array.isArray(parsed)) {
+      const obj = parsed as Record<string, unknown>;
+      for (const wrapperKey of ['records', 'bosses', 'statues', 'progress', 'clears'] as const) {
+        const candidate = obj[wrapperKey];
+        if (candidate && typeof candidate === 'object') {
+          container = candidate;
+          break;
+        }
+      }
+    }
+
+    const entries: unknown[] = Array.isArray(container)
+      ? container
+      : Object.values(container as Record<string, unknown>);
+
+    let litCount = 0;
+    let radiantCount = 0;
+
+    for (const entry of entries) {
+      let lit = false;
+      let radiant = false;
+
+      if (typeof entry === 'string') {
+        lit = isTierLitString(entry);
+        radiant = isTierRadiantString(entry);
+      } else if (typeof entry === 'number' && Number.isFinite(entry)) {
+        lit = entry >= 1;
+        radiant = entry >= 3;
+      } else if (typeof entry === 'boolean') {
+        lit = entry;
+      } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const rec = entry as Record<string, unknown>;
+        const clearedTiers = Array.isArray(rec.clearedTiers)
+          ? rec.clearedTiers
+          : Array.isArray(rec.tiers)
+            ? rec.tiers
+            : null;
+
+        radiant =
+          rec.radiant === true ||
+          rec.radiantCleared === true ||
+          isTierRadiantString(rec.bestTier) ||
+          isTierRadiantString(rec.tier) ||
+          (typeof rec.bestTier === 'number' && rec.bestTier >= 3) ||
+          (typeof rec.tier === 'number' && rec.tier >= 3) ||
+          (clearedTiers !== null && clearedTiers.some((t) => isTierRadiantString(t)));
+
+        lit =
+          radiant ||
+          rec.attuned === true ||
+          rec.ascended === true ||
+          rec.cleared === true ||
+          isTierLitString(rec.bestTier) ||
+          isTierLitString(rec.tier) ||
+          (typeof rec.bestTier === 'number' && rec.bestTier >= 1) ||
+          (typeof rec.tier === 'number' && rec.tier >= 1) ||
+          (typeof rec.clears === 'number' && rec.clears > 0) ||
+          (typeof rec.wins === 'number' && rec.wins > 0) ||
+          (clearedTiers !== null && clearedTiers.length > 0);
+      }
+
+      if (lit) litCount += 1;
+      if (radiant) radiantCount += 1;
+    }
+
+    return { litCount, radiantCount };
+  } catch {
+    return { litCount: 0, radiantCount: 0 };
+  }
+}
+
+function readDungeonMaxBindingsCleared(): number {
+  const records = loadDungeonClearRecords();
+  let best = 0;
+  for (const r of records) {
+    const len = Array.isArray(r.bindings) ? r.bindings.length : 0;
+    if (len > best) best = len;
+  }
+  return best;
+}
+
+function hasDungeonRadiantClear(): boolean {
+  const records = loadDungeonClearRecords();
+  for (const r of records) {
+    if (Array.isArray(r.bindings) && r.bindings.includes('radiant')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // 3. 24 Global Achievements (6 per Category)
 // ---------------------------------------------------------------------------
@@ -598,6 +720,26 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     target: 1,
     getProgress: () => readTotalCookedDishes(),
   },
+  {
+    id: 'friends_gift_7',
+    category: 'life',
+    emoji: '🍵',
+    title: '七友暖茶打卡',
+    desc: '向全部 7 位小镇亲友（东东、脆脆鲨、溟溯、萧羽、拉面、RF崔铭哲、凌巽）递茶或送礼打卡。',
+    rewardCoins: 60,
+    target: 7,
+    getProgress: () => getFriendBondSummary().giftedUniqueCount,
+  },
+  {
+    id: 'friends_bond_max',
+    category: 'life',
+    emoji: '💖',
+    title: '金色满级羁绊',
+    desc: '与任意一位小镇亲友的深度羁绊达到满级 Lv.5，解锁专属金色称号与手札。',
+    rewardCoins: 80,
+    target: 1,
+    getProgress: () => getFriendBondSummary().maxBondCount,
+  },
 
   // ==================== ⚔️ 地牢肉鸽 (dungeon, 6) ====================
   {
@@ -666,6 +808,67 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
       const explored = loadExplorationProgress();
       return hollow.bossDefeated || explored.includes('dungeon') ? 1 : 0;
     },
+  },
+  {
+    id: 'bindings_first',
+    category: 'dungeon',
+    emoji: '⛓️',
+    title: '初启神居束缚',
+    desc: '携带任意 1 枚及以上神居束缚契约成功通关深渊地牢。',
+    rewardCoins: 45,
+    target: 1,
+    getProgress: () => (readDungeonMaxBindingsCleared() >= 1 ? 1 : 0),
+  },
+  {
+    id: 'bindings_four',
+    category: 'dungeon',
+    emoji: '🔥',
+    title: '神居四锁大师',
+    desc: '单局同时携带至少 4 枚神居束缚契约征服深渊地牢。',
+    rewardCoins: 100,
+    target: 4,
+    getProgress: () => readDungeonMaxBindingsCleared(),
+  },
+  {
+    id: 'bindings_radiant',
+    category: 'dungeon',
+    emoji: '💀',
+    title: '辐辉传说',
+    desc: '开启 1♥ 辐辉之锁通关深渊地牢，或在众神殿堂达成任意 Boss 辐辉无伤。',
+    rewardCoins: 120,
+    target: 1,
+    getProgress: () =>
+      hasDungeonRadiantClear() || readHallOfGodsSnapshot().radiantCount >= 1 ? 1 : 0,
+  },
+  {
+    id: 'hall_of_gods_6',
+    category: 'dungeon',
+    emoji: '🏛️',
+    title: '众神殿堂初辉',
+    desc: '在众神殿堂成功挑战并点亮 6 座生态 Boss 雕像。',
+    rewardCoins: 55,
+    target: 6,
+    getProgress: () => readHallOfGodsSnapshot().litCount,
+  },
+  {
+    id: 'hall_of_gods_24',
+    category: 'dungeon',
+    emoji: '👑',
+    title: '万神殿堂大满贯',
+    desc: '在众神殿堂点亮全部 24 座生态 Boss 雕像，登顶深渊众神之巅。',
+    rewardCoins: 150,
+    target: 24,
+    getProgress: () => readHallOfGodsSnapshot().litCount,
+  },
+  {
+    id: 'hall_of_gods_radiant',
+    category: 'dungeon',
+    emoji: '🌟',
+    title: '殿堂辐辉无伤',
+    desc: '在众神殿堂以辐辉难度（一击必杀）无伤击败任意一位生态 Boss。',
+    rewardCoins: 90,
+    target: 1,
+    getProgress: () => readHallOfGodsSnapshot().radiantCount,
   },
 
   // ==================== 🌙 躺平宿舍 (dorm, 6) ====================

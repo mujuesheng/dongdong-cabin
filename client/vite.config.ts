@@ -23,9 +23,23 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('three')) return 'vendor-three';
-            if (id.includes('lucide-react')) return 'vendor-icons';
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('/node_modules/')) {
+            if (norm.includes('/node_modules/three/')) return 'vendor-three';
+            if (norm.includes('/node_modules/katex/')) return 'vendor-katex';
+            if (
+              norm.includes('/node_modules/highlight.js/') ||
+              norm.includes('/node_modules/lowlight/')
+            ) {
+              return 'vendor-highlight';
+            }
+            if (
+              norm.includes('/node_modules/react-router') ||
+              norm.includes('/node_modules/@remix-run/')
+            ) {
+              return 'vendor-router';
+            }
+            if (norm.includes('/node_modules/lucide-react/')) return 'vendor-icons';
             return 'vendor-core';
           }
           return undefined;

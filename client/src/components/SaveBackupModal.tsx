@@ -8,6 +8,8 @@ import {
   Download,
   FileJson,
   HardDrive,
+  Image as ImageIcon,
+  Link2,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -16,6 +18,17 @@ import {
   X,
 } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
+import {
+  applyCompactSyncData,
+  exportCompactSyncCode,
+  previewCompactSyncCode,
+  type ExportSyncCodeResult,
+  type SyncCodePreviewResult,
+} from '../lib/saveSyncCodec';
+import {
+  downloadHonorCardPng,
+  renderHonorCardDataUrl,
+} from '../lib/honorCardRenderer';
 
 export interface SaveBackupModalProps {
   open: boolean;
@@ -112,10 +125,15 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_photo_album_v1: { label: '像素照相馆珍藏相册', category: 'pastoral_collection' },
   dongdong_musicbox_v1: { label: '像素八音盒自编乐谱', category: 'pastoral_collection' },
   dongdong_guestbook_liked_v1: { label: '小镇留言板点赞记录', category: 'pastoral_collection' },
+  dongdong_friend_bonding_v1: { label: '亲友赠礼与羁绊好感度', category: 'pastoral_collection' },
 
   // 游艺厅与地牢战绩
   dongdong_hollow_save_v1: { label: '空洞地牢冒险进度存档', category: 'arcade_dungeon' },
   dongdong_dungeon_relics_v1: { label: '地牢已发现遗物图鉴', category: 'arcade_dungeon' },
+  dongdong_dungeon_clear_records_v1: { label: '地牢通关与束缚战绩碑', category: 'arcade_dungeon' },
+  dongdong_dungeon_selected_bindings_v1: { label: '深渊束缚契约预设', category: 'arcade_dungeon' },
+  dongdong_hall_of_gods_v1: { label: '众神殿堂 24 雕像进度', category: 'arcade_dungeon' },
+  dongdong_boss_rush_clears_v1: { label: 'Boss 车轮战通关纪录', category: 'arcade_dungeon' },
   dongdong_endless_tower_best_v1: { label: '无尽试炼塔最高层数', category: 'arcade_dungeon' },
   dongdong_lying_flat_v1: { label: '躺平发育 / 猛鬼宿舍存档', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
@@ -323,7 +341,34 @@ function validateBackupJson(rawText: string): ParsedValidationResult | ParsedVal
   };
 }
 
+type VaultTabId = 'json' | 'sync' | 'card';
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy textarea copy
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
+  const [activeTab, setActiveTab] = useState<VaultTabId>('json');
   const [entries, setEntries] = useState<ScannedSaveEntry[]>([]);
   const [expandedCategory, setExpandedCategory] = useState<BackupCategoryId | null>(null);
   const [copiedBadge, setCopiedBadge] = useState(false);
@@ -333,12 +378,39 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
   const [importError, setImportError] = useState<string | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
 
+  // Cross-Device Compact Sync Code state
+  const [syncExport, setSyncExport] = useState<ExportSyncCodeResult | null>(null);
+  const [syncGenerating, setSyncGenerating] = useState(false);
+  const [syncCopiedBadge, setSyncCopiedBadge] = useState(false);
+  const [syncPasteInput, setSyncPasteInput] = useState('');
+  const [syncPreview, setSyncPreview] = useState<SyncCodePreviewResult | null>(null);
+  const [syncVerifying, setSyncVerifying] = useState(false);
+  const [confirmSyncRestore, setConfirmSyncRestore] = useState(false);
+
+  // Pixel Honor Card PNG state
+  const [honorCardUrl, setHonorCardUrl] = useState<string>('');
+  const [honorCardRefreshedAt, setHonorCardRefreshedAt] = useState<string | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const syncCopyTimerRef = useRef<number | null>(null);
   const exportTimerRef = useRef<number | null>(null);
 
   const refreshScan = useCallback(() => {
     setEntries(scanLocalStorageSaves());
+  }, []);
+
+  const refreshHonorCard = useCallback(() => {
+    const url = renderHonorCardDataUrl();
+    setHonorCardUrl(url);
+    setHonorCardRefreshedAt(
+      new Date().toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      })
+    );
   }, []);
 
   useEffect(() => {
@@ -347,8 +419,41 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     setImportError(null);
     setRestoreResult(null);
     setCopiedBadge(false);
+    setSyncCopiedBadge(false);
     setExportNotice(null);
-  }, [open, refreshScan]);
+    setConfirmSyncRestore(false);
+    refreshHonorCard();
+  }, [open, refreshScan, refreshHonorCard]);
+
+  useEffect(() => {
+    if (open && activeTab === 'card' && !honorCardUrl) {
+      refreshHonorCard();
+    }
+  }, [open, activeTab, honorCardUrl, refreshHonorCard]);
+
+  // Debounced auto-verify when pasting a compact sync code
+  useEffect(() => {
+    const trimmed = syncPasteInput.trim();
+    if (!trimmed) {
+      setSyncPreview(null);
+      setConfirmSyncRestore(false);
+      return;
+    }
+    let cancelled = false;
+    setSyncVerifying(true);
+    setConfirmSyncRestore(false);
+    const timer = window.setTimeout(async () => {
+      const res = await previewCompactSyncCode(trimmed);
+      if (!cancelled) {
+        setSyncPreview(res);
+        setSyncVerifying(false);
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [syncPasteInput]);
 
   useEffect(() => {
     if (!open) return;
@@ -366,6 +471,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (syncCopyTimerRef.current !== null) window.clearTimeout(syncCopyTimerRef.current);
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
     };
   }, []);
@@ -429,30 +535,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     const payload = buildBackupPayload(latest);
     const jsonText = JSON.stringify(payload, null, 2);
 
-    let copied = false;
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(jsonText);
-        copied = true;
-      }
-    } catch {
-      copied = false;
-    }
-
-    if (!copied) {
-      try {
-        const textarea = document.createElement('textarea');
-        textarea.value = jsonText;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        copied = document.execCommand('copy');
-        document.body.removeChild(textarea);
-      } catch {
-        copied = false;
-      }
-    }
+    const copied = await copyTextToClipboard(jsonText);
 
     if (copied) {
       soundEngine.playClick();
@@ -463,6 +546,107 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       setImportError('剪贴板写入失败，请尝试点击「导出全站 JSON 存档文件」。');
     }
   }, []);
+
+  const handleGenerateAndCopySyncCode = useCallback(async () => {
+    setImportError(null);
+    setSyncGenerating(true);
+    try {
+      const result = await exportCompactSyncCode();
+      setSyncExport(result);
+      refreshScan();
+      const copied = await copyTextToClipboard(result.code);
+      soundEngine.playSecretUnlock();
+      if (copied) {
+        setSyncCopiedBadge(true);
+        if (syncCopyTimerRef.current !== null) window.clearTimeout(syncCopyTimerRef.current);
+        syncCopyTimerRef.current = window.setTimeout(() => setSyncCopiedBadge(false), 2800);
+        setExportNotice(
+          `已生成并复制同步码（${result.keyCount} 项 · ${formatKb(result.rawBytes)} → ${formatKb(result.compactBytes)}）`
+        );
+      } else {
+        setExportNotice(
+          `同步码已生成（${result.keyCount} 项），请手动全选下方文本框复制。`
+        );
+      }
+      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
+    } catch {
+      soundEngine.playHurt();
+      setImportError('生成跨设备同步码时发生异常，请改用「JSON 文件备份」导出。');
+    } finally {
+      setSyncGenerating(false);
+    }
+  }, [refreshScan]);
+
+  const handleCopyExistingSyncCode = useCallback(async () => {
+    if (!syncExport) return;
+    const copied = await copyTextToClipboard(syncExport.code);
+    if (copied) {
+      soundEngine.playClick();
+      setSyncCopiedBadge(true);
+      if (syncCopyTimerRef.current !== null) window.clearTimeout(syncCopyTimerRef.current);
+      syncCopyTimerRef.current = window.setTimeout(() => setSyncCopiedBadge(false), 2600);
+    } else {
+      setImportError('剪贴板写入失败，请手动选中下方同步码复制。');
+    }
+  }, [syncExport]);
+
+  const handleManualVerifySyncCode = useCallback(async () => {
+    soundEngine.playClick();
+    setImportError(null);
+    setSyncVerifying(true);
+    setConfirmSyncRestore(false);
+    const res = await previewCompactSyncCode(syncPasteInput);
+    setSyncPreview(res);
+    setSyncVerifying(false);
+    if (!res.ok) {
+      soundEngine.playHurt();
+    }
+  }, [syncPasteInput]);
+
+  const handleApplySyncCodeRestore = useCallback(() => {
+    if (!syncPreview?.ok || !syncPreview.data) return;
+    setImportError(null);
+    try {
+      const restoredCount = applyCompactSyncData(syncPreview.data);
+      let restoredBytes = 0;
+      for (const [k, v] of Object.entries(syncPreview.data)) {
+        restoredBytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
+      }
+      refreshScan();
+      refreshHonorCard();
+      soundEngine.playSecretUnlock();
+      setRestoreResult({
+        restoredCount,
+        ignoredCount: 0,
+        restoredBytes,
+        exportedAt: syncPreview.exportedAt
+          ? new Date(syncPreview.exportedAt).toISOString()
+          : null,
+        sourceName: `跨设备同步码 (${syncPreview.format ?? 'DDC1'} · CRC32 ${syncPreview.checksum ?? ''})`,
+      });
+      setSyncPasteInput('');
+      setSyncPreview(null);
+      setConfirmSyncRestore(false);
+    } catch {
+      soundEngine.playHurt();
+      setImportError('写入浏览器本地存储失败（可能超出配额），部分同步码条目未写入。');
+    }
+  }, [syncPreview, refreshScan, refreshHonorCard]);
+
+  const handleDownloadHonorCard = useCallback(() => {
+    try {
+      refreshHonorCard();
+      downloadHonorCardPng();
+      soundEngine.playSecretUnlock();
+      setExportNotice('已下载高清 960×540 纯像素《东东的小屋》荣耀名片 PNG！');
+      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
+    } catch {
+      soundEngine.playHurt();
+      setImportError('荣耀名片 PNG 导出失败，请尝试右键保存上方预览图。');
+    }
+  }, [refreshHonorCard]);
 
   const applyValidatedImport = useCallback(
     (rawText: string, sourceName: string) => {
@@ -549,7 +733,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     >
       {/* Stardew Wood-and-Brass Vault Container */}
       <div
-        className="relative flex w-full max-w-2xl max-h-[90vh] flex-col overflow-hidden rounded-2xl border-[4px] border-[#c68a28]"
+        className="relative flex w-full max-w-3xl max-h-[90vh] flex-col overflow-hidden rounded-2xl border-[4px] border-[#c68a28]"
         style={{
           background:
             'linear-gradient(180deg, #542817 0%, #3d1b0e 24%, #2c1209 100%)',
@@ -605,6 +789,58 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               aria-label="关闭存档备份舱"
             >
               <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Pixel-Styled Brass Vault Tab Bar */}
+          <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border-2 border-[#a16207]/75 bg-[#241008]/90 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('json');
+              }}
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-1.5 text-[11px] font-black transition-all sm:text-xs ${
+                activeTab === 'json'
+                  ? 'border-[#fef08a] bg-gradient-to-b from-[#fcd34d] to-[#d97706] text-[#3b1506]'
+                  : 'border-transparent bg-transparent text-[#e7c79a] hover:bg-[#4a2111]/80 hover:text-[#fef3c7]'
+              }`}
+            >
+              <FileJson className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">💾 JSON 存档</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('sync');
+              }}
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-1.5 text-[11px] font-black transition-all sm:text-xs ${
+                activeTab === 'sync'
+                  ? 'border-[#fef08a] bg-gradient-to-b from-[#fcd34d] to-[#d97706] text-[#3b1506]'
+                  : 'border-transparent bg-transparent text-[#e7c79a] hover:bg-[#4a2111]/80 hover:text-[#fef3c7]'
+              }`}
+            >
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">🔗 跨设备同步码</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('card');
+                refreshHonorCard();
+              }}
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-1.5 text-[11px] font-black transition-all sm:text-xs ${
+                activeTab === 'card'
+                  ? 'border-[#fef08a] bg-gradient-to-b from-[#fcd34d] to-[#d97706] text-[#3b1506]'
+                  : 'border-transparent bg-transparent text-[#e7c79a] hover:bg-[#4a2111]/80 hover:text-[#fef3c7]'
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">🪪 荣耀名片 PNG</span>
             </button>
           </div>
         </div>
@@ -681,6 +917,9 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               </div>
             )}
 
+            {/* ==================== Tab 1: Existing JSON Backup & Restore ==================== */}
+            {activeTab === 'json' && (
+              <>
             {/* ==================== Section 1: Auto-Discovered Summary Table ==================== */}
             <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-2">
@@ -884,6 +1123,276 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 </div>
               )}
             </section>
+              </>
+            )}
+
+            {/* ==================== Tab 2: 🔗 跨设备同步码 ==================== */}
+            {activeTab === 'sync' && (
+              <>
+                {/* Sync Code Generator */}
+                <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3.5">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-2">
+                    <div className="flex items-center gap-2">
+                      <Link2 className="h-4 w-4 text-[#92400e]" />
+                      <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
+                        🔗 生成跨设备紧凑同步码（Gzip + CRC32 校验）
+                      </h3>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#c68a28]/70 bg-[#fef3c7] px-2 py-0.5 text-[10px] font-extrabold text-[#78350f]">
+                      <ShieldCheck className="h-3 w-3" />
+                      {entries.length} 项档案 · {formatKb(totalBytes)}
+                    </span>
+                  </div>
+
+                  <p className="mb-3 text-[11px] leading-relaxed text-[#78350f]">
+                    将当前设备全部 <code className="font-mono font-bold text-[#92400e]">dongdong_*</code> 进度自动压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发给微信/QQ/备忘录即可在手机或电脑间一键迁移。
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={syncGenerating}
+                      onClick={handleGenerateAndCopySyncCode}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#78350f] bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] px-4 py-2.5 text-xs font-black text-[#3b1506] transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+                    >
+                      {syncCopiedBadge ? (
+                        <>
+                          <Check className="h-4 w-4 shrink-0 text-emerald-900" />
+                          <span>✅ 已生成并复制同步码！</span>
+                        </>
+                      ) : (
+                        <>
+                          <ClipboardCopy className="h-4 w-4 shrink-0" />
+                          <span>{syncGenerating ? '正在压缩打包…' : '⚡ 一键生成并复制同步码'}</span>
+                        </>
+                      )}
+                    </button>
+
+                    {syncExport && (
+                      <button
+                        type="button"
+                        onClick={handleCopyExistingSyncCode}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#92400e] bg-[#fef3c7] px-3.5 py-2.5 text-xs font-black text-[#451a03] transition-colors hover:bg-[#fde68a]"
+                      >
+                        <ClipboardCopy className="h-3.5 w-3.5" />
+                        再次复制
+                      </button>
+                    )}
+                  </div>
+
+                  {syncExport && (
+                    <div className="mt-3 rounded-xl border-2 border-[#d4b581] bg-[#fdf6e3] p-2.5">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/50 bg-emerald-100 px-2 py-0.5 font-mono font-black text-emerald-900">
+                            {formatKb(syncExport.rawBytes)} → {formatKb(syncExport.compactBytes)}
+                            {syncExport.rawBytes > 0 && syncExport.compactBytes < syncExport.rawBytes
+                              ? `（省 ${Math.round((1 - syncExport.compactBytes / syncExport.rawBytes) * 100)}%）`
+                              : ''}
+                          </span>
+                          <span className="rounded-full border border-amber-500/60 bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                            {syncExport.format === 'DDC1' ? 'DDC1 · Gzip' : 'DDC0 · Plain'}
+                          </span>
+                          <span className="rounded-full border border-indigo-400/60 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-900">
+                            CRC32: {syncExport.checksum}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold text-[#92400e]">
+                          {syncExport.keyCount} 项键位 · {syncExport.code.length} 字符
+                        </span>
+                      </div>
+
+                      <textarea
+                        readOnly
+                        value={syncExport.code}
+                        rows={3}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full resize-none rounded-lg border border-[#c8a26a] bg-[#fffdf5] p-2 font-mono text-[11px] break-all text-[#451a03] focus:border-[#b45309] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </section>
+
+                {/* Sync Code Paste, Verify & Restore */}
+                <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3.5">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Upload className="h-4 w-4 text-[#92400e]" />
+                      <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
+                        📥 粘贴同步码校验与一键恢复
+                      </h3>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/60 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      <ShieldCheck className="h-3 w-3" />
+                      先验 CRC32 再写入
+                    </span>
+                  </div>
+
+                  <textarea
+                    value={syncPasteInput}
+                    onChange={(e) => setSyncPasteInput(e.target.value)}
+                    rows={3}
+                    placeholder="在此粘贴来自另一台设备的同步码（以 DDC1- 或 DDC0- 开头，支持含换行/空格自动清理）..."
+                    className="w-full resize-y rounded-lg border-2 border-[#c8a26a] bg-[#fffdf5] p-2.5 font-mono text-[11px] break-all text-[#451a03] placeholder:text-[#a16207]/60 focus:border-[#b45309] focus:outline-none"
+                  />
+
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={!syncPasteInput.trim() || syncVerifying}
+                      onClick={handleManualVerifySyncCode}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-2 border-[#b4741a] bg-[#fdf6e3] px-3 py-1.5 text-xs font-extrabold text-[#78350f] transition-colors hover:bg-[#fef3c7] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {syncVerifying ? '正在校验 CRC32…' : '🔍 校验同步码'}
+                    </button>
+
+                    {syncPasteInput.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSyncPasteInput('');
+                          setSyncPreview(null);
+                          setConfirmSyncRestore(false);
+                        }}
+                        className="cursor-pointer text-[11px] font-bold text-[#92400e] underline decoration-dashed underline-offset-2 hover:text-[#451a03]"
+                      >
+                        清空输入
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Verification Result Box */}
+                  {syncPreview && !syncPreview.ok && (
+                    <div className="mt-2.5 flex items-start gap-2 rounded-xl border-2 border-rose-500/80 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <span>{syncPreview.error}</span>
+                    </div>
+                  )}
+
+                  {syncPreview && syncPreview.ok && (
+                    <div className="mt-2.5 rounded-xl border-2 border-emerald-600/80 bg-emerald-50/90 p-3 text-emerald-950">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-emerald-900">
+                            <Check className="h-4 w-4 text-emerald-700" />
+                            <span>CRC32 校验通过！检测到 {syncPreview.keyCount} 项合法存档</span>
+                          </div>
+                          <div className="text-[11px] font-medium text-emerald-800/90">
+                            格式：{syncPreview.format === 'DDC1' ? 'DDC1 (Gzip 压缩)' : 'DDC0 (纯文本)'}
+                            {syncPreview.checksum ? ` · 校验码 ${syncPreview.checksum}` : ''}
+                            {syncPreview.exportedAt
+                              ? ` · 导出时间 ${formatIsoTimestamp(new Date(syncPreview.exportedAt).toISOString()) ?? ''}`
+                              : ''}
+                          </div>
+                        </div>
+
+                        {!confirmSyncRestore ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setConfirmSyncRestore(true);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#3f6212] bg-gradient-to-b from-[#84cc16] to-[#4d7c0f] px-3.5 py-2 text-xs font-black text-white transition-transform hover:brightness-105 active:scale-[0.98]"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            一键恢复存档
+                          </button>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={handleApplySyncCodeRestore}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-emerald-900 bg-gradient-to-b from-emerald-500 to-emerald-700 px-3.5 py-2 text-xs font-black text-white transition-transform hover:brightness-105 active:scale-[0.98]"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" />
+                              确认覆盖写入（恢复后刷新）
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setConfirmSyncRestore(false);
+                              }}
+                              className="cursor-pointer rounded-lg border border-emerald-700/40 bg-white/80 px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-white"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+
+            {/* ==================== Tab 3: 🪪 荣耀名片 PNG ==================== */}
+            {activeTab === 'card' && (
+              <section className="rounded-xl border-2 border-[#c8a26a] bg-[#fffbeb]/85 p-3.5">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-2">
+                  <div className="flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4 text-[#92400e]" />
+                    <h3 className="text-xs font-black tracking-wide text-[#451a03] sm:text-sm">
+                      🪪 《东东的小屋》纯像素荣耀名片 PNG（960×540）
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {honorCardRefreshedAt && (
+                      <span className="rounded-full border border-[#c68a28]/70 bg-[#fef3c7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#78350f]">
+                        已生成 {honorCardRefreshedAt}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live Crisp Integer-Pixel Preview */}
+                <div className="overflow-hidden rounded-xl border-[3px] border-[#78350f] bg-[#120e24] p-1.5 shadow-inner">
+                  {honorCardUrl ? (
+                    <img
+                      src={honorCardUrl}
+                      alt="《东东的小屋》深渊与小镇荣耀名片"
+                      className="block h-auto w-full rounded-lg"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  ) : (
+                    <div className="flex aspect-video w-full items-center justify-center text-xs font-bold text-[#fde68a]">
+                      正在渲染纯像素荣耀名片…
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Bar */}
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      refreshHonorCard();
+                    }}
+                    className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-[#92400e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] px-4 py-2.5 text-xs font-black text-[#451a03] transition-colors hover:from-[#fef9c3] hover:to-[#fcd34d] active:scale-[0.98] sm:w-40 sm:text-sm"
+                  >
+                    <RefreshCw className="h-4 w-4 shrink-0" />
+                    <span>🔄 刷新名片</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadHonorCard}
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#78350f] bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] px-4 py-2.5 text-xs font-black text-[#3b1506] transition-transform hover:brightness-105 active:scale-[0.98] sm:text-sm"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    <span>📥 下载高清名片 PNG</span>
+                  </button>
+                </div>
+
+                <p className="mt-2.5 text-[11px] font-medium leading-relaxed text-[#78350f]">
+                  ✨ 实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜂蜜币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊/无尽试炼战绩，纯整数像素离屏绘制，可直接分享给好友！
+                </p>
+              </section>
+            )}
           </div>
         </div>
 

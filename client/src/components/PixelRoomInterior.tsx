@@ -16,6 +16,7 @@ import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { HIRES_H, HIRES_W, renderIndoorHiResOverlay } from '../lib/sceneHiResDetails';
 import { RoomModals, type ActiveRoomModal } from './RoomModals';
+import { FriendGiftBar } from './FriendGiftBar';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   PET_SPECIES_OPTIONS,
@@ -3647,6 +3648,19 @@ export function PixelRoomInterior({
                 {csCuddleNote}
               </div>
             )}
+            <FriendGiftBar
+              npcId="cuicuisha"
+              onGiftGiven={(res) => {
+                const cs = cuicuishaRef.current;
+                setCsCuddleNote(res.replyText);
+                interactionVfxRef.current.spawnHeartBurst(
+                  cs.x,
+                  cs.y - 22,
+                  res.leveledUp ? 12 : 8,
+                  res.leveledUp ? `💖 羁绊 Lv.${res.newLevel}!` : '💙 收到礼物啦！'
+                );
+              }}
+            />
             <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -3716,6 +3730,19 @@ export function PixelRoomInterior({
                 {ddCuddleNote}
               </div>
             )}
+            <FriendGiftBar
+              npcId="dongdong"
+              onGiftGiven={(res) => {
+                const dd = dongdongRef.current;
+                setDdCuddleNote(res.replyText);
+                interactionVfxRef.current.spawnHeartBurst(
+                  dd.x,
+                  dd.y - 22,
+                  res.leveledUp ? 12 : 8,
+                  res.leveledUp ? `💖 羁绊 Lv.${res.newLevel}!` : '🧡 收到礼物啦！'
+                );
+              }}
+            />
             <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"

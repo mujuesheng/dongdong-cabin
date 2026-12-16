@@ -348,7 +348,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261215v7_tea_fix`;
+    img.src = `./sprites/nb3/${file}.webp?v=20261216v8_webp`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -497,7 +497,7 @@ function getOrLoadAction8f(key: string): CachedSprite | null {
   img.onerror = () => {
     if (entry) entry.status = 'error';
   };
-  img.src = `./sprites/nb3/actions_8f/${key}.png?v=${ACTIONS_8F_VER}`;
+  img.src = `./sprites/nb3/actions_8f/${key}.webp?v=${ACTIONS_8F_VER}`;
   return entry;
 }
 

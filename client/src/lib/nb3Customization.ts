@@ -221,7 +221,7 @@ export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
 // =========================================================================
 // Native NB3 Accessory & Human 5-Hairstyle Sprite Sheet Loaders
 // =========================================================================
-const NB3_ASSET_VER = '20261214v5walk_npc52';
+const NB3_ASSET_VER = '20261216v8_webp';
 
 interface LoadedSheet {
   img: HTMLImageElement;
@@ -240,7 +240,7 @@ function ensureCharAccSheet(): LoadedSheet | null {
     img.onload = () => {
       entry.ready = img.naturalWidth >= 480;
     };
-    img.src = `./sprites/nb3/nb3_accessories_64.png?v=${NB3_ASSET_VER}`;
+    img.src = `./sprites/nb3/nb3_accessories_64.webp?v=${NB3_ASSET_VER}`;
     charAccSheet = entry;
   }
   return charAccSheet;
@@ -255,7 +255,7 @@ function ensureHumanHairSheet(): LoadedSheet | null {
     img.onload = () => {
       entry.ready = img.naturalWidth >= 320;
     };
-    img.src = `./sprites/nb3/player_human_hairs_64.png?v=${NB3_ASSET_VER}`;
+    img.src = `./sprites/nb3/player_human_hairs_64.webp?v=${NB3_ASSET_VER}`;
     humanHairSheet = entry;
   }
   return humanHairSheet;
