@@ -315,17 +315,17 @@ export function createDungeonPresetLayout(
   const atkCy = safeH - edgePadY - atkHalf - 2;
 
   const gap = vScale * scaleMult;
-  const jumpCx = atkCx - 86 * gap;
+  const jumpCx = atkCx - 88 * gap;
   const jumpCy = atkCy + 2 * gap;
-  const dashCx = atkCx - 66 * gap;
-  const dashCy = atkCy - 76 * gap;
+  const dashCx = atkCx - 72 * gap;
+  const dashCy = atkCy - 80 * gap;
   const interactCx = atkCx + 2 * gap;
   const interactCy = atkCy - 86 * gap;
 
-  const pillY = interactCy - 52 * gap;
+  const pillY = interactCy - 54 * gap;
   const spellCx = atkCx - 2 * gap;
-  const healCx = spellCx - 72 * gap;
-  const switchCx = healCx - 76 * gap;
+  const healCx = spellCx - 74 * gap;
+  const switchCx = healCx - 80 * gap;
 
   const mirror = (xPx: number) => (preset === 'leftHanded' ? safeW - xPx : xPx);
 

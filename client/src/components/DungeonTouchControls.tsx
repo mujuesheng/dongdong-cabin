@@ -40,6 +40,20 @@ import {
   type TouchLayoutPresetId,
 } from '../lib/touchControlsLayout';
 import { soundEngine } from '../lib/sound';
+import type { FurryClassId, WeaponRarity, WeaponShape } from '../lib/furryWeapons';
+import {
+  PixelDashGustIcon,
+  PixelHoneyPotionIcon,
+  PixelJoystickPadSvg,
+  PixelJumpWingIcon,
+  PixelPawInteractIcon,
+  PixelPawKnobSvg,
+  PixelSoulStarIcon,
+  PixelSwapWeaponIcon,
+  PixelWeaponActionIcon,
+  getRarityGemColor,
+  resolveTouchWeaponArchetype,
+} from './TouchPixelIcons';
 
 export interface TouchDirectionState {
   left: boolean;
@@ -76,6 +90,9 @@ export interface DungeonTouchControlsProps {
   bottomOffsetPx?: number;
   /** Optional visual indicators for dungeon mode */
   activeWeaponEmoji?: string;
+  activeWeaponShape?: WeaponShape;
+  activeWeaponClass?: FurryClassId;
+  activeWeaponRarity?: WeaponRarity;
   canHeal?: boolean;
   canSpell?: boolean;
   hasMultipleWeapons?: boolean;
@@ -189,7 +206,7 @@ function HoldActionButton({
       onLostPointerCapture={handlePointerRelease}
       onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none' }}
-      className={`touch-none select-none transition-transform duration-75 ${className} ${
+      className={`touch-none select-none ${className} ${
         pressed && !disabledInteraction ? activeClassName : ''
       } ${disabledInteraction ? 'pointer-events-none' : ''}`}
     >
@@ -305,12 +322,12 @@ function DraggableControlWrapper({
       {editMode && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute -inset-2 rounded-2xl border-2 border-dashed transition-colors ${
+          className={`pointer-events-none absolute -inset-2 border-2 border-dashed ${
             dragging
-              ? 'border-amber-300 bg-amber-400/12 shadow-[0_0_24px_rgba(251,191,36,0.45)]'
+              ? 'border-[#fde047] bg-[#f59e0b]/20'
               : selected
-              ? 'border-sky-300 bg-sky-400/12 shadow-[0_0_20px_rgba(56,189,248,0.4)]'
-              : 'border-white/35 bg-white/5 hover:border-white/65'
+              ? 'border-[#fae094] bg-[#e5a93c]/15'
+              : 'border-[#f6e4bc]/45 bg-[#2a170b]/15 hover:border-[#fde047]/80'
           }`}
         />
       )}
@@ -321,9 +338,9 @@ function DraggableControlWrapper({
         <div
           aria-hidden="true"
           style={{ transform: `translate(-50%, 0) scale(${1 / Math.max(0.65, combinedScale)})` }}
-          className="pointer-events-none absolute -top-7 left-1/2 whitespace-nowrap rounded-full border border-sky-300/80 bg-slate-950/92 px-2 py-0.5 text-[10px] font-black text-sky-100 shadow-lg"
+          className="stardew-tag pointer-events-none absolute -top-7 left-1/2 whitespace-nowrap px-2 py-0.5 text-[10px] font-black"
         >
-          {meta.emoji} {meta.shortLabel} · {Math.round(slot.scale * 100)}%
+          {meta.shortLabel} · {Math.round(slot.scale * 100)}%
         </div>
       )}
     </div>
@@ -336,7 +353,9 @@ export function DungeonTouchControls({
   onActionChange,
   dormActions,
   bottomOffsetPx = 14,
-  activeWeaponEmoji,
+  activeWeaponShape,
+  activeWeaponClass,
+  activeWeaponRarity,
   canHeal = false,
   canSpell = false,
   hasMultipleWeapons = true,
@@ -732,6 +751,8 @@ export function DungeonTouchControls({
     activeLayout.items[selectedMeta.id] ?? { x: 0.5, y: 0.5, scale: 1 };
 
   const joystickSlot = activeLayout.items.joystick ?? { x: 0.12, y: 0.8, scale: 1 };
+  const weaponArchetype = resolveTouchWeaponArchetype(activeWeaponShape, activeWeaponClass);
+  const weaponRarityHex = getRarityGemColor(activeWeaponRarity);
   const effectiveDormActions: DormQuickAction[] =
     dormActions && dormActions.length > 0
       ? dormActions
@@ -751,24 +772,24 @@ export function DungeonTouchControls({
       } ${className}`}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* Blueprint Grid Overlay in Visual Edit Mode */}
+      {/* Blueprint Grid Overlay in Visual Edit Mode (Crisp Pixel Grid — Zero Blur!) */}
       {editMode && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-slate-950/58 backdrop-blur-[1.5px]"
+          className="pointer-events-none absolute inset-0 bg-[#1a0f08]/62"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(56,189,248,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.12) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(246,207,112,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(246,207,112,0.14) 1px, transparent 1px)',
             backgroundSize: '40px 40px',
           }}
         >
-          {/* Subtle Center Alignment Crosshairs */}
-          <div className="absolute top-0 bottom-0 left-1/2 w-px bg-sky-300/20" />
-          <div className="absolute right-0 left-0 top-1/2 h-px bg-sky-300/20" />
+          {/* Center Alignment Crosshairs */}
+          <div className="absolute top-0 bottom-0 left-1/2 w-[2px] bg-[#fde047]/25" />
+          <div className="absolute right-0 left-0 top-1/2 h-[2px] bg-[#fde047]/25" />
         </div>
       )}
 
-      {/* ========== 1. VIRTUAL 8-WAY TACTILE JOYSTICK ========== */}
+      {/* ========== 1. FURRY TOWN HANDCRAFTED WARM-OAK PIXEL PAW JOYSTICK ========== */}
       <DraggableControlWrapper
         id="joystick"
         meta={mode === 'dorm' ? DORM_CONTROL_META.joystick : DUNGEON_CONTROL_META.joystick}
@@ -796,76 +817,30 @@ export function DungeonTouchControls({
             height: 120,
             touchAction: 'none',
           }}
-          className={`relative flex touch-none items-center justify-center rounded-full border-2 backdrop-blur-[2px] transition-colors ${
-            editMode
-              ? 'pointer-events-none border-sky-300/75 bg-slate-950/60 shadow-[0_6px_22px_rgba(0,0,0,0.55)]'
-              : stickActive
-              ? 'border-sky-300/75 bg-slate-950/50 shadow-[0_0_24px_rgba(56,189,248,0.3)]'
-              : 'border-slate-300/35 bg-slate-950/32 shadow-[0_6px_20px_rgba(0,0,0,0.45)]'
+          className={`relative flex touch-none items-center justify-center ${
+            editMode ? 'pointer-events-none' : ''
           }`}
         >
-          {/* Inner Deadzone Guide Ring */}
-          <div className="pointer-events-none absolute h-12 w-12 rounded-full border border-dashed border-white/15" />
+          {/* Warm Oak Octagonal Pixel Compass Base + 4 Cardinal Lamps */}
+          <PixelJoystickPadSvg active={stickActive || editMode} dirs={activeDirs} />
 
-          {/* 4-Way Direction Indicators */}
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute top-1.5 text-[10px] font-black transition-all ${
-              activeDirs.up ? 'scale-125 text-sky-300' : 'text-white/30'
-            }`}
-          >
-            ▲
-          </span>
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-1.5 text-[10px] font-black transition-all ${
-              activeDirs.down ? 'scale-125 text-sky-300' : 'text-white/30'
-            }`}
-          >
-            ▼
-          </span>
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute left-2 text-[10px] font-black transition-all ${
-              activeDirs.left ? 'scale-125 text-sky-300' : 'text-white/30'
-            }`}
-          >
-            ◀
-          </span>
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute right-2 text-[10px] font-black transition-all ${
-              activeDirs.right ? 'scale-125 text-sky-300' : 'text-white/30'
-            }`}
-          >
-            ▶
-          </span>
-
-          {/* Draggable Glowing Thumbstick Knob */}
+          {/* Draggable Honey-Gold Furry Paw Pad Thumbstick Knob */}
           <div
             aria-hidden="true"
             style={{
               transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
             }}
-            className={`pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 transition-[background-color,border-color,box-shadow] duration-75 ${
-              stickActive
-                ? 'border-sky-200 bg-gradient-to-br from-sky-400/80 via-cyan-500/75 to-indigo-600/85 shadow-[0_0_20px_rgba(56,189,248,0.65)]'
-                : 'border-white/45 bg-gradient-to-br from-slate-200/35 via-slate-400/30 to-slate-700/50 shadow-[0_4px_12px_rgba(0,0,0,0.45)]'
-            }`}
+            className="pointer-events-none absolute flex h-[52px] w-[52px] items-center justify-center"
           >
-            <div
-              className={`h-4 w-4 rounded-full ${
-                stickActive ? 'bg-white/90' : 'bg-white/40'
-              }`}
-            />
+            <PixelPawKnobSvg active={stickActive} />
           </div>
         </div>
       </DraggableControlWrapper>
 
-      {/* ========== 2. DUNGEON COMBAT INDIVIDUAL BUTTONS ========== */}
+      {/* ========== 2. DUNGEON COMBAT INDIVIDUAL PIXEL KEYCAPS ========== */}
       {mode === 'dungeon' && (
         <>
-          {/* Switch Weapon Pill */}
+          {/* Switch Weapon Plaque */}
           <DraggableControlWrapper
             id="switchWeapon"
             meta={DUNGEON_CONTROL_META.switchWeapon}
@@ -883,23 +858,22 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="切换武器"
-              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black backdrop-blur-[2px] ${
-                hasMultipleWeapons
-                  ? 'border-sky-300/60 bg-slate-950/60 text-sky-100 shadow-[0_2px_10px_rgba(0,0,0,0.4)]'
-                  : 'border-slate-600/50 bg-slate-950/40 text-slate-400'
+              className={`px-touch-pill ${
+                hasMultipleWeapons ? 'px-touch-parchment' : 'px-touch-wood-dim'
               }`}
-              activeClassName="scale-95 border-sky-200 bg-sky-500/55 text-white"
+              activeClassName="px-touch-pressed"
             >
               {() => (
                 <>
-                  <span>🔄</span>
-                  <span>切武{activeWeaponEmoji ? ` ${activeWeaponEmoji}` : ''}</span>
+                  <PixelSwapWeaponIcon size={14} />
+                  <span>切武</span>
+                  <PixelWeaponActionIcon archetype={weaponArchetype} size={14} />
                 </>
               )}
             </HoldActionButton>
           </DraggableControlWrapper>
 
-          {/* Heal Pill */}
+          {/* Heal Plaque */}
           <DraggableControlWrapper
             id="heal"
             meta={DUNGEON_CONTROL_META.heal}
@@ -917,23 +891,19 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="灵魂回血"
-              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black backdrop-blur-[2px] ${
-                canHeal
-                  ? 'border-emerald-300/80 bg-emerald-950/65 text-emerald-100 shadow-[0_0_12px_rgba(52,211,153,0.4)]'
-                  : 'border-slate-600/55 bg-slate-950/45 text-slate-300'
-              }`}
-              activeClassName="scale-95 border-emerald-200 bg-emerald-500/65 text-white"
+              className={`px-touch-pill ${canHeal ? 'px-touch-herb' : 'px-touch-wood-dim'}`}
+              activeClassName="px-touch-pressed"
             >
               {() => (
                 <>
-                  <span>🧪</span>
+                  <PixelHoneyPotionIcon size={14} />
                   <span>回血</span>
                 </>
               )}
             </HoldActionButton>
           </DraggableControlWrapper>
 
-          {/* Soul Spell Pill */}
+          {/* Soul Spell Plaque */}
           <DraggableControlWrapper
             id="spell"
             meta={DUNGEON_CONTROL_META.spell}
@@ -951,23 +921,19 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="灵魂冲击波"
-              className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black backdrop-blur-[2px] ${
-                canSpell
-                  ? 'border-violet-300/80 bg-violet-950/65 text-violet-100 shadow-[0_0_12px_rgba(167,139,250,0.4)]'
-                  : 'border-slate-600/55 bg-slate-950/45 text-slate-300'
-              }`}
-              activeClassName="scale-95 border-violet-200 bg-violet-500/65 text-white"
+              className={`px-touch-pill ${canSpell ? 'px-touch-berry' : 'px-touch-wood-dim'}`}
+              activeClassName="px-touch-pressed"
             >
               {() => (
                 <>
-                  <span>✨</span>
+                  <PixelSoulStarIcon size={14} />
                   <span>魂波</span>
                 </>
               )}
             </HoldActionButton>
           </DraggableControlWrapper>
 
-          {/* Dash Button */}
+          {/* Dash Keycap */}
           <DraggableControlWrapper
             id="dash"
             meta={DUNGEON_CONTROL_META.dash}
@@ -985,19 +951,19 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="暗影冲刺"
-              className="flex h-[54px] w-[54px] flex-col items-center justify-center rounded-full border-2 border-fuchsia-300/65 bg-fuchsia-950/50 text-fuchsia-100 shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-[2px]"
-              activeClassName="scale-92 border-fuchsia-200 bg-fuchsia-500/65 text-white shadow-[0_0_20px_rgba(232,121,249,0.65)]"
+              className="px-touch-key px-touch-berry h-[54px] w-[54px] gap-0.5 pb-1"
+              activeClassName="px-touch-pressed"
             >
               {() => (
                 <>
-                  <span className="text-base leading-none">💨</span>
-                  <span className="mt-0.5 text-[9px] font-black leading-none">冲刺</span>
+                  <PixelDashGustIcon size={20} />
+                  <span className="text-[10px] font-black leading-none">冲刺</span>
                 </>
               )}
             </HoldActionButton>
           </DraggableControlWrapper>
 
-          {/* Interact Button */}
+          {/* Interact Keycap */}
           <DraggableControlWrapper
             id="interact"
             meta={DUNGEON_CONTROL_META.interact}
@@ -1015,19 +981,19 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="互动交互"
-              className="flex h-[50px] w-[50px] flex-col items-center justify-center rounded-full border-2 border-amber-300/65 bg-amber-950/50 text-amber-100 shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-[2px]"
-              activeClassName="scale-92 border-amber-200 bg-amber-500/65 text-slate-950 shadow-[0_0_18px_rgba(251,191,36,0.65)]"
+              className="px-touch-key px-touch-honey h-[52px] w-[52px] gap-0.5 pb-1"
+              activeClassName="px-touch-pressed"
             >
               {() => (
                 <>
-                  <span className="text-sm leading-none">✋</span>
-                  <span className="mt-0.5 text-[9px] font-black leading-none">互动</span>
+                  <PixelPawInteractIcon size={18} />
+                  <span className="text-[10px] font-black leading-none">互动</span>
                 </>
               )}
             </HoldActionButton>
           </DraggableControlWrapper>
 
-          {/* Jump Button */}
+          {/* Jump Keycap */}
           <DraggableControlWrapper
             id="jump"
             meta={DUNGEON_CONTROL_META.jump}
@@ -1045,19 +1011,19 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="跳跃或二段跳"
-              className="flex h-[60px] w-[60px] flex-col items-center justify-center rounded-full border-2 border-sky-300/75 bg-sky-950/55 text-sky-100 shadow-[0_4px_16px_rgba(0,0,0,0.5)] backdrop-blur-[2px]"
-              activeClassName="scale-92 border-sky-200 bg-sky-500/70 text-white shadow-[0_0_22px_rgba(56,189,248,0.7)]"
+              className="px-touch-key px-touch-sky h-[60px] w-[60px] gap-0.5 pb-1"
+              activeClassName="px-touch-pressed"
             >
               {() => (
                 <>
-                  <span className="text-lg leading-none">⬆️</span>
-                  <span className="mt-0.5 text-[10px] font-black leading-none">跳</span>
+                  <PixelJumpWingIcon size={22} />
+                  <span className="text-[10px] font-black leading-none">跳</span>
                 </>
               )}
             </HoldActionButton>
           </DraggableControlWrapper>
 
-          {/* Large Primary Attack Button */}
+          {/* Large Primary Dynamic-Weapon Attack Keycap */}
           <DraggableControlWrapper
             id="attack"
             meta={DUNGEON_CONTROL_META.attack}
@@ -1075,21 +1041,19 @@ export function DungeonTouchControls({
               onActionChange={onActionChange}
               disabledInteraction={editMode}
               ariaLabel="武器攻击（支持长按蓄力与连射）"
-              className="relative flex h-[76px] w-[76px] flex-col items-center justify-center rounded-full border-2 border-rose-300/85 bg-gradient-to-br from-rose-600/65 via-orange-600/60 to-amber-500/60 text-white shadow-[0_6px_22px_rgba(244,63,94,0.42)] backdrop-blur-[2px]"
-              activeClassName="scale-95 border-amber-200 bg-gradient-to-br from-rose-500/90 via-orange-500/85 to-amber-400/85 shadow-[0_0_28px_rgba(251,146,60,0.85)]"
+              className="px-touch-key px-touch-carmine h-[74px] w-[74px] gap-0.5 pb-1"
+              activeClassName="px-touch-pressed"
             >
-              {(pressed) => (
+              {() => (
                 <>
-                  {pressed && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -inset-1.5 animate-ping rounded-full border-2 border-amber-300/65"
-                    />
-                  )}
-                  <span className="relative z-10 text-2xl leading-none">⚔️</span>
-                  <span className="relative z-10 mt-0.5 text-[11px] font-black leading-none tracking-wide">
-                    攻击
-                  </span>
+                  {/* Top-right rarity pixel gem indicator */}
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: weaponRarityHex }}
+                    className="pointer-events-none absolute top-[3px] right-[3px] h-[6px] w-[6px] border border-[#2a170b]"
+                  />
+                  <PixelWeaponActionIcon archetype={weaponArchetype} size={32} />
+                  <span className="text-[11px] font-black leading-none tracking-wide">攻击</span>
                 </>
               )}
             </HoldActionButton>
@@ -1125,11 +1089,8 @@ export function DungeonTouchControls({
                 }}
                 onContextMenu={(e) => e.preventDefault()}
                 style={{ touchAction: 'none' }}
-                className={`inline-flex whitespace-nowrap touch-none items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-xs font-black shadow-[0_4px_16px_rgba(0,0,0,0.5)] backdrop-blur-[2px] transition active:scale-95 disabled:opacity-45 ${
+                className={`px-touch-pill px-touch-honey touch-none px-3 py-2 text-xs active:translate-y-[2px] disabled:opacity-45 ${
                   editMode ? 'pointer-events-none' : ''
-                } ${
-                  act.accentClass ??
-                  'border-amber-300/80 bg-slate-950/70 text-amber-100'
                 }`}
               >
                 <span className="text-sm leading-none">{act.emoji}</span>
@@ -1140,26 +1101,27 @@ export function DungeonTouchControls({
         </DraggableControlWrapper>
       )}
 
-      {/* ========== 4. FLOATING VISUAL LAYOUT EDITOR INSPECTOR PANEL ========== */}
+      {/* ========== 4. FLOATING VISUAL LAYOUT EDITOR INSPECTOR PANEL (FURRY TOWN OAK PIXEL UI) ========== */}
       {editMode && (
         <div
           data-touch-layout-editor="true"
+          data-px-theme="cabin"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`pointer-events-auto fixed left-1/2 z-[96] max-h-[calc(100dvh-14px)] w-[min(600px,calc(100vw-16px))] -translate-x-1/2 overflow-y-auto rounded-2xl border border-sky-400/65 bg-slate-950/94 p-3 text-slate-100 shadow-[0_14px_45px_rgba(0,0,0,0.85)] backdrop-blur-md [@media(max-height:460px)]:p-2 ${
+          className={`stardew-wood pointer-events-auto fixed left-1/2 z-[96] max-h-[calc(100dvh-14px)] w-[min(600px,calc(100vw-16px))] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2 ${
             toolbarAtBottom ? 'bottom-2' : 'top-2'
           }`}
         >
           {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2 [@media(max-height:460px)]:pb-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/20 text-sky-300 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
+              <div className="flex h-7 w-7 items-center justify-center border-2 border-[#2a170b] bg-[#6b3d1e] text-[#fde59c] [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </div>
               <div>
-                <div className="text-xs font-black tracking-wide text-white sm:text-sm">
+                <div className="text-xs font-black tracking-wide text-[#2a170b] sm:text-sm">
                   自定义摇杆与触控按键布局
                 </div>
-                <div className="text-[10px] text-slate-400 [@media(max-height:460px)]:hidden">
+                <div className="text-[10px] font-bold text-[#754a26] [@media(max-height:460px)]:hidden">
                   直接拖动画面中任意摇杆/按键调整位置 · 选中后调节缩放大小与透明度
                 </div>
               </div>
@@ -1169,16 +1131,16 @@ export function DungeonTouchControls({
                 type="button"
                 onClick={() => setToolbarAtBottom((v) => !v)}
                 title="切换工具栏停靠在顶部或底部，避免遮挡目标区域"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/90 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400/70 hover:text-white"
+                className="px-btn !min-h-[26px] !px-2 text-[10px]"
               >
-                <Move className="h-3 w-3 text-sky-300" />
+                <Move className="h-3 w-3" />
                 {toolbarAtBottom ? '移至顶部' : '移至底部'}
               </button>
               <button
                 type="button"
                 onClick={handleCancelEdit}
                 aria-label="取消并退出布局编辑"
-                className="rounded-lg border border-slate-700 bg-slate-900/90 p-1 text-slate-400 hover:border-rose-400/70 hover:text-white"
+                className="px-btn px-btn-icon !min-h-[26px] !w-[26px] !h-[26px]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1186,7 +1148,7 @@ export function DungeonTouchControls({
           </div>
 
           {/* Control Selection Strip */}
-          <div className="mt-2 flex flex-wrap items-center gap-1">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {controlOrder.map((cid) => {
               const meta =
                 mode === 'dorm'
@@ -1201,13 +1163,11 @@ export function DungeonTouchControls({
                     soundEngine.playClick();
                     setSelectedId(cid);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black transition ${
-                    active
-                      ? 'border-sky-300 bg-sky-500/30 text-white shadow-[0_0_12px_rgba(56,189,248,0.35)]'
-                      : 'border-slate-700/80 bg-slate-900/75 text-slate-300 hover:border-slate-500 hover:text-white'
+                  data-active={active ? 'true' : undefined}
+                  className={`px-btn !min-h-[24px] !px-2 !py-0.5 text-[10px] ${
+                    active ? 'px-btn-accent' : ''
                   }`}
                 >
-                  <span>{meta.emoji}</span>
                   <span>{meta.shortLabel}</span>
                 </button>
               );
@@ -1217,12 +1177,10 @@ export function DungeonTouchControls({
           {/* Sliders + Fine Position Nudge */}
           <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {/* Selected Control Scale */}
-            <div className="rounded-xl border border-slate-800 bg-slate-900/75 px-2.5 py-2">
+            <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2">
               <div className="flex items-center justify-between text-[11px] font-black">
-                <span className="text-sky-200">
-                  {selectedMeta.emoji} {selectedMeta.label}大小
-                </span>
-                <span className="font-mono text-amber-300">
+                <span className="text-[#3b210e]">{selectedMeta.label}大小</span>
+                <span className="px-plate !py-0.5 text-[10px]">
                   {Math.round(selectedSlot.scale * 100)}%
                 </span>
               </div>
@@ -1230,7 +1188,7 @@ export function DungeonTouchControls({
                 <button
                   type="button"
                   onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
-                  className="rounded-md border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] font-black text-slate-200 hover:border-sky-400 hover:text-white"
+                  className="px-btn !min-h-[22px] !px-1.5 !py-0 text-[11px]"
                 >
                   −
                 </button>
@@ -1242,12 +1200,12 @@ export function DungeonTouchControls({
                   step={5}
                   value={Math.round(selectedSlot.scale * 100)}
                   onChange={(e) => updateSelectedScale(Number(e.target.value) / 100)}
-                  className="h-1.5 flex-1 cursor-pointer accent-sky-400"
+                  className="h-1.5 flex-1 cursor-pointer accent-[#b47822]"
                 />
                 <button
                   type="button"
                   onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
-                  className="rounded-md border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] font-black text-slate-200 hover:border-sky-400 hover:text-white"
+                  className="px-btn !min-h-[22px] !px-1.5 !py-0 text-[11px]"
                 >
                   +
                 </button>
@@ -1255,7 +1213,7 @@ export function DungeonTouchControls({
                   type="button"
                   onClick={handleResetSingle}
                   title="仅重置当前选中按键的位置与大小"
-                  className="rounded-md border border-slate-700 bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/70 hover:text-amber-200"
+                  className="px-btn !min-h-[22px] !px-1.5 !py-0 text-[10px]"
                 >
                   复原
                 </button>
@@ -1263,10 +1221,10 @@ export function DungeonTouchControls({
             </div>
 
             {/* Opacity + Micro Nudge */}
-            <div className="rounded-xl border border-slate-800 bg-slate-900/75 px-2.5 py-2">
+            <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2">
               <div className="flex items-center justify-between text-[11px] font-black">
-                <span className="text-slate-200">👁️ 按键整体透明度</span>
-                <span className="font-mono text-sky-300">
+                <span className="text-[#3b210e]">按键整体透明度</span>
+                <span className="px-plate !py-0.5 text-[10px]">
                   {Math.round(draftLayout.opacity * 100)}%
                 </span>
               </div>
@@ -1289,15 +1247,15 @@ export function DungeonTouchControls({
                       ),
                     }))
                   }
-                  className="h-1.5 flex-1 cursor-pointer accent-emerald-400"
+                  className="h-1.5 flex-1 cursor-pointer accent-[#248f55]"
                 />
                 {/* Fine 1% D-pad nudge */}
-                <div className="flex items-center gap-0.5" title="微调当前按键位置">
+                <div className="flex items-center gap-1" title="微调当前按键位置">
                   <button
                     type="button"
                     aria-label="微调左移"
                     onClick={() => nudgeSelectedPos(-0.01, 0)}
-                    className="rounded border border-slate-700 bg-slate-800 p-0.5 text-slate-300 hover:border-sky-400 hover:text-white"
+                    className="px-btn !min-h-[22px] !px-1 !py-0"
                   >
                     <ArrowLeft className="h-3 w-3" />
                   </button>
@@ -1305,7 +1263,7 @@ export function DungeonTouchControls({
                     type="button"
                     aria-label="微调上移"
                     onClick={() => nudgeSelectedPos(0, -0.01)}
-                    className="rounded border border-slate-700 bg-slate-800 p-0.5 text-slate-300 hover:border-sky-400 hover:text-white"
+                    className="px-btn !min-h-[22px] !px-1 !py-0"
                   >
                     <ArrowUp className="h-3 w-3" />
                   </button>
@@ -1313,7 +1271,7 @@ export function DungeonTouchControls({
                     type="button"
                     aria-label="微调下移"
                     onClick={() => nudgeSelectedPos(0, 0.01)}
-                    className="rounded border border-slate-700 bg-slate-800 p-0.5 text-slate-300 hover:border-sky-400 hover:text-white"
+                    className="px-btn !min-h-[22px] !px-1 !py-0"
                   >
                     <ArrowDown className="h-3 w-3" />
                   </button>
@@ -1321,7 +1279,7 @@ export function DungeonTouchControls({
                     type="button"
                     aria-label="微调右移"
                     onClick={() => nudgeSelectedPos(0.01, 0)}
-                    className="rounded border border-slate-700 bg-slate-800 p-0.5 text-slate-300 hover:border-sky-400 hover:text-white"
+                    className="px-btn !min-h-[22px] !px-1 !py-0"
                   >
                     <ArrowRight className="h-3 w-3" />
                   </button>
@@ -1331,18 +1289,17 @@ export function DungeonTouchControls({
           </div>
 
           {/* Preset Bar + Save/Reset Footer */}
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] font-bold text-slate-400">快捷预设:</span>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-black text-[#754a26]">快捷预设:</span>
               {TOUCH_LAYOUT_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   title={preset.desc}
                   onClick={() => handleApplyPreset(preset.id)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700/90 bg-slate-900/85 px-2 py-1 text-[10px] font-black text-slate-200 hover:border-amber-400/70 hover:text-amber-100"
+                  className="px-btn !min-h-[24px] !px-2 !py-0.5 text-[10px]"
                 >
-                  <span>{preset.emoji}</span>
                   <span>{preset.label}</span>
                 </button>
               ))}
@@ -1352,7 +1309,7 @@ export function DungeonTouchControls({
               <button
                 type="button"
                 onClick={handleResetAll}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-black text-slate-300 hover:border-rose-400/70 hover:text-rose-200"
+                className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
               >
                 <RotateCcw className="h-3 w-3" />
                 全部重置
@@ -1360,14 +1317,14 @@ export function DungeonTouchControls({
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-black text-slate-300 hover:border-slate-500 hover:text-white"
+                className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={handleSaveLayout}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/80 bg-emerald-600/90 px-3 py-1 text-[11px] font-black text-white shadow-[0_0_16px_rgba(16,185,129,0.45)] hover:bg-emerald-500"
+                className="px-touch-pill px-touch-herb !px-3 !py-1.5 text-[11px]"
               >
                 <Check className="h-3.5 w-3.5" />
                 保存布局
@@ -1376,8 +1333,8 @@ export function DungeonTouchControls({
           </div>
 
           {editorNotice && (
-            <div className="mt-1.5 rounded-lg border border-sky-500/35 bg-sky-950/50 px-2.5 py-1 text-[10px] font-bold text-sky-200">
-              ✨ {editorNotice}
+            <div className="stardew-tag mt-2 px-2.5 py-1 text-[10px] font-black">
+              {editorNotice}
             </div>
           )}
         </div>

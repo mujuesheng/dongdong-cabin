@@ -3266,21 +3266,28 @@ export function PixelRoomInterior({
         </div>
       )}
 
-      {/* Dialogue Box */}
+      {/* Dialogue Box (Top-aligned & Compact so characters/furniture below stay unobstructed) */}
       {dialogue && (
         <div
           onClick={() => setDialogue(null)}
-          className="stardew-wood fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-3.5 sm:right-4 sm:bottom-5 sm:left-4 sm:p-4"
+          className="stardew-wood fixed top-[max(3.25rem,calc(env(safe-area-inset-top)+2.9rem))] right-3 left-3 z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-12 sm:right-4 sm:left-4 sm:px-3.5 sm:py-2.5"
         >
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-2xl">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#593318] bg-[#fff5d6] text-lg">
               {dialogue.emoji}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-black text-[#8c4a18]">{dialogue.speaker}</div>
-              <p className="mt-1 text-sm leading-relaxed font-bold">{dialogue.text}</p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[11px] font-black text-[#8c4a18]">
+                  {dialogue.speaker}
+                </span>
+                <span className="anim-bob shrink-0 text-[10px] font-black text-[#8c4a18]">
+                  ▼ 关闭
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs leading-snug font-bold">{dialogue.text}</p>
               {(dialogue.actionLabel || dialogue.secondaryActionLabel) && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {dialogue.actionLabel && dialogue.onAction && (
                     <button
                       type="button"
@@ -3288,7 +3295,7 @@ export function PixelRoomInterior({
                         e.stopPropagation();
                         dialogue.onAction?.();
                       }}
-                      className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-black"
+                      className="stardew-btn inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
                     >
                       {dialogue.actionLabel}
                     </button>
@@ -3300,7 +3307,7 @@ export function PixelRoomInterior({
                         e.stopPropagation();
                         dialogue.onSecondaryAction?.();
                       }}
-                      className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-black"
+                      className="stardew-btn inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
                     >
                       {dialogue.secondaryActionLabel}
                     </button>
@@ -3308,7 +3315,6 @@ export function PixelRoomInterior({
                 </div>
               )}
             </div>
-            <span className="anim-bob self-end text-xs font-black text-[#8c4a18]">▼ 关闭</span>
           </div>
         </div>
       )}

@@ -116,18 +116,18 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="mt-2.5 cursor-default rounded-xl border-2 border-[#7c4a1d]/70 bg-[#fff8e4]/90 px-2.5 py-2 shadow-inner"
+      className="mt-1.5 cursor-default border-2 border-[#7c4a1d]/75 bg-[#fff8e4]/95 px-2 py-1.5"
     >
       {/* Top Bond Level & Progress Row */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#b45309]/40 bg-[#fde68a]/80 px-1.5 py-0.5 text-[11px] font-black text-[#7c2d12]">
+          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309]/50 bg-[#fde68a]/85 px-1.5 py-0.5 text-[10px] font-black text-[#7c2d12]">
             ❤️ 羁绊 Lv.{info.level}
           </span>
 
           {/* Tiny Pixel Progress Bar */}
           <div
-            className="h-2 w-20 overflow-hidden rounded-full border border-[#7c4a1d]/60 bg-[#e7d3ad] sm:w-24"
+            className="h-1.5 w-16 overflow-hidden border border-[#7c4a1d]/65 bg-[#e7d3ad] sm:w-20"
             title={
               info.isMax
                 ? `已满级 Lv.5 (${info.xp} 羁绊值)`
@@ -157,7 +157,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
                 setShowMaxQuote((prev) => !prev);
               }}
               title={info.maxBondQuote}
-              className="inline-flex items-center gap-0.5 rounded-md border border-[#d97706] bg-gradient-to-r from-[#fef08a] to-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f] shadow-sm transition hover:brightness-105"
+              className="inline-flex items-center gap-0.5 border border-[#d97706] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f] hover:brightness-105"
             >
               👑 {info.maxBondTitle}
             </button>
@@ -171,7 +171,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
         <div className="flex items-center gap-1.5 text-[10px] font-black">
           {notice && (
             <span
-              className={`rounded px-1.5 py-0.5 ${
+              className={`px-1.5 py-0.5 ${
                 notice.tone === 'warn'
                   ? 'bg-[#fee2e2] text-[#b91c1c]'
                   : notice.tone === 'gold'
@@ -190,13 +190,13 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
 
       {/* Lv.5 Golden Memory Note (click badge to toggle) */}
       {info.isMax && showMaxQuote && (
-        <div className="mt-1.5 rounded-lg border border-[#d97706]/50 bg-[#fef9c3]/90 px-2 py-1 text-[11px] leading-snug font-bold text-[#78350f]">
+        <div className="mt-1 border border-[#d97706]/55 bg-[#fef9c3]/95 px-2 py-1 text-[10px] leading-snug font-bold text-[#78350f]">
           ✨ 金色纪念手札：{info.maxBondQuote}
         </div>
       )}
 
       {/* 3 Compact Gift Buttons */}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <div className="mt-1 flex flex-wrap items-center gap-1">
         {FRIEND_GIFTS.map((gift) => {
           const affordable = gift.cost === 0 || coins >= gift.cost;
           return (
@@ -205,7 +205,7 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
               type="button"
               onClick={(e) => handleGift(e, gift.id)}
               title={`${gift.label}（+${gift.bondXp} 羁绊值）`}
-              className={`inline-flex items-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-black transition active:translate-y-[1px] ${
+              className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black transition active:translate-y-[1px] ${
                 affordable
                   ? gift.id === 'honey_cake'
                     ? 'border-[#b45309] bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a]'

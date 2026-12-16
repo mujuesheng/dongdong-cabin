@@ -15474,7 +15474,25 @@ export function HollowDungeonGame({
                     </span>
                   </button>
 
-                  {bossRushInfo.active || trainingMode || endlessTowerInfo.active ? null : !isParkourMode ? (
+                  {bossRushInfo.active || trainingMode || endlessTowerInfo.active || hallOfGodsRef.current.active ? (
+                    <button
+                      type="button"
+                      title="切换回普通肉鸽主线冒险"
+                      onClick={() => {
+                        if (!selectedClass) return;
+                        soundEngine.playClick();
+                        setMenuOpen(false);
+                        simRef.current.keys.clear();
+                        simRef.current.justPressed.clear();
+                        clearAllTouchInputs();
+                        startNewRoguelikeRun(selectedClass);
+                      }}
+                      className="px-btn justify-start !text-emerald-200"
+                    >
+                      <Swords className="h-3.5 w-3.5 text-emerald-300" />
+                      回主线肉鸽
+                    </button>
+                  ) : !isParkourMode ? (
                     <button
                       type="button"
                       title="随时挑战极难《绒锋试炼》（3大难关）！通关可携本职业传奇神器返回当前层继续战斗（神器仅本层有效）"
@@ -15507,6 +15525,27 @@ export function HollowDungeonGame({
                       {savedFloorCode ? `回 ${savedFloorCode}` : '返回肉鸽'}
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      simRef.current.keys.clear();
+                      simRef.current.justPressed.clear();
+                      clearAllTouchInputs();
+                      setHallOfGodsDraft({
+                        classId: classRef.current,
+                        bindings: [...activeBindingsRef.current],
+                      });
+                      setHallOfGodsOpen(true);
+                    }}
+                    title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
+                    className="px-btn justify-start !text-yellow-200"
+                  >
+                    <span>🏛️</span>
+                    <span>众神殿堂</span>
+                  </button>
 
                   <button
                     type="button"
@@ -15567,22 +15606,42 @@ export function HollowDungeonGame({
 
                   <button
                     type="button"
+                    title={`当前 BGM：${bgmStatus.title}（${bgmStatus.moodLabel}）· 点击静音/恢复`}
                     onClick={() => {
                       const nextMuted = !dungeonBgmEngine.getStatus().muted;
                       applyDungeonAudioMute(nextMuted, true);
                     }}
                     className="px-btn justify-between"
                   >
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
                       {bgmStatus.muted ? (
-                        <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                        <VolumeX className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                        <Volume2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
                       )}
-                      配乐/音效
+                      <span className="truncate">{bgmStatus.muted ? '配乐/音效' : bgmStatus.title}</span>
                     </span>
-                    <span className="text-[11px] opacity-80">
+                    <span className="shrink-0 text-[11px] opacity-80">
                       {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    title="循环切换地牢配乐音量（轻 / 中 / 响）"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      dungeonBgmEngine.unlock();
+                      const nextVol =
+                        bgmStatus.volume < 0.25 ? 0.34 : bgmStatus.volume < 0.5 ? 0.6 : 0.18;
+                      dungeonBgmEngine.setVolume(nextVol);
+                      if (bgmStatus.muted) applyDungeonAudioMute(false, true);
+                    }}
+                    className="px-btn justify-between"
+                  >
+                    <span>🔊 配乐音量</span>
+                    <span className="rounded-[2px] bg-black/35 px-1.5 py-0.5 text-[11px] font-black text-sky-200">
+                      {Math.round(bgmStatus.volume * 100)}%
                     </span>
                   </button>
 
@@ -15976,16 +16035,16 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Narrow Portrait Touch Hint Banner */}
+      {/* Narrow Portrait Touch Hint Banner (Handcrafted Pixel Plaque) */}
       {showTouchGamepad && isNarrowPortrait && inspectedWeaponIdx === null && !portraitHintDismissed && (
         <div className="fixed top-[calc(50dvh+28.125vw+6px)] left-1/2 z-30 hidden max-w-[92vw] -translate-x-1/2 max-sm:block">
-          <div className="flex items-center gap-2 rounded-full border border-sky-400/50 bg-slate-950/85 px-3 py-1 text-[10px] font-bold text-sky-100 shadow-lg backdrop-blur-xs">
-            <span className="truncate">📱 已开启触控摇杆 · 横屏游玩视野更佳</span>
+          <div className="stardew-tag flex items-center gap-2 px-2.5 py-1 text-[10px] font-black">
+            <span className="truncate">已开启福瑞触控摇杆 · 横屏视野更佳</span>
             <button
               type="button"
               aria-label="关闭提示"
               onClick={() => setPortraitHintDismissed(true)}
-              className="shrink-0 rounded-full p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="shrink-0 border border-[#2a170b] bg-[#e7b14a] p-0.5 text-[#2a170b] hover:bg-[#fae094]"
             >
               <X className="h-3 w-3" />
             </button>
@@ -15994,21 +16053,25 @@ export function HollowDungeonGame({
       )}
 
       {/* Pro Multi-Touch Virtual Gamepad + Live Drag/Scale Layout Editor */}
-      {showTouchGamepad && (
-        <DungeonTouchControls
-          mode="dungeon"
-          onDirectionChange={handleTouchDirectionChange}
-          onActionChange={handleTouchActionChange}
-          activeWeaponEmoji={
-            inventory[activeSlot] ? getFurryWeaponDef(inventory[activeSlot]).emoji : undefined
-          }
-          canHeal={!resolveBindingRules(activeBindings).noHeal && hud.soul >= 33 && hud.hp < hud.maxHp}
-          canSpell={hud.soul >= 25}
-          hasMultipleWeapons={inventory.length > 1}
-          editMode={editingTouchLayout}
-          onCloseEdit={() => setEditingTouchLayout(false)}
-        />
-      )}
+      {showTouchGamepad && (() => {
+        const activeTouchWeapon = inventory[activeSlot] ? getFurryWeaponDef(inventory[activeSlot]) : undefined;
+        return (
+          <DungeonTouchControls
+            mode="dungeon"
+            onDirectionChange={handleTouchDirectionChange}
+            onActionChange={handleTouchActionChange}
+            activeWeaponEmoji={activeTouchWeapon?.emoji}
+            activeWeaponShape={activeTouchWeapon?.weaponShape}
+            activeWeaponClass={activeTouchWeapon?.classId ?? selectedClass ?? undefined}
+            activeWeaponRarity={activeTouchWeapon?.rarity}
+            canHeal={!resolveBindingRules(activeBindings).noHeal && hud.soul >= 33 && hud.hp < hud.maxHp}
+            canSpell={hud.soul >= 25}
+            hasMultipleWeapons={inventory.length > 1}
+            editMode={editingTouchLayout}
+            onCloseEdit={() => setEditingTouchLayout(false)}
+          />
+        );
+      })()}
 
       {/* Slim Bottom Dynamic Controls Bar (Collapsible into a tiny right-edge arrow so pits & floor traps are 100% visible!) */}
       {selectedClass && !showTouchGamepad && (
