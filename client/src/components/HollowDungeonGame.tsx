@@ -4277,21 +4277,61 @@ export function HollowDungeonGame({
         : cls.secondaryStarterWeaponId
           ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
           : [cls.starterWeaponId];
-    const starterSet = new Set<FurryWeaponId>(starterInv);
     const clsWeapons = getClassWeapons(clsId);
-    const finePool = clsWeapons.filter((w) => w.rarity === 'fine' && !starterSet.has(w.id));
-    const epicPool = clsWeapons.filter((w) => w.rarity === 'epic' && !starterSet.has(w.id));
-    const bonusRare =
-      !bRules.lockStarterWeapon && finePool.length > 0
-        ? finePool[Math.floor(Math.random() * finePool.length)]
-        : null;
-    const bonusEpic =
-      !bRules.lockStarterWeapon && epicPool.length > 0
-        ? epicPool[Math.floor(Math.random() * epicPool.length)]
-        : null;
-    const rushInv: FurryWeaponId[] = [...starterInv];
-    if (bonusRare && !rushInv.includes(bonusRare.id)) rushInv.push(bonusRare.id);
-    if (bonusEpic && !rushInv.includes(bonusEpic.id)) rushInv.push(bonusEpic.id);
+    const pickRandomUnique = (pool: FurryWeaponDef[], count: number, exclude: Set<FurryWeaponId>): FurryWeaponDef[] => {
+      const avail = pool.filter((w) => !exclude.has(w.id));
+      for (let i = avail.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [avail[i], avail[j]] = [avail[j], avail[i]];
+      }
+      const picked = avail.slice(0, count);
+      for (const w of picked) exclude.add(w.id);
+      return picked;
+    };
+
+    let rushInv: FurryWeaponId[];
+    let bonusLegendary: FurryWeaponDef | null = null;
+    let bonusEpics: FurryWeaponDef[] = [];
+    let bonusFines: FurryWeaponDef[] = [];
+
+    if (bRules.lockStarterWeapon) {
+      rushInv = [...starterInv];
+    } else {
+      // Boss Rush 满配 6 槽战备：1 白武 + 2 蓝武 + 2 紫武 + 1 金武（默认手持金武！）
+      const used = new Set<FurryWeaponId>();
+      const starterDef = getFurryWeaponDef(cls.starterWeaponId);
+      const commonPick =
+        starterDef.rarity === 'common'
+          ? [starterDef]
+          : pickRandomUnique(
+              clsWeapons.filter((w) => w.rarity === 'common'),
+              1,
+              used
+            );
+      for (const w of commonPick) used.add(w.id);
+      bonusFines = pickRandomUnique(
+        clsWeapons.filter((w) => w.rarity === 'fine'),
+        2,
+        used
+      );
+      bonusEpics = pickRandomUnique(
+        clsWeapons.filter((w) => w.rarity === 'epic'),
+        2,
+        used
+      );
+      const legPicks = pickRandomUnique(
+        clsWeapons.filter((w) => w.rarity === 'legendary'),
+        1,
+        used
+      );
+      bonusLegendary = legPicks[0] ?? null;
+      rushInv = [
+        ...commonPick.map((w) => w.id),
+        ...bonusFines.map((w) => w.id),
+        ...bonusEpics.map((w) => w.id),
+        ...legPicks.map((w) => w.id),
+      ];
+    }
 
     setIsParkourMode(false);
     isParkourModeRef.current = false;
@@ -4408,8 +4448,10 @@ export function HollowDungeonGame({
     });
     showLootBanner(
       '👑 Boss 车轮战 · 第 1/3 战开启！',
-      `已配发精选战备：${bonusRare ? `${bonusRare.emoji}${bonusRare.name}` : ''}${bonusRare && bonusEpic ? ' + ' : ''}${bonusEpic ? `${bonusEpic.emoji}${bonusEpic.name}` : ''}（按 1-${rushInv.length} 自由切换）`,
-      bonusEpic ?? bonusRare ?? undefined
+      bRules.lockStarterWeapon
+        ? '⛓️ 古钉之锁生效：仅携初始武器迎战三大层首领！'
+        : `已配发满槽战备（1金·2紫·2蓝·1白）：${bonusLegendary ? `${bonusLegendary.emoji}${bonusLegendary.name}` : ''}${bonusEpics.length > 0 ? ` + ${bonusEpics.map((w) => `${w.emoji}${w.name}`).join('、')}` : ''}${bonusFines.length > 0 ? ` + 2蓝1白` : ''}（按 1-${rushInv.length} 自由切换）`,
+      bonusLegendary ?? bonusEpics[0] ?? bonusFines[0] ?? undefined
     );
   };
 

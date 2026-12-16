@@ -597,6 +597,7 @@ export function FurryClassSelectModal({
                   soundEngine.playSecretUnlock();
                   onStartBossRush(selected, selectedBindings);
                 }}
+                title="连战三大层首领！初始满配 1 金武 + 2 紫武 + 2 蓝武 + 1 白武（按 1-6 自由切换）"
                 className="px-btn shrink-0 !text-amber-200"
               >
                 <span>👑</span>
