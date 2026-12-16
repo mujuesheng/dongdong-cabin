@@ -2225,7 +2225,7 @@ function spawnGravityVortex(
     x: vx,
     y: vy,
     radius: 34,
-    pullStrength: rt.phase === 3 ? 3.2 : 2.5,
+    pullStrength: rt.phase === 3 ? 0.52 : 0.42,
     color: bossCol,
     ageMs: 0,
     telegraphMs: mv.telegraphMs ?? 520,
@@ -2256,7 +2256,7 @@ function spawnGravityVortex(
   earshotAudio.play('portal_warp', 1.0);
 }
 
-/** 2) Clockwork Time-Stop Geometric Blade Cage (freezes blades around player -> shatters!) */
+/** 2) Clockwork Time-Stop Geometric Blade Cage (half-map octagon ring around player -> shatters!) */
 function spawnTimeStopBarrage(
   ctx: CalamityBossUpdateCtx,
   mv: BossMoveSpec,
@@ -2264,10 +2264,11 @@ function spawnTimeStopBarrage(
   accentCol: string
 ): void {
   const { en, room, px, py, hazards, spawnProjectile, spawnRing } = ctx;
-  const cx = clampArenaX(room, px);
+  // Half-map diameter (~50% of room width, radius ~220-265px) so players have generous space to read & weave!
+  const rad = Math.max(220, Math.min(265, Math.round(room.width * 0.25)));
+  const cx = Math.max(120, Math.min(room.width - 120, px));
   const cy = clampArenaY(en, room, py - 24);
-  const rad = 132;
-  const freezeMs = mv.telegraphMs ?? 760;
+  const freezeMs = Math.max(820, mv.telegraphMs ?? 820);
   hazards.push({
     kind: 'time_stop_field',
     x: cx,
@@ -2276,25 +2277,35 @@ function spawnTimeStopBarrage(
     color: accentCol,
     ageMs: 0,
     telegraphMs: freezeMs,
-    activeMs: 220,
+    activeMs: 240,
   });
   const count = Math.max(8, mv.count ?? 10);
-  const spd = (mv.speed ?? 10.2);
-  // Orient the guaranteed escape corridor toward room center so wall-corner casts are always escapable!
-  const centerAngle = (Math.atan2(en.homeFloorY - 90 - cy, room.width * 0.5 - cx) + Math.PI * 2) % (Math.PI * 2);
+  const spd = mv.speed ?? 10.2;
+  // Orient a wide 2-slot escape corridor toward the open center of the arena so corner casts are always fair!
+  const centerAngle = (Math.atan2(en.homeFloorY - 96 - cy, room.width * 0.5 - cx) + Math.PI * 2) % (Math.PI * 2);
   const gapIdx = Math.round((centerAngle / (Math.PI * 2)) * count) % count;
+  const gapIdx2 = (gapIdx + 1) % count;
   for (let i = 0; i < count; i++) {
+    // Leave a generous escape corridor facing the open arena!
+    if (i === gapIdx || i === gapIdx2) continue;
     const a = (i / count) * Math.PI * 2;
-    const sx = clampArenaX(room, cx + Math.cos(a) * rad);
-    const sy = clampArenaY(en, room, cy + Math.sin(a) * rad);
-    // Leave 1 crisp escape corridor notch facing the open arena!
-    if (i === gapIdx) continue;
+    const dirX = Math.cos(a);
+    const dirY = Math.sin(a);
+    // Ray-clamp along angle `a` against room bounds so outer blades never bunch up on walls/ceiling
+    let maxR = rad;
+    if (dirX < -0.001) maxR = Math.min(maxR, (cx - 34) / -dirX);
+    if (dirX > 0.001) maxR = Math.min(maxR, (room.width - 34 - cx) / dirX);
+    if (dirY < -0.001) maxR = Math.min(maxR, (cy - 44) / -dirY);
+    if (dirY > 0.001) maxR = Math.min(maxR, (en.homeFloorY - 12 - cy) / dirY);
+    const rSpawn = Math.max(96, maxR);
+    const sx = clampArenaX(room, cx + dirX * rSpawn);
+    const sy = clampArenaY(en, room, cy + dirY * rSpawn);
     spawnProjectile({
       x: sx,
       y: sy,
       vx: 0,
       vy: 0,
-      life: 3600,
+      life: 4000,
       color: i % 2 === 0 ? bossCol : accentCol,
       kind: 'bolt',
       radius: 5.5,
@@ -2540,10 +2551,12 @@ export function updateAndCheckBossHazards(
       const gdx = h.x - pCx;
       const gdy = h.y - pCy;
       const gdist = Math.hypot(gdx, gdy);
-      if (gdist > 14 && gdist < 380) {
-        const falloff = 1 - gdist / 380;
-        pullX += (gdx / gdist) * h.pullStrength * (0.45 + falloff * 0.95) * step;
-        pullY += (gdy / gdist) * h.pullStrength * (0.35 + falloff * 0.75) * step;
+      if (gdist > 18 && gdist < 360) {
+        const falloff = 1 - gdist / 360;
+        // Gentle, escapable suction: strictly weaker than player walk accel (0.88) and gravity (0.36)
+        const strength = h.pullStrength * (0.38 + falloff * 0.62);
+        pullX += (gdx / gdist) * strength * step;
+        pullY += (gdy / gdist) * Math.min(0.20, strength * 0.36) * step;
       }
     }
 

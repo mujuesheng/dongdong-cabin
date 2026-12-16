@@ -12224,11 +12224,13 @@ export function HollowDungeonGame({
           sim.dashInvulnMs,
           room.width
         );
-        // Apply Gravity Black Hole suction pull via velocity so solid platforms/walls are always respected!
+        // Apply Gravity Black Hole suction pull via velocity (capped strictly below player walk accel 0.88 & gravity 0.36 so player can always out-walk/fall out!)
         if ((hzHit.pullX !== 0 || hzHit.pullY !== 0) && sim.dashMs <= 0) {
-          sim.vx += hzHit.pullX * 0.35;
+          const clampedPullX = Math.max(-0.52 * step, Math.min(0.52 * step, hzHit.pullX));
+          sim.vx += clampedPullX;
           if (!sim.grounded) {
-            sim.vy += hzHit.pullY * 0.35;
+            const clampedPullY = Math.max(-0.20 * step, Math.min(0.20 * step, hzHit.pullY));
+            sim.vy += clampedPullY;
           }
         }
         if (hzHit.hit) {
