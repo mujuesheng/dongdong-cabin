@@ -2,6 +2,7 @@ import { earshotAudio } from './earshotAudio';
 import {
   resolveBossAIScript,
   type BiomeBossAIScript,
+  type BossFloorZoneTheme,
   type BossMoveSpec,
 } from './dungeonBossCatalog24';
 import type { ActiveEnemy, EnemyKind, EnemyProjectile } from './dungeonEnemies';
@@ -78,6 +79,77 @@ export type BossArenaHazard =
       ageMs: number;
       telegraphMs: number;
       activeMs: number;
+    }
+  | {
+      kind: 'arc_rail';
+      points: Array<{ x: number; y: number }>;
+      color: string;
+      ageMs: number;
+      telegraphMs: number;
+      activeMs: number;
+    }
+  | {
+      kind: 'gravity_vortex';
+      x: number;
+      y: number;
+      radius: number;
+      pullStrength: number;
+      color: string;
+      ageMs: number;
+      telegraphMs: number;
+      activeMs: number;
+      firedSfx?: boolean;
+    }
+  | {
+      kind: 'floor_zone';
+      x1: number;
+      x2: number;
+      floorY: number;
+      height: number;
+      theme: BossFloorZoneTheme;
+      color: string;
+      ageMs: number;
+      telegraphMs: number;
+      activeMs: number;
+      firedSfx?: boolean;
+    }
+  | {
+      kind: 'sweeper_wheel';
+      x: number;
+      y: number;
+      vx: number;
+      radius: number;
+      onCeiling?: boolean;
+      color: string;
+      ageMs: number;
+      telegraphMs: number;
+      activeMs: number;
+      firedSfx?: boolean;
+    }
+  | {
+      kind: 'phantom_clone';
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      facing: -1 | 1;
+      color: string;
+      accentColor: string;
+      ageMs: number;
+      telegraphMs: number;
+      activeMs: number;
+      firedSfx?: boolean;
+    }
+  | {
+      kind: 'time_stop_field';
+      x: number;
+      y: number;
+      radius: number;
+      color: string;
+      ageMs: number;
+      telegraphMs: number;
+      activeMs: number;
+      firedSfx?: boolean;
     };
 
 export interface BossRuntimeState {
@@ -115,6 +187,11 @@ export interface BossRuntimeState {
   antiKiteTargetY: number;
   antiKiteDashVx: number;
   antiKiteDashVy: number;
+  /** Parametric path trajectory waypoints for swoop_arc / zigzag_blitz / boomerang_dive / figure8_ram / pinball_ricochet */
+  dashWaypoints: Array<{ x: number; y: number }>;
+  dashElapsedMs: number;
+  dashDurationMs: number;
+  pinballBouncesLeft: number;
 }
 
 export interface CalamityBossUpdateCtx {
@@ -190,6 +267,10 @@ export function ensureBossRuntime(en: ActiveEnemy): {
       antiKiteTargetY: en.y,
       antiKiteDashVx: 0,
       antiKiteDashVy: 0,
+      dashWaypoints: [],
+      dashElapsedMs: 0,
+      dashDurationMs: 600,
+      pinballBouncesLeft: 0,
     };
   }
   return { rt: en.bossRuntime, script };
@@ -458,9 +539,19 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
   const mv = rt.activeMove;
   rt.subTimerMs -= dt;
 
-  // ---- 1. CHAIN DASH (Full-Arena Red-Rail Multi-Dash!) ----
+  // ---- 1. SIGNATURE TRAJECTORY DASHES (straight / swoop_arc / zigzag_blitz / boomerang_dive / pinball_ricochet / figure8_ram) ----
   if (mv.kind === 'chain_dash') {
-    const totalDashes = Math.max(3, (mv.count ?? 3) + (rt.phase >= 2 ? 1 : 0));
+    const style = mv.dashStyle ?? 'straight';
+    const isParametric =
+      style === 'swoop_arc' ||
+      style === 'zigzag_blitz' ||
+      style === 'boomerang_dive' ||
+      style === 'figure8_ram';
+    const totalDashes =
+      style === 'pinball_ricochet' || isParametric
+        ? Math.max(1, mv.count ?? (rt.phase >= 2 ? 2 : 1))
+        : Math.max(3, (mv.count ?? 3) + (rt.phase >= 2 ? 1 : 0));
+
     if (rt.moveStage === 'windup') {
       en.aiState = 'telegraph';
       en.vx *= Math.pow(0.84, step);
@@ -468,42 +559,166 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       if (rt.subTimerMs <= 0) {
         rt.moveStage = 'active';
         en.aiState = 'attack';
-        en.vx = rt.dashVx;
-        en.vy = rt.dashVy;
-        rt.subTimerMs = 560;
+        rt.dashElapsedMs = 0;
+        if (isParametric) {
+          rt.subTimerMs = rt.dashDurationMs;
+        } else if (style === 'pinball_ricochet') {
+          en.vx = rt.dashVx;
+          en.vy = rt.dashVy;
+          rt.pinballBouncesLeft = rt.phase === 3 ? 5 : 4;
+          rt.subTimerMs = 1550;
+        } else {
+          en.vx = rt.dashVx;
+          en.vy = rt.dashVy;
+          rt.subTimerMs = 560;
+        }
         playSlash();
         earshotAudio.play('dash_whoosh', 0.98);
       }
     } else if (rt.moveStage === 'active') {
       en.aiState = 'attack';
-      en.x += en.vx * step;
-      en.y = clampArenaY(en, room, en.y + en.vy * step);
-      spawnAfterimage(en.x, en.y, bossCol);
-      // Dense trailing fire/void embers on EVERY dash!
-      if (Math.random() < (rt.phase >= 2 ? 0.34 : 0.18)) {
-        spawnProjectile({
-          x: en.x,
-          y: en.y - 24,
-          vx: -en.vx * 0.1 + (Math.random() - 0.5) * 1.6,
-          vy: (Math.random() - 0.5) * 1.8,
-          life: 2400,
-          color: accentCol,
-          kind: 'orb',
-          radius: 4.5,
-        });
-      }
-      const hitWall = en.x <= 38 || en.x >= room.width - 38;
-      if (hitWall || rt.subTimerMs <= 0) {
-        en.x = clampArenaX(room, en.x);
-        en.vx = 0;
-        en.vy = 0;
-        rt.subStep += 1;
-        if (rt.subStep < totalDashes) {
-          rt.moveStage = 'windup';
-          rt.subTimerMs = Math.max(135, (mv.telegraphMs ?? 240) * 0.78);
-          setupDashRail(ctx, rt, mv, bossCol);
-        } else {
+      if (isParametric && rt.dashWaypoints.length >= 2) {
+        rt.dashElapsedMs += dt;
+        const prog = Math.min(1, rt.dashElapsedMs / Math.max(1, rt.dashDurationMs));
+        const segFloat = prog * (rt.dashWaypoints.length - 1);
+        const idx = Math.min(rt.dashWaypoints.length - 2, Math.floor(segFloat));
+        const frac = segFloat - idx;
+        const p0 = rt.dashWaypoints[idx]!;
+        const p1 = rt.dashWaypoints[idx + 1]!;
+        const nx = p0.x + (p1.x - p0.x) * frac;
+        const ny = p0.y + (p1.y - p0.y) * frac;
+        en.facing = nx >= en.x ? 1 : -1;
+        en.x = clampArenaX(room, nx);
+        en.y = clampArenaY(en, room, ny);
+        en.grounded = en.y >= en.homeFloorY - 2;
+        spawnAfterimage(en.x, en.y, bossCol);
+
+        // Style-specific trail emissions!
+        if (style === 'swoop_arc' && en.y >= en.homeFloorY - 28 && Math.random() < 0.45) {
+          spawnProjectile({
+            x: en.x,
+            y: en.homeFloorY - 10,
+            vx: (Math.random() - 0.5) * 3.4,
+            vy: -3.8 - Math.random() * 2.2,
+            life: 2400,
+            color: accentCol,
+            kind: 'orb',
+            gravity: 0.14,
+            radius: 5.5,
+          });
+        } else if (Math.random() < (rt.phase >= 2 ? 0.32 : 0.2)) {
+          spawnProjectile({
+            x: en.x,
+            y: en.y - 24,
+            vx: (Math.random() - 0.5) * 2.2,
+            vy: (Math.random() - 0.5) * 2.2,
+            life: 2600,
+            color: style === 'figure8_ram' ? '#fde047' : accentCol,
+            kind: style === 'zigzag_blitz' ? 'bolt' : 'orb',
+            radius: 5,
+          });
+        }
+
+        if (prog >= 1) {
+          rt.subStep += 1;
+          if (rt.subStep < totalDashes) {
+            rt.moveStage = 'windup';
+            rt.subTimerMs = Math.max(180, (mv.telegraphMs ?? 300) * 0.85);
+            setupSignatureDash(ctx, rt, mv, bossCol);
+          } else {
+            finishMove(rt, mv, tempo);
+          }
+        }
+      } else if (style === 'pinball_ricochet') {
+        en.x += en.vx * step;
+        en.y += en.vy * step;
+        en.facing = en.vx >= 0 ? 1 : -1;
+        en.grounded = false;
+        spawnAfterimage(en.x, en.y, bossCol);
+        let bounced = false;
+        if (en.x <= 38) {
+          en.x = 38;
+          en.vx = Math.abs(en.vx);
+          bounced = true;
+        } else if (en.x >= room.width - 38) {
+          en.x = room.width - 38;
+          en.vx = -Math.abs(en.vx);
+          bounced = true;
+        }
+        if (en.y <= 60) {
+          en.y = 60;
+          en.vy = Math.abs(en.vy);
+          bounced = true;
+        } else if (en.y >= en.homeFloorY) {
+          en.y = en.homeFloorY;
+          en.vy = -Math.abs(en.vy);
+          bounced = true;
+        }
+        if (bounced) {
+          rt.pinballBouncesLeft -= 1;
+          playHit();
+          addCameraShake(6.5, 160);
+          spawnRing(en.x, en.y - 24, 58, accentCol, 240);
+          const shrap = rt.phase === 3 ? 8 : 6;
+          for (let si = 0; si < shrap; si++) {
+            const sa = (si / shrap) * Math.PI * 2 + rt.ringRotOffset;
+            spawnProjectile({
+              x: en.x,
+              y: en.y - 24,
+              vx: Math.cos(sa) * 4.8,
+              vy: Math.sin(sa) * 4.8,
+              life: 3200,
+              color: si % 2 === 0 ? bossCol : accentCol,
+              kind: 'orb',
+              radius: 5,
+            });
+          }
+          // Slightly re-angle toward player on bounce so player can't hide in center!
+          if (rt.pinballBouncesLeft > 0) {
+            const toP = Math.atan2(targetY - (en.y - 24), px - en.x);
+            const sp = Math.max(12.5, Math.hypot(en.vx, en.vy));
+            en.vx = en.vx * 0.65 + Math.cos(toP) * sp * 0.35;
+            en.vy = en.vy * 0.65 + Math.sin(toP) * sp * 0.35;
+            const norm = Math.hypot(en.vx, en.vy) || 1;
+            en.vx = (en.vx / norm) * sp;
+            en.vy = (en.vy / norm) * sp;
+          }
+        }
+        if (rt.pinballBouncesLeft <= 0 || rt.subTimerMs <= 0) {
+          en.vx = 0;
+          en.vy = 0;
           finishMove(rt, mv, tempo);
+        }
+      } else {
+        // Classic high-speed straight multi-dash
+        en.x += en.vx * step;
+        en.y = clampArenaY(en, room, en.y + en.vy * step);
+        spawnAfterimage(en.x, en.y, bossCol);
+        if (Math.random() < (rt.phase >= 2 ? 0.34 : 0.18)) {
+          spawnProjectile({
+            x: en.x,
+            y: en.y - 24,
+            vx: -en.vx * 0.1 + (Math.random() - 0.5) * 1.6,
+            vy: (Math.random() - 0.5) * 1.8,
+            life: 2400,
+            color: accentCol,
+            kind: 'orb',
+            radius: 4.5,
+          });
+        }
+        const hitWall = en.x <= 38 || en.x >= room.width - 38;
+        if (hitWall || rt.subTimerMs <= 0) {
+          en.x = clampArenaX(room, en.x);
+          en.vx = 0;
+          en.vy = 0;
+          rt.subStep += 1;
+          if (rt.subStep < totalDashes) {
+            rt.moveStage = 'windup';
+            rt.subTimerMs = Math.max(135, (mv.telegraphMs ?? 240) * 0.78);
+            setupSignatureDash(ctx, rt, mv, bossCol);
+          } else {
+            finishMove(rt, mv, tempo);
+          }
         }
       }
     }
@@ -727,6 +942,26 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       fireHomingSwarm(ctx, mv, bossCol, accentCol);
     } else if (mv.kind === 'bouncing_chaos') {
       fireBouncingChaos(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'spear_array') {
+      fireSpearArray(ctx, rt, mv, bossCol, accentCol);
+    } else if (mv.kind === 'vortex_spiral') {
+      fireVortexSpiral(ctx, rt, mv, bossCol, accentCol);
+    } else if (mv.kind === 'glitch_turn_volley') {
+      fireGlitchTurnVolley(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'minefield_burst') {
+      fireMinefieldBurst(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'bloom_petals') {
+      fireBloomPetals(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'gravity_vortex') {
+      spawnGravityVortex(ctx, rt, mv, bossCol, accentCol);
+    } else if (mv.kind === 'time_stop_barrage') {
+      spawnTimeStopBarrage(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'floor_hazard_zone') {
+      spawnFloorHazardZone(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'phantom_pincer') {
+      spawnPhantomPincer(ctx, mv, bossCol, accentCol);
+    } else if (mv.kind === 'arena_sweeper') {
+      spawnArenaSweeper(ctx, mv, bossCol, accentCol);
     } else if (mv.kind === 'summon_escorts' && summonEscort) {
       const toSpawn = Math.min(mv.count ?? 2, Math.max(0, 3 - activeNonBossCount));
       for (let i = 0; i < toSpawn; i++) {
@@ -743,8 +978,8 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
 function finishMove(rt: BossRuntimeState, mv: BossMoveSpec, tempo: number): void {
   rt.activeMove = null;
   rt.moveStage = 'recover';
-  // Ultra-snappy Calamity recovery (no sluggish idle windows!)
-  rt.subTimerMs = Math.max(85, Math.round(((mv.recoverMs ?? 260) * 0.45) / tempo));
+  // Crisp Hollow-Knight / Calamity musical rhythm cadence: readable beat between distinct attacks!
+  rt.subTimerMs = Math.max(190, Math.round(((mv.recoverMs ?? 360) * 0.68) / tempo));
 }
 
 /**
@@ -1172,10 +1407,11 @@ function beginMoveWindup(
   bossCol: string,
   accentCol: string
 ): void {
-  const { en, spawnRing } = ctx;
+  const { en, room, spawnRing } = ctx;
   spawnRing(en.x, en.y - 28, 42, accentCol, 260);
   if (mv.kind === 'chain_dash') {
-    setupDashRail(ctx, rt, mv, bossCol);
+    setupSignatureDash(ctx, rt, mv, bossCol);
+    earshotAudio.play('boss_laser_charge', 0.68);
   } else if (mv.kind === 'teleport_ambush') {
     setupBlinkRift(ctx, rt, mv, bossCol);
   } else if (mv.kind === 'laser_grid') {
@@ -1190,7 +1426,175 @@ function beginMoveWindup(
     spawnPillarBarrage(ctx, mv, bossCol, accentCol);
     // Mark subStep so post-windup doesn't double-spawn
     rt.activeMove = { ...mv, kind: 'ring_burst', count: 1, density: 8, speed: 4.2, recoverMs: mv.recoverMs };
+  } else if (mv.kind === 'spear_array') {
+    // Signature Radiant Crown Windup
+    spawnRing(en.x, en.y - 34, 68, '#fef08a', 340);
+    spawnRing(en.x, en.y - 34, 44, bossCol, 280);
+    earshotAudio.play('boss_laser_charge', 0.85);
+  } else if (mv.kind === 'vortex_spiral') {
+    // Signature Double Spiral Ring Windup
+    spawnRing(en.x, en.y - 30, 62, bossCol, 320);
+    spawnRing(en.x, en.y - 30, 34, '#ffffff', 240);
+    earshotAudio.play('dash_whoosh', 0.75);
+  } else if (mv.kind === 'glitch_turn_volley') {
+    // Digital Cyber Glitch Flash Windup
+    spawnRing(en.x, en.y - 28, 56, '#22d3ee', 300);
+    spawnRing(en.x, en.y - 28, 30, '#ffffff', 220);
+    earshotAudio.play('boss_laser_charge', 0.72);
+  } else if (mv.kind === 'minefield_burst') {
+    // Crimson Mine-Drop Warning Ring
+    spawnRing(en.x, en.y - 28, 64, '#f43f5e', 340);
+    earshotAudio.play('quake_slam', 0.65);
+  } else if (mv.kind === 'bloom_petals') {
+    // Floral Dual-Petal Windup Ring
+    spawnRing(en.x, en.y - 30, 58, '#f472b6', 320);
+    spawnRing(en.x, en.y - 30, 36, '#fde047', 260);
+    earshotAudio.play('portal_warp', 0.65);
+  } else if (mv.kind === 'gravity_vortex') {
+    // Deep Violet Singularity Contraction Windup
+    spawnRing(en.x, en.y - 32, 82, '#a78bfa', 380);
+    spawnRing(en.x, en.y - 32, 46, '#ffffff', 280);
+    earshotAudio.play('portal_warp', 0.9);
+  } else if (mv.kind === 'time_stop_barrage') {
+    // Golden Clockwork Freeze Flare Windup
+    spawnRing(en.x, en.y - 30, 88, '#fde047', 400);
+    spawnRing(en.x, en.y - 30, 52, '#ffffff', 300);
+    earshotAudio.play('boss_laser_charge', 0.95);
+  } else if (mv.kind === 'floor_hazard_zone') {
+    // Ground-Level Elemental Slam Warning
+    spawnRing(en.x, en.homeFloorY - 4, 78, mv.zoneTheme === 'frost' ? '#38bdf8' : '#f97316', 360);
+    earshotAudio.play('quake_slam', 0.85);
+  } else if (mv.kind === 'phantom_pincer') {
+    // Shadow Split Twin Ripple Windup
+    spawnRing(en.x - 24, en.y - 28, 44, bossCol, 320);
+    spawnRing(en.x + 24, en.y - 28, 44, accentCol, 320);
+    earshotAudio.play('portal_warp', 0.85);
+  } else if (mv.kind === 'arena_sweeper') {
+    // Edge Gear-Spawn Alert Ping on Left & Right Walls!
+    spawnRing(48, en.homeFloorY - 20, 52, bossCol, 360);
+    spawnRing(room.width - 48, en.homeFloorY - 20, 52, accentCol, 360);
+    earshotAudio.play('quake_slam', 0.82);
   }
+}
+
+function setupSignatureDash(
+  ctx: CalamityBossUpdateCtx,
+  rt: BossRuntimeState,
+  mv: BossMoveSpec,
+  bossCol: string
+): void {
+  const { en, px, py, room, hazards } = ctx;
+  const style = mv.dashStyle ?? 'straight';
+  const tel = Math.max(175, rt.subTimerMs);
+  rt.dashWaypoints = [];
+
+  if (style === 'swoop_arc') {
+    // U-shaped high parabolic swoop grazing the floor across the ENTIRE room!
+    const startX = en.x;
+    const startY = clampArenaY(en, room, Math.min(en.y, en.homeFloorY - 135));
+    en.y = startY;
+    const dir = px >= startX ? 1 : -1;
+    const endX = clampArenaX(room, dir > 0 ? room.width - 54 : 54);
+    const midX = (startX + endX) * 0.5;
+    const dipY = en.homeFloorY - 4;
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const omt = 1 - t;
+      const x = omt * omt * startX + 2 * omt * t * midX + t * t * endX;
+      const y = omt * omt * startY + 2 * omt * t * (dipY + 55) + t * t * startY;
+      pts.push({ x: clampArenaX(room, x), y: clampArenaY(en, room, y) });
+    }
+    rt.dashWaypoints = pts;
+    rt.dashDurationMs = rt.phase === 3 ? 640 : 760;
+    hazards.push({ kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    return;
+  }
+
+  if (style === 'zigzag_blitz') {
+    // 3 connected Z-shape lightning blitz segments slashing the entire arena!
+    const dir = px >= en.x ? 1 : -1;
+    const p0 = { x: en.x, y: en.y };
+    const p1 = { x: clampArenaX(room, px + dir * 90), y: clampArenaY(en, room, Math.min(en.homeFloorY - 110, py - 80)) };
+    const p2 = { x: clampArenaX(room, px - dir * 130), y: clampArenaY(en, room, en.homeFloorY - 12) };
+    const p3 = { x: clampArenaX(room, dir > 0 ? room.width - 64 : 64), y: clampArenaY(en, room, en.homeFloorY - 130) };
+    rt.dashWaypoints = [p0, p1, p2, p3];
+    rt.dashDurationMs = rt.phase === 3 ? 680 : 820;
+    hazards.push({ kind: 'arc_rail', points: rt.dashWaypoints, color: '#fde047', ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    return;
+  }
+
+  if (style === 'boomerang_dive') {
+    // Sweeps past player, carves a giant 180° elliptical U-turn, and rockets right back!
+    const startX = en.x;
+    const startY = en.y;
+    const dir = px >= startX ? 1 : -1;
+    const farX = clampArenaX(room, px + dir * 210);
+    const highY = clampArenaY(en, room, en.homeFloorY - 155);
+    const lowY = clampArenaY(en, room, Math.min(en.homeFloorY - 6, py));
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = (i / 16) * Math.PI * 2;
+      const cx = (startX + farX) * 0.5;
+      const rx = Math.max(120, Math.abs(farX - startX) * 0.55);
+      const cy = (highY + lowY) * 0.5;
+      const ry = Math.max(48, Math.abs(lowY - highY) * 0.55);
+      const ang = dir > 0 ? Math.PI - t : t;
+      pts.push({
+        x: clampArenaX(room, cx + Math.cos(ang) * rx),
+        y: clampArenaY(en, room, cy + Math.sin(ang) * ry),
+      });
+    }
+    rt.dashWaypoints = pts;
+    rt.dashDurationMs = rt.phase === 3 ? 820 : 960;
+    hazards.push({ kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    return;
+  }
+
+  if (style === 'figure8_ram') {
+    // Giant full-screen Lissajous ∞ figure-8 spiral ram centered on player!
+    const cx = clampArenaX(room, Math.max(160, Math.min(room.width - 160, px)));
+    const cy = clampArenaY(en, room, en.homeFloorY - 105);
+    const rx = Math.min(room.width * 0.38, 280);
+    const ry = Math.min(105, room.height * 0.28);
+    const pts: Array<{ x: number; y: number }> = [{ x: en.x, y: en.y }];
+    for (let i = 1; i <= 20; i++) {
+      const t = (i / 20) * Math.PI * 2;
+      pts.push({
+        x: clampArenaX(room, cx + Math.sin(t) * rx),
+        y: clampArenaY(en, room, cy + Math.sin(t * 2) * ry),
+      });
+    }
+    rt.dashWaypoints = pts;
+    rt.dashDurationMs = rt.phase === 3 ? 980 : 1140;
+    hazards.push({ kind: 'arc_rail', points: pts, color: '#c084fc', ageMs: 0, telegraphMs: tel, activeMs: 120 });
+    return;
+  }
+
+  if (style === 'pinball_ricochet') {
+    // High-speed supersonic diagonal launch bouncing 4-5 times off walls/ceiling/floor!
+    const spd = (mv.speed ?? 12.6) * 1.15;
+    const aimA = Math.atan2(py - 20 - (en.y - 24), px - en.x) + (Math.random() < 0.5 ? 0.24 : -0.24);
+    rt.dashVx = Math.cos(aimA) * spd;
+    rt.dashVy = Math.sin(aimA) * spd;
+    if (Math.abs(rt.dashVy) < 4.5) {
+      rt.dashVy = (rt.dashVy >= 0 ? 1 : -1) * 5.8;
+    }
+    hazards.push({
+      kind: 'dash_rail',
+      x1: en.x,
+      y1: en.y - 24,
+      x2: clampArenaX(room, en.x + Math.cos(aimA) * 360),
+      y2: clampArenaY(en, room, en.y - 24 + Math.sin(aimA) * 360),
+      color: '#fde047',
+      ageMs: 0,
+      telegraphMs: tel,
+      activeMs: 70,
+    });
+    return;
+  }
+
+  setupDashRail(ctx, rt, mv, bossCol);
 }
 
 function setupDashRail(
@@ -1442,6 +1846,7 @@ function fireRingBurstWave(
   playDash();
 }
 
+
 function fireCurtainWave(
   ctx: CalamityBossUpdateCtx,
   rt: BossRuntimeState,
@@ -1499,6 +1904,7 @@ function fireCurtainWave(
   playDash();
 }
 
+
 function fireMeteorRain(
   ctx: CalamityBossUpdateCtx,
   mv: BossMoveSpec,
@@ -1533,6 +1939,7 @@ function fireMeteorRain(
   }
   playDash();
 }
+
 
 function fireBoomerangStorm(
   ctx: CalamityBossUpdateCtx,
@@ -1590,6 +1997,7 @@ function fireHomingSwarm(
   playDash();
 }
 
+
 function fireBouncingChaos(
   ctx: CalamityBossUpdateCtx,
   mv: BossMoveSpec,
@@ -1619,6 +2027,422 @@ function fireBouncingChaos(
 }
 
 // ============================================================================
+// 5 Brand-New Exotic Projectile Trajectory Generators
+// ============================================================================
+
+/** 1) Empress of Light Hovering Prism Spear Array (aim lines -> ultra-fast burst!) */
+function fireSpearArray(
+  ctx: CalamityBossUpdateCtx,
+  rt: BossRuntimeState,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, px, py, spawnProjectile, spawnRing } = ctx;
+  const count = Math.max(6, (mv.count ?? 7) + (rt.phase >= 2 ? 2 : 0));
+  const spd = (mv.speed ?? 9.8) * (rt.phase === 3 ? 1.15 : 1.0);
+  const aroundPlayer = Boolean(mv.dualAxis) || rt.phase === 3;
+  const cx = aroundPlayer ? px : en.x;
+  const cy = aroundPlayer ? py - 24 : en.y - 42;
+  const rad = aroundPlayer ? 145 : 74;
+
+  for (let i = 0; i < count; i++) {
+    const a = aroundPlayer
+      ? (i / count) * Math.PI * 2 + rt.ringRotOffset
+      : -Math.PI * 0.92 + (i / Math.max(1, count - 1)) * Math.PI * 0.84;
+    const sx = clampArenaX(room, cx + Math.cos(a) * rad);
+    const sy = clampArenaY(en, room, cy + Math.sin(a) * rad);
+    const aim = Math.atan2(py - 16 - sy, px - sx);
+    spawnProjectile({
+      x: sx,
+      y: sy,
+      vx: Math.cos(a) * 1.4,
+      vy: Math.sin(a) * 1.4,
+      life: 3600,
+      color: i % 2 === 0 ? bossCol : accentCol,
+      kind: 'bolt',
+      radius: 5.5,
+      delayedLockMs: 520 + (mv.special ? i * 70 : 0),
+      lockSpeed: spd,
+      lockAngle: aim,
+    });
+  }
+  spawnRing(cx, cy, 56, accentCol, 280);
+  earshotAudio.play('boss_laser_charge', 0.9);
+}
+
+/** 2) Archimedean Spiral Vortex Arms (hypnotic rotating spiral curtains!) */
+function fireVortexSpiral(
+  ctx: CalamityBossUpdateCtx,
+  rt: BossRuntimeState,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, spawnProjectile, spawnRing, playDash } = ctx;
+  const arms = Math.max(3, Math.min(6, mv.count ?? 4));
+  const perArm = Math.max(3, Math.floor((mv.density ?? 12) / arms));
+  const dir = rt.phase % 2 === 0 ? -1 : 1;
+  const cx = en.x;
+  const cy = en.y - 32;
+
+  for (let a = 0; a < arms; a++) {
+    for (let k = 0; k < perArm; k++) {
+      const startAng = (a / arms) * Math.PI * 2 + k * 0.22 * dir + rt.ringRotOffset;
+      spawnProjectile({
+        x: cx + Math.cos(startAng) * (20 + k * 24),
+        y: cy + Math.sin(startAng) * (20 + k * 24),
+        vx: 0,
+        vy: 0,
+        life: 4400,
+        color: a % 2 === 0 ? bossCol : accentCol,
+        kind: k === 0 ? 'bolt' : 'orb',
+        radius: 5.5,
+        vortexCx: cx,
+        vortexCy: cy,
+        vortexAng: startAng,
+        vortexRadius: 20 + k * 24,
+        vortexAngVel: 0.042 * dir,
+        vortexRadVel: (mv.speed ?? 2.0) * (rt.phase === 3 ? 1.25 : 1.0),
+      });
+    }
+  }
+  rt.ringRotOffset += 0.45;
+  spawnRing(cx, cy, 62, bossCol, 280);
+  playDash();
+}
+
+/** 3) 90° Right-Angle Glitch Turn Volley (snaps perpendicular at player mid-flight!) */
+function fireGlitchTurnVolley(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, spawnProjectile, playSlash } = ctx;
+  const count = Math.max(6, mv.count ?? 8);
+  const spd = mv.speed ?? 5.6;
+  const fromLeft = en.x < room.width * 0.5;
+  for (let i = 0; i < count; i++) {
+    const spreadAng =
+      mv.dualAxis && i % 2 === 1
+        ? -Math.PI * 0.5 + (i - count * 0.5) * 0.14
+        : (fromLeft ? 0 : Math.PI) + (i - (count - 1) * 0.5) * 0.18;
+    spawnProjectile({
+      x: en.x,
+      y: en.y - 28,
+      vx: Math.cos(spreadAng) * spd,
+      vy: Math.sin(spreadAng) * spd,
+      life: 4200,
+      color: i % 2 === 0 ? bossCol : accentCol,
+      kind: 'bolt',
+      radius: 5.5,
+      turnAtMs: 420 + (i % 3) * 110,
+      turnSpeed: spd * 1.25,
+    });
+  }
+  playSlash();
+}
+
+/** 4) Decel Hover Minefield Burst (brakes mid-air across screen -> detonates!) */
+function fireMinefieldBurst(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, px, py, spawnProjectile, playDash } = ctx;
+  const count = Math.max(6, mv.count ?? 7);
+  const baseA = Math.atan2(py - 20 - (en.y - 26), px - en.x);
+  for (let i = 0; i < count; i++) {
+    const a = baseA + (i - (count - 1) * 0.5) * 0.34;
+    const initSpd = (mv.speed ?? 7.4) * (0.72 + (i % 3) * 0.24);
+    spawnProjectile({
+      x: en.x,
+      y: en.y - 26,
+      vx: Math.cos(a) * initSpd,
+      vy: Math.sin(a) * initSpd,
+      life: 2400,
+      color: i % 2 === 0 ? bossCol : accentCol,
+      kind: 'orb',
+      radius: 6.5,
+      decelMineMs: 1150 + (i % 3) * 180,
+      mineBurstCount: mv.special ? 8 : 6,
+    });
+  }
+  playDash();
+}
+
+/** 5) Mid-Flight Petal Bloom Volley (blooms into dual-tone counter-rotating flower rings!) */
+function fireBloomPetals(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, px, py, spawnProjectile, playDash } = ctx;
+  const count = Math.max(4, mv.count ?? 5);
+  const spd = mv.speed ?? 4.8;
+  const baseA = Math.atan2(py - 20 - (en.y - 26), px - en.x);
+  for (let i = 0; i < count; i++) {
+    const a = baseA + (i - (count - 1) * 0.5) * 0.32;
+    spawnProjectile({
+      x: en.x,
+      y: en.y - 26,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      life: 3600,
+      color: bossCol,
+      kind: 'orb',
+      radius: 7,
+      bloomAtMs: 560 + (i % 2) * 180,
+      bloomCount: mv.density ?? 6,
+      bloomAccent: accentCol,
+    });
+  }
+  playDash();
+}
+
+// ============================================================================
+// 5 Brand-New Mechanic-Changing Arena Specialties
+// ============================================================================
+
+/** 1) Spinning Pixel Gravity Black Hole (pulls player inward + erupts spiral orbs!) */
+function spawnGravityVortex(
+  ctx: CalamityBossUpdateCtx,
+  rt: BossRuntimeState,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, px, hazards, spawnProjectile, spawnRing } = ctx;
+  const vx = clampArenaX(room, (px + room.width * 0.5) * 0.5);
+  const vy = clampArenaY(en, room, en.homeFloorY - 115);
+  hazards.push({
+    kind: 'gravity_vortex',
+    x: vx,
+    y: vy,
+    radius: 34,
+    pullStrength: rt.phase === 3 ? 3.2 : 2.5,
+    color: bossCol,
+    ageMs: 0,
+    telegraphMs: mv.telegraphMs ?? 520,
+    activeMs: 3600,
+  });
+  // Emit a spiral ring originating from the black hole!
+  const orbN = rt.phase === 3 ? 12 : 8;
+  for (let i = 0; i < orbN; i++) {
+    const a = (i / orbN) * Math.PI * 2;
+    spawnProjectile({
+      x: vx,
+      y: vy,
+      vx: 0,
+      vy: 0,
+      life: 3600,
+      color: i % 2 === 0 ? bossCol : accentCol,
+      kind: 'orb',
+      radius: 5.5,
+      vortexCx: vx,
+      vortexCy: vy,
+      vortexAng: a,
+      vortexRadius: 24,
+      vortexAngVel: 0.048,
+      vortexRadVel: 1.85,
+    });
+  }
+  spawnRing(vx, vy, 74, '#a78bfa', 380);
+  earshotAudio.play('portal_warp', 1.0);
+}
+
+/** 2) Clockwork Time-Stop Geometric Blade Cage (freezes blades around player -> shatters!) */
+function spawnTimeStopBarrage(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, px, py, hazards, spawnProjectile, spawnRing } = ctx;
+  const cx = clampArenaX(room, px);
+  const cy = clampArenaY(en, room, py - 24);
+  const rad = 132;
+  const freezeMs = mv.telegraphMs ?? 760;
+  hazards.push({
+    kind: 'time_stop_field',
+    x: cx,
+    y: cy,
+    radius: rad,
+    color: accentCol,
+    ageMs: 0,
+    telegraphMs: freezeMs,
+    activeMs: 220,
+  });
+  const count = Math.max(8, mv.count ?? 10);
+  const spd = (mv.speed ?? 10.2);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const sx = clampArenaX(room, cx + Math.cos(a) * rad);
+    const sy = clampArenaY(en, room, cy + Math.sin(a) * rad);
+    // Leave 1 crisp escape corridor notch!
+    if (i === 0) continue;
+    spawnProjectile({
+      x: sx,
+      y: sy,
+      vx: 0,
+      vy: 0,
+      life: 3600,
+      color: i % 2 === 0 ? bossCol : accentCol,
+      kind: 'bolt',
+      radius: 5.5,
+      delayedLockMs: freezeMs,
+      lockSpeed: spd,
+      lockAngle: Math.atan2(cy - sy, cx - sx),
+    });
+  }
+  spawnRing(cx, cy, rad, '#fde047', freezeMs);
+  earshotAudio.play('boss_laser_charge', 1.0);
+}
+
+/** 3) Persistent Elemental Floor Hazard Zone (ignites/freezes 60% floor forcing platform combat!) */
+function spawnFloorHazardZone(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, px, hazards, spawnProjectile } = ctx;
+  const theme: BossFloorZoneTheme = mv.zoneTheme ?? 'magma';
+  const span = Math.round(room.width * 0.62);
+  const cx = Math.max(span * 0.5 + 32, Math.min(room.width - span * 0.5 - 32, px));
+  const x1 = Math.max(32, Math.round(cx - span * 0.5));
+  const x2 = Math.min(room.width - 32, Math.round(cx + span * 0.5));
+  hazards.push({
+    kind: 'floor_zone',
+    x1,
+    x2,
+    floorY: en.homeFloorY,
+    height: 22,
+    theme,
+    color:
+      theme === 'magma'
+        ? '#f97316'
+        : theme === 'acid'
+          ? '#84cc16'
+          : theme === 'frost'
+            ? '#38bdf8'
+            : bossCol,
+    ageMs: 0,
+    telegraphMs: mv.telegraphMs ?? 560,
+    activeMs: 4200,
+  });
+  // Toss 4 arcing bubbles/shards upward from the ignited floor zone!
+  for (let i = 0; i < 4; i++) {
+    const fx = x1 + ((i + 0.5) / 4) * (x2 - x1);
+    spawnProjectile({
+      x: fx,
+      y: en.homeFloorY - 10,
+      vx: (Math.random() - 0.5) * 3.0,
+      vy: -6.2 - Math.random() * 2.2,
+      life: 2600,
+      color: i % 2 === 0 ? bossCol : accentCol,
+      kind: 'orb',
+      gravity: 0.16,
+      radius: 5.5,
+    });
+  }
+  earshotAudio.play('quake_slam', 0.9);
+}
+
+/** 4) Phantom Clone Pincer (spawns 1-2 translucent neon Boss phantoms flanking player!) */
+function spawnPhantomPincer(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, px, py, hazards, spawnProjectile, spawnRing } = ctx;
+  const clones = Math.max(1, Math.min(2, mv.count ?? 2));
+  const spd = (mv.speed ?? 10.6);
+  const tel = mv.telegraphMs ?? 480;
+
+  for (let i = 0; i < clones; i++) {
+    const side = i === 0 ? (px >= en.x ? 1 : -1) : -(px >= en.x ? 1 : -1);
+    const sx = clampArenaX(room, px + side * 220);
+    const sy = clampArenaY(en, room, Math.min(en.homeFloorY, py));
+    const dir = px >= sx ? 1 : -1;
+    hazards.push({
+      kind: 'phantom_clone',
+      x: sx,
+      y: sy,
+      vx: dir * spd,
+      vy: 0,
+      facing: dir,
+      color: bossCol,
+      accentColor: accentCol,
+      ageMs: 0,
+      telegraphMs: tel,
+      activeMs: 680,
+    });
+    spawnRing(sx, sy - 26, 48, bossCol, tel);
+    // Synchronized pincer crescent wave from each phantom!
+    spawnProjectile({
+      x: sx,
+      y: sy - 24,
+      vx: dir * 5.8,
+      vy: 0,
+      life: 4000,
+      color: accentCol,
+      kind: 'wave',
+      radius: 10,
+    });
+  }
+  earshotAudio.play('portal_warp', 0.95);
+}
+
+/** 5) Giant Arena Sweeper Wheels / Saws (rolls across floor & ceiling — Pogo-bounceable!) */
+function spawnArenaSweeper(
+  ctx: CalamityBossUpdateCtx,
+  mv: BossMoveSpec,
+  bossCol: string,
+  accentCol: string
+): void {
+  const { en, room, hazards } = ctx;
+  const spd = (mv.speed ?? 6.4);
+  const fromLeft = en.x < room.width * 0.5;
+  const startX = fromLeft ? 48 : room.width - 48;
+  const vx = (fromLeft ? 1 : -1) * spd;
+  const tel = mv.telegraphMs ?? 460;
+  // Floor sweeper wheel
+  hazards.push({
+    kind: 'sweeper_wheel',
+    x: startX,
+    y: en.homeFloorY - 20,
+    vx,
+    radius: 20,
+    onCeiling: false,
+    color: bossCol,
+    ageMs: 0,
+    telegraphMs: tel,
+    activeMs: 3600,
+  });
+  // Second counter-rolling wheel (opposite edge or ceiling!)
+  if (mv.dualAxis || (en.bossRuntime?.phase ?? 1) >= 2) {
+    hazards.push({
+      kind: 'sweeper_wheel',
+      x: fromLeft ? room.width - 48 : 48,
+      y: mv.special ? 58 : en.homeFloorY - 20,
+      vx: -vx * 0.92,
+      radius: 19,
+      onCeiling: Boolean(mv.special),
+      color: accentCol,
+      ageMs: 0,
+      telegraphMs: tel + 180,
+      activeMs: 3600,
+    });
+  }
+  earshotAudio.play('quake_slam', 0.92);
+}
+
+// ============================================================================
 // Exact Segment-to-AABB Collision & Arena Hazard Lifecycle Updater
 // ============================================================================
 function pointToSegmentDist(
@@ -1644,12 +2468,22 @@ export function updateAndCheckBossHazards(
   px: number,
   py: number,
   dashInvulnMs: number
-): { hit: boolean; sourceX: number } {
+): {
+  hit: boolean;
+  sourceX: number;
+  pullX: number;
+  pullY: number;
+  pogoWheels: Array<{ x: number; y: number; r: number }>;
+} {
   let hit = false;
   let sourceX = px;
+  let pullX = 0;
+  let pullY = 0;
+  const pogoWheels: Array<{ x: number; y: number; r: number }> = [];
   const pCx = px;
   const pCy = py - 15;
   const canHurt = dashInvulnMs <= 0;
+  const step = dt / 16.667;
 
   for (let i = hazards.length - 1; i >= 0; i--) {
     const h = hazards[i]!;
@@ -1665,14 +2499,34 @@ export function updateAndCheckBossHazards(
     }
 
     const isActive = h.ageMs >= h.telegraphMs;
-    if (!isActive || h.kind === 'dash_rail') continue;
+    if (!isActive || h.kind === 'dash_rail' || h.kind === 'arc_rail' || h.kind === 'time_stop_field') continue;
 
     if (!h.firedSfx) {
       h.firedSfx = true;
       if (h.kind === 'laser_line' || h.kind === 'sweep_beam') {
         earshotAudio.play('boss_laser_fire', 0.9);
-      } else if (h.kind === 'pillar') {
+      } else if (h.kind === 'pillar' || h.kind === 'floor_zone') {
         earshotAudio.play('quake_slam', 0.72);
+      } else if (h.kind === 'phantom_clone') {
+        earshotAudio.play('dash_whoosh', 0.85);
+      }
+    }
+
+    // Dynamic hazard motion & special arena interactions (runs even during dash i-frames!)
+    if (h.kind === 'sweeper_wheel') {
+      h.x += h.vx * step;
+      pogoWheels.push({ x: h.x, y: h.y, r: h.radius });
+    } else if (h.kind === 'phantom_clone') {
+      h.x += h.vx * step;
+      h.y += h.vy * step;
+    } else if (h.kind === 'gravity_vortex') {
+      const gdx = h.x - pCx;
+      const gdy = h.y - pCy;
+      const gdist = Math.hypot(gdx, gdy);
+      if (gdist > 14 && gdist < 380) {
+        const falloff = 1 - gdist / 380;
+        pullX += (gdx / gdist) * h.pullStrength * (0.45 + falloff * 0.95) * step;
+        pullY += (gdy / gdist) * h.pullStrength * (0.35 + falloff * 0.75) * step;
       }
     }
 
@@ -1710,10 +2564,31 @@ export function updateAndCheckBossHazards(
         hit = true;
         sourceX = h.x;
       }
+    } else if (h.kind === 'gravity_vortex') {
+      // Event horizon core hurts on direct touch
+      if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius * 0.65 + 5) {
+        hit = true;
+        sourceX = h.x;
+      }
+    } else if (h.kind === 'floor_zone') {
+      if (pCx + 6 >= h.x1 && pCx - 6 <= h.x2 && py >= h.floorY - h.height + 4 && py - 24 <= h.floorY) {
+        hit = true;
+        sourceX = (h.x1 + h.x2) * 0.5;
+      }
+    } else if (h.kind === 'sweeper_wheel') {
+      if (Math.hypot(pCx - h.x, pCy - h.y) <= h.radius + 6) {
+        hit = true;
+        sourceX = h.x;
+      }
+    } else if (h.kind === 'phantom_clone') {
+      if (Math.abs(pCx - h.x) <= 22 && py >= h.y - 46 && py - 28 <= h.y) {
+        hit = true;
+        sourceX = h.x;
+      }
     }
   }
 
-  return { hit, sourceX };
+  return { hit, sourceX, pullX, pullY, pogoWheels };
 }
 
 // ============================================================================
@@ -1851,6 +2726,151 @@ export function drawBossArenaHazards(
         ctx.fillRect(cx - 5, cy - 1, 10, 2);
         ctx.fillRect(cx - 1, cy - 5, 2, 10);
       }
+      ctx.restore();
+    } else if (h.kind === 'arc_rail' && h.points.length >= 2) {
+      // Curved / Z-shaped / Figure-8 Signature Dash Telegraph Curve!
+      ctx.save();
+      ctx.globalAlpha = blink ? 0.9 : 0.45;
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 4]);
+      ctx.beginPath();
+      ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
+      for (let pi = 1; pi < h.points.length; pi++) {
+        ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Waypoint vertex diamonds
+      ctx.fillStyle = '#fef08a';
+      for (const pt of h.points) {
+        ctx.fillRect(Math.round(pt.x - 2), Math.round(pt.y - 26), 4, 4);
+      }
+      ctx.restore();
+    } else if (h.kind === 'gravity_vortex') {
+      const cx = Math.round(h.x);
+      const cy = Math.round(h.y);
+      ctx.save();
+      // Spinning concentric suction rings
+      for (let ri = 0; ri < 3; ri++) {
+        const phaseR = ((now * 0.08 + ri * 34) % 102);
+        const rr = Math.max(10, 112 - phaseR);
+        ctx.globalAlpha = isActive ? 0.55 * (1 - rr / 120) : 0.28;
+        ctx.strokeStyle = ri % 2 === 0 ? h.color : '#e9d5ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Event Horizon dark core + glowing violet accretion rim
+      ctx.globalAlpha = isActive ? 0.96 : 0.5;
+      ctx.fillStyle = '#090512';
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.round(h.radius * 0.68), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = blink ? '#ffffff' : h.color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    } else if (h.kind === 'floor_zone') {
+      const w = Math.max(20, Math.round(h.x2 - h.x1));
+      const x0 = Math.round(h.x1);
+      const y0 = Math.round(h.floorY - h.height);
+      if (!isActive) {
+        ctx.fillStyle = blink ? 'rgba(249, 115, 22, 0.35)' : 'rgba(249, 115, 22, 0.14)';
+        ctx.fillRect(x0, y0, w, h.height);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x0, Math.round(h.floorY - 3), w, 3);
+      } else {
+        ctx.fillStyle = h.color;
+        ctx.fillRect(x0, Math.round(h.floorY - 12), w, 12);
+        ctx.fillStyle = h.theme === 'frost' ? '#e0f2fe' : '#fef08a';
+        ctx.fillRect(x0, Math.round(h.floorY - 14), w, 3);
+        // Animated elemental pixel spikes / magma bubbles along floor strip!
+        const stepPx = 18;
+        for (let fx = x0 + 6; fx < x0 + w - 8; fx += stepPx) {
+          const wave = Math.round(Math.sin(now * 0.015 + fx * 0.14) * 5);
+          if (h.theme === 'frost') {
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(fx - 2, Math.round(h.floorY - 22 + Math.abs(wave)), 4, 10);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(fx - 1, Math.round(h.floorY - 24 + Math.abs(wave)), 2, 4);
+          } else {
+            ctx.fillStyle = h.theme === 'acid' ? '#bef264' : '#fde047';
+            ctx.fillRect(fx - 2, Math.round(h.floorY - 18 - Math.abs(wave)), 5, 5);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(fx - 1, Math.round(h.floorY - 17 - Math.abs(wave)), 2, 2);
+          }
+        }
+      }
+    } else if (h.kind === 'sweeper_wheel') {
+      const cx = Math.round(h.x);
+      const cy = Math.round(h.y);
+      const r = h.radius;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((now * 0.012) * (h.vx >= 0 ? 1 : -1));
+      ctx.globalAlpha = isActive ? 1 : blink ? 0.85 : 0.4;
+      // 8-tooth spinning pixel gear / sawblade (Pogo-able!)
+      ctx.fillStyle = '#09080f';
+      ctx.fillRect(-r - 3, -4, (r + 3) * 2, 8);
+      ctx.fillRect(-4, -r - 3, 8, (r + 3) * 2);
+      ctx.fillStyle = h.color;
+      ctx.fillRect(-r - 2, -3, (r + 2) * 2, 6);
+      ctx.fillRect(-3, -r - 2, 6, (r + 2) * 2);
+      ctx.rotate(Math.PI * 0.25);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-r, -3, r * 2, 6);
+      ctx.fillRect(-3, -r, 6, r * 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-8, -8, 16, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.restore();
+    } else if (h.kind === 'phantom_clone') {
+      const cx = Math.round(h.x);
+      const cy = Math.round(h.y);
+      ctx.save();
+      ctx.globalAlpha = isActive ? 0.72 : blink ? 0.55 : 0.24;
+      // Translucent neon-outlined pixel Boss Phantom silhouette!
+      ctx.fillStyle = '#09080f';
+      ctx.fillRect(cx - 18, cy - 48, 36, 48);
+      ctx.fillStyle = h.color;
+      ctx.fillRect(cx - 16, cy - 46, 32, 44);
+      ctx.fillStyle = h.accentColor;
+      ctx.fillRect(cx - 12, cy - 40, 24, 14);
+      // Glowing phantom eyes & energy blade!
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx + h.facing * 4 - 4, cy - 36, 4, 3);
+      ctx.fillRect(cx + h.facing * 4 + 2, cy - 36, 4, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(cx + h.facing * 16, cy - 38, h.facing * 18, 6);
+      ctx.restore();
+    } else if (h.kind === 'time_stop_field') {
+      const cx = Math.round(h.x);
+      const cy = Math.round(h.y);
+      ctx.save();
+      ctx.globalAlpha = isActive ? 0.9 : 0.52;
+      ctx.strokeStyle = isActive ? '#ffffff' : h.color;
+      ctx.lineWidth = isActive ? 4 : 2;
+      // Octagon clockwork sigil + rotating hands!
+      ctx.beginPath();
+      for (let oi = 0; oi <= 8; oi++) {
+        const oa = (oi / 8) * Math.PI * 2 + now * 0.0012;
+        const ox = cx + Math.cos(oa) * h.radius;
+        const oy = cy + Math.sin(oa) * h.radius;
+        if (oi === 0) ctx.moveTo(Math.round(ox), Math.round(oy));
+        else ctx.lineTo(Math.round(ox), Math.round(oy));
+      }
+      ctx.stroke();
+      // Clock hands inside
+      const hAng = now * 0.006;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(Math.round(cx + Math.cos(hAng) * (h.radius * 0.55)), Math.round(cy + Math.sin(hAng) * (h.radius * 0.55)));
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(Math.round(cx + Math.cos(-hAng * 0.4) * (h.radius * 0.35)), Math.round(cy + Math.sin(-hAng * 0.4) * (h.radius * 0.35)));
+      ctx.stroke();
       ctx.restore();
     }
   }

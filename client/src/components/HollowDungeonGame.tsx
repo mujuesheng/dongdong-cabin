@@ -7702,6 +7702,16 @@ export function HollowDungeonGame({
               }
             }
           }
+          if (!bounced && sim.bossHazards.length > 0) {
+            for (const hz of sim.bossHazards) {
+              if (hz.kind !== 'sweeper_wheel' || hz.ageMs < hz.telegraphMs) continue;
+              if (Math.hypot(hz.x - sim.px, hz.y - (sim.py + 16)) <= hz.radius + 34) {
+                triggerPogoBounce(hz.x, hz.y - hz.radius * 0.6, '#fde047', '✦ 巨轮弹刀!');
+                bounced = true;
+                break;
+              }
+            }
+          }
           for (const en of sim.enemies) {
             if (en.hp <= 0) continue;
             if (aabbOverlap(px0, py0, pw0, ph0, en.x - en.w / 2, en.y - en.h, en.w, en.h)) {
@@ -11862,7 +11872,7 @@ export function HollowDungeonGame({
         }
       }
 
-      // Calamity Boss Arena Hazards (DoG Laser Grids, Sweeping Gigabeams, Yharon Pillars, Void Rifts)
+      // Calamity Boss Arena Hazards (Laser Grids, Sweeping Gigabeams, Black Holes, Floor Zones, Giant Gears, Phantoms)
       if (sim.bossHazards.length > 0) {
         const activeBoss = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
         const hzHit = updateAndCheckBossHazards(
@@ -11873,6 +11883,13 @@ export function HollowDungeonGame({
           sim.py,
           sim.dashInvulnMs
         );
+        // Apply Gravity Black Hole suction pull smoothly (counterable via dash & platforms!)
+        if ((hzHit.pullX !== 0 || hzHit.pullY !== 0) && sim.dashMs <= 0) {
+          sim.px = Math.max(32, Math.min(room.width - 32, sim.px + hzHit.pullX));
+          if (!sim.grounded) {
+            sim.py = Math.max(52, Math.min(room.height - 44, sim.py + hzHit.pullY));
+          }
+        }
         if (hzHit.hit) {
           hurtPlayer(hzHit.sourceX, false);
         }
@@ -12145,6 +12162,105 @@ export function HollowDungeonGame({
       for (const pr of sim.enemyProjectiles) {
         pr.ageMs = (pr.ageMs ?? 0) + dt;
         if (pr.gravity) pr.vy += pr.gravity * step;
+
+        // 1) Empress of Light Delayed Lock-On Spear: hovers with laser sight -> snaps at ultra speed!
+        if (pr.delayedLockMs !== undefined) {
+          if (!pr.lockedFired) {
+            // Track player gently during first 65% of hover, then lock aim cleanly!
+            if (pr.ageMs < pr.delayedLockMs * 0.65) {
+              pr.lockAngle = Math.atan2(sim.py - 16 - pr.y, sim.px - pr.x);
+            }
+            pr.vx *= Math.pow(0.84, step);
+            pr.vy *= Math.pow(0.84, step);
+            if (pr.ageMs >= pr.delayedLockMs) {
+              pr.lockedFired = true;
+              const ang = pr.lockAngle ?? Math.atan2(sim.py - 16 - pr.y, sim.px - pr.x);
+              const spd = pr.lockSpeed ?? 9.6;
+              pr.vx = Math.cos(ang) * spd;
+              pr.vy = Math.sin(ang) * spd;
+              spawnRing(pr.x, pr.y, 16, '#ffffff', 140);
+            }
+          }
+        }
+
+        // 2) Archimedean Vortex Orbit Spiral (expands or contracts in rotating spiral arms!)
+        if (
+          pr.vortexCx !== undefined &&
+          pr.vortexCy !== undefined &&
+          pr.vortexAng !== undefined &&
+          pr.vortexRadius !== undefined
+        ) {
+          pr.vortexAng += (pr.vortexAngVel ?? 0.045) * step;
+          pr.vortexRadius = Math.max(8, pr.vortexRadius + (pr.vortexRadVel ?? 1.6) * step);
+          const nx = pr.vortexCx + Math.cos(pr.vortexAng) * pr.vortexRadius;
+          const ny = pr.vortexCy + Math.sin(pr.vortexAng) * pr.vortexRadius;
+          pr.vx = (nx - pr.x) / Math.max(0.25, step);
+          pr.vy = (ny - pr.y) / Math.max(0.25, step);
+        }
+
+        // 3) 90° Right-Angle Glitch Turn: snaps perpendicular toward player side!
+        if (pr.turnAtMs !== undefined && !pr.turned && pr.ageMs >= pr.turnAtMs) {
+          pr.turned = true;
+          const curSpd = pr.turnSpeed ?? Math.max(5.4, Math.hypot(pr.vx, pr.vy) * 1.18);
+          const curAng = Math.atan2(pr.vy, pr.vx);
+          const leftAng = curAng - Math.PI * 0.5;
+          const rightAng = curAng + Math.PI * 0.5;
+          const toPlayerX = sim.px - pr.x;
+          const toPlayerY = sim.py - 16 - pr.y;
+          const dotL = Math.cos(leftAng) * toPlayerX + Math.sin(leftAng) * toPlayerY;
+          const dotR = Math.cos(rightAng) * toPlayerX + Math.sin(rightAng) * toPlayerY;
+          const snapAng = dotL >= dotR ? leftAng : rightAng;
+          pr.vx = Math.cos(snapAng) * curSpd;
+          pr.vy = Math.sin(snapAng) * curSpd;
+          spawnRing(pr.x, pr.y, 18, '#ffffff', 150);
+        }
+
+        // 4) Decel Hover Minefield: brakes to near-stop then pops radial shrapnel!
+        if (pr.decelMineMs !== undefined) {
+          pr.vx *= Math.pow(0.91, step);
+          pr.vy *= Math.pow(0.91, step);
+          if (pr.ageMs >= pr.decelMineMs) {
+            pr.life = 0;
+            const mCnt = pr.mineBurstCount ?? 6;
+            spawnRing(pr.x, pr.y, 34, pr.color, 210);
+            for (let mi = 0; mi < mCnt; mi++) {
+              const ma = (mi / mCnt) * Math.PI * 2 + (now * 0.003);
+              newlySplitEnemyProjs.push({
+                x: pr.x,
+                y: pr.y,
+                vx: Math.cos(ma) * 4.6,
+                vy: Math.sin(ma) * 4.6,
+                life: 2400,
+                color: mi % 2 === 0 ? pr.color : '#fef08a',
+                kind: 'bolt',
+                radius: 4.5,
+              });
+            }
+          }
+        }
+
+        // 5) Mid-Flight Petal Bloom: blooms into dual-tone rotating flower petals!
+        if (pr.bloomAtMs !== undefined && !pr.bloomed && pr.ageMs >= pr.bloomAtMs) {
+          pr.bloomed = true;
+          const bCnt = pr.bloomCount ?? 6;
+          spawnRing(pr.x, pr.y, 28, pr.bloomAccent ?? pr.color, 200);
+          for (let bi = 0; bi < bCnt; bi++) {
+            const ba = (bi / bCnt) * Math.PI * 2;
+            newlySplitEnemyProjs.push({
+              x: pr.x,
+              y: pr.y,
+              vx: Math.cos(ba) * 3.8,
+              vy: Math.sin(ba) * 3.8,
+              life: 2600,
+              color: bi % 2 === 0 ? pr.color : (pr.bloomAccent ?? '#fde047'),
+              kind: 'orb',
+              radius: 5,
+              sineWave: true,
+              waveAmp: 1.8,
+              wavePhase: bi * 0.9,
+            });
+          }
+        }
 
         // Gentle Homing Spirit Skulls (Necro Acolyte)
         if (pr.homing) {

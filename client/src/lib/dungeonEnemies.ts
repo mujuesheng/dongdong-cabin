@@ -148,6 +148,31 @@ export interface EnemyProjectile {
   waveAmp?: number;
   wavePhase?: number;
   bouncesLeft?: number;
+  // ---- 5 Exotic Calamity Projectile Trajectory Modifiers ----
+  /** 1) Empress of Light Delayed Lock-On Spear: hovers with laser sight until delayedLockMs, then dashes at lockSpeed! */
+  delayedLockMs?: number;
+  lockSpeed?: number;
+  lockAngle?: number;
+  lockedFired?: boolean;
+  /** 2) Archimedean Spiral / Vortex Orbit: orbits around (vortexCx, vortexCy) while expanding/contracting! */
+  vortexCx?: number;
+  vortexCy?: number;
+  vortexAng?: number;
+  vortexRadius?: number;
+  vortexAngVel?: number;
+  vortexRadVel?: number;
+  /** 3) 90° Right-Angle Glitch Turn: snaps perpendicular toward player at turnAtMs! */
+  turnAtMs?: number;
+  turnSpeed?: number;
+  turned?: boolean;
+  /** 4) Decel Hover Minefield: brakes quickly to hover midair, then detonates into radial burst at decelMineMs! */
+  decelMineMs?: number;
+  mineBurstCount?: number;
+  /** 5) Mid-Flight Petal Bloom: blooms into a counter-rotating flower ring at bloomAtMs! */
+  bloomAtMs?: number;
+  bloomCount?: number;
+  bloomed?: boolean;
+  bloomAccent?: string;
 }
 
 // ============================================================================
@@ -2920,6 +2945,70 @@ export function drawEnemyProjectile(
   const y = Math.round(pr.y);
   const warnPulse = 1 + Math.sin(now / 55 + x * 0.05) * 0.14;
   const warnBright = Math.floor(now / 90) % 2 === 0;
+
+  // 1) Delayed Lock-On Prism Spear (Empress of Light / Time-Stop Blade): pulsing aim line while hovering!
+  if (pr.delayedLockMs !== undefined) {
+    const isHovering = !pr.lockedFired;
+    const ang = pr.lockAngle ?? Math.atan2(pr.vy, pr.vx);
+    ctx.save();
+    if (isHovering) {
+      ctx.globalAlpha = warnBright ? 0.72 : 0.34;
+      ctx.strokeStyle = pr.color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(Math.round(x + Math.cos(ang) * 280), Math.round(y + Math.sin(ang) * 280));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = 1;
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = isHovering ? 'rgba(254, 240, 138, 0.36)' : 'rgba(239, 68, 68, 0.42)';
+    ctx.fillRect(-14, -5, 28, 10);
+    // Crisp glowing pixel spear / lance blade
+    bevelRect(ctx, -11, -3, 18, 6, pr.color, INK);
+    bevelRect(ctx, 5, -4, 9, 8, '#fef08a', INK);
+    rect(ctx, -8, -1, 18, 2, '#ffffff');
+    ctx.restore();
+    return;
+  }
+
+  // 2) Decel Hover Minefield: pulsing spiked star-mine!
+  if (pr.decelMineMs !== undefined) {
+    const armed = (pr.ageMs ?? 0) > pr.decelMineMs * 0.45;
+    const blink = Math.floor(now / (armed ? 48 : 110)) % 2 === 0;
+    const r = pr.radius ?? 6;
+    ctx.save();
+    ctx.strokeStyle = blink ? '#fef08a' : '#f43f5e';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    // 4 pixel mine spikes
+    rect(ctx, x - r - 4, y - 1, (r + 4) * 2, 2, blink ? '#ffffff' : pr.color);
+    rect(ctx, x - 1, y - r - 4, 2, (r + 4) * 2, blink ? '#ffffff' : pr.color);
+    bevelRect(ctx, x - r, y - r, r * 2, r * 2, blink ? '#fef08a' : pr.color, INK);
+    rect(ctx, x - 2, y - 2, 4, 4, '#ffffff');
+    return;
+  }
+
+  // 3) 90° Right-Angle Glitch Turn Bolt: crisp neon cyber diamond!
+  if (pr.turnAtMs !== undefined) {
+    const r = (pr.radius ?? 6) + 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI * 0.25);
+    bevelRect(ctx, -r, -r, r * 2, r * 2, pr.turned ? '#fef08a' : pr.color, INK);
+    rect(ctx, -2, -2, 4, 4, '#ffffff');
+    ctx.restore();
+    if (!pr.turned && (pr.ageMs ?? 0) > pr.turnAtMs * 0.65) {
+      rect(ctx, x - r - 3, y - 1, (r + 3) * 2, 2, '#ffffff');
+    }
+    return;
+  }
 
   if (kind === 'bolt') {
     const ang = Math.atan2(pr.vy, pr.vx);

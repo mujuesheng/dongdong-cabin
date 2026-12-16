@@ -3,15 +3,14 @@ import type { EnemyKind } from './dungeonEnemies';
 import type { BossVariant } from './roguelikeDungeon';
 
 // ============================================================================
-// 《东东的小屋》 Calamity-Grade 24 Independent Biome Boss AI Scripts
+// 《东东的小屋》 Calamity-Grade 24 Independent Biome Boss AI Scripts (v2)
 // ============================================================================
-// Every single one of the 24 dungeon biomes (covering all 55 named bosses!)
-// executes its OWN deterministic, learnable, high-intensity 3-Phase Calamity
-// combat choreography:
-//   • Phase 1 (100%–55%): Signature rhythm & clear visual telegraphs
-//   • Phase 2 (55%–25% · 灾厄觉醒): Enraged roar + multi-part combos & hazards
-//   • Phase 3 (≤25% · 终局绝望): Desperation bullet-hell / laser grid finale
-//     culminating in a rewarding 2.2s stagger-punish window (1.6× damage!)
+// Designed around Hollow Knight + Terraria Calamity musical combat rhythm:
+//   • Distinct signature telegraph BEFORE every move
+//   • Clear, skill-rewarding counterplay (jump arcs, Pogo wheels, escape gaps,
+//     vertical platforms over floor hazards, dash-through aim-locked spears)
+//   • 5 Exotic Projectile Trajectories + 5 Signature Dash Trajectories +
+//     5 Mechanic-Changing Arena Specialties tailored uniquely to all 24 biomes!
 // ============================================================================
 
 export type BossMovementMode =
@@ -20,54 +19,65 @@ export type BossMovementMode =
   | 'blink_assassin'
   | 'juggernaut_tank';
 
+export type BossDashStyle =
+  | 'straight'
+  | 'swoop_arc'
+  | 'zigzag_blitz'
+  | 'boomerang_dive'
+  | 'pinball_ricochet'
+  | 'figure8_ram';
+
+export type BossFloorZoneTheme = 'magma' | 'acid' | 'frost' | 'void';
+
 export type BossMoveKind =
-  | 'chain_dash'       // Multi-segment red-rail telegraphed high-speed dashes
-  | 'laser_grid'       // DoG-style horizontal + vertical warning lines -> lethal laser grid
-  | 'sweep_beam'       // Moon-Lord / SCal rotating sweeping pixel gigabeam
-  | 'pillar_barrage'   // Yharon Flarenado / Vine / Holy Lance vertical hazard columns
-  | 'curtain_wave'     // SCal bullet-hell horizontal or top-down wave wall with safe gaps
-  | 'ring_burst'       // 12–20 way expanding / rotating double-spiral projectile rings
-  | 'teleport_ambush'  // Rift warning circle -> instant blink slash + cross burst
-  | 'meteor_rain'      // Targeted angled bombardment (bombs/eggs/meteors splitting on impact!)
-  | 'boomerang_storm'  // Curving returning blades / gears / anchors / chalks
-  | 'orbit_shield'     // Summons 3–4 orbiting shield cores (55% DR until shattered -> 1.6× stun!)
-  | 'slam_quake'       // Multi-hop heavy ground slam unleashing twin tall shockwaves
-  | 'homing_swarm'     // Curved homing soul/bat/drone/firefly volley forcing constant movement
-  | 'bouncing_chaos'   // Ricocheting wall/floor bounce orbs (dice/candy/chalk/sunballs)
-  | 'summon_escorts';  // Summons 2 biome-themed minions (capped cleanly at max 3 active)
+  | 'chain_dash'         // Multi-segment / signature curved-trajectory dashes (dashStyle!)
+  | 'laser_grid'         // DoG-style horizontal + vertical warning lines -> lethal laser grid
+  | 'sweep_beam'         // Moon-Lord / SCal rotating sweeping pixel gigabeam
+  | 'pillar_barrage'     // Yharon Flarenado / Vine / Holy Lance vertical hazard columns
+  | 'curtain_wave'       // SCal bullet-hell horizontal or top-down wave wall with safe gaps
+  | 'ring_burst'         // 12–20 way expanding / rotating double-spiral projectile rings
+  | 'teleport_ambush'    // Rift warning circle -> instant blink slash + cross burst
+  | 'meteor_rain'        // Targeted angled bombardment (bombs/eggs/meteors splitting on impact!)
+  | 'boomerang_storm'    // Curving returning blades / gears / anchors / chalks
+  | 'orbit_shield'       // Summons 3–4 orbiting shield cores (55% DR until shattered -> 1.6× stun!)
+  | 'slam_quake'         // Multi-hop heavy ground slam unleashing twin tall shockwaves
+  | 'homing_swarm'       // Curved homing soul/bat/drone/firefly volley forcing constant movement
+  | 'bouncing_chaos'     // Ricocheting wall/floor bounce orbs (dice/candy/chalk/sunballs)
+  | 'summon_escorts'     // Summons 2 biome-themed minions (capped cleanly at max 3 active)
+  // ---- 5 Exotic Projectile Trajectory Moves ----
+  | 'spear_array'        // Empress of Light hovering lock-on prism spear array with aim lines!
+  | 'vortex_spiral'      // Expanding / contracting Archimedean spiral vortex arms!
+  | 'glitch_turn_volley' // 90° right-angle mid-air glitch snapping bolts!
+  | 'minefield_burst'    // High-speed braking hover-minefield detonating in radial shrapnel!
+  | 'bloom_petals'       // Mid-flight blooming dual-tone counter-rotating lotus petals!
+  // ---- 5 Mechanic-Changing Arena Specialties ----
+  | 'gravity_vortex'     // Spinning pixel black hole pulling player inward + spiral barrage!
+  | 'time_stop_barrage'  // Clockwork octagon time-freeze arranging spears around player -> shatter fire!
+  | 'floor_hazard_zone'  // Ignites/freezes 60% of arena floor for 4s forcing aerial platform play!
+  | 'phantom_pincer'     // Spawns translucent Boss phantoms on opposite flanks for synchronized pincer!
+  | 'arena_sweeper';     // Giant spinning gears/boulders rolling across floor & ceiling (Pogo-able!)
 
 export interface BossMoveSpec {
   kind: BossMoveKind;
-  /** Number of chained dashes / rings / beams / pillars / waves */
   count?: number;
-  /** Telegraph warning duration in ms (fair, readable, crisp!) */
   telegraphMs?: number;
-  /** Speed multiplier for projectiles/dashes */
   speed?: number;
-  /** Extra spacing/count parameter (e.g., orbs per ring, grid density) */
   density?: number;
-  /** Recovery pause in ms after this move (shorter in P2/P3!) */
   recoverMs?: number;
-  /** True for horizontal+vertical grid or dual-axis curtain */
   dualAxis?: boolean;
-  /** True for sine-wave / splitting projectiles */
   special?: boolean;
+  dashStyle?: BossDashStyle;
+  zoneTheme?: BossFloorZoneTheme;
 }
 
 export interface BiomeBossAIScript {
   biomeId: BiomeBackdropStyle;
-  /** Short badass combat trait badge shown on Boss HUD */
   combatBadge: string;
   movementMode: BossMovementMode;
-  /** Base hover height above floor for hover_weaver / blink_assassin (px) */
   hoverHeight: number;
-  /** Calamity difficulty tempo multiplier (higher = snappier cadence) */
   tempoMult: number;
-  /** Bonus HP multiplier so players experience all 3 Calamity phases */
   hpMult: number;
-  /** Orbiting shield core count when orbit_shield activates (0 = none) */
   shieldCoreCount: number;
-  /** Biome-native minion kind summoned by summon_escorts */
   escortKind: EnemyKind;
   p1Cycle: readonly BossMoveSpec[];
   p2Cycle: readonly BossMoveSpec[];
@@ -75,13 +85,13 @@ export interface BiomeBossAIScript {
 }
 
 // ============================================================================
-// Complete 24 Independent Biome Boss AI Scripts (Handcrafted per Biome Theme!)
+// Complete 24 Independent Biome Boss AI Scripts (Unique Rhythm + Mechanics!)
 // ============================================================================
 export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAIScript>> = {
-  // 01. 绒森古林 — 彩蛋兔王 / 狂暴古树精 / 森林狼王 (Yharon-style Hunter + Cluster Egg Barrage)
+  // 01. 绒森古林 — 回旋狼扑 + 花瓣绽放 + 藤蔓冲天柱
   forest: {
     biomeId: 'forest',
-    combatBadge: '古藤猎杀 · 分裂轰炸',
+    combatBadge: '回旋古藤 · 花瓣绽放',
     movementMode: 'grounded_hunter',
     hoverHeight: 0,
     tempoMult: 1.21,
@@ -89,30 +99,27 @@ export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAI
     shieldCoreCount: 0,
     escortKind: 'slime',
     p1Cycle: [
-      { kind: 'chain_dash', count: 2, telegraphMs: 360, speed: 9.2, recoverMs: 520 },
-      { kind: 'meteor_rain', count: 5, telegraphMs: 420, speed: 4.5, special: true, recoverMs: 560 },
-      { kind: 'pillar_barrage', count: 4, telegraphMs: 680, recoverMs: 520 },
-      { kind: 'slam_quake', count: 2, speed: 5.0, recoverMs: 620 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 1, telegraphMs: 420, recoverMs: 440 },
+      { kind: 'bloom_petals', count: 4, density: 6, speed: 4.5, telegraphMs: 360, recoverMs: 420 },
+      { kind: 'pillar_barrage', count: 5, telegraphMs: 620, recoverMs: 420 },
     ],
     p2Cycle: [
-      { kind: 'chain_dash', count: 4, telegraphMs: 280, speed: 10.8, recoverMs: 420 },
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 580, recoverMs: 420 },
-      { kind: 'meteor_rain', count: 8, telegraphMs: 360, speed: 5.1, special: true, recoverMs: 460 },
-      { kind: 'ring_burst', count: 2, density: 14, speed: 4.6, recoverMs: 460 },
-      { kind: 'slam_quake', count: 3, speed: 5.6, recoverMs: 540 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 2, telegraphMs: 360, recoverMs: 360 },
+      { kind: 'bloom_petals', count: 6, density: 6, speed: 5.0, telegraphMs: 320, recoverMs: 360 },
+      { kind: 'meteor_rain', count: 8, telegraphMs: 340, speed: 5.2, special: true, recoverMs: 360 },
+      { kind: 'summon_escorts', count: 2, recoverMs: 420 },
     ],
     p3DesperationCycle: [
-      { kind: 'pillar_barrage', count: 7, telegraphMs: 540, recoverMs: 320 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 240, speed: 11.6, recoverMs: 300 },
-      { kind: 'meteor_rain', count: 10, telegraphMs: 320, speed: 5.5, special: true, recoverMs: 320 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 5.0, recoverMs: 360 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 2, telegraphMs: 320, recoverMs: 280 },
+      { kind: 'bloom_petals', count: 7, density: 8, speed: 5.4, telegraphMs: 280, recoverMs: 280 },
+      { kind: 'pillar_barrage', count: 7, telegraphMs: 520, recoverMs: 280 },
     ],
   },
 
-  // 02. 遗忘古寺 — 远古石巨人 / 太阳大祭司 (Golem Quakes + Blazing Solar Sweep Beams)
+  // 02. 遗迹神庙 — 全屏巨型石轮(可下劈弹刀) + U型烈日俯冲 + 棱镜圣矛阵
   temple: {
     biomeId: 'temple',
-    combatBadge: '烈阳巨像 · 日蚀光束',
+    combatBadge: '神庙石轮 · 烈日圣矛',
     movementMode: 'juggernaut_tank',
     hoverHeight: 0,
     tempoMult: 1.18,
@@ -120,666 +127,615 @@ export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAI
     shieldCoreCount: 3,
     escortKind: 'crawler',
     p1Cycle: [
-      { kind: 'slam_quake', count: 2, speed: 4.9, recoverMs: 560 },
-      { kind: 'sweep_beam', count: 1, telegraphMs: 740, speed: 1.0, recoverMs: 600 },
-      { kind: 'ring_burst', count: 2, density: 12, speed: 4.3, recoverMs: 520 },
-      { kind: 'pillar_barrage', count: 5, telegraphMs: 660, recoverMs: 560 },
+      { kind: 'arena_sweeper', speed: 5.8, telegraphMs: 520, recoverMs: 440 },
+      { kind: 'spear_array', count: 6, speed: 9.0, telegraphMs: 420, recoverMs: 440 },
+      { kind: 'slam_quake', count: 2, speed: 5.0, recoverMs: 440 },
     ],
     p2Cycle: [
-      { kind: 'orbit_shield', count: 3, recoverMs: 360 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 640, speed: 1.25, recoverMs: 460 },
-      { kind: 'slam_quake', count: 3, speed: 5.6, recoverMs: 480 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 4.8, special: true, recoverMs: 440 },
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 580, recoverMs: 460 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 320 },
+      { kind: 'arena_sweeper', speed: 6.6, dualAxis: true, telegraphMs: 460, recoverMs: 360 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 360, recoverMs: 360 },
+      { kind: 'spear_array', count: 8, speed: 9.6, dualAxis: true, telegraphMs: 380, recoverMs: 360 },
     ],
     p3DesperationCycle: [
-      { kind: 'sweep_beam', count: 2, telegraphMs: 580, speed: 1.4, dualAxis: true, recoverMs: 320 },
-      { kind: 'pillar_barrage', count: 7, telegraphMs: 540, recoverMs: 300 },
-      { kind: 'slam_quake', count: 3, speed: 6.2, recoverMs: 340 },
-      { kind: 'ring_burst', count: 3, density: 18, speed: 5.2, recoverMs: 360 },
+      { kind: 'arena_sweeper', speed: 7.2, dualAxis: true, special: true, telegraphMs: 420, recoverMs: 280 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 320, recoverMs: 280 },
+      { kind: 'spear_array', count: 10, speed: 10.4, dualAxis: true, special: true, telegraphMs: 340, recoverMs: 280 },
     ],
   },
 
-  // 03. 极地雪原 — 暴雪雪人王 / 霜尾雪狐大将 / 冰晶哨兵 (Cryogen Shield + Ice Laser Grid + Blizzard Curtain)
+  // 03. 极寒雪原 — 极寒冰刺封地 + 弹珠连环撞墙 + 急刹冰晶雷区
   snow: {
     biomeId: 'snow',
-    combatBadge: '永冻冰网 · 暴雪帘幕',
-    movementMode: 'hover_weaver',
-    hoverHeight: 54,
+    combatBadge: '极寒封地 · 冰雷弹珠',
+    movementMode: 'grounded_hunter',
+    hoverHeight: 0,
     tempoMult: 1.22,
-    hpMult: 1.28,
+    hpMult: 1.3,
     shieldCoreCount: 3,
     escortKind: 'frostWisp',
     p1Cycle: [
-      { kind: 'curtain_wave', count: 2, density: 7, speed: 4.2, recoverMs: 560 },
-      { kind: 'laser_grid', count: 1, density: 3, telegraphMs: 780, recoverMs: 580 },
-      { kind: 'ring_burst', count: 2, density: 12, speed: 4.4, special: true, recoverMs: 520 },
-      { kind: 'chain_dash', count: 2, telegraphMs: 340, speed: 9.5, recoverMs: 520 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'frost', telegraphMs: 580, recoverMs: 440 },
+      { kind: 'minefield_burst', count: 6, speed: 7.0, telegraphMs: 360, recoverMs: 420 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 11.4, telegraphMs: 400, recoverMs: 440 },
     ],
     p2Cycle: [
-      { kind: 'orbit_shield', count: 3, recoverMs: 340 },
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 680, dualAxis: true, recoverMs: 460 },
-      { kind: 'curtain_wave', count: 3, density: 8, speed: 4.8, dualAxis: true, recoverMs: 440 },
-      { kind: 'boomerang_storm', count: 5, speed: 5.6, recoverMs: 440 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 280, speed: 10.6, recoverMs: 460 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 300 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'frost', telegraphMs: 520, recoverMs: 360 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 12.6, telegraphMs: 340, recoverMs: 360 },
+      { kind: 'minefield_burst', count: 8, speed: 7.6, special: true, telegraphMs: 320, recoverMs: 360 },
     ],
     p3DesperationCycle: [
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 620, dualAxis: true, recoverMs: 300 },
-      { kind: 'curtain_wave', count: 3, density: 9, speed: 5.2, dualAxis: true, recoverMs: 320 },
-      { kind: 'ring_burst', count: 3, density: 18, speed: 5.0, special: true, recoverMs: 340 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'frost', telegraphMs: 460, recoverMs: 280 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 13.4, telegraphMs: 300, recoverMs: 280 },
+      { kind: 'minefield_burst', count: 10, speed: 8.2, special: true, telegraphMs: 280, recoverMs: 280 },
     ],
   },
 
-  // 04. 荧光菌林 — 剧毒巨菌王 / 幽光孢子后 (Crabulon / Spore Bullet Hell + Sine Homing Swarm)
+  // 04. 幽光菌林 — 毒沼地面封锁 + 阿基米德螺旋孢云 + 花瓣孢子 + 引力孢涡
   fungal: {
     biomeId: 'fungal',
-    combatBadge: '剧毒菌毯 · 幻蝶追踪',
+    combatBadge: '毒孢星璇 · 菌雾漩涡',
     movementMode: 'hover_weaver',
-    hoverHeight: 46,
-    tempoMult: 1.21,
-    hpMult: 1.26,
+    hoverHeight: 58,
+    tempoMult: 1.2,
+    hpMult: 1.28,
     shieldCoreCount: 0,
     escortKind: 'fungalSpore',
     p1Cycle: [
-      { kind: 'ring_burst', count: 2, density: 14, speed: 3.9, special: true, recoverMs: 520 },
-      { kind: 'homing_swarm', count: 5, speed: 3.6, recoverMs: 560 },
-      { kind: 'bouncing_chaos', count: 6, speed: 4.2, recoverMs: 520 },
-      { kind: 'summon_escorts', count: 2, recoverMs: 620 },
+      { kind: 'vortex_spiral', count: 4, density: 12, speed: 1.9, telegraphMs: 380, recoverMs: 440 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'acid', telegraphMs: 580, recoverMs: 440 },
+      { kind: 'bloom_petals', count: 5, density: 6, speed: 4.4, telegraphMs: 360, recoverMs: 420 },
     ],
     p2Cycle: [
-      { kind: 'ring_burst', count: 3, density: 16, speed: 4.4, special: true, recoverMs: 420 },
-      { kind: 'homing_swarm', count: 7, speed: 4.1, recoverMs: 440 },
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 600, recoverMs: 420 },
-      { kind: 'bouncing_chaos', count: 9, speed: 4.8, recoverMs: 440 },
-      { kind: 'curtain_wave', count: 2, density: 8, speed: 4.5, recoverMs: 440 },
+      { kind: 'gravity_vortex', telegraphMs: 540, recoverMs: 380 },
+      { kind: 'vortex_spiral', count: 5, density: 15, speed: 2.2, telegraphMs: 340, recoverMs: 360 },
+      { kind: 'bloom_petals', count: 6, density: 8, speed: 4.8, telegraphMs: 320, recoverMs: 360 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'acid', telegraphMs: 500, recoverMs: 360 },
     ],
     p3DesperationCycle: [
-      { kind: 'ring_burst', count: 4, density: 18, speed: 4.8, special: true, recoverMs: 300 },
-      { kind: 'homing_swarm', count: 9, speed: 4.4, recoverMs: 300 },
-      { kind: 'bouncing_chaos', count: 12, speed: 5.2, recoverMs: 320 },
+      { kind: 'gravity_vortex', telegraphMs: 480, recoverMs: 300 },
+      { kind: 'vortex_spiral', count: 6, density: 18, speed: 2.5, telegraphMs: 300, recoverMs: 280 },
+      { kind: 'bloom_petals', count: 7, density: 8, speed: 5.2, telegraphMs: 280, recoverMs: 280 },
     ],
   },
 
-  // 05. 迷雾毒沼 — 沼泽巨蛙王 / 鳄甲统领 (Relentless Frog Leap Quakes + Acid Rain + Tongue Dash)
+  // 05. 剧毒沼泽 — 毒沼封地 + 回旋鳄扑 + 急刹毒雷 + 毒球滚轮
   swamp: {
     biomeId: 'swamp',
-    combatBadge: '毒沼震击 · 极速飞舌',
-    movementMode: 'grounded_hunter',
+    combatBadge: '腐沼回旋 · 毒雷滚球',
+    movementMode: 'juggernaut_tank',
     hoverHeight: 0,
-    tempoMult: 1.24,
-    hpMult: 1.28,
+    tempoMult: 1.2,
+    hpMult: 1.34,
     shieldCoreCount: 0,
     escortKind: 'acidPuffer',
     p1Cycle: [
-      { kind: 'slam_quake', count: 3, speed: 4.8, recoverMs: 540 },
-      { kind: 'chain_dash', count: 2, telegraphMs: 340, speed: 9.8, recoverMs: 500 },
-      { kind: 'meteor_rain', count: 6, telegraphMs: 400, speed: 4.4, special: true, recoverMs: 540 },
-      { kind: 'pillar_barrage', count: 5, telegraphMs: 640, recoverMs: 520 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'acid', telegraphMs: 580, recoverMs: 440 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 1, telegraphMs: 420, recoverMs: 440 },
+      { kind: 'minefield_burst', count: 6, speed: 6.8, telegraphMs: 360, recoverMs: 420 },
     ],
     p2Cycle: [
-      { kind: 'slam_quake', count: 4, speed: 5.6, recoverMs: 440 },
-      { kind: 'chain_dash', count: 4, telegraphMs: 260, speed: 11.2, recoverMs: 400 },
-      { kind: 'pillar_barrage', count: 7, telegraphMs: 560, recoverMs: 420 },
-      { kind: 'meteor_rain', count: 9, telegraphMs: 340, speed: 5.0, special: true, recoverMs: 440 },
-      { kind: 'summon_escorts', count: 2, recoverMs: 500 },
+      { kind: 'arena_sweeper', speed: 6.2, dualAxis: true, telegraphMs: 480, recoverMs: 360 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'acid', telegraphMs: 520, recoverMs: 360 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 2, telegraphMs: 360, recoverMs: 360 },
+      { kind: 'minefield_burst', count: 8, speed: 7.4, special: true, telegraphMs: 320, recoverMs: 360 },
     ],
     p3DesperationCycle: [
-      { kind: 'chain_dash', count: 5, telegraphMs: 230, speed: 11.8, recoverMs: 280 },
-      { kind: 'slam_quake', count: 4, speed: 6.2, recoverMs: 300 },
-      { kind: 'pillar_barrage', count: 8, telegraphMs: 520, recoverMs: 300 },
-      { kind: 'meteor_rain', count: 11, telegraphMs: 300, speed: 5.4, special: true, recoverMs: 320 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'acid', telegraphMs: 460, recoverMs: 280 },
+      { kind: 'arena_sweeper', speed: 7.0, dualAxis: true, telegraphMs: 420, recoverMs: 280 },
+      { kind: 'minefield_burst', count: 10, speed: 8.0, special: true, telegraphMs: 280, recoverMs: 280 },
     ],
   },
 
-  // 06. 甜心糖果镇 — 奶油蛋糕魔像 / 软糖熊霸主 (Queen Slime Bouncing Pinball Hell + Cluster Candy)
+  // 06. 糖果奇境 — 弹珠糖果连撞 + 糖霜花瓣 + 巨型糖球滚轮 + 礼花雷区
   candy: {
     biomeId: 'candy',
-    combatBadge: '彩虹弹珠 · 糖霜重压',
+    combatBadge: '糖果弹珠 · 礼花爆绽',
     movementMode: 'juggernaut_tank',
     hoverHeight: 0,
-    tempoMult: 1.23,
-    hpMult: 1.30,
-    shieldCoreCount: 0,
+    tempoMult: 1.22,
+    hpMult: 1.32,
+    shieldCoreCount: 3,
     escortKind: 'candyBazooka',
     p1Cycle: [
-      { kind: 'bouncing_chaos', count: 8, speed: 4.5, recoverMs: 520 },
-      { kind: 'slam_quake', count: 3, speed: 5.0, recoverMs: 540 },
-      { kind: 'meteor_rain', count: 6, telegraphMs: 400, speed: 4.5, special: true, recoverMs: 520 },
-      { kind: 'ring_burst', count: 2, density: 14, speed: 4.4, recoverMs: 500 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 11.4, telegraphMs: 420, recoverMs: 440 },
+      { kind: 'bloom_petals', count: 5, density: 6, speed: 4.6, telegraphMs: 360, recoverMs: 420 },
+      { kind: 'arena_sweeper', speed: 6.0, telegraphMs: 500, recoverMs: 420 },
     ],
     p2Cycle: [
-      { kind: 'bouncing_chaos', count: 12, speed: 5.2, recoverMs: 420 },
-      { kind: 'slam_quake', count: 4, speed: 5.8, recoverMs: 420 },
-      { kind: 'meteor_rain', count: 9, telegraphMs: 340, speed: 5.0, special: true, recoverMs: 420 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 290, speed: 10.2, recoverMs: 440 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 4.9, recoverMs: 420 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 300 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 12.6, telegraphMs: 340, recoverMs: 360 },
+      { kind: 'minefield_burst', count: 8, speed: 7.6, special: true, telegraphMs: 320, recoverMs: 360 },
+      { kind: 'bloom_petals', count: 6, density: 8, speed: 5.0, telegraphMs: 300, recoverMs: 360 },
     ],
     p3DesperationCycle: [
-      { kind: 'bouncing_chaos', count: 16, speed: 5.6, recoverMs: 300 },
-      { kind: 'slam_quake', count: 4, speed: 6.4, recoverMs: 300 },
-      { kind: 'meteor_rain', count: 12, telegraphMs: 300, speed: 5.5, special: true, recoverMs: 300 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 13.6, telegraphMs: 300, recoverMs: 280 },
+      { kind: 'arena_sweeper', speed: 7.0, dualAxis: true, telegraphMs: 420, recoverMs: 280 },
+      { kind: 'bloom_petals', count: 8, density: 8, speed: 5.4, telegraphMs: 280, recoverMs: 280 },
     ],
   },
 
-  // 07. 樱花狐社 — 绯樱九尾巫女 / 风铃剑圣 (Blink Iaido Assassin + Kitsune Foxfire + Returning Wind Blades)
+  // 07. 绯樱神域 — Z字三连折斩 + 镜像九尾夹击 + 绯樱花瓣绽放 + 悬停樱刃阵
   sakura: {
     biomeId: 'sakura',
-    combatBadge: '绯樱居合 · 九尾狐火',
+    combatBadge: 'Z字樱闪 · 幻影九尾',
     movementMode: 'blink_assassin',
-    hoverHeight: 38,
+    hoverHeight: 46,
     tempoMult: 1.28,
-    hpMult: 1.28,
+    hpMult: 1.32,
     shieldCoreCount: 0,
     escortKind: 'boomerangFox',
     p1Cycle: [
-      { kind: 'teleport_ambush', count: 2, telegraphMs: 520, speed: 5.2, recoverMs: 500 },
-      { kind: 'boomerang_storm', count: 5, speed: 5.6, recoverMs: 480 },
-      { kind: 'homing_swarm', count: 5, speed: 4.0, recoverMs: 520 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 300, speed: 10.6, recoverMs: 480 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 1, telegraphMs: 400, recoverMs: 420 },
+      { kind: 'bloom_petals', count: 5, density: 6, speed: 4.8, telegraphMs: 340, recoverMs: 400 },
+      { kind: 'phantom_pincer', count: 2, speed: 9.8, telegraphMs: 520, recoverMs: 420 },
     ],
     p2Cycle: [
-      { kind: 'teleport_ambush', count: 4, telegraphMs: 430, speed: 5.8, recoverMs: 380 },
-      { kind: 'chain_dash', count: 4, telegraphMs: 240, speed: 11.8, recoverMs: 380 },
-      { kind: 'boomerang_storm', count: 7, speed: 6.2, recoverMs: 400 },
-      { kind: 'homing_swarm', count: 7, speed: 4.4, recoverMs: 400 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 5.0, special: true, recoverMs: 400 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 340, recoverMs: 340 },
+      { kind: 'phantom_pincer', count: 2, speed: 11.0, telegraphMs: 460, recoverMs: 340 },
+      { kind: 'spear_array', count: 8, speed: 9.8, special: true, telegraphMs: 360, recoverMs: 340 },
+      { kind: 'bloom_petals', count: 7, density: 8, speed: 5.2, telegraphMs: 300, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'teleport_ambush', count: 5, telegraphMs: 380, speed: 6.2, recoverMs: 260 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 220, speed: 12.4, recoverMs: 260 },
-      { kind: 'boomerang_storm', count: 9, speed: 6.6, recoverMs: 280 },
-      { kind: 'ring_burst', count: 3, density: 18, speed: 5.4, special: true, recoverMs: 300 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 300, recoverMs: 260 },
+      { kind: 'phantom_pincer', count: 2, speed: 12.2, telegraphMs: 420, recoverMs: 260 },
+      { kind: 'spear_array', count: 10, speed: 10.6, dualAxis: true, special: true, telegraphMs: 320, recoverMs: 260 },
     ],
   },
 
-  // 08. 隐藏·像素积木屋 — 巨型泰迪机甲 / 骰子魔术师 (Chaos Ricochet Dice + Homing Button Missiles + Toy Laser Grid)
+  // 08. 隐藏·玩具箱 — 弹珠撞墙 + 双轨发条锯轮 + 90°直角骰子 + 急刹玩具雷
   toybox: {
     biomeId: 'toybox',
-    combatBadge: '六面幻弹 · 纽扣导弹',
-    movementMode: 'juggernaut_tank',
-    hoverHeight: 0,
+    combatBadge: '弹珠发条 · 折转雷阵',
+    movementMode: 'hover_weaver',
+    hoverHeight: 44,
     tempoMult: 1.28,
     hpMult: 1.38,
     shieldCoreCount: 3,
-    escortKind: 'sawDrone',
+    escortKind: 'mimicBox',
     p1Cycle: [
-      { kind: 'bouncing_chaos', count: 9, speed: 4.8, recoverMs: 480 },
-      { kind: 'homing_swarm', count: 6, speed: 4.1, recoverMs: 500 },
-      { kind: 'laser_grid', count: 1, density: 3, telegraphMs: 720, dualAxis: true, recoverMs: 520 },
-      { kind: 'boomerang_storm', count: 5, speed: 5.4, recoverMs: 480 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 11.8, telegraphMs: 380, recoverMs: 420 },
+      { kind: 'arena_sweeper', speed: 6.2, dualAxis: true, telegraphMs: 480, recoverMs: 420 },
+      { kind: 'glitch_turn_volley', count: 7, speed: 5.4, telegraphMs: 360, recoverMs: 420 },
     ],
     p2Cycle: [
-      { kind: 'orbit_shield', count: 3, recoverMs: 320 },
-      { kind: 'bouncing_chaos', count: 13, speed: 5.4, recoverMs: 400 },
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 640, dualAxis: true, recoverMs: 420 },
-      { kind: 'homing_swarm', count: 8, speed: 4.5, recoverMs: 400 },
-      { kind: 'meteor_rain', count: 9, telegraphMs: 340, speed: 5.2, special: true, recoverMs: 420 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 300 },
+      { kind: 'arena_sweeper', speed: 7.0, dualAxis: true, special: true, telegraphMs: 440, recoverMs: 340 },
+      { kind: 'minefield_burst', count: 9, speed: 7.8, special: true, telegraphMs: 320, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 13.0, telegraphMs: 320, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 580, dualAxis: true, recoverMs: 280 },
-      { kind: 'bouncing_chaos', count: 16, speed: 5.8, recoverMs: 280 },
-      { kind: 'homing_swarm', count: 10, speed: 4.8, recoverMs: 280 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 14.0, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'glitch_turn_volley', count: 10, speed: 6.2, dualAxis: true, telegraphMs: 300, recoverMs: 260 },
+      { kind: 'arena_sweeper', speed: 7.6, dualAxis: true, special: true, telegraphMs: 380, recoverMs: 260 },
     ],
   },
 
-  // 09. 暗影骑士堡 — 大骑士长 / 暗黑双刃狼卫 / 幽灵王座 (Hollow Knight x Calamitas Knight Relentless Rush)
+  // 09. 暗黑城堡 — Z字折返斩 + 镜像近卫夹击 + 悬停圣剑阵 + U型俯冲
   castle: {
     biomeId: 'castle',
-    combatBadge: '十字裂空 · 暗影连斩',
-    movementMode: 'blink_assassin',
-    hoverHeight: 24,
-    tempoMult: 1.30,
-    hpMult: 1.35,
-    shieldCoreCount: 0,
-    escortKind: 'skeletonWarrior',
-    p1Cycle: [
-      { kind: 'chain_dash', count: 3, telegraphMs: 310, speed: 10.6, recoverMs: 460 },
-      { kind: 'teleport_ambush', count: 2, telegraphMs: 480, speed: 5.4, recoverMs: 460 },
-      { kind: 'boomerang_storm', count: 6, speed: 5.8, recoverMs: 460 },
-      { kind: 'curtain_wave', count: 2, density: 8, speed: 4.8, recoverMs: 480 },
-    ],
-    p2Cycle: [
-      { kind: 'teleport_ambush', count: 4, telegraphMs: 400, speed: 6.0, recoverMs: 360 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 240, speed: 12.0, recoverMs: 360 },
-      { kind: 'curtain_wave', count: 3, density: 9, speed: 5.2, dualAxis: true, recoverMs: 380 },
-      { kind: 'boomerang_storm', count: 8, speed: 6.4, recoverMs: 380 },
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 540, recoverMs: 400 },
-    ],
-    p3DesperationCycle: [
-      { kind: 'chain_dash', count: 6, telegraphMs: 210, speed: 12.8, recoverMs: 260 },
-      { kind: 'teleport_ambush', count: 5, telegraphMs: 360, speed: 6.4, recoverMs: 260 },
-      { kind: 'curtain_wave', count: 3, density: 10, speed: 5.6, dualAxis: true, recoverMs: 280 },
-    ],
-  },
-
-  // 10. 紫晶矿窟 — 水晶巨蟹王 / 晶翼女皇 (Empress of Light Prism Grid + Orbiting Crystal Shield)
-  crystal: {
-    biomeId: 'crystal',
-    combatBadge: '虹光棱镜 · 晶核护盾',
-    movementMode: 'hover_weaver',
-    hoverHeight: 62,
-    tempoMult: 1.30,
-    hpMult: 1.36,
-    shieldCoreCount: 4,
-    escortKind: 'spiralWeaver',
-    p1Cycle: [
-      { kind: 'laser_grid', count: 1, density: 4, telegraphMs: 740, dualAxis: true, recoverMs: 500 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 4.8, special: true, recoverMs: 460 },
-      { kind: 'homing_swarm', count: 6, speed: 4.3, recoverMs: 480 },
-      { kind: 'sweep_beam', count: 1, telegraphMs: 680, speed: 1.2, recoverMs: 520 },
-    ],
-    p2Cycle: [
-      { kind: 'orbit_shield', count: 4, recoverMs: 320 },
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 640, dualAxis: true, recoverMs: 400 },
-      { kind: 'ring_burst', count: 4, density: 18, speed: 5.2, special: true, recoverMs: 380 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 580, speed: 1.45, recoverMs: 400 },
-      { kind: 'curtain_wave', count: 3, density: 9, speed: 5.2, recoverMs: 400 },
-    ],
-    p3DesperationCycle: [
-      { kind: 'laser_grid', count: 3, density: 5, telegraphMs: 560, dualAxis: true, recoverMs: 260 },
-      { kind: 'ring_burst', count: 4, density: 20, speed: 5.6, special: true, recoverMs: 280 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 520, speed: 1.6, dualAxis: true, recoverMs: 300 },
-    ],
-  },
-
-  // 11. 奇幻学院·晚自习 — 粉笔班主任 / 拖堂校长 / 期末试卷魔像 (Sniper Chalk Beams + Red-X Rain + Bell Quakes)
-  school: {
-    biomeId: 'school',
-    combatBadge: '后窗狙击 · 红叉轰炸',
-    movementMode: 'hover_weaver',
-    hoverHeight: 42,
-    tempoMult: 1.28,
-    hpMult: 1.34,
-    shieldCoreCount: 0,
-    escortKind: 'chalkSniper',
-    p1Cycle: [
-      { kind: 'sweep_beam', count: 1, telegraphMs: 680, speed: 1.15, recoverMs: 480 },
-      { kind: 'bouncing_chaos', count: 8, speed: 5.0, recoverMs: 480 },
-      { kind: 'meteor_rain', count: 7, telegraphMs: 380, speed: 4.8, special: true, recoverMs: 480 },
-      { kind: 'slam_quake', count: 2, speed: 5.4, recoverMs: 500 },
-    ],
-    p2Cycle: [
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 640, dualAxis: true, recoverMs: 400 },
-      { kind: 'meteor_rain', count: 10, telegraphMs: 320, speed: 5.4, special: true, recoverMs: 380 },
-      { kind: 'bouncing_chaos', count: 12, speed: 5.6, recoverMs: 400 },
-      { kind: 'summon_escorts', count: 2, recoverMs: 440 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 580, speed: 1.35, recoverMs: 400 },
-    ],
-    p3DesperationCycle: [
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 560, dualAxis: true, recoverMs: 280 },
-      { kind: 'meteor_rain', count: 14, telegraphMs: 280, speed: 5.8, special: true, recoverMs: 260 },
-      { kind: 'bouncing_chaos', count: 15, speed: 6.0, recoverMs: 280 },
-    ],
-  },
-
-  // 12. 深夜写字楼·996大厦 — 咖啡因总监 / PPT巨龙 / 暴走打印机 (Hyper-Caffeine 5x Dash + PPT Gigabeam + Toner Curtain)
-  office: {
-    biomeId: 'office',
-    combatBadge: '浓缩狂冲 · 饼图巨炮',
+    combatBadge: '暗影Z斩 · 镜像剑阵',
     movementMode: 'grounded_hunter',
     hoverHeight: 0,
-    tempoMult: 1.34,
-    hpMult: 1.34,
-    shieldCoreCount: 0,
-    escortKind: 'laserTurret',
-    p1Cycle: [
-      { kind: 'chain_dash', count: 3, telegraphMs: 290, speed: 11.2, recoverMs: 440 },
-      { kind: 'sweep_beam', count: 1, telegraphMs: 660, speed: 1.25, recoverMs: 480 },
-      { kind: 'curtain_wave', count: 2, density: 8, speed: 5.0, recoverMs: 460 },
-      { kind: 'laser_grid', count: 1, density: 4, telegraphMs: 700, recoverMs: 480 },
-    ],
-    p2Cycle: [
-      { kind: 'chain_dash', count: 5, telegraphMs: 220, speed: 12.4, recoverMs: 340 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 560, speed: 1.5, recoverMs: 380 },
-      { kind: 'curtain_wave', count: 3, density: 9, speed: 5.5, dualAxis: true, recoverMs: 360 },
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 600, dualAxis: true, recoverMs: 380 },
-      { kind: 'boomerang_storm', count: 7, speed: 6.2, recoverMs: 380 },
-    ],
-    p3DesperationCycle: [
-      { kind: 'chain_dash', count: 6, telegraphMs: 190, speed: 13.0, recoverMs: 240 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 500, speed: 1.65, dualAxis: true, recoverMs: 260 },
-      { kind: 'curtain_wave', count: 4, density: 10, speed: 5.8, dualAxis: true, recoverMs: 260 },
-    ],
-  },
-
-  // 13. 囚徒牢房 — 牢狱看守巨兽 / 铁链刽子手 (Iron Cage Pillars + Hook Chain Boomerangs + Executioner Cleave)
-  prison: {
-    biomeId: 'prison',
-    combatBadge: '铁牢封位 · 钩锁旋风',
-    movementMode: 'juggernaut_tank',
-    hoverHeight: 0,
     tempoMult: 1.28,
-    hpMult: 1.40,
-    shieldCoreCount: 0,
+    hpMult: 1.4,
+    shieldCoreCount: 3,
     escortKind: 'shieldKnight',
     p1Cycle: [
-      { kind: 'pillar_barrage', count: 5, telegraphMs: 620, recoverMs: 480 },
-      { kind: 'boomerang_storm', count: 6, speed: 5.8, recoverMs: 460 },
-      { kind: 'slam_quake', count: 3, speed: 5.4, recoverMs: 500 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 300, speed: 10.6, recoverMs: 460 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 1, telegraphMs: 380, recoverMs: 420 },
+      { kind: 'phantom_pincer', count: 2, speed: 10.2, telegraphMs: 500, recoverMs: 420 },
+      { kind: 'spear_array', count: 7, speed: 9.4, telegraphMs: 380, recoverMs: 400 },
     ],
     p2Cycle: [
-      { kind: 'pillar_barrage', count: 7, telegraphMs: 540, recoverMs: 380 },
-      { kind: 'boomerang_storm', count: 9, speed: 6.4, recoverMs: 380 },
-      { kind: 'chain_dash', count: 4, telegraphMs: 240, speed: 11.8, recoverMs: 360 },
-      { kind: 'slam_quake', count: 4, speed: 6.0, recoverMs: 380 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 5.2, recoverMs: 380 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 300 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 340, recoverMs: 340 },
+      { kind: 'phantom_pincer', count: 2, speed: 11.4, telegraphMs: 440, recoverMs: 340 },
+      { kind: 'spear_array', count: 9, speed: 10.0, dualAxis: true, telegraphMs: 360, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'pillar_barrage', count: 9, telegraphMs: 480, recoverMs: 260 },
-      { kind: 'boomerang_storm', count: 11, speed: 6.8, recoverMs: 260 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 210, speed: 12.6, recoverMs: 260 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 290, recoverMs: 260 },
+      { kind: 'phantom_pincer', count: 2, speed: 12.4, telegraphMs: 400, recoverMs: 260 },
+      { kind: 'spear_array', count: 11, speed: 10.8, dualAxis: true, special: true, telegraphMs: 320, recoverMs: 260 },
     ],
   },
 
-  // 14. 黄金金字塔 — 沙暴法老猫 / 圣甲虫巨像 (Desert Scourge Sandstorm Curtain + Bouncing Sun Orbs + Pharaoh Shield)
+  // 10. 水晶秘窟 — 光之女皇棱镜剑阵 + 90°直角折射 + 8字螺旋冲 + 星核护盾
+  crystal: {
+    biomeId: 'crystal',
+    combatBadge: '棱镜剑阵 · 8字折射',
+    movementMode: 'hover_weaver',
+    hoverHeight: 62,
+    tempoMult: 1.3,
+    hpMult: 1.42,
+    shieldCoreCount: 4,
+    escortKind: 'crystalGolem',
+    p1Cycle: [
+      { kind: 'spear_array', count: 7, speed: 9.6, special: true, telegraphMs: 400, recoverMs: 400 },
+      { kind: 'glitch_turn_volley', count: 8, speed: 5.6, dualAxis: true, telegraphMs: 360, recoverMs: 400 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 400, recoverMs: 420 },
+    ],
+    p2Cycle: [
+      { kind: 'orbit_shield', count: 4, recoverMs: 280 },
+      { kind: 'spear_array', count: 10, speed: 10.4, dualAxis: true, special: true, telegraphMs: 360, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 340, recoverMs: 340 },
+      { kind: 'glitch_turn_volley', count: 10, speed: 6.2, dualAxis: true, telegraphMs: 320, recoverMs: 340 },
+    ],
+    p3DesperationCycle: [
+      { kind: 'spear_array', count: 12, speed: 11.0, dualAxis: true, special: true, telegraphMs: 320, recoverMs: 260 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 300, recoverMs: 260 },
+      { kind: 'vortex_spiral', count: 5, density: 16, speed: 2.4, telegraphMs: 280, recoverMs: 260 },
+    ],
+  },
+
+  // 11. 校园奇谭 — 时停几何粉笔笼 + 90°粉笔急拐 + 全屏时钟滚轮 + 试卷雷区
+  school: {
+    biomeId: 'school',
+    combatBadge: '时停粉笔 · 考场雷阵',
+    movementMode: 'hover_weaver',
+    hoverHeight: 54,
+    tempoMult: 1.28,
+    hpMult: 1.38,
+    shieldCoreCount: 3,
+    escortKind: 'chalkSniper',
+    p1Cycle: [
+      { kind: 'time_stop_barrage', count: 9, speed: 9.4, telegraphMs: 780, recoverMs: 420 },
+      { kind: 'glitch_turn_volley', count: 8, speed: 5.6, telegraphMs: 360, recoverMs: 400 },
+      { kind: 'arena_sweeper', speed: 6.2, telegraphMs: 500, recoverMs: 420 },
+    ],
+    p2Cycle: [
+      { kind: 'orbit_shield', count: 3, recoverMs: 280 },
+      { kind: 'time_stop_barrage', count: 11, speed: 10.2, telegraphMs: 700, recoverMs: 340 },
+      { kind: 'minefield_burst', count: 8, speed: 7.6, special: true, telegraphMs: 320, recoverMs: 340 },
+      { kind: 'glitch_turn_volley', count: 10, speed: 6.2, dualAxis: true, telegraphMs: 320, recoverMs: 340 },
+    ],
+    p3DesperationCycle: [
+      { kind: 'time_stop_barrage', count: 13, speed: 11.0, telegraphMs: 640, recoverMs: 260 },
+      { kind: 'arena_sweeper', speed: 7.2, dualAxis: true, special: true, telegraphMs: 420, recoverMs: 260 },
+      { kind: 'minefield_burst', count: 10, speed: 8.2, special: true, telegraphMs: 280, recoverMs: 260 },
+    ],
+  },
+
+  // 12. 摸鱼大厦 — 双轨打印滚轮 + Z字PPT狂冲 + 需求雷区 + 90°KPI急拐
+  office: {
+    biomeId: 'office',
+    combatBadge: '卡纸滚轮 · Z字KPI斩',
+    movementMode: 'hover_weaver',
+    hoverHeight: 50,
+    tempoMult: 1.29,
+    hpMult: 1.4,
+    shieldCoreCount: 3,
+    escortKind: 'laserTurret',
+    p1Cycle: [
+      { kind: 'arena_sweeper', speed: 6.4, dualAxis: true, telegraphMs: 480, recoverMs: 420 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 1, telegraphMs: 380, recoverMs: 400 },
+      { kind: 'minefield_burst', count: 7, speed: 7.4, telegraphMs: 360, recoverMs: 400 },
+    ],
+    p2Cycle: [
+      { kind: 'orbit_shield', count: 3, recoverMs: 280 },
+      { kind: 'glitch_turn_volley', count: 9, speed: 6.0, dualAxis: true, telegraphMs: 340, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 320, recoverMs: 340 },
+      { kind: 'arena_sweeper', speed: 7.2, dualAxis: true, special: true, telegraphMs: 420, recoverMs: 340 },
+    ],
+    p3DesperationCycle: [
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'minefield_burst', count: 10, speed: 8.2, special: true, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'glitch_turn_volley', count: 11, speed: 6.6, dualAxis: true, telegraphMs: 280, recoverMs: 260 },
+    ],
+  },
+
+  // 13. 深渊牢狱 — 巨型铁球滚轮 + 回旋锁链扑 + 虚空牢狱封地 + 悬停刑矛阵
+  prison: {
+    biomeId: 'prison',
+    combatBadge: '铁球碾压 · 刑矛锁链',
+    movementMode: 'juggernaut_tank',
+    hoverHeight: 0,
+    tempoMult: 1.26,
+    hpMult: 1.45,
+    shieldCoreCount: 3,
+    escortKind: 'skeletonWarrior',
+    p1Cycle: [
+      { kind: 'arena_sweeper', speed: 6.4, telegraphMs: 500, recoverMs: 420 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 1, telegraphMs: 400, recoverMs: 420 },
+      { kind: 'spear_array', count: 7, speed: 9.4, telegraphMs: 380, recoverMs: 400 },
+    ],
+    p2Cycle: [
+      { kind: 'orbit_shield', count: 3, recoverMs: 280 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'void', telegraphMs: 520, recoverMs: 340 },
+      { kind: 'arena_sweeper', speed: 7.2, dualAxis: true, telegraphMs: 440, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 2, telegraphMs: 340, recoverMs: 340 },
+    ],
+    p3DesperationCycle: [
+      { kind: 'floor_hazard_zone', zoneTheme: 'void', telegraphMs: 460, recoverMs: 260 },
+      { kind: 'arena_sweeper', speed: 7.8, dualAxis: true, special: true, telegraphMs: 400, recoverMs: 260 },
+      { kind: 'spear_array', count: 10, speed: 10.6, dualAxis: true, telegraphMs: 320, recoverMs: 260 },
+    ],
+  },
+
+  // 14. 黄金金字塔 — 引力流沙漩涡 + U型太阳俯冲 + 阿基米德烈日螺旋 + 石轮
   pyramid: {
     biomeId: 'pyramid',
-    combatBadge: '沙暴诅咒 · 烈日滚球',
+    combatBadge: '流沙漩涡 · 烈日俯冲',
     movementMode: 'hover_weaver',
-    hoverHeight: 48,
+    hoverHeight: 56,
     tempoMult: 1.28,
-    hpMult: 1.36,
+    hpMult: 1.42,
     shieldCoreCount: 3,
     escortKind: 'mortarTurtle',
     p1Cycle: [
-      { kind: 'curtain_wave', count: 2, density: 8, speed: 4.8, recoverMs: 480 },
-      { kind: 'bouncing_chaos', count: 8, speed: 5.0, recoverMs: 480 },
-      { kind: 'pillar_barrage', count: 5, telegraphMs: 620, recoverMs: 480 },
-      { kind: 'homing_swarm', count: 6, speed: 4.2, recoverMs: 480 },
+      { kind: 'gravity_vortex', telegraphMs: 560, recoverMs: 420 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 1, telegraphMs: 400, recoverMs: 420 },
+      { kind: 'vortex_spiral', count: 4, density: 12, speed: 2.1, telegraphMs: 360, recoverMs: 400 },
     ],
     p2Cycle: [
-      { kind: 'orbit_shield', count: 3, recoverMs: 320 },
-      { kind: 'curtain_wave', count: 3, density: 9, speed: 5.4, dualAxis: true, recoverMs: 380 },
-      { kind: 'pillar_barrage', count: 7, telegraphMs: 540, recoverMs: 380 },
-      { kind: 'bouncing_chaos', count: 12, speed: 5.6, recoverMs: 380 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 580, speed: 1.35, recoverMs: 400 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 280 },
+      { kind: 'gravity_vortex', telegraphMs: 500, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 340, recoverMs: 340 },
+      { kind: 'arena_sweeper', speed: 6.8, dualAxis: true, telegraphMs: 440, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'curtain_wave', count: 4, density: 10, speed: 5.8, dualAxis: true, recoverMs: 260 },
-      { kind: 'pillar_barrage', count: 8, telegraphMs: 500, recoverMs: 260 },
-      { kind: 'bouncing_chaos', count: 15, speed: 6.0, recoverMs: 280 },
+      { kind: 'gravity_vortex', telegraphMs: 460, recoverMs: 260 },
+      { kind: 'vortex_spiral', count: 6, density: 18, speed: 2.6, telegraphMs: 300, recoverMs: 260 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 300, recoverMs: 260 },
     ],
   },
 
-  // 15. 蒸汽齿轮工坊 — 蒸汽机车巨像 / 齿轮发明家 (Destroyer / Prime High-Speed Train Charge + Flying Sawblades + Steam Pillars)
+  // 15. 蒸汽朋克 — 天地双轨巨型齿轮 + 弹珠蒸汽冲 + 急刹蒸汽雷 + 回旋锯风暴
   steampunk: {
     biomeId: 'steampunk',
-    combatBadge: '钢铁列车 · 飞锯齿轮',
+    combatBadge: '天地齿轮 · 弹珠蒸汽',
     movementMode: 'juggernaut_tank',
     hoverHeight: 0,
-    tempoMult: 1.31,
-    hpMult: 1.38,
-    shieldCoreCount: 0,
+    tempoMult: 1.28,
+    hpMult: 1.44,
+    shieldCoreCount: 3,
     escortKind: 'sawDrone',
     p1Cycle: [
-      { kind: 'chain_dash', count: 3, telegraphMs: 300, speed: 11.4, recoverMs: 460 },
-      { kind: 'boomerang_storm', count: 7, speed: 5.8, recoverMs: 460 },
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 600, recoverMs: 460 },
-      { kind: 'sweep_beam', count: 1, telegraphMs: 660, speed: 1.25, recoverMs: 480 },
+      { kind: 'arena_sweeper', speed: 6.6, dualAxis: true, special: true, telegraphMs: 480, recoverMs: 420 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 12.0, telegraphMs: 380, recoverMs: 420 },
+      { kind: 'minefield_burst', count: 7, speed: 7.4, telegraphMs: 360, recoverMs: 400 },
     ],
     p2Cycle: [
-      { kind: 'chain_dash', count: 5, telegraphMs: 230, speed: 12.6, recoverMs: 340 },
-      { kind: 'boomerang_storm', count: 10, speed: 6.5, recoverMs: 360 },
-      { kind: 'pillar_barrage', count: 8, telegraphMs: 520, recoverMs: 360 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 560, speed: 1.45, recoverMs: 380 },
-      { kind: 'summon_escorts', count: 2, recoverMs: 420 },
+      { kind: 'orbit_shield', count: 3, recoverMs: 280 },
+      { kind: 'arena_sweeper', speed: 7.4, dualAxis: true, special: true, telegraphMs: 420, recoverMs: 340 },
+      { kind: 'boomerang_storm', count: 9, speed: 6.6, telegraphMs: 320, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 13.2, telegraphMs: 320, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'chain_dash', count: 6, telegraphMs: 200, speed: 13.4, recoverMs: 240 },
-      { kind: 'boomerang_storm', count: 12, speed: 6.8, recoverMs: 260 },
-      { kind: 'pillar_barrage', count: 9, telegraphMs: 480, recoverMs: 260 },
+      { kind: 'arena_sweeper', speed: 8.0, dualAxis: true, special: true, telegraphMs: 380, recoverMs: 260 },
+      { kind: 'minefield_burst', count: 10, speed: 8.4, special: true, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'chain_dash', dashStyle: 'pinball_ricochet', count: 1, speed: 14.2, telegraphMs: 280, recoverMs: 260 },
     ],
   },
 
-  // 16. 隐藏·东东无限书库 — 活体百科全书 / 知识守护鸮 (Arcane Grimoire Spiral + 4-Tome Shield + Rune Matrix Grid)
+  // 16. 隐藏·遗忘图书馆 — 时停几何书刃 + 引力知识漩涡 + 90°符文折转 + 8字星轨冲
   library: {
     biomeId: 'library',
-    combatBadge: '禁典螺旋 · 四书护壁',
-    movementMode: 'hover_weaver',
+    combatBadge: '时停书阵 · 8字星涡',
+    movementMode: 'blink_assassin',
     hoverHeight: 60,
     tempoMult: 1.32,
-    hpMult: 1.42,
+    hpMult: 1.46,
     shieldCoreCount: 4,
-    escortKind: 'astralMage',
+    escortKind: 'spiralWeaver',
     p1Cycle: [
-      { kind: 'ring_burst', count: 3, density: 16, speed: 4.8, special: true, recoverMs: 460 },
-      { kind: 'homing_swarm', count: 7, speed: 4.3, recoverMs: 460 },
-      { kind: 'laser_grid', count: 1, density: 4, telegraphMs: 680, dualAxis: true, recoverMs: 480 },
-      { kind: 'teleport_ambush', count: 2, telegraphMs: 460, speed: 5.5, recoverMs: 440 },
+      { kind: 'time_stop_barrage', count: 10, speed: 9.8, telegraphMs: 760, recoverMs: 400 },
+      { kind: 'glitch_turn_volley', count: 8, speed: 5.8, dualAxis: true, telegraphMs: 340, recoverMs: 400 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 380, recoverMs: 400 },
     ],
     p2Cycle: [
-      { kind: 'orbit_shield', count: 4, recoverMs: 300 },
-      { kind: 'ring_burst', count: 4, density: 18, speed: 5.3, special: true, recoverMs: 360 },
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 600, dualAxis: true, recoverMs: 360 },
-      { kind: 'homing_swarm', count: 9, speed: 4.7, recoverMs: 360 },
-      { kind: 'curtain_wave', count: 3, density: 9, speed: 5.3, dualAxis: true, recoverMs: 380 },
+      { kind: 'orbit_shield', count: 4, recoverMs: 280 },
+      { kind: 'gravity_vortex', telegraphMs: 500, recoverMs: 340 },
+      { kind: 'time_stop_barrage', count: 12, speed: 10.6, telegraphMs: 680, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 320, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'laser_grid', count: 3, density: 5, telegraphMs: 540, dualAxis: true, recoverMs: 240 },
-      { kind: 'ring_burst', count: 4, density: 20, speed: 5.7, special: true, recoverMs: 260 },
-      { kind: 'homing_swarm', count: 11, speed: 5.0, recoverMs: 260 },
+      { kind: 'time_stop_barrage', count: 14, speed: 11.4, telegraphMs: 620, recoverMs: 260 },
+      { kind: 'gravity_vortex', telegraphMs: 440, recoverMs: 260 },
+      { kind: 'glitch_turn_volley', count: 12, speed: 6.6, dualAxis: true, telegraphMs: 280, recoverMs: 260 },
     ],
   },
 
-  // 17. 熔岩地狱 — 熔岩炎魔皇 / 火山黑龙王 / 熔核锻造魔像 (Yharon Peak: Flarenado Walls + Meteor Hell + 5x Dragon Dash)
+  // 17. 炼狱火山 — 岩浆地面封锁 + U型丛林龙俯冲 + 急刹熔岩雷 + 烈焰冲天柱
   volcano: {
     biomeId: 'volcano',
-    combatBadge: '业火龙卷 · 焚天陨雨',
-    movementMode: 'grounded_hunter',
-    hoverHeight: 0,
-    tempoMult: 1.36,
-    hpMult: 1.45,
-    shieldCoreCount: 0,
-    escortKind: 'magmaElemental',
+    combatBadge: '岩浆封地 · 炎龙U冲',
+    movementMode: 'hover_weaver',
+    hoverHeight: 54,
+    tempoMult: 1.34,
+    hpMult: 1.5,
+    shieldCoreCount: 4,
+    escortKind: 'flamethrowerImp',
     p1Cycle: [
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 580, recoverMs: 440 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 280, speed: 11.4, recoverMs: 420 },
-      { kind: 'meteor_rain', count: 8, telegraphMs: 350, speed: 5.2, special: true, recoverMs: 440 },
-      { kind: 'slam_quake', count: 3, speed: 5.8, recoverMs: 460 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'magma', telegraphMs: 560, recoverMs: 400 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 1, telegraphMs: 380, recoverMs: 400 },
+      { kind: 'minefield_burst', count: 7, speed: 7.4, special: true, telegraphMs: 340, recoverMs: 400 },
     ],
     p2Cycle: [
-      { kind: 'pillar_barrage', count: 8, telegraphMs: 500, recoverMs: 340 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 220, speed: 12.6, recoverMs: 320 },
-      { kind: 'meteor_rain', count: 12, telegraphMs: 300, speed: 5.7, special: true, recoverMs: 340 },
-      { kind: 'ring_burst', count: 3, density: 18, speed: 5.4, special: true, recoverMs: 340 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 560, speed: 1.5, recoverMs: 360 },
+      { kind: 'orbit_shield', count: 4, recoverMs: 280 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'magma', telegraphMs: 500, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 320, recoverMs: 340 },
+      { kind: 'pillar_barrage', count: 7, telegraphMs: 500, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'pillar_barrage', count: 10, telegraphMs: 460, recoverMs: 240 },
-      { kind: 'chain_dash', count: 6, telegraphMs: 190, speed: 13.5, recoverMs: 220 },
-      { kind: 'meteor_rain', count: 15, telegraphMs: 260, speed: 6.0, special: true, recoverMs: 240 },
-      { kind: 'slam_quake', count: 4, speed: 6.6, recoverMs: 260 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'magma', telegraphMs: 440, recoverMs: 260 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'minefield_burst', count: 11, speed: 8.4, special: true, telegraphMs: 260, recoverMs: 260 },
     ],
   },
 
-  // 18. 外星母舰空间站 — 瓦克恩星际领主 / 巨像祖兰母舰 (Exo Mechs Ares: Floating Turret Laser Grid + Plasma Gigabeam + Drone Swarm)
+  // 18. 外星母舰 — 引力黑洞漩涡 + 8字母舰冲 + 90°折转等离子 + 旋转死光
   alien: {
     biomeId: 'alien',
-    combatBadge: '祖兰浮游 · 等离子死光',
+    combatBadge: '母舰黑洞 · 8字死光',
     movementMode: 'hover_weaver',
     hoverHeight: 72,
     tempoMult: 1.36,
-    hpMult: 1.46,
+    hpMult: 1.52,
     shieldCoreCount: 4,
     escortKind: 'laserTurret',
     p1Cycle: [
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 680, dualAxis: true, recoverMs: 440 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 620, speed: 1.35, recoverMs: 440 },
-      { kind: 'homing_swarm', count: 7, speed: 4.5, recoverMs: 440 },
-      { kind: 'summon_escorts', count: 2, recoverMs: 480 },
+      { kind: 'gravity_vortex', telegraphMs: 540, recoverMs: 400 },
+      { kind: 'glitch_turn_volley', count: 8, speed: 6.0, dualAxis: true, telegraphMs: 340, recoverMs: 400 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 380, recoverMs: 400 },
     ],
     p2Cycle: [
       { kind: 'orbit_shield', count: 4, recoverMs: 280 },
-      { kind: 'laser_grid', count: 3, density: 5, telegraphMs: 580, dualAxis: true, recoverMs: 340 },
+      { kind: 'gravity_vortex', telegraphMs: 480, recoverMs: 340 },
       { kind: 'sweep_beam', count: 2, telegraphMs: 520, speed: 1.6, dualAxis: true, recoverMs: 340 },
-      { kind: 'curtain_wave', count: 3, density: 10, speed: 5.5, dualAxis: true, recoverMs: 340 },
-      { kind: 'homing_swarm', count: 9, speed: 4.9, recoverMs: 340 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 320, recoverMs: 340 },
     ],
     p3DesperationCycle: [
-      { kind: 'laser_grid', count: 3, density: 6, telegraphMs: 520, dualAxis: true, recoverMs: 220 },
-      { kind: 'sweep_beam', count: 3, telegraphMs: 480, speed: 1.75, dualAxis: true, recoverMs: 240 },
-      { kind: 'ring_burst', count: 4, density: 20, speed: 5.8, recoverMs: 240 },
+      { kind: 'gravity_vortex', telegraphMs: 440, recoverMs: 260 },
+      { kind: 'glitch_turn_volley', count: 12, speed: 6.8, dualAxis: true, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'sweep_beam', count: 2, telegraphMs: 460, speed: 1.85, dualAxis: true, recoverMs: 260 },
     ],
   },
 
-  // 19. 赛博霓虹都市 — 霓虹骇客狼皇 / 全息核心主脑 / 浮游炮矩阵 (DoG Cyber Laser Web + Glitch Blink Slash + Neon Helix Curtain)
+  // 19. 赛博霓虹城 — 90°直角故障弹 + Z字电光三连斩 + 镜像全息夹击 + 时停刀阵
   cyber: {
     biomeId: 'cyber',
-    combatBadge: '全息激光网 · 故障闪斩',
+    combatBadge: '直角故障 · 全息Z闪',
     movementMode: 'blink_assassin',
     hoverHeight: 46,
     tempoMult: 1.38,
-    hpMult: 1.46,
+    hpMult: 1.5,
     shieldCoreCount: 4,
     escortKind: 'cyberHacker',
     p1Cycle: [
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 660, dualAxis: true, recoverMs: 420 },
-      { kind: 'teleport_ambush', count: 3, telegraphMs: 440, speed: 5.8, recoverMs: 400 },
-      { kind: 'curtain_wave', count: 2, density: 9, speed: 5.2, recoverMs: 420 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 260, speed: 11.8, recoverMs: 400 },
-    ],
-    p2Cycle: [
-      { kind: 'orbit_shield', count: 4, recoverMs: 280 },
-      { kind: 'laser_grid', count: 3, density: 5, telegraphMs: 560, dualAxis: true, recoverMs: 320 },
-      { kind: 'teleport_ambush', count: 4, telegraphMs: 360, speed: 6.4, recoverMs: 320 },
-      { kind: 'curtain_wave', count: 3, density: 10, speed: 5.7, dualAxis: true, recoverMs: 320 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 210, speed: 12.8, recoverMs: 320 },
-    ],
-    p3DesperationCycle: [
-      { kind: 'laser_grid', count: 3, density: 6, telegraphMs: 500, dualAxis: true, recoverMs: 220 },
-      { kind: 'teleport_ambush', count: 5, telegraphMs: 320, speed: 6.8, recoverMs: 220 },
-      { kind: 'curtain_wave', count: 4, density: 11, speed: 6.0, dualAxis: true, recoverMs: 240 },
-    ],
-  },
-
-  // 20. 亚特兰蒂斯深海 — 深渊铁鲨舰长 / 沧海巨妖王 (Old Duke / Aquatic Scourge Torpedo Dash + Giant Anchor Boomerangs + Abyssal Geysers)
-  ocean: {
-    biomeId: 'ocean',
-    combatBadge: '深海鱼雷冲 · 漩涡水柱',
-    movementMode: 'grounded_hunter',
-    hoverHeight: 0,
-    tempoMult: 1.36,
-    hpMult: 1.48,
-    shieldCoreCount: 0,
-    escortKind: 'acidPuffer',
-    p1Cycle: [
-      { kind: 'chain_dash', count: 3, telegraphMs: 270, speed: 11.6, recoverMs: 420 },
-      { kind: 'boomerang_storm', count: 7, speed: 6.0, recoverMs: 420 },
-      { kind: 'pillar_barrage', count: 6, telegraphMs: 580, recoverMs: 420 },
-      { kind: 'ring_burst', count: 3, density: 16, speed: 5.0, special: true, recoverMs: 440 },
-    ],
-    p2Cycle: [
-      { kind: 'chain_dash', count: 5, telegraphMs: 210, speed: 12.8, recoverMs: 320 },
-      { kind: 'pillar_barrage', count: 8, telegraphMs: 500, recoverMs: 320 },
-      { kind: 'boomerang_storm', count: 10, speed: 6.6, recoverMs: 320 },
-      { kind: 'curtain_wave', count: 3, density: 10, speed: 5.5, recoverMs: 340 },
-      { kind: 'ring_burst', count: 4, density: 18, speed: 5.5, special: true, recoverMs: 340 },
-    ],
-    p3DesperationCycle: [
-      { kind: 'chain_dash', count: 6, telegraphMs: 185, speed: 13.6, recoverMs: 220 },
-      { kind: 'pillar_barrage', count: 10, telegraphMs: 460, recoverMs: 220 },
-      { kind: 'boomerang_storm', count: 12, speed: 7.0, recoverMs: 240 },
-      { kind: 'ring_burst', count: 4, density: 20, speed: 5.8, special: true, recoverMs: 240 },
-    ],
-  },
-
-  // 21. 星穹深渊圣殿 — 终焉深渊守望者 / 星界织梦龙 (Supreme Witch Calamitas: Dual-Axis Bullet Hell + Void Blink + Gigabeam)
-  astral: {
-    biomeId: 'astral',
-    combatBadge: '灾厄炼狱幕 · 星渊死光',
-    movementMode: 'blink_assassin',
-    hoverHeight: 58,
-    tempoMult: 1.40,
-    hpMult: 1.52,
-    shieldCoreCount: 4,
-    escortKind: 'necroAcolyte',
-    p1Cycle: [
-      { kind: 'curtain_wave', count: 2, density: 9, speed: 5.2, dualAxis: true, recoverMs: 420 },
-      { kind: 'teleport_ambush', count: 3, telegraphMs: 420, speed: 6.0, recoverMs: 400 },
-      { kind: 'meteor_rain', count: 8, telegraphMs: 340, speed: 5.4, special: true, recoverMs: 420 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 600, speed: 1.4, recoverMs: 420 },
+      { kind: 'glitch_turn_volley', count: 8, speed: 6.0, dualAxis: true, telegraphMs: 340, recoverMs: 380 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 1, telegraphMs: 360, recoverMs: 380 },
+      { kind: 'phantom_pincer', count: 2, speed: 10.6, telegraphMs: 480, recoverMs: 380 },
     ],
     p2Cycle: [
       { kind: 'orbit_shield', count: 4, recoverMs: 260 },
-      { kind: 'curtain_wave', count: 3, density: 10, speed: 5.8, dualAxis: true, recoverMs: 320 },
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 560, dualAxis: true, recoverMs: 320 },
-      { kind: 'teleport_ambush', count: 5, telegraphMs: 340, speed: 6.6, recoverMs: 300 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 500, speed: 1.65, dualAxis: true, recoverMs: 320 },
+      { kind: 'time_stop_barrage', count: 12, speed: 10.6, telegraphMs: 660, recoverMs: 320 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 300, recoverMs: 320 },
+      { kind: 'phantom_pincer', count: 2, speed: 11.8, telegraphMs: 420, recoverMs: 320 },
     ],
     p3DesperationCycle: [
-      { kind: 'curtain_wave', count: 4, density: 11, speed: 6.2, dualAxis: true, recoverMs: 220 },
-      { kind: 'laser_grid', count: 3, density: 6, telegraphMs: 500, dualAxis: true, recoverMs: 220 },
-      { kind: 'sweep_beam', count: 3, telegraphMs: 460, speed: 1.8, dualAxis: true, recoverMs: 220 },
-      { kind: 'meteor_rain', count: 14, telegraphMs: 260, speed: 6.2, special: true, recoverMs: 240 },
+      { kind: 'glitch_turn_volley', count: 12, speed: 6.8, dualAxis: true, telegraphMs: 260, recoverMs: 240 },
+      { kind: 'time_stop_barrage', count: 14, speed: 11.4, telegraphMs: 600, recoverMs: 240 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 260, recoverMs: 240 },
     ],
   },
 
-  // 22. 幽灵古墓园 — 无头骑士王 / 血月伯爵 (Polterghast / Blood Moon: Crimson Bat Swarms + Bouncing Pumpkins + 5x Phantom Charge)
-  graveyard: {
-    biomeId: 'graveyard',
-    combatBadge: '血月蝠潮 · 灵焰五连冲',
+  // 20. 深海遗迹 — 回旋鲨扑 + 深海引力漩涡 + 阿基米德潮汐螺旋 + 悬停鱼叉阵
+  ocean: {
+    biomeId: 'ocean',
+    combatBadge: '深海漩涡 · 回旋鱼叉',
+    movementMode: 'hover_weaver',
+    hoverHeight: 54,
+    tempoMult: 1.36,
+    hpMult: 1.5,
+    shieldCoreCount: 4,
+    escortKind: 'acidPuffer',
+    p1Cycle: [
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 1, telegraphMs: 380, recoverMs: 400 },
+      { kind: 'gravity_vortex', telegraphMs: 540, recoverMs: 400 },
+      { kind: 'vortex_spiral', count: 4, density: 14, speed: 2.2, telegraphMs: 340, recoverMs: 380 },
+    ],
+    p2Cycle: [
+      { kind: 'orbit_shield', count: 4, recoverMs: 260 },
+      { kind: 'spear_array', count: 9, speed: 10.2, dualAxis: true, telegraphMs: 360, recoverMs: 320 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 2, telegraphMs: 320, recoverMs: 320 },
+      { kind: 'gravity_vortex', telegraphMs: 480, recoverMs: 320 },
+    ],
+    p3DesperationCycle: [
+      { kind: 'gravity_vortex', telegraphMs: 440, recoverMs: 260 },
+      { kind: 'vortex_spiral', count: 6, density: 18, speed: 2.7, telegraphMs: 280, recoverMs: 260 },
+      { kind: 'spear_array', count: 12, speed: 11.0, dualAxis: true, special: true, telegraphMs: 300, recoverMs: 260 },
+    ],
+  },
+
+  // 21. 星穹深渊圣殿 — 星渊黑洞 + 8字星穹冲 + 悬停星辰剑阵 + 阿基米德星璇 + 灾厄炼狱幕
+  astral: {
+    biomeId: 'astral',
+    combatBadge: '星渊黑洞 · 8字星剑',
     movementMode: 'blink_assassin',
-    hoverHeight: 40,
-    tempoMult: 1.38,
-    hpMult: 1.48,
+    hoverHeight: 60,
+    tempoMult: 1.4,
+    hpMult: 1.54,
     shieldCoreCount: 4,
     escortKind: 'necroAcolyte',
     p1Cycle: [
-      { kind: 'homing_swarm', count: 7, speed: 4.5, recoverMs: 420 },
-      { kind: 'chain_dash', count: 3, telegraphMs: 270, speed: 11.6, recoverMs: 400 },
-      { kind: 'bouncing_chaos', count: 9, speed: 5.2, recoverMs: 420 },
-      { kind: 'teleport_ambush', count: 3, telegraphMs: 440, speed: 5.8, recoverMs: 400 },
+      { kind: 'spear_array', count: 8, speed: 10.0, dualAxis: true, telegraphMs: 380, recoverMs: 380 },
+      { kind: 'gravity_vortex', telegraphMs: 520, recoverMs: 380 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 360, recoverMs: 380 },
     ],
     p2Cycle: [
-      { kind: 'orbit_shield', count: 4, recoverMs: 280 },
-      { kind: 'homing_swarm', count: 10, speed: 5.0, recoverMs: 320 },
-      { kind: 'chain_dash', count: 5, telegraphMs: 210, speed: 12.8, recoverMs: 300 },
-      { kind: 'bouncing_chaos', count: 14, speed: 5.8, recoverMs: 320 },
-      { kind: 'summon_escorts', count: 2, recoverMs: 380 },
+      { kind: 'orbit_shield', count: 4, recoverMs: 260 },
+      { kind: 'vortex_spiral', count: 5, density: 16, speed: 2.4, telegraphMs: 320, recoverMs: 320 },
+      { kind: 'curtain_wave', count: 2, density: 10, speed: 5.8, dualAxis: true, recoverMs: 320 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 320, recoverMs: 320 },
     ],
     p3DesperationCycle: [
-      { kind: 'homing_swarm', count: 12, speed: 5.3, recoverMs: 220 },
-      { kind: 'chain_dash', count: 6, telegraphMs: 185, speed: 13.5, recoverMs: 220 },
-      { kind: 'bouncing_chaos', count: 16, speed: 6.2, recoverMs: 220 },
+      { kind: 'gravity_vortex', telegraphMs: 440, recoverMs: 240 },
+      { kind: 'spear_array', count: 12, speed: 11.2, dualAxis: true, special: true, telegraphMs: 300, recoverMs: 240 },
+      { kind: 'vortex_spiral', count: 6, density: 18, speed: 2.8, telegraphMs: 260, recoverMs: 240 },
     ],
   },
 
-  // 23. 苍白圣殿 — 苍白近卫统领 / 虚空圣君 (Absolute Radiance x Empress of Light: Radiant Lance Grid + Platinum Boomerangs + Holy Pillars)
+  // 22. 幽灵古墓园 — 镜像骑士夹击 + 冥火封地 + 回旋血月扑 + 血莲花瓣
+  graveyard: {
+    biomeId: 'graveyard',
+    combatBadge: '冥火封地 · 血月幻影',
+    movementMode: 'blink_assassin',
+    hoverHeight: 42,
+    tempoMult: 1.38,
+    hpMult: 1.5,
+    shieldCoreCount: 4,
+    escortKind: 'necroAcolyte',
+    p1Cycle: [
+      { kind: 'phantom_pincer', count: 2, speed: 10.4, telegraphMs: 480, recoverMs: 380 },
+      { kind: 'floor_hazard_zone', zoneTheme: 'void', telegraphMs: 540, recoverMs: 380 },
+      { kind: 'bloom_petals', count: 6, density: 6, speed: 5.0, telegraphMs: 340, recoverMs: 380 },
+    ],
+    p2Cycle: [
+      { kind: 'orbit_shield', count: 4, recoverMs: 260 },
+      { kind: 'chain_dash', dashStyle: 'boomerang_dive', count: 2, telegraphMs: 320, recoverMs: 320 },
+      { kind: 'phantom_pincer', count: 2, speed: 11.8, telegraphMs: 420, recoverMs: 320 },
+      { kind: 'minefield_burst', count: 9, speed: 7.8, special: true, telegraphMs: 300, recoverMs: 320 },
+    ],
+    p3DesperationCycle: [
+      { kind: 'floor_hazard_zone', zoneTheme: 'void', telegraphMs: 440, recoverMs: 240 },
+      { kind: 'phantom_pincer', count: 2, speed: 12.6, telegraphMs: 380, recoverMs: 240 },
+      { kind: 'bloom_petals', count: 8, density: 8, speed: 5.6, telegraphMs: 260, recoverMs: 240 },
+    ],
+  },
+
+  // 23. 苍白圣殿 — 悬停白金圣枪阵 + U型光翼俯冲 + 镜像圣卫夹击 + 时停圣光笼
   palace: {
     biomeId: 'palace',
-    combatBadge: '辉光圣枪 · 白金剑阵',
+    combatBadge: '白金圣枪 · 时停光翼',
     movementMode: 'hover_weaver',
     hoverHeight: 64,
-    tempoMult: 1.40,
-    hpMult: 1.54,
+    tempoMult: 1.4,
+    hpMult: 1.56,
     shieldCoreCount: 4,
     escortKind: 'mantisAssassin',
     p1Cycle: [
-      { kind: 'laser_grid', count: 2, density: 4, telegraphMs: 650, dualAxis: true, recoverMs: 400 },
-      { kind: 'boomerang_storm', count: 7, speed: 6.2, recoverMs: 400 },
-      { kind: 'pillar_barrage', count: 7, telegraphMs: 560, recoverMs: 400 },
-      { kind: 'teleport_ambush', count: 3, telegraphMs: 420, speed: 6.2, recoverMs: 380 },
+      { kind: 'spear_array', count: 8, speed: 10.2, special: true, telegraphMs: 380, recoverMs: 380 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 1, telegraphMs: 360, recoverMs: 380 },
+      { kind: 'phantom_pincer', count: 2, speed: 10.8, telegraphMs: 460, recoverMs: 380 },
     ],
     p2Cycle: [
       { kind: 'orbit_shield', count: 4, recoverMs: 260 },
-      { kind: 'laser_grid', count: 3, density: 5, telegraphMs: 540, dualAxis: true, recoverMs: 300 },
-      { kind: 'pillar_barrage', count: 9, telegraphMs: 480, recoverMs: 300 },
-      { kind: 'boomerang_storm', count: 10, speed: 6.8, recoverMs: 300 },
-      { kind: 'ring_burst', count: 4, density: 20, speed: 5.6, special: true, recoverMs: 320 },
+      { kind: 'time_stop_barrage', count: 12, speed: 10.8, telegraphMs: 660, recoverMs: 320 },
+      { kind: 'chain_dash', dashStyle: 'swoop_arc', count: 2, telegraphMs: 300, recoverMs: 320 },
+      { kind: 'spear_array', count: 11, speed: 10.8, dualAxis: true, special: true, telegraphMs: 320, recoverMs: 320 },
     ],
     p3DesperationCycle: [
-      { kind: 'laser_grid', count: 4, density: 6, telegraphMs: 480, dualAxis: true, recoverMs: 200 },
-      { kind: 'pillar_barrage', count: 10, telegraphMs: 440, recoverMs: 200 },
-      { kind: 'teleport_ambush', count: 5, telegraphMs: 320, speed: 6.8, recoverMs: 220 },
-      { kind: 'boomerang_storm', count: 12, speed: 7.2, recoverMs: 220 },
+      { kind: 'time_stop_barrage', count: 14, speed: 11.6, telegraphMs: 580, recoverMs: 240 },
+      { kind: 'phantom_pincer', count: 2, speed: 12.4, telegraphMs: 380, recoverMs: 240 },
+      { kind: 'spear_array', count: 13, speed: 11.6, dualAxis: true, special: true, telegraphMs: 280, recoverMs: 240 },
     ],
   },
 
-  // 24. 隐藏·0与1代码矩阵 — 终极BUG巨兽 / 像素架构师 (ULTIMATE SUPERBOSS — Infernum SCal + DoG + Exo Mechs Combined!)
+  // 24. 隐藏·0与1代码矩阵 — 时停源码刀阵 + 90°直角代码 + 引力BUG黑洞 + Z字折斩 + 镜像架构师
   matrix: {
     biomeId: 'matrix',
-    combatBadge: '终极源码 · 矩阵死光',
+    combatBadge: '时停源码 · BUG黑洞',
     movementMode: 'blink_assassin',
     hoverHeight: 62,
     tempoMult: 1.44,
@@ -787,24 +743,22 @@ export const BOSS_AI_CATALOG_24: Readonly<Record<BiomeBackdropStyle, BiomeBossAI
     shieldCoreCount: 4,
     escortKind: 'cyberHacker',
     p1Cycle: [
-      { kind: 'laser_grid', count: 2, density: 5, telegraphMs: 620, dualAxis: true, recoverMs: 380 },
-      { kind: 'teleport_ambush', count: 4, telegraphMs: 400, speed: 6.4, recoverMs: 360 },
-      { kind: 'curtain_wave', count: 3, density: 10, speed: 5.5, dualAxis: true, recoverMs: 380 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 560, speed: 1.5, dualAxis: true, recoverMs: 380 },
+      { kind: 'time_stop_barrage', count: 10, speed: 10.2, telegraphMs: 700, recoverMs: 360 },
+      { kind: 'glitch_turn_volley', count: 9, speed: 6.2, dualAxis: true, telegraphMs: 320, recoverMs: 360 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 1, telegraphMs: 340, recoverMs: 360 },
     ],
     p2Cycle: [
       { kind: 'orbit_shield', count: 4, recoverMs: 240 },
-      { kind: 'laser_grid', count: 3, density: 6, telegraphMs: 520, dualAxis: true, recoverMs: 280 },
-      { kind: 'curtain_wave', count: 4, density: 11, speed: 6.0, dualAxis: true, recoverMs: 280 },
-      { kind: 'teleport_ambush', count: 5, telegraphMs: 330, speed: 6.8, recoverMs: 280 },
-      { kind: 'sweep_beam', count: 2, telegraphMs: 480, speed: 1.75, dualAxis: true, recoverMs: 280 },
-      { kind: 'ring_burst', count: 4, density: 20, speed: 5.9, special: true, recoverMs: 280 },
+      { kind: 'gravity_vortex', telegraphMs: 460, recoverMs: 300 },
+      { kind: 'phantom_pincer', count: 2, speed: 12.0, telegraphMs: 400, recoverMs: 300 },
+      { kind: 'time_stop_barrage', count: 13, speed: 11.0, telegraphMs: 620, recoverMs: 300 },
+      { kind: 'chain_dash', dashStyle: 'figure8_ram', count: 1, telegraphMs: 300, recoverMs: 300 },
     ],
     p3DesperationCycle: [
-      { kind: 'laser_grid', count: 4, density: 6, telegraphMs: 460, dualAxis: true, recoverMs: 180 },
-      { kind: 'curtain_wave', count: 4, density: 12, speed: 6.4, dualAxis: true, recoverMs: 180 },
-      { kind: 'sweep_beam', count: 3, telegraphMs: 440, speed: 1.9, dualAxis: true, recoverMs: 200 },
-      { kind: 'teleport_ambush', count: 6, telegraphMs: 300, speed: 7.2, recoverMs: 200 },
+      { kind: 'time_stop_barrage', count: 15, speed: 11.8, telegraphMs: 560, recoverMs: 220 },
+      { kind: 'gravity_vortex', telegraphMs: 420, recoverMs: 220 },
+      { kind: 'glitch_turn_volley', count: 13, speed: 7.0, dualAxis: true, telegraphMs: 260, recoverMs: 220 },
+      { kind: 'chain_dash', dashStyle: 'zigzag_blitz', count: 2, telegraphMs: 260, recoverMs: 220 },
     ],
   },
 };
@@ -887,7 +841,7 @@ const BOSS_ID_TO_BIOME: Readonly<Record<string, BiomeBackdropStyle>> = {
   // 23 palace
   pale_kingsmould_commander: 'palace',
   void_pale_sovereign: 'palace',
-  // 24 secret_matrix
+  // 24 matrix
   ultimate_bug_behemoth: 'matrix',
   pixel_architect: 'matrix',
 };
