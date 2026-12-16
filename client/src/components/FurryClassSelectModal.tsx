@@ -74,6 +74,48 @@ const BINDING_ICON_MAP: Record<DungeonBindingId, PixelUiIconName> = {
   radiant: 'skull',
 };
 
+const BIOME_ICON_MAP: Readonly<Record<string, PixelUiIconName>> = {
+  forest: 'spring',
+  temple: 'hall',
+  snow: 'winter',
+  fungal: 'sparkle',
+  swamp: 'rain',
+  candy: 'honey',
+  sakura: 'spring',
+  toybox: 'chest',
+  castle: 'shield',
+  crystal: 'star',
+  school: 'books',
+  office: 'notes',
+  prison: 'lock',
+  pyramid: 'sun',
+  steampunk: 'settings',
+  library: 'book',
+  volcano: 'sunset',
+  alien: 'cube3d',
+  cyber: 'arcade',
+  ocean: 'compass',
+  astral: 'star',
+  graveyard: 'skull',
+  palace: 'crown',
+  matrix: 'keyboard',
+};
+
+function resolveBiomeIcon(biomeId: string): PixelUiIconName {
+  return BIOME_ICON_MAP[biomeId] ?? 'map';
+}
+
+function resolveStarterWeaponIcon(
+  classId: FurryClassId,
+  isSecondary = false
+): PixelUiIconName {
+  if (isSecondary) {
+    if (classId === 'summoner') return 'wand';
+    if (classId === 'student') return 'sparkle';
+  }
+  return CLASS_ICON_MAP[classId];
+}
+
 const ENDLESS_BEST_FLOOR_KEY = 'dongdong_endless_tower_best_v1';
 const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
 const HOLLOW_SAVE_KEY = 'dongdong_hollow_save_v1';
@@ -266,8 +308,10 @@ export function FurryClassSelectModal({
                       <PixelUiIcon name="save" size={13} />
                       <span>冒险存档</span>
                     </span>
-                    <span className="text-xs font-black text-amber-200 sm:text-sm">
-                      第 {savedRunSummary.floorLabel} 层 · {savedRunSummary.biomeEmoji} {savedRunSummary.biomeName}
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-amber-200 sm:text-sm">
+                      <span>第 {savedRunSummary.floorLabel} 层 ·</span>
+                      <PixelUiIcon name={resolveBiomeIcon(savedRunSummary.biomeId)} size={14} />
+                      <span>{savedRunSummary.biomeName}</span>
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-slate-200 sm:text-xs [@media(max-height:540px)]:text-[10px]">
@@ -359,7 +403,7 @@ export function FurryClassSelectModal({
                       borderColor: cls.badgeColor,
                       backgroundColor: `${cls.badgeColor}22`,
                     }}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 sm:h-11 sm:w-11 [@media(max-height:540px)]:h-8 [@media(max-height:540px)]:w-8"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 shadow-[inset_0_2px_0_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.16)] sm:h-11 sm:w-11 [@media(max-height:540px)]:h-8 [@media(max-height:540px)]:w-8"
                   >
                     <PixelUiIcon name={CLASS_ICON_MAP[cls.id]} size={24} />
                   </div>
@@ -395,9 +439,21 @@ export function FurryClassSelectModal({
                     <span className="truncate font-bold text-[var(--px-muted)]">
                       武器库 {getClassWeaponCount(cls.id)} 把
                     </span>
-                    <span className="shrink-0 font-black text-[var(--px-head-fg)]">
-                      {starter.emoji} {starter.name}
-                      {secondaryStarter ? ` + ${secondaryStarter.emoji}` : ''}
+                    <span className="inline-flex shrink-0 items-center gap-1 font-black text-[var(--px-head-fg)]">
+                      <PixelUiIcon name={resolveStarterWeaponIcon(cls.id)} size={13} />
+                      <span>{starter.name}</span>
+                      {secondaryStarter && (
+                        <span
+                          title={secondaryStarter.name}
+                          className="inline-flex items-center gap-0.5 text-[var(--px-muted)]"
+                        >
+                          <span>+</span>
+                          <PixelUiIcon
+                            name={resolveStarterWeaponIcon(cls.id, true)}
+                            size={13}
+                          />
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1 [@media(max-height:540px)]:hidden">

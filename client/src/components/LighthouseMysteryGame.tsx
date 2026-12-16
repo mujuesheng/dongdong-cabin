@@ -89,6 +89,7 @@ import {
   type WayfinderDoorTarget,
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
+import { PixelUiIcon } from './PixelUiIcons';
 
 const LIGHTHOUSE_DEATH_IDS: readonly HorrorDeathId[] = [
   'lighthouse_sea_hatch',
@@ -2484,8 +2485,8 @@ export function LighthouseMysteryGame({
                 <span>返回</span>
               </button>
               <div className="flex items-center gap-2">
-                <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7 [@media(max-height:460px)]:text-sm">
-                  🗼
+                <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7">
+                  <PixelUiIcon name="hall" size={18} />
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -2505,6 +2506,26 @@ export function LighthouseMysteryGame({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 [@media(max-height:460px)]:p-2.5">
+            {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] [@media(max-height:460px)]:mb-2">
+              <img
+                src="./scenes/hd/mystery_lighthouse.webp"
+                alt="《雾海灯塔 · 守夜人回声》高清像素艺术主视觉"
+                style={{ imageRendering: 'pixelated' }}
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="hall" size={12} />
+                  <span>雾海灯塔 · 1998 守夜人回声</span>
+                </span>
+                <span className="hidden text-[10px] font-bold tracking-wider text-cyan-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+                  {LIGHTHOUSE_LOBBY_META.subtitle}
+                </span>
+              </div>
+            </div>
+
             {/* Spoiler-Free 1998 Suspense Hook */}
             <div className="px-card p-3 text-xs leading-relaxed [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
               <p className="[@media(max-height:460px)]:line-clamp-2">{LIGHTHOUSE_LOBBY_META.premise}</p>
@@ -2512,16 +2533,18 @@ export function LighthouseMysteryGame({
                 {LIGHTHOUSE_LOBBY_META.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-plate !py-0.5 !text-[10px]"
+                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
                   >
-                    ✨ {tag}
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>{tag}</span>
                   </span>
                 ))}
               </div>
               {save.cleared && (
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)] [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10px]">
-                  <span>
-                    🌟 已通关《雾海灯塔 · 守夜人回声》· 勋章【{LIGHTHOUSE_ENDING_META.badge}】已点亮！
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="star" size={13} />
+                    <span>已通关《雾海灯塔 · 守夜人回声》· 勋章【{LIGHTHOUSE_ENDING_META.badge}】已点亮！</span>
                   </span>
                   <span className="text-[10px] text-[var(--px-accent)]">
                     通关次数：{save.clearCount}
@@ -2532,8 +2555,9 @@ export function LighthouseMysteryGame({
 
             {/* Spoiler-Free Cast Preview */}
             <div className="mt-3 [@media(max-height:460px)]:mt-1.5">
-              <div className="mb-1.5 text-[11px] font-bold text-[var(--px-muted)] [@media(max-height:460px)]:mb-1 [@media(max-height:460px)]:text-[10px]">
-                🐾 1998 悬案人物
+              <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--px-muted)] [@media(max-height:460px)]:mb-1 [@media(max-height:460px)]:text-[10px]">
+                <PixelUiIcon name="paw" size={12} />
+                <span>1998 悬案人物</span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:460px)]:grid-cols-3 [@media(max-height:460px)]:gap-1.5">
                 {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
@@ -2744,8 +2768,9 @@ export function LighthouseMysteryGame({
             <span>返回</span>
           </button>
 
-          <span className="px-plate hidden shrink-0 md:inline-flex">
-            🗼 {currentFloor.code} · {currentFloor.name}
+          <span className="px-plate hidden shrink-0 items-center gap-1 md:inline-flex">
+            <PixelUiIcon name="hall" size={13} />
+            <span>{currentFloor.code} · {currentFloor.name}</span>
           </span>
 
           {/* Free 4-Floor Vertical Switcher Strip */}
@@ -2800,7 +2825,10 @@ export function LighthouseMysteryGame({
             }`}
             title="本副本已触发的 16+ 禁忌死局图鉴进度"
           >
-            <span>💀 {lighthouseDeathCount}/2</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="skull" size={13} />
+              <span>{lighthouseDeathCount}/2</span>
+            </span>
           </span>
 
           <button
@@ -2810,7 +2838,10 @@ export function LighthouseMysteryGame({
             className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏画面楼层与目标指引箭头' : '开启画面楼层与目标指引箭头'}
           >
-            <span>🧭 指引</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="compass" size={13} />
+              <span>指引</span>
+            </span>
           </button>
 
           <button
@@ -2819,7 +2850,10 @@ export function LighthouseMysteryGame({
             className="px-btn px-btn-accent"
             title="获取渐进式解谜提示（首次轻提示，再次点击触发精准位置高亮脉冲）"
           >
-            <span>💡 提示</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>提示</span>
+            </span>
           </button>
 
           <button
@@ -2829,7 +2863,10 @@ export function LighthouseMysteryGame({
             className="px-btn"
             title={showHints ? '隐藏线索与机关提示框' : '显示线索与机关提示框'}
           >
-            <span>🔍 线索</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="notes" size={13} />
+              <span>线索</span>
+            </span>
           </button>
 
           <button
@@ -2882,8 +2919,9 @@ export function LighthouseMysteryGame({
       <div className="z-10 shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Compact 5-Act Chapter Progress Strip (100% fits inside 1280×800 with zero right-edge clipping) */}
         <div className="no-scrollbar flex min-w-0 w-full items-center justify-start gap-1 overflow-x-auto pb-1 md:justify-center [@media(max-height:460px)]:hidden">
-          <span className="shrink-0 text-[10px] font-black text-[var(--px-badge-fg)] whitespace-nowrap">
-            📖 章节：
+          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black text-[var(--px-badge-fg)] whitespace-nowrap">
+            <PixelUiIcon name="books" size={12} />
+            <span>章节：</span>
           </span>
           {LIGHTHOUSE_CHAPTERS.map((ch, idx) => {
             const done = chapterProgress.completedActs.has(ch.act);
@@ -2935,12 +2973,14 @@ export function LighthouseMysteryGame({
             {chapterProgress.currentChapter.fullLabel}
           </span>
           {stageMode === 'cutscene' ? (
-            <span className="truncate text-[var(--px-fg)]">
-              🎬 剧场演出中 · 点击画面或按 Space 继续剧情
+            <span className="inline-flex items-center gap-1 truncate text-[var(--px-fg)]">
+              <PixelUiIcon name="play" size={12} />
+              <span>剧场演出中 · 点击画面或按 Space 继续剧情</span>
             </span>
           ) : (
-            <span className="truncate text-[var(--px-fg)]">
-              ✦ {chapterProgress.objectiveText}
+            <span className="inline-flex items-center gap-1 truncate text-[var(--px-fg)]">
+              <PixelUiIcon name="sparkle" size={12} />
+              <span>{chapterProgress.objectiveText}</span>
             </span>
           )}
         </div>
@@ -3178,7 +3218,10 @@ export function LighthouseMysteryGame({
                   className="px-btn px-btn-accent shrink-0"
                   title={`一键前往目标楼层：${targetFloorDef.code} · ${targetFloorDef.name}`}
                 >
-                  <span>🧭 前往「{targetFloorDef.name}」→</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>前往「{targetFloorDef.name}」→</span>
+                  </span>
                 </button>
               )}
 
@@ -3195,7 +3238,10 @@ export function LighthouseMysteryGame({
                   className="px-btn px-btn-accent"
                   title="触发三楼青铜离合闸杆特写：吊起配重、咬合铜齿并震落走私印戒"
                 >
-                  <span>⚙️ 扳下青铜离合闸杆</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="settings" size={13} />
+                    <span>扳下青铜离合闸杆</span>
+                  </span>
                 </button>
               )}
 
@@ -3206,7 +3252,10 @@ export function LighthouseMysteryGame({
                   className="px-btn px-btn-accent"
                   title="触发四楼菲涅耳光闸拉杆特写：开启青铜光闸并引爆星光主束"
                 >
-                  <span>🔦 拉起菲涅耳光闸</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="wand" size={13} />
+                    <span>拉起菲涅耳光闸</span>
+                  </span>
                 </button>
               )}
 
@@ -3216,7 +3265,7 @@ export function LighthouseMysteryGame({
                   onClick={startPrismInteraction}
                   className={`px-btn ${allCluesCollected ? 'px-btn-accent' : ''}`}
                 >
-                  <span>🌟</span>
+                  <PixelUiIcon name="star" size={13} />
                   <span>
                     {allCluesCollected ? '启动三棱镜与雾笛' : '查看菲涅尔主棱镜'}
                   </span>
@@ -3232,7 +3281,7 @@ export function LighthouseMysteryGame({
                   onClick={() => startClueCutscene(nearbyClue)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyClue.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>
                     {foundClues.includes(nearbyClue.id)
                       ? '重温'
@@ -3270,7 +3319,10 @@ export function LighthouseMysteryGame({
                     }}
                     className="px-btn"
                   >
-                    <span>🔍 推进当前楼层调查</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>推进当前楼层调查</span>
+                    </span>
                   </button>
                 )}
             </div>
@@ -3289,8 +3341,9 @@ export function LighthouseMysteryGame({
           >
             <span>← 返回</span>
           </button>
-          <span className="px-plate max-w-[44vw] truncate !py-1 !text-[10px]">
-            🗼 {currentFloor.floorNumber}F·{currentFloor.name} · {chapterProgress.currentAct}/5幕
+          <span className="px-plate inline-flex max-w-[44vw] items-center gap-1 truncate !py-1 !text-[10px]">
+            <PixelUiIcon name="hall" size={12} />
+            <span className="truncate">{currentFloor.floorNumber}F·{currentFloor.name} · {chapterProgress.currentAct}/5幕</span>
           </span>
         </div>
 
@@ -3301,7 +3354,10 @@ export function LighthouseMysteryGame({
           aria-expanded={mobileMenuOpen}
           className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
-          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+          </span>
         </button>
 
         {/* Expandable Mobile Menu Backdrop + Scrollable Dropdown */}
@@ -3319,23 +3375,30 @@ export function LighthouseMysteryGame({
                     {chapterProgress.currentChapter.fullLabel}
                   </span>
                   <span
-                    className={`px-plate !py-0.5 !text-[10px] ${
+                    className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
                       lighthouseDeathCount > 0 ? '!text-rose-300' : ''
                     }`}
                   >
-                    💀 死局 {lighthouseDeathCount}/2
+                    <PixelUiIcon name="skull" size={12} />
+                    <span>死局 {lighthouseDeathCount}/2</span>
                   </span>
                 </div>
-                <p className="text-[11px] leading-snug font-bold text-[var(--px-fg)]">
-                  {stageMode === 'cutscene'
-                    ? '🎬 剧场演出中 · 点击画面或右下角继续剧情'
-                    : `✦ ${chapterProgress.objectiveText}`}
+                <p className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-fg)]">
+                  <PixelUiIcon name={stageMode === 'cutscene' ? 'play' : 'sparkle'} size={12} />
+                  <span>
+                    {stageMode === 'cutscene'
+                      ? '剧场演出中 · 点击画面或右下角继续剧情'
+                      : chapterProgress.objectiveText}
+                  </span>
                 </p>
               </div>
 
               {/* Group 2: All 4 Lighthouse Floors Fast-Travel */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🗼 楼层快速切换</div>
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="hall" size={12} />
+                  <span>楼层快速切换</span>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {LIGHTHOUSE_FLOORS.map((fl) => {
                     const active = fl.id === floorId;
@@ -3385,7 +3448,10 @@ export function LighthouseMysteryGame({
 
               {/* Group 3: Secondary Controls */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🧰 探索辅助与设置</div>
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="settings" size={12} />
+                  <span>探索辅助与设置</span>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
@@ -3393,7 +3459,10 @@ export function LighthouseMysteryGame({
                     data-active={showWayfinder}
                     className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 指引：{showWayfinder ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3403,7 +3472,10 @@ export function LighthouseMysteryGame({
                     }}
                     className="px-btn px-btn-accent !justify-start"
                   >
-                    💡 获取提示
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>获取提示</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3411,7 +3483,10 @@ export function LighthouseMysteryGame({
                     data-active={showHints}
                     className="px-btn !justify-start"
                   >
-                    🔍 线索框：{showHints ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3421,21 +3496,30 @@ export function LighthouseMysteryGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📓 手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="book" size={13} />
+                      <span>手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
                     className="px-btn !justify-start"
                   >
-                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} />
+                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
                     className="px-btn !justify-start"
                   >
-                    {muted ? '🔇 声音：关' : '🔊 声音：开'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
+                      <span>{muted ? '声音：关' : '声音：开'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3448,7 +3532,10 @@ export function LighthouseMysteryGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📖 副本简介
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="books" size={13} />
+                      <span>副本简介</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3458,7 +3545,10 @@ export function LighthouseMysteryGame({
                     }}
                     className="px-btn !justify-start !text-rose-200"
                   >
-                    🚪 离开副本
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="door" size={13} />
+                      <span>离开副本</span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3559,7 +3649,10 @@ export function LighthouseMysteryGame({
                     onClick={startPrismInteraction}
                     className={`px-btn ${allCluesCollected ? 'px-btn-accent' : ''}`}
                   >
-                    <span>🌟 {allCluesCollected ? '启动三棱镜' : '查看主棱镜'}</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="star" size={13} />
+                      <span>{allCluesCollected ? '启动三棱镜' : '查看主棱镜'}</span>
+                    </span>
                   </button>
                 ) : nearbyClue ? (
                   <button
@@ -3567,7 +3660,7 @@ export function LighthouseMysteryGame({
                     onClick={() => startClueCutscene(nearbyClue)}
                     className="px-btn px-btn-accent max-w-full"
                   >
-                    <span>{nearbyClue.emoji}</span>
+                    <PixelUiIcon name="sparkle" size={13} />
                     <span className="truncate">{nearbyClue.label}</span>
                   </button>
                 ) : showHints && floorId === 'clockwork' && !gearClutchEngaged ? (
@@ -3576,7 +3669,10 @@ export function LighthouseMysteryGame({
                     onClick={handlePullGearClutchLever}
                     className="px-btn px-btn-accent"
                   >
-                    <span>⚙️ 扳下离合闸杆</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="settings" size={13} />
+                      <span>扳下离合闸杆</span>
+                    </span>
                   </button>
                 ) : showHints &&
                   floorId === 'lantern_deck' &&
@@ -3587,7 +3683,10 @@ export function LighthouseMysteryGame({
                     onClick={handlePullFresnelShutterLever}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🔦 拉起光闸</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="wand" size={13} />
+                      <span>拉起光闸</span>
+                    </span>
                   </button>
                 ) : nextObjective && nextObjective.floorId !== floorId && targetFloorDef ? (
                   <button
@@ -3603,7 +3702,10 @@ export function LighthouseMysteryGame({
                     }}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🧭 去{targetFloorDef.floorNumber}F →</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>去{targetFloorDef.floorNumber}F →</span>
+                    </span>
                   </button>
                 ) : null}
               </div>

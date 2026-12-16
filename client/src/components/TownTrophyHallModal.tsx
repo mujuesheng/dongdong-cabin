@@ -10,6 +10,7 @@ import {
   getAllAchievementStatuses,
   type AchievementCategory,
   type AchievementStatus,
+  type TownAchievementDef,
 } from '../lib/townAchievements';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
@@ -21,6 +22,98 @@ const CATEGORY_ICON_MAP: Record<AchievementCategory, PixelUiIconName> = {
   dorm: 'door',
   arcade: 'arcade',
 };
+
+const ACHIEVEMENT_ICON_OVERRIDES: Readonly<Record<string, PixelUiIconName>> = {
+  // Leisure Life
+  life_first_harvest: 'summer',
+  life_farm_tycoon: 'autumn',
+  life_auto_sprinkler: 'rain',
+  life_fishing_novice: 'compass',
+  life_fish_codex: 'book',
+  life_hotspring_regular: 'sunset',
+  life_starlight_treasure: 'map',
+  life_flower_hybridist: 'spring',
+  life_pixel_photographer: 'camera',
+  life_pixel_chef: 'honey',
+  friends_gift_7: 'emote',
+  friends_bond_max: 'heart',
+  explore_npc_friend: 'paw',
+
+  // Dungeon Roguelike
+  dungeon_first_relic: 'wand',
+  dungeon_relic_collector: 'crown',
+  dungeon_dressup_star: 'dressup',
+  dungeon_pet_bond: 'paw',
+  dungeon_knowledge_seeker: 'books',
+  dungeon_abyss_conqueror: 'sword',
+  bindings_first: 'lock',
+  bindings_four: 'firework',
+  bindings_radiant: 'skull',
+  hall_of_gods_6: 'hall',
+  hall_of_gods_24: 'crown',
+  hall_of_gods_radiant: 'star',
+
+  // Lying Flat Dormitory
+  dorm_midnight_survivor: 'door',
+  dorm_warden_slayer: 'shield',
+  dorm_wave_defender: 'sparkle',
+  dorm_honey_collector: 'honey',
+  dorm_shop_upgrader: 'settings',
+  dorm_gacha_player: 'chest',
+
+  // Arcade Mastery
+  arcade_sky_takeoff: 'cube3d',
+  arcade_sky_ace: 'star',
+  arcade_minesweeper_rookie: 'warning',
+  arcade_minesweeper_expert: 'skull',
+  arcade_gacha_connoisseur: 'chest',
+  arcade_master_stargazer: 'sparkle',
+  arcade_rhythm_star: 'music',
+  arcade_neon_breaker: 'arcade',
+  arcade_gomoku_victor: 'crown',
+  arcade_furry2048_wolf: 'paw',
+  arcade_neonsnake_master: 'gamepad',
+  arcade_galaga_ace: 'firework',
+  arcade_tetris_stacker: 'cube3d',
+  arcade_archery_bullseye: 'bow',
+  arcade_monopoly_tycoon: 'coin',
+  arcade_whack_fever: 'sword',
+  arcade_mahjong_clear: 'fortune',
+  arcade_racer_champ: 'trophy',
+  arcade_csquiz_scholar: 'books',
+  arcade_bubble_popper: 'sparkle',
+  arcade_pinball_king: 'star',
+  arcade_cipher_solver: 'unlock',
+};
+
+function resolveAchievementIcon(def: TownAchievementDef): PixelUiIconName {
+  const exact = ACHIEVEMENT_ICON_OVERRIDES[def.id];
+  if (exact) return exact;
+
+  const key = `${def.id} ${def.title}`.toLowerCase();
+  if (key.includes('flower') || key.includes('花')) return 'spring';
+  if (key.includes('farm') || key.includes('harvest') || key.includes('农')) return 'autumn';
+  if (key.includes('sprinkler') || key.includes('fish') || key.includes('鱼')) return 'rain';
+  if (key.includes('cook') || key.includes('chef') || key.includes('honey') || key.includes('蜜')) return 'honey';
+  if (key.includes('photo') || key.includes('camera') || key.includes('摄')) return 'camera';
+  if (key.includes('music') || key.includes('rhythm') || key.includes('jukebox') || key.includes('音')) return 'music';
+  if (key.includes('pet') || key.includes('paw') || key.includes('萌宠')) return 'paw';
+  if (key.includes('bond') || key.includes('heart') || key.includes('羁绊')) return 'heart';
+  if (key.includes('treasure') || key.includes('map') || key.includes('宝')) return 'treasure';
+  if (key.includes('dressup') || key.includes('换装')) return 'dressup';
+  if (key.includes('book') || key.includes('quiz') || key.includes('知识')) return 'books';
+  if (key.includes('hall') || key.includes('殿堂')) return 'hall';
+  if (key.includes('crown') || key.includes('boss') || key.includes('大满贯')) return 'crown';
+  if (key.includes('skull') || key.includes('radiant') || key.includes('辐辉')) return 'skull';
+  if (key.includes('shield') || key.includes('warden') || key.includes('盾')) return 'shield';
+  if (key.includes('lock') || key.includes('binding') || key.includes('锁')) return 'lock';
+  if (key.includes('archery') || key.includes('bow') || key.includes('射')) return 'bow';
+  if (key.includes('racer') || key.includes('champ') || key.includes('trophy')) return 'trophy';
+  if (key.includes('star') || key.includes('星')) return 'star';
+  if (key.includes('dorm') || key.includes('ghost') || key.includes('宿舍')) return 'door';
+  if (key.includes('dungeon') || key.includes('abyss') || key.includes('sword')) return 'sword';
+  return CATEGORY_ICON_MAP[def.category];
+}
 
 const STORY_TROPHY_SHELF: readonly {
   bookId: StoryBookId;
@@ -573,13 +666,21 @@ export function TownTrophyHallModal({
                   <div className="flex items-start gap-3">
                     {/* Medallion */}
                     <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] text-2xl transition-all ${
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] p-1 transition-all ${
                         unlocked
-                          ? 'bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-3px_0_#b47822]'
-                          : 'bg-[#dec59a] grayscale-[55%] opacity-80'
+                          ? 'bg-[#b47822] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#6b3d1e]'
+                          : 'bg-[#bfa070] grayscale-[55%] opacity-80 shadow-[inset_0_2px_0_rgba(42,23,11,0.22)]'
                       }`}
                     >
-                      <span>{def.emoji}</span>
+                      <div
+                        className={`flex h-full w-full items-center justify-center border border-[var(--px-ink)] ${
+                          unlocked
+                            ? 'bg-[#fae094] shadow-[inset_0_2px_0_rgba(42,23,11,0.2),inset_0_-1px_0_#fff7d6]'
+                            : 'bg-[#dec59a] shadow-[inset_0_2px_0_rgba(42,23,11,0.18)]'
+                        }`}
+                      >
+                        <PixelUiIcon name={resolveAchievementIcon(def)} size={22} />
+                      </div>
                     </div>
 
                     {/* Text Body */}

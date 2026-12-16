@@ -1,22 +1,46 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  PET_SPECIES_OPTIONS,
   SPECIES_OPTIONS,
   type CharacterConfig,
   type PetConfig,
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   PASSPORT_TITLES,
   computePassportProfile,
   saveEquippedTitleId,
   type PassportProfile,
   type PassportRadarAxis,
+  type PassportRadarAxisKey,
   type PassportTitleDef,
   type PassportTitleId,
 } from '../lib/townPassport';
+
+const PASSPORT_TITLE_ICON_MAP: Readonly<Record<PassportTitleId, PixelUiIconName>> = {
+  newcomer: 'compass',
+  angler: 'rain',
+  farmer: 'autumn',
+  botanist: 'spring',
+  chef: 'honey',
+  pet_lover: 'paw',
+  photographer: 'camera',
+  treasure_hunter: 'treasure',
+  dorm_guardian: 'door',
+  dungeon_hero: 'sword',
+  arcade_star: 'arcade',
+  town_legend: 'crown',
+};
+
+const PASSPORT_AXIS_ICON_MAP: Readonly<Record<PassportRadarAxisKey, PixelUiIconName>> = {
+  pastoral: 'spring',
+  dungeon: 'sword',
+  dorm: 'door',
+  arcade: 'arcade',
+  collection: 'chest',
+  pet: 'paw',
+};
 
 export interface TownPassportModalProps {
   open: boolean;
@@ -429,11 +453,6 @@ export function TownPassportModal({
     [character.species]
   );
 
-  const petSpeciesMeta = useMemo(
-    () => PET_SPECIES_OPTIONS.find((s) => s.id === pet.species),
-    [pet.species]
-  );
-
   const nextRankProgressPct = useMemo(() => {
     const { minScore, nextScore } = profile.rankMeta;
     if (nextScore === null) return 100;
@@ -466,7 +485,7 @@ export function TownPassportModal({
         if (toastTimerRef.current !== null) {
           window.clearTimeout(toastTimerRef.current);
         }
-        setEquipToast(`已佩戴专属称号「${title.emoji} ${title.name}」`);
+        setEquipToast(`已佩戴专属称号「${title.name}」`);
         toastTimerRef.current = window.setTimeout(() => {
           setEquipToast(null);
           toastTimerRef.current = null;
@@ -611,14 +630,16 @@ export function TownPassportModal({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-bold text-[#754a26]">
-                      <span className="whitespace-nowrap">
-                        {speciesMeta?.emoji ?? '🧑'}{' '}
-                        {speciesMeta?.label ?? '旅人'}
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <PixelUiIcon name="paw" size={12} />
+                        <span>{speciesMeta?.label ?? '旅人'}</span>
                       </span>
                       <span className="text-[#c0955a]">·</span>
-                      <span className="whitespace-nowrap">
-                        {petSpeciesMeta?.emoji ?? ''} {pet.name} Lv.
-                        {profile.petLevel}
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <PixelUiIcon name="pet" size={12} />
+                        <span>
+                          {pet.name} Lv.{profile.petLevel}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -656,9 +677,15 @@ export function TownPassportModal({
                   color: profile.equippedTitle.color,
                 }}
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 text-lg leading-none">
-                    {profile.equippedTitle.emoji}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center border-2 bg-white/80 shadow-[inset_0_2px_0_rgba(42,23,11,0.16),inset_0_-1px_0_rgba(255,255,255,0.85)]"
+                    style={{ borderColor: profile.equippedTitle.color }}
+                  >
+                    <PixelUiIcon
+                      name={PASSPORT_TITLE_ICON_MAP[profile.equippedTitle.id]}
+                      size={18}
+                    />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[10px] leading-none font-bold opacity-80">
@@ -750,8 +777,9 @@ export function TownPassportModal({
                           isSelected ? 'px-btn-accent' : ''
                         }`}
                       >
-                        <span className="truncate">
-                          {axis.emoji} {axis.label}
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                          <PixelUiIcon name={PASSPORT_AXIS_ICON_MAP[axis.key]} size={12} />
+                          <span className="truncate">{axis.label}</span>
                         </span>
                         <span className="ml-1 font-mono font-black text-[#78350f]">
                           {axis.score}
@@ -763,9 +791,14 @@ export function TownPassportModal({
 
                 {activeAxisInfo && (
                   <div className="mt-2 flex w-full items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-bold text-[#451a03]">
-                    <span>
-                      {activeAxisInfo.emoji} {activeAxisInfo.label}：
-                      {activeAxisInfo.detail}
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon
+                        name={PASSPORT_AXIS_ICON_MAP[activeAxisInfo.key]}
+                        size={13}
+                      />
+                      <span>
+                        {activeAxisInfo.label}：{activeAxisInfo.detail}
+                      </span>
                     </span>
                     <span className="shrink-0 font-mono font-black text-[#b45309]">
                       {activeAxisInfo.score}/100
@@ -829,8 +862,10 @@ export function TownPassportModal({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base ${
-                            unlocked ? '' : 'opacity-60 grayscale'
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 p-0.5 ${
+                            unlocked
+                              ? 'shadow-[inset_0_2px_0_rgba(42,23,11,0.18),inset_0_-1px_0_rgba(255,255,255,0.75)]'
+                              : 'opacity-60 grayscale shadow-[inset_0_2px_0_rgba(42,23,11,0.14)]'
                           }`}
                           style={
                             unlocked
@@ -844,7 +879,10 @@ export function TownPassportModal({
                                 }
                           }
                         >
-                          {def.emoji}
+                          <PixelUiIcon
+                            name={PASSPORT_TITLE_ICON_MAP[def.id]}
+                            size={18}
+                          />
                         </span>
                         <div className="min-w-0">
                           <div

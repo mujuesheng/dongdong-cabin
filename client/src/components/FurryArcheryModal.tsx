@@ -13,6 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -2557,9 +2559,7 @@ export function FurryArcheryModal({
         {/* Top Header */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🏹
-            </div>
+            <PixelArcadeCartridgeIcon id="archery" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
@@ -2630,7 +2630,7 @@ export function FurryArcheryModal({
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
-                  <div className="text-4xl">🏹</div>
+                  <PixelArcadeCartridgeIcon id="archery" size={32} className="mb-1" />
                   <h3 className="mt-1.5 text-xl font-black text-amber-200">
                     福瑞星穹箭术标靶大赛
                   </h3>
@@ -2666,7 +2666,12 @@ export function FurryArcheryModal({
               {/* Round Clear Overlay */}
               {hud.phase === 'roundClear' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
-                  <div className="text-3xl">{currentRound.emoji}</div>
+                  <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#16301a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon
+                      name={currentRound.number >= TOTAL_ROUNDS ? 'crown' : 'sparkle'}
+                      size={28}
+                    />
+                  </div>
                   <h3 className="mt-1 text-xl font-black text-emerald-300">
                     第 {currentRound.number} 轮完成 · {currentRound.name}
                   </h3>
@@ -2702,7 +2707,18 @@ export function FurryArcheryModal({
               {/* Finished Match Medal Overlay */}
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
-                  <div className="text-4xl">{hud.medalEmoji}</div>
+                  <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon
+                      name={
+                        hud.medalEmoji === '🏆'
+                          ? 'trophy'
+                          : hud.medalEmoji === '🥈'
+                            ? 'star'
+                            : 'bow'
+                      }
+                      size={28}
+                    />
+                  </div>
                   <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Award className="h-3.5 w-3.5" />
                     <span>{hud.medalTitle}</span>

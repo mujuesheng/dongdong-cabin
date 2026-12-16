@@ -100,6 +100,7 @@ import {
   type WayfinderDoorTarget,
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface SnowstormManorGameProps {
   character: CharacterConfig;
@@ -2375,8 +2376,8 @@ export function SnowstormManorGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
-                ❄️
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="winter" size={18} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2395,6 +2396,26 @@ export function SnowstormManorGame({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+              <img
+                src="./scenes/hd/mystery_snowstorm.webp"
+                alt="《暴风雪山庄 · 雪松孤堡》高清像素艺术主视觉"
+                style={{ imageRendering: 'pixelated' }}
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="winter" size={12} />
+                  <span>雪松孤堡 · 暴风雪密室</span>
+                </span>
+                <span className="hidden text-[10px] font-bold tracking-wider text-sky-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+                  {MANOR_LOBBY_META.subtitle}
+                </span>
+              </div>
+            </div>
+
             {/* Spoiler-Free Mystery Hook */}
             <div className="px-card p-3 text-xs leading-relaxed">
               <p>{MANOR_LOBBY_META.premise}</p>
@@ -2402,9 +2423,10 @@ export function SnowstormManorGame({
                 {MANOR_LOBBY_META.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-plate !py-0.5 !text-[10px]"
+                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
                   >
-                    ❄️ {tag}
+                    <PixelUiIcon name="winter" size={11} />
+                    <span>{tag}</span>
                   </span>
                 ))}
               </div>
@@ -2460,7 +2482,7 @@ export function SnowstormManorGame({
                 className="px-btn !min-h-[38px] !py-2 !text-xs"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>📖 密室卷宗（第 {savedAct}/5 幕）</span>
+                <span>密室卷宗（第 {savedAct}/5 幕）</span>
               </button>
             </div>
 
@@ -2641,7 +2663,10 @@ export function SnowstormManorGame({
               manorDeathCount > 0 ? '!text-rose-300' : 'opacity-80'
             }`}
           >
-            <span>💀 {manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="skull" size={13} />
+              <span>{manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
+            </span>
           </span>
         </div>
 
@@ -2687,8 +2712,9 @@ export function SnowstormManorGame({
 
         {/* Right: Current Room Tag + Compact Case File + Mute + Lobby */}
         <div className="flex shrink-0 items-center gap-1">
-          <span className="px-plate hidden md:inline-flex">
-            ❄️ {currentRoom.name}
+          <span className="px-plate hidden items-center gap-1 md:inline-flex">
+            <PixelUiIcon name="winter" size={13} />
+            <span>{currentRoom.name}</span>
           </span>
 
           <button
@@ -2698,7 +2724,10 @@ export function SnowstormManorGame({
             className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏画面路标与目标指引' : '显示画面路标与目标指引'}
           >
-            <span>🧭 指引</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="compass" size={13} />
+              <span>指引</span>
+            </span>
           </button>
 
           <button
@@ -2707,7 +2736,10 @@ export function SnowstormManorGame({
             className="px-btn px-btn-accent"
             title="获取下一步解谜提示并高亮目标位置 5 秒"
           >
-            <span>💡 提示</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>提示</span>
+            </span>
           </button>
 
           <button
@@ -2717,7 +2749,10 @@ export function SnowstormManorGame({
             className="px-btn"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍 线索</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="notes" size={13} />
+              <span>线索</span>
+            </span>
           </button>
 
           <button
@@ -2763,16 +2798,19 @@ export function SnowstormManorGame({
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP */}
       <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span className="text-[var(--px-badge-fg)]">
-            🎬 {currentActMeta.badge} · 剧场演出中（点击画面或按 Space 继续）
+          <span className="inline-flex items-center gap-1 text-[var(--px-badge-fg)]">
+            <PixelUiIcon name="play" size={12} />
+            <span>{currentActMeta.badge} · 剧场演出中（点击画面或按 Space 继续）</span>
           </span>
         ) : caskOpened ? (
-          <span className="text-amber-300">
-            🌅 1896 橡木桶暗室已开！点击下方按钮开启「终局反杀揭秘」
+          <span className="inline-flex items-center gap-1 text-amber-300">
+            <PixelUiIcon name="sunset" size={12} />
+            <span>1896 橡木桶暗室已开！点击下方按钮开启「终局反杀揭秘」</span>
           </span>
         ) : (
-          <span className="text-[var(--px-fg)]">
-            ✦ 下一步线索：{currentActMeta.cue}
+          <span className="inline-flex items-center gap-1 text-[var(--px-fg)]">
+            <PixelUiIcon name="sparkle" size={12} />
+            <span>下一步线索：{currentActMeta.cue}</span>
           </span>
         )}
       </div>
@@ -2797,7 +2835,11 @@ export function SnowstormManorGame({
                 active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
               }`}
             >
-              {locked ? '🔒' : clueFound ? '✓' : isActTarget ? '★' : '•'} {r.name}
+              <PixelUiIcon
+                name={locked ? 'lock' : clueFound ? 'check' : isActTarget ? 'star' : 'compass'}
+                size={12}
+              />
+              <span>{r.name}</span>
             </button>
           );
         })}
@@ -3027,7 +3069,10 @@ export function SnowstormManorGame({
                   className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
                   title="破解雪山童谣四枚雕花铜牌暗锁（支线密匣 +30 🍯）"
                 >
-                  <span>{rhymeCipherSolved ? '✓ 童谣密匣已解' : '📜 童谣铜牌暗锁'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={rhymeCipherSolved ? 'check' : 'book'} size={13} />
+                    <span>{rhymeCipherSolved ? '童谣密匣已解' : '童谣铜牌暗锁'}</span>
+                  </span>
                 </button>
               )}
 
@@ -3037,7 +3082,7 @@ export function SnowstormManorGame({
                   onClick={triggerBookshelfMechanism}
                   className="px-btn px-btn-accent"
                 >
-                  <span>🕯️</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>扳动铜狮烛台机关</span>
                 </button>
               )}
@@ -3048,7 +3093,7 @@ export function SnowstormManorGame({
                   onClick={() => triggerCaskMechanism('hotspot')}
                   className="px-btn px-btn-accent"
                 >
-                  <span>🛢️</span>
+                  <PixelUiIcon name="treasure" size={13} />
                   <span>扳动 1896 酒桶铜栓</span>
                 </button>
               )}
@@ -3059,7 +3104,7 @@ export function SnowstormManorGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>{nearbyHotspot.label}</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[E]</span>
                 </button>
@@ -3071,7 +3116,7 @@ export function SnowstormManorGame({
                   onClick={() => enterRoom(nextActRoomTarget)}
                   className="px-btn px-btn-accent"
                 >
-                  <Compass className="h-3.5 w-3.5" />
+                  <PixelUiIcon name="compass" size={13} />
                   <span>前往「{MANOR_ROOMS[nextActRoomTarget].name}」→</span>
                 </button>
               )}
@@ -3082,8 +3127,8 @@ export function SnowstormManorGame({
                   onClick={startDawnFinale}
                   className="px-btn px-btn-accent"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌅 终局反杀揭秘</span>
+                  <PixelUiIcon name="sunset" size={13} />
+                  <span>终局反杀揭秘</span>
                 </button>
               )}
             </div>
@@ -3115,7 +3160,10 @@ export function SnowstormManorGame({
           aria-expanded={mobileMenuOpen}
           className="px-float-pill fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
-          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+          </span>
         </button>
 
         {/* Expandable Top-Right Secondary Controls & Room Fast-Travel Menu */}
@@ -3128,24 +3176,32 @@ export function SnowstormManorGame({
             <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Narrative Cue + Death Count Badge */}
               <div className="px-card p-2">
-                <div className="text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
-                  {stageMode === 'cutscene'
-                    ? `🎬 ${currentActMeta.badge} · 剧场演出中（点击画面继续）`
-                    : caskOpened
-                      ? '🌅 1896 橡木桶暗室已开！点击右下角开启「终局反杀揭秘」'
-                      : `✦ 下一步线索：${currentActMeta.cue}`}
+                <div className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
+                  <PixelUiIcon
+                    name={stageMode === 'cutscene' ? 'play' : caskOpened ? 'sunset' : 'sparkle'}
+                    size={12}
+                  />
+                  <span>
+                    {stageMode === 'cutscene'
+                      ? `${currentActMeta.badge} · 剧场演出中（点击画面继续）`
+                      : caskOpened
+                        ? '1896 橡木桶暗室已开！点击右下角开启「终局反杀揭秘」'
+                        : `下一步线索：${currentActMeta.cue}`}
+                  </span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
-                    💀 死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-rose-300">
+                    <PixelUiIcon name="skull" size={12} />
+                    <span>死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
                   </span>
                 </div>
               </div>
 
               {/* 6-Room Fast-Travel Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
-                  🗺️ 古堡房间快速传送
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                  <PixelUiIcon name="map" size={12} />
+                  <span>古堡房间快速传送</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                   {MANOR_ROOM_ORDER.map((rid) => {
@@ -3187,8 +3243,9 @@ export function SnowstormManorGame({
 
               {/* Secondary Controls Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
-                  ⚙️ 探案工具与设置
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                  <PixelUiIcon name="settings" size={12} />
+                  <span>探案工具与设置</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -3197,7 +3254,10 @@ export function SnowstormManorGame({
                     data-active={showWayfinder}
                     className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 指引：{showWayfinder ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3207,7 +3267,10 @@ export function SnowstormManorGame({
                     }}
                     className="px-btn px-btn-accent !justify-start"
                   >
-                    💡 获取提示
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>获取提示</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3215,7 +3278,10 @@ export function SnowstormManorGame({
                     data-active={showHints}
                     className="px-btn !justify-start"
                   >
-                    🔍 线索框：{showHints ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3225,21 +3291,30 @@ export function SnowstormManorGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📓 手账（{sessionClues.length}/{MANOR_CLUES.length}）
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="book" size={13} />
+                      <span>手账（{sessionClues.length}/{MANOR_CLUES.length}）</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
                     className="px-btn !justify-start"
                   >
-                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} />
+                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
                     className="px-btn !justify-start"
                   >
-                    {muted ? '🔇 声音关' : '🔊 声音开'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
+                      <span>{muted ? '声音关' : '声音开'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3253,7 +3328,10 @@ export function SnowstormManorGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📖 副本简介
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="books" size={13} />
+                      <span>副本简介</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3263,7 +3341,10 @@ export function SnowstormManorGame({
                     }}
                     className="px-btn !justify-start !text-rose-200"
                   >
-                    🚪 返回小镇
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="door" size={13} />
+                      <span>返回小镇</span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3363,7 +3444,10 @@ export function SnowstormManorGame({
                   }}
                   className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
                 >
-                  <span>{rhymeCipherSolved ? '✓ 童谣密匣' : '📜 童谣暗锁'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={rhymeCipherSolved ? 'check' : 'book'} size={13} />
+                    <span>{rhymeCipherSolved ? '童谣密匣' : '童谣暗锁'}</span>
+                  </span>
                 </button>
               )}
 
@@ -3373,7 +3457,10 @@ export function SnowstormManorGame({
                   onClick={triggerBookshelfMechanism}
                   className="px-btn px-btn-accent"
                 >
-                  <span>🕯️ 烛台机关</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>烛台机关</span>
+                  </span>
                 </button>
               )}
 
@@ -3383,7 +3470,10 @@ export function SnowstormManorGame({
                   onClick={() => triggerCaskMechanism('hotspot')}
                   className="px-btn px-btn-accent"
                 >
-                  <span>🛢️ 酒桶铜栓</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="treasure" size={13} />
+                    <span>酒桶铜栓</span>
+                  </span>
                 </button>
               )}
 
@@ -3393,7 +3483,7 @@ export function SnowstormManorGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span className="max-w-[120px] truncate">{nearbyHotspot.label}</span>
                 </button>
               )}
@@ -3404,7 +3494,7 @@ export function SnowstormManorGame({
                   onClick={() => enterRoom(nextActRoomTarget)}
                   className="px-btn px-btn-accent"
                 >
-                  <Compass className="h-3 w-3" />
+                  <PixelUiIcon name="compass" size={13} />
                   <span>{MANOR_ROOMS[nextActRoomTarget].name} →</span>
                 </button>
               )}
@@ -3415,8 +3505,8 @@ export function SnowstormManorGame({
                   onClick={startDawnFinale}
                   className="px-btn px-btn-accent"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌅 终局揭秘</span>
+                  <PixelUiIcon name="sunset" size={13} />
+                  <span>终局揭秘</span>
                 </button>
               )}
             </div>

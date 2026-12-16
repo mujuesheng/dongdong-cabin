@@ -20,6 +20,8 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 
 // ---------------------------------------------------------------------------
 // Constants, Types & 5-Stage Cosmic Biome Definitions
@@ -2359,9 +2361,7 @@ export function FurrySkyRunner3DModal({
         {/* Top Header HUD */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🌌
-            </div>
+            <PixelArcadeCartridgeIcon id="skyrunner3d" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
@@ -2479,7 +2479,7 @@ export function FurrySkyRunner3DModal({
             {/* WebGL Fallback Error */}
             {webglError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/95 p-6 text-center">
-                <div className="text-4xl">🌌</div>
+                <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
                 <p className="mt-3 max-w-md text-sm font-bold text-rose-300">{webglError}</p>
                 <button
                   type="button"
@@ -2547,12 +2547,15 @@ export function FurrySkyRunner3DModal({
             {hud.phase === 'ready' && !webglError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/75 p-4">
                 <div className="px-card w-full max-w-lg bg-[#0e0c1d]/94 px-6 py-5 text-center">
+                  <div className="mb-2 flex justify-center">
+                    <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
+                  </div>
                   <div className="px-plate inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-cyan-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     Three.js 3D 实时光影 · 5 大星穹生态递进
                   </div>
                   <h3 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    🌌 光影星穹滑翔跑酷
+                    光影星穹滑翔跑酷
                   </h3>
                   <p className="mt-1.5 text-xs text-slate-300">
                     脚踏双涡轮霓虹滑板，穿越 5 大宇宙星域！收集金星环与 🍯 蜜晶晶体，蓄满能量开启无敌涡轮冲刺！
@@ -2610,7 +2613,10 @@ export function FurrySkyRunner3DModal({
             {hud.phase === 'paused' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
                 <div className="px-card w-full max-w-xs bg-[#0e0c1d]/95 p-6 text-center">
-                  <h3 className="text-xl font-black text-white">⏸️ 滑翔暂停</h3>
+                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-6 w-6 text-cyan-200" />
+                  </div>
+                  <h3 className="text-xl font-black text-white">滑翔暂停</h3>
                   <p className="mt-1 text-xs text-slate-400">
                     当前位于 {currentZone.emoji} {currentZone.name} · {hud.distance}m
                   </p>
@@ -2640,8 +2646,14 @@ export function FurrySkyRunner3DModal({
             {hud.phase === 'gameover' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-4">
                 <div className="px-card w-full max-w-md bg-[#0e0c1d]/95 px-6 py-5 text-center">
-                  <div className="flex items-center justify-center gap-2">
-                    <span className="text-3xl">{currentZone.emoji}</span>
+                  <div className="mb-1 flex items-center justify-center gap-2.5">
+                    {hud.isNewBest ? (
+                      <span className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                        <PixelUiIcon name="trophy" size={28} />
+                      </span>
+                    ) : (
+                      <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
+                    )}
                     {hud.isNewBest && (
                       <span className="px-plate border-amber-400 text-xs text-amber-200">
                         🏆 新纪录！

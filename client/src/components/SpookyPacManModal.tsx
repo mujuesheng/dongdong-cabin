@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ArrowUp,
   Flashlight,
-  Ghost,
   Heart,
   Pause,
   Play,
@@ -19,6 +18,8 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   emitKoiBurst,
   emitKoiElectricHit,
@@ -2445,13 +2446,11 @@ export function SpookyPacManModal({
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300">
-              <Ghost className="h-5 w-5" />
-            </div>
+            <PixelArcadeCartridgeIcon id="pacman" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-200">
-                  👻 2D 光追手电筒 · 恐怖吃豆人
+                  2D 光追手电筒 · 恐怖吃豆人
                 </h2>
                 <span className="px-plate text-[11px] text-violet-200">
                   Stage {hud.stage} · {hud.stageName}
@@ -2577,6 +2576,9 @@ export function SpookyPacManModal({
             {hud.phase === 'ready' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4 text-center">
                 <div className="px-card max-w-lg bg-[#0e0c1d]/95 p-5">
+                  <div className="mb-2 flex justify-center">
+                    <PixelArcadeCartridgeIcon id="pacman" size={32} />
+                  </div>
                   <div className="px-plate mb-2 inline-flex items-center gap-1.5 px-3 py-1 text-xs text-amber-200">
                     <Flashlight className="h-3.5 w-3.5" />
                     192 束实时 2D 光追射线 · 真实墙体动态投影
@@ -2634,7 +2636,10 @@ export function SpookyPacManModal({
             {hud.phase === 'paused' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88">
                 <div className="px-card bg-[#0e0c1d]/95 px-7 py-5 text-center">
-                  <div className="text-lg font-black text-amber-200">⏸️ 探险已暂停</div>
+                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-6 w-6 text-amber-200" />
+                  </div>
+                  <div className="text-lg font-black text-amber-200">探险已暂停</div>
                   <p className="mt-1 text-xs text-slate-400">影鬼们正屏息躲在阴影里等你回来……</p>
                   <div className="mt-4 flex items-center justify-center gap-2.5">
                     <button
@@ -2665,11 +2670,14 @@ export function SpookyPacManModal({
             {hud.phase === 'stageClear' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
                 <div className="px-card max-w-md bg-[#0e0c1d]/95 px-6 py-5 text-center">
+                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="sparkle" size={28} />
+                  </div>
                   <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
                     Stage {hud.stage} Cleared!
                   </div>
                   <h3 className="mt-1 text-2xl font-black text-white">
-                    ✨ {hud.stageName} 通关！
+                    {hud.stageName} 通关！
                   </h3>
                   <div className="px-plate mt-3 inline-flex items-center gap-2 px-4 py-2 text-base text-amber-200">
                     <span>通关奖励已入账</span>
@@ -2695,7 +2703,9 @@ export function SpookyPacManModal({
             {hud.phase === 'gameover' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-4">
                 <div className="px-card w-full max-w-md bg-[#120b1d]/95 px-6 py-5 text-center">
-                  <div className="text-3xl">👻</div>
+                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="skull" size={28} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-rose-300">手电筒熄灭了…</h3>
                   <p className="mt-1 text-xs text-slate-400">
                     你止步于 Stage {hud.stage} · {hud.stageName}

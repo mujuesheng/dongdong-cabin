@@ -18,6 +18,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -2189,9 +2191,7 @@ export function FurryTetrisModal({
         {/* Top Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🧩
-            </div>
+            <PixelArcadeCartridgeIcon id="tetris" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -2405,6 +2405,7 @@ export function FurryTetrisModal({
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
+                  <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200">
                     <Sparkles className="h-3 w-3" />
                     <span>
@@ -2412,7 +2413,7 @@ export function FurryTetrisModal({
                     </span>
                   </div>
                   <h3 className="text-lg font-black tracking-wide text-white">
-                    🧩 霓虹像素俄罗斯方块
+                    霓虹像素俄罗斯方块
                   </h3>
                   <p className="mt-0.5 text-[10px] font-semibold text-fuchsia-200">
                     Furry Neon Stack · 10×20 现代竞技版
@@ -2461,7 +2462,9 @@ export function FurryTetrisModal({
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="text-3xl">⏸️</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#271342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-6 w-6 text-cyan-200" />
+                  </div>
                   <h3 className="mt-1 text-lg font-black text-white">游戏已暂停</h3>
                   <p className="mt-1 text-[11px] text-slate-300">按 P 或点击按钮继续冲分</p>
                   <div className="mt-4 flex items-center gap-2">
@@ -2488,7 +2491,9 @@ export function FurryTetrisModal({
               {/* Game Over Settlement Overlay */}
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/94 px-4 text-center">
-                  <div className="text-3xl">🏆</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="trophy" size={28} />
+                  </div>
                   <h3 className="mt-1 text-lg font-black text-white">方块堆顶结算!</h3>
                   {(hud.isNewBestScore || hud.isNewMaxLines || hud.isNewBestLevel) && (
                     <span className="px-plate mt-1 border-amber-300 px-2.5 py-0.5 text-[10px] text-amber-200">

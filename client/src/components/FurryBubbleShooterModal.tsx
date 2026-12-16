@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import { getCharacterSpriteCanvas } from '../lib/pixelRenderer';
 import { drawNb3ActionPose, drawNb3Sprite } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
@@ -2388,9 +2390,7 @@ export function FurryBubbleShooterModal({
         {/* Top Header Bar */}
         <div className="px-modal-head flex-wrap px-3.5 py-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🫧
-            </div>
+            <PixelArcadeCartridgeIcon id="bubble" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -2505,6 +2505,7 @@ export function FurryBubbleShooterModal({
               {/* Ready / Stage Select Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                  <PixelArcadeCartridgeIcon id="bubble" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>
@@ -2512,7 +2513,7 @@ export function FurryBubbleShooterModal({
                     </span>
                   </div>
                   <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
-                    🫧 福瑞星光泡泡龙
+                    福瑞星光泡泡龙
                   </h3>
                   <p className="mt-1.5 max-w-sm text-xs text-slate-300">
                     经典六边形墙面反弹瞄准 · 同色三消引爆星芒 · 切断悬空泡泡触发{' '}
@@ -2580,7 +2581,9 @@ export function FurryBubbleShooterModal({
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="text-3xl">⏸️</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1c2044] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-6 w-6 text-pink-200" />
+                  </div>
                   <h3 className="mt-1 text-xl font-black text-white">星光炮台暂停中</h3>
                   <p className="mt-1 text-xs text-slate-300">
                     当前得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> ·
@@ -2617,7 +2620,9 @@ export function FurryBubbleShooterModal({
               {/* Stage Clear Overlay (Stages 1..3) */}
               {hud.phase === 'stageClear' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#140b2d]/94 px-5 text-center">
-                  <div className="text-4xl">{activeStage.emoji}</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#2a154d] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="sparkle" size={28} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-amber-200">
                     Stage {activeStage.number} 通关！
                   </h3>
@@ -2650,7 +2655,13 @@ export function FurryBubbleShooterModal({
               {/* All 4 Stages Victory Overlay */}
               {hud.phase === 'victory' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a2e]/94 px-5 text-center">
-                  <div className="text-4xl">👑</div>
+                  <div className="mb-1.5 flex items-center justify-center gap-2">
+                    <PixelUiIcon name="sparkle" size={20} />
+                    <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <PixelUiIcon name="crown" size={28} />
+                    </div>
+                    <PixelUiIcon name="sparkle" size={20} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-amber-200">
                     彩虹泡泡城堡大捷！
                   </h3>
@@ -2692,7 +2703,9 @@ export function FurryBubbleShooterModal({
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1c0918]/94 px-5 text-center">
-                  <div className="text-3xl">💫</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="skull" size={28} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-rose-200">泡泡压过警戒线！</h3>
                   <p className="mt-1 text-xs text-slate-300">
                     最终得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> ·

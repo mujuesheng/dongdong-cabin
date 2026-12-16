@@ -6,13 +6,14 @@ import {
   RotateCcw,
   ShieldAlert,
   Sparkles,
-  Trophy,
   X,
 } from 'lucide-react';
 import type { CharacterConfig, CharacterSpecies } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface FurryLiarsBarModalProps {
   open: boolean;
@@ -1906,9 +1907,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         {/* Header Bar */}
         <div className="px-modal-head relative z-20 gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 bg-gradient-to-br from-amber-500 to-orange-700 border-2 border-[var(--px-ink)] flex items-center justify-center text-xl shadow-[2px_2px_0_var(--px-ink)] shrink-0">
-              🦊
-            </div>
+            <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-9 !w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base sm:text-lg font-black tracking-wide text-[var(--px-head-fg)] truncate">
@@ -2008,7 +2007,10 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               <div className="px-card relative overflow-hidden bg-gradient-to-r from-[#2e170d] via-[#3d1e10] to-[#2a140b] p-4 sm:p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
-                    <PixelCandle className="shrink-0 mt-0.5" />
+                    <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                      <PixelArcadeCartridgeIcon id="liarsBar" size={32} />
+                      <PixelCandle className="shrink-0" />
+                    </div>
                     <div>
                       <div className="px-badge inline-flex items-center gap-1.5 text-[11px] mb-1.5">
                         <Flame className="w-3.5 h-3.5 text-orange-400" />
@@ -2258,7 +2260,18 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   <div className="relative z-10 my-3 w-full flex flex-col items-center justify-center min-h-[126px]">
                     {phase === 'round_intro' && (
                       <div className="flex flex-col items-center gap-2 liars-pop-in">
-                        <div className="text-4xl drop-shadow">{targetMeta.symbol}</div>
+                        <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#381c10] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                          <PixelUiIcon
+                            name={
+                              targetRank === 'K'
+                                ? 'crown'
+                                : targetRank === 'Q'
+                                  ? 'sparkle'
+                                  : 'star'
+                            }
+                            size={28}
+                          />
+                        </div>
                         <div className="text-lg sm:text-xl font-black text-amber-200">
                           第 {roundNumber} 轮 · {targetMeta.title}
                         </div>
@@ -2363,15 +2376,19 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
                     {phase === 'match_over' && (
                       <div className="flex flex-col items-center text-center gap-2.5 liars-pop-in px-2">
-                        <div className="flex items-center gap-2 text-xl sm:text-2xl font-black">
+                        <div className="flex items-center gap-2.5 text-xl sm:text-2xl font-black">
                           {matchWinnerIdx === 0 ? (
                             <>
-                              <Trophy className="w-7 h-7 text-amber-300" />
+                              <span className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                                <PixelUiIcon name="trophy" size={28} />
+                              </span>
                               <span className="text-amber-200">酒馆大赢家！</span>
                             </>
                           ) : (
                             <>
-                              <span className="text-3xl">🥧</span>
+                              <span className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                                <PixelUiIcon name="skull" size={28} />
+                              </span>
                               <span className="text-rose-200">满脸奶油遗憾出局</span>
                             </>
                           )}

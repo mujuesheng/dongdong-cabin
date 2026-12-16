@@ -12,6 +12,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -2851,9 +2853,7 @@ export function FurryNeonBreakoutModal({
         {/* Top Header */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🧱
-            </div>
+            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
@@ -2931,12 +2931,13 @@ export function FurryNeonBreakoutModal({
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                  <PixelArcadeCartridgeIcon id="breakout" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{playerEmoji} {character.nickname} 的霓虹弹球挑战</span>
                   </div>
                   <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
-                    🧱 福瑞霓虹像素打砖块
+                    福瑞霓虹像素打砖块
                   </h3>
                   <p className="mt-1.5 max-w-md text-xs text-slate-300">
                     5大渐进手工关卡 · 6种强力霓虹道具 · 连锁 TNT 爆破与机甲首领战！
@@ -2988,7 +2989,9 @@ export function FurryNeonBreakoutModal({
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="text-3xl">⏸️</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-6 w-6 text-cyan-200" />
+                  </div>
                   <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
                   <p className="mt-1 text-xs text-slate-300">
                     当前关卡：{currentStage.emoji} {currentStage.name} · 得分 {hud.score}
@@ -3023,9 +3026,11 @@ export function FurryNeonBreakoutModal({
               {/* Stage Clear Overlay */}
               {hud.phase === 'stageClear' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/94 px-4 text-center">
-                  <div className="text-3xl">✨</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="sparkle" size={28} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-cyan-200">
-                    {currentStage.emoji} {currentStage.name} 通关！
+                    {currentStage.name} 通关！
                   </h3>
                   <div className="mt-2 flex items-center gap-3 text-xs font-bold">
                     <span className="px-plate px-3 py-1 text-amber-200">
@@ -3056,7 +3061,13 @@ export function FurryNeonBreakoutModal({
               {/* Full 5-Stage Victory Overlay */}
               {hud.phase === 'victory' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120922]/94 px-5 text-center">
-                  <div className="text-4xl">👑</div>
+                  <div className="mb-1.5 flex items-center justify-center gap-2">
+                    <PixelUiIcon name="sparkle" size={20} />
+                    <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <PixelUiIcon name="crown" size={28} />
+                    </div>
+                    <PixelUiIcon name="sparkle" size={20} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-amber-200">
                     全 5 关制霸！暗影机甲首领已击破！
                   </h3>
@@ -3105,7 +3116,9 @@ export function FurryNeonBreakoutModal({
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-5 text-center">
-                  <div className="text-3xl">💫</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="skull" size={28} />
+                  </div>
                   <h3 className="mt-1 text-2xl font-black text-rose-200">弹球能量耗尽</h3>
                   <p className="mt-1 text-xs text-slate-300">
                     止步于 {currentStage.emoji} {currentStage.name}

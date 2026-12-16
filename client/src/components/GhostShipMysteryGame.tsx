@@ -94,6 +94,7 @@ import {
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { MysteryMinigameModal, type MysteryMinigameId } from './MysteryInteractiveMinigames';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export { loadGhostShipSave, isGhostShipCleared };
 
@@ -2574,8 +2575,8 @@ export function GhostShipMysteryGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
-                🏴‍☠️
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="compass" size={18} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2594,6 +2595,26 @@ export function GhostShipMysteryGame({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+              <img
+                src="./scenes/hd/mystery_ghostship.webp"
+                alt="《幽灵海盗船 · 星潮号》高清像素艺术主视觉"
+                style={{ imageRendering: 'pixelated' }}
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="compass" size={12} />
+                  <span>星潮号 · 冥海幽灵帆船</span>
+                </span>
+                <span className="hidden text-[10px] font-bold tracking-wider text-cyan-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+                  {GHOST_SHIP_LOBBY_META.subtitle}
+                </span>
+              </div>
+            </div>
+
             {/* Strictly Spoiler-Free High-Seas Suspense Premise */}
             <div className="px-card p-3 text-xs leading-relaxed">
               <p>{GHOST_SHIP_LOBBY_META.premise}</p>
@@ -2601,9 +2622,10 @@ export function GhostShipMysteryGame({
                 {GHOST_SHIP_LOBBY_META.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-plate !py-0.5 !text-[10px]"
+                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
                   >
-                    ⚓ {tag}
+                    <PixelUiIcon name="compass" size={11} />
+                    <span>{tag}</span>
                   </span>
                 ))}
               </div>
@@ -2659,7 +2681,7 @@ export function GhostShipMysteryGame({
                 className="px-btn !min-h-[38px] !py-2 !text-xs"
               >
                 <ScrollText className="h-4 w-4" />
-                <span>🧭 查阅珍珠航海手账</span>
+                <span>查阅珍珠航海手账</span>
               </button>
             </div>
 
@@ -2900,7 +2922,10 @@ export function GhostShipMysteryGame({
             title={`本副本已触发的 16+ 禁忌死局结局收录进度（${shipDeathCount}/2）`}
             className={`px-plate shrink-0 !text-[10px] ${shipDeathCount > 0 ? '!text-rose-300' : 'opacity-80'}`}
           >
-            <span>💀 {shipDeathCount}/2</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="skull" size={13} />
+              <span>{shipDeathCount}/2</span>
+            </span>
           </span>
 
           <button
@@ -2910,7 +2935,10 @@ export function GhostShipMysteryGame({
             className={`px-btn shrink-0 ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏场景方向指引与目标信标' : '开启场景方向指引与目标信标'}
           >
-            <span>🧭 指引</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="compass" size={13} />
+              <span>指引</span>
+            </span>
           </button>
 
           <button
@@ -2919,7 +2947,10 @@ export function GhostShipMysteryGame({
             className="px-btn px-btn-accent shrink-0"
             title="获取渐进式解谜提示并脉冲高亮当前目标"
           >
-            <span>💡 提示</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>提示</span>
+            </span>
           </button>
 
           <button
@@ -2929,7 +2960,10 @@ export function GhostShipMysteryGame({
             className="px-btn shrink-0"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍 线索</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="notes" size={13} />
+              <span>线索</span>
+            </span>
           </button>
 
           <button
@@ -2980,8 +3014,9 @@ export function GhostShipMysteryGame({
       {/* GOLDEN NEXT-STEP NARRATIVE DIRECTIVE BANNER (Zero Stage Overlap; hidden on mobile/compact fullscreen) */}
       <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-center text-[11px] font-bold text-[var(--px-badge-fg)] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span>
-            🎬 {chapterInfo.pill} · 剧情演绎中（点击画面或按 Space 继续）
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name="play" size={12} />
+            <span>{chapterInfo.pill} · 剧情演绎中（点击画面或按 Space 继续）</span>
           </span>
         ) : (
           <span>{chapterInfo.hint}</span>
@@ -3012,7 +3047,11 @@ export function GhostShipMysteryGame({
                 active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
               }`}
             >
-              {locked ? '🔒' : allDeckDone ? '✓' : isRecommended ? '★' : '•'} {COMPACT_DECK_LABELS[did]}
+              <PixelUiIcon
+                name={locked ? 'lock' : allDeckDone ? 'check' : isRecommended ? 'star' : 'compass'}
+                size={12}
+              />
+              <span>{COMPACT_DECK_LABELS[did]}</span>
             </button>
           );
         })}
@@ -3174,7 +3213,10 @@ export function GhostShipMysteryGame({
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >
-          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+          </span>
         </button>
 
         {/* Scrollable Dropdown Menu + Backdrop */}
@@ -3189,21 +3231,26 @@ export function GhostShipMysteryGame({
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
                   <span className="font-black text-[var(--px-badge-fg)]">{chapterInfo.pill}</span>
-                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
-                    💀 死局 {shipDeathCount}/2
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-rose-300">
+                    <PixelUiIcon name="skull" size={12} />
+                    <span>死局 {shipDeathCount}/2</span>
                   </span>
                 </div>
-                <p className="text-[10px] text-[var(--px-fg)]">
-                  {stageMode === 'cutscene'
-                    ? '🎬 剧情演绎中（点击画面或右下角继续）'
-                    : chapterInfo.hint}
+                <p className="inline-flex items-center gap-1 text-[10px] text-[var(--px-fg)]">
+                  {stageMode === 'cutscene' && <PixelUiIcon name="play" size={12} />}
+                  <span>
+                    {stageMode === 'cutscene'
+                      ? '剧情演绎中（点击画面或右下角继续）'
+                      : chapterInfo.hint}
+                  </span>
                 </p>
               </div>
 
               {/* 5-Deck Galleon Switcher */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
-                  ⚓ 船舱甲板切换
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
+                  <PixelUiIcon name="compass" size={12} />
+                  <span>船舱甲板切换</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                   {GHOST_SHIP_DECK_ORDER.map((did) => {
@@ -3231,7 +3278,10 @@ export function GhostShipMysteryGame({
                           active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         }`}
                       >
-                        <span>{locked ? '🔒' : allDeckDone ? '✓' : isRecommended ? '★' : '•'}</span>
+                        <PixelUiIcon
+                          name={locked ? 'lock' : allDeckDone ? 'check' : isRecommended ? 'star' : 'compass'}
+                          size={12}
+                        />
                         <span className="truncate">{COMPACT_DECK_LABELS[did]}</span>
                       </button>
                     );
@@ -3241,8 +3291,9 @@ export function GhostShipMysteryGame({
 
               {/* Exploration Aids & Display Toggles */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
-                  🧭 探索辅助与显示
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
+                  <PixelUiIcon name="compass" size={12} />
+                  <span>探索辅助与显示</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -3251,7 +3302,10 @@ export function GhostShipMysteryGame({
                     data-active={showWayfinder}
                     className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 指引：{showWayfinder ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3261,7 +3315,10 @@ export function GhostShipMysteryGame({
                     }}
                     className="px-btn px-btn-accent !justify-start"
                   >
-                    💡 渐进提示
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>渐进提示</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3269,21 +3326,32 @@ export function GhostShipMysteryGame({
                     data-active={showHints}
                     className="px-btn !justify-start"
                   >
-                    🔍 线索框：{showHints ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
                     className="px-btn !justify-start"
                   >
-                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} />
+                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
                     className="px-btn col-span-2 !justify-start"
                   >
-                    {muted ? '🔇 配乐音效：已静音（点击开启）' : '🔊 配乐音效：开启中（点击静音）'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
+                      <span>
+                        {muted ? '配乐音效：已静音（点击开启）' : '配乐音效：开启中（点击静音）'}
+                      </span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3305,7 +3373,10 @@ export function GhostShipMysteryGame({
                   }}
                   className="px-btn w-full !justify-between"
                 >
-                  <span>🧭 珍珠航海手账</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="book" size={13} />
+                    <span>珍珠航海手账</span>
+                  </span>
                   <span className="text-[10px] opacity-85">
                     {sessionClues.length}/{GHOST_SHIP_CLUES.length}
                   </span>
@@ -3330,8 +3401,14 @@ export function GhostShipMysteryGame({
                     }}
                     className={`px-btn w-full !justify-between ${morseLampSolved ? '' : 'px-btn-accent'}`}
                   >
-                    <span>{morseLampSolved ? '✓ 冥海信号已应答' : '🔦 船首摩斯信号灯'}</span>
-                    <span className="text-[10px]">+30🍯</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name={morseLampSolved ? 'check' : 'wand'} size={13} />
+                      <span>{morseLampSolved ? '冥海信号已应答' : '船首摩斯信号灯'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-[10px]">
+                      <span>+30</span>
+                      <PixelUiIcon name="honey" size={11} />
+                    </span>
                   </button>
                 )}
 
@@ -3344,7 +3421,10 @@ export function GhostShipMysteryGame({
                     }}
                     className="px-btn w-full !justify-start"
                   >
-                    ⛵ {sailMechanismOpen ? '主桅金帆已满胀' : '拉起主桅扬帆索 / 解锁舵销'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>{sailMechanismOpen ? '主桅金帆已满胀' : '拉起主桅扬帆索 / 解锁舵销'}</span>
+                    </span>
                   </button>
                 )}
 
@@ -3357,7 +3437,10 @@ export function GhostShipMysteryGame({
                     }}
                     className="px-btn w-full !justify-start"
                   >
-                    🔔 {bellMechanismPulled ? '铜钟暗索已锁死' : '拉响水密舱铜钟暗索'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>{bellMechanismPulled ? '铜钟暗索已锁死' : '拉响水密舱铜钟暗索'}</span>
+                    </span>
                   </button>
                 )}
 
@@ -3374,7 +3457,10 @@ export function GhostShipMysteryGame({
                     }}
                     className="px-btn"
                   >
-                    📖 副本简介
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="books" size={13} />
+                      <span>副本简介</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3384,7 +3470,10 @@ export function GhostShipMysteryGame({
                     }}
                     className="px-btn !text-rose-200"
                   >
-                    ← 返回珊瑚岛
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="door" size={13} />
+                      <span>返回珊瑚岛</span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3474,7 +3563,11 @@ export function GhostShipMysteryGame({
                   }`}
                 >
                   <DoorOpen className="h-3 w-3" />
-                  <span>{rightExit.requiresVaultUnlock && !vaultUnlocked ? '🔒' : '→'}</span>
+                  {rightExit.requiresVaultUnlock && !vaultUnlocked ? (
+                    <PixelUiIcon name="lock" size={12} />
+                  ) : (
+                    <span>→</span>
+                  )}
                 </button>
               )}
             </div>
@@ -3487,7 +3580,7 @@ export function GhostShipMysteryGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent active:scale-95"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span className="max-w-[120px] truncate">{nearbyActionLabel}</span>
                 </button>
               )}
@@ -3497,7 +3590,10 @@ export function GhostShipMysteryGame({
                   onClick={() => enterDeck(crossDeckTargetId)}
                   className="px-btn px-btn-accent active:scale-95"
                 >
-                  <span>🧭 去「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>去「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
+                  </span>
                 </button>
               )}
               {allSixCluesFound && (
@@ -3506,8 +3602,8 @@ export function GhostShipMysteryGame({
                   onClick={startDawnFinale}
                   className="px-btn px-btn-accent active:scale-95"
                 >
-                  <Sparkles className="h-3 w-3" />
-                  <span>🌅 破晓大结局</span>
+                  <PixelUiIcon name="sunset" size={13} />
+                  <span>破晓大结局</span>
                 </button>
               )}
             </div>
@@ -3621,9 +3717,11 @@ export function GhostShipMysteryGame({
                         : ''
                   }`}
                 >
-                  <span className="hidden sm:inline">
-                    {rightExit.requiresVaultUnlock && !vaultUnlocked ? '🔒 ' : ''}
-                    {rightExit.label} →
+                  <span className="hidden items-center gap-1 sm:inline-flex">
+                    {rightExit.requiresVaultUnlock && !vaultUnlocked && (
+                      <PixelUiIcon name="lock" size={12} />
+                    )}
+                    <span>{rightExit.label} →</span>
                   </span>
                   <span className="sm:hidden">→</span>
                   <DoorOpen className="h-3.5 w-3.5" />
@@ -3652,7 +3750,10 @@ export function GhostShipMysteryGame({
                   title="船首信号灯 · 冥海摩斯应答（额外隐藏机关 · 首破奖励 +30 🍯）"
                   className={`px-btn ${morseLampSolved ? '' : 'px-btn-accent'}`}
                 >
-                  <span>{morseLampSolved ? '✓ 冥海信号已应答' : '🔦 船首摩斯信号灯'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={morseLampSolved ? 'check' : 'wand'} size={13} />
+                    <span>{morseLampSolved ? '冥海信号已应答' : '船首摩斯信号灯'}</span>
+                  </span>
                 </button>
               )}
 
@@ -3667,7 +3768,7 @@ export function GhostShipMysteryGame({
                   }
                   className={`px-btn ${sailMechanismOpen ? '' : 'px-btn-accent'}`}
                 >
-                  <span>⛵</span>
+                  <PixelUiIcon name="compass" size={13} />
                   <span className="hidden sm:inline">
                     {sailMechanismOpen ? '主桅金帆已满胀' : '拉起主桅扬帆索 / 解锁舵销'}
                   </span>
@@ -3686,7 +3787,7 @@ export function GhostShipMysteryGame({
                   }
                   className={`px-btn ${bellMechanismPulled ? '' : 'px-btn-accent'}`}
                 >
-                  <span>🔔</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span className="hidden sm:inline">
                     {bellMechanismPulled ? '铜钟暗索已锁死' : '拉响水密舱铜钟暗索'}
                   </span>
@@ -3700,7 +3801,7 @@ export function GhostShipMysteryGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>{nearbyActionLabel}</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[E]</span>
                 </button>
@@ -3713,7 +3814,10 @@ export function GhostShipMysteryGame({
                   title={`一键前往 ${GHOST_SHIP_DECKS[crossDeckTargetId].fullTitle}`}
                   className="px-btn px-btn-accent"
                 >
-                  <span>🧭 前往「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>前往「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
+                  </span>
                 </button>
               )}
 
@@ -3723,8 +3827,8 @@ export function GhostShipMysteryGame({
                   onClick={startDawnFinale}
                   className="px-btn px-btn-accent"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌅 破晓星潮启航大结局</span>
+                  <PixelUiIcon name="sunset" size={13} />
+                  <span>破晓星潮启航大结局</span>
                 </button>
               )}
             </div>

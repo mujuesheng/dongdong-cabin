@@ -17,6 +17,8 @@ import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export interface Furry2048ModalProps {
   open: boolean;
@@ -1011,9 +1013,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         {/* Top Header Bar */}
         <div className="px-modal-head flex-wrap px-3.5 sm:px-4 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl shrink-0">
-              🐾
-            </span>
+            <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-9 !w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
@@ -1256,7 +1256,13 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 {/* 2048 Victory Overlay (Continue to Endless 4096 or Restart) */}
                 {showVictoryOverlay && (
                   <div className="absolute inset-0 z-20 bg-[#0e0c1d]/94 flex flex-col items-center justify-center text-center p-4">
-                    <div className="text-4xl mb-1.5">✨🦊✨</div>
+                    <div className="mb-2 flex items-center justify-center gap-2">
+                      <PixelUiIcon name="sparkle" size={22} />
+                      <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                        <PixelUiIcon name="crown" size={28} />
+                      </div>
+                      <PixelUiIcon name="sparkle" size={22} />
+                    </div>
                     <h3 className="text-lg sm:text-xl font-black text-amber-200">
                       进化巅峰 · 星穹九尾狐！
                     </h3>
@@ -1294,7 +1300,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 {/* Game Over Overlay */}
                 {gameOver && !showVictoryOverlay && (
                   <div className="absolute inset-0 z-20 bg-[#0e0c1d]/94 flex flex-col items-center justify-center text-center p-4">
-                    <div className="text-4xl mb-1.5">{currentMaxTier.emoji}</div>
+                    <PixelArcadeCartridgeIcon id="furry2048" size={32} className="mb-2" />
                     <h3 className="text-lg sm:text-xl font-black text-amber-200">
                       棋盘已满 · 本局结算
                     </h3>

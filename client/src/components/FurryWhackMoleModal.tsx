@@ -13,6 +13,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -2209,9 +2211,7 @@ export function FurryWhackMoleModal({
         {/* Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🔨
-            </div>
+            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
@@ -2311,7 +2311,7 @@ export function FurryWhackMoleModal({
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
-                  <div className="text-4xl">🔨</div>
+                  <PixelArcadeCartridgeIcon id="whack" size={32} className="mb-1" />
                   <h3 className="mt-1 text-xl font-black text-amber-200">
                     福瑞像素疾风打地鼠
                   </h3>
@@ -2349,7 +2349,20 @@ export function FurryWhackMoleModal({
               {/* Finished Summary Overlay */}
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
-                  <div className="text-4xl">{hud.rankEmoji}</div>
+                  <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon
+                      name={
+                        hud.rankEmoji === '👑'
+                          ? 'crown'
+                          : hud.rankEmoji === '🏆'
+                            ? 'trophy'
+                            : hud.rankEmoji === '🔨'
+                              ? 'star'
+                              : 'sparkle'
+                      }
+                      size={28}
+                    />
+                  </div>
                   <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{hud.rankTitle}</span>

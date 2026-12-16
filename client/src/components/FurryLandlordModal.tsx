@@ -14,6 +14,8 @@ import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 
 // ============================================================================
 // 1. Types, Constants & Arena Configs
@@ -2240,9 +2242,7 @@ export function FurryLandlordModal({
         {/* =================================================================== */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-emerald-900 text-xl">
-              🃏
-            </span>
+            <PixelArcadeCartridgeIcon id="landlord" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
@@ -2375,9 +2375,7 @@ export function FurryLandlordModal({
             {/* Welcome Banner */}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-4 py-3 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-br from-amber-600 to-orange-800 text-2xl shadow-[2px_2px_0_0_#2a170b]">
-                  {playerSpeciesEmoji}
-                </div>
+                <PixelArcadeCartridgeIcon id="landlord" size={32} className="!h-12 !w-12" />
                 <div>
                   <div className="text-sm font-black text-amber-100 sm:text-base">
                     欢迎来到东东福瑞棋牌茶馆，{character.nickname || '旅人'}！
@@ -2428,7 +2426,18 @@ export function FurryLandlordModal({
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-4xl drop-shadow">{item.emoji}</span>
+                        <span className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#103128] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                          <PixelUiIcon
+                            name={
+                              item.id === 'champion'
+                                ? 'crown'
+                                : item.id === 'parlor'
+                                  ? 'trophy'
+                                  : 'star'
+                            }
+                            size={28}
+                          />
+                        </span>
                         <div className="flex flex-col items-end gap-1">
                           <span className="px-plate text-xs text-amber-300">
                             底分 {item.baseStake} 🍯
@@ -2935,13 +2944,13 @@ export function FurryLandlordModal({
                   {/* Victory / Defeat Header */}
                   <div className="flex flex-col items-center text-center">
                     <div
-                      className={`flex h-16 w-16 items-center justify-center border-2 border-[#2a170b] text-4xl shadow-[3px_3px_0_0_#2a170b] ${
+                      className={`flex h-14 w-14 items-center justify-center border-2 border-[#2a170b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.3),inset_-2px_-2px_0_rgba(12,6,4,0.45),3px_3px_0_0_#2a170b] ${
                         settlement.playerWon
                           ? 'bg-gradient-to-br from-amber-300 to-yellow-500'
-                          : 'bg-gradient-to-br from-stone-300 to-stone-400'
+                          : 'bg-gradient-to-br from-stone-400 to-stone-600'
                       }`}
                     >
-                      {settlement.playerWon ? '🏆' : '😿'}
+                      <PixelUiIcon name={settlement.playerWon ? 'trophy' : 'skull'} size={32} />
                     </div>
                     <h3 className="mt-2.5 text-2xl font-black tracking-wide">
                       {settlement.playerWon ? '大获全胜！' : '惜败一局，下把翻盘！'}

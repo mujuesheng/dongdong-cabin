@@ -97,6 +97,7 @@ import {
   type WayfinderDoorTarget,
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
+import { PixelUiIcon } from './PixelUiIcons';
 
 export { loadMidnightZooSave, isMidnightZooCleared };
 
@@ -2289,8 +2290,8 @@ export function MidnightZooGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
-                🦁
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="paw" size={18} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2309,6 +2310,26 @@ export function MidnightZooGame({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+              <img
+                src="./scenes/hd/mystery_midnight_zoo.webp"
+                alt="《404 午夜动物园 · 怪谈守则》高清像素艺术主视觉"
+                style={{ imageRendering: 'pixelated' }}
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="paw" size={12} />
+                  <span>404 午夜动物园 · 00:04 迷雾园区</span>
+                </span>
+                <span className="hidden text-[10px] font-bold tracking-wider text-sky-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+                  {ZOO_LOBBY_META.subtitle}
+                </span>
+              </div>
+            </div>
+
             {/* Spoiler-Free Mystery Premise */}
             <div className="px-card p-3 text-xs leading-relaxed">
               <p>{ZOO_LOBBY_META.premise}</p>
@@ -2316,9 +2337,10 @@ export function MidnightZooGame({
                 {ZOO_LOBBY_META.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-plate !py-0.5 !text-[10px]"
+                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
                   >
-                    🌙 {tag}
+                    <PixelUiIcon name="paw" size={11} />
+                    <span>{tag}</span>
                   </span>
                 ))}
               </div>
@@ -2374,7 +2396,7 @@ export function MidnightZooGame({
                 className="px-btn !min-h-[38px] !py-2 !text-xs"
               >
                 <ScrollText className="h-4 w-4" />
-                <span>📁 查阅调查档案袋</span>
+                <span>查阅调查档案袋</span>
               </button>
             </div>
 
@@ -2573,7 +2595,10 @@ export function MidnightZooGame({
                   : '当前处于表世界，点击切入血藻深渊里世界对比场景'
               }
             >
-              <span>{otherworldActive ? '🩸 里世界' : '🌤 表世界'}</span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name={otherworldActive ? 'warning' : 'sun'} size={13} />
+                <span>{otherworldActive ? '里世界' : '表世界'}</span>
+              </span>
             </button>
           )}
 
@@ -2581,7 +2606,10 @@ export function MidnightZooGame({
             className={`px-plate !text-[10px] ${zooDeathCount > 0 ? '!text-rose-300' : 'opacity-80'}`}
             title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
           >
-            <span>💀 {zooDeathCount}/2</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="skull" size={13} />
+              <span>{zooDeathCount}/2</span>
+            </span>
           </div>
 
           <button
@@ -2592,7 +2620,10 @@ export function MidnightZooGame({
             className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏画面寻路路标与门廊箭头' : '开启画面寻路路标与门廊箭头'}
           >
-            <span>🧭 指引</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="compass" size={13} />
+              <span>指引</span>
+            </span>
           </button>
 
           <button
@@ -2601,7 +2632,10 @@ export function MidnightZooGame({
             className="px-btn px-btn-accent"
             title="获取渐进式解谜提示并高亮目标位置（连点两次查看精确坐标）"
           >
-            <span>💡 提示</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>提示</span>
+            </span>
           </button>
 
           <button
@@ -2612,7 +2646,10 @@ export function MidnightZooGame({
             className="px-btn"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍 线索</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="notes" size={13} />
+              <span>线索</span>
+            </span>
           </button>
 
           <button
@@ -2705,16 +2742,19 @@ export function MidnightZooGame({
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP (Zero Stage Overlap) */}
       <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-0.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span className="text-[var(--px-fg)]">
-            🎬 {activeChapter.title} · 点击画面或按 Space 继续剧情
+          <span className="inline-flex items-center gap-1 text-[var(--px-fg)]">
+            <PixelUiIcon name="play" size={12} />
+            <span>{activeChapter.title} · 点击画面或按 Space 继续剧情</span>
           </span>
         ) : allSixCluesFound ? (
-          <span className="text-[var(--px-badge-fg)]">
-            🌅 ✦ 终极铁证已齐备！点击右下角按钮开启「天幕破雾黎明终章」
+          <span className="inline-flex items-center gap-1 text-[var(--px-badge-fg)]">
+            <PixelUiIcon name="sunset" size={12} />
+            <span>终极铁证已齐备！点击右下角按钮开启「天幕破雾黎明终章」</span>
           </span>
         ) : (
-          <span className="text-[var(--px-badge-fg)]">
-            ✦ 剧情指引 · {activeChapter.nextStepCue}
+          <span className="inline-flex items-center gap-1 text-[var(--px-badge-fg)]">
+            <PixelUiIcon name="sparkle" size={12} />
+            <span>剧情指引 · {activeChapter.nextStepCue}</span>
           </span>
         )}
       </div>
@@ -2924,9 +2964,11 @@ export function MidnightZooGame({
                         : ''
                   }`}
                 >
-                  <span className="hidden sm:inline">
-                    {rightExit.requiresStaffUnlock && !staffRoomUnlocked ? '🔒 ' : ''}
-                    {rightExit.label} →
+                  <span className="hidden items-center gap-1 sm:inline-flex">
+                    {rightExit.requiresStaffUnlock && !staffRoomUnlocked && (
+                      <PixelUiIcon name="lock" size={12} />
+                    )}
+                    <span>{rightExit.label} →</span>
                   </span>
                   <span className="sm:hidden">→</span>
                   <DoorOpen className="h-3.5 w-3.5" />
@@ -2947,7 +2989,10 @@ export function MidnightZooGame({
                   className={`px-btn ${mirrorMazeSolved ? '' : 'px-btn-accent'}`}
                   title="彩蛋机关：检票镜廊 · 紫外光路折射（解开奖励 +30 🍯 与隐藏馆长密档）"
                 >
-                  <span>{mirrorMazeSolved ? '✓ 镜廊密档已开' : '🔮 镜廊紫外折射'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={mirrorMazeSolved ? 'check' : 'wand'} size={13} />
+                    <span>{mirrorMazeSolved ? '镜廊密档已开' : '镜廊紫外折射'}</span>
+                  </span>
                 </button>
               )}
 
@@ -2958,8 +3003,8 @@ export function MidnightZooGame({
                   onClick={() => toggleSonarBreakerMechanism(true)}
                   className={`px-btn ${sonarBreakerOpenUI ? 'opacity-75' : 'px-btn-accent'}`}
                 >
-                  <span>⚡</span>
-                  <span>{sonarBreakerOpenUI ? '✓ 声呐总闸已合拢' : '拉下声呐全息总闸'}</span>
+                  <PixelUiIcon name={sonarBreakerOpenUI ? 'check' : 'sparkle'} size={13} />
+                  <span>{sonarBreakerOpenUI ? '声呐总闸已合拢' : '拉下声呐全息总闸'}</span>
                 </button>
               )}
 
@@ -2970,8 +3015,8 @@ export function MidnightZooGame({
                   onClick={() => toggleLionPedestalMechanism(true)}
                   className={`px-btn ${lionPedestalOpenUI ? 'opacity-75' : 'px-btn-accent'}`}
                 >
-                  <span>🐾</span>
-                  <span>{lionPedestalOpenUI ? '✓ 白狮暗屉已开启' : '转动白狮石爪暗钮'}</span>
+                  <PixelUiIcon name={lionPedestalOpenUI ? 'check' : 'paw'} size={13} />
+                  <span>{lionPedestalOpenUI ? '白狮暗屉已开启' : '转动白狮石爪暗钮'}</span>
                 </button>
               )}
 
@@ -2981,7 +3026,7 @@ export function MidnightZooGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>{nearbyHotspot.label}</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[E]</span>
                 </button>
@@ -2996,7 +3041,7 @@ export function MidnightZooGame({
                     onClick={() => enterZone(nextObjective.zoneId)}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🧭</span>
+                    <PixelUiIcon name="compass" size={13} />
                     <span>前往「{ZOO_ZONES[nextObjective.zoneId].name}」→</span>
                   </button>
                 )}
@@ -3007,8 +3052,8 @@ export function MidnightZooGame({
                   onClick={startSunriseFinale}
                   className="px-btn px-btn-accent"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌅 天幕破雾黎明终章</span>
+                  <PixelUiIcon name="sunset" size={13} />
+                  <span>天幕破雾黎明终章</span>
                 </button>
               )}
             </div>
@@ -3040,7 +3085,10 @@ export function MidnightZooGame({
           aria-expanded={mobileMenuOpen}
           className="px-float-pill fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
-          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+          </span>
         </button>
 
         {/* Expandable Top-Right Secondary Controls & Fast-Travel Menu */}
@@ -3053,16 +3101,23 @@ export function MidnightZooGame({
             <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Narrative Cue + Death Count + Otherworld Toggle */}
               <div className="px-card p-2">
-                <div className="text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
-                  {stageMode === 'cutscene'
-                    ? `🎬 ${activeChapter.title} · 点击画面继续剧情`
-                    : allSixCluesFound
-                      ? '🌅 ✦ 终极铁证已齐备！点击右下角开启「天幕破雾黎明终章」'
-                      : `✦ ${activeChapter.nextStepCue}`}
+                <div className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
+                  <PixelUiIcon
+                    name={stageMode === 'cutscene' ? 'play' : allSixCluesFound ? 'sunset' : 'sparkle'}
+                    size={12}
+                  />
+                  <span>
+                    {stageMode === 'cutscene'
+                      ? `${activeChapter.title} · 点击画面继续剧情`
+                      : allSixCluesFound
+                        ? '终极铁证已齐备！点击右下角开启「天幕破雾黎明终章」'
+                        : activeChapter.nextStepCue}
+                  </span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
-                    💀 死局 {zooDeathCount}/2
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-rose-300">
+                    <PixelUiIcon name="skull" size={12} />
+                    <span>死局 {zooDeathCount}/2</span>
                   </span>
                   {otherworldUnlocked && (
                     <button
@@ -3075,7 +3130,10 @@ export function MidnightZooGame({
                         otherworldActive ? 'px-btn-accent' : ''
                       }`}
                     >
-                      {otherworldActive ? '🩸 切回表世界' : '🌤 切入里世界'}
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name={otherworldActive ? 'warning' : 'sun'} size={12} />
+                        <span>{otherworldActive ? '切回表世界' : '切入里世界'}</span>
+                      </span>
                     </button>
                   )}
                 </div>
@@ -3083,8 +3141,9 @@ export function MidnightZooGame({
 
               {/* Zone Fast-Travel Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
-                  🗺️ 园区快速传送
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                  <PixelUiIcon name="map" size={12} />
+                  <span>园区快速传送</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                   {ZOO_ZONE_ORDER.map((zid) => {
@@ -3129,8 +3188,9 @@ export function MidnightZooGame({
 
               {/* Secondary Controls Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
-                  ⚙️ 调查工具与设置
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                  <PixelUiIcon name="settings" size={12} />
+                  <span>调查工具与设置</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -3139,7 +3199,10 @@ export function MidnightZooGame({
                     data-active={showWayfinder}
                     className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 指引：{showWayfinder ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3149,7 +3212,10 @@ export function MidnightZooGame({
                     }}
                     className="px-btn px-btn-accent !justify-start"
                   >
-                    💡 获取提示
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>获取提示</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3157,7 +3223,10 @@ export function MidnightZooGame({
                     data-active={showHints}
                     className="px-btn !justify-start"
                   >
-                    🔍 线索框：{showHints ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3167,21 +3236,30 @@ export function MidnightZooGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📓 手账（{sessionClues.length}/{ZOO_CLUES.length}）
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="book" size={13} />
+                      <span>手账（{sessionClues.length}/{ZOO_CLUES.length}）</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
                     className="px-btn !justify-start"
                   >
-                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} />
+                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
                     className="px-btn !justify-start"
                   >
-                    {muted ? '🔇 声音关' : '🔊 声音开'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
+                      <span>{muted ? '声音关' : '声音开'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3195,7 +3273,10 @@ export function MidnightZooGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📖 副本简介
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="books" size={13} />
+                      <span>副本简介</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3205,7 +3286,10 @@ export function MidnightZooGame({
                     }}
                     className="px-btn !justify-start !text-rose-200"
                   >
-                    🚪 离开副本
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="door" size={13} />
+                      <span>离开副本</span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3294,7 +3378,11 @@ export function MidnightZooGame({
                         : ''
                   }`}
                 >
-                  <span>{rightExit.requiresStaffUnlock && !staffRoomUnlocked ? '🔒' : '→'}</span>
+                  {rightExit.requiresStaffUnlock && !staffRoomUnlocked ? (
+                    <PixelUiIcon name="lock" size={12} />
+                  ) : (
+                    <span>→</span>
+                  )}
                   <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -3312,7 +3400,10 @@ export function MidnightZooGame({
                   }}
                   className={`px-btn ${mirrorMazeSolved ? '' : 'px-btn-accent'}`}
                 >
-                  <span>{mirrorMazeSolved ? '✓ 镜廊' : '🔮 镜廊折射'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={mirrorMazeSolved ? 'check' : 'wand'} size={13} />
+                    <span>{mirrorMazeSolved ? '镜廊' : '镜廊折射'}</span>
+                  </span>
                 </button>
               )}
 
@@ -3322,7 +3413,10 @@ export function MidnightZooGame({
                   onClick={() => toggleSonarBreakerMechanism(true)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>⚡ 声呐总闸</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>声呐总闸</span>
+                  </span>
                 </button>
               )}
 
@@ -3332,7 +3426,10 @@ export function MidnightZooGame({
                   onClick={() => toggleLionPedestalMechanism(true)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>🐾 石爪暗钮</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="paw" size={13} />
+                    <span>石爪暗钮</span>
+                  </span>
                 </button>
               )}
 
@@ -3342,7 +3439,7 @@ export function MidnightZooGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span className="max-w-[120px] truncate">{nearbyHotspot.label}</span>
                 </button>
               )}
@@ -3356,7 +3453,10 @@ export function MidnightZooGame({
                     onClick={() => enterZone(nextObjective.zoneId)}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🧭 {ZOO_ZONES[nextObjective.zoneId].name} →</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>{ZOO_ZONES[nextObjective.zoneId].name} →</span>
+                    </span>
                   </button>
                 )}
 
@@ -3366,8 +3466,8 @@ export function MidnightZooGame({
                   onClick={startSunriseFinale}
                   className="px-btn px-btn-accent"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌅 黎明终章</span>
+                  <PixelUiIcon name="sunset" size={13} />
+                  <span>黎明终章</span>
                 </button>
               )}
             </div>

@@ -67,6 +67,92 @@ function wrapPos(v: number, span: number): number {
   return ((v % span) + span) % span;
 }
 
+/**
+ * Draws a single non-overlapping flat-topped octagonal pixel disc using 3 horizontal integer fillRect strips.
+ * Non-overlapping strips prevent translucent double-blending cross artifacts!
+ */
+function fillSteppedPixelOctagon(
+  ctx: CanvasRenderingContext2D,
+  ix: number,
+  iy: number,
+  rx: number,
+  ry: number
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  if (rx <= 2 || ry <= 2) {
+    ctx.fillRect(ix - rx, iy - ry, rx * 2, ry * 2);
+    return;
+  }
+  const cutX = Math.max(1, Math.round(rx * 0.34));
+  const cutY = Math.max(1, Math.round(ry * 0.34));
+  const capW = Math.max(2, (rx - cutX) * 2);
+  const midH = Math.max(2, (ry - cutY) * 2);
+  // Top flat cap
+  ctx.fillRect(ix - rx + cutX, iy - ry, capW, cutY);
+  // Middle full-width plateau
+  ctx.fillRect(ix - rx, iy - ry + cutY, rx * 2, midH);
+  // Bottom flat cap
+  ctx.fillRect(ix - rx + cutX, iy + ry - cutY, capW, cutY);
+}
+
+/**
+ * 3-tier flat-topped stepped pixel light halo (outer soft rim + mid plateau + tight inner bright core
+ * + subtle 2px pixel stipple dots). Zero canvas blur, zero per-frame gradient allocations, pure integer fillRect.
+ */
+function drawSteppedPixelHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  outerColor: string,
+  midColor: string,
+  coreColor: string,
+  intensity = 1,
+  stippleSeed = 0,
+  aspectY = 1
+): void {
+  const r1x = Math.max(4, Math.round(radius));
+  const r1y = Math.max(3, Math.round(radius * aspectY));
+  const r2x = Math.max(3, Math.round(r1x * 0.62));
+  const r2y = Math.max(2, Math.round(r1y * 0.62));
+  const r3x = Math.max(2, Math.round(r1x * 0.3));
+  const r3y = Math.max(2, Math.round(r1y * 0.3));
+
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const prevAlpha = ctx.globalAlpha;
+
+  // Tier 1: Outer soft stepped rim
+  ctx.fillStyle = outerColor;
+  ctx.globalAlpha = prevAlpha * Math.min(1, 0.14 * intensity);
+  fillSteppedPixelOctagon(ctx, ix, iy, r1x, r1y);
+
+  // Tier 2: Mid glowing plateau
+  ctx.fillStyle = midColor;
+  ctx.globalAlpha = prevAlpha * Math.min(1, 0.23 * intensity);
+  fillSteppedPixelOctagon(ctx, ix, iy, r2x, r2y);
+
+  // Tier 3: Tight inner bright core
+  ctx.fillStyle = coreColor;
+  ctx.globalAlpha = prevAlpha * Math.min(1, 0.36 * intensity);
+  fillSteppedPixelOctagon(ctx, ix, iy, r3x, r3y);
+
+  // Subtle 2px pixel stipple dots around outer-mid perimeter for 16-bit dithered falloff
+  if (r1x >= 10) {
+    ctx.fillStyle = coreColor;
+    ctx.globalAlpha = prevAlpha * Math.min(1, 0.38 * intensity);
+    const sx = Math.round(r1x * 0.76);
+    const sy = Math.max(2, Math.round(r1y * 0.72));
+    const j = (Math.abs(Math.round(stippleSeed)) % 3) - 1;
+    ctx.fillRect(ix - sx + j, iy - Math.round(sy * 0.45), 2, 2);
+    ctx.fillRect(ix + sx - 2 - j, iy + Math.round(sy * 0.35), 2, 2);
+    ctx.fillRect(ix + Math.round(sx * 0.32), iy - sy + j, 2, 2);
+    ctx.fillRect(ix - Math.round(sx * 0.42), iy + sy - 2 - j, 2, 2);
+  }
+
+  ctx.globalAlpha = prevAlpha;
+}
+
 // ============================================================================
 // Theme Palettes for Platforms, Props & Atmosphere
 // ============================================================================
@@ -772,13 +858,19 @@ export function drawDetailedPlatform(
     const pulse = 0.65 + 0.35 * Math.sin(now * 0.0065 + x * 0.05);
     const cx = Math.round(x + w / 2);
 
-    // Pulsing upward bioluminescent aura
-    ctx.save();
-    ctx.fillStyle = pal.bounceGlow;
-    ctx.globalAlpha = pulse;
-    ctx.fillRect(x - 2, y - 5, w + 4, 8);
-    ctx.fillRect(x + 4, y - 8, Math.max(8, w - 8), 4);
-    ctx.restore();
+    // Pulsing upward 3-tier stepped pixel bioluminescent halo (pure integer fillRect)
+    drawSteppedPixelHalo(
+      ctx,
+      cx,
+      y + 1,
+      Math.max(18, Math.round(w * 0.56)),
+      pal.bounceCap,
+      pal.bounceHi,
+      pal.bounceSpot,
+      pulse * 0.92,
+      x + y,
+      0.42
+    );
 
     // Ribbed stem / mossy anchor base underneath
     const stemW = Math.max(14, Math.round(w * 0.42));
@@ -794,12 +886,14 @@ export function drawDetailedPlatform(
       rect(ctx, gx, y + 7, 2, 3, pal.bounceHi);
     }
 
-    // Domed bouncy mushroom cap with rounded pixel corners
+    // Domed bouncy mushroom cap with rounded pixel corners & crisp top catchlight
     rect(ctx, x + 2, y - 1, w - 4, 9, pal.outline);
     rect(ctx, x, y + 1, w, 7, pal.outline);
     rect(ctx, x + 1, y + 1, w - 2, 6, pal.bounceCap);
     rect(ctx, x + 3, y, w - 6, 3, pal.bounceHi);
-    rect(ctx, x + 6, y, Math.max(4, w - 12), 1, '#ffffff');
+    rect(ctx, x + 5, y, Math.max(4, w - 10), 1, '#ffffff');
+    rect(ctx, x + 2, y + 1, 2, 1, pal.bounceHi);
+    rect(ctx, x + w - 4, y + 1, 2, 1, pal.bounceHi);
 
     // Luminous polka spots along the cap
     for (let sx = x + 6; sx < x + w - 8; sx += 11) {
@@ -838,23 +932,57 @@ export function drawDetailedPlatform(
       rect(ctx, x + w - 8, y + deckH + 4, 4, 3, pal.outline);
     }
 
-    // Main bridge beam outline + fill
+    // Main bridge beam outline + fill + crisp top-edge specular catchlight
     rect(ctx, visLeft, y, Math.max(0, visRight - visLeft), deckH, pal.outline);
-    if (visRight - visLeft > 2) {
-      rect(ctx, Math.max(x + 1, visLeft), y + 1, Math.max(0, Math.min(x + w - 1, visRight) - Math.max(x + 1, visLeft)), deckH - 2, pal.bridgeDeck);
-      rect(ctx, Math.max(x + 1, visLeft), y + 1, Math.max(0, Math.min(x + w - 1, visRight) - Math.max(x + 1, visLeft)), 2, pal.bridgeHi);
-      rect(ctx, Math.max(x + 1, visLeft), y + deckH - 3, Math.max(0, Math.min(x + w - 1, visRight) - Math.max(x + 1, visLeft)), 2, pal.bridgeSh);
+    const bridgeInL = Math.max(x + 1, visLeft);
+    const bridgeInR = Math.min(x + w - 1, visRight);
+    const bridgeInW = Math.max(0, bridgeInR - bridgeInL);
+    if (bridgeInW > 0) {
+      rect(ctx, bridgeInL, y + 1, bridgeInW, deckH - 2, pal.bridgeDeck);
+      // 2px bright top bevel + 1px razor-crisp walkable catchlight
+      rect(ctx, bridgeInL, y + 1, bridgeInW, 2, pal.bridgeHi);
+      rect(ctx, bridgeInL, y + 1, bridgeInW, 1, pal.topHi);
+      rect(ctx, bridgeInL, y + deckH - 3, bridgeInW, 2, pal.bridgeSh);
+      // Underside dark-ink overhang lip so floating bridge deck feels thick & grounded
+      rect(ctx, bridgeInL, y + deckH, bridgeInW, 1, pal.outline);
     }
 
-    // Plank seams, rivets & theme filigree every 16px
+    // Plank seams, rivets, top specular glints & hanging underside teeth every 16px
     const tileStart = Math.floor((visLeft - x) / 16) * 16 + x;
     for (let tx = tileStart; tx < visRight; tx += 16) {
       if (tx < x + 2 || tx > x + w - 4) continue;
       // Vertical plank joint
       rect(ctx, tx, y + 1, 1, deckH - 2, pal.outline);
       rect(ctx, tx + 1, y + 2, 1, deckH - 4, pal.bridgeHi);
+      // Crisp 1px specular catchlight dash along top walkable lip
+      rect(ctx, tx + 2, y + 1, 5, 1, pal.accentBright);
       // Iron bolt / filigree rivet
       rect(ctx, tx + 3, y + 4, 2, 2, pal.bridgeBracket);
+
+      // Subtle hanging underside overhang tooth / moss / root / bracket lug
+      const underRoll = hash2d(tx + 11, y + deckH);
+      if (underRoll > 0.42 && tx < x + w - 10) {
+        const toothW = underRoll > 0.78 ? 5 : 3;
+        const toothH = underRoll > 0.72 ? 3 : 2;
+        rect(ctx, tx + 4, y + deckH, toothW + 2, toothH + 1, pal.outline);
+        rect(
+          ctx,
+          tx + 5,
+          y + deckH,
+          toothW,
+          toothH,
+          theme === 'forestRuins'
+            ? pal.topSh
+            : theme === 'fungal'
+              ? pal.topMain
+              : theme === 'crystal'
+                ? pal.crystalA
+                : pal.bridgeSh
+        );
+        if (theme === 'forestRuins' && underRoll > 0.75) {
+          rect(ctx, tx + 6, y + deckH + toothH, 1, 2, pal.topMain);
+        }
+      }
 
       // Theme-specific bridge trim!
       if (theme === 'forestRuins') {
@@ -975,16 +1103,31 @@ export function drawDetailedPlatform(
     }
   }
 
-  // 3. Top Surface Cap / Grass / Mycelium / Trim (for non-ceiling, non-thin-wall platforms)
+  // 3. Top Surface Cap / Grass / Mycelium / Trim + Crisp Top-Edge Pixel Specular Catchlight
   if (!isCeiling && !isVerticalWall) {
     rect(ctx, innerL, y + 1, innerW, 4, pal.topMain);
-    rect(ctx, innerL, y + 1, innerW, 1, pal.topHi);
+    // Crisp 2px walkable bevel catchlight so platforms pop unmistakably against dark biome backdrops
+    rect(ctx, innerL, y + 1, innerW, 2, pal.topHi);
+    rect(ctx, innerL, y + 2, innerW, 1, pal.topMain);
     rect(ctx, innerL, y + 5, innerW, 2, pal.topSh);
+    // Corner specular catchlight pixels at walkable lip ends
+    if (x + 1 >= innerL && x + 4 <= innerR) {
+      rect(ctx, x + 1, y + 1, 3, 1, '#ffffff');
+    }
+    if (x + w - 4 >= innerL && x + w - 1 <= innerR) {
+      rect(ctx, x + w - 4, y + 1, 3, 1, '#ffffff');
+    }
 
     const trimStart = Math.floor((innerL - x) / 12) * 12 + x;
     for (let tx = trimStart; tx < innerR; tx += 12) {
       if (tx < x + 2 || tx > x + w - 6) continue;
       const r = hash2d(tx, y + 31);
+
+      // Segmented 1px crisp top-edge specular catchlight dash along the turf/stone lip
+      if (r > 0.24) {
+        const glintW = r > 0.72 ? 5 : 3;
+        rect(ctx, tx + 2, y + 1, glintW, 1, theme === 'pathOfPain' ? '#ffffff' : pal.accentBright);
+      }
 
       if (theme === 'forestRuins') {
         // Overhanging emerald moss lobes & pixel grass blades
@@ -1024,6 +1167,54 @@ export function drawDetailedPlatform(
         rect(ctx, tx + 1, y + 1, 8, 2, pal.topHi);
         if (r > 0.45) {
           rect(ctx, tx + 4, y + 4, 3, 2, pal.accentBright);
+        }
+      }
+    }
+
+    // 3B. Underside Overhang Dark-Ink Drop Lip & Hanging Pixel Stone / Moss / Root Teeth
+    // Grounds floating masonry platforms with handcrafted Dead Cells / Celeste silhouettes
+    if (h >= 12) {
+      rect(ctx, innerL, y + h - 3, innerW, 2, pal.brickSh);
+      rect(ctx, visLeft, y + h - 1, Math.max(0, visRight - visLeft), 2, pal.outline);
+
+      const toothStart = Math.floor((innerL - x) / 14) * 14 + x;
+      for (let tx = toothStart; tx < innerR; tx += 14) {
+        if (tx < x + 3 || tx > x + w - 9) continue;
+        const tr = hash2d(tx + 5, y + h + 19);
+        if (tr < 0.34) continue;
+
+        const toothW = tr > 0.74 ? 6 : 4;
+        const toothH = tr > 0.82 ? 4 : tr > 0.56 ? 3 : 2;
+        // Dark-ink stepped stone overhang tooth
+        rect(ctx, tx, y + h, toothW + 2, toothH + 1, pal.outline);
+        rect(ctx, tx + 1, y + h, toothW, toothH, pal.brickSh);
+        if (toothW >= 5) {
+          rect(ctx, tx + 1, y + h, 2, 1, pal.brickB);
+        }
+        // Tapered lower pixel tip for longer crags
+        if (toothH >= 3) {
+          rect(ctx, tx + 2, y + h + toothH, Math.max(2, toothW - 2), 2, pal.outline);
+          rect(ctx, tx + 2, y + h + toothH, Math.max(1, toothW - 3), 1, pal.mortar);
+        }
+
+        // Theme-flavored hanging pixel root / moss / crystal / marble dentil
+        if (theme === 'forestRuins' && tr > 0.62) {
+          rect(ctx, tx + 2, y + h + toothH, 2, 2, pal.topSh);
+          if (tr > 0.84) {
+            rect(ctx, tx + 3, y + h + toothH + 2, 1, 3, '#4a2c17'); // Gnarled hanging root
+          } else {
+            rect(ctx, tx + 2, y + h + toothH + 1, 1, 2, pal.topMain); // Moss tuft
+          }
+        } else if (theme === 'fungal' && tr > 0.68) {
+          rect(ctx, tx + 2, y + h + toothH, 2, 2, pal.topSh);
+          rect(ctx, tx + 2, y + h + toothH + 2, 1, 2, pal.accent);
+        } else if (theme === 'crystal' && tr > 0.7) {
+          rect(ctx, tx + 2, y + h + 1, 2, toothH, pal.crystalA);
+          rect(ctx, tx + 2, y + h + toothH, 1, 2, pal.accentBright);
+        } else if (theme === 'pathOfPain' && tr > 0.58) {
+          rect(ctx, tx + 1, y + h, toothW, 1, pal.stoneHi);
+        } else if (theme === 'starSanctum' && tr > 0.72) {
+          rect(ctx, tx + 2, y + h + 1, 2, 2, pal.accent);
         }
       }
     }
@@ -1110,18 +1301,18 @@ export function drawRoomProp(
       const ly = chainH - 12;
       const flicker = Math.sin(now * 0.015 + phase * 3) * 1.6;
 
-      // Soft radial light halo
-      ctx.save();
-      ctx.fillStyle = pal.flameGlow;
-      ctx.beginPath();
-      ctx.arc(0, ly + 8, 22 + flicker, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = pal.flameGlow;
-      ctx.globalAlpha = 0.45;
-      ctx.beginPath();
-      ctx.arc(0, ly + 8, 12 + flicker * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Crisp 3-tier flat-topped stepped pixel light halo (pure integer fillRect)
+      drawSteppedPixelHalo(
+        ctx,
+        0,
+        ly + 8,
+        Math.round(24 + flicker),
+        pal.flameOuter,
+        pal.flameMid,
+        pal.flameCore,
+        1.0,
+        prop.x + prop.variant
+      );
 
       // Wrought-iron lantern cap & finial
       rect(ctx, -2, ly - 3, 4, 3, '#64748b');
@@ -1211,14 +1402,20 @@ export function drawRoomProp(
             rect(ctx, vx + side * 3, vy + 2, 2, 1, pal.accent);
           }
 
-          // Glowing forest bud at tip
+          // Glowing forest bud at tip with 3-tier stepped pixel halo
           if (seg === segments - 1 && (s === 1 || prop.variant % 2 === 0)) {
-            const glowPulse = 0.6 + 0.4 * Math.sin(now * 0.005 + phase + s);
-            ctx.save();
-            ctx.fillStyle = pal.flameGlow;
-            ctx.globalAlpha = glowPulse * 0.65;
-            ctx.fillRect(vx - 3, vy + 3, 8, 8);
-            ctx.restore();
+            const glowPulse = 0.65 + 0.35 * Math.sin(now * 0.005 + phase + s);
+            drawSteppedPixelHalo(
+              ctx,
+              vx,
+              vy + 5,
+              10,
+              pal.accent,
+              budCol,
+              '#ffffff',
+              glowPulse * 0.82,
+              prop.x + s * 13
+            );
             rect(ctx, vx - 1, vy + 4, 3, 4, budCol);
             rect(ctx, vx, vy + 5, 1, 2, '#ffffff');
           }
@@ -1338,16 +1535,30 @@ export function drawRoomProp(
     case 'brazier': {
       const flicker = Math.sin(now * 0.017 + phase) * 2;
 
-      // Warm floor light pool
-      ctx.save();
-      ctx.fillStyle = pal.flameGlow;
-      ctx.beginPath();
-      ctx.ellipse(x, y - 1, 24 + flicker, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y - 22, 22 + flicker, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Crisp 3-tier stepped pixel floor light pool + roaring flame halo (pure integer fillRect)
+      drawSteppedPixelHalo(
+        ctx,
+        x,
+        y - 1,
+        Math.round(25 + flicker),
+        pal.flameOuter,
+        pal.flameMid,
+        pal.flameCore,
+        0.85,
+        prop.x + 3,
+        0.3
+      );
+      drawSteppedPixelHalo(
+        ctx,
+        x,
+        y - 24,
+        Math.round(25 + flicker),
+        pal.flameOuter,
+        pal.flameMid,
+        pal.flameCore,
+        1.05,
+        prop.x + 19
+      );
 
       // Iron tripod legs & crossbar
       rect(ctx, x - 9, y - 12, 3, 12, '#0f172a');
@@ -1452,15 +1663,19 @@ export function drawRoomProp(
       ctx.translate(x, y);
       if (scale !== 1) ctx.scale(scale, scale);
 
-      // Soft bioluminescent ground aura
-      const pulse = 0.65 + 0.35 * Math.sin(now * 0.004 + phase);
-      ctx.save();
-      ctx.fillStyle = pal.bounceGlow;
-      ctx.globalAlpha = pulse * 0.55;
-      ctx.beginPath();
-      ctx.arc(0, -10, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Crisp 3-tier flat-topped stepped pixel bioluminescent halo (pure integer fillRect)
+      const pulse = 0.72 + 0.28 * Math.sin(now * 0.004 + phase);
+      drawSteppedPixelHalo(
+        ctx,
+        0,
+        -11,
+        19,
+        pal.mushCapA,
+        pal.bounceHi,
+        pal.mushSpot,
+        pulse * 0.95,
+        prop.x + prop.variant
+      );
 
       const drawToadstool = (mx: number, mh: number, capW: number, capCol: string) => {
         const capY = -mh;
@@ -1503,15 +1718,19 @@ export function drawRoomProp(
       ctx.translate(x, y);
       if (scale !== 1) ctx.scale(scale, scale);
 
-      // Subtle crystal refraction aura
-      const pulse = 0.65 + 0.35 * Math.sin(now * 0.0045 + phase);
-      ctx.save();
-      ctx.fillStyle = pal.flameGlow;
-      ctx.globalAlpha = pulse * 0.6;
-      ctx.beginPath();
-      ctx.arc(0, -12, 17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Crisp 3-tier flat-topped stepped pixel crystal refraction halo (pure integer fillRect)
+      const pulse = 0.72 + 0.28 * Math.sin(now * 0.0045 + phase);
+      drawSteppedPixelHalo(
+        ctx,
+        0,
+        -13,
+        21,
+        pal.crystalA,
+        pal.crystalB,
+        pal.crystalCore,
+        pulse * 0.98,
+        prop.x + prop.variant
+      );
 
       const drawShard = (sx: number, w: number, h: number, tilt: number, col: string) => {
         const layers = Math.max(4, Math.floor(h / 4));
@@ -1639,8 +1858,22 @@ export function drawRoomProp(
       rect(ctx, x - 3, y - 33, 6, 4, pal.stoneHi);
       rect(ctx, x - 1, y - 33, 2, 2, pal.stoneSh);
 
-      // Faintly glowing ancient rune eyes
+      // Faintly glowing ancient shrine rune eyes + subtle stepped pixel aura
       const eyeGlow = Math.sin(now * 0.003 + phase) > -0.3;
+      if (eyeGlow) {
+        drawSteppedPixelHalo(
+          ctx,
+          x,
+          y - 35,
+          12,
+          pal.accent,
+          pal.accentBright,
+          '#ffffff',
+          0.56,
+          prop.x + 29,
+          0.62
+        );
+      }
       const eyeCol = eyeGlow ? pal.accentBright : pal.stoneSh;
       rect(ctx, x - 5, y - 36, 2, 2, eyeCol);
       rect(ctx, x + 3, y - 36, 2, 2, eyeCol);
@@ -1809,15 +2042,20 @@ export function drawRoomProp(
       rect(ctx, left + 3, top + 3, 4, 1, 'rgba(226, 232, 240, 0.45)');
       rect(ctx, left + 3, top + 4, 2, 2, 'rgba(226, 232, 240, 0.35)');
 
-      // Dripping wax candle on top with flickering flame & soft halo!
+      // Dripping wax candle on top with flickering flame & 3-tier stepped pixel halo
       const cx = x + (prop.variant % 2 === 0 ? 5 : -6);
       const flicker = Math.sin(now * 0.018 + phase) * 1.2;
-      ctx.save();
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
-      ctx.beginPath();
-      ctx.arc(cx, top - 7, 13 + flicker, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawSteppedPixelHalo(
+        ctx,
+        cx,
+        top - 8,
+        Math.round(15 + flicker),
+        '#f59e0b',
+        '#fde047',
+        '#fef9c3',
+        0.92,
+        prop.x + 41
+      );
 
       rect(ctx, cx - 2, top - 6, 4, 6, '#f8fafc');
       rect(ctx, cx + 1, top - 4, 1, 3, '#cbd5e1');

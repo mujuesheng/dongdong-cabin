@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   FURRY_CLASSES,
   FURRY_WEAPONS,
@@ -41,14 +41,80 @@ type EnemyArchetype = Exclude<EnemyKind, 'boss'>;
 
 const WEAPONS_PAGE_SIZE = 60;
 
-const CLASS_FILTER_OPTIONS: { id: 'all' | FurryClassId; label: string; emoji: string }[] = [
-  { id: 'all', label: '全部', emoji: '🗂️' },
-  { id: 'warrior', label: '战士', emoji: '⚔️' },
-  { id: 'ranger', label: '射手', emoji: '🏹' },
-  { id: 'mage', label: '法师', emoji: '🔮' },
-  { id: 'summoner', label: '召唤师', emoji: '🐾' },
-  { id: 'student', label: '学生', emoji: '🎒' },
+const CLASS_FILTER_OPTIONS: { id: 'all' | FurryClassId; label: string; icon: PixelUiIconName }[] = [
+  { id: 'all', label: '全部', icon: 'books' },
+  { id: 'warrior', label: '战士', icon: 'sword' },
+  { id: 'ranger', label: '射手', icon: 'bow' },
+  { id: 'mage', label: '法师', icon: 'wand' },
+  { id: 'summoner', label: '召唤师', icon: 'paw' },
+  { id: 'student', label: '学生', icon: 'book' },
 ];
+
+const BIOME_ICON_MAP: Record<BiomeBackdropStyle, PixelUiIconName> = {
+  forest: 'spring',
+  temple: 'hall',
+  snow: 'winter',
+  fungal: 'sparkle',
+  swamp: 'rain',
+  candy: 'honey',
+  sakura: 'spring',
+  toybox: 'chest',
+  castle: 'shield',
+  crystal: 'star',
+  school: 'books',
+  office: 'notes',
+  prison: 'lock',
+  pyramid: 'sun',
+  steampunk: 'settings',
+  library: 'book',
+  volcano: 'sunset',
+  alien: 'cube3d',
+  cyber: 'arcade',
+  ocean: 'compass',
+  astral: 'star',
+  graveyard: 'skull',
+  palace: 'crown',
+  matrix: 'keyboard',
+};
+
+const RELIC_ICON_MAP: Record<DungeonRelicId, PixelUiIconName> = {
+  feather_cape: 'spring',
+  lucky_clover: 'star',
+  gold_magnet: 'coin',
+  mana_prism: 'wand',
+  honey_pouch: 'honey',
+  spike_boots: 'dungeon',
+  mirror_buckler: 'shield',
+  frost_ring: 'winter',
+  dash_bomb: 'firework',
+  berserk_belt: 'warning',
+  secret_compass: 'compass',
+  vampire_fang: 'heart',
+  thunder_charm: 'sparkle',
+  summon_crown: 'crown',
+  executioner_axe: 'sword',
+  glass_cannon: 'cube3d',
+  phoenix_ember: 'sunset',
+  zenith_heart: 'trophy',
+};
+
+function resolveWeaponIcon(weapon: FurryWeaponDef): PixelUiIconName {
+  if (weapon.rainbow) return 'sparkle';
+  if (weapon.burn) return 'firework';
+  if (weapon.chainJumps && weapon.chainJumps > 0) return 'star';
+  switch (weapon.classId) {
+    case 'warrior':
+      return weapon.supportsPogo ? 'sword' : 'dungeon';
+    case 'ranger':
+      return 'bow';
+    case 'mage':
+      return 'wand';
+    case 'summoner':
+      return 'paw';
+    case 'student':
+      return 'book';
+  }
+}
 
 const RARITY_FILTER_OPTIONS: { id: 'all' | WeaponRarity; label: string }[] = [
   { id: 'all', label: '全部品质' },
@@ -76,7 +142,7 @@ const ARCHETYPE_META: Record<
   EnemyArchetype,
   {
     role: string;
-    emoji: string;
+    icon: PixelUiIconName;
     aerial: boolean;
     baseHp: number;
     baseSpeed: number;
@@ -85,7 +151,7 @@ const ARCHETYPE_META: Record<
 > = {
   slime: {
     role: '弹跳软泥',
-    emoji: '🟢',
+    icon: 'sparkle',
     aerial: false,
     baseHp: 34,
     baseSpeed: 2.2,
@@ -93,7 +159,7 @@ const ARCHETYPE_META: Record<
   },
   crawler: {
     role: '甲壳爬虫',
-    emoji: '🪲',
+    icon: 'paw',
     aerial: false,
     baseHp: 38,
     baseSpeed: 2.5,
@@ -101,7 +167,7 @@ const ARCHETYPE_META: Record<
   },
   goblin: {
     role: '投弹游击',
-    emoji: '💣',
+    icon: 'firework',
     aerial: false,
     baseHp: 36,
     baseSpeed: 2.8,
@@ -109,7 +175,7 @@ const ARCHETYPE_META: Record<
   },
   furryMerc: {
     role: '近战剑士',
-    emoji: '⚔️',
+    icon: 'sword',
     aerial: false,
     baseHp: 50,
     baseSpeed: 3.1,
@@ -117,7 +183,7 @@ const ARCHETYPE_META: Record<
   },
   furryCrossbow: {
     role: '狙击弩手',
-    emoji: '🏹',
+    icon: 'bow',
     aerial: false,
     baseHp: 40,
     baseSpeed: 2.6,
@@ -125,7 +191,7 @@ const ARCHETYPE_META: Record<
   },
   fungalSpore: {
     role: '孢子飞蛾',
-    emoji: '🦋',
+    icon: 'spring',
     aerial: true,
     baseHp: 34,
     baseSpeed: 2.4,
@@ -133,7 +199,7 @@ const ARCHETYPE_META: Record<
   },
   crystalGolem: {
     role: '重装傀儡',
-    emoji: '🪨',
+    icon: 'shield',
     aerial: false,
     baseHp: 68,
     baseSpeed: 1.7,
@@ -141,7 +207,7 @@ const ARCHETYPE_META: Record<
   },
   astralMage: {
     role: '秘法施法者',
-    emoji: '✨',
+    icon: 'wand',
     aerial: true,
     baseHp: 44,
     baseSpeed: 2.3,
@@ -149,7 +215,7 @@ const ARCHETYPE_META: Record<
   },
   boarCharger: {
     role: '蛮力冲锋',
-    emoji: '🐗',
+    icon: 'warning',
     aerial: false,
     baseHp: 54,
     baseSpeed: 3.4,
@@ -157,7 +223,7 @@ const ARCHETYPE_META: Record<
   },
   mantisAssassin: {
     role: '暗影刺客',
-    emoji: '🗡️',
+    icon: 'dungeon',
     aerial: false,
     baseHp: 42,
     baseSpeed: 3.7,
@@ -165,7 +231,7 @@ const ARCHETYPE_META: Record<
   },
   shieldKnight: {
     role: '重盾铁卫',
-    emoji: '🛡️',
+    icon: 'shield',
     aerial: false,
     baseHp: 64,
     baseSpeed: 1.9,
@@ -173,7 +239,7 @@ const ARCHETYPE_META: Record<
   },
   yetiCrusher: {
     role: '撼地巨兽',
-    emoji: '🐻',
+    icon: 'winter',
     aerial: false,
     baseHp: 72,
     baseSpeed: 2.0,
@@ -181,7 +247,7 @@ const ARCHETYPE_META: Record<
   },
   mimicBox: {
     role: '拟态宝箱',
-    emoji: '🧰',
+    icon: 'chest',
     aerial: false,
     baseHp: 48,
     baseSpeed: 2.7,
@@ -189,7 +255,7 @@ const ARCHETYPE_META: Record<
   },
   sawDrone: {
     role: '旋刃机兵',
-    emoji: '⚙️',
+    icon: 'settings',
     aerial: true,
     baseHp: 44,
     baseSpeed: 3.2,
@@ -197,7 +263,7 @@ const ARCHETYPE_META: Record<
   },
   skeletonWarrior: {
     role: '骸骨武士',
-    emoji: '💀',
+    icon: 'skull',
     aerial: false,
     baseHp: 46,
     baseSpeed: 2.9,
@@ -205,7 +271,7 @@ const ARCHETYPE_META: Record<
   },
   candyBazooka: {
     role: '分裂炮手',
-    emoji: '🍬',
+    icon: 'honey',
     aerial: false,
     baseHp: 46,
     baseSpeed: 2.2,
@@ -213,7 +279,7 @@ const ARCHETYPE_META: Record<
   },
   chalkSniper: {
     role: '精准狙手',
-    emoji: '🎯',
+    icon: 'book',
     aerial: false,
     baseHp: 38,
     baseSpeed: 2.6,
@@ -221,7 +287,7 @@ const ARCHETYPE_META: Record<
   },
   mortarTurtle: {
     role: '重甲迫击炮',
-    emoji: '🐢',
+    icon: 'shield',
     aerial: false,
     baseHp: 62,
     baseSpeed: 1.6,
@@ -229,7 +295,7 @@ const ARCHETYPE_META: Record<
   },
   flamethrowerImp: {
     role: '喷火飞魔',
-    emoji: '🔥',
+    icon: 'sunset',
     aerial: true,
     baseHp: 40,
     baseSpeed: 2.9,
@@ -237,7 +303,7 @@ const ARCHETYPE_META: Record<
   },
   laserTurret: {
     role: '浮游炮台',
-    emoji: '📡',
+    icon: 'cube3d',
     aerial: true,
     baseHp: 48,
     baseSpeed: 1.8,
@@ -245,7 +311,7 @@ const ARCHETYPE_META: Record<
   },
   boomerangFox: {
     role: '回旋忍狐',
-    emoji: '🦊',
+    icon: 'paw',
     aerial: false,
     baseHp: 42,
     baseSpeed: 3.3,
@@ -253,7 +319,7 @@ const ARCHETYPE_META: Record<
   },
   spiralWeaver: {
     role: '弹幕织法者',
-    emoji: '🌀',
+    icon: 'wand',
     aerial: true,
     baseHp: 46,
     baseSpeed: 2.2,
@@ -261,7 +327,7 @@ const ARCHETYPE_META: Record<
   },
   frostWisp: {
     role: '寒霜精魄',
-    emoji: '❄️',
+    icon: 'winter',
     aerial: true,
     baseHp: 38,
     baseSpeed: 2.7,
@@ -269,7 +335,7 @@ const ARCHETYPE_META: Record<
   },
   thunderHawk: {
     role: '雷鸣猛禽',
-    emoji: '🦅',
+    icon: 'star',
     aerial: true,
     baseHp: 44,
     baseSpeed: 3.5,
@@ -277,7 +343,7 @@ const ARCHETYPE_META: Record<
   },
   acidPuffer: {
     role: '剧毒爆囊',
-    emoji: '🐡',
+    icon: 'rain',
     aerial: true,
     baseHp: 50,
     baseSpeed: 2.1,
@@ -285,7 +351,7 @@ const ARCHETYPE_META: Record<
   },
   necroAcolyte: {
     role: '幽冥唤灵师',
-    emoji: '👻',
+    icon: 'skull',
     aerial: true,
     baseHp: 45,
     baseSpeed: 2.4,
@@ -293,7 +359,7 @@ const ARCHETYPE_META: Record<
   },
   magmaElemental: {
     role: '震荡元素',
-    emoji: '🌋',
+    icon: 'firework',
     aerial: false,
     baseHp: 66,
     baseSpeed: 1.8,
@@ -301,7 +367,7 @@ const ARCHETYPE_META: Record<
   },
   cyberHacker: {
     role: '相位黑客',
-    emoji: '👾',
+    icon: 'arcade',
     aerial: true,
     baseHp: 46,
     baseSpeed: 3.1,
@@ -420,30 +486,30 @@ const AURA_FLAVOR: Record<BiomeAuraStyle, string> = {
   binaryBits: '数据体表持续滚落 0/1 二进制代码流',
 };
 
-const CLASS_NAME_MAP: Record<FurryClassId, { short: string; emoji: string; badge: string }> = {
+const CLASS_NAME_MAP: Record<FurryClassId, { short: string; icon: PixelUiIconName; badge: string }> = {
   warrior: {
     short: '战士',
-    emoji: '⚔️',
+    icon: 'sword',
     badge: 'bg-amber-900/75 text-amber-200 border-amber-400/50',
   },
   ranger: {
     short: '射手',
-    emoji: '🏹',
+    icon: 'bow',
     badge: 'bg-emerald-900/75 text-emerald-200 border-emerald-400/50',
   },
   mage: {
     short: '法师',
-    emoji: '🔮',
+    icon: 'wand',
     badge: 'bg-indigo-900/75 text-indigo-200 border-indigo-400/50',
   },
   summoner: {
     short: '召唤师',
-    emoji: '🐾',
+    icon: 'paw',
     badge: 'bg-fuchsia-900/75 text-fuchsia-200 border-fuchsia-400/50',
   },
   student: {
     short: '学生',
-    emoji: '🎒',
+    icon: 'book',
     badge: 'bg-cyan-900/75 text-cyan-200 border-cyan-400/50',
   },
 };
@@ -684,7 +750,7 @@ export function DungeonCodexModal({
                           onClick={() => setWeaponClass(cls.id)}
                           className={`px-btn ${active ? 'px-btn-accent' : ''}`}
                         >
-                          <span>{cls.emoji}</span>
+                          <PixelUiIcon name={cls.icon} size={14} />
                           <span>{cls.label}</span>
                           <span className="text-[10px] opacity-75">({count})</span>
                         </button>
@@ -797,8 +863,11 @@ export function DungeonCodexModal({
               {/* Biome Selector grouped by Stage 1 / 2 / 3 */}
               <div className="px-card space-y-3 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-black tracking-wide text-amber-300">
-                    🗺️ 生态大层（{DUNGEON_BIOMES.length} 生态 × 20 魔物 = {TOTAL_BIOME_ENEMY_COUNT}）
+                  <div className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-amber-300">
+                    <PixelUiIcon name="map" size={14} />
+                    <span>
+                      生态大层（{DUNGEON_BIOMES.length} 生态 × 20 魔物 = {TOTAL_BIOME_ENEMY_COUNT}）
+                    </span>
                   </div>
                   <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
@@ -841,7 +910,7 @@ export function DungeonCodexModal({
                             }}
                             className={`px-btn ${active ? 'px-btn-accent' : ''}`}
                           >
-                            <span>{biome.emoji}</span>
+                            <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={13} />
                             <span>{biome.name}</span>
                             {biome.isSecret && (
                               <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[9px] font-black text-amber-200">
@@ -867,8 +936,13 @@ export function DungeonCodexModal({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-2xl">{selectedBiome.emoji}</span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#140e22]/85 shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.2)]">
+                          <PixelUiIcon
+                            name={BIOME_ICON_MAP[selectedBiome.backdropStyle]}
+                            size={24}
+                          />
+                        </div>
                         <h3 className="text-lg font-black text-white">{selectedBiome.name}</h3>
                         <span className="text-xs font-semibold text-white/75">
                           {selectedBiome.enName}
@@ -877,8 +951,9 @@ export function DungeonCodexModal({
                           第 {selectedBiome.stage} 大层
                         </span>
                         {selectedBiome.isSecret && (
-                          <span className="px-plate border-amber-300 text-[10px] text-amber-200">
-                            ★ 隐藏秘境
+                          <span className="px-plate inline-flex items-center gap-1 border-amber-300 text-[10px] text-amber-200">
+                            <PixelUiIcon name="star" size={11} />
+                            <span>隐藏秘境</span>
                           </span>
                         )}
                       </div>
@@ -987,19 +1062,19 @@ export function DungeonCodexModal({
                       highlight={activeSynergy.goldMult > 1}
                     />
                     {activeSynergy.hasPhoenix && (
-                      <SynergyPill label="特殊" value="🔥 凤凰涅槃" highlight />
+                      <SynergyPill label="特殊" value="凤凰涅槃" icon="firework" highlight />
                     )}
                     {activeSynergy.hasThunderCrit && (
-                      <SynergyPill label="特殊" value="⚡ 暴击落雷" highlight />
+                      <SynergyPill label="特殊" value="暴击落雷" icon="sparkle" highlight />
                     )}
                     {activeSynergy.hasFrostHit && (
-                      <SynergyPill label="特殊" value="❄️ 霜缓命中" highlight />
+                      <SynergyPill label="特殊" value="霜缓命中" icon="winter" highlight />
                     )}
                     {activeSynergy.hasDashBomb && (
-                      <SynergyPill label="特殊" value="💣 疾影爆弹" highlight />
+                      <SynergyPill label="特殊" value="疾影爆弹" icon="warning" highlight />
                     )}
                     {activeSynergy.hasSecretCompass && (
-                      <SynergyPill label="特殊" value="🧭 秘境罗盘" highlight />
+                      <SynergyPill label="特殊" value="秘境罗盘" icon="compass" highlight />
                     )}
                   </div>
                 ) : (
@@ -1051,10 +1126,10 @@ export function DungeonCodexModal({
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <div
-                              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-2xl"
+                              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
                               style={{ borderColor: relic.accent }}
                             >
-                              {relic.emoji}
+                              <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={22} />
                             </div>
                             <div>
                               <h4 className="text-sm font-black text-[var(--px-head-fg)]">{relic.name}</h4>
@@ -1103,8 +1178,15 @@ export function DungeonCodexModal({
 
         {/* ======================== Footer Hint ======================== */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
-          <span>
-            全职业：{FURRY_CLASSES.map((c) => `${c.emoji}${c.name}`).join(' · ')}
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span>全职业：</span>
+            {FURRY_CLASSES.map((c, idx) => (
+              <span key={c.id} className="inline-flex items-center gap-1">
+                {idx > 0 && <span className="opacity-50">·</span>}
+                <PixelUiIcon name={CLASS_NAME_MAP[c.id].icon} size={12} />
+                <span>{c.name}</span>
+              </span>
+            ))}
           </span>
           <span className="text-[var(--px-head-fg)]">《福瑞的地牢冒险》 · 古籍图鉴</span>
         </div>
@@ -1135,10 +1217,10 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl"
+              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
               style={{ borderColor: weapon.colorOuter }}
             >
-              {weapon.emoji}
+              <PixelUiIcon name={resolveWeaponIcon(weapon)} size={22} />
             </div>
             <div className="min-w-0">
               <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">{weapon.name}</h4>
@@ -1155,9 +1237,10 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
               {rarityMeta.label}
             </span>
             <span
-              className={`border px-1.5 py-0.5 text-[10px] font-bold ${classMeta.badge}`}
+              className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${classMeta.badge}`}
             >
-              {classMeta.emoji} {classMeta.short}
+              <PixelUiIcon name={classMeta.icon} size={11} />
+              <span>{classMeta.short}</span>
             </span>
           </div>
         </div>
@@ -1248,16 +1331,18 @@ function EnemyCodexCard({
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            {/* Color-coded pixel-style creature emblem */}
+            {/* Color-coded recessed arcane pixel creature emblem */}
             <div
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 text-lg"
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 p-0.5 shadow-[inset_0_2px_0_rgba(0,0,0,0.5),inset_0_-1px_0_rgba(255,255,255,0.18)]"
               style={{
                 backgroundColor: enemy.skin.primary,
                 backgroundImage: `linear-gradient(180deg, ${enemy.skin.primary} 0%, ${enemy.skin.primary} 56%, ${enemy.skin.secondary} 56%, ${enemy.skin.secondary} 100%)`,
                 borderColor: enemy.skin.accent,
               }}
             >
-              <span>{arch.emoji}</span>
+              <div className="flex h-full w-full items-center justify-center bg-[#0d0917]/55">
+                <PixelUiIcon name={arch.icon} size={20} />
+              </div>
             </div>
             <div className="min-w-0">
               <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">{enemy.name}</h4>
@@ -1275,8 +1360,9 @@ function EnemyCodexCard({
           </div>
 
           {showBiomeBadge && (
-            <span className="px-plate shrink-0 text-[10px]">
-              {biome.emoji} {biome.name}
+            <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
+              <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={12} />
+              <span>{biome.name}</span>
             </span>
           )}
         </div>
@@ -1302,7 +1388,10 @@ function EnemyCodexCard({
         {/* Signature Skill */}
         <div className="mt-2.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2">
           <div className="flex items-center justify-between gap-1 text-[11px] font-black text-amber-200">
-            <span>⚡ 招牌技 · {skill.name}</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="sparkle" size={12} />
+              <span>招牌技 · {skill.name}</span>
+            </span>
             <span
               className="h-2.5 w-2.5 shrink-0 border border-white/50"
               style={{ backgroundColor: enemy.combat.projColor }}
@@ -1324,21 +1413,24 @@ function EnemyCodexCard({
 function SynergyPill({
   label,
   value,
+  icon,
   highlight,
 }: {
   label: string;
   value: string;
+  icon?: PixelUiIconName;
   highlight: boolean;
 }) {
   return (
     <span
-      className={`px-plate ${
+      className={`px-plate inline-flex items-center gap-1 ${
         highlight
           ? 'border-amber-400 text-amber-200'
           : 'text-[var(--px-muted)]'
       }`}
     >
       <span className="text-[10px] opacity-80">{label}</span>
+      {icon && <PixelUiIcon name={icon} size={12} />}
       <span>{value}</span>
     </span>
   );

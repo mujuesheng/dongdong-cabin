@@ -93,6 +93,7 @@ import {
   type WayfinderDoorTarget,
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
+import { PixelUiIcon } from './PixelUiIcons';
 
 const MAPLE_DEATH_IDS: readonly HorrorDeathId[] = [
   'maple_100th_lantern',
@@ -2280,8 +2281,8 @@ export function MapleNightParadeGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
-                🏮
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="autumn" size={18} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2300,6 +2301,26 @@ export function MapleNightParadeGame({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+              <img
+                src="./scenes/hd/mystery_maple_parade.webp"
+                alt="《赤枫百灯夜行 · 狐面祭》高清像素艺术主视觉"
+                style={{ imageRendering: 'pixelated' }}
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="autumn" size={12} />
+                  <span>赤枫百灯夜行 · 第一百盏灯</span>
+                </span>
+                <span className="hidden text-[10px] font-bold tracking-wider text-rose-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+                  {MAPLE_LOBBY_META.subtitle}
+                </span>
+              </div>
+            </div>
+
             {/* Spoiler-Free Folklore Premise */}
             <div className="px-card p-3 text-xs leading-relaxed">
               <p>{MAPLE_LOBBY_META.premise}</p>
@@ -2307,9 +2328,10 @@ export function MapleNightParadeGame({
                 {MAPLE_LOBBY_META.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-plate !py-0.5 !text-[10px]"
+                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
                   >
-                    🍁 {tag}
+                    <PixelUiIcon name="autumn" size={11} />
+                    <span>{tag}</span>
                   </span>
                 ))}
               </div>
@@ -2526,8 +2548,9 @@ export function MapleNightParadeGame({
             <span>返回</span>
           </button>
 
-          <span className="px-plate shrink-0">
-            🏮 {currentScene.fullTitle}
+          <span className="px-plate inline-flex shrink-0 items-center gap-1">
+            <PixelUiIcon name="autumn" size={13} />
+            <span>{currentScene.fullTitle}</span>
           </span>
         </div>
 
@@ -2598,7 +2621,10 @@ export function MapleNightParadeGame({
               }
               className={`px-btn shrink-0 ${inOtherworld ? 'px-btn-accent' : ''}`}
             >
-              <span>{inOtherworld ? '🩸 里世界' : '🌤 表世界'}</span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name={inOtherworld ? 'warning' : 'sun'} size={13} />
+                <span>{inOtherworld ? '里世界' : '表世界'}</span>
+              </span>
             </button>
           )}
 
@@ -2608,7 +2634,10 @@ export function MapleNightParadeGame({
               mapleDeathCount > 0 ? '!text-rose-300' : 'opacity-80'
             }`}
           >
-            <span>💀 {mapleDeathCount}/2</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="skull" size={13} />
+              <span>{mapleDeathCount}/2</span>
+            </span>
           </span>
 
           <button
@@ -2618,7 +2647,10 @@ export function MapleNightParadeGame({
             data-active={showWayfinder}
             className={`px-btn shrink-0 ${showWayfinder ? 'px-btn-accent' : ''}`}
           >
-            <span>🧭 指引</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="compass" size={13} />
+              <span>指引</span>
+            </span>
           </button>
 
           <button
@@ -2627,7 +2659,10 @@ export function MapleNightParadeGame({
             title="获取渐进式解谜提示并高亮目标位置"
             className="px-btn px-btn-accent shrink-0"
           >
-            <span>💡 提示</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>提示</span>
+            </span>
           </button>
 
           <button
@@ -2637,7 +2672,10 @@ export function MapleNightParadeGame({
             data-active={showHints}
             className="px-btn shrink-0"
           >
-            <span>🔍 线索</span>
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name="notes" size={13} />
+              <span>线索</span>
+            </span>
           </button>
 
           <button
@@ -2685,8 +2723,9 @@ export function MapleNightParadeGame({
       {/* GOLDEN NARRATIVE OBJECTIVE BANNER (Zero Stage Overlap) */}
       <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-center text-[11px] font-black text-[var(--px-badge-fg)] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span>
-            🎬 {currentChapter.pillLabel} · 剧场演出中（点击画面或按 Space 继续）
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name="play" size={12} />
+            <span>{currentChapter.pillLabel} · 剧场演出中（点击画面或按 Space 继续）</span>
           </span>
         ) : (
           <span>{goldenObjectiveText}</span>
@@ -2714,8 +2753,11 @@ export function MapleNightParadeGame({
                 active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
               } disabled:cursor-not-allowed disabled:opacity-55`}
             >
-              {locked ? '🔒' : allSceneRulesFound ? '✓' : '•'} {sc.name}
-              {isNextObjective ? ' ★' : ''}
+              <PixelUiIcon
+                name={locked ? 'lock' : allSceneRulesFound ? 'check' : isNextObjective ? 'star' : 'autumn'}
+                size={12}
+              />
+              <span>{sc.name}</span>
             </button>
           );
         })}
@@ -2932,13 +2974,13 @@ export function MapleNightParadeGame({
                         : ''
                   }`}
                 >
-                  <span className="hidden sm:inline">
-                    {rightExit.requiresLowerRules && !altarUnlocked
-                      ? '🔒 '
-                      : recommendedDoorSide === 'right'
-                        ? '★ '
-                        : ''}
-                    {rightExit.label} →
+                  <span className="hidden items-center gap-1 sm:inline-flex">
+                    {rightExit.requiresLowerRules && !altarUnlocked ? (
+                      <PixelUiIcon name="lock" size={12} />
+                    ) : recommendedDoorSide === 'right' ? (
+                      <PixelUiIcon name="star" size={12} />
+                    ) : null}
+                    <span>{rightExit.label} →</span>
                   </span>
                   <span className="sm:hidden">→</span>
                   <DoorOpen className="h-3.5 w-3.5" />
@@ -2955,7 +2997,10 @@ export function MapleNightParadeGame({
                   className={`px-btn ${talismanSealSolved ? '' : 'px-btn-accent'}`}
                   title="额外民俗机关：转动四枚神社朱砂符石，令枫火·秋水·狐风·月土四印指向阵眼（+30 🍯）"
                 >
-                  <span>{talismanSealSolved ? '✓ 四象镇印已成' : '☯ 鸟居四象镇魂印'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={talismanSealSolved ? 'check' : 'wand'} size={13} />
+                    <span>{talismanSealSolved ? '四象镇印已成' : '鸟居四象镇魂印'}</span>
+                  </span>
                 </button>
               )}
 
@@ -2976,7 +3021,7 @@ export function MapleNightParadeGame({
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{nearbyHotspot.emoji}</span>
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>{nearbyHotspot.label}</span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[E]</span>
                 </button>
@@ -2990,7 +3035,10 @@ export function MapleNightParadeGame({
                     onClick={() => enterScene(nextObjective.sceneId)}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🧭 前往「{MAPLE_SCENES[nextObjective.sceneId].name}」→</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>前往「{MAPLE_SCENES[nextObjective.sceneId].name}」→</span>
+                    </span>
                   </button>
                 )}
 
@@ -3000,8 +3048,8 @@ export function MapleNightParadeGame({
                   onClick={startMoonlitParadeFinale}
                   className="px-btn px-btn-accent"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌕 重温第 5 幕 · 百灯破界重逢</span>
+                  <PixelUiIcon name="firework" size={13} />
+                  <span>重温第 5 幕 · 百灯破界重逢</span>
                 </button>
               )}
             </div>
@@ -3020,8 +3068,9 @@ export function MapleNightParadeGame({
           >
             <span>← 返回</span>
           </button>
-          <span className="px-plate max-w-[44vw] truncate !py-1 !text-[10px]">
-            🏮 {currentScene.name} · 第{currentChapter.act}/5幕
+          <span className="px-plate inline-flex max-w-[44vw] items-center gap-1 truncate !py-1 !text-[10px]">
+            <PixelUiIcon name="autumn" size={12} />
+            <span className="truncate">{currentScene.name} · 第{currentChapter.act}/5幕</span>
           </span>
         </div>
 
@@ -3032,7 +3081,10 @@ export function MapleNightParadeGame({
           aria-expanded={mobileMenuOpen}
           className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
-          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+          </span>
         </button>
 
         {/* Expandable Mobile Menu Backdrop + Scrollable Dropdown */}
@@ -3051,11 +3103,12 @@ export function MapleNightParadeGame({
                   </span>
                   <div className="flex items-center gap-1">
                     <span
-                      className={`px-plate !py-0.5 !text-[10px] ${
+                      className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
                         mapleDeathCount > 0 ? '!text-rose-300' : ''
                       }`}
                     >
-                      💀 死局 {mapleDeathCount}/2
+                      <PixelUiIcon name="skull" size={12} />
+                      <span>死局 {mapleDeathCount}/2</span>
                     </span>
                     {otherworldUnlocked && (
                       <button
@@ -3065,21 +3118,30 @@ export function MapleNightParadeGame({
                           inOtherworld ? 'px-btn-accent' : ''
                         }`}
                       >
-                        {inOtherworld ? '🩸 里世界' : '🌤 表世界'}
+                        <span className="inline-flex items-center gap-1">
+                          <PixelUiIcon name={inOtherworld ? 'warning' : 'sun'} size={12} />
+                          <span>{inOtherworld ? '里世界' : '表世界'}</span>
+                        </span>
                       </button>
                     )}
                   </div>
                 </div>
-                <p className="text-[11px] leading-snug font-bold text-[var(--px-fg)]">
-                  {stageMode === 'cutscene'
-                    ? '🎬 剧场演出中 · 点击画面或右下角继续剧情'
-                    : goldenObjectiveText}
+                <p className="inline-flex items-center gap-1 text-[11px] leading-snug font-bold text-[var(--px-fg)]">
+                  {stageMode === 'cutscene' && <PixelUiIcon name="play" size={12} />}
+                  <span>
+                    {stageMode === 'cutscene'
+                      ? '剧场演出中 · 点击画面或右下角继续剧情'
+                      : goldenObjectiveText}
+                  </span>
                 </p>
               </div>
 
               {/* Group 2: All 5 Scene/Zone Fast-Travel Buttons */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🏮 赤枫五境快速通行</div>
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="autumn" size={12} />
+                  <span>赤枫五境快速通行</span>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {MAPLE_SCENE_ORDER.map((sid) => {
                     const sc = MAPLE_SCENES[sid];
@@ -3106,12 +3168,16 @@ export function MapleNightParadeGame({
                           active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         } disabled:opacity-50`}
                       >
-                        <span className="truncate">
-                          {locked ? '🔒 ' : allSceneRulesFound ? '✓ ' : ''}
-                          {sc.name}
+                        <span className="inline-flex items-center gap-1 truncate">
+                          {locked ? (
+                            <PixelUiIcon name="lock" size={12} />
+                          ) : allSceneRulesFound ? (
+                            <PixelUiIcon name="check" size={12} />
+                          ) : null}
+                          <span className="truncate">{sc.name}</span>
                         </span>
                         {isNextObjective && !active && (
-                          <span className="shrink-0 text-amber-300">★</span>
+                          <PixelUiIcon name="star" size={12} />
                         )}
                       </button>
                     );
@@ -3121,7 +3187,10 @@ export function MapleNightParadeGame({
 
               {/* Group 3: Secondary Controls */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🧰 探索辅助与设置</div>
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="settings" size={12} />
+                  <span>探索辅助与设置</span>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
@@ -3129,7 +3198,10 @@ export function MapleNightParadeGame({
                     data-active={showWayfinder}
                     className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 指引：{showWayfinder ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>指引：{showWayfinder ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3139,7 +3211,10 @@ export function MapleNightParadeGame({
                     }}
                     className="px-btn px-btn-accent !justify-start"
                   >
-                    💡 获取提示
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>获取提示</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3147,7 +3222,10 @@ export function MapleNightParadeGame({
                     data-active={showHints}
                     className="px-btn !justify-start"
                   >
-                    🔍 线索框：{showHints ? '开' : '关'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>线索框：{showHints ? '开' : '关'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3158,21 +3236,30 @@ export function MapleNightParadeGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📓 手账 ({sessionRules.length}/{MAPLE_RULES.length})
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="book" size={13} />
+                      <span>手账 ({sessionRules.length}/{MAPLE_RULES.length})</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
                     className="px-btn !justify-start"
                   >
-                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="emote" size={13} />
+                      <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
                     className="px-btn !justify-start"
                   >
-                    {muted ? '🔇 声音：关' : '🔊 声音：开'}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name={muted ? 'mute' : 'volume'} size={13} />
+                      <span>{muted ? '声音：关' : '声音：开'}</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3184,7 +3271,10 @@ export function MapleNightParadeGame({
                     }}
                     className="px-btn !justify-start"
                   >
-                    📖 副本简介
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="books" size={13} />
+                      <span>副本简介</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -3194,7 +3284,10 @@ export function MapleNightParadeGame({
                     }}
                     className="px-btn !justify-start !text-rose-200"
                   >
-                    🚪 离开副本
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="door" size={13} />
+                      <span>离开副本</span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -3288,11 +3381,16 @@ export function MapleNightParadeGame({
                           : ''
                     }`}
                   >
-                    {rightExit.requiresLowerRules && !altarUnlocked
-                      ? '🔒'
-                      : recommendedDoorSide === 'right'
-                        ? '★ →'
-                        : '→'}
+                    {rightExit.requiresLowerRules && !altarUnlocked ? (
+                      <PixelUiIcon name="lock" size={12} />
+                    ) : recommendedDoorSide === 'right' ? (
+                      <span className="inline-flex items-center gap-0.5">
+                        <PixelUiIcon name="star" size={11} />
+                        <span>→</span>
+                      </span>
+                    ) : (
+                      '→'
+                    )}
                   </button>
                 )}
               </div>
@@ -3305,7 +3403,10 @@ export function MapleNightParadeGame({
                     onClick={startMoonlitParadeFinale}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🌕 重温终幕</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="firework" size={13} />
+                      <span>重温终幕</span>
+                    </span>
                   </button>
                 ) : nearbyHotspot ? (
                   <button
@@ -3313,7 +3414,7 @@ export function MapleNightParadeGame({
                     onClick={() => startHotspotCutscene(nearbyHotspot)}
                     className="px-btn px-btn-accent max-w-full"
                   >
-                    <span>{nearbyHotspot.emoji}</span>
+                    <PixelUiIcon name="sparkle" size={13} />
                     <span className="truncate">{nearbyHotspot.label}</span>
                   </button>
                 ) : sceneId === 'torii_steps' && !talismanSealSolved ? (
@@ -3322,7 +3423,10 @@ export function MapleNightParadeGame({
                     onClick={handleOpenTalismanSeal}
                     className="px-btn px-btn-accent"
                   >
-                    <span>☯ 四象镇魂印</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="wand" size={13} />
+                      <span>四象镇魂印</span>
+                    </span>
                   </button>
                 ) : showHints && sceneId === 'bamboo_fox_shrine' && !foxStatueActive ? (
                   <button
@@ -3330,7 +3434,10 @@ export function MapleNightParadeGame({
                     onClick={handleToggleFoxStatueMechanism}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🔔 石狐铜铃</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>石狐铜铃</span>
+                    </span>
                   </button>
                 ) : nextObjective &&
                   nextObjective.sceneId !== sceneId &&
@@ -3340,7 +3447,10 @@ export function MapleNightParadeGame({
                     onClick={() => enterScene(nextObjective.sceneId)}
                     className="px-btn px-btn-accent"
                   >
-                    <span>🧭 去{MAPLE_SCENES[nextObjective.sceneId].name} →</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="compass" size={13} />
+                      <span>去{MAPLE_SCENES[nextObjective.sceneId].name} →</span>
+                    </span>
                   </button>
                 ) : null}
               </div>

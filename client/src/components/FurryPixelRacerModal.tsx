@@ -15,6 +15,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig, type CharacterSpecies } from '../lib/character';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import { rect, shadeHex } from '../lib/pixelRenderer';
 import {
   drawPixelfxEffect,
@@ -2711,9 +2713,7 @@ export function FurryPixelRacerModal({
         {/* Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              🏎️
-            </div>
+            <PixelArcadeCartridgeIcon id="racer" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-cyan-200 sm:text-base">
@@ -2835,7 +2835,7 @@ export function FurryPixelRacerModal({
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
-                  <div className="text-4xl">{cfg.emoji}</div>
+                  <PixelArcadeCartridgeIcon id="racer" size={32} className="mb-1" />
                   <h3 className="mt-1 text-xl font-black text-cyan-200">
                     霓虹星穹像素赛车
                   </h3>
@@ -2873,7 +2873,9 @@ export function FurryPixelRacerModal({
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
-                  <div className="text-3xl">⏸️</div>
+                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#331126] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-6 w-6 text-cyan-200" />
+                  </div>
                   <h3 className="mt-1 text-lg font-black text-cyan-200">比赛已暂停</h3>
                   <div className="mt-3 flex gap-2.5">
                     <button
@@ -2899,7 +2901,9 @@ export function FurryPixelRacerModal({
               {/* Finished Checkered Celebration Overlay */}
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0b24]/94 px-5 text-center">
-                  <div className="text-3xl">🏁</div>
+                  <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name={hud.finalRank === 'S' ? 'crown' : 'trophy'} size={28} />
+                  </div>
                   <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>冲线完赛！评级 {hud.finalRank}</span>

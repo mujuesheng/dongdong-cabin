@@ -1,18 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BookOpen,
-  Coins,
-  DoorClosed,
-  Home,
-  Map as MapIcon,
-  RotateCcw,
-  ShoppingBag,
-  Sparkles,
-  Volume2,
-  VolumeX,
-  X,
-  Zap,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import {
@@ -691,6 +679,7 @@ export function LyingFlatGame({
   editingTouchLayoutRef.current = editingTouchLayout;
   const touchUserOverrodeRef = useRef(false);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const [cameraDockCollapsed, setCameraDockCollapsed] = useState(false);
   const topMenuOpenRef = useRef(topMenuOpen);
   topMenuOpenRef.current = topMenuOpen;
   const topMenuRef = useRef<HTMLDivElement | null>(null);
@@ -4382,7 +4371,7 @@ export function LyingFlatGame({
     ? [
         {
           id: 'scratch',
-          emoji: '👹',
+          emoji: '▸',
           label: '猛挠破门',
           accentClass:
             'border-rose-300/90 bg-rose-950/80 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.38)]',
@@ -4391,7 +4380,7 @@ export function LyingFlatGame({
         },
         {
           id: 'spectate',
-          emoji: '🔍',
+          emoji: '◎',
           label: '切视角',
           accentClass: 'border-indigo-300/75 bg-slate-950/75 text-indigo-100',
           onPress: handleCycleSpectateTarget,
@@ -4401,7 +4390,7 @@ export function LyingFlatGame({
       ? [
           {
             id: 'claim',
-            emoji: '🛏️',
+            emoji: '✦',
             label: '抢房躺床',
             accentClass:
               'border-amber-300/90 bg-amber-950/85 text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.4)]',
@@ -4409,7 +4398,7 @@ export function LyingFlatGame({
           },
           {
             id: 'spectate',
-            emoji: '🔍',
+            emoji: '◎',
             label: '切视角',
             accentClass: 'border-sky-300/75 bg-slate-950/75 text-sky-100',
             onPress: handleCycleSpectateTarget,
@@ -4418,14 +4407,14 @@ export function LyingFlatGame({
       : [
           {
             id: 'spectate',
-            emoji: '🔍',
+            emoji: '◎',
             label: '切视角',
             accentClass: 'border-sky-300/75 bg-slate-950/75 text-sky-100',
             onPress: handleCycleSpectateTarget,
           },
           {
             id: 'center',
-            emoji: '🎯',
+            emoji: '⌖',
             label: '回房间',
             accentClass: 'border-emerald-300/80 bg-emerald-950/80 text-emerald-100',
             onPress: handleCenterOnSelf,
@@ -4449,25 +4438,27 @@ export function LyingFlatGame({
               isHunterMode ? 'border-rose-500 text-rose-200' : 'text-[var(--px-head-fg)]'
             }`}
           >
-            <span className="sm:hidden">{isHunterMode ? '👹 猎梦者' : '🌙 灵夜宿舍'}</span>
+            <PixelUiIcon name={isHunterMode ? 'skull' : 'star'} size={14} />
+            <span className="sm:hidden">{isHunterMode ? '猎梦者' : '灵夜宿舍'}</span>
             <span className="hidden sm:inline">
-              {isHunterMode ? '👹 猎梦者模式' : '🌙 灵夜宿舍防线'}
+              {isHunterMode ? '猎梦者模式' : '灵夜宿舍防线'}
             </span>
           </span>
           <span className="px-plate hidden shrink-0 text-[10px] text-violet-200 md:inline-flex">
-            {activeMapMeta.emoji} {activeMapMeta.name}
+            <PixelUiIcon name="map" size={13} />
+            <span>{activeMapMeta.name}</span>
           </span>
           {hud.phase === 'playing' && !isHunterMode && (
             <>
               <span className="px-plate shrink-0 text-[11px] text-amber-200 sm:text-xs">
-                <Coins className="h-3.5 w-3.5 text-amber-300" />
+                <PixelUiIcon name="coin" size={14} />
                 {hud.gold}
                 {hud.goldPerSec > 0 && (
                   <span className="text-[10px] font-bold text-amber-300/80">+{hud.goldPerSec}/s</span>
                 )}
               </span>
               <span className="px-plate shrink-0 text-[11px] text-sky-200 sm:text-xs">
-                <Zap className="h-3.5 w-3.5 text-sky-300" />
+                <PixelUiIcon name="sparkle" size={14} />
                 {hud.power}
                 {hud.powerPerSec > 0 && (
                   <span className="text-[10px] font-bold text-sky-300/80">+{hud.powerPerSec}/s</span>
@@ -4475,7 +4466,7 @@ export function LyingFlatGame({
               </span>
               {hud.inBed && (
                 <span className="px-plate shrink-0 text-[10px] text-emerald-200 sm:text-[11px]">
-                  <DoorClosed className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  <PixelUiIcon name="door" size={13} />
                   {hud.playerRoomName} · 门 {hud.doorHp}/{hud.doorMaxHp}
                 </span>
               )}
@@ -4484,16 +4475,19 @@ export function LyingFlatGame({
           {hud.phase === 'playing' && isHunterMode && (
             <>
               <span className="px-plate shrink-0 text-[11px] text-rose-200 sm:text-xs">
-                👹 Lv.{hud.hunterLevel}
+                <PixelUiIcon name="skull" size={14} />
+                Lv.{hud.hunterLevel}
                 <span className="text-[10px] font-bold text-rose-300/85">
                   XP {hud.hunterXp}/{hud.hunterXpToNext}
                 </span>
               </span>
               <span className="px-plate shrink-0 text-[11px] text-red-200 sm:text-xs">
-                ❤️ {hud.hunterHp}/{hud.hunterMaxHp}
+                <PixelUiIcon name="heart" size={14} />
+                {hud.hunterHp}/{hud.hunterMaxHp}
               </span>
               <span className="px-plate shrink-0 text-[10px] text-fuchsia-200 sm:text-[11px]">
-                👻 {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
+                <PixelUiIcon name="warning" size={13} />
+                {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
               </span>
             </>
           )}
@@ -4503,36 +4497,43 @@ export function LyingFlatGame({
             <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-black sm:ml-auto sm:text-xs">
               {hud.countdownSec > 0 ? (
                 <span className="px-plate animate-pulse border-rose-500 text-rose-200">
+                  <PixelUiIcon name="clock" size={14} />
                   {isHunterMode
-                    ? `⏳ ${hud.countdownSec}s 后开猎`
-                    : `⏳ 猛鬼倒计时 ${hud.countdownSec}s`}
+                    ? `${hud.countdownSec}s 后开猎`
+                    : `猛鬼倒计时 ${hud.countdownSec}s`}
                 </span>
               ) : isHunterMode ? (
                 <>
                   <span className="px-plate text-amber-200">
-                    🌅 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
+                    <PixelUiIcon name="sun" size={14} />
+                    {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
                   </span>
                   <span className="px-plate text-rose-200">
-                    🎯 剩 {hud.aliveHumans} 间
+                    <PixelUiIcon name="door" size={14} />
+                    剩 {hud.aliveHumans} 间
                   </span>
                   {hud.turretStunSec > 0 && (
                     <span className="px-plate animate-pulse text-[10px] text-purple-200">
-                      ⚡ 停塔 {hud.turretStunSec}s
+                      <PixelUiIcon name="sparkle" size={13} />
+                      停塔 {hud.turretStunSec}s
                     </span>
                   )}
                 </>
               ) : (
                 <>
                   <span className="px-plate text-rose-200">
-                    👹 Lv.{hud.hunterLevel} · {hud.hunterHp}/{hud.hunterMaxHp}
+                    <PixelUiIcon name="skull" size={14} />
+                    Lv.{hud.hunterLevel} · {hud.hunterHp}/{hud.hunterMaxHp}
                   </span>
                   {hud.mode === 'classic' ? (
                     <span className="px-plate text-amber-200">
-                      🌅 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
+                      <PixelUiIcon name="sun" size={14} />
+                      {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
                     </span>
                   ) : (
                     <span className="px-plate text-fuchsia-200">
-                      🔥 第 {hud.wave} 波
+                      <PixelUiIcon name="sword" size={14} />
+                      第 {hud.wave} 波
                     </span>
                   )}
                   <span className="px-plate hidden text-[10px] text-[var(--px-muted)] lg:inline-flex">
@@ -4544,7 +4545,7 @@ export function LyingFlatGame({
           )}
         </div>
 
-        {/* Right Controls: Slim BGM Toggle + Click-to-Expand ⚙️ 菜单 Popover */}
+        {/* Right Controls: Slim BGM Toggle + Click-to-Expand Menu Popover */}
         <div ref={topMenuRef} className="relative flex shrink-0 items-center gap-1.5">
           <button
             type="button"
@@ -4555,11 +4556,7 @@ export function LyingFlatGame({
             title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
             className="px-btn"
           >
-            {bgmStatus.muted ? (
-              <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
-            )}
+            <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'volume'} size={14} />
             <span className="hidden lg:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
           </button>
 
@@ -4569,7 +4566,7 @@ export function LyingFlatGame({
             title="返回上一场景"
             className="px-btn"
           >
-            <Home className="h-3.5 w-3.5 text-amber-300" />
+            <PixelUiIcon name="hall" size={14} />
             <span>返回</span>
           </button>
 
@@ -4582,7 +4579,7 @@ export function LyingFlatGame({
             onClick={() => setTopMenuOpen((v) => !v)}
             className={`px-btn ${topMenuOpen ? 'px-btn-accent' : ''}`}
           >
-            <span>⚙️</span>
+            <PixelUiIcon name="settings" size={14} />
             <span>菜单</span>
           </button>
 
@@ -4606,7 +4603,10 @@ export function LyingFlatGame({
                 }}
                 className="px-btn justify-between"
               >
-                <span>🎮 触控</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="gamepad" size={14} />
+                  <span>触控</span>
+                </span>
                 <span
                   className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-black ${
                     touchControlsEnabled
@@ -4624,7 +4624,10 @@ export function LyingFlatGame({
                 title="自由拖动并缩放虚拟摇杆与快捷键组的位置和大小"
                 className="px-btn justify-between"
               >
-                <span>🎛️ 摇杆布局</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="settings" size={14} />
+                  <span>摇杆布局</span>
+                </span>
                 <span className="rounded-[2px] bg-black/35 px-1 py-0.5 text-[9px] font-black text-cyan-200">
                   拖拽
                 </span>
@@ -4638,7 +4641,7 @@ export function LyingFlatGame({
                 }}
                 className="px-btn justify-start !text-amber-200"
               >
-                <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+                <PixelUiIcon name="honey" size={14} />
                 蜜罐商店
               </button>
 
@@ -4650,7 +4653,7 @@ export function LyingFlatGame({
                 }}
                 className="px-btn justify-start"
               >
-                <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+                <PixelUiIcon name="book" size={14} />
                 百科图鉴
               </button>
 
@@ -4664,7 +4667,7 @@ export function LyingFlatGame({
                 }}
                 className="px-btn justify-start"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <PixelUiIcon name="play" size={14} />
                 重开本局
               </button>
 
@@ -4676,7 +4679,7 @@ export function LyingFlatGame({
                 }}
                 className="px-btn justify-start"
               >
-                <MapIcon className="h-3.5 w-3.5 text-emerald-300" />
+                <PixelUiIcon name="map" size={14} />
                 世界地图
               </button>
 
@@ -4688,7 +4691,7 @@ export function LyingFlatGame({
                 }}
                 className="px-btn px-btn-accent justify-start"
               >
-                <Home className="h-3.5 w-3.5" />
+                <PixelUiIcon name="hall" size={14} />
                 返回小屋
               </button>
               </div>
@@ -4718,111 +4721,141 @@ export function LyingFlatGame({
           }`}
         />
 
-        {/* Live 👁️ Camera Spectate Switcher + Free Zoom / Re-center Dock */}
+        {/* Live Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
-          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[186px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[252px]">
-            <div className="flex items-center justify-between gap-2 px-1 text-[9px] font-black text-amber-200">
-              <span className="truncate">👁️ 视角 · {hud.activeSpectateLabel}</span>
-              <span className="hidden shrink-0 text-[8px] font-semibold text-[var(--px-muted)] sm:inline">
-                拖拽/滚轮 · C
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px]">
+            <div className="flex items-center justify-between gap-1.5 px-1 text-[9px] font-black text-amber-200">
+              <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                <PixelUiIcon name="camera" size={12} />
+                <span className="truncate">视角 · {hud.activeSpectateLabel}</span>
               </span>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {hud.spectateTargets.map((t) => {
-                const isActive = hud.activeSpectateKey === t.id;
-                const dotColor =
-                  t.status === 'hunter'
-                    ? 'bg-rose-500'
-                    : t.status === 'underAttack'
-                      ? 'bg-red-500 animate-ping'
-                      : t.status === 'self'
-                        ? 'bg-emerald-400'
-                        : t.status === 'inBed'
-                          ? 'bg-sky-400'
-                          : t.status === 'minion'
-                            ? 'bg-violet-400'
-                            : t.status === 'dead'
-                              ? 'bg-slate-600'
-                              : 'bg-amber-300';
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    disabled={t.status === 'dead'}
-                    onClick={() => handleSelectSpectateTarget(t)}
-                    title={`${t.emoji} ${t.label}${t.roomName ? ` · ${t.roomName}` : ''}`}
-                    className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[9px] font-black transition ${
-                      t.status === 'dead'
-                        ? 'cursor-not-allowed border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-slate-500 line-through opacity-60'
-                        : isActive
-                          ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100'
-                          : t.kind === 'hunter'
-                            ? 'border-rose-500/60 bg-rose-950/75 text-rose-200 hover:border-rose-300'
-                            : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-fg)] hover:border-violet-300'
-                    }`}
-                  >
-                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`} />
-                    <span>{t.emoji}</span>
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {/* Compact Free-Zoom (➖ / live % / ➕) & ⌖ 回自己 Controls */}
-            <div className="flex items-center justify-between gap-1 border-t border-[var(--px-card-border)]/50 pt-1">
-              <div className="inline-flex items-center gap-0.5">
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="hidden text-[8px] font-semibold text-[var(--px-muted)] lg:inline">
+                  拖拽/滚轮 · C
+                </span>
                 <button
                   type="button"
-                  onClick={() => handleStepZoom(-0.2)}
-                  disabled={hud.zoom <= MIN_CAM_ZOOM + 0.005}
-                  title="缩小视角 (- 键 / 鼠标滚轮 / 双指捏合)"
-                  className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-[10px] disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
+                  onClick={() => setCameraDockCollapsed((v) => !v)}
+                  title={cameraDockCollapsed ? '展开视角切换面板' : '收起视角切换面板'}
+                  className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.2 text-[8px] font-black text-[var(--px-fg)] hover:border-amber-300"
                 >
-                  ➖
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetZoom}
-                  title="点击切换默认缩放 (150%) / 全景 (100%)"
-                  className="px-btn !h-6 !min-h-0 min-w-[42px] !px-1.5 text-[10px] tabular-nums sm:!h-5 sm:text-[9px]"
-                >
-                  {Math.round(hud.zoom * 100)}%
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleStepZoom(0.2)}
-                  disabled={hud.zoom >= MAX_CAM_ZOOM - 0.005}
-                  title="放大视角 (+ 键 / 鼠标滚轮 / 双指张开)"
-                  className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-[10px] disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
-                >
-                  ➕
+                  {cameraDockCollapsed ? '展开' : '收起'}
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={handleCenterOnSelf}
-                title={isHunterMode ? '回到猎梦者视角 (C 键)' : '回到自己视角 (C 键)'}
-                className={`px-btn !h-6 !min-h-0 shrink-0 !px-1.5 text-[9px] sm:!h-5 ${
-                  hud.activeSpectateKey === 'free' ||
-                  (isHunterMode ? hud.activeSpectateKey !== 'hunter' : hud.activeSpectateKey !== 'self')
-                    ? 'px-btn-accent'
-                    : ''
-                }`}
-              >
-                <span>⌖</span>
-                <span>{isHunterMode ? '回猛鬼' : '回自己'}</span>
-              </button>
             </div>
+            {!cameraDockCollapsed && (
+              <>
+                <div className="flex max-h-[50px] flex-wrap gap-1 overflow-y-auto lg:max-h-none">
+                  {hud.spectateTargets.map((t) => {
+                    const isActive = hud.activeSpectateKey === t.id;
+                    const dotColor =
+                      t.status === 'hunter'
+                        ? 'bg-rose-500'
+                        : t.status === 'underAttack'
+                          ? 'bg-red-500 animate-ping'
+                          : t.status === 'self'
+                            ? 'bg-emerald-400'
+                            : t.status === 'inBed'
+                              ? 'bg-sky-400'
+                              : t.status === 'minion'
+                                ? 'bg-violet-400'
+                                : t.status === 'dead'
+                                  ? 'bg-slate-600'
+                                  : 'bg-amber-300';
+                    const chipIcon: PixelUiIconName =
+                      t.kind === 'hunter'
+                        ? 'skull'
+                        : t.status === 'underAttack'
+                          ? 'warning'
+                          : t.status === 'minion'
+                            ? 'skull'
+                            : 'paw';
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        disabled={t.status === 'dead'}
+                        onClick={() => handleSelectSpectateTarget(t)}
+                        title={`${t.label}${t.roomName ? ` · ${t.roomName}` : ''}`}
+                        className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[9px] font-black transition ${
+                          t.status === 'dead'
+                            ? 'cursor-not-allowed border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-slate-500 line-through opacity-60'
+                            : isActive
+                              ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100'
+                              : t.kind === 'hunter'
+                                ? 'border-rose-500/60 bg-rose-950/75 text-rose-200 hover:border-rose-300'
+                                : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-fg)] hover:border-violet-300'
+                        }`}
+                      >
+                        <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`} />
+                        <PixelUiIcon name={chipIcon} size={11} />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* Compact Free-Zoom (- / live % / +) & Re-center Controls */}
+                <div className="flex items-center justify-between gap-1 border-t border-[var(--px-card-border)]/50 pt-1">
+                  <div className="inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleStepZoom(-0.2)}
+                      disabled={hud.zoom <= MIN_CAM_ZOOM + 0.005}
+                      title="缩小视角 (- 键 / 鼠标滚轮 / 双指捏合)"
+                      className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-xs font-black disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetZoom}
+                      title="点击切换默认缩放 (150%) / 全景 (100%)"
+                      className="px-btn !h-6 !min-h-0 min-w-[42px] !px-1.5 text-[10px] tabular-nums sm:!h-5 sm:text-[9px]"
+                    >
+                      {Math.round(hud.zoom * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStepZoom(0.2)}
+                      disabled={hud.zoom >= MAX_CAM_ZOOM - 0.005}
+                      title="放大视角 (+ 键 / 鼠标滚轮 / 双指张开)"
+                      className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-xs font-black disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCenterOnSelf}
+                    title={isHunterMode ? '回到猎梦者视角 (C 键)' : '回到自己视角 (C 键)'}
+                    className={`px-btn !h-6 !min-h-0 shrink-0 !px-1.5 text-[9px] sm:!h-5 ${
+                      hud.activeSpectateKey === 'free' ||
+                      (isHunterMode ? hud.activeSpectateKey !== 'hunter' : hud.activeSpectateKey !== 'self')
+                        ? 'px-btn-accent'
+                        : ''
+                    }`}
+                  >
+                    <PixelUiIcon name="compass" size={11} />
+                    <span>{isHunterMode ? '回猛鬼' : '回自己'}</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 
-        {/* Floating Top Event Banner */}
+        {/* Floating Top Event Banner (sits cleanly below corner docks on compact viewports, centered at top on lg+) */}
         {hud.phase === 'playing' && hud.bannerText && (
           <div
-            className="px-hud-bar pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 px-4 py-1 text-xs font-black"
+            className={`px-hud-bar pointer-events-none absolute left-1/2 z-20 inline-flex max-w-[min(460px,calc(100%-24px))] -translate-x-1/2 items-center justify-center gap-1.5 px-3 py-1 text-center text-[11px] leading-snug font-black sm:px-3.5 sm:text-xs lg:top-3 lg:max-w-[min(460px,calc(100%-468px))] ${
+              cameraDockCollapsed ? 'top-[142px]' : 'top-[146px]'
+            }`}
             style={{ color: hud.bannerColor }}
           >
-            {hud.bannerText}
+            <PixelUiIcon name={isHunterMode ? 'skull' : 'sparkle'} size={14} />
+            <span>
+              {hud.bannerText.replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\s]+/u, '')}
+            </span>
           </div>
         )}
 
@@ -4844,12 +4877,15 @@ export function LyingFlatGame({
           </div>
         )}
 
-        {/* Live 🗺️ Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
+        {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
           <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5">
-            <div className="mb-1 flex items-center justify-between px-0.5 text-[9px] font-black text-violet-200">
-              <span>🗺️ 宿舍雷达</span>
-              <span className="hidden text-[8px] font-semibold text-[var(--px-muted)] sm:inline">
+            <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[9px] font-black text-violet-200">
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="map" size={12} />
+                <span>宿舍雷达</span>
+              </span>
+              <span className="hidden text-[8px] font-semibold text-[var(--px-muted)] lg:inline">
                 {isHunterMode ? '点击锁定' : '点击切视角'}
               </span>
             </div>
@@ -4857,7 +4893,7 @@ export function LyingFlatGame({
               viewBox={`0 0 ${MAP_COLS} ${MAP_ROWS}`}
               width={164}
               height={116}
-              className="block h-auto w-[112px] rounded-md border border-slate-800 bg-[#0d1020] sm:w-[164px]"
+              className="block h-auto w-[112px] rounded-md border border-slate-800 bg-[#0d1020] lg:w-[164px]"
             >
               {/* Corridor faint grid guide (map-aware) */}
               {hud.mapId === 'twin_manor' ? (
@@ -5018,14 +5054,17 @@ export function LyingFlatGame({
         {hud.phase === 'playing' && !isHunterMode && !hud.inBed && (
           <div className="absolute bottom-2.5 left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-4">
             <div className="px-plate pointer-events-none hidden text-[11px] text-amber-200 sm:inline-flex">
-              🔦 走廊已熄灯！手电寻房 · WASD 走入空床关门躺平
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>走廊已熄灯！手电寻房 · WASD 走入空床关门躺平</span>
             </div>
             <button
               type="button"
               onClick={handleQuickClaimNearestRoom}
               className="px-btn px-btn-accent animate-bounce px-4 py-2 text-xs sm:px-5 sm:text-sm"
             >
-              🛏️ 一键冲入最近空宿舍 <span className="hidden sm:inline">(空格/点击宿舍)</span>
+              <PixelUiIcon name="door" size={15} />
+              <span>一键冲入最近空宿舍</span>
+              <span className="hidden sm:inline">(空格/点击宿舍)</span>
             </button>
           </div>
         )}
@@ -5038,7 +5077,8 @@ export function LyingFlatGame({
                 {[
                   {
                     key: 'Q',
-                    label: '🔥 狂暴利爪',
+                    icon: 'sword' as PixelUiIconName,
+                    label: '狂暴利爪',
                     desc: '+65%攻速 +30%移速',
                     cdMs: hud.hunterRageCdMs,
                     totalCdMs: HUNTER_SKILL_Q_CD_MS,
@@ -5057,7 +5097,8 @@ export function LyingFlatGame({
                   },
                   {
                     key: 'E',
-                    label: '⚡ 震慑停塔',
+                    icon: 'sparkle' as PixelUiIconName,
+                    label: '震慑停塔',
                     desc: '全图炮台停火 3.2s',
                     cdMs: hud.hunterShockCdMs,
                     totalCdMs: HUNTER_SKILL_E_CD_MS,
@@ -5076,7 +5117,8 @@ export function LyingFlatGame({
                   },
                   {
                     key: 'R',
-                    label: '🩸 血泉回血',
+                    icon: 'heart' as PixelUiIconName,
+                    label: '血泉回血',
                     desc: '瞬移回泉 +42%HP',
                     cdMs: hud.hunterRecallCdMs,
                     totalCdMs: HUNTER_SKILL_R_CD_MS,
@@ -5138,7 +5180,10 @@ export function LyingFlatGame({
                           >
                             {sk.key}
                           </span>
-                          <span className="text-xs font-black tracking-tight">{sk.label}</span>
+                          <span className="inline-flex items-center gap-1 text-xs font-black tracking-tight">
+                            <PixelUiIcon name={sk.icon} size={13} />
+                            <span>{sk.label}</span>
+                          </span>
                         </div>
                         {isWaiting ? (
                           <span className="rounded-full border border-slate-600/80 bg-slate-950/80 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-slate-400">
@@ -5205,7 +5250,10 @@ export function LyingFlatGame({
             {hud.selectedKind === 'empty' && (
               <div className="px-modal p-2">
                 <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-black text-[var(--px-head-fg)]">
-                  <span>🏗️ 选择建筑建造于当前空地</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <PixelUiIcon name="decor" size={14} />
+                    <span>选择建筑建造于当前空地</span>
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
@@ -5316,7 +5364,8 @@ export function LyingFlatGame({
                         </button>
                       ) : (
                         <span className="px-plate text-[11px] text-amber-200">
-                          ✨ 已满级
+                          <PixelUiIcon name="sparkle" size={13} />
+                          已满级
                         </span>
                       )}
                       <button
@@ -5382,7 +5431,10 @@ export function LyingFlatGame({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-black tracking-tight">🛏️ 升级床铺</span>
+                        <span className="inline-flex items-center gap-1 font-black tracking-tight">
+                          <PixelUiIcon name="star" size={14} />
+                          <span>升级床铺</span>
+                        </span>
                         <span
                           className={`rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
                             canUpgradeBed
@@ -5409,7 +5461,10 @@ export function LyingFlatGame({
                             {nextBed.costPower > 0 ? `+${nextBed.costPower}⚡` : ''} · +{nextBed.goldPerSec}/s
                           </span>
                         ) : (
-                          <span className="text-amber-300">✨ MAX</span>
+                          <span className="inline-flex items-center gap-1 text-amber-300">
+                            <PixelUiIcon name="crown" size={12} />
+                            MAX
+                          </span>
                         )}
                       </div>
                     </button>
@@ -5437,8 +5492,9 @@ export function LyingFlatGame({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-black tracking-tight">
-                          🚪 升级铁门
+                        <span className="inline-flex items-center gap-1 font-black tracking-tight">
+                          <PixelUiIcon name="door" size={14} />
+                          <span>升级铁门</span>
                           {doorLowHp && (
                             <span
                               className={`ml-1 rounded-[2px] px-1 py-0.2 text-[9px] font-black ${
@@ -5482,7 +5538,10 @@ export function LyingFlatGame({
                             {nextDoor.costPower > 0 ? `+${nextDoor.costPower}⚡` : ''} · 满血
                           </span>
                         ) : (
-                          <span className="text-sky-300">✨ MAX</span>
+                          <span className="inline-flex items-center gap-1 text-sky-300">
+                            <PixelUiIcon name="crown" size={12} />
+                            MAX
+                          </span>
                         )}
                       </div>
 
@@ -5537,7 +5596,10 @@ export function LyingFlatGame({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-black tracking-tight">🔧 紧急维修门</span>
+                        <span className="inline-flex items-center gap-1 font-black tracking-tight">
+                          <PixelUiIcon name="shield" size={14} />
+                          <span>紧急维修门</span>
+                        </span>
                         <span
                           className={`rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
                             (!repairOnCd && doorLowHp) || hud.repairBoostMs > 0
@@ -5620,7 +5682,7 @@ export function LyingFlatGame({
             <div className="px-modal my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl">
               <div className="px-modal-head px-4 py-2.5 sm:px-5">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg">🌙</span>
+                  <PixelUiIcon name="star" size={18} />
                   <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
                     灵夜宿舍防线 · 午夜寝室守卫战
                   </h2>
@@ -5643,23 +5705,30 @@ export function LyingFlatGame({
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2 sm:text-xs [@media(max-height:540px)]:mt-1">
                   <span className="px-plate text-amber-200">
-                    🍯 {shop.honeyCoins}
+                    <PixelUiIcon name="honey" size={14} />
+                    {shop.honeyCoins}
                   </span>
                   <span className="px-plate text-emerald-200">
-                    🏆 胜场 {shop.wins}
+                    <PixelUiIcon name="trophy" size={14} />
+                    胜场 {shop.wins}
                   </span>
                   <span className="px-plate text-fuchsia-200">
-                    🔥 最高 {shop.bestWave} 波
+                    <PixelUiIcon name="sword" size={14} />
+                    最高 {shop.bestWave} 波
                   </span>
                   <span className={`px-plate ${equippedSkinSpec.badgeClass}`}>
-                    {equippedSkinSpec.emoji} {equippedSkinSpec.name}
+                    <PixelUiIcon name="dressup" size={14} />
+                    {equippedSkinSpec.name}
                   </span>
                 </div>
 
-                {/* 🗺️ Map Selector */}
+                {/* Map Selector */}
                 <div className="mt-3.5 text-left">
                   <div className="mb-1.5 flex items-center justify-between px-0.5 text-[11px] font-black text-violet-200">
-                    <span>🗺️ 选择宿舍地图</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="map" size={14} />
+                      <span>选择宿舍地图</span>
+                    </span>
                     <span className="text-[10px] font-semibold text-[var(--px-muted)]">实时预览</span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -5678,7 +5747,7 @@ export function LyingFlatGame({
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 text-xs font-black text-white">
-                              <span className="text-base leading-none">{m.emoji}</span>
+                              <PixelUiIcon name="map" size={14} />
                               <span className="truncate">{m.name}</span>
                             </div>
                             <div className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
@@ -5709,7 +5778,10 @@ export function LyingFlatGame({
                     onClick={() => startGame('classic')}
                     className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="text-sm font-black text-emerald-200">🌙 经典防守</div>
+                    <div className="inline-flex items-center gap-1.5 text-sm font-black text-emerald-200">
+                      <PixelUiIcon name="shield" size={16} />
+                      <span>经典防守</span>
+                    </div>
                     <div className="mt-1 text-[10px] leading-snug font-bold text-emerald-100/80">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
                     </div>
@@ -5719,7 +5791,10 @@ export function LyingFlatGame({
                     onClick={() => startGame('endless')}
                     className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="text-sm font-black text-fuchsia-200">🔥 无尽狂潮</div>
+                    <div className="inline-flex items-center gap-1.5 text-sm font-black text-fuchsia-200">
+                      <PixelUiIcon name="sword" size={16} />
+                      <span>无尽狂潮</span>
+                    </div>
                     <div className="mt-1 text-[10px] leading-snug font-bold text-fuchsia-100/80">
                       逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
                     </div>
@@ -5729,7 +5804,10 @@ export function LyingFlatGame({
                     onClick={() => startGame('hunter')}
                     className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="text-sm font-black text-rose-200">👹 猎梦者模式</div>
+                    <div className="inline-flex items-center gap-1.5 text-sm font-black text-rose-200">
+                      <PixelUiIcon name="skull" size={16} />
+                      <span>猎梦者模式</span>
+                    </div>
                     <div className="mt-1 text-[10px] leading-snug font-bold text-rose-100/80">
                       扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
                     </div>
@@ -5745,7 +5823,7 @@ export function LyingFlatGame({
                     }}
                     className="px-btn px-btn-accent"
                   >
-                    <ShoppingBag className="h-3.5 w-3.5" />
+                    <PixelUiIcon name="honey" size={14} />
                     蜜罐商店
                   </button>
                   <button
@@ -5756,14 +5834,15 @@ export function LyingFlatGame({
                     }}
                     className="px-btn"
                   >
-                    🎨 皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
+                    <PixelUiIcon name="dressup" size={14} />
+                    <span>皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setCodexOpen(true)}
                     className="px-btn"
                   >
-                    <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+                    <PixelUiIcon name="book" size={14} />
                     建筑百科
                   </button>
                   <button
@@ -5771,7 +5850,7 @@ export function LyingFlatGame({
                     onClick={handleExitToCabin}
                     className="px-btn"
                   >
-                    <Home className="h-3.5 w-3.5 text-amber-300" />
+                    <PixelUiIcon name="hall" size={14} />
                     返回
                   </button>
                 </div>
@@ -5786,10 +5865,13 @@ export function LyingFlatGame({
             <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-md text-center">
               <div className="px-modal-head justify-center">
                 <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
-                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  <PixelUiIcon
+                    name={hud.phase === 'victory' ? 'trophy' : 'skull'}
+                    size={18}
+                  />
                   {isHunterMode
                     ? hud.phase === 'victory'
-                      ? '👹 猎梦大捷！'
+                      ? '猎梦大捷！'
                       : '猎梦失败…'
                     : hud.phase === 'victory'
                       ? '守夜大捷！'
@@ -5797,18 +5879,35 @@ export function LyingFlatGame({
                 </h3>
               </div>
               <div className="overflow-y-auto p-5">
-                <div className="text-4xl">
-                  {isHunterMode
-                    ? hud.phase === 'victory'
-                      ? '👹🏆'
-                      : '🌅💀'
-                    : hud.phase === 'victory'
-                      ? '🌅🏆'
-                      : '👻💔'}
+                <div className="flex items-center justify-center gap-3">
+                  {isHunterMode ? (
+                    hud.phase === 'victory' ? (
+                      <>
+                        <PixelUiIcon name="skull" size={38} />
+                        <PixelUiIcon name="trophy" size={38} />
+                      </>
+                    ) : (
+                      <>
+                        <PixelUiIcon name="sun" size={38} />
+                        <PixelUiIcon name="skull" size={38} />
+                      </>
+                    )
+                  ) : hud.phase === 'victory' ? (
+                    <>
+                      <PixelUiIcon name="sun" size={38} />
+                      <PixelUiIcon name="trophy" size={38} />
+                    </>
+                  ) : (
+                    <>
+                      <PixelUiIcon name="skull" size={38} />
+                      <PixelUiIcon name="warning" size={38} />
+                    </>
+                  )}
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/90">{hud.victoryReason}</p>
                 <div className="px-plate mt-3 text-xs text-amber-200">
-                  🍯 本局 +{hud.rewardHoney} 蜜罐币（当前 {shop.honeyCoins}）
+                  <PixelUiIcon name="honey" size={14} />
+                  <span>本局 +{hud.rewardHoney} 蜜罐币（当前 {shop.honeyCoins}）</span>
                 </div>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button
@@ -5861,14 +5960,15 @@ export function LyingFlatGame({
               {/* Modal Header */}
               <div className="px-modal-head flex-wrap px-4 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg">🍯</span>
+                  <PixelUiIcon name="honey" size={18} />
                   <h3 className="text-base font-black tracking-wide text-[var(--px-head-fg)]">
                     蜜罐币商店 · 强化与皮肤
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="px-plate text-xs text-amber-200">
-                    🍯 {shop.honeyCoins}
+                    <PixelUiIcon name="honey" size={14} />
+                    {shop.honeyCoins}
                   </span>
                   <button
                     type="button"
@@ -5889,7 +5989,8 @@ export function LyingFlatGame({
                   onClick={() => setShopTab('perks')}
                   className={`px-btn ${shopTab === 'perks' ? 'px-btn-accent' : ''}`}
                 >
-                  🔧 永久强化 ({HONEY_SHOP_UPGRADES.length})
+                  <PixelUiIcon name="settings" size={14} />
+                  <span>永久强化 ({HONEY_SHOP_UPGRADES.length})</span>
                 </button>
                 <button
                   type="button"
@@ -5897,7 +5998,8 @@ export function LyingFlatGame({
                   onClick={() => setShopTab('skins')}
                   className={`px-btn ${shopTab === 'skins' ? 'px-btn-accent' : ''}`}
                 >
-                  🎨 宿舍皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
+                  <PixelUiIcon name="dressup" size={14} />
+                  <span>宿舍皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})</span>
                 </button>
               </div>
 
@@ -6088,7 +6190,7 @@ export function LyingFlatGame({
               {/* Modal Header */}
               <div className="px-modal-head flex-wrap px-4 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg">📖</span>
+                  <PixelUiIcon name="book" size={18} />
                   <h3 className="text-base font-black tracking-wide text-[var(--px-head-fg)]">
                     宿舍建筑与猎梦者百科
                   </h3>
@@ -6114,7 +6216,8 @@ export function LyingFlatGame({
                   onClick={() => setCodexTab('buildings')}
                   className={`px-btn ${codexTab === 'buildings' ? 'px-btn-accent' : ''}`}
                 >
-                  🏗️ 11大建筑
+                  <PixelUiIcon name="decor" size={14} />
+                  <span>11大建筑</span>
                 </button>
                 <button
                   type="button"
@@ -6122,7 +6225,8 @@ export function LyingFlatGame({
                   onClick={() => setCodexTab('progression')}
                   className={`px-btn ${codexTab === 'progression' ? 'px-btn-accent' : ''}`}
                 >
-                  🛏️ 床铺 &amp; 🚪 房门 (Lv.1~12)
+                  <PixelUiIcon name="door" size={14} />
+                  <span>床铺 &amp; 房门 (Lv.1~12)</span>
                 </button>
                 <button
                   type="button"
@@ -6130,7 +6234,8 @@ export function LyingFlatGame({
                   onClick={() => setCodexTab('hunter')}
                   className={`px-btn ${codexTab === 'hunter' ? 'px-btn-accent' : ''}`}
                 >
-                  👹 猎梦者档案
+                  <PixelUiIcon name="skull" size={14} />
+                  <span>猎梦者档案</span>
                 </button>
               </div>
 

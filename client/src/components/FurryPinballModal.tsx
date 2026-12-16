@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   emitKoiBurst,
   emitKoiElectricHit,
@@ -2922,13 +2924,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           className="px-modal-head flex-wrap gap-2 px-3.5 py-2"
         >
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg">
-              ⚡
-            </div>
+            <PixelArcadeCartridgeIcon id="pinball" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-                  ⚡ 福瑞霓虹像素弹珠台
+                  福瑞霓虹像素弹珠台
                 </h2>
                 <span className="px-badge hidden sm:inline-flex text-[10px]">
                   TIER {hud.difficultyTier}
@@ -3023,7 +3023,13 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               {/* Game Over Summary Overlay */}
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/94 px-5 text-center">
-                  <div className="text-3xl">⚡</div>
+                  {hud.score > 0 && hud.score >= hud.bestScore ? (
+                    <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <PixelUiIcon name="trophy" size={28} />
+                    </div>
+                  ) : (
+                    <PixelArcadeCartridgeIcon id="pinball" size={32} className="mb-1.5" />
+                  )}
                   <h3 className="mt-1 text-2xl font-black tracking-wide text-white">
                     弹珠台结算
                   </h3>
