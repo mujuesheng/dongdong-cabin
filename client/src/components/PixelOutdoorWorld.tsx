@@ -4724,7 +4724,7 @@ export function PixelOutdoorWorld({
           activeAction.kind === 'dance_groove' ||
           activeAction.kind === 'telescope_peek') && (
           <div
-            className="stardew-wood fixed bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-3.5"
+            className="stardew-wood fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-3.5"
           >
             <span className="truncate text-xs font-black text-[#451a03]">{activeAction.label}</span>
             {activeAction.secondaryLabel && secondaryActionHandlerRef.current && (
@@ -4752,37 +4752,18 @@ export function PixelOutdoorWorld({
           </div>
         )}
 
-      {/* Mobile Compact Bottom Action Dock (< 768px) */}
+      {/* Share the picker across keyboard and touch layouts. */}
       {!dialogue && (
-        <div
-          className="fixed right-2.5 bottom-[max(0.55rem,env(safe-area-inset-bottom))] z-20 flex items-center gap-1.5 md:hidden"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              quickInteractRef.current();
-            }}
-            className="px-btn min-h-[34px] px-3"
-          >
-            <span>互动</span>
-          </button>
-        </div>
-      )}
-
-      {!dialogue && (
-        <div
-          className="px-hud-bar fixed right-3 bottom-3 z-20 hidden md:inline-flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2"
-        >
-          <div className="relative">
+        <div className="px-hud-bar fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
+          <div className={soaking || fishingModalOpen ? 'relative hidden md:block' : 'relative'}>
             {emotePickerOpen && (
-              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-40 flex-col gap-1 p-1.5 shadow-xl">
+              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-110px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl">
                 {PLAYER_EMOTES.map((em) => (
                   <button
                     key={em.id}
                     type="button"
                     onClick={() => triggerPlayerEmote(em.id)}
-                    className="px-btn justify-between px-2 py-1 text-left"
+                    className="px-btn shrink-0 justify-between px-2 py-1 text-left max-md:!min-h-9"
                   >
                     <span className="flex items-center gap-1.5">
                       <span>{em.emoji}</span>
@@ -4802,7 +4783,8 @@ export function PixelOutdoorWorld({
               data-active={emotePickerOpen}
               title="角色真8帧动作 & 表情 (1-7)"
               aria-label="角色动作与表情"
-              className="px-btn gap-1 px-2"
+              aria-expanded={emotePickerOpen}
+              className="px-btn gap-1 px-2 max-md:!min-h-[34px]"
             >
               <span>🎭</span>
               <span className="text-[11px] font-black">动作</span>
@@ -4812,11 +4794,21 @@ export function PixelOutdoorWorld({
             type="button"
             onClick={() => {
               soundEngine.playClick();
+              quickInteractRef.current();
+            }}
+            className="px-btn !min-h-[34px] px-3 md:!hidden"
+          >
+            <span>互动</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
               launchFireworkShow(6, !bgmStatus.muted);
             }}
             title="放烟花"
             aria-label="放烟花"
-            className="px-btn px-btn-icon"
+            className="px-btn px-btn-icon max-md:!hidden"
           >
             <span>🎆</span>
           </button>

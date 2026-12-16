@@ -1739,7 +1739,8 @@ export function HollowDungeonGame({
     classId: FurryClassId;
     bindings: DungeonBindingId[];
   }>({ classId: 'summoner', bindings: [] });
-  const hallOfGodsRef = useRef<{ active: boolean; biomeId: string; startedAtMs: number }>({
+  type DuelSetup = { seed: number; inventory: FurryWeaponId[] };
+  const hallOfGodsRef = useRef<{ active: boolean; biomeId: string; startedAtMs: number; setup?: DuelSetup }>({
     active: false,
     biomeId: '',
     startedAtMs: 0,
@@ -4640,7 +4641,8 @@ export function HollowDungeonGame({
   const startHallOfGodsDuel = (
     clsId: FurryClassId,
     biomeId: string,
-    bindingsArg?: DungeonBindingId[]
+    bindingsArg?: DungeonBindingId[],
+    retry?: DuelSetup
   ) => {
     const biome = resolveHallOfGodsBiome(biomeId) ?? getBiomeById('forest');
     const nextBindings = normalizeBindings(bindingsArg ?? activeBindingsRef.current);
@@ -4655,21 +4657,14 @@ export function HollowDungeonGame({
         : cls.secondaryStarterWeaponId
           ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
           : [cls.starterWeaponId];
-    const starterSet = new Set<FurryWeaponId>(starterInv);
-    const clsWeapons = getClassWeapons(clsId);
-    const finePool = clsWeapons.filter((w) => w.rarity === 'fine' && !starterSet.has(w.id));
-    const epicPool = clsWeapons.filter((w) => w.rarity === 'epic' && !starterSet.has(w.id));
-    const bonusRare =
-      !bRules.lockStarterWeapon && finePool.length > 0
-        ? finePool[Math.floor(Math.random() * finePool.length)]
-        : null;
-    const bonusEpic =
-      !bRules.lockStarterWeapon && epicPool.length > 0
-        ? epicPool[Math.floor(Math.random() * epicPool.length)]
-        : null;
-    const duelInv: FurryWeaponId[] = [...starterInv];
-    if (bonusRare && !duelInv.includes(bonusRare.id)) duelInv.push(bonusRare.id);
-    if (bonusEpic && !duelInv.includes(bonusEpic.id)) duelInv.push(bonusEpic.id);
+    const duelInv = [...(retry?.inventory ?? starterInv)];
+    if (!retry && !bRules.lockStarterWeapon) {
+      const clsWeapons = getClassWeapons(clsId);
+      for (const rarity of ['fine', 'epic'] as const) {
+        const pool = clsWeapons.filter((w) => w.rarity === rarity && !duelInv.includes(w.id));
+        if (pool.length) duelInv.push(pool[Math.floor(Math.random() * pool.length)].id);
+      }
+    }
 
     setHallOfGodsOpen(false);
     setIsParkourMode(false);
@@ -4693,7 +4688,7 @@ export function HollowDungeonGame({
     setTrialWeaponIds([]);
     trialWeaponIdsRef.current = [];
 
-    const rawMap = generateFloorMap(biome.stage, 5, undefined, biome);
+    const rawMap = generateFloorMap(biome.stage, 5, retry?.seed, biome);
     const rawBossRoom =
       rawMap.rooms[rawMap.bossOrPortalRoomId] ??
       rawMap.roomList.find((r) => r.kind === 'boss') ??
@@ -4721,7 +4716,10 @@ export function HollowDungeonGame({
       clearedBossRooms: [],
     };
 
-    hallOfGodsRef.current = { active: true, biomeId: biome.id, startedAtMs: performance.now() };
+    hallOfGodsRef.current = {
+      active: true, biomeId: biome.id, startedAtMs: performance.now(),
+      setup: { seed: rawMap.seed, inventory: [...duelInv] },
+    };
     recordHallOfGodsAttempt(biome.id);
 
     setSelectedClass(clsId);
@@ -12218,7 +12216,8 @@ export function HollowDungeonGame({
           sim.hp = sim.maxHp;
           if (hallOfGodsRef.current.active) {
             // Instant zero-friction Hollow-Knight radiant practice retry with lethal cause + counterplay tip!
-            startHallOfGodsDuel(classRef.current, hallOfGodsRef.current.biomeId, activeBindingsRef.current);
+            const duel = hallOfGodsRef.current;
+            startHallOfGodsDuel(classRef.current, duel.biomeId, activeBindingsRef.current, duel.setup);
             if (deathCause) {
               showLootBanner(`💀 致命一击：${deathCause.title}`, `💡 破招提示：${deathCause.tip}`);
             }
@@ -16996,7 +16995,8 @@ export function HollowDungeonGame({
                               }
                               const sim = simRef.current;
                               equipOrDropWeapon(w, `首领战利品`, sim.px, sim.py);
-                              setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: w.id } : prev));
+                              const equippedSlot = activeSlotRef.current;
+                              setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: w.id, replaceSlotIdx: equippedSlot } : prev));
                             }}
                             style={{ borderColor: picked ? '#4ade80' : rm.hex }}
                             className={`px-card flex flex-col justify-between p-3 text-left transition ${
@@ -17026,10 +17026,13 @@ export function HollowDungeonGame({
                             </div>
                             <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-1.5 text-[10px] text-slate-300">
                               <span className="truncate">
-                                {invFull && replaceDef ? `替换[${bossPostDraft.replaceSlotIdx + 1}]${replaceDef.name}` : '加入武器栏'}
+                                {picked
+                                  ? `已装备到第 ${bossPostDraft.replaceSlotIdx + 1} 槽`
+                                  : weaponDone ? null
+                                  : invFull && replaceDef ? `替换[${bossPostDraft.replaceSlotIdx + 1}]${replaceDef.name}` : '加入武器栏'}
                               </span>
                               <span className={`shrink-0 ${picked ? 'font-black text-emerald-300' : 'text-amber-200'}`}>
-                                {picked ? '✅ 已装备' : '选用 →'}
+                                {picked ? '✅' : weaponDone ? null : '选用 →'}
                               </span>
                             </div>
                           </button>
