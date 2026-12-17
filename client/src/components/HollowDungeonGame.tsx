@@ -2006,6 +2006,26 @@ export function HollowDungeonGame({
     title: string;
     sub: string;
   } | null>(null);
+  const [bossDefeatBanner, setBossDefeatBanner] = useState<{
+    key: number;
+    title: string;
+  } | null>(null);
+  const bossDefeatTimerRef = useRef<number | null>(null);
+  const triggerBossDefeatSpectacle = (bossName: string, bx: number, by: number) => {
+    const sim = simRef.current;
+    sim.hitstopMs = Math.max(sim.hitstopMs, 115);
+    addCameraShake(sim.cam, 7.5, 320, 0, -1);
+    spawnRing(bx, by - 24, 130, '#facc15', 560);
+    spawnRing(bx, by - 24, 86, '#f43f5e', 440);
+    spawnRing(bx, by - 24, 52, '#ffffff', 300);
+    spawnRainbowConfetti(bx, by - 32, 34, 4.2);
+    setBossDefeatBanner({ key: Date.now(), title: bossName });
+    if (bossDefeatTimerRef.current) window.clearTimeout(bossDefeatTimerRef.current);
+    bossDefeatTimerRef.current = window.setTimeout(() => {
+      setBossDefeatBanner(null);
+      bossDefeatTimerRef.current = null;
+    }, 1550);
+  };
   const bossPhaseTimerRef = useRef<number | null>(null);
   const bossPhaseTrackRef = useRef<{ bossId: string; phase: 1 | 2 | 3 }>({
     bossId: '',
@@ -2154,6 +2174,7 @@ export function HollowDungeonGame({
       if (bossShieldFlashTimerRef.current) window.clearTimeout(bossShieldFlashTimerRef.current);
       if (bossIntroTimerRef.current) window.clearTimeout(bossIntroTimerRef.current);
       if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
+      if (bossDefeatTimerRef.current) window.clearTimeout(bossDefeatTimerRef.current);
     };
   }, []);
   const [lootToast, setLootToast] = useState<{
@@ -7194,6 +7215,7 @@ export function HollowDungeonGame({
             sim.keys.clear();
             sim.justPressed.clear();
             const bossName = en.biomeBoss?.name ?? en.displayName;
+            triggerBossDefeatSpectacle(bossName, en.x, en.y);
             openBossPostDraft({
               source: 'boss_rush',
               bossName,
@@ -7206,6 +7228,7 @@ export function HollowDungeonGame({
               `挑选【本职业专属天赋三选一】与【必出金武三选一】后迎战第 ${curRound + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战！`
             );
           } else {
+            triggerBossDefeatSpectacle(en.biomeBoss?.name ?? en.displayName, en.x, en.y);
             onBossDefeated();
             try {
               const prevClears = Math.max(0, Number(localStorage.getItem('dongdong_boss_rush_clears_v1') || '0') || 0);
@@ -7232,6 +7255,7 @@ export function HollowDungeonGame({
         } else if (endlessTowerRef.current.active) {
           onBossDefeated();
           const bossName = en.biomeBoss?.name ?? en.displayName;
+          triggerBossDefeatSpectacle(bossName, en.x, en.y);
           showLootBanner(
             `🗼 无尽深渊第 ${endlessTowerRef.current.floor} 层 · 击溃首领 ${bossName}！`,
             '丰厚蜜罐币与战利品奖励已就绪，挑选强化后迈向更高层！'
@@ -7241,6 +7265,7 @@ export function HollowDungeonGame({
             onBossDefeated();
           }
           const bossName = en.biomeBoss?.name ?? en.displayName;
+          triggerBossDefeatSpectacle(bossName, en.x, en.y);
           if (!(map.stage === 3 && map.subFloor === 5)) {
             sim.keys.clear();
             sim.justPressed.clear();
@@ -16374,7 +16399,10 @@ export function HollowDungeonGame({
                     }}
                     className="px-btn justify-between"
                   >
-                    <span>🔊 配乐音量</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="volume" size={13} />
+                      <span>配乐音量</span>
+                    </span>
                     <span className="rounded-[2px] bg-black/35 px-1.5 py-0.5 text-[11px] font-black text-sky-200">
                       {Math.round(bgmStatus.volume * 100)}%
                     </span>
@@ -16389,7 +16417,10 @@ export function HollowDungeonGame({
                     title="调节屏幕震动强度（game-feel 无障碍舒适设置）"
                     className="px-btn justify-between"
                   >
-                    <span>📳 震动强度</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="warning" size={13} />
+                      <span>震动强度</span>
+                    </span>
                     <span className="rounded-[2px] bg-black/35 px-1.5 py-0.5 text-[11px] font-black text-amber-200">
                       {shakeStrength === 1 ? '100%' : shakeStrength === 0.5 ? '50%' : '关闭'}
                     </span>
@@ -16405,7 +16436,10 @@ export function HollowDungeonGame({
                     title="开启后将受击白闪替换为柔和暖光，降低强闪刺激（WCAG 护眼）"
                     className="px-btn justify-between"
                   >
-                    <span>👁️ 护眼防闪</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="sun" size={13} />
+                      <span>护眼防闪</span>
+                    </span>
                     <span
                       className={`rounded-[2px] px-1.5 py-0.5 text-[11px] font-black ${
                         reduceFlash
@@ -16427,7 +16461,10 @@ export function HollowDungeonGame({
                     title="开启复古像素 CRT 扫描线与磷光微栅（WebGL2 零模糊滤镜）"
                     className="px-btn justify-between"
                   >
-                    <span>📺 复古CRT</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="gamepad" size={13} />
+                      <span>复古CRT</span>
+                    </span>
                     <span
                       className={`rounded-[2px] px-1.5 py-0.5 text-[11px] font-black ${
                         crtLevel !== 'off'
@@ -16460,7 +16497,7 @@ export function HollowDungeonGame({
                     className="px-btn justify-start !text-amber-200"
                   >
                     <RotateCcw className="h-3.5 w-3.5 text-amber-300" />
-                    ⚡ 秒开重来
+                    秒开重来
                   </button>
 
                   <button
@@ -16530,7 +16567,7 @@ export function HollowDungeonGame({
                   >
                     <Swords className="h-3.5 w-3.5 text-amber-300" />
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active && !hallOfGodsRef.current.active
-                      ? '💾 保存 / 选职业'
+                      ? '保存 / 选职业'
                       : '重开选职业'}
                   </button>
 
@@ -16544,7 +16581,7 @@ export function HollowDungeonGame({
                   >
                     <Home className="h-3.5 w-3.5" />
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active && !hallOfGodsRef.current.active
-                      ? '💾 保存返回小屋'
+                      ? '保存返回小屋'
                       : '返回小屋'}
                   </button>
                   </div>
@@ -16835,7 +16872,31 @@ export function HollowDungeonGame({
       })()}
 
       {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape; yields cleanly while Boss Intro Curtain plays) */}
-      {banner && selectedClass && !bossIntroBanner && (
+      {/* Boss Defeat Dramatic Golden Victory Ribbon (1.55s, non-blocking) */}
+      {selectedClass && bossDefeatBanner && (
+        <div
+          key={bossDefeatBanner.key}
+          className="pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4 sm:top-24"
+          style={{ animation: 'pxBossPhaseBanner 1.55s ease-out forwards' }}
+        >
+          <div className="relative border-2 border-[#2a170b] bg-[#2a1608]/95 px-6 py-2.5 text-center shadow-[0_5px_0_#09050c,0_0_0_2px_#facc15,inset_0_0_0_1px_#fef08a]">
+            <span className="absolute -left-[2px] -top-[2px] h-1.5 w-1.5 bg-[#fef08a]" />
+            <span className="absolute -right-[2px] -top-[2px] h-1.5 w-1.5 bg-[#fef08a]" />
+            <span className="absolute -bottom-[2px] -left-[2px] h-1.5 w-1.5 bg-[#fef08a]" />
+            <span className="absolute -bottom-[2px] -right-[2px] h-1.5 w-1.5 bg-[#fef08a]" />
+            <div className="flex items-center justify-center gap-2 text-sm font-black tracking-[0.2em] text-[#fef08a] sm:text-base">
+              <PixelUiIcon name="trophy" size={16} />
+              <span>领主讨伐成功</span>
+              <PixelUiIcon name="trophy" size={16} />
+            </div>
+            <div className="mt-1 text-[11px] font-bold tracking-[0.14em] text-[#fde68a]">
+              {bossDefeatBanner.title.replace(/^[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+/gu, '')} · 已被击溃
+            </div>
+          </div>
+        </div>
+      )}
+
+      {banner && selectedClass && !bossIntroBanner && !bossDefeatBanner && (
         <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
           <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
             <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">

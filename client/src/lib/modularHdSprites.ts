@@ -235,25 +235,25 @@ function computeKineticPose8(
     : '#38bdf8';
   const rimColor = kinetic.accentColor || defaultAccent;
 
-  // 1) Hurt Knockback Recoil (highest priority for crisp impact readability)
+  // 1) Hurt Knockback Recoil (highest priority for crisp weighty impact readability)
   if (flash || (kinetic.hurtFlash ?? 0) > 0) {
-    const step8 = Math.floor(timeMs / 48) & 7;
+    const step8 = Math.floor(timeMs / 44) & 7;
     const recoil = Math.round(HURT_RECOIL_X[step8] * bandMult);
     return {
       step8,
-      scaleX: 1.08,
-      scaleY: 0.92,
-      offsetX: -facing * Math.max(1, Math.round(bandMult)),
+      scaleX: isBoss ? 1.09 : 1.13,
+      scaleY: isBoss ? 0.91 : 0.87,
+      offsetX: -facing * Math.max(1, Math.round(bandMult * 1.4)),
       offsetY: 0,
       headDx: recoil - 1,
-      torsoDx: Math.round(recoil * 0.6),
+      torsoDx: Math.round(recoil * 0.65),
       legsDx: 0,
       useBandShear: true,
       smearActive: false,
       smearDirX: -facing,
       smearDirY: 0,
       smearSpreadPx: 0,
-      rimPulseAlpha: 0,
+      rimPulseAlpha: 0.42,
       rimColor: '#ffffff',
     };
   }
@@ -362,28 +362,31 @@ function computeKineticPose8(
         rimColor,
       };
     }
-    // Aerial hover / jump apex: gentle 8-step hover wave + subtle horizontal lean if moving
+    // Aerial hover / jump apex: silky 60fps sine hover wave + enraged afterimage trail
+    const hoverWave = Math.sin(timeMs * 0.0068);
+    const hoverSy = 1.0 + hoverWave * 0.028;
     const moveLean = absVx > 0.3 ? Math.round(1 * bandMult) : 0;
+    const bossEnragedMove = isBoss && enragedPhase >= 2 && (absVx > 0.55 || Math.abs(vy) > 0.55);
     return {
       step8,
-      scaleX: IDLE_BREATHE_SY[step8] > 1 ? 0.985 : 1.015,
-      scaleY: IDLE_BREATHE_SY[step8],
+      scaleX: 1.0 / hoverSy,
+      scaleY: hoverSy,
       offsetX: 0,
-      offsetY: AIR_HOVER_Y[step8],
+      offsetY: Math.round(hoverWave * (isBoss ? 2.8 : 2.0)),
       headDx: moveLean,
       torsoDx: 0,
       legsDx: -moveLean,
       useBandShear: moveLean !== 0,
-      smearActive: false,
-      smearDirX: -facing,
-      smearDirY: 0,
-      smearSpreadPx: 0,
-      rimPulseAlpha: enragedPhase >= 2 && step8 % 4 === 0 ? 0.22 : 0,
+      smearActive: bossEnragedMove,
+      smearDirX: absVx > 0.3 ? -Math.sign(vx) : -facing,
+      smearDirY: Math.abs(vy) > 0.4 ? -Math.sign(vy) * 0.5 : 0,
+      smearSpreadPx: bossEnragedMove ? (enragedPhase >= 3 ? 11 : 8) : 0,
+      rimPulseAlpha: enragedPhase >= 2 ? 0.24 + 0.14 * Math.abs(hoverWave) : 0,
       rimColor,
     };
   }
 
-  // 5) Recover Settle (8 steps: smooth elastic return from Attack into Idle)
+  // 5) Recover Settle (smooth elastic return from Attack into Idle)
   if (kinetic.aiState === 'recover') {
     const step8 = Math.floor(timeMs / 75) & 7;
     const moving = absVx > 0.28;
@@ -401,43 +404,50 @@ function computeKineticPose8(
       smearDirX: -facing,
       smearDirY: 0,
       smearSpreadPx: 0,
-      rimPulseAlpha: 0,
+      rimPulseAlpha: enragedPhase >= 2 ? 0.18 : 0,
       rimColor,
     };
   }
 
-  // 6) Grounded Patrol / Walk / Run Stride (8 steps scaled by |vx| + 3-Band Horizontal Pixel Shear!)
+  // 6) Grounded Patrol / Walk / Run Stride (silky 60fps continuous stride curve + 3-Band Shear + Enraged Trail!)
   if (absVx > 0.22) {
     // Handles both px/frame (~0.4..5.5) and px/sec (~25..330)
     const speedMetric = absVx > 15 ? absVx / 90 : absVx / 1.45;
     const speedNorm = Math.min(2.3, Math.max(0.65, speedMetric));
     const stepMs = Math.max(48, Math.round(105 / speedNorm));
     const step8 = Math.floor(timeMs / stepMs) & 7;
-    const fastRun = speedNorm >= 1.55;
+    const stridePhase = (timeMs / (stepMs * 8)) * Math.PI * 2;
+    const strideSin = Math.sin(stridePhase * 2); // 2 hops per full left-right stride cycle
+    const hopPx = Math.round(Math.max(0, -strideSin) * (isBoss ? -3.0 : -2.2));
+    const sy = 1.0 + strideSin * (isBoss ? 0.042 : 0.052);
+    const sx = 1.0 / sy;
+    const fastRun = speedNorm >= 1.5;
+    const bossEnragedTrail = isBoss && enragedPhase >= 2 && absVx > 0.65;
     return {
       step8,
-      scaleX: STRIDE_SX[step8],
-      scaleY: STRIDE_SY[step8],
+      scaleX: sx,
+      scaleY: sy,
       offsetX: 0,
-      offsetY: Math.round(STRIDE_HOP_Y[step8] * (isBoss ? 1.25 : 1)),
+      offsetY: hopPx,
       headDx: Math.round(STRIDE_HEAD_DX[step8] * bandMult),
       torsoDx: Math.round(STRIDE_TORSO_DX[step8] * bandMult),
       legsDx: Math.round(STRIDE_LEG_DX[step8] * bandMult),
       useBandShear: true,
-      smearActive: fastRun && (step8 === 1 || step8 === 5),
+      smearActive: bossEnragedTrail || (fastRun && (step8 === 1 || step8 === 5)),
       smearDirX: vx >= 0 ? -1 : 1,
       smearDirY: 0,
-      smearSpreadPx: isBoss ? 8 : 5,
-      rimPulseAlpha: enragedPhase >= 2 && step8 % 4 === 2 ? 0.24 : 0,
+      smearSpreadPx: bossEnragedTrail ? (enragedPhase >= 3 ? 11 : 8) : isBoss ? 8 : 5,
+      rimPulseAlpha: enragedPhase >= 2 ? 0.22 + 0.16 * Math.abs(Math.sin(stridePhase)) : 0,
       rimColor,
     };
   }
 
-  // 7) Grounded Idle Breathing (8 steps, ~7 Hz -> 142ms/step; area-preserving scaleX/scaleY)
-  const breatheMs = enragedPhase >= 2 ? 108 : 142;
-  const step8 = Math.floor(timeMs / breatheMs) & 7;
-  const rawDelta = IDLE_BREATHE_SY[step8] - 1.0;
-  const sy = 1.0 + rawDelta * (enragedPhase >= 2 ? 1.35 : 1.0);
+  // 7) Grounded Idle Breathing (silky 60fps sine breathing — zero choppy 7Hz snapping!)
+  const breatheRate = enragedPhase >= 2 ? 0.0072 : 0.0046;
+  const breatheWave = Math.sin(timeMs * breatheRate);
+  const step8 = Math.floor(timeMs / (enragedPhase >= 2 ? 108 : 142)) & 7;
+  const amp = enragedPhase >= 2 ? 0.048 : 0.032;
+  const sy = 1.0 + breatheWave * amp;
   const sx = 1.0 / sy;
   return {
     step8,
@@ -453,7 +463,7 @@ function computeKineticPose8(
     smearDirX: -facing,
     smearDirY: 0,
     smearSpreadPx: 0,
-    rimPulseAlpha: enragedPhase >= 2 && (step8 === 2 || step8 === 6) ? 0.26 : 0,
+    rimPulseAlpha: enragedPhase >= 2 ? 0.18 + 0.16 * Math.max(0, breatheWave) : 0,
     rimColor,
   };
 }
