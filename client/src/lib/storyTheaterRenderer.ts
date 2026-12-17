@@ -32,6 +32,27 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
+
+const STORY_HD_SCENE_IDS: Record<StoryStageTheme, HdSceneId> = {
+  bedroom_night: 'inst_story_bedroom_night',
+  school_gate: 'inst_story_school_gate',
+  exam_hall: 'inst_story_exam_hall',
+  computer_midnight: 'inst_story_computer_midnight',
+  rainy_street: 'inst_story_rainy_street',
+  backstage_mirror: 'inst_story_backstage_mirror',
+  banquet_hall: 'inst_story_banquet_hall',
+  airport_dawn: 'inst_story_airport_dawn',
+  mansion_living: 'inst_story_mansion_living',
+  attic_guestroom: 'inst_story_attic_guestroom',
+  boardroom_glass: 'inst_story_boardroom_glass',
+  crystal_ballroom: 'inst_story_crystal_ballroom',
+  supermarket_rush: 'inst_story_supermarket_rush',
+  homestead_yard: 'inst_story_homestead_yard',
+  fortress_rooftop: 'inst_story_fortress_rooftop',
+  winter_watch: 'inst_story_winter_watch',
+  spring_dawn: 'inst_story_spring_dawn',
+};
 
 export type { StoryRenderActor };
 
@@ -5001,10 +5022,130 @@ function drawStoryStageLiveOverlay(
   }
 }
 
+/**
+ * Renders live dynamic story LED / monitor / countdown screens on top of HD stage plates
+ * so plot reveals (`screenDisplayText`, `projectorRevealed`, `projector_reveal`) stay 100% crisp!
+ */
+function drawStoryHdLiveScreenOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: StoryStageRenderState
+): void {
+  const { stage, time, bookId, screenDisplayText, projectorRevealed, activeFx } = state;
+  const revealed = Boolean(projectorRevealed || activeFx === 'projector_reveal');
+
+  switch (stage) {
+    case 'bedroom_night':
+      if (bookId && bookId !== 'gaokao' && screenDisplayText) {
+        outlinedRect(ctx, 256, 36, 152, 34, '#180c1c', '#f59e0b', '#3b1c2e');
+        drawLayeredHalo(ctx, 332, 53, 66, 20, 239, 68, 68, 0.2, 3);
+        drawPixelTextOutlined(ctx, screenDisplayText, 332, 53, '#fef08a', 9, 'center', '#450a0a');
+      }
+      break;
+
+    case 'computer_midnight': {
+      const isZhenjia = bookId === 'zhenjiaqianjin';
+      const isMoshi = bookId === 'moshi';
+      const headerBarCol = isZhenjia ? '#581c87' : isMoshi ? '#991b1b' : '#0284c7';
+      const headerTitle = isZhenjia
+        ? 'Z CAPITAL · 加密离岸审计终端'
+        : isMoshi
+          ? '末日应急监测 · 72小时警报终端'
+          : '全国普通高校招生考试成绩查询';
+      rect(ctx, 220, 44, 200, 84, isZhenjia ? '#140c29' : '#082f49');
+      rect(ctx, 220, 44, 200, 16, headerBarCol);
+      drawPixelTextOutlined(ctx, headerTitle, 320, 52, '#f0f9ff', 9, 'center', '#082f49');
+      const textToShow = screenDisplayText || '总分：1 分';
+      const pulse = 0.8 + 0.2 * Math.sin(time * 5);
+      ctx.fillStyle = `rgba(251,191,36,${(0.18 * pulse).toFixed(2)})`;
+      ctx.fillRect(232, 70, 176, 34);
+      const lines = textToShow.split('\n');
+      if (lines.length === 1) {
+        drawPixelTextOutlined(ctx, lines[0], 320, 88, '#fef08a', lines[0].length > 14 ? 11 : 15, 'center', '#0c4a6e');
+      } else {
+        drawPixelTextOutlined(ctx, lines[0], 320, 79, '#bae6fd', 10, 'center', '#0c4a6e');
+        drawPixelTextOutlined(ctx, lines[1], 320, 96, '#fef08a', 13, 'center', '#0c4a6e');
+      }
+      if (Math.floor(time * 2) % 2 === 0) {
+        rect(ctx, 412, 128, 4, 4, '#22c55e');
+      }
+      break;
+    }
+
+    case 'banquet_hall':
+      if (revealed || screenDisplayText) {
+        outlinedRect(ctx, 166, 20, 308, 128, '#1e1b4b', '#fbbf24', '#4338ca');
+        drawLayeredHalo(ctx, 320, 84, 195, 96, 56, 189, 248, 0.3, 4);
+        rect(ctx, 174, 28, 292, 112, '#0c1a38');
+        rect(ctx, 174, 28, 292, 22, '#b91c1c');
+        drawPixelTextOutlined(ctx, '★ 现场大屏同步直播 · 实锤公开 ★', 320, 39, '#fef08a', 10, 'center', '#450a0a');
+        const display = screenDisplayText || '真相大白 · 723分状元实锤！';
+        const lines = display.split('\n');
+        if (lines.length === 1) {
+          drawPixelTextOutlined(ctx, lines[0], 320, 92, '#fef08a', display.length > 16 ? 12 : 16, 'center', '#082f49');
+        } else {
+          drawPixelTextOutlined(ctx, lines[0], 320, 78, '#7dd3fc', 12, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[1], 320, 102, '#fef08a', 14, 'center', '#082f49');
+        }
+      }
+      break;
+
+    case 'boardroom_glass':
+      if (revealed || screenDisplayText) {
+        outlinedRect(ctx, 160, 16, 320, 132, '#0f172a', '#fbbf24', '#334155');
+        drawLayeredHalo(ctx, 320, 82, 205, 98, 56, 189, 248, 0.3, 4);
+        rect(ctx, 168, 24, 304, 116, '#071a33');
+        rect(ctx, 168, 24, 304, 22, '#991b1b');
+        drawPixelTextOutlined(ctx, '★ 昭盛集团股权实况 · 最终控股揭晓 ★', 320, 35, '#fef08a', 10, 'center', '#450a0a');
+        const barPulse = 0.85 + 0.15 * Math.sin(time * 4);
+        rect(ctx, 182, 118, 276, 14, '#0f294a');
+        rect(ctx, 184, 120, Math.round(168 * barPulse), 10, '#fbbf24');
+        rect(ctx, 356, 120, 62, 10, '#38bdf8');
+        rect(ctx, 422, 120, 34, 10, '#f43f5e');
+        const display = screenDisplayText || '控股股东变更生效 · 51% 绝对控股！';
+        const lines = display.split('\n');
+        if (lines.length === 1) {
+          drawPixelTextOutlined(ctx, lines[0], 320, 82, '#fef08a', display.length > 16 ? 12 : 15, 'center', '#082f49');
+        } else {
+          drawPixelTextOutlined(ctx, lines[0], 320, 69, '#7dd3fc', 11, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[1], 320, 92, '#fef08a', 14, 'center', '#082f49');
+        }
+      }
+      break;
+
+    case 'crystal_ballroom':
+      if (revealed || screenDisplayText) {
+        outlinedRect(ctx, 164, 18, 312, 128, '#1e1b4b', '#fde68a', '#6366f1');
+        drawLayeredHalo(ctx, 320, 82, 200, 96, 192, 132, 252, 0.28, 4);
+        rect(ctx, 172, 26, 296, 112, '#0c1636');
+        rect(ctx, 172, 26, 296, 22, '#7e22ce');
+        drawPixelTextOutlined(ctx, '💎 昭盛钻石盛典直播 · 全场见证 💎', 320, 37, '#fef08a', 10, 'center', '#2e1065');
+        const display = screenDisplayText || '真千金华丽归位 · 全场掌声雷动！';
+        const lines = display.split('\n');
+        if (lines.length === 1) {
+          drawPixelTextOutlined(ctx, lines[0], 320, 90, '#fef08a', display.length > 16 ? 12 : 15, 'center', '#1e1b4b');
+        } else {
+          drawPixelTextOutlined(ctx, lines[0], 320, 76, '#e9d5ff', 11, 'center', '#1e1b4b');
+          drawPixelTextOutlined(ctx, lines[1], 320, 100, '#fef08a', 14, 'center', '#1e1b4b');
+        }
+      }
+      break;
+
+    default:
+      break;
+  }
+}
+
 function drawCachedStoryStageBackdrop(
   ctx: CanvasRenderingContext2D,
   state: StoryStageRenderState
 ): void {
+  // Layer 0: HD Story Stage Plate (zero 404s via READY_HD_SCENES guard!) + live dynamic screens (atmosphere runs in Layer 4!)
+  const hdSceneId = STORY_HD_SCENE_IDS[state.stage];
+  if (drawHdInstanceBackdrop(ctx, hdSceneId, STAGE_W, STAGE_H)) {
+    drawStoryHdLiveScreenOverlay(ctx, state);
+    return;
+  }
+
   const entry = acquireStageBackdropEntry(state.stage);
   if (!entry) {
     drawStoryStageBase(ctx, state, state.time);
@@ -5032,8 +5173,10 @@ function drawCachedStoryStageBackdrop(
 
   // Blit cached 1280×720 offscreen backing store 1:1 into logical 640×360 stage coordinates
   ctx.drawImage(entry.canvas, 0, 0, STAGE_W, STAGE_H);
-  // Layer silky 60 FPS animated stage details on top
-  drawStoryStageLiveOverlay(ctx, state);
+  // Layer silky 60 FPS animated stage details on top (skip redundant procedural windows/fixtures when HD stage plate is active)
+  if (!isHdSceneReady(STORY_HD_SCENE_IDS[state.stage])) {
+    drawStoryStageLiveOverlay(ctx, state);
+  }
 }
 
 export function renderStoryStage(
@@ -5104,12 +5247,15 @@ export function renderStoryStage(
       draw: () => drawKoiActorBody(ctx, actor, state.time),
     });
   }
-  const stageProps = getStageDepthProps(state.stage, state.time, state.bookId);
-  for (const prop of stageProps) {
-    depthQueue.push({
-      y: prop.y,
-      draw: () => prop.draw(ctx),
-    });
+  const stageHdId = STORY_HD_SCENE_IDS[state.stage];
+  if (!isHdSceneReady(stageHdId)) {
+    const stageProps = getStageDepthProps(state.stage, state.time, state.bookId);
+    for (const prop of stageProps) {
+      depthQueue.push({
+        y: prop.y,
+        draw: () => prop.draw(ctx),
+      });
+    }
   }
   depthQueue.sort((a, b) => a.y - b.y);
   for (const item of depthQueue) {

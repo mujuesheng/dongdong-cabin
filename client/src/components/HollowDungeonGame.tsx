@@ -248,6 +248,7 @@ import {
   drawBiomeParallaxBackdrop,
   getBiomeById,
   getStageBiomes,
+  hasHdBiomeBackdrop,
   rollBiomeForStage,
   rollRunBiomes,
   type BiomeDef,
@@ -14080,17 +14081,24 @@ export function HollowDungeonGame({
       // 24-Biome Cached Parallax Backdrop + Live Boss Aura Pulse + Soft Atmospheric Dim Veil (keeps enemy bullets 100% readable!)
       const activeBoss = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
       const bossAuraCol = activeBoss?.biomeBoss?.accentColor ?? activeBoss?.biomeBoss?.projectileColor;
+      const hdBiomeActive = hasHdBiomeBackdrop(map.biome.backdropStyle);
       drawBiomeParallaxBackdrop(ctx, map.biome, camX, camY, now, bossAuraCol);
       ctx.save();
-      ctx.fillStyle = trainingModeRef.current ? 'rgba(7, 18, 24, 0.16)' : 'rgba(7, 10, 20, 0.48)';
+      ctx.fillStyle = trainingModeRef.current
+        ? 'rgba(7, 18, 24, 0.14)'
+        : hdBiomeActive
+          ? 'rgba(7, 10, 20, 0.16)'
+          : 'rgba(7, 10, 20, 0.48)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.restore();
 
       ctx.save();
       ctx.translate(-camX, -camY);
 
-      // Subtle tiled 24-biome recessed dungeon brick wall texture behind props & platforms
-      drawModularBiomeBgWall(ctx, map.biome.backdropStyle, camX, camY, VIEW_W, VIEW_H, 0.34);
+      // Subtle tiled 24-biome recessed dungeon brick wall texture behind props & platforms (skipped when HD dark-value parallax panorama is active!)
+      if (!hdBiomeActive) {
+        drawModularBiomeBgWall(ctx, map.biome.backdropStyle, camX, camY, VIEW_W, VIEW_H, 0.34);
+      }
 
       // Background Dead Cells / Hollow Knight environmental props (gently muted so foreground pops!)
       ctx.save();

@@ -50,6 +50,15 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+
+const MAPLE_HD_SCENE_IDS: Record<MapleSceneId, HdSceneId> = {
+  torii_steps: 'inst_maple_torii_steps',
+  maple_teahouse: 'inst_maple_teahouse',
+  umbrella_workshop: 'inst_maple_umbrella_workshop',
+  bamboo_fox_shrine: 'inst_maple_bamboo_fox_shrine',
+  moonlit_altar: 'inst_maple_moonlit_altar',
+};
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -4165,6 +4174,170 @@ function buildMaplePixelcorePreset(
   }
 }
 
+// ============================================================================
+// Independent Stateful Interactive Mechanisms Layer (Over HD Instance Backdrop)
+// ============================================================================
+
+function drawMapleHdLiveMechanismsHiRes(
+  ctx: CanvasRenderingContext2D,
+  state: MapleRenderState
+): void {
+  const t = state.time;
+
+  switch (state.sceneId) {
+    case 'torii_steps': {
+      // Wind-chime tanzaku sway glint (hi-res x=584, y=358)
+      const chSway = Math.round(Math.sin(t * 3.1) * 4);
+      rect(ctx, 581 + chSway, 356, 8, 28, '#fef3c7');
+      drawPixelGlow(ctx, 584 + chSway, 366, 26, 22, '#fbbf24', 0.22, 3);
+
+      // Four-Element Talisman Stone Pedestal seal state (hi-res cx=1068, y=392..516)
+      const solved = Boolean(state.talismanSealSolved);
+      const sPulse = 0.78 + 0.22 * Math.sin(t * 4.4);
+      drawPixelGlow(
+        ctx,
+        1068,
+        444,
+        (solved ? 54 : 36) * sPulse,
+        (solved ? 54 : 36) * sPulse,
+        solved ? '#fbbf24' : '#38bdf8',
+        solved ? 0.36 : 0.2,
+        3
+      );
+      if (solved) {
+        drawPixelEllipseRing(ctx, 1068, 444, 34, 34, 'rgba(254, 240, 138, 0.72)', 2);
+      }
+
+      // Taboo Trap ①: Eerie Pale-Cyan 100th Shadowless Ghost Lantern (hi-res cx=232, cy=408)
+      const gPulse = 0.65 + 0.35 * Math.sin(t * 5.2);
+      const lSway = Math.round(Math.sin(t * 2.6) * 3);
+      drawPixelGlow(ctx, 232 + lSway, 408, 42 * gPulse, 48 * gPulse, '#67e8f9', 0.32 * gPulse, 4);
+      drawBevelPanel(ctx, 218 + lSway, 386, 28, 42, '#e0f2fe', '#083344', 2);
+      rect(ctx, 224 + lSway, 394, 16, 26, '#a5f3fc');
+      break;
+    }
+
+    case 'maple_teahouse': {
+      // Rising amber hojicha tea steam (hi-res 412, 420)
+      for (let s = 0; s < 4; s++) {
+        const p = (t * 0.72 + s * 0.25) % 1;
+        const sx = 410 + Math.round(Math.sin(p * 6 + s) * 6);
+        const sy = Math.round(422 - p * 42);
+        ctx.fillStyle = `rgba(254, 243, 199, ${(Math.sin(p * Math.PI) * 0.65).toFixed(2)})`;
+        ctx.fillRect(sx, sy, 4, 5);
+      }
+
+      // Taboo Trap ②: Shadowless White Porcelain Teacup eerie chill (hi-res cx=534, cy=452)
+      const cPulse = 0.65 + 0.35 * Math.sin(t * 4.8);
+      drawPixelGlow(ctx, 534, 452, 28 * cPulse, 24 * cPulse, '#bae6fd', 0.28 * cPulse, 3);
+
+      // Animated Lantern-Tally Parchment Scroll (`scrollUnfurled` 0..1, hi-res x=628..772, y=366..516)
+      const unfurl = clamp01(state.scrollUnfurled ?? 0);
+      if (unfurl > 0.04) {
+        const sh = Math.round(24 + unfurl * 68);
+        drawBevelPanel(ctx, 668, 392, 64, sh, '#fef3c7', '#78350f', 2);
+        drawPixelGlow(ctx, 700, 392 + sh / 2, 54 * unfurl, 46 * unfurl, '#fbbf24', 0.32 * unfurl, 3);
+      }
+      break;
+    }
+
+    case 'umbrella_workshop': {
+      // Hero Crimson-Gold Maple Wagasa inspection state (hi-res x=468..636, y=320..436)
+      const inspected = clamp01(state.wagasaInspected ?? (state.hasRedUmbrella ? 1 : 0));
+      const uPulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+      drawPixelGlow(
+        ctx,
+        552,
+        378,
+        (68 + inspected * 32) * uPulse,
+        (56 + inspected * 24) * uPulse,
+        inspected > 0.4 ? '#fbbf24' : '#ef4444',
+        0.24 + inspected * 0.16,
+        4
+      );
+      if (inspected > 0.35) {
+        drawPixelEllipseRing(ctx, 552, 378, Math.round(52 * inspected), Math.round(52 * inspected), 'rgba(254, 240, 138, 0.72)', 2);
+      }
+      break;
+    }
+
+    case 'bamboo_fox_shrine': {
+      const scx = 560;
+      const foxTurn = clamp01(state.foxStatueTurned ?? 0);
+      // Glowing emerald bamboo flute on stone altar bench (hi-res cx=560, y=412)
+      drawPixelGlow(ctx, scx, 412, 54, 28, '#34d399', 0.24 + 0.08 * Math.sin(t * 3.6), 3);
+
+      // Interactive Stone Fox Bronze-Bell Mechanism (`foxStatueTurned` 0..1)
+      if (foxTurn > 0.02) {
+        const runePulse = 0.8 + 0.2 * Math.sin(t * 4.8);
+        drawPixelGlow(ctx, scx, 366, 148 * foxTurn * runePulse, 84 * foxTurn, '#fbbf24', 0.28 * foxTurn, 4);
+        drawPixelEllipseRing(ctx, scx, 344, Math.round(96 * foxTurn), Math.round(32 * foxTurn), `rgba(251, 191, 36, ${(0.68 * foxTurn).toFixed(2)})`, 2);
+        for (let g = 0; g < 8; g++) {
+          const a = t * 1.9 + (g * Math.PI) / 4;
+          const gx = Math.round(scx + Math.cos(a) * 114 * foxTurn);
+          const gy = Math.round(344 + Math.sin(a) * 38 * foxTurn);
+          rect(ctx, gx - 2, gy - 2, 4, 4, g % 2 === 0 ? '#fef08a' : '#f59e0b');
+        }
+      }
+      drawHiResStoneFoxKomainu(ctx, scx - 146, 518, 'right', 0.85, {
+        glow: foxTurn,
+        time: t,
+        hasBellSwitch: true,
+      });
+
+      // Right-Side Physical Rising Golden Moon-Cloud Stone Steps & Portal (`moonStepsRise` 0..1)
+      const stepsProg = clamp01(state.moonStepsRise ?? (state.altarUnlocked ? 1 : 0));
+      if (stepsProg > 0.005) {
+        const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(956, 232, 316, 288);
+        ctx.clip();
+        const archP = clamp01((stepsProg - 0.3) / 0.7);
+        if (archP > 0.01) {
+          const archEase = 1 - Math.pow(1 - archP, 3);
+          const portalY = 344 + Math.round((1 - archEase) * 188);
+          drawBevelPanel(ctx, 1052, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
+          rect(ctx, 1066, portalY + 14, 92, 156, '#fde047');
+          rect(ctx, 1078, portalY + 26, 68, 136, '#fffbeb');
+          drawPixelGlow(ctx, 1112, portalY + 90, 92 * pulse * archEase, 104 * pulse * archEase, '#fbbf24', 0.4 * pulse * archEase, 4);
+        }
+        for (let i = 0; i < 6; i++) {
+          const localP = clamp01((stepsProg - i * 0.1) / 0.36);
+          if (localP <= 0.01) continue;
+          const eased = 1 - Math.pow(1 - localP, 3);
+          const sx = 988 + i * 14;
+          const sw = 122 - i * 6;
+          const curY = Math.round(502 - i * 19 + (1 - eased) * 70);
+          drawBevelPanel(ctx, sx, curY, sw, 14, '#4d5d63', '#141c24', 2);
+          rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
+        }
+        ctx.restore();
+      }
+      break;
+    }
+
+    case 'moonlit_altar': {
+      // Main Return Lantern & Bronze Brazier Spirit Flame Bloom (`lanternBloom` / `mainLanternLit`)
+      const bloom = clamp01(state.lanternBloom ?? (state.mainLanternLit ? 1 : 0));
+      const lit = state.mainLanternLit || state.paradeProgress > 0.05 || bloom > 0.05;
+      if (lit) {
+        const p = 0.84 + 0.16 * Math.sin(t * 4.8);
+        const strength = Math.max(0.45, bloom, state.paradeProgress);
+        drawPixelGlow(ctx, 640, 356, (124 + strength * 72) * p, (112 + strength * 64) * p, '#fbbf24', 0.38 * strength, 4);
+        drawPixelGlow(ctx, 640, 356, 72 * p, 64 * p, '#ef4444', 0.24 * strength, 3);
+        for (let f = 0; f < 10; f++) {
+          const life = (t * 0.72 + f * 0.11) % 1;
+          const fx = 640 + Math.round(Math.sin(life * 6 + f * 1.4) * (28 + life * 44));
+          const fy = Math.round(420 - life * 210);
+          rect(ctx, fx, fy, 4, 4, f % 2 === 0 ? '#fef08a' : '#fb923c');
+        }
+      }
+      break;
+    }
+  }
+}
+
 export function renderMapleParadeScene(
   ctx: CanvasRenderingContext2D,
   state: MapleRenderState
@@ -4197,28 +4370,40 @@ export function renderMapleParadeScene(
     MAPLE_H
   );
 
-  // 1. Native 1280×720 Koi-Density Autumn Folklore Backdrop & Shrine Gateways
+  // 1. HD Instance Room Backdrop (+ Independent Live Mechanisms) OR Native 1280×720 Procedural Fallback
+  const hdSceneId = MAPLE_HD_SCENE_IDS[state.sceneId];
+  const drewHd = drawHdInstanceBackdrop(ctx, hdSceneId, MAPLE_W, MAPLE_H, {
+    otherworldAlpha: owLevel * horrorFade,
+    dawnProgress: lanternSeaProgress * 0.5,
+  });
+
   ctx.save();
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
-  switch (state.sceneId) {
-    case 'torii_steps':
-      drawToriiStepsSceneHiRes(ctx, state);
-      break;
-    case 'maple_teahouse':
-      drawMapleTeahouseSceneHiRes(ctx, state);
-      break;
-    case 'umbrella_workshop':
-      drawUmbrellaWorkshopSceneHiRes(ctx, state);
-      break;
-    case 'bamboo_fox_shrine':
-      drawBambooFoxShrineSceneHiRes(ctx, state);
-      break;
-    case 'moonlit_altar':
-      drawMoonlitAltarSceneHiRes(ctx, state);
-      break;
+  if (drewHd) {
+    drawMapleHdLiveMechanismsHiRes(ctx, state);
+  } else {
+    switch (state.sceneId) {
+      case 'torii_steps':
+        drawToriiStepsSceneHiRes(ctx, state);
+        break;
+      case 'maple_teahouse':
+        drawMapleTeahouseSceneHiRes(ctx, state);
+        break;
+      case 'umbrella_workshop':
+        drawUmbrellaWorkshopSceneHiRes(ctx, state);
+        break;
+      case 'bamboo_fox_shrine':
+        drawBambooFoxShrineSceneHiRes(ctx, state);
+        break;
+      case 'moonlit_altar':
+        drawMoonlitAltarSceneHiRes(ctx, state);
+        break;
+    }
   }
-  drawScenePortalsHiRes(ctx, state);
+  if (!drewHd) {
+    drawScenePortalsHiRes(ctx, state);
+  }
   ctx.restore();
 
   // 1b. Oumagatoki Spirit-Realm Environmental Grime (ZERO in peaceful Act 1 / Normal World; erupts on Otherworld shift!)

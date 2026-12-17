@@ -86,7 +86,88 @@ export type HdSceneId =
   | 'mystery_snowstorm'
   | 'mystery_midnight_zoo'
   | 'mystery_maple_parade'
-  | 'mystery_midnight_train';
+  | 'mystery_midnight_train'
+  // ── 31 Mystery Instance Room HD Backdrops (K404 / Manor / Lighthouse / Ship / Maple / Zoo) ──
+  // K404 Train (6)
+  | 'inst_train_01_hardseat'
+  | 'inst_train_02_dining'
+  | 'inst_train_03_sleeper'
+  | 'inst_train_04_washroom'
+  | 'inst_train_05_luggage'
+  | 'inst_train_06_locomotive'
+  // Snowstorm Manor (6)
+  | 'inst_manor_hall'
+  | 'inst_manor_corridor'
+  | 'inst_manor_study'
+  | 'inst_manor_dining'
+  | 'inst_manor_attic'
+  | 'inst_manor_cellar'
+  // Lighthouse (4)
+  | 'inst_lighthouse_watchroom'
+  | 'inst_lighthouse_logroom'
+  | 'inst_lighthouse_clockwork'
+  | 'inst_lighthouse_lantern_deck'
+  // Ghost Ship (5)
+  | 'inst_ship_quarterdeck'
+  | 'inst_ship_captain_cabin'
+  | 'inst_ship_chart_room'
+  | 'inst_ship_cargo_hold'
+  | 'inst_ship_compass_vault'
+  // Maple Night Parade (5)
+  | 'inst_maple_torii_steps'
+  | 'inst_maple_teahouse'
+  | 'inst_maple_umbrella_workshop'
+  | 'inst_maple_bamboo_fox_shrine'
+  | 'inst_maple_moonlit_altar'
+  // Midnight Zoo (5)
+  | 'inst_zoo_gate_plaza'
+  | 'inst_zoo_rabbit_deer_lane'
+  | 'inst_zoo_whale_aquarium'
+  | 'inst_zoo_lion_statue_square'
+  | 'inst_zoo_staff_archive'
+  // ── 17 Story Theater Stage HD Backdrops ──
+  | 'inst_story_bedroom_night'
+  | 'inst_story_school_gate'
+  | 'inst_story_exam_hall'
+  | 'inst_story_computer_midnight'
+  | 'inst_story_rainy_street'
+  | 'inst_story_backstage_mirror'
+  | 'inst_story_banquet_hall'
+  | 'inst_story_airport_dawn'
+  | 'inst_story_mansion_living'
+  | 'inst_story_attic_guestroom'
+  | 'inst_story_boardroom_glass'
+  | 'inst_story_crystal_ballroom'
+  | 'inst_story_supermarket_rush'
+  | 'inst_story_homestead_yard'
+  | 'inst_story_fortress_rooftop'
+  | 'inst_story_winter_watch'
+  | 'inst_story_spring_dawn'
+  // ── 24 Dungeon Biome Dark-Value HD Parallax Backdrops ──
+  | 'inst_dungeon_forest'
+  | 'inst_dungeon_temple'
+  | 'inst_dungeon_snow'
+  | 'inst_dungeon_fungal'
+  | 'inst_dungeon_swamp'
+  | 'inst_dungeon_candy'
+  | 'inst_dungeon_sakura'
+  | 'inst_dungeon_toybox'
+  | 'inst_dungeon_castle'
+  | 'inst_dungeon_crystal'
+  | 'inst_dungeon_school'
+  | 'inst_dungeon_office'
+  | 'inst_dungeon_prison'
+  | 'inst_dungeon_pyramid'
+  | 'inst_dungeon_steampunk'
+  | 'inst_dungeon_library'
+  | 'inst_dungeon_volcano'
+  | 'inst_dungeon_alien'
+  | 'inst_dungeon_cyber'
+  | 'inst_dungeon_ocean'
+  | 'inst_dungeon_astral'
+  | 'inst_dungeon_graveyard'
+  | 'inst_dungeon_palace'
+  | 'inst_dungeon_matrix';
 
 /**
  * Auto-maintained by `scripts/ingest_gpt_scenes.py`.
@@ -160,10 +241,72 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   'mystery_midnight_zoo',
   'mystery_maple_parade',
   'mystery_midnight_train',
+  // Batch 1A: K404 Midnight Train (6 HD side-scrolling carriages)
+  'inst_train_01_hardseat',
+  'inst_train_02_dining',
+  'inst_train_03_sleeper',
+  'inst_train_04_washroom',
+  'inst_train_05_luggage',
+  'inst_train_06_locomotive',
+  // Batch 1B: Snowstorm Manor (6 HD side-scrolling rooms)
+  'inst_manor_hall',
+  'inst_manor_corridor',
+  'inst_manor_study',
+  'inst_manor_dining',
+  'inst_manor_attic',
+  'inst_manor_cellar',
+  // Batch 2A: Foggy Lighthouse (4 HD side-scrolling floors)
+  'inst_lighthouse_watchroom',
+  'inst_lighthouse_logroom',
+  'inst_lighthouse_clockwork',
+  'inst_lighthouse_lantern_deck',
+  // Batch 2B: Star-Tide Ghost Ship (5 HD side-scrolling decks/cabins)
+  'inst_ship_quarterdeck',
+  'inst_ship_captain_cabin',
+  'inst_ship_chart_room',
+  'inst_ship_cargo_hold',
+  'inst_ship_compass_vault',
+  // Batch 2C: Maple Night Parade (5 HD side-scrolling scenes)
+  'inst_maple_torii_steps',
+  'inst_maple_teahouse',
+  'inst_maple_umbrella_workshop',
+  'inst_maple_bamboo_fox_shrine',
+  'inst_maple_moonlit_altar',
+  // Batch 2D: Midnight Zoo (5 HD side-scrolling zones)
+  'inst_zoo_gate_plaza',
+  'inst_zoo_rabbit_deer_lane',
+  'inst_zoo_whale_aquarium',
+  'inst_zoo_lion_statue_square',
+  'inst_zoo_staff_archive',
+  // Batch 3: Story Theater — All 3 Books (17 HD side-scrolling stages)
+  'inst_story_bedroom_night',
+  'inst_story_school_gate',
+  'inst_story_exam_hall',
+  'inst_story_computer_midnight',
+  'inst_story_rainy_street',
+  'inst_story_backstage_mirror',
+  'inst_story_banquet_hall',
+  'inst_story_airport_dawn',
+  'inst_story_mansion_living',
+  'inst_story_attic_guestroom',
+  'inst_story_boardroom_glass',
+  'inst_story_crystal_ballroom',
+  'inst_story_supermarket_rush',
+  'inst_story_homestead_yard',
+  'inst_story_fortress_rooftop',
+  'inst_story_winter_watch',
+  'inst_story_spring_dawn',
+  // Batch 4A: Dungeon Core Stage-1 Dark-Value Parallax Biomes (6 HD biomes ready; remaining 18 auto-fallback to 60fps Bayer cache!)
+  'inst_dungeon_forest',
+  'inst_dungeon_temple',
+  'inst_dungeon_snow',
+  'inst_dungeon_fungal',
+  'inst_dungeon_swamp',
+  'inst_dungeon_sakura',
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261215hd10';
+const HD_SCENE_VER = '20261217hd14';
 
 /** Scenes whose sky above the mountain/ocean/rooftop skyline is alpha-transparent and swaps cleanly with real Day/Sunset/Night sky panoramas. */
 const SKY_SWAPPABLE_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
@@ -347,6 +490,71 @@ export function applyOutdoorTerrainTimeGrade(
     ctx.fillRect(0, 0, worldW, worldH);
   }
   ctx.restore();
+}
+
+/**
+ * Blits an HD 1280×720 pixel-art backdrop for a Mystery Instance Room or Story Theater Stage.
+ *
+ * Strictly checks `READY_HD_SCENES.has(sceneId)` first so ungenerated batches incur ZERO 404s
+ * and fall back seamlessly to the existing procedural renderer.
+ * Uses pure integer nearest-neighbor blitting (`imageSmoothingEnabled = false`) with optional
+ * mood/darkness/otherworld/dawn glazing (zero `shadowBlur`).
+ */
+export function drawHdInstanceBackdrop(
+  ctx: CanvasRenderingContext2D,
+  sceneId: HdSceneId,
+  w: number,
+  h: number,
+  opts?: {
+    offsetY?: number;
+    darkenAlpha?: number;
+    dawnProgress?: number;
+    otherworldAlpha?: number;
+  }
+): boolean {
+  if (!READY_HD_SCENES.has(sceneId)) return false;
+  const cached = getOrLoadHdScene(sceneId);
+  if (!cached || cached.status !== 'ready') return false;
+
+  const oy = Math.round(opts?.offsetY ?? 0);
+  const darken = Math.max(0, Math.min(0.75, opts?.darkenAlpha ?? 0));
+  const dawn = Math.max(0, Math.min(1, opts?.dawnProgress ?? 0));
+  const otherworld = Math.max(0, Math.min(1, opts?.otherworldAlpha ?? 0));
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  if (oy !== 0) {
+    ctx.fillStyle = '#0b0d14';
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.drawImage(cached.img, 0, oy, w, h);
+
+  if (darken > 0.005) {
+    ctx.fillStyle = `rgba(8, 12, 24, ${darken.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  if (otherworld > 0.01) {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `rgba(92, 12, 34, ${(otherworld * 0.24).toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(54, 10, 32, ${(otherworld * 0.16).toFixed(3)})`);
+    g.addColorStop(1, `rgba(28, 6, 22, ${(otherworld * 0.22).toFixed(3)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  if (dawn > 0.01) {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `rgba(255, 226, 152, ${(dawn * 0.18).toFixed(3)})`);
+    g.addColorStop(0.52, `rgba(251, 191, 96, ${(dawn * 0.14).toFixed(3)})`);
+    g.addColorStop(1, `rgba(249, 146, 72, ${(dawn * 0.08).toFixed(3)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  ctx.restore();
+  return true;
 }
 
 /** Returns relative URL for an HD UI/mystery backdrop image if ready, else null */

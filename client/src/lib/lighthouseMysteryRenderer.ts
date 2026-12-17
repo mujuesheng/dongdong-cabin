@@ -33,6 +33,14 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+
+const LIGHTHOUSE_HD_SCENE_IDS: Record<LighthouseFloorId, HdSceneId> = {
+  watchroom: 'inst_lighthouse_watchroom',
+  logroom: 'inst_lighthouse_logroom',
+  clockwork: 'inst_lighthouse_clockwork',
+  lantern_deck: 'inst_lighthouse_lantern_deck',
+};
 import type {
   LighthouseActorPose,
   LighthouseEmoteId,
@@ -1281,58 +1289,72 @@ function paintWatchroomStatic(ctx: CanvasRenderingContext2D): void {
 
 function drawWatchroomFloorHiRes(
   ctx: CanvasRenderingContext2D,
-  state: LighthouseRenderState
+  state: LighthouseRenderState,
+  isHd = false
 ): void {
   const t = state.time;
 
-  // 1. Two thick brass portholes with animated stormy rolling sea waves & sea mist
-  drawBrassPortholeHiRes(ctx, 368, 236, 48, t, true);
-  drawBrassPortholeHiRes(ctx, 912, 236, 48, t, true);
+  if (!isHd) {
+    // 1. Two thick brass portholes with animated stormy rolling sea waves & sea mist
+    drawBrassPortholeHiRes(ctx, 368, 236, 48, t, true);
+    drawBrassPortholeHiRes(ctx, 912, 236, 48, t, true);
 
-  // 2. Hanging Driftwood Ceiling Lantern (gentle nautical sway)
-  const sway = Math.round(Math.sin(t * 1.4) * 3);
-  const lx = 574 + sway;
-  pFill(ctx, 574, 76, 4, 46, '#94a3b8');
-  drawBevelPanel(ctx, lx - 44, 118, 88, 14, '#7c5333', OUTLINE, 2);
-  drawBevelPanel(ctx, lx - 18, 132, 36, 42, '#334155', OUTLINE, 2);
-  const flicker = 0.9 + 0.1 * Math.sin(t * 6.8);
-  pFill(ctx, lx - 12, 138, 24, 28, '#fef08a');
-  pFill(ctx, lx - 6, 142, 12, 18, '#ffffff');
-  drawLightCone(ctx, lx, 174, 44, 400, 344, 253, 210, 118, 0.2 * flicker);
-  drawLayeredGlow(ctx, lx, 154, 74, 56, 251, 191, 36, 0.34 * flicker, 4);
+    // 2. Hanging Driftwood Ceiling Lantern (gentle nautical sway)
+    const sway = Math.round(Math.sin(t * 1.4) * 3);
+    const lx = 574 + sway;
+    pFill(ctx, 574, 76, 4, 46, '#94a3b8');
+    drawBevelPanel(ctx, lx - 44, 118, 88, 14, '#7c5333', OUTLINE, 2);
+    drawBevelPanel(ctx, lx - 18, 132, 36, 42, '#334155', OUTLINE, 2);
+    const flicker = 0.9 + 0.1 * Math.sin(t * 6.8);
+    pFill(ctx, lx - 12, 138, 24, 28, '#fef08a');
+    pFill(ctx, lx - 6, 142, 12, 18, '#ffffff');
+    drawLightCone(ctx, lx, 174, 44, 400, 344, 253, 210, 118, 0.2 * flicker);
+    drawLayeredGlow(ctx, lx, 154, 74, 56, 251, 191, 36, 0.34 * flicker, 4);
 
-  // 3. Dancing Potbelly Stove Embers & Rising Sparks
-  const hearthPulse = 0.84 + 0.16 * Math.sin(t * 7.8);
-  const f1 = Math.round(Math.sin(t * 12) * 3);
-  const f2 = Math.round(Math.cos(t * 15) * 3);
-  pFill(ctx, 118, 424, 56, 34, '#7c2d12');
-  pFill(ctx, 122, 430 + f1, 48, 26 - f1, '#ea580c');
-  pFill(ctx, 130, 436 + f2, 32, 18 - f2, '#facc15');
-  pFill(ctx, 138, 442, 16, 10, '#fef9c3');
-  // Cast-iron firebox grate bars over embers
-  for (let gx = 124; gx <= 166; gx += 12) {
-    pFill(ctx, gx, 418, 4, 44, '#1c222b');
-  }
-  // Tiny rising ember sparks
-  for (let sp = 0; sp < 4; sp++) {
-    const life = (t * 1.1 + sp * 0.25) % 1;
-    const sx = 130 + sp * 10 + Math.round(Math.sin(life * 8 + sp) * 4);
-    const sy = Math.round(452 - life * 32);
-    ctx.fillStyle = `rgba(254, 240, 138, ${(Math.sin(life * Math.PI) * 0.9).toFixed(2)})`;
-    ctx.fillRect(sx, sy, 3, 3);
-  }
-  drawLayeredGlow(ctx, 146, 442, 108, 76, 249, 115, 22, 0.34 * hearthPulse, 4);
+    // 3. Dancing Potbelly Stove Embers & Rising Sparks
+    const hearthPulse = 0.84 + 0.16 * Math.sin(t * 7.8);
+    const f1 = Math.round(Math.sin(t * 12) * 3);
+    const f2 = Math.round(Math.cos(t * 15) * 3);
+    pFill(ctx, 118, 424, 56, 34, '#7c2d12');
+    pFill(ctx, 122, 430 + f1, 48, 26 - f1, '#ea580c');
+    pFill(ctx, 130, 436 + f2, 32, 18 - f2, '#facc15');
+    pFill(ctx, 138, 442, 16, 10, '#fef9c3');
+    // Cast-iron firebox grate bars over embers
+    for (let gx = 124; gx <= 166; gx += 12) {
+      pFill(ctx, gx, 418, 4, 44, '#1c222b');
+    }
+    // Tiny rising ember sparks
+    for (let sp = 0; sp < 4; sp++) {
+      const life = (t * 1.1 + sp * 0.25) % 1;
+      const sx = 130 + sp * 10 + Math.round(Math.sin(life * 8 + sp) * 4);
+      const sy = Math.round(452 - life * 32);
+      ctx.fillStyle = `rgba(254, 240, 138, ${(Math.sin(life * Math.PI) * 0.9).toFixed(2)})`;
+      ctx.fillRect(sx, sy, 3, 3);
+    }
+    drawLayeredGlow(ctx, 146, 442, 108, 76, 249, 115, 22, 0.34 * hearthPulse, 4);
 
-  // 4. Rising Curling Steam Puffs from Copper Tea Kettle Spout
-  for (let p = 0; p < 5; p++) {
-    const life = (t * 0.65 + p * 0.2) % 1;
-    const sx = Math.round(182 + Math.sin(life * 6 + p * 1.4) * 10);
-    const sy = Math.round(308 - life * 76);
-    const alpha = Math.sin(life * Math.PI) * 0.56;
-    ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(2)})`;
-    const sz = Math.round(6 + life * 8);
-    ctx.fillRect(sx, sy, sz, Math.max(4, Math.round(sz * 0.7)));
-    ctx.fillRect(sx + 4, sy - 4, Math.max(4, sz - 2), Math.max(3, Math.round(sz * 0.6)));
+    // 4. Rising Curling Steam Puffs from Copper Tea Kettle Spout
+    for (let p = 0; p < 5; p++) {
+      const life = (t * 0.65 + p * 0.2) % 1;
+      const sx = Math.round(182 + Math.sin(life * 6 + p * 1.4) * 10);
+      const sy = Math.round(308 - life * 76);
+      const alpha = Math.sin(life * Math.PI) * 0.56;
+      ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(2)})`;
+      const sz = Math.round(6 + life * 8);
+      ctx.fillRect(sx, sy, sz, Math.max(4, Math.round(sz * 0.7)));
+      ctx.fillRect(sx + 4, sy - 4, Math.max(4, sz - 2), Math.max(3, Math.round(sz * 0.6)));
+    }
+  } else {
+    // Subtle flickering embers & warm glow aligned to HD Watchroom right-side cast-iron stove (hi-res cx=908, y=476)
+    const hearthPulse = 0.84 + 0.16 * Math.sin(t * 7.8);
+    drawLayeredGlow(ctx, 908, 476, 84, 58, 249, 115, 22, 0.28 * hearthPulse, 3);
+    for (let sp = 0; sp < 4; sp++) {
+      const life = (t * 1.1 + sp * 0.25) % 1;
+      const sx = 894 + sp * 9 + Math.round(Math.sin(life * 8 + sp) * 4);
+      const sy = Math.round(484 - life * 32);
+      ctx.fillStyle = `rgba(254, 240, 138, ${(Math.sin(life * Math.PI) * 0.85).toFixed(2)})`;
+      ctx.fillRect(sx, sy, 3, 3);
+    }
   }
 
   // 4b. Taboo Trap ① (`lighthouse_sea_hatch` — 一楼锈蚀迎海泄水铁门) at logical (126, 196) -> hi-res (252, 392)
@@ -1428,14 +1450,16 @@ function drawWatchroomFloorHiRes(
     }
   }
 
-  // 5. Watch Desk Brass Oil Lamp Warm Glow
-  const deskFlicker = 0.9 + 0.1 * Math.sin(t * 8.4 + 1.1);
-  pFill(ctx, 914, 378, 6, 10, '#fef08a');
-  pFill(ctx, 916, 380, 2, 6, '#ffffff');
-  drawLayeredGlow(ctx, 917, 382, 54, 44, 251, 191, 36, 0.28 * deskFlicker, 4);
+  // 5. Watch Desk Brass Oil Lamp Warm Glow (skip procedural stair cage when HD backdrop already paints spiral stairs!)
+  if (!isHd) {
+    const deskFlicker = 0.9 + 0.1 * Math.sin(t * 8.4 + 1.1);
+    pFill(ctx, 914, 378, 6, 10, '#fef08a');
+    pFill(ctx, 916, 380, 2, 6, '#ffffff');
+    drawLayeredGlow(ctx, 917, 382, 54, 44, 251, 191, 36, 0.28 * deskFlicker, 4);
 
-  // 6. Right Spiral Stairway Up to 2F
-  drawSpiralStairwayHiRes(ctx, 'right', 'up', t, state.hoveredHotspotId === 'stairs_up');
+    // 6. Right Spiral Stairway Up to 2F
+    drawSpiralStairwayHiRes(ctx, 'right', 'up', t, state.hoveredHotspotId === 'stairs_up');
+  }
 }
 
 // ============================================================================
@@ -1618,29 +1642,32 @@ function paintLogroomStatic(ctx: CanvasRenderingContext2D): void {
 
 function drawLogroomFloorHiRes(
   ctx: CanvasRenderingContext2D,
-  state: LighthouseRenderState
+  state: LighthouseRenderState,
+  isHd = false
 ): void {
   const t = state.time;
 
-  // 1. Two Arched Sea-View Windows with moonlit waves & sea mist
-  drawArchedSeaWindowHiRes(ctx, 296, 152, 88, 124, t);
-  drawArchedSeaWindowHiRes(ctx, 984, 152, 88, 124, t);
+  if (!isHd) {
+    // 1. Two Arched Sea-View Windows with moonlit waves & sea mist
+    drawArchedSeaWindowHiRes(ctx, 296, 152, 88, 124, t);
+    drawArchedSeaWindowHiRes(ctx, 984, 152, 88, 124, t);
 
-  // 2. Twin Brass Pendant Lamps & Warm Maritime Wall Sconces
-  const flicker = 0.92 + 0.08 * Math.sin(t * 5.6);
-  for (const lx of [420, 868]) {
-    pFill(ctx, lx - 2, 76, 4, 36, '#b88d42');
-    drawBevelPanel(ctx, lx - 24, 110, 48, 18, '#1e3a5f', OUTLINE, 2);
-    pFill(ctx, lx - 20, 114, 40, 3, '#c89b4b');
-    pFill(ctx, lx - 14, 128, 28, 8, '#fef08a');
-    drawLightCone(ctx, lx, 136, 36, 320, 372, 253, 224, 142, 0.17 * flicker);
-    drawLayeredGlow(ctx, lx, 132, 54, 36, 251, 191, 36, 0.25 * flicker, 3);
-  }
-  // Wall sconces flanking framed chart
-  for (const sx of [422, 878]) {
-    drawBevelPanel(ctx, sx - 6, 240, 12, 20, '#b88d42', OUTLINE, 2);
-    pFill(ctx, sx - 4, 226, 8, 14, '#fef08a');
-    drawLayeredGlow(ctx, sx, 232, 34, 28, 251, 191, 36, 0.22 * flicker, 3);
+    // 2. Twin Brass Pendant Lamps & Warm Maritime Wall Sconces
+    const flicker = 0.92 + 0.08 * Math.sin(t * 5.6);
+    for (const lx of [420, 868]) {
+      pFill(ctx, lx - 2, 76, 4, 36, '#b88d42');
+      drawBevelPanel(ctx, lx - 24, 110, 48, 18, '#1e3a5f', OUTLINE, 2);
+      pFill(ctx, lx - 20, 114, 40, 3, '#c89b4b');
+      pFill(ctx, lx - 14, 128, 28, 8, '#fef08a');
+      drawLightCone(ctx, lx, 136, 36, 320, 372, 253, 224, 142, 0.17 * flicker);
+      drawLayeredGlow(ctx, lx, 132, 54, 36, 251, 191, 36, 0.25 * flicker, 3);
+    }
+    // Wall sconces flanking framed chart
+    for (const sx of [422, 878]) {
+      drawBevelPanel(ctx, sx - 6, 240, 12, 20, '#b88d42', OUTLINE, 2);
+      pFill(ctx, sx - 4, 226, 8, 14, '#fef08a');
+      drawLayeredGlow(ctx, sx, 232, 34, 28, 251, 191, 36, 0.22 * flicker, 3);
+    }
   }
 
   // 3. Animated Brass Barometer Needle (cx = 468, cy = 216)
@@ -1669,8 +1696,10 @@ function drawLogroomFloorHiRes(
   }
 
   // 5. Spiral Staircases Down (left) & Up (right)
-  drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
-  drawSpiralStairwayHiRes(ctx, 'right', 'up', t, state.hoveredHotspotId === 'stairs_up');
+  if (!isHd) {
+    drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
+    drawSpiralStairwayHiRes(ctx, 'right', 'up', t, state.hoveredHotspotId === 'stairs_up');
+  }
 }
 
 // ============================================================================
@@ -1850,7 +1879,8 @@ function paintClockworkStatic(ctx: CanvasRenderingContext2D): void {
 
 function drawClockworkFloorHiRes(
   ctx: CanvasRenderingContext2D,
-  state: LighthouseRenderState
+  state: LighthouseRenderState,
+  isHd = false
 ): void {
   const t = state.time;
   const clutch = clamp01(
@@ -2297,8 +2327,10 @@ function drawClockworkFloorHiRes(
   }
 
   // 9. Spiral Staircases Down (left) & Up (right)
-  drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
-  drawSpiralStairwayHiRes(ctx, 'right', 'up', t, state.hoveredHotspotId === 'stairs_up');
+  if (!isHd) {
+    drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
+    drawSpiralStairwayHiRes(ctx, 'right', 'up', t, state.hoveredHotspotId === 'stairs_up');
+  }
 }
 
 // ============================================================================
@@ -2397,7 +2429,8 @@ function paintLanternDeckStatic(ctx: CanvasRenderingContext2D): void {
 
 function drawLanternDeckFloorHiRes(
   ctx: CanvasRenderingContext2D,
-  state: LighthouseRenderState
+  state: LighthouseRenderState,
+  isHd = false
 ): void {
   const t = state.time;
   const sym = clamp01(state.symphonyProgress);
@@ -2794,7 +2827,9 @@ function drawLanternDeckFloorHiRes(
   }
 
   // 10. Left Spiral Stairway Hatch Down to 3F
-  drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
+  if (!isHd) {
+    drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
+  }
 }
 
 // ============================================================================
@@ -2837,43 +2872,51 @@ function drawFloorSceneHiRes(
   ctx: CanvasRenderingContext2D,
   state: LighthouseRenderState
 ): void {
+  // Layer 0: HD Instance Room Backdrop (replaces ONLY static walls/floors; ALL live portholes, gears, levers, Fresnel shutters & stairways render cleanly on top!)
+  const hdSceneId = LIGHTHOUSE_HD_SCENE_IDS[state.floorId];
+  const drewHd = drawHdInstanceBackdrop(ctx, hdSceneId, LIGHTHOUSE_W, LIGHTHOUSE_H, {
+    dawnProgress: clamp01(state.symphonyProgress),
+  });
+
   beginHiRes(ctx);
-  const cached = getCachedFloorBackdrop(state.floorId);
-  if (cached) {
-    ctx.drawImage(cached, 0, 0);
-  } else {
-    // Non-DOM fallback
-    pFill(ctx, 0, 0, HIRES_W, HIRES_H, '#090e17');
-    switch (state.floorId) {
-      case 'watchroom':
-        paintWatchroomStatic(ctx);
-        break;
-      case 'logroom':
-        paintLogroomStatic(ctx);
-        break;
-      case 'clockwork':
-        paintClockworkStatic(ctx);
-        break;
-      case 'lantern_deck':
-      default:
-        paintLanternDeckStatic(ctx);
-        break;
+  if (!drewHd) {
+    const cached = getCachedFloorBackdrop(state.floorId);
+    if (cached) {
+      ctx.drawImage(cached, 0, 0);
+    } else {
+      // Non-DOM fallback
+      pFill(ctx, 0, 0, HIRES_W, HIRES_H, '#090e17');
+      switch (state.floorId) {
+        case 'watchroom':
+          paintWatchroomStatic(ctx);
+          break;
+        case 'logroom':
+          paintLogroomStatic(ctx);
+          break;
+        case 'clockwork':
+          paintClockworkStatic(ctx);
+          break;
+        case 'lantern_deck':
+        default:
+          paintLanternDeckStatic(ctx);
+          break;
+      }
     }
   }
 
   switch (state.floorId) {
     case 'watchroom':
-      drawWatchroomFloorHiRes(ctx, state);
+      drawWatchroomFloorHiRes(ctx, state, drewHd);
       break;
     case 'logroom':
-      drawLogroomFloorHiRes(ctx, state);
+      drawLogroomFloorHiRes(ctx, state, drewHd);
       break;
     case 'clockwork':
-      drawClockworkFloorHiRes(ctx, state);
+      drawClockworkFloorHiRes(ctx, state, drewHd);
       break;
     case 'lantern_deck':
     default:
-      drawLanternDeckFloorHiRes(ctx, state);
+      drawLanternDeckFloorHiRes(ctx, state, drewHd);
       break;
   }
   endHiRes(ctx);

@@ -1,5 +1,37 @@
 import { rect, bevelRect, hash2d } from './pixelRenderer';
 import { drawModularBoss } from './modularHdSprites';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
+
+const DUNGEON_BIOME_HD_IDS: Record<BiomeBackdropStyle, HdSceneId> = {
+  forest: 'inst_dungeon_forest',
+  temple: 'inst_dungeon_temple',
+  snow: 'inst_dungeon_snow',
+  fungal: 'inst_dungeon_fungal',
+  swamp: 'inst_dungeon_swamp',
+  candy: 'inst_dungeon_candy',
+  sakura: 'inst_dungeon_sakura',
+  toybox: 'inst_dungeon_toybox',
+  castle: 'inst_dungeon_castle',
+  crystal: 'inst_dungeon_crystal',
+  school: 'inst_dungeon_school',
+  office: 'inst_dungeon_office',
+  prison: 'inst_dungeon_prison',
+  pyramid: 'inst_dungeon_pyramid',
+  steampunk: 'inst_dungeon_steampunk',
+  library: 'inst_dungeon_library',
+  volcano: 'inst_dungeon_volcano',
+  alien: 'inst_dungeon_alien',
+  cyber: 'inst_dungeon_cyber',
+  ocean: 'inst_dungeon_ocean',
+  astral: 'inst_dungeon_astral',
+  graveyard: 'inst_dungeon_graveyard',
+  palace: 'inst_dungeon_palace',
+  matrix: 'inst_dungeon_matrix',
+};
+
+export function hasHdBiomeBackdrop(style: BiomeBackdropStyle): boolean {
+  return isHdSceneReady(DUNGEON_BIOME_HD_IDS[style]);
+}
 
 // ============================================================================
 // 1. Core Types & Interfaces
@@ -3528,6 +3560,69 @@ export function drawBiomeParallaxBackdrop(
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  // 0. Optional Studio 1280×720 Dark-Value HD Biome Parallax Backdrop (preserves combat readability!)
+  const hdBiomeId = DUNGEON_BIOME_HD_IDS[style];
+  const hdPanW = Math.round(W * 1.14);
+  const hdPanH = Math.round(H * 1.1);
+  const maxPanX = hdPanW - W;
+  const maxPanY = hdPanH - H;
+  const panX = Math.max(0, Math.min(maxPanX, Math.round(maxPanX * 0.5 + (camX - 180) * 0.08)));
+  const panY = Math.max(0, Math.min(maxPanY, Math.round(maxPanY * 0.5 + (camY - 90) * 0.05)));
+  ctx.save();
+  ctx.translate(-panX, -panY);
+  const drewHdBiome = drawHdInstanceBackdrop(ctx, hdBiomeId, hdPanW, hdPanH, {
+    darkenAlpha: 0.16,
+  });
+  ctx.restore();
+
+  if (drewHdBiome) {
+    // Keep live diagonal volumetric light shafts, Boss aura pulse & 60 FPS ambient particles!
+    if (
+      style === 'forest' ||
+      style === 'temple' ||
+      style === 'fungal' ||
+      style === 'crystal' ||
+      style === 'school' ||
+      style === 'prison' ||
+      style === 'pyramid' ||
+      style === 'library' ||
+      style === 'ocean' ||
+      style === 'astral' ||
+      style === 'palace'
+    ) {
+      drawLightBeams(ctx, pal.beamRgba, camX, now);
+    }
+    if (bossAuraColor) {
+      drawBossAuraPulse(ctx, bossAuraColor, now);
+    }
+    const hdMoteCount = style === 'snow' || style === 'sakura' ? 28 : 18;
+    for (let i = 0; i < hdMoteCount; i++) {
+      const bx = hash2d(i, 311) * (W + 64);
+      const by = hash2d(i, 619) * (H + 64);
+      let dx = now * 0.012 * (i % 2 === 0 ? 1 : -0.7);
+      let dy = Math.sin(now * 0.002 + i * 1.9) * 12;
+      if (style === 'snow') {
+        dx = Math.sin(now * 0.0015 + i) * 18 - now * 0.012;
+        dy = now * 0.032;
+      } else if (style === 'sakura') {
+        dx = -now * 0.026 + Math.sin(now * 0.002 + i) * 14;
+        dy = now * 0.022;
+      } else if (style === 'volcano' || style === 'steampunk') {
+        dy = -now * 0.035;
+      } else if (style === 'ocean') {
+        dy = -now * 0.028;
+      }
+      const mx = Math.round(wrap(bx + dx - camX * 0.72, W + 32) - 16);
+      const my = Math.round(wrap(by + dy - camY * 0.5, H + 32) - 16);
+      const col = i % 2 === 0 ? pal.sporeA : pal.sporeB;
+      ctx.globalAlpha = 0.45 + 0.45 * Math.sin(now * 0.004 + i * 1.3);
+      rect(ctx, mx, my, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2, col);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    return;
+  }
 
   const cached = getOrBakeBiomeBackdrop(biome);
 
