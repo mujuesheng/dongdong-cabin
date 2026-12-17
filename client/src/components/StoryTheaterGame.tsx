@@ -52,6 +52,8 @@ import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { StorySpeakerPortrait } from './PixelPortrait';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   MysteryMinigameModal,
   type MysteryMinigameId,
@@ -2090,32 +2092,44 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         maxHeight: `min(46cqh, ${Math.max(24, 95 - bottomPct)}cqh)`,
                       }}
                     >
-                      {/* Compact Speaker Nameplate Header */}
-                      <div className="mb-0.5 flex items-center justify-between gap-1.5">
-                        <span className="inline-flex max-w-full items-center gap-0.5 rounded bg-[#22132e] px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
-                          <span className="shrink-0">{currentBeat.speakerEmoji}</span>
-                          <span className="truncate">{currentBeat.speakerName}</span>
-                        </span>
-                        {isTypewriterDone && (
-                          <span className="shrink-0 animate-bounce text-[0.8em] font-black text-amber-600">
-                            ▼
-                          </span>
-                        )}
-                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <StorySpeakerPortrait
+                          speakerId={currentBeat.speakerId}
+                          speakerName={currentBeat.speakerName}
+                          dialogueText={fullBeatText}
+                          typedLength={typedChars}
+                          size="xs"
+                          tone="wood"
+                        />
+                        <div className="min-w-0 flex-1">
+                          {/* Compact Speaker Nameplate Header */}
+                          <div className="mb-0.5 flex items-center justify-between gap-1.5">
+                            <span className="inline-flex max-w-full items-center gap-1 rounded bg-[#22132e] px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
+                              <span className="truncate">{currentBeat.speakerName}</span>
+                            </span>
+                            {isTypewriterDone && (
+                              <span className="shrink-0 animate-bounce text-[0.8em] font-black text-amber-600">
+                                ▼
+                              </span>
+                            )}
+                          </div>
 
-                      {/* Full Readable Typewriter Speech Copy (Zero Truncation!) */}
-                      <div className="font-bold break-words whitespace-pre-wrap text-[#23142e]">
-                        {fullBeatText.slice(0, typedChars)}
-                        {!isTypewriterDone && (
-                          <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-600 align-middle" />
-                        )}
-                      </div>
+                          {/* Full Readable Typewriter Speech Copy (Zero Truncation!) */}
+                          <div className="font-bold break-words whitespace-pre-wrap text-[#23142e]">
+                            {fullBeatText.slice(0, typedChars)}
+                            {!isTypewriterDone && (
+                              <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-600 align-middle" />
+                            )}
+                          </div>
 
-                      {currentBeat.systemNote && (
-                        <div className="mt-1 hidden rounded border border-fuchsia-400/35 bg-fuchsia-950/12 px-1.5 py-0.5 text-[0.84em] leading-snug font-bold text-fuchsia-900 max-md:block [@media(max-height:540px)]:block">
-                          🤖 {currentBeat.systemNote}
+                          {currentBeat.systemNote && (
+                            <div className="mt-1 hidden items-center gap-1 rounded border border-fuchsia-400/35 bg-fuchsia-950/12 px-1.5 py-0.5 text-[0.84em] leading-snug font-bold text-fuchsia-900 max-md:inline-flex [@media(max-height:540px)]:inline-flex">
+                              <PixelUiIcon name="sparkle" size={11} />
+                              <span>{currentBeat.systemNote}</span>
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </div>
 
                     {/* Pointer Tail aligned directly over the speaking character */}
@@ -2150,28 +2164,41 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     className="max-h-[64cqh] overflow-y-auto border-2 border-amber-300/85 bg-[#140c26]/96 px-3 py-2 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] transition hover:border-amber-200"
                     style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
                   >
-                    <div className="mb-0.5 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
-                        <span>{currentBeat.speakerEmoji}</span>
-                        <span>{currentBeat.speakerName}</span>
-                      </span>
-                      {isTypewriterDone && (
-                        <span className="animate-bounce text-[0.8em] font-black text-amber-300">
-                          ▼
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-semibold break-words whitespace-pre-wrap text-amber-50">
-                      {fullBeatText.slice(0, typedChars)}
-                      {!isTypewriterDone && (
-                        <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
-                      )}
-                    </div>
-                    {currentBeat.systemNote && (
-                      <div className="mt-1 hidden rounded border border-fuchsia-400/35 bg-fuchsia-950/55 px-1.5 py-0.5 text-[0.85em] leading-snug font-bold text-fuchsia-200 max-md:block [@media(max-height:540px)]:block">
-                        🤖 {currentBeat.systemNote}
+                    <div className="flex items-start gap-2.5">
+                      <StorySpeakerPortrait
+                        speakerId={currentBeat.speakerId}
+                        speakerName={currentBeat.speakerName}
+                        dialogueText={fullBeatText}
+                        typedLength={typedChars}
+                        isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
+                        size="xs"
+                        tone="amber"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-0.5 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
+                            <span>{currentBeat.speakerName}</span>
+                          </span>
+                          {isTypewriterDone && (
+                            <span className="animate-bounce text-[0.8em] font-black text-amber-300">
+                              ▼
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-semibold break-words whitespace-pre-wrap text-amber-50">
+                          {fullBeatText.slice(0, typedChars)}
+                          {!isTypewriterDone && (
+                            <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
+                          )}
+                        </div>
+                        {currentBeat.systemNote && (
+                          <div className="mt-1 hidden items-center gap-1 rounded border border-fuchsia-400/35 bg-fuchsia-950/55 px-1.5 py-0.5 text-[0.85em] leading-snug font-bold text-fuchsia-200 max-md:inline-flex [@media(max-height:540px)]:inline-flex">
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>{currentBeat.systemNote}</span>
+                          </div>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
                 </div>
               );
@@ -2187,24 +2214,36 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 }}
                 className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-300/80 bg-[#140c26]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] max-md:block [@media(max-height:540px)]:block"
               >
-                <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-200">
-                  <span className="inline-flex items-center gap-1">
-                    <span>{currentBeat.speakerEmoji}</span>
-                    <span>{currentBeat.speakerName}</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">
-                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                  </span>
+                <div className="flex items-start gap-2.5">
+                  <StorySpeakerPortrait
+                    speakerId={currentBeat.speakerId}
+                    speakerName={currentBeat.speakerName}
+                    dialogueText={fullBeatText}
+                    typedLength={typedChars}
+                    isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
+                    size="sm"
+                    tone="amber"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-200">
+                      <span className="inline-flex items-center gap-1">
+                        <span>{currentBeat.speakerName}</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                      </span>
+                    </div>
+                    <p
+                      className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
+                      style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                    >
+                      {fullBeatText.slice(0, typedChars)}
+                      {!isTypewriterDone && (
+                        <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
+                      )}
+                    </p>
+                  </div>
                 </div>
-                <p
-                  className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
-                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
-                >
-                  {fullBeatText.slice(0, typedChars)}
-                  {!isTypewriterDone && (
-                    <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
-                  )}
-                </p>
               </div>
             )}
 

@@ -435,6 +435,12 @@
   100% { transform: scaleX(0); }
 }
 
+[data-gp-focus="true"] {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #140d1f, 0 0 14px rgba(250, 204, 21, 0.72) !important;
+}
+
 @keyframes styleRainbowShift {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

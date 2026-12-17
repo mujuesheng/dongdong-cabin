@@ -452,6 +452,32 @@ export function TownTrophyHallModal({
                   <span className="font-semibold text-[#e7c79a]">
                     ({summary.pct}%)
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      const sample =
+                        statuses.find((s) => s.unlocked)?.def ?? statuses[0]?.def;
+                      window.dispatchEvent(
+                        new CustomEvent('dongdong:achievement-toast-preview', {
+                          detail: sample
+                            ? {
+                                id: `preview_${sample.id}_${Date.now()}`,
+                                category: sample.category,
+                                title: sample.title,
+                                desc: sample.desc,
+                                rewardCoins: sample.rewardCoins,
+                              }
+                            : undefined,
+                        })
+                      );
+                    }}
+                    title="预览 Steam 风格 16-bit 成就解锁横幅动画"
+                    className="inline-flex items-center gap-1 border border-[#facc15]/60 bg-[#522910] px-1.5 py-0.5 text-[10px] font-black text-[#fef08a] transition hover:bg-[#6b3616]"
+                  >
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>预览横幅</span>
+                  </button>
                 </div>
                 <div className="flex items-center gap-3 text-[11px] text-[#e7c79a]">
                   <span>

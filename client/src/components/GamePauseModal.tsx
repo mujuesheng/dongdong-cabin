@@ -506,6 +506,7 @@ export function GamePauseModal({
       <div
         data-px-theme="cabin"
         data-testid="game-pause-modal"
+        data-gamepad-owned="true"
         role="dialog"
         aria-modal="true"
         aria-label="游戏暂停菜单"

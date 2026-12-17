@@ -4,6 +4,13 @@ import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
 import { GamePauseModal } from '../components/GamePauseModal';
 import { GamepadToast } from '../components/GamepadToast';
 import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
+import { TownAtmosphereOverlay } from '../components/TownAtmosphereOverlay';
+import {
+  startInstanceAmbient,
+  stopInstanceAmbient,
+  unlockInstanceAmbient,
+  type InstanceAmbientId,
+} from '../lib/instanceAmbientAudio';
 import {
   PixelSceneTransition,
   getPixelTransitionKind,
@@ -466,6 +473,67 @@ export function CabinPage() {
     }, 3500);
     return () => window.clearInterval(id);
   }, [zone]);
+
+  // Subtle layered WebAudio town soundscapes (waves / hot-spring stream / hearth / meadow breeze)
+  const townAmbientOwnedRef = useRef(false);
+  useEffect(() => {
+    const onUnlock = () => unlockInstanceAmbient();
+    window.addEventListener('pointerdown', onUnlock, { once: true, passive: true });
+    window.addEventListener('keydown', onUnlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onUnlock);
+      window.removeEventListener('keydown', onUnlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (showTitleScreen || FULLSCREEN_MINIGAME_ZONES.has(zone)) {
+      if (townAmbientOwnedRef.current) {
+        townAmbientOwnedRef.current = false;
+        stopInstanceAmbient(0.3);
+      }
+      return;
+    }
+
+    let ambientId: InstanceAmbientId | null = null;
+    if (zone === 'seaside' || zone === 'coral_island') {
+      ambientId = 'town_waves';
+    } else if (zone === 'pond' || zone === 'hotspring') {
+      ambientId = 'town_stream';
+    } else if (
+      zone === 'living' ||
+      zone === 'loft' ||
+      zone === 'tavern_interior' ||
+      zone === 'ramen_interior' ||
+      zone === 'seaside_cafe'
+    ) {
+      ambientId = 'town_hearth';
+    } else if (
+      zone === 'yard' ||
+      zone === 'farm' ||
+      zone === 'station' ||
+      zone === 'market' ||
+      zone === 'aurora' ||
+      zone === 'maple_town'
+    ) {
+      ambientId = 'town_breeze';
+    }
+
+    if (ambientId) {
+      townAmbientOwnedRef.current = true;
+      startInstanceAmbient(ambientId, 0.42);
+    } else if (townAmbientOwnedRef.current) {
+      townAmbientOwnedRef.current = false;
+      stopInstanceAmbient(0.3);
+    }
+
+    return () => {
+      if (townAmbientOwnedRef.current) {
+        townAmbientOwnedRef.current = false;
+        stopInstanceAmbient(0.25);
+      }
+    };
+  }, [zone, showTitleScreen]);
 
   // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette + Steam Esc/Start Pause Menu
   useEffect(() => {
@@ -1627,6 +1695,11 @@ export function CabinPage() {
           />
         </Suspense>
       )}
+      <TownAtmosphereOverlay
+        zone={zone}
+        skyMode={skyMode}
+        active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
+      />
       <GamepadToast />
       <PixelSceneTransition
         phase={sceneTransition.phase}

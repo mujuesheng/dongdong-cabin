@@ -88,6 +88,7 @@ import {
 } from '../lib/mysteryWayfinder';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
+import { StorySpeakerPortrait } from './PixelPortrait';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
@@ -2879,21 +2880,34 @@ export function MidnightTrainGame({
                         : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
                   }}
                 >
-                  <div className="mb-0.5 flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                        isNarratorBeat
-                          ? 'bg-amber-500/20 text-amber-200'
-                          : 'bg-[#3d2210] text-[#fef08a]'
-                      }`}
-                    >
-                      {resolvedSpeakerName}
-                    </span>
-                    <span className="text-[0.8em] opacity-65">
-                      {isTypewriterDone ? '▼' : '…'}
-                    </span>
+                  <div className="flex items-start gap-2.5">
+                    <StorySpeakerPortrait
+                      speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                      speakerName={resolvedSpeakerName}
+                      dialogueText={fullBeatText}
+                      typedLength={typedChars}
+                      isNarrator={isNarratorBeat}
+                      size="xs"
+                      tone={isNarratorBeat ? 'amber' : 'wood'}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-0.5 flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                            isNarratorBeat
+                              ? 'bg-amber-500/20 text-amber-200'
+                              : 'bg-[#3d2210] text-[#fef08a]'
+                          }`}
+                        >
+                          {resolvedSpeakerName}
+                        </span>
+                        <span className="text-[0.8em] opacity-65">
+                          {isTypewriterDone ? '▼' : '…'}
+                        </span>
+                      </div>
+                      <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
+                    </div>
                   </div>
-                  <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
                 </div>
                 {!isNarratorBeat && bubbleAnchor && (
                   <div
@@ -2910,18 +2924,31 @@ export function MidnightTrainGame({
                 onClick={advanceBeat}
                 className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto border-2 border-amber-400/80 bg-[#0a1310]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
               >
-                <div className="flex items-center justify-between text-xs font-black text-amber-300">
-                  <span>{resolvedSpeakerName}</span>
-                  <span className="text-[10px] text-slate-400">
-                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                  </span>
+                <div className="flex items-start gap-2.5">
+                  <StorySpeakerPortrait
+                    speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                    speakerName={resolvedSpeakerName}
+                    dialogueText={fullBeatText}
+                    typedLength={typedChars}
+                    isNarrator={isNarratorBeat}
+                    size="sm"
+                    tone="amber"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                      <span>{resolvedSpeakerName}</span>
+                      <span className="text-[10px] text-slate-400">
+                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                      </span>
+                    </div>
+                    <p
+                      className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
+                      style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                    >
+                      {typedText}
+                    </p>
+                  </div>
                 </div>
-                <p
-                  className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
-                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
-                >
-                  {typedText}
-                </p>
               </div>
             )}
           </div>

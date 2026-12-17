@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -50,7 +50,9 @@ import {
   type TouchDirectionState,
 } from './DungeonTouchControls';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
-import { KeybindSettingsModal } from './KeybindSettingsModal';
+const KeybindSettingsModal = lazy(() =>
+  import('./KeybindSettingsModal').then((m) => ({ default: m.KeybindSettingsModal })),
+);
 import { FurryClassSelectModal, type SavedRoguelikeRunSummary } from './FurryClassSelectModal';
 import { DungeonMiniMap } from './DungeonMiniMap';
 import {
@@ -62,9 +64,15 @@ import {
   type RunTalents,
   type TalentKey,
 } from './InstructorUpgradeModal';
-import { AdminDebugModal } from './AdminDebugModal';
-import { DungeonCodexModal } from './DungeonCodexModal';
-import { DungeonVictoryCertificateModal } from './DungeonVictoryCertificateModal';
+const AdminDebugModal = lazy(() =>
+  import('./AdminDebugModal').then((m) => ({ default: m.AdminDebugModal })),
+);
+const DungeonCodexModal = lazy(() =>
+  import('./DungeonCodexModal').then((m) => ({ default: m.DungeonCodexModal })),
+);
+const DungeonVictoryCertificateModal = lazy(() =>
+  import('./DungeonVictoryCertificateModal').then((m) => ({ default: m.DungeonVictoryCertificateModal })),
+);
 import {
   appendDungeonClearRecord,
   loadDungeonClearRecords,
@@ -95,7 +103,9 @@ import {
   drawBossOffscreenIndicators,
   type BossLethalCauseKind,
 } from '../lib/bossEdgeIndicators';
-import { HallOfGodsModal } from './HallOfGodsModal';
+const HallOfGodsModal = lazy(() =>
+  import('./HallOfGodsModal').then((m) => ({ default: m.HallOfGodsModal })),
+);
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { earshotAudio } from '../lib/earshotAudio';
 import { resolveBossAIScript } from '../lib/dungeonBossCatalog24';
@@ -17344,12 +17354,14 @@ export function HollowDungeonGame({
 
       {/* 🏛️ Hall of Gods — 24 Biome Boss Statues Solo Duel Selector */}
       {hallOfGodsOpen && (
-        <HallOfGodsModal
-          initialClass={hallOfGodsDraft.classId}
-          initialBindings={hallOfGodsDraft.bindings}
-          onChallengeBoss={startHallOfGodsDuel}
-          onClose={() => setHallOfGodsOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <HallOfGodsModal
+            initialClass={hallOfGodsDraft.classId}
+            initialBindings={hallOfGodsDraft.bindings}
+            onChallengeBoss={startHallOfGodsDuel}
+            onClose={() => setHallOfGodsOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* Training Range Searchable 504-Weapon Picker Drawer */}
@@ -18288,30 +18300,38 @@ export function HollowDungeonGame({
 
       {/* 3-6 Soul Knight-Style Victory Hall Clear Certificate & Clear History Modal */}
       {victoryCertificate && (
-        <DungeonVictoryCertificateModal
-          currentRecord={victoryCertificate.current}
-          allRecords={clearRecords}
-          isFreshVictory={victoryCertificate.isFresh}
-          onReturnToCabin={() => handleExitToCabin(true, 'living')}
-          onClose={() => setVictoryCertificate(null)}
-        />
+        <Suspense fallback={null}>
+          <DungeonVictoryCertificateModal
+            currentRecord={victoryCertificate.current}
+            allRecords={clearRecords}
+            isFreshVictory={victoryCertificate.isFresh}
+            onReturnToCabin={() => handleExitToCabin(true, 'living')}
+            onClose={() => setVictoryCertificate(null)}
+          />
+        </Suspense>
       )}
 
       {/* 504-Weapon / 480-Enemy / 18-Relic Dungeon Encyclopedia Codex */}
-      <DungeonCodexModal
-        open={showCodex}
-        ownedRelics={ownedRelics}
-        onClose={() => setShowCodex(false)}
-      />
+      {showCodex && (
+        <Suspense fallback={null}>
+          <DungeonCodexModal
+            open={showCodex}
+            ownedRelics={ownedRelics}
+            onClose={() => setShowCodex(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Custom Keybind Settings Modal */}
       {showKeybinds && (
-        <KeybindSettingsModal
-          keybinds={keybinds}
-          onChange={handleKeybindsChange}
-          onOpenTouchLayout={openTouchLayoutEditor}
-          onClose={() => setShowKeybinds(false)}
-        />
+        <Suspense fallback={null}>
+          <KeybindSettingsModal
+            keybinds={keybinds}
+            onChange={handleKeybindsChange}
+            onOpenTouchLayout={openTouchLayoutEditor}
+            onClose={() => setShowKeybinds(false)}
+          />
+        </Suspense>
       )}
 
       {/* Furry Drill Instructor Gold Talent Shop Modal */}
@@ -18328,7 +18348,8 @@ export function HollowDungeonGame({
 
       {/* Password-Gated Admin / Developer Debug Console */}
       {showAdminModal && (
-        <AdminDebugModal
+        <Suspense fallback={null}>
+          <AdminDebugModal
           unlocked={adminUnlocked}
           currentStage={floorMap.stage}
           currentSubFloor={floorMap.subFloor}
@@ -18391,6 +18412,7 @@ export function HollowDungeonGame({
           }}
           onSpawnEventNpc={handleAdminSpawnNpc}
         />
+        </Suspense>
       )}
     </div>
   );

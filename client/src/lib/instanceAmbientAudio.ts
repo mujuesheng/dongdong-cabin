@@ -25,7 +25,11 @@ export type InstanceAmbientId =
   | 'dungeon_cavern'
   | 'dungeon_wind'
   | 'dungeon_magma'
-  | 'dungeon_cyber';
+  | 'dungeon_cyber'
+  | 'town_breeze'
+  | 'town_waves'
+  | 'town_stream'
+  | 'town_hearth';
 
 const MAX_MASTER_GAIN = 0.14;
 const BASE_AMBIENT_GAIN = 0.115;
@@ -668,6 +672,18 @@ class InstanceAmbientAudioEngine {
       case 'dungeon_cyber':
         this.buildDungeonCyber(ctx, graph);
         break;
+      case 'town_breeze':
+        this.buildTownBreeze(ctx, graph);
+        break;
+      case 'town_waves':
+        this.buildTownWaves(ctx, graph);
+        break;
+      case 'town_stream':
+        this.buildTownStream(ctx, graph);
+        break;
+      case 'town_hearth':
+        this.buildTownHearth(ctx, graph);
+        break;
     }
   }
 
@@ -1272,6 +1288,153 @@ class InstanceAmbientAudioEngine {
       },
       1200,
       2600
+    );
+  }
+
+  /**
+   * 12. Town Breeze: soft sunlit meadow/foliage breeze with distant wooden wind-chime twinkles.
+   */
+  private buildTownBreeze(ctx: AudioContext, graph: AmbientVoiceGraph): void {
+    const src = this.addLoopingNoise(ctx, graph, 'pink');
+    const bp = this.addFilter(ctx, graph, 'bandpass', 520, 0.7);
+    const gain = this.addGain(ctx, graph, 0.14);
+    this.addLfo(ctx, graph, 0.14, 170, bp.frequency);
+    this.addLfo(ctx, graph, 0.09, 0.05, gain.gain);
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(graph.busGain);
+
+    const chimeNotes = [783.99, 880.0, 1046.5, 1174.66, 1318.51];
+    this.scheduleRecurring(
+      graph,
+      4200,
+      9200,
+      () => {
+        const now = ctx.currentTime + 0.02;
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(
+          chimeNotes[Math.floor(Math.random() * chimeNotes.length)],
+          now
+        );
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.026, now + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+        osc.connect(env);
+        env.connect(graph.busGain);
+        osc.start(now);
+        osc.stop(now + 0.58);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            env.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+      },
+      1800,
+      4000
+    );
+  }
+
+  /**
+   * 13. Town Waves: gentle rhythmic ocean surf rolling onto Seaside & Coral Island shores.
+   */
+  private buildTownWaves(ctx: AudioContext, graph: AmbientVoiceGraph): void {
+    const surfSrc = this.addLoopingNoise(ctx, graph, 'brown');
+    const surfLp = this.addFilter(ctx, graph, 'lowpass', 380, 0.7);
+    const surfGain = this.addGain(ctx, graph, 0.24);
+    this.addLfo(ctx, graph, 0.11, 180, surfLp.frequency);
+    this.addLfo(ctx, graph, 0.11, 0.11, surfGain.gain);
+    surfSrc.connect(surfLp);
+    surfLp.connect(surfGain);
+    surfGain.connect(graph.busGain);
+
+    const foamSrc = this.addLoopingNoise(ctx, graph, 'pink');
+    const foamBp = this.addFilter(ctx, graph, 'bandpass', 1150, 0.9);
+    const foamGain = this.addGain(ctx, graph, 0.06);
+    this.addLfo(ctx, graph, 0.11, 0.04, foamGain.gain);
+    foamSrc.connect(foamBp);
+    foamBp.connect(foamGain);
+    foamGain.connect(graph.busGain);
+  }
+
+  /**
+   * 14. Town Stream: bubbling sakura hot-spring & creek shimmer.
+   */
+  private buildTownStream(ctx: AudioContext, graph: AmbientVoiceGraph): void {
+    const waterSrc = this.addLoopingNoise(ctx, graph, 'pink');
+    const waterBp = this.addFilter(ctx, graph, 'bandpass', 760, 1.1);
+    const waterGain = this.addGain(ctx, graph, 0.16);
+    this.addLfo(ctx, graph, 0.22, 210, waterBp.frequency);
+    waterSrc.connect(waterBp);
+    waterBp.connect(waterGain);
+    waterGain.connect(graph.busGain);
+
+    this.scheduleRecurring(
+      graph,
+      1400,
+      3600,
+      () => {
+        const now = ctx.currentTime + 0.02;
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        const startHz = randomBetween(520, 820);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(startHz, now);
+        osc.frequency.exponentialRampToValueAtTime(startHz * 1.42, now + 0.07);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.028, now + 0.01);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        osc.connect(env);
+        env.connect(graph.busGain);
+        osc.start(now);
+        osc.stop(now + 0.1);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            env.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+      },
+      700,
+      1600
+    );
+  }
+
+  /**
+   * 15. Town Hearth: cozy fireplace crackle & warm indoor tavern/cabin murmur.
+   */
+  private buildTownHearth(ctx: AudioContext, graph: AmbientVoiceGraph): void {
+    const warmthSrc = this.addLoopingNoise(ctx, graph, 'brown');
+    const warmthLp = this.addFilter(ctx, graph, 'lowpass', 240, 0.65);
+    const warmthGain = this.addGain(ctx, graph, 0.18);
+    warmthSrc.connect(warmthLp);
+    warmthLp.connect(warmthGain);
+    warmthGain.connect(graph.busGain);
+
+    this.scheduleRecurring(
+      graph,
+      420,
+      1450,
+      () => {
+        this.triggerNoiseBurst(
+          ctx,
+          graph.busGain,
+          'pink',
+          'bandpass',
+          randomBetween(1600, 3200),
+          3.2,
+          randomBetween(0.045, 0.11),
+          randomBetween(0.012, 0.026)
+        );
+      },
+      300,
+      850
     );
   }
 }

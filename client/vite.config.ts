@@ -55,6 +55,17 @@ export default defineConfig({
             }
             return undefined;
           }
+          if (
+            norm.includes('/src/lib/dungeonBossCatalog24') ||
+            norm.includes('/src/lib/dungeonBossEngine') ||
+            norm.includes('/src/lib/dungeonBgm') ||
+            norm.includes('/src/lib/weaponSfx') ||
+            norm.includes('/src/lib/weaponSignatureVfx') ||
+            norm.includes('/src/lib/modularHdSprites') ||
+            norm.includes('/src/lib/pixelfxKineticVfx')
+          ) {
+            return 'dungeon-systems';
+          }
           return undefined;
         },
       },

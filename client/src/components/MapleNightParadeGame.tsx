@@ -27,6 +27,7 @@ import {
   unlockInstanceAmbient,
 } from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
+import { StorySpeakerPortrait } from './PixelPortrait';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
   ALTAR_UNLOCK_BEATS,
@@ -2848,21 +2849,34 @@ export function MapleNightParadeGame({
                 }`}
                 style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                      isNarratorBeat
-                        ? 'bg-red-500/25 text-amber-200'
-                        : 'bg-[#7f1d1d] text-[#fef08a]'
-                    }`}
-                  >
-                    {resolvedSpeakerName}
-                  </span>
-                  <span className="text-[0.8em] opacity-65">
-                    {isTypewriterDone ? '▼' : '…'}
-                  </span>
+                <div className="flex items-start gap-2.5">
+                  <StorySpeakerPortrait
+                    speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                    speakerName={resolvedSpeakerName}
+                    dialogueText={fullBeatText}
+                    typedLength={typedChars}
+                    isNarrator={isNarratorBeat}
+                    size="xs"
+                    tone={isNarratorBeat ? 'amber' : 'wood'}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-0.5 flex items-center justify-between gap-2">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                          isNarratorBeat
+                            ? 'bg-red-500/25 text-amber-200'
+                            : 'bg-[#7f1d1d] text-[#fef08a]'
+                        }`}
+                      >
+                        {resolvedSpeakerName}
+                      </span>
+                      <span className="text-[0.8em] opacity-65">
+                        {isTypewriterDone ? '▼' : '…'}
+                      </span>
+                    </div>
+                    <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
+                  </div>
                 </div>
-                <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
               </div>
               {!isNarratorBeat && bubbleAnchor && (
                 <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#7c2d12] bg-[#fffbeb]" />
@@ -2876,15 +2890,28 @@ export function MapleNightParadeGame({
               onClick={advanceBeat}
               className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer border-2 border-red-400/80 bg-[#190a18]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
             >
-              <div className="flex items-center justify-between text-xs font-black text-amber-300">
-                <span>{resolvedSpeakerName}</span>
-                <span className="text-[10px] text-rose-200/75">
-                  {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                </span>
+              <div className="flex items-start gap-2.5">
+                <StorySpeakerPortrait
+                  speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                  speakerName={resolvedSpeakerName}
+                  dialogueText={fullBeatText}
+                  typedLength={typedChars}
+                  isNarrator={isNarratorBeat}
+                  size="sm"
+                  tone="amber"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                    <span>{resolvedSpeakerName}</span>
+                    <span className="text-[10px] text-rose-200/75">
+                      {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
+                    {typedText}
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
-                {typedText}
-              </p>
             </div>
           )}
         </div>

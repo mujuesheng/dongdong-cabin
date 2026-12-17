@@ -5,10 +5,11 @@ import {
   type TownAchievementDef,
 } from '../lib/townAchievements';
 import { soundEngine } from '../lib/sound';
+import { syncAchievementsToSteam } from '../lib/steamBridge';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 const SEEN_UNLOCKED_STORAGE_KEY = 'dongdong_seen_unlocked_ach_v1';
-const TOAST_DURATION_MS = 4800;
+const TOAST_DURATION_MS = 5600;
 
 const CATEGORY_TOAST_STYLE: Record<
   AchievementCategory,
@@ -112,6 +113,7 @@ export function SteamAchievementToast() {
       if (newlyUnlocked.length > 0) {
         writeSeenUnlockedIds(seenRef.current);
         enqueueToast(newlyUnlocked);
+        void syncAchievementsToSteam();
       }
     } catch {
       // Never disrupt gameplay if storage is unavailable.

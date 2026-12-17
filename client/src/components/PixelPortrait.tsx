@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type PortraitFriendId =
   | 'dongdong'
@@ -215,3 +216,134 @@ export const PixelTypewriterText: React.FC<PixelTypewriterTextProps> = ({
     </span>
   );
 };
+
+function resolveStoryRoleEmblem(
+  speakerId?: string | null,
+  speakerName?: string | null,
+  isNarrator?: boolean
+): { icon: PixelUiIconName; bg: string; border: string } {
+  const key = `${speakerId ?? ''} ${speakerName ?? ''}`.toLowerCase();
+  if (isNarrator || /旁白|广播|画外音|播报|字幕|公告|叙述/.test(key)) {
+    return { icon: 'book', bg: '#1e1b4b', border: '#fbbf24' };
+  }
+  if (/系统|ai|提示|屏幕|机械|终端/.test(key)) {
+    return { icon: 'sparkle', bg: '#2e1065', border: '#e879f9' };
+  }
+  if (/列车长|船长|灯塔|守望|导游|管家|掌柜|站长|教授|老师/.test(key)) {
+    return { icon: 'compass', bg: '#172554', border: '#38bdf8' };
+  }
+  if (/幽灵|黑影|死神|诡|怪|鬼|亡灵|影|诅咒|血/.test(key)) {
+    return { icon: 'skull', bg: '#3b0764', border: '#fb7185' };
+  }
+  if (/保安|警卫|守卫|检票|巡逻|乘警|队长/.test(key)) {
+    return { icon: 'shield', bg: '#0f2942', border: '#60a5fa' };
+  }
+  if (/大小姐|夫人|公主|王|首领|会长|校长|领主/.test(key)) {
+    return { icon: 'crown', bg: '#451a03', border: '#facc15' };
+  }
+  return { icon: 'paw', bg: '#2c1810', border: '#f59e0b' };
+}
+
+export interface StorySpeakerPortraitProps {
+  speakerId?: string | null;
+  speakerName?: string | null;
+  dialogueText?: string;
+  /** Pass current typewriter character count to automatically emit Stardew/Undertale voice blips. */
+  typedLength?: number;
+  isNarrator?: boolean;
+  size?: 'xs' | 'sm' | 'md';
+  tone?: 'wood' | 'sky' | 'amber';
+  className?: string;
+}
+
+const STORY_SIZE_CLASSES: Record<'xs' | 'sm' | 'md', { box: string; icon: number }> = {
+  xs: { box: 'h-10 w-10', icon: 20 },
+  sm: { box: 'h-12 w-12', icon: 24 },
+  md: { box: 'h-14 w-14', icon: 28 },
+};
+
+/**
+ * Universal 16-bit portrait frame for Story Theater & Mystery cutscenes.
+ * Uses the 28 handcrafted HD expression portraits for all 7 core friends, and a crisp
+ * zero-Emoji 16-bit framed pixel role crest for story/mystery cast & narrators.
+ */
+export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
+  speakerId,
+  speakerName,
+  dialogueText = '',
+  typedLength,
+  isNarrator = false,
+  size = 'sm',
+  tone = 'amber',
+  className = '',
+}) => {
+  useTypewriterVoiceBlips(
+    typedLength ?? 0,
+    dialogueText,
+    speakerId || speakerName,
+    typeof typedLength === 'number' && typedLength > 0
+  );
+  const friendId = isNarrator ? null : resolvePortraitId(speakerId, speakerName);
+  const dims = STORY_SIZE_CLASSES[size];
+
+  if (friendId) {
+    const expr = inferDialogueExpression(dialogueText);
+    return (
+      <div
+        className={`relative shrink-0 overflow-hidden border-2 p-[1px] ${dims.box} ${FRAME_TONES[tone]} ${className}`}
+      >
+        <img
+          src={getPortraitSrc(friendId, expr)}
+          alt={speakerName ?? friendId}
+          className="block h-full w-full object-cover"
+          style={{ imageRendering: 'pixelated' }}
+          draggable={false}
+        />
+        <span className="pointer-events-none absolute top-0.5 left-0.5 h-[3px] w-[3px] bg-[#facc15]" />
+        <span className="pointer-events-none absolute top-0.5 right-0.5 h-[3px] w-[3px] bg-[#facc15]" />
+      </div>
+    );
+  }
+
+  const crest = resolveStoryRoleEmblem(speakerId, speakerName, isNarrator);
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        backgroundColor: crest.bg,
+        borderColor: crest.border,
+        boxShadow: 'inset 2px 2px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.6), 2px 2px 0 rgba(8,5,16,0.75)',
+      }}
+      className={`relative flex shrink-0 items-center justify-center border-2 ${dims.box} ${className}`}
+    >
+      <span className="pointer-events-none absolute top-[2px] left-[2px] h-[2px] w-[2px] bg-[#fde047]" />
+      <span className="pointer-events-none absolute top-[2px] right-[2px] h-[2px] w-[2px] bg-[#fde047]" />
+      <PixelUiIcon name={crest.icon} size={dims.icon} />
+    </div>
+  );
+};
+
+/**
+ * Plays soft Undertale/Stardew-style character-pitched voice blips as a typewriter advances.
+ */
+export function useTypewriterVoiceBlips(
+  typedChars: number,
+  fullText: string,
+  speakerKey?: string | null,
+  enabled = true
+): void {
+  const prevCharsRef = useRef(0);
+  useEffect(() => {
+    if (!enabled || typedChars <= 0) {
+      prevCharsRef.current = typedChars;
+      return;
+    }
+    if (typedChars > prevCharsRef.current && typedChars <= fullText.length) {
+      const ch = fullText[typedChars - 1] ?? '';
+      if (typedChars % 3 === 1 && ch && !/\s|[，。！？、,.!?~～「」…—-]/.test(ch)) {
+        soundEngine.playDialogueBlip(speakerKey);
+      }
+    }
+    prevCharsRef.current = typedChars;
+  }, [typedChars, fullText, speakerKey, enabled]);
+}
