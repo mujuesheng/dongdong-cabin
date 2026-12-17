@@ -108,7 +108,7 @@ export const PixelArcadeIcon: React.FC<PixelArcadeIconProps> = ({
  */
 export const PixelArcadeCartridgeIcon: React.FC<PixelArcadeCartridgeIconProps> = ({
   id,
-  size = 28,
+  size = 32,
   className = '',
 }) => {
   const palette = CARTRIDGE_SOCKET_STYLE[id];
@@ -117,26 +117,31 @@ export const PixelArcadeCartridgeIcon: React.FC<PixelArcadeCartridgeIconProps> =
       aria-hidden="true"
       style={{
         backgroundColor: palette.bg,
-        boxShadow: `inset 2px 2px 0 rgba(255,255,255,0.22), inset -2px -2px 0 rgba(8,4,16,0.72), 0 0 0 1px ${palette.rim}55, 2px 2px 0 #1c1018`,
+        boxShadow: `inset 2px 2px 0 rgba(255,255,255,0.28), inset -2px -2px 0 rgba(8,4,16,0.75), 0 0 0 1px ${palette.rim}88, 0 0 12px ${palette.rim}33, 2px 2px 0 #1c1018`,
       }}
-      className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#1c1018] transition-transform duration-150 group-hover:scale-105 ${className}`}
+      className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#1c1018] transition-transform duration-150 group-hover:scale-105 ${className}`}
     >
+      {/* Top 1px arcade marquee gloss bar */}
+      <span
+        style={{ backgroundColor: palette.rim }}
+        className="pointer-events-none absolute top-0 right-1 left-1 h-[2px] opacity-45"
+      />
       {/* Top-left & top-right pixel cartridge rivets */}
       <span
         style={{ backgroundColor: palette.rivet }}
-        className="pointer-events-none absolute top-[2px] left-[2px] h-[2px] w-[2px] opacity-80"
+        className="pointer-events-none absolute top-[2px] left-[2px] h-[2px] w-[2px] opacity-90"
       />
       <span
         style={{ backgroundColor: palette.rivet }}
-        className="pointer-events-none absolute top-[2px] right-[2px] h-[2px] w-[2px] opacity-80"
+        className="pointer-events-none absolute top-[2px] right-[2px] h-[2px] w-[2px] opacity-90"
       />
-      {/* Bottom recessed cartridge pins */}
-      <span className="pointer-events-none absolute bottom-[2px] left-1/2 flex -translate-x-1/2 gap-[2px] opacity-45">
+      {/* Bottom recessed gold cartridge edge-connector pins */}
+      <span className="pointer-events-none absolute bottom-[2px] left-1/2 flex -translate-x-1/2 gap-[2px] opacity-60">
         <span className="h-[2px] w-[2px] bg-[#fde047]" />
         <span className="h-[2px] w-[2px] bg-[#fde047]" />
         <span className="h-[2px] w-[2px] bg-[#fde047]" />
       </span>
-      <PixelArcadeIcon id={id} size={size} className="relative z-10" />
+      <PixelArcadeIcon id={id} size={size} className="relative z-10 drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]" />
     </span>
   );
 };

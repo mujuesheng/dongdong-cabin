@@ -7,6 +7,7 @@ import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';
 import { PixelLoadingOverlay } from './components/PixelLoadingOverlay';
+import { SteamAchievementToast } from './components/SteamAchievementToast';
 import { CabinPage } from './pages/CabinPage';
 
 const HomePage = lazy(() =>
@@ -51,6 +52,7 @@ function AppShell() {
     return (
       <div className="world-viewport h-dvh w-screen overflow-hidden bg-[#1b1512] select-none">
         <CabinPage />
+        <SteamAchievementToast />
         <GlobalWebGL2Runtime />
       </div>
     );

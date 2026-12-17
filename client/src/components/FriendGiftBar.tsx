@@ -204,16 +204,28 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
         </div>
       )}
 
-      {/* 3 Compact Gift Buttons */}
+      {/* 3 Compact Pixel-Icon Gift Buttons (zero OS emojis) */}
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {FRIEND_GIFTS.map((gift) => {
           const affordable = gift.cost === 0 || coins >= gift.cost;
+          const giftIcon: PixelUiIconName =
+            gift.id === 'honey_cake'
+              ? 'heart'
+              : gift.id === 'ramen_bowl'
+                ? 'star'
+                : 'sparkle';
+          const shortTitle =
+            gift.id === 'honey_cake'
+              ? '蜂蜜蛋糕'
+              : gift.id === 'ramen_bowl'
+                ? '招牌拉面'
+                : '暖茶';
           return (
             <button
               key={gift.id}
               type="button"
               onClick={(e) => handleGift(e, gift.id)}
-              title={`${gift.label}（+${gift.bondXp} 羁绊值）`}
+              title={`${shortTitle}（+${gift.bondXp} 羁绊值）`}
               className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black transition active:translate-y-[1px] ${
                 affordable
                   ? gift.id === 'honey_cake'
@@ -224,7 +236,16 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({ npcId, onGiftGiven
                   : 'border-[#a8a29e] bg-[#f5f5f4] text-[#78716c] opacity-75 hover:opacity-90'
               }`}
             >
-              <span>{gift.buttonLabel}</span>
+              <PixelUiIcon name={giftIcon} size={11} />
+              <span>{shortTitle}</span>
+              {gift.cost === 0 ? (
+                <span className="opacity-80">(免费)</span>
+              ) : (
+                <span className="inline-flex items-center gap-0.5 opacity-90">
+                  ({gift.cost}
+                  <PixelUiIcon name="honey" size={10} />)
+                </span>
+              )}
             </button>
           );
         })}

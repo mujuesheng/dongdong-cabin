@@ -424,6 +424,17 @@
   100% { transform: translateY(0) scale(1); }
 }
 
+@keyframes steamToastIn {
+  0% { transform: translate3d(115%, 0, 0) scale(0.96); opacity: 0; }
+  70% { transform: translate3d(-4px, 0, 0) scale(1.01); opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+}
+
+@keyframes steamToastDrain {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
+}
+
 @keyframes styleRainbowShift {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

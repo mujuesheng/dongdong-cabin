@@ -6,28 +6,90 @@ import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
-import { FurryLiarsBarModal } from './FurryLiarsBarModal';
-import { SpookyPacManModal } from './SpookyPacManModal';
-import { FurryLandlordModal } from './FurryLandlordModal';
-import { FurryMinesweeperModal } from './FurryMinesweeperModal';
-import { FurryRhythmModal } from './FurryRhythmModal';
-import { FurryGomokuModal } from './FurryGomokuModal';
-import { FurryNeonBreakoutModal } from './FurryNeonBreakoutModal';
-import { Furry2048Modal } from './Furry2048Modal';
-import { FurryNeonSnakeModal } from './FurryNeonSnakeModal';
-import { FurryMemoryMatchModal } from './FurryMemoryMatchModal';
-import { FurrySpaceInvadersModal } from './FurrySpaceInvadersModal';
-import { FurryTetrisModal } from './FurryTetrisModal';
-import { FurryArcheryModal } from './FurryArcheryModal';
-import { FurryMonopolyModal } from './FurryMonopolyModal';
-import { FurryWhackMoleModal } from './FurryWhackMoleModal';
-import { FurryMahjongMatchModal } from './FurryMahjongMatchModal';
-import { FurryPixelRacerModal } from './FurryPixelRacerModal';
-import { FurryCSQuizModal } from './FurryCSQuizModal';
-import { FurryBlackjackModal } from './FurryBlackjackModal';
-import { FurryBubbleShooterModal } from './FurryBubbleShooterModal';
-import { FurryPinballModal } from './FurryPinballModal';
-import { FurryCipherVaultModal } from './FurryCipherVaultModal';
+const FurryLiarsBarModal = lazy(() =>
+  import('./FurryLiarsBarModal').then((m) => ({ default: m.FurryLiarsBarModal })),
+);
+const SpookyPacManModal = lazy(() =>
+  import('./SpookyPacManModal').then((m) => ({ default: m.SpookyPacManModal })),
+);
+const FurryLandlordModal = lazy(() =>
+  import('./FurryLandlordModal').then((m) => ({ default: m.FurryLandlordModal })),
+);
+const FurryMinesweeperModal = lazy(() =>
+  import('./FurryMinesweeperModal').then((m) => ({ default: m.FurryMinesweeperModal })),
+);
+const FurryRhythmModal = lazy(() =>
+  import('./FurryRhythmModal').then((m) => ({ default: m.FurryRhythmModal })),
+);
+const FurryGomokuModal = lazy(() =>
+  import('./FurryGomokuModal').then((m) => ({ default: m.FurryGomokuModal })),
+);
+const FurryNeonBreakoutModal = lazy(() =>
+  import('./FurryNeonBreakoutModal').then((m) => ({ default: m.FurryNeonBreakoutModal })),
+);
+const Furry2048Modal = lazy(() =>
+  import('./Furry2048Modal').then((m) => ({ default: m.Furry2048Modal })),
+);
+const FurryNeonSnakeModal = lazy(() =>
+  import('./FurryNeonSnakeModal').then((m) => ({ default: m.FurryNeonSnakeModal })),
+);
+const FurryMemoryMatchModal = lazy(() =>
+  import('./FurryMemoryMatchModal').then((m) => ({ default: m.FurryMemoryMatchModal })),
+);
+const FurrySpaceInvadersModal = lazy(() =>
+  import('./FurrySpaceInvadersModal').then((m) => ({ default: m.FurrySpaceInvadersModal })),
+);
+const FurryTetrisModal = lazy(() =>
+  import('./FurryTetrisModal').then((m) => ({ default: m.FurryTetrisModal })),
+);
+const FurryArcheryModal = lazy(() =>
+  import('./FurryArcheryModal').then((m) => ({ default: m.FurryArcheryModal })),
+);
+const FurryMonopolyModal = lazy(() =>
+  import('./FurryMonopolyModal').then((m) => ({ default: m.FurryMonopolyModal })),
+);
+const FurryWhackMoleModal = lazy(() =>
+  import('./FurryWhackMoleModal').then((m) => ({ default: m.FurryWhackMoleModal })),
+);
+const FurryMahjongMatchModal = lazy(() =>
+  import('./FurryMahjongMatchModal').then((m) => ({ default: m.FurryMahjongMatchModal })),
+);
+const FurryPixelRacerModal = lazy(() =>
+  import('./FurryPixelRacerModal').then((m) => ({ default: m.FurryPixelRacerModal })),
+);
+const FurryCSQuizModal = lazy(() =>
+  import('./FurryCSQuizModal').then((m) => ({ default: m.FurryCSQuizModal })),
+);
+const FurryBlackjackModal = lazy(() =>
+  import('./FurryBlackjackModal').then((m) => ({ default: m.FurryBlackjackModal })),
+);
+const FurryBubbleShooterModal = lazy(() =>
+  import('./FurryBubbleShooterModal').then((m) => ({ default: m.FurryBubbleShooterModal })),
+);
+const FurryPinballModal = lazy(() =>
+  import('./FurryPinballModal').then((m) => ({ default: m.FurryPinballModal })),
+);
+const FurryCipherVaultModal = lazy(() =>
+  import('./FurryCipherVaultModal').then((m) => ({ default: m.FurryCipherVaultModal })),
+);
+
+function ArcadeMiniLoadingFallback({ label = '正在启动像素街机卡带...' }: { label?: string }) {
+  return (
+    <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
+      <div className="px-modal items-center gap-3 px-7 py-5 text-center">
+        <div className="flex items-center gap-2 animate-pulse">
+          <PixelUiIcon name="arcade" size={24} />
+          <PixelUiIcon name="paw" size={24} />
+          <PixelUiIcon name="sparkle" size={24} />
+        </div>
+        <div className="text-sm font-black tracking-wide text-cyan-200">{label}</div>
+        <div className="px-bar h-2.5 w-40">
+          <div className="px-bar-fill w-1/2 animate-pulse bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const FurrySkyRunner3DModal = lazy(() =>
   import('./FurrySkyRunner3DModal').then((m) => ({ default: m.FurrySkyRunner3DModal })),
@@ -599,7 +661,7 @@ export function FurryArcadeHubModal({
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <PixelArcadeCartridgeIcon id={g.id} size={28} />
+                      <PixelArcadeCartridgeIcon id={g.id} size={32} />
                       <span className="px-plate text-[10px]">
                         {g.tag}
                       </span>
@@ -628,255 +690,103 @@ export function FurryArcadeHubModal({
         </div>
       )}
 
-      {activeMini === 'liarsBar' && (
-        <FurryLiarsBarModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'pacman' && (
-        <SpookyPacManModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'landlord' && (
-        <FurryLandlordModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'minesweeper' && (
-        <FurryMinesweeperModal
-          open
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'skyrunner3d' && (
+      {activeMini && (
         <Suspense
           fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/90 p-4">
-              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 animate-pulse">
-                  <PixelUiIcon name="cube3d" size={24} />
-                  <PixelUiIcon name="paw" size={24} />
-                  <PixelUiIcon name="sparkle" size={24} />
-                </div>
-                <div className="text-sm font-black tracking-wide text-cyan-200">
-                  加载 3D 星穹滑翔跑酷中...
-                </div>
-                <div className="px-bar h-2.5 w-40">
-                  <div className="px-bar-fill w-1/2 animate-pulse bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400" />
-                </div>
-              </div>
-            </div>
+            <ArcadeMiniLoadingFallback
+              label={
+                activeMini === 'skyrunner3d'
+                  ? '加载 3D 星穹滑翔跑酷中...'
+                  : activeMini === 'demidovich'
+                    ? '加载吉米多维奇数学分析自习室中...'
+                    : activeMini === 'leetcode100'
+                      ? '加载力扣热题 100 在线判题工坊中...'
+                      : activeMini === 'gaokao'
+                        ? '加载高考六科学院中...'
+                        : '正在插入像素街机卡带...'
+              }
+            />
           }
         >
-          <FurrySkyRunner3DModal
-            open
-            character={character}
-            onClose={handleCloseMini}
-          />
+          {activeMini === 'liarsBar' && (
+            <FurryLiarsBarModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'pacman' && (
+            <SpookyPacManModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'landlord' && (
+            <FurryLandlordModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'minesweeper' && (
+            <FurryMinesweeperModal open onClose={handleCloseMini} />
+          )}
+          {activeMini === 'skyrunner3d' && (
+            <FurrySkyRunner3DModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'rhythm' && (
+            <FurryRhythmModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'gomoku' && (
+            <FurryGomokuModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'breakout' && (
+            <FurryNeonBreakoutModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'furry2048' && (
+            <Furry2048Modal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'neonsnake' && (
+            <FurryNeonSnakeModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'memory' && (
+            <FurryMemoryMatchModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'galaga' && (
+            <FurrySpaceInvadersModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'tetris' && (
+            <FurryTetrisModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'archery' && (
+            <FurryArcheryModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'monopoly' && (
+            <FurryMonopolyModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'whack' && (
+            <FurryWhackMoleModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'mahjong' && (
+            <FurryMahjongMatchModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'racer' && (
+            <FurryPixelRacerModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'csquiz' && (
+            <FurryCSQuizModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'demidovich' && (
+            <FurryDemidovichModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'leetcode100' && (
+            <FurryLeetCode100Modal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'gaokao' && (
+            <FurryGaokaoAcademyModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'blackjack' && (
+            <FurryBlackjackModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'bubble' && (
+            <FurryBubbleShooterModal open character={character} onClose={handleCloseMini} />
+          )}
+          {activeMini === 'pinball' && (
+            <FurryPinballModal open onClose={handleCloseMini} />
+          )}
+          {activeMini === 'cipher' && (
+            <FurryCipherVaultModal open onClose={handleCloseMini} />
+          )}
         </Suspense>
-      )}
-      {activeMini === 'rhythm' && (
-        <FurryRhythmModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'gomoku' && (
-        <FurryGomokuModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'breakout' && (
-        <FurryNeonBreakoutModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'furry2048' && (
-        <Furry2048Modal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'neonsnake' && (
-        <FurryNeonSnakeModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'memory' && (
-        <FurryMemoryMatchModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'galaga' && (
-        <FurrySpaceInvadersModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'tetris' && (
-        <FurryTetrisModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'archery' && (
-        <FurryArcheryModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'monopoly' && (
-        <FurryMonopolyModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'whack' && (
-        <FurryWhackMoleModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'mahjong' && (
-        <FurryMahjongMatchModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'racer' && (
-        <FurryPixelRacerModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'csquiz' && (
-        <FurryCSQuizModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'demidovich' && (
-        <Suspense
-          fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
-              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 animate-pulse">
-                  <PixelUiIcon name="book" size={24} />
-                  <PixelUiIcon name="star" size={24} />
-                  <PixelUiIcon name="sparkle" size={24} />
-                </div>
-                <div className="text-sm font-black tracking-wide text-amber-200">
-                  加载吉米多维奇数学分析自习室中...
-                </div>
-              </div>
-            </div>
-          }
-        >
-          <FurryDemidovichModal
-            open
-            character={character}
-            onClose={handleCloseMini}
-          />
-        </Suspense>
-      )}
-      {activeMini === 'leetcode100' && (
-        <Suspense
-          fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
-              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 animate-pulse">
-                  <PixelUiIcon name="keyboard" size={24} />
-                  <PixelUiIcon name="star" size={24} />
-                  <PixelUiIcon name="sparkle" size={24} />
-                </div>
-                <div className="text-sm font-black tracking-wide text-cyan-200">
-                  加载力扣热题 100 在线判题工坊中...
-                </div>
-              </div>
-            </div>
-          }
-        >
-          <FurryLeetCode100Modal
-            open
-            character={character}
-            onClose={handleCloseMini}
-          />
-        </Suspense>
-      )}
-      {activeMini === 'gaokao' && (
-        <Suspense
-          fallback={
-            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
-              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
-                <div className="flex items-center gap-2 animate-pulse">
-                  <PixelUiIcon name="book" size={24} />
-                  <PixelUiIcon name="trophy" size={24} />
-                  <PixelUiIcon name="sparkle" size={24} />
-                </div>
-                <div className="text-sm font-black tracking-wide text-emerald-200">
-                  加载高考六科学院中...
-                </div>
-              </div>
-            </div>
-          }
-        >
-          <FurryGaokaoAcademyModal
-            open
-            character={character}
-            onClose={handleCloseMini}
-          />
-        </Suspense>
-      )}
-      {activeMini === 'blackjack' && (
-        <FurryBlackjackModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'bubble' && (
-        <FurryBubbleShooterModal
-          open
-          character={character}
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'pinball' && (
-        <FurryPinballModal
-          open
-          onClose={handleCloseMini}
-        />
-      )}
-      {activeMini === 'cipher' && (
-        <FurryCipherVaultModal
-          open
-          onClose={handleCloseMini}
-        />
       )}
     </>
   );
