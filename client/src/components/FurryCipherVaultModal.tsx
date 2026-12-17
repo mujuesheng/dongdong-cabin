@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 // ---------------------------------------------------------------------------
@@ -1762,9 +1764,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         {/* Top Brass Alchemy Header */}
         <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl">
-              🔐
-            </div>
+            <PixelArcadeCartridgeIcon id="cipher" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-extrabold tracking-wide text-[var(--px-head-fg)] sm:text-lg">
@@ -1778,15 +1778,16 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                   {totalStarsEarned}/18
                 </span>
               </div>
-              <p className="text-[11px] text-amber-100/80">
-                6 大手工星穹逻辑机关 · 全通加冕【👑 星穹密室破解大师】+60 🍯
+              <p className="inline-flex items-center gap-1 text-[11px] text-amber-100/80">
+                <span>6 大手工星穹逻辑机关 · 全通加冕【星穹密室破解大师】+60</span>
+                <PixelUiIcon name="honey" size={11} />
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="px-plate text-xs text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={12} />
               <span>{coins}</span>
             </div>
             <button

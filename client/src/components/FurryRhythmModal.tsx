@@ -28,6 +28,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 
 // ---------------------------------------------------------------------------
 // Constants & Types
@@ -2921,13 +2922,11 @@ export function FurryRhythmModal({
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-fuchsia-200">
-              <Music className="h-5 w-5" />
-            </div>
+            <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
-                  🎵 福瑞像素节奏大师
+                  福瑞像素节奏大师
                 </h2>
                 <span className="px-plate text-[11px] text-sky-200">
                   4-Key · D F J K

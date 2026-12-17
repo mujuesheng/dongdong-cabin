@@ -6,6 +6,35 @@
 
 export type PlayerEmoteId = 'wave' | 'heart' | 'music' | 'sparkle' | 'tea' | 'sit' | 'sleepy';
 
+export type PlayerEmotePixelIconName =
+  | 'paw'
+  | 'heart'
+  | 'music'
+  | 'firework'
+  | 'honey'
+  | 'sunset'
+  | 'star';
+
+export function getPlayerEmoteIconName(id: PlayerEmoteId): PlayerEmotePixelIconName {
+  switch (id) {
+    case 'wave':
+      return 'paw';
+    case 'heart':
+      return 'heart';
+    case 'music':
+      return 'music';
+    case 'sparkle':
+      return 'firework';
+    case 'tea':
+      return 'honey';
+    case 'sit':
+      return 'sunset';
+    case 'sleepy':
+    default:
+      return 'star';
+  }
+}
+
 export interface PlayerEmoteDef {
   id: PlayerEmoteId;
   key: '1' | '2' | '3' | '4' | '5' | '6' | '7';

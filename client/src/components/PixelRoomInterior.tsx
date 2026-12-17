@@ -3463,13 +3463,18 @@ export function PixelRoomInterior({
       {/* Dialogue Box (Top-aligned & Compact so characters/furniture below stay unobstructed) */}
       {dialogue && (
         <div
+          data-gamepad-scope="modal"
           onClick={() => setDialogue(null)}
           className="stardew-wood fixed top-[max(3.25rem,calc(env(safe-area-inset-top)+2.9rem))] right-3 left-3 z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-12 sm:right-4 sm:left-4 sm:px-3.5 sm:py-2.5"
         >
           <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#593318] bg-[#fff5d6] text-lg">
-              {dialogue.emoji}
-            </div>
+            <PixelPortrait
+              speakerName={dialogue.speaker}
+              dialogueText={dialogue.text}
+              fallbackEmoji={dialogue.emoji}
+              size="sm"
+              tone="wood"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-[11px] font-black text-[#8c4a18]">
@@ -3479,7 +3484,9 @@ export function PixelRoomInterior({
                   ▼ 关闭
                 </span>
               </div>
-              <p className="mt-0.5 text-xs leading-snug font-bold">{dialogue.text}</p>
+              <p className="mt-0.5 text-xs leading-snug font-bold">
+                <PixelTypewriterText text={dialogue.text} speakerId={dialogue.speaker} />
+              </p>
               {(dialogue.actionLabel || dialogue.secondaryActionLabel) && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {dialogue.actionLabel && dialogue.onAction && (

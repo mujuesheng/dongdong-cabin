@@ -65,6 +65,11 @@ class PixelSoundEngine {
     if (!Number.isFinite(v)) return;
     this.sfxVolume = clampUnit(v);
     this.saveSfxVolume();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<number>('dongdong:sfx-volume-changed', { detail: this.sfxVolume })
+      );
+    }
   }
 
   private ensureContext(): AudioContext | null {

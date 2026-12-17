@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -2327,13 +2329,11 @@ export function FurryMonopolyModal({
         {/* Top Compact Header Bar */}
         <div className="px-modal-head gap-2 px-3 sm:px-4 py-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg shrink-0">
-              🎲
-            </span>
+            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-9 !w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                  福瑞大富翁 · 东东小镇环游记
+                  福瑞大富翁 · {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记
                 </h2>
                 {game.phase !== 'lobby' && (
                   <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0">

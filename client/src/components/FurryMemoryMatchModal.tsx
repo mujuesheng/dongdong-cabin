@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -1146,9 +1147,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         {/* Top Header Bar */}
         <div className="px-modal-head gap-2 px-3.5 sm:px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl shrink-0">
-              🃏
-            </span>
+            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-9 !w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">

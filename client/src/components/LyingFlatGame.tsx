@@ -1597,6 +1597,7 @@ export function LyingFlatGame({
     };
     setShop(next);
     saveLyingFlatSave(next);
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
     lyingFlatBgm.playDoorUpgrade();
   };
 
@@ -1623,6 +1624,7 @@ export function LyingFlatGame({
     };
     setShop(next);
     saveLyingFlatSave(next);
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
     lyingFlatBgm.playDoorUpgrade();
   };
 

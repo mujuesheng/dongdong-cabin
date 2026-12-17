@@ -47,6 +47,7 @@ import {
 } from './PixelPortrait';
 import {
   PLAYER_EMOTES,
+  getPlayerEmoteIconName,
   PLAYER_EMOTE_DURATION_MS,
   type ActivePlayerEmote,
   type PlayerEmoteId,
@@ -1819,9 +1820,9 @@ export function PixelBuildingInterior({
                   key={em.id}
                   type="button"
                   onClick={() => triggerEmote(em.id)}
-                  className="px-btn"
+                  className="px-btn gap-1"
                 >
-                  <span>{em.emoji}</span>
+                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
                   <span>{em.label}</span>
                 </button>
               ))}
@@ -1842,7 +1843,7 @@ export function PixelBuildingInterior({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2">
-                <span className="text-xl">{activeNpcDialog.npc.emoji}</span>
+                <PixelUiIcon name="paw" size={16} />
                 <div>
                   <div className="text-sm font-black">
                     {activeNpcDialog.npc.name}

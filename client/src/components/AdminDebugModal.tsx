@@ -57,11 +57,11 @@ type DebugTab = 'stage' | 'weapons' | 'enemies' | 'status';
 
 const CLASS_FILTERS: { id: 'all' | FurryClassId; label: string }[] = [
   { id: 'all', label: '全部职业' },
-  { id: 'warrior', label: '⚔️ 战士' },
-  { id: 'ranger', label: '🏹 游侠' },
-  { id: 'mage', label: '🔮 法师' },
-  { id: 'summoner', label: '🐾 召唤师' },
-  { id: 'student', label: '🎓 学生' },
+  { id: 'warrior', label: '战士' },
+  { id: 'ranger', label: '游侠' },
+  { id: 'mage', label: '法师' },
+  { id: 'summoner', label: '召唤师' },
+  { id: 'student', label: '学生' },
 ];
 
 const RARITY_FILTERS: { id: 'all' | WeaponRarity; label: string }[] = [

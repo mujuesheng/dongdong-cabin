@@ -4983,6 +4983,7 @@ export function PixelOutdoorWorld({
 
       {dialogue && (
         <div
+          data-gamepad-scope="modal"
           onClick={() => {
             if (dialogueTyping) {
               setDialogueReveal((n) => n + 1);

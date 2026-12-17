@@ -11,6 +11,7 @@ import {
   type RarityTier,
   type TownMetaState,
 } from '../lib/townEconomy';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 
 // ---------------------------------------------------------------------------
@@ -1907,7 +1908,7 @@ export function AquariumModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇实时像素水族馆"
+      aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1927,7 +1928,7 @@ export function AquariumModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fff4d2]">
-                  东东小镇 · 实时像素水族馆
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 实时像素水族馆
                 </h2>
                 <span className="px-badge">
                   <PixelUiIcon name="trophy" size={12} />

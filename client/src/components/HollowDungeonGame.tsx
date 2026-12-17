@@ -2030,6 +2030,9 @@ export function HollowDungeonGame({
     spawnRing(bx, by - 24, 52, '#ffffff', 300);
     spawnRainbowConfetti(bx, by - 32, 34, 4.2);
     setBossDefeatBanner({ key: Date.now(), title: bossName });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    }
     if (bossDefeatTimerRef.current) window.clearTimeout(bossDefeatTimerRef.current);
     bossDefeatTimerRef.current = window.setTimeout(() => {
       setBossDefeatBanner(null);

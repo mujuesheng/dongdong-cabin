@@ -3,7 +3,21 @@ import { X } from 'lucide-react';
 import type { FurryClassId } from '../lib/furryWeapons';
 import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
 import { soundEngine } from '../lib/sound';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+function resolveTalentPixelIcon(key: TalentKey, classId: FurryClassId): PixelUiIconName {
+  if (key === 'summonMastery') {
+    if (classId === 'ranger') return 'bow';
+    if (classId === 'warrior') return 'sword';
+    if (classId === 'mage') return 'wand';
+    if (classId === 'student') return 'book';
+    return 'paw';
+  }
+  if (key === 'weaponPower') return 'sword';
+  if (key === 'critFocus') return 'star';
+  if (key === 'vitality') return 'heart';
+  return 'sparkle';
+}
 
 export interface RunTalents {
   summonMastery: number; // Class-Exclusive Mastery (max 3): Summoner slots/range | Ranger fire rate/proj speed | Warrior cleave/HP/dmg | Mage cast speed/soul/crit dmg
@@ -369,9 +383,9 @@ export function InstructorUpgradeModal({
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div
                     style={{ borderColor: item.accentHex }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center border-2 bg-[var(--px-bg-2)] text-2xl shadow-[inset_0_2px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(42,23,11,0.22)]"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center border-2 bg-[var(--px-bg-2)] shadow-[inset_0_2px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(42,23,11,0.22)]"
                   >
-                    {item.emoji}
+                    <PixelUiIcon name={resolveTalentPixelIcon(item.key, classId)} size={24} />
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -473,8 +487,9 @@ export function InstructorUpgradeModal({
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2.5 sm:px-5">
-          <div className="text-[11px] font-bold text-[#f7dca8]">
-            💡 提示：击杀小怪、精英、Boss 与开启宝箱均可获得金币，起点房随时可回来找柯基教官特训！
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#f7dca8]">
+            <PixelUiIcon name="sparkle" size={13} />
+            <span>提示：击杀小怪、精英、Boss 与开启宝箱均可获得金币，起点房随时可回来找柯基教官特训！</span>
           </div>
           <button
             type="button"

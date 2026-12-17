@@ -62,6 +62,29 @@ export function getPortraitSrc(friendId: PortraitFriendId, expression: PortraitE
   return `./portraits/hd/${friendId}_${expression}.webp`;
 }
 
+const PRELOADED_PORTRAITS = new Set<string>();
+const ALL_EXPRESSIONS: readonly PortraitExpression[] = ['neutral', 'happy', 'surprised', 'serious'];
+
+/** Silently warms all 4 16-bit expressions for a friend so expression swaps never flash blank. */
+export function preloadFriendPortraits(friendId?: PortraitFriendId | null): void {
+  if (!friendId || typeof window === 'undefined') return;
+  for (const expr of ALL_EXPRESSIONS) {
+    const src = getPortraitSrc(friendId, expr);
+    if (PRELOADED_PORTRAITS.has(src)) continue;
+    PRELOADED_PORTRAITS.add(src);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+  }
+}
+
+/** Strips leading OS pictographic emojis from legacy NPC labels so 16-bit icons stay clean. */
+export function stripLeadingEmoji(raw: string): string {
+  return raw
+    .replace(/^[\s\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]+/u, '')
+    .trim();
+}
+
 export interface PixelPortraitProps {
   npcId?: string | null;
   speakerName?: string | null;
@@ -104,6 +127,9 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
   const [pulseKey, setPulseKey] = useState(0);
 
   useEffect(() => {
+    if (friendId) {
+      preloadFriendPortraits(friendId);
+    }
     if (friendId && (resolvedExpr === 'happy' || resolvedExpr === 'surprised')) {
       setPulseKey((k) => k + 1);
     }

@@ -242,6 +242,70 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({
   keywords: `${z.id} ${z.name} ${z.desc} ${z.group} ${ZONE_EXTRA_KEYWORDS[z.id].keywords}`,
 }));
 
+function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
+  if (entry.kind === 'zone') {
+    switch (entry.zone) {
+      case 'dungeon': return 'dungeon';
+      case 'dorm': return 'skull';
+      case 'train':
+      case 'station': return 'compass';
+      case 'arcade': return 'arcade';
+      case 'farm':
+      case 'barn':
+      case 'windmill': return 'autumn';
+      case 'pond':
+      case 'seaside':
+      case 'coral_island':
+      case 'ghost_ship': return 'rain';
+      case 'hotspring': return 'sunset';
+      case 'aurora':
+      case 'snowstorm_manor': return 'winter';
+      case 'maple_town':
+      case 'maple_parade': return 'autumn';
+      case 'market':
+      case 'ramen_interior':
+      case 'tavern_interior': return 'honey';
+      case 'magic_shop_interior': return 'wand';
+      case 'sunroom': return 'star';
+      case 'living':
+      case 'loft':
+      case 'yard': return 'door';
+      default: return 'map';
+    }
+  }
+  switch (entry.actionId) {
+    case 'dailynews': return 'news';
+    case 'arcade': return 'arcade';
+    case '3dview': return 'cube3d';
+    case 'aquarium': return 'rain';
+    case 'flower': return 'spring';
+    case 'kitchen': return 'honey';
+    case 'pet': return 'paw';
+    case 'musicbox': return 'musicbox';
+    case 'jukebox': return 'jukebox';
+    case 'fortune': return 'fortune';
+    case 'quests': return 'notes';
+    case 'treasure': return 'treasure';
+    case 'trophy': return 'trophy';
+    case 'passport': return 'passport';
+    case 'guestbook': return 'mail';
+    case 'guide': return 'guide';
+    case 'photo': return 'camera';
+    case 'mural': return 'decor';
+    case 'backup': return 'backup';
+    case 'pomodoro': return 'clock';
+    case 'csquiz': return 'book';
+    case 'studio': return 'dressup';
+    case 'decorator': return 'decor';
+    case 'map': return 'map';
+    case 'route_resources': return 'books';
+    case 'route_notes': return 'notes';
+    case 'route_games': return 'gamepad';
+    case 'route_admin': return 'admin';
+    default: return 'sparkle';
+  }
+}
+
 const ACTION_ENTRIES: CommandEntry[] = [
   // 特色玩法 (15)
   {
@@ -249,8 +313,10 @@ const ACTION_ENTRIES: CommandEntry[] = [
     kind: 'action',
     actionId: 'dailynews',
     emoji: '📰',
-    title: '东东小镇日报 · 今日精选',
-    subtitle: '查看今日主打游戏推荐、计科复习精选、每日打卡清单与小镇彩蛋',
+    title: EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选',
+    subtitle: EDITION.hasStudyFeatures
+      ? '查看今日主打游戏推荐、计科复习精选、每日打卡清单与小镇彩蛋'
+      : '查看今日主打游戏推荐、探险进度速报、每日打卡清单与小镇彩蛋',
     category: '特色玩法',
     badge: '日报',
     keywords: 'daily news newspaper gazette 日报 报纸 今日 推荐 打卡 精选 资讯',
@@ -261,9 +327,11 @@ const ACTION_ENTRIES: CommandEntry[] = [
     actionId: 'arcade',
     emoji: '🕹️',
     title: '福瑞像素电玩厅',
-    subtitle: '29 款内置街机：6 室机关密室解谜、100 道计科刷题、物理弹珠台、泡泡龙、21点、像素赛车、大富翁、3D跑酷等',
+    subtitle: EDITION.hasStudyFeatures
+      ? '29 款内置街机：6 室机关密室解谜、100 道计科刷题、物理弹珠台、泡泡龙、21点、像素赛车、大富翁、3D跑酷等'
+      : '25 款内置街机：6 室机关密室解谜、物理弹珠台、泡泡龙、21点、像素赛车、大富翁、斗地主、3D跑酷等',
     category: '特色玩法',
-    badge: '29 款',
+    badge: EDITION.hasStudyFeatures ? '29 款' : '25 款',
     keywords:
       'arcade game hub cipher vault pinball bubble blackjack csquiz racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner 电玩 电玩厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌',
   },
@@ -374,9 +442,9 @@ const ACTION_ENTRIES: CommandEntry[] = [
     actionId: 'trophy',
     emoji: '🏆',
     title: '小镇成就荣誉殿堂',
-    subtitle: '查看 53 项全球成就（探索、垂钓、地牢、羁绊与 29 款街机）并一键领奖',
+    subtitle: `查看 53 项全球成就（探索、垂钓、地牢、羁绊与 ${EDITION.hasStudyFeatures ? 29 : 25} 款街机）并一键领奖`,
     category: '特色玩法',
-    badge: '45 项',
+    badge: '53 项',
     keywords: 'trophy achievement badge hall reward 45 成就 奖杯 荣誉 勋章 殿堂 解锁 奖励 收集',
   },
   {
@@ -809,13 +877,13 @@ export function CommandPaletteModal({
         }`}
       >
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 text-lg leading-none ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 ${
             isSelected
               ? 'border-[var(--px-ink)] bg-[#fff6e0]'
               : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)]'
           }`}
         >
-          {entry.emoji}
+          <PixelUiIcon name={resolveCommandIcon(entry)} size={18} />
         </span>
 
         <div className="min-w-0 flex-1">

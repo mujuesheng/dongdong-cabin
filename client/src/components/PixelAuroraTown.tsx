@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
+import { PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -1609,7 +1610,7 @@ export function PixelAuroraTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>{activeNpcProfile.emoji}</span>
+                <PixelUiIcon name="paw" size={16} />
                 <span>
                   {activeNpcProfile.title}「{activeNpcProfile.name}」
                 </span>
@@ -1627,8 +1628,20 @@ export function PixelAuroraTown({
               <p className="text-[11px] leading-relaxed font-semibold text-[var(--px-muted)]">
                 {activeNpcProfile.intro}
               </p>
-              <div className="px-card px-3 py-2.5 text-xs leading-relaxed font-black">
-                “{activeNpcProfile.quotes[npcQuoteIdx % activeNpcProfile.quotes.length]}”
+              <div className="px-card flex items-start gap-2.5 px-3 py-2.5 text-xs leading-relaxed font-black">
+                <StorySpeakerPortrait
+                  speakerId={activeNpcProfile.id}
+                  speakerName={activeNpcProfile.name}
+                  dialogueText={activeNpcProfile.quotes[npcQuoteIdx % activeNpcProfile.quotes.length]}
+                  size="sm"
+                  tone="sky"
+                />
+                <div className="min-w-0 flex-1">
+                  “<PixelTypewriterText
+                    text={activeNpcProfile.quotes[npcQuoteIdx % activeNpcProfile.quotes.length] ?? ''}
+                    speakerId={activeNpcProfile.id}
+                  />”
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <button

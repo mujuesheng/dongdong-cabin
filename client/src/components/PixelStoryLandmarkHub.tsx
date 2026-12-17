@@ -35,6 +35,7 @@ import {
 } from '../lib/townSeason';
 import {
   PLAYER_EMOTES,
+  getPlayerEmoteIconName,
   PLAYER_EMOTE_DURATION_MS,
   type ActivePlayerEmote,
   type PlayerEmoteId,
@@ -1578,9 +1579,9 @@ export function PixelStoryLandmarkHub({
                   key={em.id}
                   type="button"
                   onClick={() => triggerEmote(em.id)}
-                  className="px-btn"
+                  className="px-btn gap-1"
                 >
-                  <span>{em.emoji}</span>
+                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
                   <span>{em.label}</span>
                 </button>
               ))}

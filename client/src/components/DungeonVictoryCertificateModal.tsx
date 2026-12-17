@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { EDITION } from '../lib/editionConfig';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { RARITY_META } from '../lib/furryWeapons';
 import { getRelicDef } from '../lib/dungeonRelics';
 import { BINDING_MAP, resolveBindingRules } from '../lib/dungeonBindings';
@@ -12,12 +13,12 @@ import {
 } from '../lib/dungeonClearRecords';
 import { soundEngine } from '../lib/sound';
 
-const TALENT_META: Array<{ id: TalentKey; emoji: string; name: string }> = [
-  { id: 'summonMastery', emoji: '🌟', name: '职业专精' },
-  { id: 'weaponPower', emoji: '⚔️', name: '武器强化' },
-  { id: 'critFocus', emoji: '🎯', name: '致命专注' },
-  { id: 'vitality', emoji: '❤️', name: '强韧体魄' },
-  { id: 'agility', emoji: '💨', name: '疾风身法' },
+const TALENT_META: Array<{ id: TalentKey; icon: PixelUiIconName; name: string }> = [
+  { id: 'summonMastery', icon: 'star', name: '职业专精' },
+  { id: 'weaponPower', icon: 'sword', name: '武器强化' },
+  { id: 'critFocus', icon: 'bow', name: '致命专注' },
+  { id: 'vitality', icon: 'heart', name: '强韧体魄' },
+  { id: 'agility', icon: 'sparkle', name: '疾风身法' },
 ];
 
 export interface DungeonVictoryCertificateModalProps {
@@ -58,6 +59,19 @@ export function DungeonVictoryCertificateModal({
       level: activeRecord.talents?.[def.id] ?? 0,
     })).filter((entry) => entry.level > 0);
   }, [activeRecord]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundEngine.playClick();
+        if (!isFreshVictory && onClose) onClose();
+        else if (onReturnToCabin) onReturnToCabin();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isFreshVictory, onClose, onReturnToCabin]);
 
   return (
     <div
@@ -312,7 +326,7 @@ export function DungeonVictoryCertificateModal({
                       key={def.id}
                       className="px-plate text-[10px] text-sky-200"
                     >
-                      <span>{def.emoji}</span>
+                      <PixelUiIcon name={def.icon} size={11} />
                       <span>{def.name}</span>
                       <span className="font-mono text-amber-300">Lv.{level}</span>
                     </span>
@@ -379,7 +393,9 @@ export function DungeonVictoryCertificateModal({
                 className="px-btn px-btn-accent px-4 py-2 text-xs"
               >
                 <PixelUiIcon name="door" size={15} />
-                <span>举杯凯旋 · 返回东东的小屋</span>
+                <span>
+                  {EDITION.isPureGame ? '举杯凯旋 · 返回福瑞小镇' : '举杯凯旋 · 返回东东的小屋'}
+                </span>
               </button>
             )}
           </div>

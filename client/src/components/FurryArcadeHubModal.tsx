@@ -468,6 +468,110 @@ const VALID_MINI_GAMES = new Set<Exclude<ActiveMiniGame, null>>([
   'cipher',
 ]);
 
+function readArcadeBestChip(id: PixelArcadeIconId): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const readJson = (key: string): unknown => {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    };
+    const pickNum = (val: unknown, keys: string[]): number => {
+      if (typeof val === 'number' && Number.isFinite(val)) return val;
+      if (val && typeof val === 'object') {
+        const rec = val as Record<string, unknown>;
+        for (const k of keys) {
+          const v = rec[k];
+          if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+        }
+      }
+      return 0;
+    };
+    switch (id) {
+      case 'dungeon': {
+        const rec = readJson('dongdong_dungeon_clears_v1');
+        return Array.isArray(rec) && rec.length > 0 ? `通关 ${rec.length} 次` : null;
+      }
+      case 'dorm': {
+        const wins = pickNum(readJson('dongdong_lying_flat_v1'), ['wins', 'totalWins', 'bestWave']);
+        return wins > 0 ? `最高 ${wins} 胜` : null;
+      }
+      case 'train': {
+        const rec = readJson('dongdong_anomaly_train_v1') as Record<string, unknown> | null;
+        const endings = Array.isArray(rec?.endings) ? rec.endings.length : 0;
+        return endings > 0 ? `结局 ${endings}/3` : null;
+      }
+      case 'skyrunner3d': {
+        const n = pickNum(readJson('dongdong_skyrunner3d_best_v1'), ['bestScore', 'bestDistance', 'score']);
+        return n > 0 ? `最佳 ${Math.round(n)}` : null;
+      }
+      case 'rhythm': {
+        const n = pickNum(readJson('dongdong_rhythm_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'breakout': {
+        const n = pickNum(readJson('dongdong_breakout_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'pacman': {
+        const n = pickNum(readJson('dongdong_spooky_pacman_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'furry2048': {
+        const n = pickNum(readJson('dongdong_furry2048_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'neonsnake': {
+        const n = pickNum(readJson('dongdong_neonsnake_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'galaga': {
+        const n = pickNum(readJson('dongdong_galaga_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'tetris': {
+        const n = pickNum(readJson('dongdong_tetris_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'archery': {
+        const n = pickNum(readJson('dongdong_archery_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'whack': {
+        const n = pickNum(readJson('dongdong_whack_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'racer': {
+        const n = pickNum(readJson('dongdong_racer_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'bubble': {
+        const n = pickNum(readJson('dongdong_bubble_best_v1'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'gomoku': {
+        const n = pickNum(readJson('dongdong_gomoku_stats_v1'), ['wins', 'totalWins']);
+        return n > 0 ? `${n} 胜` : null;
+      }
+      case 'monopoly': {
+        const n = pickNum(readJson('dongdong_monopoly_best_v1'), ['wins', 'bestNetWorth']);
+        return n > 0 ? `纪录 ${Math.round(n)}` : null;
+      }
+      case 'mahjong': {
+        const n = pickNum(readJson('dongdong_mahjong_best_v1'), ['clears', 'bestScore']);
+        return n > 0 ? `纪录 ${Math.round(n)}` : null;
+      }
+      case 'minesweeper': {
+        const n = pickNum(readJson('dongdong_minesweeper_best_v1'), ['wins', 'clears']);
+        return n > 0 ? `通关 ${n} 次` : null;
+      }
+      default:
+        return null;
+    }
+  } catch {
+    return null;
+  }
+}
+
 export function FurryArcadeHubModal({
   open,
   character,
@@ -478,6 +582,7 @@ export function FurryArcadeHubModal({
   const [activeMini, setActiveMini] = useState<ActiveMiniGame>(null);
   const [activeCat, setActiveCat] = useState<ArcadeCategory>('all');
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [recordRev, setRecordRev] = useState(0);
   const directLaunchRef = useRef(false);
 
   useEffect(() => {
@@ -528,6 +633,8 @@ export function FurryArcadeHubModal({
   const handleCloseMini = () => {
     setActiveMini(null);
     refreshCoins();
+    setRecordRev((v) => v + 1);
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
     if (directLaunchRef.current) {
       directLaunchRef.current = false;
       onClose();
@@ -676,12 +783,25 @@ export function FurryArcadeHubModal({
                       {renderPixelCopy(g.desc)}
                     </p>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2 text-[11px] font-black text-amber-300">
+                  <div
+                    data-record-rev={recordRev}
+                    className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-[11px] font-black text-amber-300"
+                  >
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="play" size={13} />
                       立即开玩
                     </span>
-                    <span className="transition-transform group-hover:translate-x-1">▶</span>
+                    {(() => {
+                      const best = readArcadeBestChip(g.id);
+                      return best ? (
+                        <span className="inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950/75 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-200">
+                          <PixelUiIcon name="trophy" size={10} />
+                          <span>{best}</span>
+                        </span>
+                      ) : (
+                        <span className="transition-transform group-hover:translate-x-1">▶</span>
+                      );
+                    })()}
                   </div>
                 </button>
               ))}

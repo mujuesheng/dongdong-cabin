@@ -60,6 +60,7 @@ import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
 import {
   PLAYER_EMOTES,
+  getPlayerEmoteIconName,
   PLAYER_EMOTE_DURATION_MS,
   drawPlayerEmote,
   type ActivePlayerEmote,
@@ -1856,9 +1857,9 @@ export function PixelSeasideTown({
                   key={em.id}
                   type="button"
                   onClick={() => triggerEmote(em.id)}
-                  className="px-btn"
+                  className="px-btn gap-1"
                 >
-                  <span>{em.emoji}</span>
+                  <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
                   <span>{em.label}</span>
                 </button>
               ))}

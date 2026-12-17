@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import {
   FISH_SPECIES,
@@ -951,7 +952,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇·治愈像素烹饪厨房"
+      aria-label={EDITION.isPureGame ? '福瑞小镇·治愈像素烹饪厨房' : '东东小镇·治愈像素烹饪厨房'}
     >
       <div
         className="px-modal max-h-[92vh] w-full max-w-4xl"
@@ -966,7 +967,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
-                  东东小镇 · 治愈像素烹饪厨房
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 治愈像素烹饪厨房
                 </h2>
                 <span
                   className="px-badge"
@@ -1384,7 +1385,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 <div className="mt-1 font-bold text-[#754a26]">
                   {chefTitle.nextThreshold !== null
                     ? `再烹饪 ${Math.max(0, chefTitle.nextThreshold - cookingState.totalCooked)} 道晋升下一称号`
-                    : '已达东东小镇最高厨神称号！'}
+                    : `已达${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}最高厨神称号！`}
                 </div>
               </div>
               <div className="px-card px-3 py-2">

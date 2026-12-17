@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -1818,9 +1819,7 @@ export function FurryMahjongMatchModal({
         {/* Top Header Bar */}
         <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-b from-amber-200 to-amber-400 text-xl text-slate-950">
-              🀄
-            </div>
+            <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-9 !w-9" />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">

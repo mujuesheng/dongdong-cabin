@@ -4,6 +4,7 @@ import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
 import { GamePauseModal } from '../components/GamePauseModal';
 import { GamepadToast } from '../components/GamepadToast';
 import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
+import { PixelUiIcon } from '../components/PixelUiIcons';
 import { TownAtmosphereOverlay } from '../components/TownAtmosphereOverlay';
 import {
   startInstanceAmbient,
@@ -722,12 +723,37 @@ export function CabinPage() {
     refreshAchievements();
   };
 
+  const [autoSaveFlash, setAutoSaveFlash] = useState(false);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const pulseAutoSave = () => {
+    setAutoSaveFlash(true);
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      setAutoSaveFlash(false);
+      autoSaveTimerRef.current = null;
+    }, 1350);
+  };
+
   useEffect(() => {
     const label = showTitleScreen
       ? '主界面'
       : ZONE_PRESENCE_LABELS[zone] ?? '探索福瑞小镇';
     updateSteamRichPresence(label);
+    if (!showTitleScreen) {
+      saveActiveSlotSnapshot();
+      pulseAutoSave();
+    }
   }, [zone, showTitleScreen]);
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onBeforeUnload = () => {
@@ -1700,6 +1726,15 @@ export function CabinPage() {
         skyMode={skyMode}
         active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
       />
+      {autoSaveFlash && !showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed bottom-3 left-3 z-[35] inline-flex items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+        >
+          <PixelUiIcon name="save" size={12} />
+          <span>已自动存档</span>
+        </div>
+      )}
       <GamepadToast />
       <PixelSceneTransition
         phase={sceneTransition.phase}

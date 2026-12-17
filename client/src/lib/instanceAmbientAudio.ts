@@ -222,6 +222,9 @@ class InstanceAmbientAudioEngine {
     if (typeof window !== 'undefined') {
       this.userGestureSeen = hasBrowserUserActivation();
       this.bindGestureListeners();
+      window.addEventListener('dongdong:sfx-volume-changed', () => {
+        this.syncVolume();
+      });
     }
   }
 

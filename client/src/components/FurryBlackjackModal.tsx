@@ -11,6 +11,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 // ============================================================================
@@ -1036,9 +1037,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         <header className="px-modal-head gap-2 px-3.5 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xl leading-none" aria-hidden="true">
-              🃏
-            </span>
+            <PixelArcadeCartridgeIcon id="blackjack" size={24} className="!h-9 !w-9" />
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)] truncate">
                 福瑞幸运 21 点 · 小镇茶馆牌局

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Radar, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMinesweeperModalProps {
@@ -1241,12 +1242,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         {/* Header */}
         <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7] text-xl shadow-[2px_2px_0_var(--px-ink)]">
-              💣
-            </div>
+            <PixelArcadeCartridgeIcon id="minesweeper" size={26} className="!h-10 !w-10" />
             <div>
               <h2 className="text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                💣 福瑞像素扫雷
+                福瑞像素扫雷
               </h2>
               <p className="text-[11px] font-semibold text-amber-200/90 sm:text-xs">
                 首击必开安全岛 · 点击数字快速连开 · 通关赢取真实蜜罐币！

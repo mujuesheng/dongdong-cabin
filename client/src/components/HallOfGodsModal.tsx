@@ -514,13 +514,16 @@ export function HallOfGodsModal({
                     }`}
                   >
                     <PixelUiIcon name="sword" size={15} />
-                    <span>
-                      立即单挑
-                      {bindingRules.isRadiant
-                        ? ' · 辐辉 1♥'
-                        : bindingRules.count > 0
-                        ? ` · ${bindingRules.count}锁`
-                        : ''}
+                    <span className="inline-flex items-center gap-1">
+                      <span>立即单挑</span>
+                      {bindingRules.isRadiant ? (
+                        <span className="inline-flex items-center gap-0.5">
+                          <span>· 辐辉 1</span>
+                          <PixelUiIcon name="heart" size={11} />
+                        </span>
+                      ) : bindingRules.count > 0 ? (
+                        <span>· {bindingRules.count}锁</span>
+                      ) : null}
                     </span>
                   </button>
                 </div>

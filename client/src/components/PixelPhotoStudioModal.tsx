@@ -10,6 +10,7 @@ import {
   type Nb3ActionPose,
 } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import {
   getTownSeasonMeta,
@@ -935,7 +936,7 @@ function renderFramedPolaroid({
     ctx.fillStyle = '#9a6b3e';
     ctx.font = '600 13px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(
-      `📅 ${dates.display}  ·  ${characterName} & ${petName}  ·  东东小镇手账`,
+      `📅 ${dates.display}  ·  ${characterName} & ${petName}  ·  ${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}手账`,
       photoX + 2,
       488,
       588
@@ -1716,7 +1717,7 @@ export function PixelPhotoStudioModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇像素拍立得相册与留念相机"
+      aria-label={EDITION.isPureGame ? '福瑞小镇像素拍立得相册与留念相机' : '东东小镇像素拍立得相册与留念相机'}
     >
       <div
         className="px-modal w-full max-w-4xl max-h-[92vh]"
@@ -1732,7 +1733,7 @@ export function PixelPhotoStudioModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h2 className="text-sm sm:text-base font-black tracking-wide text-[#fff3d1]">
-                  东东小镇 · 像素拍立得相册
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 像素拍立得相册
                 </h2>
                 <span className="hidden sm:inline-flex px-plate !py-0.5 !text-[10px]">
                   <PixelUiIcon name="sparkle" size={12} />
@@ -2242,7 +2243,7 @@ export function PixelPhotoStudioModal({
                           </span>
                         </div>
                         <p className="text-xs font-black text-[#3b210e] truncate">
-                          {item.caption || '东东小镇像素留念'}
+                          {item.caption || `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}像素留念`}
                         </p>
                         <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-[#754a26]">
                           <span className="truncate">{FRAME_NAME_MAP[item.frame]}</span>

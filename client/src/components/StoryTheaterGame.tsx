@@ -2346,7 +2346,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     }}
                     className={`px-btn shrink-0 ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
                   >
-                    {climaxSpec.propEmoji} {climaxSolvedThisRun ? '重玩机关' : `${climaxSpec.shortBtnLabel} +25🍯`}
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>
+                        {climaxSolvedThisRun ? '重玩机关' : `${climaxSpec.shortBtnLabel} +25 蜜罐币`}
+                      </span>
+                    </span>
                   </button>
                 )}
               </div>
@@ -2381,9 +2386,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <div className="px-modal max-h-full w-full max-w-lg">
               <div className="px-modal-head flex-wrap">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl [@media(max-height:460px)]:text-base">{GAG_EMOJI[activeDeath.gag]}</span>
+                  <PixelUiIcon name="skull" size={18} />
                   <h3 className="text-base font-black text-rose-200 sm:text-lg [@media(max-height:460px)]:text-sm">
-                    💀 {activeDeath.title}
+                    {activeDeath.title}
                   </h3>
                 </div>
                 {activeDeath.isNew && (
@@ -2399,7 +2404,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 </p>
 
                 <div className="px-card mt-2.5 px-3 py-2 text-xs [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px]">
-                  <span className="font-extrabold text-[var(--px-accent)]">🤖 副本系统毒舌评语：</span>
+                  <span className="inline-flex items-center gap-1 font-extrabold text-[var(--px-accent)]">
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>副本系统毒舌评语：</span>
+                  </span>
                   {activeDeath.comment}
                 </div>
 
@@ -2410,9 +2418,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       soundEngine.playClick();
                       setShowDeathGallery(true);
                     }}
-                    className="px-btn !min-h-[34px]"
+                    className="px-btn !min-h-[34px] gap-1"
                   >
-                    💀 查看图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
+                    <PixelUiIcon name="skull" size={13} />
+                    <span>查看图鉴 ({discoveredDeathIds.length}/{allDeaths.length})</span>
                   </button>
                   <button
                     type="button"
@@ -2420,7 +2429,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     className="px-btn px-btn-accent !min-h-[34px] !px-4"
                   >
                     <RotateCcw className="h-4 w-4" />
-                    <span>⏪ 时光倒流 · 重选本幕</span>
+                    <span>时光倒流 · 重选本幕</span>
                     <span className="hidden text-[10px] font-extrabold opacity-75 sm:inline">[R]</span>
                   </button>
                 </div>
