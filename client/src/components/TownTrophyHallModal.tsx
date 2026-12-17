@@ -14,6 +14,7 @@ import {
 } from '../lib/townAchievements';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 
 const CATEGORY_ICON_MAP: Record<AchievementCategory, PixelUiIconName> = {
@@ -355,7 +356,7 @@ export function TownTrophyHallModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇全站成就殿堂"
+      aria-label={EDITION.isPureGame ? '福瑞小镇全站成就殿堂' : '东东小镇全站成就殿堂'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -375,7 +376,7 @@ export function TownTrophyHallModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl">
-                  东东小镇 · 全站成就殿堂
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 全站成就殿堂
                 </h2>
                 <span className="px-badge hidden sm:inline-flex">
                   <PixelUiIcon name="sparkle" size={13} />
@@ -383,7 +384,7 @@ export function TownTrophyHallModal({
                 </span>
               </div>
               <p className="mt-0.5 text-xs font-semibold text-[#fde59c]/90">
-                记录你在田园生活、地牢肉鸽、躺平宿舍、三大剧情副本与 29 款游艺街机中的每一步闪耀足迹
+                记录你在田园生活、地牢肉鸽、躺平宿舍、三大剧情副本与 {EDITION.hasStudyFeatures ? 29 : 25} 款游艺街机中的每一步闪耀足迹
               </p>
             </div>
           </div>

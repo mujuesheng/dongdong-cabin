@@ -197,7 +197,9 @@ function getTimeOfDayWeatherTip(now: Date = new Date()): {
       icon: 'sun',
       period: '暖阳午后',
       weather: '玻璃花房阳光满分',
-      suggestion: '适合在阳光花房品一杯抹茶下午茶 (+8 蜜罐币)，顺手刷两轮计科真题。',
+      suggestion: EDITION.hasStudyFeatures
+        ? '适合在阳光花房品一杯抹茶下午茶 (+8 蜜罐币)，顺手刷两轮计科真题。'
+        : '适合在星穹观星展馆品一杯抹茶下午茶 (+8 蜜罐币)，再找小镇亲友送礼聊天。',
       zone: 'sunroom',
       zoneLabel: '去阳光花房',
     };
@@ -907,9 +909,17 @@ export function TownDailyNewsModal({
   const issueNumber = useMemo(() => computeIssueNumber(now), [now]);
   const weatherTip = useMemo(() => getTimeOfDayWeatherTip(now), [now]);
 
+  const activeFeaturedPool = useMemo(
+    () =>
+      EDITION.hasStudyFeatures
+        ? FEATURED_ARCADE_GAMES
+        : FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz),
+    []
+  );
+
   const currentGameIndex =
-    (dailyGameIndex + gameOffset) % FEATURED_ARCADE_GAMES.length;
-  const featuredGame = FEATURED_ARCADE_GAMES[currentGameIndex]!;
+    (dailyGameIndex + gameOffset) % activeFeaturedPool.length;
+  const featuredGame = activeFeaturedPool[currentGameIndex]!;
   const isTodaysGamePick = gameOffset === 0;
 
   const currentStudyIndex =
@@ -924,8 +934,8 @@ export function TownDailyNewsModal({
     soundEngine.playClick();
     // Pick a fresh offset that avoids repeating the exact current game
     setGameOffset((prev) => {
-      const step = 1 + Math.floor(Math.random() * (FEATURED_ARCADE_GAMES.length - 1));
-      return (prev + step) % FEATURED_ARCADE_GAMES.length;
+      const step = 1 + Math.floor(Math.random() * Math.max(1, activeFeaturedPool.length - 1));
+      return (prev + step) % activeFeaturedPool.length;
     });
   };
 
@@ -984,7 +994,7 @@ export function TownDailyNewsModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇日报 · 今日精选"
+      aria-label={EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -999,13 +1009,13 @@ export function TownDailyNewsModal({
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <PixelUiIcon name="news" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-              东东小镇日报 · 今日精选
+              {EDITION.isPureGame ? '福瑞小镇日报' : '东东小镇日报'} · 今日精选
             </h2>
             <span className="px-plate hidden !py-0.5 font-mono text-[10px] sm:inline-flex">
               NO.{String(issueNumber).padStart(4, '0')}
             </span>
             <span className="hidden border-2 border-[var(--px-ink)] bg-[#b43d25] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#fffbeb] md:inline-flex">
-              DONGDONG GAZETTE
+              {EDITION.isPureGame ? 'FURRY TOWN GAZETTE' : 'DONGDONG GAZETTE'}
             </span>
           </div>
 
@@ -1153,7 +1163,7 @@ export function TownDailyNewsModal({
                       className="!h-11 !w-11"
                     />
                     <span className="mt-1 font-mono text-[9px] font-black text-[#fde68a]">
-                      #{String(currentGameIndex + 1).padStart(2, '0')}/{FEATURED_ARCADE_GAMES.length}
+                      #{String(currentGameIndex + 1).padStart(2, '0')}/{activeFeaturedPool.length}
                     </span>
                   </div>
 

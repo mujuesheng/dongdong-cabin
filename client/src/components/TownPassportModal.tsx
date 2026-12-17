@@ -5,6 +5,7 @@ import {
   type PetConfig,
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import {
   FRIEND_BOND_CHANGED_EVENT,
@@ -519,7 +520,7 @@ export function TownPassportModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇全站冒险者护照"
+      aria-label={EDITION.isPureGame ? '福瑞小镇全站冒险者护照' : '东东小镇全站冒险者护照'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -536,15 +537,15 @@ export function TownPassportModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                  东东小镇 · 全站冒险者护照
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 全站冒险者护照
                 </h2>
                 <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex">
                   <PixelUiIcon name="star" size={11} />
-                  <span>DONGDONG GUILD PASSPORT</span>
+                  <span>{EDITION.isPureGame ? 'FURRY TOWN PASSPORT' : 'DONGDONG GUILD PASSPORT'}</span>
                 </span>
               </div>
               <p className="truncate text-[11px] font-semibold text-[#f6e0b3]/90">
-                29 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
+                {EDITION.hasStudyFeatures ? 29 : 25} 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
               </p>
             </div>
           </div>

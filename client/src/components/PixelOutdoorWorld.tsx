@@ -4915,7 +4915,24 @@ export function PixelOutdoorWorld({
                     className="px-btn shrink-0 justify-between px-2 py-1 text-left max-md:!min-h-9"
                   >
                     <span className="flex items-center gap-1.5">
-                      <span>{em.emoji}</span>
+                      <PixelUiIcon
+                        name={
+                          em.id === 'wave'
+                            ? 'paw'
+                            : em.id === 'heart'
+                              ? 'heart'
+                              : em.id === 'music'
+                                ? 'music'
+                                : em.id === 'sparkle'
+                                  ? 'firework'
+                                  : em.id === 'tea'
+                                    ? 'honey'
+                                    : em.id === 'sit'
+                                      ? 'sunset'
+                                      : 'star'
+                        }
+                        size={13}
+                      />
                       <span>{em.label}</span>
                     </span>
                     <span className="font-mono text-[10px] opacity-75">{em.key}</span>

@@ -3294,7 +3294,27 @@ export function PixelRoomInterior({
                       onClick={() => triggerPlayerEmote(em.id)}
                       className="flex items-center justify-between rounded px-2 py-1 text-left text-[11px] font-black text-[#fef3c7] hover:bg-amber-900/60"
                     >
-                      <span>{em.emoji} {em.label}</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <PixelUiIcon
+                          name={
+                            em.id === 'wave'
+                              ? 'paw'
+                              : em.id === 'heart'
+                                ? 'heart'
+                                : em.id === 'music'
+                                  ? 'music'
+                                  : em.id === 'sparkle'
+                                    ? 'firework'
+                                    : em.id === 'tea'
+                                      ? 'honey'
+                                      : em.id === 'sit'
+                                        ? 'sunset'
+                                        : 'star'
+                          }
+                          size={12}
+                        />
+                        <span>{em.label}</span>
+                      </span>
                       <kbd className="rounded bg-black/35 px-1 text-[9px] text-amber-200">{em.key}</kbd>
                     </button>
                   ))}
@@ -3315,11 +3335,11 @@ export function PixelRoomInterior({
               </button>
             </div>
             {([
-              ['living', '🛋️ 客厅'],
-              ['loft', '🎮 阁楼'],
-              ['sunroom', '🔭 展馆'],
-              ['arcade', '🕹️ 游艺厅'],
-            ] as [WorldZone, string][]).map(([id, label]) => (
+              ['living', '客厅', 'door'],
+              ['loft', '阁楼', 'gamepad'],
+              ['sunroom', '展馆', 'star'],
+              ['arcade', '游艺厅', 'arcade'],
+            ] as const).map(([id, label, iconName]) => (
               <button
                 key={id}
                 type="button"
@@ -3328,9 +3348,10 @@ export function PixelRoomInterior({
                   onChangeZone(id);
                 }}
                 data-active={room === id}
-                className={`px-btn flex-1 ${room === id ? 'px-btn-accent' : ''}`}
+                className={`px-btn flex-1 gap-1 ${room === id ? 'px-btn-accent' : ''}`}
               >
-                {label}
+                <PixelUiIcon name={iconName} size={13} />
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -3351,7 +3372,24 @@ export function PixelRoomInterior({
                     className="px-btn justify-between px-2 py-1 text-left"
                   >
                     <span className="flex items-center gap-1.5">
-                      <span>{em.emoji}</span>
+                      <PixelUiIcon
+                        name={
+                          em.id === 'wave'
+                            ? 'paw'
+                            : em.id === 'heart'
+                              ? 'heart'
+                              : em.id === 'music'
+                                ? 'music'
+                                : em.id === 'sparkle'
+                                  ? 'firework'
+                                  : em.id === 'tea'
+                                    ? 'honey'
+                                    : em.id === 'sit'
+                                      ? 'sunset'
+                                      : 'star'
+                        }
+                        size={13}
+                      />
                       <span>{em.label}</span>
                     </span>
                     <span className="font-mono text-[10px] opacity-75">{em.key}</span>

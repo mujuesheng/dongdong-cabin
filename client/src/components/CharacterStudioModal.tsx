@@ -508,7 +508,7 @@ export function CharacterStudioModal({
     );
     const note = `${pickedSp.emoji} ${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}`;
     setLastBlindBoxNote(note);
-    notify(`🎲 随机换上「${note}」！`);
+    notify(`随机换上「${note}」！`);
   }, [character, notify, onChangeCharacter]);
 
   const handleExportAvatarPng = useCallback(() => {

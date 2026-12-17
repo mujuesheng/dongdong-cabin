@@ -721,7 +721,7 @@ export function TownGuideModal({
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇·漫游百科指南与全站快捷导航"
+      aria-label={EDITION.isPureGame ? '福瑞小镇·漫游百科指南与全站快捷导航' : '东东小镇·漫游百科指南与全站快捷导航'}
     >
       <div
         className="px-modal max-h-[92vh] w-full max-w-4xl"
@@ -734,12 +734,12 @@ export function TownGuideModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                  东东小镇·漫游百科指南与全站快捷导航
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}·漫游百科指南与全站快捷导航
                 </h2>
                 <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] md:inline-flex">
                   <PixelUiIcon name="books" size={11} />
                   <span>
-                    {WORLD_ZONES.length} 大区域 · 29 款游戏 · 53 项成就 · {FEATURE_CARDS.length} 大玩法
+                    {WORLD_ZONES.length} 大区域 · {EDITION.hasStudyFeatures ? 29 : 25} 款游戏 · 53 项成就 · {FEATURE_CARDS.length} 大玩法
                   </span>
                 </span>
               </div>
@@ -1053,7 +1053,7 @@ export function TownGuideModal({
                       <PixelUiIcon name="backup" size={13} />
                       <span>全站 JSON 存档备份舱：</span>
                     </strong>
-                    点击冒险者护照右上角「存档备份舱」或按 <kbd className="border border-[var(--px-ink)] bg-[#fffaf0] px-1 font-mono text-[10px] font-black">Ctrl+K</kbd> 呼出命令面板，即可一键导出/导入全站 29 款游戏与 53 项成就存档！
+                    点击冒险者护照右上角「存档备份舱」或按 <kbd className="border border-[var(--px-ink)] bg-[#fffaf0] px-1 font-mono text-[10px] font-black">Ctrl+K</kbd> 呼出命令面板，即可一键导出/导入全站 {EDITION.hasStudyFeatures ? 29 : 25} 款游戏与 53 项成就存档！
                   </div>
                   <div className="border-2 border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
                     <strong className="inline-flex items-center gap-1 font-black text-[#3b210e]">
@@ -1272,7 +1272,7 @@ export function TownGuideModal({
                     <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
                       你的 <strong className="font-black text-[#3b210e]">9 种福瑞物种 + 8 种宠物</strong> 形象（支持
                       <strong className="font-black text-[#3b210e]">角色工坊 256×256 像素头像导出 + 盲盒造型</strong>）、
-                      <strong className="font-black text-[#3b210e]">29 款内置游戏</strong>战绩（含
+                      <strong className="font-black text-[#3b210e]">{EDITION.hasStudyFeatures ? 29 : 25} 款内置游戏</strong>战绩（含
                       <strong className="font-black text-[#3b210e]"> 6 室机关密室解谜</strong>）与
                       <strong className="font-black text-[#3b210e]">53 项全球成就</strong>进度均可一键打包！打开
                       <strong className="font-black text-[#3b210e]">「全站 JSON 存档备份舱」</strong>
