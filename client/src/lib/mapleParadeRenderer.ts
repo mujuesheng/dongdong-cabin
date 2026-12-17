@@ -50,7 +50,7 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
-import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
 
 const MAPLE_HD_SCENE_IDS: Record<MapleSceneId, HdSceneId> = {
   torii_steps: 'inst_maple_torii_steps',
@@ -63,6 +63,19 @@ const MAPLE_HD_SCENE_IDS: Record<MapleSceneId, HdSceneId> = {
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
 export const MAPLE_FLOOR_Y = 278;
+
+/** Pixel-verified unobstructed floor baselines for all 5 1280×720 HD Maple Night Parade scenes */
+const MAPLE_HD_FLOOR_Y: Record<MapleSceneId, number> = {
+  torii_steps: 310,
+  maple_teahouse: 312,
+  umbrella_workshop: 312,
+  bamboo_fox_shrine: 310,
+  moonlit_altar: 306,
+};
+
+export function getMapleFloorY(sceneId: MapleSceneId): number {
+  return isHdSceneReady(MAPLE_HD_SCENE_IDS[sceneId]) ? MAPLE_HD_FLOOR_Y[sceneId] : MAPLE_FLOOR_Y;
+}
 
 const HIRES_W = 1280;
 const HIRES_H = 720;
@@ -105,19 +118,18 @@ export interface MapleSpriteRect {
  * Shared between `🔍 提示框` fitted corner brackets and 2D click hit-testing.
  */
 export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
-  // Scene 1: Hanging copper wind-chime + tanzaku poem slip (hi-res x:554..614, y:306..410)
-  hs_wind_chime: { x: 277, y: 153, w: 30, h: 52 },
-  // Scene 2: Low lacquered chabudai tea table + tetsubin + safe amber hojicha cup (hi-res x:344..480, y:378..516)
-  // Isolated cleanly (x: 172..240) from Taboo Trap ② shadowless white porcelain cup (x: 254..280)!
-  hs_amber_tea: { x: 172, y: 189, w: 68, h: 69 },
-  // Scene 2: Storyteller's lectern + unrolled lantern tally scroll (hi-res x:628..772, y:366..516)
-  hs_lantern_count: { x: 314, y: 183, w: 72, h: 75 },
-  // Scene 3: Standing hero crimson-gold maple wagasa above workbench (hi-res x:468..636, y:320..436)
-  hs_red_umbrella: { x: 234, y: 160, w: 84, h: 58 },
-  // Scene 4: Mossy stone altar bench + glowing emerald bamboo flute (hi-res x:470..650, y:402..516)
-  hs_flute_guide: { x: 235, y: 201, w: 90, h: 57 },
-  // Scene 5: Ancient bronze shrine brazier & giant Main Return Lantern (hi-res x:566..714, y:280..516)
-  hs_heart_lantern: { x: 283, y: 140, w: 74, h: 118 },
+  // Scene 1: Hanging copper wind-chime under main crimson Torii crossbeam
+  hs_wind_chime: { x: 146, y: 150, w: 72, h: 52 },
+  // Scene 2: Wooden teahouse counter & warm hojicha tea service
+  hs_amber_tea: { x: 374, y: 214, w: 96, h: 66 },
+  // Scene 2: Right half of teahouse counter & lantern tally ledger
+  hs_lantern_count: { x: 478, y: 214, w: 96, h: 66 },
+  // Scene 3: Central standing wooden easel & hero crimson-gold wagasa
+  hs_red_umbrella: { x: 256, y: 180, w: 68, h: 98 },
+  // Scene 4: Vermilion bamboo fox shrine veranda & emerald bamboo flute
+  hs_flute_guide: { x: 164, y: 186, w: 92, h: 72 },
+  // Scene 5: Central bronze spirit lantern cage atop granite pedestal
+  hs_heart_lantern: { x: 288, y: 148, w: 64, h: 112 },
 };
 
 /** Exact 1:1 logical 640×360 bounding boxes for interactive environmental mechanisms & portals. */
@@ -3380,12 +3392,14 @@ function drawCastAndPlayerNameplates(
   ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
 
   const entries: NameplateEntry[] = [];
+  const mpFloorY = getMapleFloorY(state.sceneId);
+  const mpDelta = mpFloorY - MAPLE_FLOOR_Y;
   for (const actor of state.actors) {
     const tw = Math.ceil(ctx.measureText(actor.name).width);
     const pillW = Math.max(36, Math.min(82, tw + (actor.isSpeaking ? 16 : 12)));
     entries.push({
       x: Math.round(actor.x - pillW / 2),
-      y: Math.round(actor.y + 7),
+      y: Math.round(actor.y + mpDelta + 7),
       w: pillW,
       h: 13,
       label: actor.name,
@@ -3399,7 +3413,7 @@ function drawCastAndPlayerNameplates(
     const pillW = Math.max(36, Math.min(86, tw + (state.playerSpeaking ? 16 : 12)));
     entries.push({
       x: Math.round(state.playerX - pillW / 2),
-      y: MAPLE_FLOOR_Y + 7,
+      y: mpFloorY + 7,
       w: pillW,
       h: 13,
       label: state.playerName,
@@ -3454,7 +3468,12 @@ function drawCastAndPlayerNameplates(
 // Walk Target Beacon, Glowing Rule Hotspots & Atmosphere
 // ============================================================================
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number): void {
+function drawWalkTargetBeacon(
+  ctx: CanvasRenderingContext2D,
+  targetX: number,
+  time: number,
+  floorY = MAPLE_FLOOR_Y
+): void {
   const pulse = (time * 1.8) % 1;
   const rx = Math.round(7 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
@@ -3462,13 +3481,13 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
   drawPixelEllipseRing(
     ctx,
     Math.round(targetX),
-    MAPLE_FLOOR_Y + 1,
+    floorY + 1,
     rx,
     ry,
     `rgba(252, 165, 165, ${alpha.toFixed(2)})`,
     1
   );
-  rect(ctx, Math.round(targetX) - 2, MAPLE_FLOOR_Y, 4, 2, '#fef08a');
+  rect(ctx, Math.round(targetX) - 2, floorY, 4, 2, '#fef08a');
 }
 
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRenderState): void {
@@ -3721,7 +3740,13 @@ function drawMapleAtmosphere(ctx: CanvasRenderingContext2D, state: MapleRenderSt
   }
 }
 
-function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D): void {
+function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D, isHd = false): void {
+  if (isHd) {
+    // Sleek 8px vermilion-gold trim so full 1280×720 HD cobblestone & wooden floor stays 100% unobstructed!
+    rect(ctx, 0, HIRES_H - 8, HIRES_W, 8, '#0d0712');
+    rect(ctx, 0, HIRES_H - 10, HIRES_W, 2, '#b91c1c');
+    return;
+  }
   rect(ctx, 0, 636, HIRES_W, 84, '#0d0712');
   rect(ctx, 0, 636, HIRES_W, 6, '#4c1d24');
   rect(ctx, 0, 642, HIRES_W, 2, '#b91c1c');
@@ -4418,9 +4443,11 @@ export function renderMapleParadeScene(
   // 2. Crisp Logical-Space Portal Pill Labels
   drawScenePortalLabels(ctx, state);
 
-  // 3. Click-to-Walk Target Floor Ripple
+  // 3. Click-to-Walk Target Floor Ripple (aligned per-scene to HD unobstructed floorY)
+  const floorY = getMapleFloorY(state.sceneId);
+  const floorDelta = floorY - MAPLE_FLOOR_Y;
   if (state.walkTargetX !== null) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
   }
 
   // 4. Folklore Rule & Cast Beacons (empty during cutscenes)
@@ -4434,11 +4461,11 @@ export function renderMapleParadeScene(
 
   const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
     kind: 'actor',
-    y: actor.y,
+    y: actor.y + floorDelta,
     order: idx,
-    actor,
+    actor: { ...actor, y: actor.y + floorDelta },
   }));
-  entities.push({ kind: 'player', y: MAPLE_FLOOR_Y, order: 10000 });
+  entities.push({ kind: 'player', y: floorY, order: 10000 });
   entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
   for (const ent of entities) {
@@ -4470,7 +4497,7 @@ export function renderMapleParadeScene(
         drawPixelGlow(
           ctx,
           state.playerX,
-          MAPLE_FLOOR_Y + 1,
+          floorY + 1,
           23 * pulse,
           7.5 * pulse,
           '#fbbf24',
@@ -4480,7 +4507,7 @@ export function renderMapleParadeScene(
         drawPixelEllipseRing(
           ctx,
           Math.round(state.playerX),
-          MAPLE_FLOOR_Y + 1,
+          floorY + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
           'rgba(254, 240, 138, 0.8)',
@@ -4490,7 +4517,7 @@ export function renderMapleParadeScene(
 
       const playerScale = 1.52;
       ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(MAPLE_FLOOR_Y - state.playerHopY));
+      ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
       ctx.scale(playerScale, playerScale);
       drawWorldCharacter(
         ctx,
@@ -4507,7 +4534,7 @@ export function renderMapleParadeScene(
       // Player's crisp native 1280×720 hand-held Red Festival Paper Lantern & Crimson Wagasa!
       const dir = state.facing === 'right' ? 1 : -1;
       const lx = Math.round((state.playerX + dir * Math.round(10 * playerScale)) * 2);
-      const ly = Math.round((MAPLE_FLOOR_Y - state.playerHopY - Math.round(23 * playerScale)) * 2);
+      const ly = Math.round((floorY - state.playerHopY - Math.round(23 * playerScale)) * 2);
 
       ctx.save();
       ctx.scale(0.5, 0.5);
@@ -4528,7 +4555,7 @@ export function renderMapleParadeScene(
         drawHiResWagasaSide(
           ctx,
           (state.playerX - dir * 5) * 2,
-          (MAPLE_FLOOR_Y - state.playerHopY - 62) * 2,
+          (floorY - state.playerHopY - 62) * 2,
           44,
           '#dc2626',
           '#991b1b',
@@ -4556,7 +4583,7 @@ export function renderMapleParadeScene(
   ctx.save();
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
-  drawForegroundSillHiRes(ctx);
+  drawForegroundSillHiRes(ctx, drewHd);
   ctx.restore();
 
   // 7b. Oumagatoki Crimson Vignette & Floor Mist (ZERO in peaceful Act 1 start; full dread once Otherworld shifts!)
@@ -4571,7 +4598,7 @@ export function renderMapleParadeScene(
   // 8. Top Unobstructed Emote Bubbles & Compact Non-Overlapping Nameplates
   for (const actor of state.actors) {
     if (actor.emote && actor.emote !== 'none') {
-      const headTopY = Math.max(16, Math.round(actor.y - actor.hopOffset) - 94);
+      const headTopY = Math.max(16, Math.round(actor.y + floorDelta - actor.hopOffset) - 94);
       const ex = Math.round(actor.x + (actor.isSpeaking ? 18 : 0));
       drawFolkloreEmoteBubble(ctx, ex, headTopY, actor.emote, state.time);
     }

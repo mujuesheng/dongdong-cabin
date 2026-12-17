@@ -61,6 +61,7 @@ import {
   DINING_POISON_WINE_RECT,
   HALL_FIREPLACE_HAUNT_RECT,
   MANOR_FLOOR_Y,
+  getManorFloorY,
   MANOR_H,
   MANOR_W,
   STUDY_FIREBOX_RECT,
@@ -649,13 +650,14 @@ export function SnowstormManorGame({
         }
       }
 
+      const curFloorY = getManorFloorY(s.roomId);
       if (beat.speakerId === 'player') {
         const pxTarget = s.walkTargetX ?? s.playerX;
-        setBubbleAnchor({ x: pxTarget, y: MANOR_FLOOR_Y - 90 });
+        setBubbleAnchor({ x: pxTarget, y: curFloorY - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
+          setBubbleAnchor({ x: sp.targetX, y: curFloorY + (sp.y - MANOR_FLOOR_Y) - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -1816,7 +1818,8 @@ export function SnowstormManorGame({
                     h: nextClueOrMini.h,
                   },
                   visibleActors,
-                  s.caskSlide
+                  s.caskSlide,
+                  s.roomId
                 );
                 propTarget = {
                   x: Math.round(fitted.x + fitted.w / 2),
@@ -1851,7 +1854,8 @@ export function SnowstormManorGame({
                       h: nextSuspect.h,
                     },
                     visibleActors,
-                    s.caskSlide
+                    s.caskSlide,
+                    s.roomId
                   );
                   propTarget = {
                     x: Math.round(fitted.x + fitted.w / 2),
@@ -2015,7 +2019,8 @@ export function SnowstormManorGame({
               h.kind,
               { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
               visibleActors,
-              s.caskSlide
+              s.caskSlide,
+              s.roomId
             );
       const isActiveMinigame =
         Boolean(h.minigameId) && !completedMinigamesRef.current.includes(h.minigameId!);

@@ -57,6 +57,22 @@ export const ZOO_W = 640;
 export const ZOO_H = 360;
 export const ZOO_FLOOR_Y = 278;
 
+/**
+ * Pixel-verified ground floor baseline Y (logical 640×360) for each 1280×720 HD Zoo backdrop.
+ * Shifts actors & player squarely onto the walkable stone plaza / wooden floor instead of fences, benches, or desks.
+ */
+const ZOO_HD_FLOOR_Y: Record<ZooZoneId, number> = {
+  gate_plaza: 308,
+  rabbit_deer_lane: 306,
+  whale_aquarium: 312,
+  lion_statue_square: 306,
+  staff_archive: 316,
+};
+
+export function getZooFloorY(zoneId: ZooZoneId): number {
+  return ZOO_HD_FLOOR_Y[zoneId] ?? ZOO_FLOOR_Y;
+}
+
 const HIRES_W = 1280;
 const HIRES_H = 720;
 const OUTLINE = '#120b1e';
@@ -92,26 +108,26 @@ export interface ZooRect {
  * Shared by both hint-bracket rendering AND 2D canvas click hit-testing.
  */
 export const ZOO_PROP_RECTS: Record<string, ZooRect> = {
-  hs_visitor_rules_board: { x: 232, y: 214, w: 56, h: 68 },
+  hs_visitor_rules_board: { x: 234, y: 214, w: 54, h: 68 },
   hs_altered_zoo_map: { x: 170, y: 214, w: 60, h: 68 },
-  hs_pinecone_badge: { x: 334, y: 238, w: 20, h: 16 },
-  hs_aquarium_log: { x: 249, y: 196, w: 78, h: 62 },
-  hs_lion_pedestal_note: { x: 254, y: 168, w: 39, h: 44 },
-  hs_midnight_projector_reel: { x: 311, y: 171, w: 42, h: 36 },
+  hs_pinecone_badge: { x: 416, y: 232, w: 98, h: 48 },
+  hs_aquarium_log: { x: 222, y: 234, w: 54, h: 66 },
+  hs_lion_pedestal_note: { x: 198, y: 170, w: 58, h: 58 },
+  hs_midnight_projector_reel: { x: 254, y: 228, w: 130, h: 64 },
 };
 
 export const ZOO_MECHANISM_RECTS = {
-  sonar_breaker: { x: 364, y: 200, w: 32, h: 57 } as ZooRect,
-  lion_paw_switch_closed: { x: 252, y: 214, w: 48, h: 44 } as ZooRect,
-  lion_paw_switch_open: { x: 252, y: 214, w: 72, h: 44 } as ZooRect,
+  sonar_breaker: { x: 420, y: 192, w: 34, h: 66 } as ZooRect,
+  lion_paw_switch_closed: { x: 196, y: 228, w: 66, h: 48 } as ZooRect,
+  lion_paw_switch_open: { x: 196, y: 228, w: 88, h: 48 } as ZooRect,
 } as const;
 
 /** Exact 1:1 logical (640×360) bounding boxes of the 2 playable 16+ Taboo Jumpscare Traps. */
 export const ZOO_TABOO_TRAP_RECTS = {
-  /** Whale Aquarium pulsing crimson emergency pressure valve on left tank mullion (center ~176, 212) */
-  whale_pressure_valve: { x: 162, y: 196, w: 28, h: 32 } as ZooRect,
-  /** Lion Statue Square chained dark-iron forbidden employee door (center ~86, 196) */
-  black_cloak_door: { x: 64, y: 148, w: 44, h: 96 } as ZooRect,
+  /** Whale Aquarium pulsing crimson emergency pressure valve on left tank pillar (center ~191, 215) */
+  whale_pressure_valve: { x: 176, y: 194, w: 30, h: 42 } as ZooRect,
+  /** Lion Statue Square chained dark-iron forbidden employee stone arch doorway */
+  black_cloak_door: { x: 58, y: 148, w: 54, h: 126 } as ZooRect,
 } as const;
 
 export function getZooActorHitRect(actorX: number, actorY: number): ZooRect {
@@ -3115,14 +3131,15 @@ function drawZooActorSprite(
   ctx: CanvasRenderingContext2D,
   actor: ZooRenderActor,
   state: ZooRenderState,
-  timeMs: number
+  timeMs: number,
+  floorDeltaY = 0
 ): void {
   const spriteId = ZOO_SPECIES_TO_SPRITE[actor.species];
   const seed = actor.id.length * 1.7 + actor.name.charCodeAt(0) * 0.03;
   const vx = actor.vx ?? 0;
   const isWalking = actor.walking || Math.abs(vx) > 12;
   const walkBob = isWalking ? Math.abs(Math.sin(state.time * 12 + seed)) * 3.0 : 0;
-  const drawY = Math.round(actor.y - actor.hopOffset - walkBob);
+  const drawY = Math.round(actor.y + floorDeltaY - actor.hopOffset - walkBob);
 
   const staffHsId = `hs_talk_${actor.id}`;
   const highlight =
@@ -3189,7 +3206,11 @@ function drawZooEmoteBubble(
   }
 }
 
-function drawZooActorOverlays(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
+function drawZooActorOverlays(
+  ctx: CanvasRenderingContext2D,
+  state: ZooRenderState,
+  floorDeltaY = 0
+): void {
   if (!state.actors.length) return;
 
   ctx.save();
@@ -3219,11 +3240,12 @@ function drawZooActorOverlays(ctx: CanvasRenderingContext2D, state: ZooRenderSta
     const { actor, pillW, x: pillX } = item;
     const speaking = Boolean(actor.isSpeaking);
     const pillH = 13;
-    const pillY = Math.round(actor.y) + 6;
+    const ay = actor.y + floorDeltaY;
+    const pillY = Math.min(ZOO_H - 18, Math.round(ay) + 6);
 
     // 1. Crisp Emote Bubble cleanly above HD-256 sprite crown
     if (actor.emote && actor.emote !== 'none') {
-      const emoteTopY = Math.max(16, Math.round(actor.y - 98 - actor.hopOffset));
+      const emoteTopY = Math.max(16, Math.round(ay - 98 - actor.hopOffset));
       const ex = actor.x + (speaking ? 18 : 0);
       drawZooEmoteBubble(ctx, ex, emoteTopY, actor.emote, state.time);
     }
@@ -3321,7 +3343,12 @@ function drawZoneGates(
   }
 }
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number): void {
+function drawWalkTargetBeacon(
+  ctx: CanvasRenderingContext2D,
+  targetX: number,
+  time: number,
+  floorY = ZOO_FLOOR_Y
+): void {
   const pulse = (time * 1.8) % 1;
   const rx = Math.round(7 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
@@ -3330,9 +3357,9 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
   ctx.strokeStyle = `rgba(125, 211, 252, ${alpha.toFixed(2)})`;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(Math.round(targetX), ZOO_FLOOR_Y + 1, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(Math.round(targetX), floorY + 1, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
-  rect(ctx, Math.round(targetX) - 2, ZOO_FLOOR_Y, 4, 2, '#e0f2fe');
+  rect(ctx, Math.round(targetX) - 2, floorY, 4, 2, '#e0f2fe');
   ctx.restore();
 }
 
@@ -3644,7 +3671,11 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
   ctx.restore();
 }
 
-function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
+function drawPlayerNameplate(
+  ctx: CanvasRenderingContext2D,
+  state: ZooRenderState,
+  floorY = ZOO_FLOOR_Y
+): void {
   if (!state.playerName) return;
   const label = state.playerName;
   const speaking = state.playerSpeaking;
@@ -3658,7 +3689,7 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: ZooRenderStat
   const pillX = Math.max(6, Math.min(ZOO_W - pillW - 6, Math.round(cx - pillW / 2)));
   // Place cleanly below feet; if overlapping an NPC standing right next to player, step down cleanly
   const overlapsNpc = state.actors.some((a) => Math.abs(a.x - state.playerX) < pillW * 0.68);
-  const pillY = overlapsNpc ? ZOO_FLOOR_Y + 21 : ZOO_FLOOR_Y + 6;
+  const pillY = Math.min(ZOO_H - 16, overlapsNpc ? floorY + 21 : floorY + 6);
 
   drawSteppedPill(
     ctx,
@@ -3682,9 +3713,14 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: ZooRenderStat
   ctx.restore();
 }
 
-function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
+function drawZooAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  state: ZooRenderState,
+  floorY = ZOO_FLOOR_Y
+): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
+  const floorDeltaY = floorY - ZOO_FLOOR_Y;
 
   const horrorAmt = clamp01(state.horrorIntensity ?? 0);
   let darkAlpha =
@@ -3706,13 +3742,13 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
       mCtx.fillRect(0, 0, ZOO_W, ZOO_H);
 
       mCtx.globalCompositeOperation = 'destination-out';
-      const py = ZOO_FLOOR_Y - 26 - state.playerHopY;
+      const py = floorY - 26 - state.playerHopY;
       drawLayeredGlow(mCtx, state.playerX, py, 96, 80, 0, 0, 0, 0.92, 4);
       for (const actor of state.actors) {
         drawLayeredGlow(
           mCtx,
           actor.x,
-          actor.y - 28,
+          actor.y + floorDeltaY - 28,
           actor.isSpeaking ? 76 : 56,
           actor.isSpeaking ? 64 : 48,
           0,
@@ -4162,8 +4198,14 @@ function buildZooPixelcorePreset(state: ZooRenderState): PixelcoreLightingPreset
   }
 }
 
-function drawForegroundCurb(ctx: CanvasRenderingContext2D): void {
+function drawForegroundCurb(ctx: CanvasRenderingContext2D, isHd = false): void {
   beginHiRes(ctx);
+  if (isHd) {
+    rect(ctx, 0, HIRES_H - 8, HIRES_W, 8, 'rgba(7, 11, 20, 0.72)');
+    rect(ctx, 0, HIRES_H - 10, HIRES_W, 2, 'rgba(56, 189, 248, 0.28)');
+    endHiRes(ctx);
+    return;
+  }
   rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
   drawBevelPanel(ctx, 0, 634, HIRES_W, 10, '#1e293b', '#04070d', 2);
   rect(ctx, 0, 644, HIRES_W, 2, '#38bdf8');
@@ -4195,12 +4237,12 @@ function drawZooHdLiveMechanisms(
     }
 
     case 'rabbit_deer_lane': {
-      // Park lamps, glowing mushroom lanterns & glinting pinecone badge (hi-res 688, 492)
+      // Park lamps & glinting pinecone badge resting on the right wooden bench (hi-res 930, 500)
       const pulse = 0.84 + 0.16 * Math.sin(t * 4.5);
-      for (const mx of [296, 636, 982]) {
-        drawLayeredPixelGlow(ctx, mx, 412, 34 * pulse, 26 * pulse, 251, 191, 36, 0.22, 3);
+      for (const mx of [126, 488, 840]) {
+        drawLayeredPixelGlow(ctx, mx, 434, 34 * pulse, 26 * pulse, 251, 191, 36, 0.22, 3);
       }
-      drawLayeredPixelGlow(ctx, 688, 492, 24 * pulse, 18 * pulse, 56, 189, 248, 0.3 * pulse, 3);
+      drawLayeredPixelGlow(ctx, 930, 500, 26 * pulse, 18 * pulse, 56, 189, 248, 0.34 * pulse, 3);
       break;
     }
 
@@ -4214,10 +4256,10 @@ function drawZooHdLiveMechanisms(
         drawPixelArc(ctx, bx, by, b % 3 === 0 ? 5 : 3, b % 3 === 0 ? 5 : 3, 0, Math.PI * 2, 'rgba(186, 230, 253, 0.6)', 1, 12);
       }
 
-      // Taboo Trap ①: Pulsing Crimson Emergency Pressure Valve (hi-res 352, 424)
+      // Taboo Trap ①: Pulsing Crimson Emergency Pressure Valve on left tank pillar (hi-res 382, 430)
       {
-        const vx = 352;
-        const vy = 424;
+        const vx = 382;
+        const vy = 430;
         const trapArmed = !state.whaleSonarSolved;
         const vHover = state.hoveredHotspotId === 'taboo_whale_valve';
         const alarmPulse = 0.55 + 0.45 * Math.sin(t * 7.2);
@@ -4242,16 +4284,16 @@ function drawZooHdLiveMechanisms(
         rect(ctx, vx - 3, vy - 31, 6, 4, trapArmed ? (alarmPulse > 0.52 ? '#ef4444' : '#7f1d1d') : '#10b981');
       }
 
-      // Live Sonar Waveform Console bars (hi-res 582..636, 399..411)
-      rect(ctx, 582, 399, 54, 12, '#082f49');
-      for (let bar = 0; bar < 8; bar++) {
+      // Live Sonar Waveform Console strip fitted onto the real wooden lectern podium (hi-res 474..524, 492..504)
+      rect(ctx, 474, 492, 50, 12, '#082f49');
+      for (let bar = 0; bar < 7; bar++) {
         const bh = 3 + Math.round((0.5 + 0.5 * Math.sin(t * 5 + bar * 0.9)) * 7);
-        rect(ctx, 586 + bar * 6, 410 - bh, 4, bh, '#38bdf8');
+        rect(ctx, 478 + bar * 6, 503 - bh, 4, bh, '#38bdf8');
       }
 
-      // Interactive Bronze Sonar Master Breaker Lever (hi-res bx=728, by=400)
-      const bx = 728;
-      const by = 400;
+      // Interactive Bronze Sonar Master Breaker Lever mounted on right tank pillar (hi-res bx=842, by=386)
+      const bx = 842;
+      const by = 386;
       const faultPulse = 0.55 + 0.45 * Math.sin(t * 8.0);
       drawBevelPanel(ctx, bx, by, 64, 114, '#5a3d1e', '#140c04', 3);
       drawBevelPanel(ctx, bx + 6, by + 8, 52, 98, '#293548', '#090d16', 2);
@@ -4279,64 +4321,46 @@ function drawZooHdLiveMechanisms(
     }
 
     case 'lion_statue_square': {
-      // Taboo Trap ②: Chained Forbidden Employee Door warning pulse & slit eyes (hi-res dx=128, dy=298)
+      // Taboo Trap ②: Chained Forbidden Employee Stone Arch Doorway warning pulse & slit eyes (hi-res 120..220, 300..540)
       const trapArmed = !state.staffRoomUnlocked;
       const dHover = state.hoveredHotspotId === 'taboo_black_cloak_door';
       const dreadPulse = 0.55 + 0.45 * Math.sin(t * 5.8);
       if (trapArmed) {
-        drawLayeredPixelGlow(ctx, 172, 332, Math.round((dHover ? 62 : 48) * (0.9 + 0.12 * dreadPulse)), 26, 239, 68, 68, (dHover ? 0.36 : 0.22) * dreadPulse, 3);
+        drawLayeredPixelGlow(ctx, 170, 386, Math.round((dHover ? 64 : 48) * (0.9 + 0.12 * dreadPulse)), 32, 239, 68, 68, (dHover ? 0.38 : 0.22) * dreadPulse, 3);
         if (t % 6.5 > 2.2 && t % 6.5 < 4.6) {
-          rect(ctx, 207, 372, 2, 2, '#f8fafc');
-          rect(ctx, 207, 380, 2, 2, '#ef4444');
+          rect(ctx, 162, 378, 3, 3, '#f8fafc');
+          rect(ctx, 176, 378, 3, 3, '#ef4444');
         }
       }
 
-      // White Lion Statue #2 Interactive Stone Paw Switch & Sliding Marble Pedestal Drawer (hi-res x=548)
+      // White Lion Statue #1 Interactive Sliding Marble Pedestal Drawer (aligned 1:1 to real HD stone base hi-res x=416..498, y=476..534)
       const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
       if (lionSlide > 0.01) {
-        drawWhiteLionStatueHiRes(ctx, 548, true, true, t, lionSlide);
+        const slidePx = Math.round(lionSlide * 36);
+        drawBevelPanel(ctx, 424 + slidePx, 486, 64, 34, '#cbd5e1', '#1e293b', 2);
+        rect(ctx, 434 + slidePx, 496, 44, 14, '#0f172a');
+        drawLayeredPixelGlow(ctx, 456 + slidePx, 503, 32, 18, 52, 211, 153, 0.45 * lionSlide, 3);
+        rect(ctx, 446 + slidePx, 500, 20, 6, '#34d399');
       }
 
-      // Far-Right 0404 Archive Spiked Portcullis Gate Lifting Upward (hi-res archX=1096, archY=304)
+      // Far-Right 0404 Archive Keypad & glowing status emblem (clear of right white lion statue, hi-res x=1174..1254)
       const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
-      const archX = 1096;
-      const archY = 304;
-      const archW = 96;
-      const archH = 208;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(archX, archY, archW, archH);
-      ctx.clip();
-      const warmBg = lerpRgb([14, 22, 38], [98, 56, 24], gateLift);
-      rect(ctx, archX, archY, archW, archH, warmBg);
-      if (gateLift > 0.03) {
-        drawLayeredPixelGlow(ctx, 1144, archY + 112, 68, 96, 251, 191, 36, 0.44 * gateLift, 4);
-      }
-      const liftHiRes = Math.round(gateLift * 156);
-      const gateTopY = archY - liftHiRes;
-      const gateBotY = archY + archH - 12 - liftHiRes;
-      for (let i = 0; i < 6; i++) {
-        const bx = archX + 10 + i * 15;
-        rect(ctx, bx, gateTopY, 6, gateBotY - gateTopY, '#334155');
-        rect(ctx, bx + 1, gateBotY, 4, 8, '#64748b');
-      }
-      const lockY = gateTopY + 82;
       const unlocked = state.staffRoomUnlocked || gateLift > 0.15;
-      drawBevelPanel(ctx, 1116, lockY, 56, 30, unlocked ? '#065f46' : '#1c0b12', unlocked ? '#10b981' : '#ef4444', 2);
+      if (gateLift > 0.03) {
+        drawLayeredPixelGlow(ctx, 1220, 420, 62, 92, 251, 191, 36, 0.42 * gateLift, 4);
+      }
+      drawBevelPanel(ctx, 1184, 392, 58, 30, unlocked ? '#065f46' : '#1c0b12', unlocked ? '#10b981' : '#ef4444', 2);
       ctx.fillStyle = unlocked ? '#6ee7b7' : '#fca5a5';
       ctx.font = 'bold 13px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(unlocked ? '0404' : '----', 1144, lockY + 15);
-      ctx.restore();
-
-      // Wall Keypad LED Status (RED locked -> EMERALD unlocked)
+      ctx.fillText(unlocked ? '0404' : '----', 1213, 407);
       const ledPulse = 0.55 + 0.45 * Math.sin(t * 6.8);
-      rect(ctx, 1081, 388, 10, 6, unlocked ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
+      rect(ctx, 1208, 382, 10, 6, unlocked ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
       drawLayeredPixelGlow(
         ctx,
-        1086,
-        391,
+        1213,
+        385,
         unlocked ? 26 : 22,
         unlocked ? 20 : 16,
         unlocked ? 16 : 239,
@@ -4349,27 +4373,29 @@ function drawZooHdLiveMechanisms(
     }
 
     case 'staff_archive': {
-      // Emerald banker's lamp glow + Spinning Projector Film Reels + Starlight Whale Hologram Beam
-      drawLayeredPixelGlow(ctx, 550, 384, 92, 72, 251, 191, 36, 0.28, 4);
+      // Emerald banker's lamp glow right on the real desk lamp (hi-res 560, 488)
+      drawLayeredPixelGlow(ctx, 560, 488, 86, 66, 251, 191, 36, 0.28, 4);
+      // Spinning projector film reels resting on the right edge of the wooden desk (hi-res 694, 496 & 726, 496)
       const reelAngle = t * (state.projectorLit ? 5.6 : 1.3);
-      for (const rcx of [638, 672]) {
-        fillPixelEllipse(ctx, rcx, 358, 14, 14, '#d97706');
-        fillPixelEllipse(ctx, rcx, 358, 9, 9, '#1e293b');
+      for (const rcx of [694, 726]) {
+        fillPixelEllipse(ctx, rcx, 496, 12, 12, '#d97706');
+        fillPixelEllipse(ctx, rcx, 496, 8, 8, '#1e293b');
         for (let sp = 0; sp < 3; sp++) {
           const a = reelAngle + (sp * Math.PI * 2) / 3;
-          drawPixelLine(ctx, rcx, 358, rcx + Math.cos(a) * 11, 358 + Math.sin(a) * 11, '#fde047', 2);
+          drawPixelLine(ctx, rcx, 496, rcx + Math.cos(a) * 9, 496 + Math.sin(a) * 9, '#fde047', 2);
         }
-        fillPixelEllipse(ctx, rcx, 358, 3, 3, '#fef9c3');
+        fillPixelEllipse(ctx, rcx, 496, 3, 3, '#fef9c3');
       }
+      // Starlight Whale Hologram projected cleanly onto the actual right-side blank projection screen (hi-res x=824..1136, y=236..472)
       if (state.projectorLit || state.stageCue === 'projector_beam' || state.stageCue === 'dawn_opening') {
         const pulse = 0.86 + 0.14 * Math.sin(t * 4.8);
-        drawLightCone(ctx, 700, 386, 18, 224, 204, 125, 211, 252, 0.24 * pulse, 164);
-        const hx = 828 + Math.round(Math.sin(t * 2) * 12);
-        const hy = 308 + Math.round(Math.cos(t * 2.4) * 8);
-        drawLayeredPixelGlow(ctx, hx, hy, 72, 34, 56, 189, 248, 0.32 * pulse, 4);
-        fillPixelEllipse(ctx, hx, hy, 40, 14, 'rgba(186,230,253,0.78)');
-        fillPixelEllipse(ctx, hx + 12, hy + 4, 24, 8, 'rgba(240,249,255,0.84)');
-        rect(ctx, hx - 52, hy - 10, 14, 20, 'rgba(125,211,252,0.75)');
+        drawLightCone(ctx, 738, 492, 18, 240, 210, 125, 211, 252, 0.2 * pulse, 150);
+        const hx = 980 + Math.round(Math.sin(t * 2) * 14);
+        const hy = 354 + Math.round(Math.cos(t * 2.4) * 10);
+        drawLayeredPixelGlow(ctx, hx, hy, 82, 38, 56, 189, 248, 0.34 * pulse, 4);
+        fillPixelEllipse(ctx, hx, hy, 44, 15, 'rgba(186,230,253,0.82)');
+        fillPixelEllipse(ctx, hx + 14, hy + 4, 26, 9, 'rgba(240,249,255,0.88)');
+        rect(ctx, hx - 56, hy - 11, 15, 22, 'rgba(125,211,252,0.78)');
       }
       break;
     }
@@ -4433,8 +4459,10 @@ export function renderMidnightZooZone(
   drawZoneGates(ctx, state, drewHdZoo);
 
   // 3. Click-to-walk floor ripple
+  const floorY = drewHdZoo ? getZooFloorY(state.zoneId) : ZOO_FLOOR_Y;
+  const floorDeltaY = floorY - ZOO_FLOOR_Y;
   if (state.walkTargetX !== null) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
   }
 
   // 4. Glowing Rule Clue & Staff Beacons (empty during cutscenes!)
@@ -4448,23 +4476,23 @@ export function renderMidnightZooZone(
 
   const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
     kind: 'actor',
-    y: actor.y,
+    y: actor.y + floorDeltaY,
     order: idx,
     actor,
   }));
-  entities.push({ kind: 'player', y: ZOO_FLOOR_Y, order: 10000 });
+  entities.push({ kind: 'player', y: floorY, order: 10000 });
   entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
   for (const ent of entities) {
     if (ent.kind === 'actor') {
-      drawZooActorSprite(ctx, ent.actor, state, timeMs);
+      drawZooActorSprite(ctx, ent.actor, state, timeMs, floorDeltaY);
     } else {
       if (state.playerSpeaking) {
         const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
         drawLayeredGlow(
           ctx,
           state.playerX,
-          ZOO_FLOOR_Y + 1,
+          floorY + 1,
           22 * pulse,
           7.5 * pulse,
           251,
@@ -4479,7 +4507,7 @@ export function renderMidnightZooZone(
         ctx.beginPath();
         ctx.ellipse(
           Math.round(state.playerX),
-          ZOO_FLOOR_Y + 1,
+          floorY + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
           0,
@@ -4492,7 +4520,7 @@ export function renderMidnightZooZone(
 
       const playerScale = 1.52;
       ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(ZOO_FLOOR_Y - state.playerHopY));
+      ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
       ctx.scale(playerScale, playerScale);
       drawWorldCharacter(
         ctx,
@@ -4510,7 +4538,7 @@ export function renderMidnightZooZone(
       if (state.zoneId !== 'staff_archive') {
         const dir = state.facing === 'right' ? 1 : -1;
         const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
-        const ly = Math.round(ZOO_FLOOR_Y - state.playerHopY - Math.round(22 * playerScale));
+        const ly = Math.round(floorY - state.playerHopY - Math.round(22 * playerScale));
         bevelRect(ctx, lx - 3, ly - 3, 6, 8, '#0284c7', '#082f49');
         rect(ctx, lx - 1, ly - 1, 3, 4, '#e0f2fe');
         drawLayeredGlow(ctx, lx, ly + 1, 24, 20, 56, 189, 248, 0.26, 3);
@@ -4519,17 +4547,17 @@ export function renderMidnightZooZone(
   }
 
   // 6. Moonlight Atmosphere & Sunrise Finale Rays
-  drawZooAtmosphere(ctx, state);
+  drawZooAtmosphere(ctx, state, floorY);
 
   // 6B. Pixelcore 2D Scene Lighting, Bioluminescent Aquarium Shafts, Crevice Occlusion & Gothic Iron Framing
   applyPixelcoreSceneLighting(ctx, ZOO_W, ZOO_H, state.time, buildZooPixelcorePreset(state));
 
   // 7. Foreground Architectural Curb
-  drawForegroundCurb(ctx);
+  drawForegroundCurb(ctx, drewHdZoo);
 
   // 8. Unobstructed Emote Bubbles & Crisp Non-Overlapping Nameplates
-  drawZooActorOverlays(ctx, state);
-  drawPlayerNameplate(ctx, state);
+  drawZooActorOverlays(ctx, state, floorDeltaY);
+  drawPlayerNameplate(ctx, state, floorY);
 
   endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, ZOO_W, ZOO_H);
 

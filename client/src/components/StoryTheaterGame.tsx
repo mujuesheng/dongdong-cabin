@@ -34,6 +34,7 @@ import {
 import {
   STAGE_H,
   STAGE_W,
+  getStoryEffectiveWalkBounds,
   renderStoryActorPreview,
   renderStoryStage,
 } from '../lib/storyTheaterRenderer';
@@ -409,31 +410,37 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // ---- Initialize Act Helpers ----
   const initLiveActorsFromAct = useCallback((act: StoryActDef) => {
-    liveRef.current.actors = act.actors.map((a) => ({
-      id: a.id,
-      name: a.name,
-      title: a.title,
-      species: a.species,
-      x: a.x,
-      y: a.y,
-      facing: a.facing,
-      pose: a.pose ?? 'idle',
-      emote: a.emote ?? 'none',
-      isPlayer: a.isPlayer,
-      outfitColor: a.outfitColor,
-      layer: a.layer ?? 'stage',
-      walking: false,
-      hopOffset: 0,
-      isSpeaking: false,
-      targetX: null,
-      targetY: null,
-      hopTimer: 0,
-      hopDuration: 0.36,
-      vx: 0,
-      vy: 0,
-      squashY: 1,
-      dustTimer: 0,
-    }));
+    const effBounds = getStoryEffectiveWalkBounds(act.stage, act.walkBounds);
+    liveRef.current.actors = act.actors.map((a) => {
+      const layer = a.layer ?? 'stage';
+      const ax = layer === 'stage' ? clamp(a.x, effBounds.minX, effBounds.maxX) : a.x;
+      const ay = layer === 'stage' ? clamp(a.y, effBounds.minY, effBounds.maxY) : a.y;
+      return {
+        id: a.id,
+        name: a.name,
+        title: a.title,
+        species: a.species,
+        x: ax,
+        y: ay,
+        facing: a.facing,
+        pose: a.pose ?? 'idle',
+        emote: a.emote ?? 'none',
+        isPlayer: a.isPlayer,
+        outfitColor: a.outfitColor,
+        layer,
+        walking: false,
+        hopOffset: 0,
+        isSpeaking: false,
+        targetX: null,
+        targetY: null,
+        hopTimer: 0,
+        hopDuration: 0.36,
+        vx: 0,
+        vy: 0,
+        squashY: 1,
+        dustTimer: 0,
+      };
+    });
     liveRef.current.walkTarget = null;
     liveRef.current.activeFx = 'none';
     liveRef.current.fxStartTime = liveRef.current.elapsed;
@@ -519,11 +526,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     // Apply choreographed actions
     if (currentBeat.actions) {
+      const effBounds = getStoryEffectiveWalkBounds(currentAct.stage, currentAct.walkBounds);
       for (const act of currentBeat.actions) {
         const target = live.actors.find((a) => a.id === act.actorId);
         if (!target) continue;
-        if (typeof act.moveToX === 'number') target.targetX = act.moveToX;
-        if (typeof act.moveToY === 'number') target.targetY = act.moveToY;
+        if (typeof act.moveToX === 'number') {
+          target.targetX =
+            target.layer === 'stage' ? clamp(act.moveToX, effBounds.minX, effBounds.maxX) : act.moveToX;
+        }
+        if (typeof act.moveToY === 'number') {
+          target.targetY =
+            target.layer === 'stage' ? clamp(act.moveToY, effBounds.minY, effBounds.maxY) : act.moveToY;
+        }
         if (act.facing) target.facing = act.facing;
         if (act.pose) target.pose = act.pose;
         if (act.emote !== undefined) {
@@ -897,14 +911,17 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       completeWalkObjective();
       return;
     }
-    const dist = Math.hypot(player.x - obj.targetX, player.y - obj.targetY);
+    const effBounds = getStoryEffectiveWalkBounds(currentAct.stage, currentAct.walkBounds);
+    const objX = clamp(obj.targetX, effBounds.minX, effBounds.maxX);
+    const objY = clamp(obj.targetY, effBounds.minY, effBounds.maxY);
+    const dist = Math.hypot(player.x - objX, player.y - objY);
     if (dist <= obj.radius + 14) {
       completeWalkObjective();
     } else {
       // Smoothly auto-walk toward the objective beacon and trigger upon arrival!
       liveRef.current.walkTarget = {
-        x: clamp(obj.targetX, currentAct.walkBounds.minX, currentAct.walkBounds.maxX),
-        y: clamp(obj.targetY, currentAct.walkBounds.minY, currentAct.walkBounds.maxY),
+        x: objX,
+        y: objY,
         triggerOnArrive: true,
       };
       soundEngine.playClick();
@@ -928,23 +945,25 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         const lx = ((e.clientX - rect.left) / rect.width) * STAGE_W;
         const ly = ((e.clientY - rect.top) / rect.height) * STAGE_H;
 
-        const bounds = currentAct.walkBounds;
+        const bounds = getStoryEffectiveWalkBounds(currentAct.stage, currentAct.walkBounds);
         const clampedX = clamp(lx, bounds.minX, bounds.maxX);
         const clampedY = clamp(ly, bounds.minY, bounds.maxY);
 
         const obj = currentAct.walkObjective;
-        // Exact fitted ±26px comfy 2D prop hit box around (targetX, targetY)
+        const objX = obj ? clamp(obj.targetX, bounds.minX, bounds.maxX) : 0;
+        const objY = obj ? clamp(obj.targetY, bounds.minY, bounds.maxY) : 0;
+        // Exact fitted ±28px comfy 2D prop hit box around clamped floor beacon (objX, objY)
         const clickedBeacon = obj
-          ? (Math.abs(lx - obj.targetX) <= 26 && Math.abs(ly - obj.targetY) <= 26) ||
-            Math.hypot(lx - obj.targetX, ly - obj.targetY) <= obj.radius
+          ? (Math.abs(lx - objX) <= 28 && Math.abs(ly - objY) <= 28) ||
+            Math.hypot(lx - objX, ly - objY) <= obj.radius
           : false;
 
         if (clickedBeacon) {
           horrorAudio.playButtonPress();
         }
         liveRef.current.walkTarget = {
-          x: clickedBeacon && obj ? clamp(obj.targetX, bounds.minX, bounds.maxX) : clampedX,
-          y: clickedBeacon && obj ? clamp(obj.targetY, bounds.minY, bounds.maxY) : clampedY,
+          x: clickedBeacon && obj ? objX : clampedX,
+          y: clickedBeacon && obj ? objY : clampedY,
           triggerOnArrive: clickedBeacon,
         };
       }
@@ -1192,6 +1211,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           if (live.keys.up) inY -= 1;
           if (live.keys.down) inY += 1;
 
+          const effBounds = getStoryEffectiveWalkBounds(currentAct.stage, currentAct.walkBounds);
           const moveSpeed = 148;
           if (inX !== 0 || inY !== 0) {
             const mag = Math.hypot(inX, inY);
@@ -1200,16 +1220,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             const accelLerp = Math.min(1, dt * 15);
             player.vx += (desiredVx - player.vx) * accelLerp;
             player.vy += (desiredVy - player.vy) * accelLerp;
-            player.x = clamp(
-              player.x + player.vx * dt,
-              currentAct.walkBounds.minX,
-              currentAct.walkBounds.maxX
-            );
-            player.y = clamp(
-              player.y + player.vy * dt,
-              currentAct.walkBounds.minY,
-              currentAct.walkBounds.maxY
-            );
+            player.x = clamp(player.x + player.vx * dt, effBounds.minX, effBounds.maxX);
+            player.y = clamp(player.y + player.vy * dt, effBounds.minY, effBounds.maxY);
             if (inX !== 0) player.facing = inX > 0 ? 'right' : 'left';
             player.walking = true;
             player.pose = 'walk';
@@ -1258,16 +1270,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   completeWalkObjective();
                 }
               } else {
-                player.x = clamp(
-                  player.x + stepX,
-                  currentAct.walkBounds.minX,
-                  currentAct.walkBounds.maxX
-                );
-                player.y = clamp(
-                  player.y + stepY,
-                  currentAct.walkBounds.minY,
-                  currentAct.walkBounds.maxY
-                );
+                player.x = clamp(player.x + stepX, effBounds.minX, effBounds.maxX);
+                player.y = clamp(player.y + stepY, effBounds.minY, effBounds.maxY);
                 if (Math.abs(dx) > 1.5) player.facing = dx > 0 ? 'right' : 'left';
                 player.walking = true;
                 player.pose = 'walk';
@@ -1280,16 +1284,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             player.vy += (0 - player.vy) * decelLerp;
             const speed = Math.hypot(player.vx, player.vy);
             if (speed > 8) {
-              player.x = clamp(
-                player.x + player.vx * dt,
-                currentAct.walkBounds.minX,
-                currentAct.walkBounds.maxX
-              );
-              player.y = clamp(
-                player.y + player.vy * dt,
-                currentAct.walkBounds.minY,
-                currentAct.walkBounds.maxY
-              );
+              player.x = clamp(player.x + player.vx * dt, effBounds.minX, effBounds.maxX);
+              player.y = clamp(player.y + player.vy * dt, effBounds.minY, effBounds.maxY);
               player.walking = true;
             } else {
               player.vx = 0;
@@ -1299,10 +1295,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             }
           }
 
-          // Check distance to walk objective beacon
+          // Check distance to clamped walk objective beacon
           const obj = currentAct.walkObjective;
           if (obj) {
-            const dist = Math.hypot(player.x - obj.targetX, player.y - obj.targetY);
+            const objX = clamp(obj.targetX, effBounds.minX, effBounds.maxX);
+            const objY = clamp(obj.targetY, effBounds.minY, effBounds.maxY);
+            const dist = Math.hypot(player.x - objX, player.y - objY);
             const isNear = dist <= obj.radius + 16;
             if (isNear !== prevNear) {
               prevNear = isNear;
@@ -1360,6 +1358,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             : null;
 
           const isClimaxAct = currentAct.id === climaxSpec.actId;
+          const renderBounds = getStoryEffectiveWalkBounds(currentAct.stage, currentAct.walkBounds);
+          const clampedWalkObj =
+            phase === 'playing' && actStep === 'walk' && currentAct.walkObjective
+              ? {
+                  ...currentAct.walkObjective,
+                  targetX: clamp(currentAct.walkObjective.targetX, renderBounds.minX, renderBounds.maxX),
+                  targetY: clamp(currentAct.walkObjective.targetY, renderBounds.minY, renderBounds.maxY),
+                }
+              : null;
 
           renderStoryStage(ctx, {
             stage: currentAct.stage,
@@ -1367,7 +1374,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             bgmMood: currentAct.bgmMood,
             time: live.elapsed,
             actors: live.actors,
-            walkObjective: phase === 'playing' && actStep === 'walk' ? currentAct.walkObjective : null,
+            walkObjective: clampedWalkObj,
             walkTargetPos: phase === 'playing' && actStep === 'walk' ? live.walkTarget : null,
             walkObjectiveNear: prevNear,
             showHints: showHintsRef.current,

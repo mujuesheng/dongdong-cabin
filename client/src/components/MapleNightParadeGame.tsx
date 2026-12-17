@@ -53,6 +53,7 @@ import {
 } from '../lib/mapleParadeScript';
 import {
   MAPLE_FLOOR_Y,
+  getMapleFloorY,
   MAPLE_H,
   MAPLE_MECHANISM_RECTS,
   MAPLE_PROP_RECTS,
@@ -336,13 +337,15 @@ function hitTestRect2D(
 
 function getHotspotSpriteRect(
   hs: MapleHotspotDef,
-  actors: readonly LiveFolkActorState[]
+  actors: readonly LiveFolkActorState[],
+  sceneId?: MapleSceneId
 ): MapleSpriteRect {
   if (hs.kind === 'folk' && hs.id.startsWith('hs_talk_')) {
     const actorId = hs.id.slice('hs_talk_'.length);
     const actor = actors.find((a) => a.id === actorId && a.visible);
     if (actor) {
-      return getMapleActorSpriteRect(actor.x, actor.y);
+      const floorDeltaY = sceneId ? getMapleFloorY(sceneId) - MAPLE_FLOOR_Y : 0;
+      return getMapleActorSpriteRect(actor.x, actor.y + floorDeltaY);
     }
   }
   const exact = MAPLE_PROP_RECTS[hs.id];
@@ -696,13 +699,14 @@ export function MapleNightParadeGame({
         }
       }
 
+      const curFloorY = getMapleFloorY(s.sceneId);
       if (beat.speakerId === 'player') {
         const pxTarget = s.walkTargetX ?? s.playerX;
-        setBubbleAnchor({ x: pxTarget, y: MAPLE_FLOOR_Y - 90 });
+        setBubbleAnchor({ x: pxTarget, y: curFloorY - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
+          setBubbleAnchor({ x: sp.targetX, y: curFloorY + (sp.y - MAPLE_FLOOR_Y) - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -1606,7 +1610,7 @@ export function MapleNightParadeGame({
       if (stageModeRef.current === 'explore') {
         let bestDist = 78;
         for (const h of sc.hotspots) {
-          const box = getHotspotSpriteRect(h, s.actors);
+          const box = getHotspotSpriteRect(h, s.actors, s.sceneId);
           const d = Math.abs(s.playerX - (box.x + box.w / 2));
           if (d < bestDist) {
             bestDist = d;
@@ -1695,7 +1699,7 @@ export function MapleNightParadeGame({
           const renderHotspots: MapleRenderHotspot[] =
             stageModeRef.current === 'explore'
               ? sc.hotspots.map((h) => {
-                  const box = getHotspotSpriteRect(h, s.actors);
+                  const box = getHotspotSpriteRect(h, s.actors, s.sceneId);
                   return {
                     id: h.id,
                     kind: h.kind,
@@ -1872,7 +1876,7 @@ export function MapleNightParadeGame({
 
     // 1. Folklore hotspots & active mini-game triggers
     for (const h of sc.hotspots) {
-      const box = getHotspotSpriteRect(h, s.actors);
+      const box = getHotspotSpriteRect(h, s.actors, s.sceneId);
       const isCompleted = Boolean(
         (h.ruleId && sessionRulesRef.current.includes(h.ruleId)) ||
           (h.folkNoteId && sessionNotesRef.current.includes(h.folkNoteId))

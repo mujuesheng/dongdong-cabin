@@ -32,7 +32,7 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
-import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
 
 const TRAIN_HD_SCENE_IDS: readonly HdSceneId[] = [
   'inst_train_01_hardseat',
@@ -47,6 +47,14 @@ export const TRAIN_W = 640;
 export const TRAIN_H = 360;
 export const TRAIN_FLOOR_Y = 278;
 
+/** Pixel-verified unobstructed floor baselines for all 6 1280×720 HD K404 train carriages */
+const TRAIN_HD_FLOOR_Y: readonly number[] = [306, 298, 308, 306, 304, 306];
+
+export function getTrainFloorY(carriageIndex: number): number {
+  const idx = Math.max(0, Math.min(TRAIN_HD_SCENE_IDS.length - 1, carriageIndex));
+  return isHdSceneReady(TRAIN_HD_SCENE_IDS[idx]) ? TRAIN_HD_FLOOR_Y[idx] : TRAIN_FLOOR_Y;
+}
+
 export interface TrainRect {
   x: number;
   y: number;
@@ -54,30 +62,30 @@ export interface TrainRect {
   h: number;
 }
 
-/** Exact 2D sprite-fitted bounding rects for every painted clue prop in Carriages 01..06 */
+/** Exact 2D sprite-fitted bounding rects for every painted clue prop in Carriages 01..06 (calibrated to 1280×720 HD plates) */
 export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
   // Carriage 01: Hard Seat
-  seat12_manual: { x: 164, y: 200, w: 42, h: 68 },
-  window_frost: { x: 276, y: 72, w: 102, h: 196 },
-  seat44_note: { x: 406, y: 198, w: 40, h: 70 },
+  seat12_manual: { x: 146, y: 210, w: 50, h: 66 },
+  window_frost: { x: 264, y: 120, w: 112, h: 98 },
+  seat44_note: { x: 432, y: 210, w: 54, h: 66 },
   // Carriage 02: Dining Car
-  counter_log: { x: 122, y: 108, w: 78, h: 86 },
-  dining_menu: { x: 262, y: 184, w: 88, h: 84 },
-  service_bell: { x: 424, y: 222, w: 42, h: 56 },
+  counter_log: { x: 84, y: 192, w: 120, h: 74 },
+  dining_menu: { x: 256, y: 210, w: 84, h: 64 },
+  service_bell: { x: 422, y: 210, w: 72, h: 64 },
   // Carriage 03: Sleeper Car
-  berth_diary: { x: 108, y: 186, w: 94, h: 76 },
-  curtain_knocks: { x: 424, y: 128, w: 82, h: 138 },
+  berth_diary: { x: 108, y: 204, w: 94, h: 72 },
+  curtain_knocks: { x: 424, y: 136, w: 96, h: 138 },
   // Carriage 04: Washroom Corridor
-  red_faucet: { x: 258, y: 180, w: 70, h: 86 },
-  fog_mirror: { x: 374, y: 108, w: 76, h: 104 },
+  red_faucet: { x: 236, y: 206, w: 156, h: 74 },
+  fog_mirror: { x: 416, y: 122, w: 78, h: 146 },
   // Carriage 05: Postal Luggage Car
-  mail_manifest: { x: 76, y: 204, w: 62, h: 62 },
-  crate_inspect: { x: 308, y: 202, w: 58, h: 64 },
-  mist_vent: { x: 446, y: 202, w: 58, h: 64 },
+  mail_manifest: { x: 66, y: 196, w: 96, h: 86 },
+  crate_inspect: { x: 224, y: 170, w: 130, h: 74 },
+  mist_vent: { x: 428, y: 184, w: 82, h: 96 },
   // Carriage 06: Steam Locomotive Cab
-  conductor_log: { x: 162, y: 134, w: 96, h: 112 },
-  truth_confrontation: { x: 314, y: 196, w: 56, h: 84 },
-  dawn_brake: { x: 444, y: 162, w: 84, h: 108 },
+  conductor_log: { x: 78, y: 216, w: 96, h: 74 },
+  truth_confrontation: { x: 220, y: 198, w: 162, h: 84 },
+  dawn_brake: { x: 412, y: 206, w: 148, h: 78 },
 };
 
 /** Exact 2D sprite-fitted bounding rects for interactive mechanisms, exit doors & 16+ taboo death traps */
@@ -1936,9 +1944,14 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
 // Story Exploration Mode: Walk Beacon, Story Clue Hotspots & Exit Door Plaque
 // ============================================================================
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number) {
+function drawWalkTargetBeacon(
+  ctx: CanvasRenderingContext2D,
+  targetX: number,
+  time: number,
+  floorY = TRAIN_FLOOR_Y
+) {
   const wx = Math.round(targetX);
-  const wy = TRAIN_FLOOR_Y;
+  const wy = floorY;
 
   ctx.save();
   // Warm golden floor halo
@@ -2495,8 +2508,9 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: TrainRenderSt
   const tw = Math.ceil(ctx.measureText(label).width);
   const pillW = Math.max(36, tw + (speaking ? 16 : 12));
   const pillH = 13;
+  const floorY = getTrainFloorY(state.carriageIndex);
   const pillX = Math.max(6, Math.min(TRAIN_W - pillW - 6, Math.round(cx - pillW / 2)));
-  let pillY = TRAIN_FLOOR_Y + 6;
+  let pillY = floorY + 6;
 
   // Prevent nameplate overlap if player stands beside any visible cast NPC
   const actors = state.storyActors ?? [];
@@ -2504,13 +2518,13 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: TrainRenderSt
     const atw = Math.ceil(ctx.measureText(actor.name).width);
     const aW = Math.max(36, atw + (actor.isSpeaking ? 16 : 12));
     const aX = Math.round(actor.x - aW / 2);
-    const aY = Math.round(actor.y + 6);
+    const aY = Math.round(floorY + (actor.y - TRAIN_FLOOR_Y) + 6);
     if (
       Math.abs(pillY - aY) < pillH + 2 &&
       pillX - 2 < aX + aW &&
       pillX + pillW + 2 > aX
     ) {
-      pillY = TRAIN_FLOOR_Y + 21;
+      pillY = floorY + 21;
       break;
     }
   }
@@ -2766,7 +2780,13 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
 // Foreground Sill Framing (gives crisp diorama depth)
 // ============================================================================
 
-function drawForegroundFrame(ctx: CanvasRenderingContext2D) {
+function drawForegroundFrame(ctx: CanvasRenderingContext2D, isHd = false) {
+  if (isHd) {
+    // Sleek 4px undercarriage trim so the full 1280×720 HD carriage floor stays 100% unobstructed!
+    rect(ctx, 0, 356, TRAIN_W, 4, '#0a0d13');
+    rect(ctx, 0, 355, TRAIN_W, 1, '#334155');
+    return;
+  }
   // Lower carriage floor-frame sill (y = 318..360)
   rect(ctx, 0, 318, TRAIN_W, 42, '#0a0d13');
   rect(ctx, 0, 318, TRAIN_W, 3, '#1f2937');
@@ -3379,35 +3399,36 @@ function drawTrainHdInteractiveMechanisms(
     }
 
     case 3: {
-      // Carriage 04: Washroom — animated faucet water/blood stream (x:258, y:180), foggy mirror shimmer (x:374, y:108), fake brake (x:204, y:132), iron lever (x:560, y:146)
+      // Carriage 04: Washroom — animated twin HD sink faucets (x=282/350, y=220..244) + HD framed wall mirror (x=422..488, y=128..258)
       const dropPhase = (t * 2.3) % 1;
-      const dropY = Math.round(192 + bob + dropPhase * 18);
+      const dropY = Math.round(220 + bob + dropPhase * 20);
       if (state.faucetRed) {
-        // Pulsing crimson blood stream + basin pool + eerie red glow
-        rect(ctx, 303, 190 + bob, 3, 20, '#991b1b');
-        rect(ctx, 304, dropY, 2, 6, '#ef4444');
-        px(ctx, 304, dropY, '#fecaca');
-        rect(ctx, 272, 208 + bob, 44, 5, '#7f1d1d');
-        rect(ctx, 297, 209 + bob, 14, 2, '#dc2626');
-        drawLayeredGlow(ctx, 304, 204 + bob, 20, 14, 220, 38, 38, 0.28 * pulse, 3);
+        for (const fx of [282, 350]) {
+          rect(ctx, fx - 1, 218 + bob, 3, 22, '#991b1b');
+          rect(ctx, fx, dropY, 2, 6, '#ef4444');
+          px(ctx, fx, dropY, '#fecaca');
+          rect(ctx, fx - 14, 238 + bob, 28, 4, '#7f1d1d');
+          drawLayeredGlow(ctx, fx, 232 + bob, 18, 12, 220, 38, 38, 0.28 * pulse, 3);
+        }
       } else {
-        // Clear cyan water drip stream
-        rect(ctx, 304, dropY, 2, 5, '#7dd3fc');
-        px(ctx, 304, dropY, '#e0f2fe');
-        rect(ctx, 300, 209 + bob, 9, 2, 'rgba(125, 211, 252, 0.55)');
+        for (const fx of [282, 350]) {
+          rect(ctx, fx, dropY, 2, 5, '#7dd3fc');
+          px(ctx, fx, dropY, '#e0f2fe');
+          rect(ctx, fx - 4, 238 + bob, 9, 2, 'rgba(125, 211, 252, 0.55)');
+        }
       }
 
-      // Foggy mirror eerie silhouette shimmer & live player reflection (x:374, y:108)
-      const gx = 380;
-      const gy = 114 + bob;
-      const gw = 64;
-      const gh = 92;
+      // Foggy mirror eerie silhouette shimmer & live player reflection inside the real HD framed mirror (x=422..488, y=128..258)
+      const gx = 422;
+      const gy = 128 + bob;
+      const gw = 66;
+      const gh = 130;
       ctx.save();
       ctx.beginPath();
       ctx.rect(gx, gy, gw, gh);
       ctx.closePath();
       ctx.clip();
-      const mirrorCenterX = 412;
+      const mirrorCenterX = 455;
       const relX = state.playerX - mirrorCenterX;
       if (Math.abs(relX) < 130) {
         const eerieLag =
@@ -3669,8 +3690,12 @@ export function renderAnomalyTrainCarriage(
   drawTrainHorrorGrime(ctx, state);
 
   // 2. Floor walk-target beacon ripple (click-to-walk destination)
+  const floorY = getTrainFloorY(state.carriageIndex);
+  const drewHdCarriage = isHdSceneReady(
+    TRAIN_HD_SCENE_IDS[Math.max(0, Math.min(TRAIN_HD_SCENE_IDS.length - 1, state.carriageIndex))]
+  );
   if (state.walkTargetX != null && !state.eyesClosed) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
   }
 
   // 3. Story Clue Hotspots & Unlocked Exit Door Beacon (or legacy hotspot highlights)
@@ -3685,10 +3710,14 @@ export function renderAnomalyTrainCarriage(
     }
   }
 
-  // 4. Y-Sorted Cast + Player Layer
+  // 4. Y-Sorted Cast + Player Layer (aligned per-carriage to HD unobstructed floorY)
   const timeMs = Math.max(0, state.time * 1000);
   const hopY = state.playerHopY ?? 0;
-  const actors = state.storyActors ?? [];
+  const floorDelta = floorY - TRAIN_FLOOR_Y;
+  const actors = (state.storyActors ?? []).map((a) => ({
+    ...a,
+    y: a.y + floorDelta,
+  }));
 
   type DepthEntity =
     | { kind: 'actor'; y: number; order: number; actor: StoryRenderActor }
@@ -3700,7 +3729,7 @@ export function renderAnomalyTrainCarriage(
     order: idx,
     actor,
   }));
-  entities.push({ kind: 'player', y: TRAIN_FLOOR_Y, order: 10000 });
+  entities.push({ kind: 'player', y: floorY, order: 10000 });
   entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
   for (const ent of entities) {
@@ -3713,7 +3742,7 @@ export function renderAnomalyTrainCarriage(
       drawWorldCharacter(
         ctx,
         state.playerX,
-        TRAIN_FLOOR_Y + 4,
+        floorY + 4,
         state.character,
         state.facing,
         false,
@@ -3728,7 +3757,7 @@ export function renderAnomalyTrainCarriage(
         drawLayeredGlow(
           ctx,
           state.playerX,
-          TRAIN_FLOOR_Y + 1,
+          floorY + 1,
           22 * pulse,
           7.5 * pulse,
           251,
@@ -3743,7 +3772,7 @@ export function renderAnomalyTrainCarriage(
         ctx.beginPath();
         ctx.ellipse(
           Math.round(state.playerX),
-          TRAIN_FLOOR_Y + 1,
+          floorY + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
           0,
@@ -3758,7 +3787,7 @@ export function renderAnomalyTrainCarriage(
       const playerScale =
         state.storyActors !== undefined || state.storyClues !== undefined ? 1.52 : 1.0;
       ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(TRAIN_FLOOR_Y - hopY));
+      ctx.translate(Math.round(state.playerX), Math.round(floorY - hopY));
       if (playerScale !== 1.0) {
         ctx.scale(playerScale, playerScale);
       }
@@ -3778,7 +3807,7 @@ export function renderAnomalyTrainCarriage(
       if (state.flashlightOn && !state.eyesClosed) {
         const dir = state.facing === 'right' ? 1 : -1;
         const fx = Math.round(state.playerX + dir * Math.round(8 * playerScale));
-        const fy = Math.round(TRAIN_FLOOR_Y - hopY - Math.round(23 * playerScale));
+        const fy = Math.round(floorY - hopY - Math.round(23 * playerScale));
         bevelRect(ctx, fx - 3, fy - 2, 7, 4, '#64748b', '#0f172a');
         px(ctx, fx + dir * 3, fy - 1, '#fef08a');
       }
@@ -3832,7 +3861,7 @@ export function renderAnomalyTrainCarriage(
   }
 
   // Foreground diorama undercarriage framing
-  drawForegroundFrame(ctx);
+  drawForegroundFrame(ctx, drewHdCarriage);
 
   // 6. Top Unobstructed Actor Overlays (emotes & crisp nameplates cleanly above lighting!)
   if (!state.eyesClosed) {

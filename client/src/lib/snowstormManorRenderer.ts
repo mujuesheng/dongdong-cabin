@@ -33,7 +33,7 @@ import {
   type PixelcoreSpecularStreak,
   type PixelcoreVolumetricShaft,
 } from './pixelcoreLighting2D';
-import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
 
 const MANOR_HD_SCENE_IDS: Record<ManorRoomId, HdSceneId> = {
   hall: 'inst_manor_hall',
@@ -47,6 +47,20 @@ const MANOR_HD_SCENE_IDS: Record<ManorRoomId, HdSceneId> = {
 export const MANOR_W = 640;
 export const MANOR_H = 360;
 export const MANOR_FLOOR_Y = 278;
+
+/** Pixel-verified unobstructed floor baselines for all 6 1280×720 HD Snowstorm Manor rooms */
+const MANOR_HD_FLOOR_Y: Record<ManorRoomId, number> = {
+  hall: 308,
+  corridor: 304,
+  study: 316,
+  dining: 312,
+  attic: 308,
+  cellar: 306,
+};
+
+export function getManorFloorY(roomId: ManorRoomId): number {
+  return isHdSceneReady(MANOR_HD_SCENE_IDS[roomId]) ? MANOR_HD_FLOOR_Y[roomId] : MANOR_FLOOR_Y;
+}
 
 const HR_W = MANOR_W * 2; // 1280
 const HR_H = MANOR_H * 2; // 720
@@ -98,23 +112,23 @@ export function hitTestManorRect(
  * `drawAtticRoom`, and `drawCellarRoom`.
  */
 export const MANOR_PROP_RECTS: Record<string, ManorHitRect> = {
-  // Hall: carved granite fireplace mantel + firebox (hi-res 510..734, 330..518)
-  hs_hearth_flue: { x: 255, y: 165, w: 112, h: 94 },
-  // Dining: silver teacup + spilled blackberry wine goblet + stain + seating card (hi-res 580..760, 372..456)
-  hs_warm_teacup: { x: 290, y: 186, w: 90, h: 42 },
-  // Corridor: mahogany grandfather clock frozen at 23:17 (hi-res 428..556, 120..516)
-  hs_frozen_clock: { x: 214, y: 60, w: 64, h: 198 },
-  // Study: shattered glass pocket-watch display pedestal + wax-sealed parchment note (hi-res 468..634, 348..516)
-  hs_study_draft: { x: 234, y: 174, w: 84, h: 84 },
-  // Attic: shortwave telegraph radio console + vacuum tubes + snipped copper wire (hi-res 470..666, 344..516)
-  hs_snipped_wire: { x: 235, y: 172, w: 98, h: 86 },
+  // Hall: carved granite fireplace mantel + firebox (calibrated to HD inst_manor_hall)
+  hs_hearth_flue: { x: 256, y: 186, w: 120, h: 96 },
+  // Dining: silver teacup + blackberry wine goblet directly ON the HD white-linen dining table
+  hs_warm_teacup: { x: 274, y: 242, w: 108, h: 44 },
+  // Corridor: mahogany grandfather clock cabinet frozen at 23:17
+  hs_frozen_clock: { x: 216, y: 64, w: 58, h: 210 },
+  // Study: illuminated study desk with green banker's lamp & parchment draft
+  hs_study_draft: { x: 326, y: 210, w: 120, h: 74 },
+  // Attic: shortwave telegraph radio / snipped wire on attic floor beside frames & trunk
+  hs_snipped_wire: { x: 244, y: 236, w: 96, h: 52 },
 };
 
-/** Study secondary icy-draft firebox rect (Taboo Trap #2 while lion sconce lever unpulled; inspects `hs_study_draft` once disarmed) */
-export const STUDY_FIREBOX_RECT: ManorHitRect = { x: 334, y: 184, w: 76, h: 74 };
+/** Study secondary icy-draft wall sconce / bookshelf seam (Taboo Trap #2 while lion sconce lever unpulled) */
+export const STUDY_FIREBOX_RECT: ManorHitRect = { x: 438, y: 146, w: 46, h: 58 };
 
 /** Dining Hall right-end gleaming poisoned blackberry wine chalice (Taboo Trap #1) */
-export const DINING_POISON_WINE_RECT: ManorHitRect = { x: 435, y: 186, w: 22, h: 24 };
+export const DINING_POISON_WINE_RECT: ManorHitRect = { x: 404, y: 244, w: 32, h: 32 };
 
 /** Hall glowing lower firebox hearth mouth — cleanly below upper mantel flue clue once discovered! */
 export const HALL_FIREPLACE_HAUNT_RECT: ManorHitRect = { x: 280, y: 206, w: 66, h: 48 };
@@ -124,15 +138,17 @@ export function getManorHotspotRect(
   kind: 'clue' | 'suspect',
   fallback: ManorHitRect,
   actors: StoryRenderActor[],
-  caskSlide = 0
+  caskSlide = 0,
+  roomId?: ManorRoomId
 ): ManorHitRect {
   if (kind === 'suspect' && hsId.startsWith('hs_talk_')) {
     const actorId = hsId.slice('hs_talk_'.length);
     const actor = actors.find((a) => a.id === actorId);
     if (actor) {
+      const floorDeltaY = roomId ? getManorFloorY(roomId) - MANOR_FLOOR_Y : 0;
       return {
         x: Math.round(actor.x - 22),
-        y: Math.round(actor.y - 70),
+        y: Math.round(actor.y + floorDeltaY - 70),
         w: 44,
         h: 70,
       };
@@ -3118,11 +3134,13 @@ interface CompactNameTag {
 }
 
 function drawCompactNameTags(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
+  const floorY = getManorFloorY(state.roomId);
+  const floorDelta = floorY - MANOR_FLOOR_Y;
   const tags: CompactNameTag[] = state.storyActors.map((actor) => ({
     id: actor.id,
     label: actor.name,
     cx: Math.round(actor.x),
-    baseY: Math.round(actor.y + 6),
+    baseY: Math.round(actor.y + floorDelta + 6),
     speaking: Boolean(actor.isSpeaking),
     isPlayer: false,
   }));
@@ -3132,7 +3150,7 @@ function drawCompactNameTags(ctx: CanvasRenderingContext2D, state: ManorRenderSt
       id: '__player__',
       label: state.playerName,
       cx: Math.round(state.playerX),
-      baseY: MANOR_FLOOR_Y + 6,
+      baseY: floorY + 6,
       speaking: state.playerSpeaking,
       isPlayer: true,
     });
@@ -3206,7 +3224,12 @@ function drawCompactNameTags(ctx: CanvasRenderingContext2D, state: ManorRenderSt
 // Story Clues, Walk Target Ripple, Atmosphere & Stage Cues
 // ============================================================================
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number): void {
+function drawWalkTargetBeacon(
+  ctx: CanvasRenderingContext2D,
+  targetX: number,
+  time: number,
+  floorY = MANOR_FLOOR_Y
+): void {
   const pulse = (time * 1.8) % 1;
   const rx = Math.round(7 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
@@ -3215,9 +3238,9 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
   ctx.strokeStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(Math.round(targetX), MANOR_FLOOR_Y + 1, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(Math.round(targetX), floorY + 1, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
-  rect(ctx, Math.round(targetX) - 2, MANOR_FLOOR_Y, 4, 2, '#fef08a');
+  rect(ctx, Math.round(targetX) - 2, floorY, 4, 2, '#fef08a');
   ctx.restore();
 }
 
@@ -3434,7 +3457,8 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
             hs.kind,
             { x: hs.x, y: hs.y, w: hs.w, h: hs.h },
             state.storyActors,
-            caskSlide
+            caskSlide,
+            state.roomId
           );
     const active = state.nearbyHotspotId === hs.id || isHovered;
     let pillOffsetY = 0;
@@ -4014,8 +4038,15 @@ function buildManorPixelcorePreset(state: ManorRenderState): PixelcoreLightingPr
   }
 }
 
-function drawForegroundSill(ctx: CanvasRenderingContext2D): void {
+function drawForegroundSill(ctx: CanvasRenderingContext2D, isHd = false): void {
   beginHiRes(ctx);
+  if (isHd) {
+    // Sleek 8px oak sill trim at the very bottom so the full 1280×720 HD floor stays 100% unobstructed!
+    hrRect(ctx, 0, HR_H - 8, HR_W, 8, '#0b0a10');
+    hrRect(ctx, 0, HR_H - 10, HR_W, 2, '#694731');
+    endHiRes(ctx);
+    return;
+  }
   hrRect(ctx, 0, HR_SILL_Y, HR_W, HR_H - HR_SILL_Y, '#0b0a10');
   hrRect(ctx, 0, HR_SILL_Y, HR_W, 6, '#2d211a');
   hrRect(ctx, 0, HR_SILL_Y + 6, HR_W, 2, '#694731');
@@ -4106,22 +4137,18 @@ function drawManorHdLiveMechanisms(
     }
 
     case 'corridor': {
-      // Complete Floor-Standing Mahogany Gothic Grandfather Clock Cabinet + Live 23:17 Dial & Swinging Pendulum (hi-res x:434..548, y:128..542)
+      // Complete Floor-Standing Mahogany Gothic Grandfather Clock Cabinet anchored down to corridor floor (hi-res x:434..548, y:122..594)
       const clockFixed = Boolean(state.clockFixed);
-      // Floor contact shadow so cabinet stands firmly on the corridor floorboards
       ctx.fillStyle = 'rgba(8, 6, 16, 0.55)';
-      ctx.fillRect(426, 536, 130, 10);
-      // Carved walnut crown pediment & finial
+      ctx.fillRect(426, 588, 130, 10);
       hrBevel(ctx, 434, 136, 114, 18, '#3f2214', '#120906', 2);
       hrBevel(ctx, 452, 122, 78, 16, '#4b2a19', '#120906', 2);
       hrRect(ctx, 486, 110, 10, 14, '#c89b4b');
-      // Upper dial hood cabinet
       hrBevel(ctx, 442, 152, 98, 92, '#3a2013', '#120906', 2);
       hrRect(ctx, 448, 158, 86, 80, '#2a160d');
-      // Tall walnut trunk & recessed plinth base anchored to floor
-      hrBevel(ctx, 446, 240, 90, 252, '#361e12', '#120906', 2);
-      hrBevel(ctx, 436, 488, 110, 52, '#2d180e', '#120906', 2);
-      hrBevel(ctx, 446, 498, 90, 30, '#3e2315', '#1a0d08', 2);
+      hrBevel(ctx, 446, 240, 90, 294, '#361e12', '#120906', 2);
+      hrBevel(ctx, 436, 530, 110, 62, '#2d180e', '#120906', 2);
+      hrBevel(ctx, 446, 542, 90, 38, '#3e2315', '#1a0d08', 2);
       // Brass dial ring bezel
       hrEllipse(ctx, 491, 193, 35, 35, '#8c6223');
       hrEllipse(ctx, 491, 193, 33, 33, '#d4a64a');
@@ -4483,9 +4510,11 @@ export function renderSnowstormManorRoom(
   drawManorHorrorDetails(ctx, state);
 
   // 3. Click-to-walk target floor ripple (hidden during cinematic close-ups)
+  const floorY = getManorFloorY(state.roomId);
+  const floorDelta = floorY - MANOR_FLOOR_Y;
   const isCamActive = Boolean(state.cinematicCam?.active);
   if (!isCamActive && state.walkTargetX !== null) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
   }
 
   // 4. Fitted Clue & Mechanism Hint Boxes (only drawn when `showHints === true` and not in cutscene/close-up)
@@ -4493,7 +4522,7 @@ export function renderSnowstormManorRoom(
     drawHotspotsAndBeacons(ctx, state);
   }
 
-  // 5. Y-Sorted Unified Town-Grade 72×96 Cast + Player Layer
+  // 5. Y-Sorted Unified Town-Grade 72×96 Cast + Player Layer (aligned per-room to HD unobstructed floorY)
   const timeMs = Math.max(0, state.time * 1000);
   type DepthEnt =
     | { kind: 'actor'; y: number; order: number; actor: StoryRenderActor }
@@ -4501,11 +4530,11 @@ export function renderSnowstormManorRoom(
 
   const entities: DepthEnt[] = state.storyActors.map((actor, idx) => ({
     kind: 'actor',
-    y: actor.y,
+    y: actor.y + floorDelta,
     order: idx,
-    actor,
+    actor: { ...actor, y: actor.y + floorDelta },
   }));
-  entities.push({ kind: 'player', y: MANOR_FLOOR_Y, order: 10000 });
+  entities.push({ kind: 'player', y: floorY, order: 10000 });
   entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
   for (const ent of entities) {
@@ -4538,7 +4567,7 @@ export function renderSnowstormManorRoom(
         drawLayeredGlow(
           ctx,
           state.playerX,
-          MANOR_FLOOR_Y + 1,
+          floorY + 1,
           22 * pulse,
           7.5 * pulse,
           251,
@@ -4553,7 +4582,7 @@ export function renderSnowstormManorRoom(
         ctx.beginPath();
         ctx.ellipse(
           Math.round(state.playerX),
-          MANOR_FLOOR_Y + 1,
+          floorY + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
           0,
@@ -4566,7 +4595,7 @@ export function renderSnowstormManorRoom(
 
       const playerScale = 1.52;
       ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(MANOR_FLOOR_Y - state.playerHopY));
+      ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
       ctx.scale(playerScale, playerScale);
       drawWorldCharacter(
         ctx,
@@ -4584,7 +4613,7 @@ export function renderSnowstormManorRoom(
       if (state.roomId === 'attic' || state.roomId === 'cellar' || state.roomId === 'corridor') {
         const dir = state.facing === 'right' ? 1 : -1;
         const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
-        const ly = Math.round(MANOR_FLOOR_Y - state.playerHopY - Math.round(22 * playerScale));
+        const ly = Math.round(floorY - state.playerHopY - Math.round(22 * playerScale));
         rect(ctx, lx - 3, ly - 3, 6, 8, '#1c1208');
         rect(ctx, lx - 2, ly - 2, 4, 6, '#b88d42');
         rect(ctx, lx - 1, ly - 1, 2, 4, '#fef08a');
@@ -4614,13 +4643,13 @@ export function renderSnowstormManorRoom(
   applyPixelcoreSceneLighting(ctx, MANOR_W, MANOR_H, state.time, buildManorPixelcorePreset(state));
 
   // 7. Foreground Architectural Sill
-  drawForegroundSill(ctx);
+  drawForegroundSill(ctx, drewHdBackdrop);
 
   // 8. Top Unobstructed Emote Bubbles & Compact Anti-Overlap Nameplates
   for (const actor of state.storyActors) {
     if (actor.emote && actor.emote !== 'none') {
       const ex = actor.x + (actor.isSpeaking ? 18 : 0);
-      drawActorEmoteBubble(ctx, ex, Math.max(16, actor.y - actor.hopOffset - 96), actor.emote, state.time);
+      drawActorEmoteBubble(ctx, ex, Math.max(16, actor.y + floorDelta - actor.hopOffset - 96), actor.emote, state.time);
     }
   }
   drawCompactNameTags(ctx, state);

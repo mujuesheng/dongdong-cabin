@@ -44,6 +44,7 @@ import {
 import {
   TRAIN_CLUE_RECTS,
   TRAIN_FLOOR_Y,
+  getTrainFloorY,
   TRAIN_H,
   TRAIN_SPECIAL_RECTS,
   TRAIN_W,
@@ -641,13 +642,14 @@ export function MidnightTrainGame({
         }
       }
 
-      // Compute immediate anchor snapshot for the floating speech bubble
+      // Compute immediate anchor snapshot for the floating speech bubble (aligned to per-carriage HD floorY)
+      const curFloorY = getTrainFloorY(s.carriageIndex);
       if (beat.speakerId === 'player') {
-        setBubbleAnchor({ x: s.playerX, y: TRAIN_FLOOR_Y - 88 });
+        setBubbleAnchor({ x: s.playerX, y: curFloorY - 88 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 84 });
+          setBubbleAnchor({ x: sp.targetX, y: curFloorY + (sp.y - TRAIN_FLOOR_Y) - 84 });
         } else {
           setBubbleAnchor(null);
         }

@@ -42,7 +42,7 @@ import {
   type PixelcoreSpecularStreak,
   type PixelcoreVolumetricShaft,
 } from './pixelcoreLighting2D';
-import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
 
 const GHOST_SHIP_HD_SCENE_IDS: Record<GhostShipDeckId, HdSceneId> = {
   quarterdeck: 'inst_ship_quarterdeck',
@@ -55,6 +55,19 @@ const GHOST_SHIP_HD_SCENE_IDS: Record<GhostShipDeckId, HdSceneId> = {
 export const SHIP_W = 640;
 export const SHIP_H = 360;
 export const SHIP_FLOOR_Y = 278;
+
+/** Pixel-verified unobstructed floor baselines for all 5 1280×720 HD Star-Tide Ghost Ship decks */
+const SHIP_HD_FLOOR_Y: Record<GhostShipDeckId, number> = {
+  quarterdeck: 308,
+  captain_cabin: 310,
+  chart_room: 306,
+  cargo_hold: 312,
+  compass_vault: 296,
+};
+
+export function getShipFloorY(deckId: GhostShipDeckId): number {
+  return isHdSceneReady(GHOST_SHIP_HD_SCENE_IDS[deckId]) ? SHIP_HD_FLOOR_Y[deckId] : SHIP_FLOOR_Y;
+}
 
 const HIRES_W = 1280;
 const HIRES_H = 720;
@@ -3271,7 +3284,12 @@ function drawDeckHatches(
   }
 }
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number): void {
+function drawWalkTargetBeacon(
+  ctx: CanvasRenderingContext2D,
+  targetX: number,
+  time: number,
+  floorY = SHIP_FLOOR_Y
+): void {
   const pulse = (time * 1.8) % 1;
   const rx = Math.round(7 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
@@ -3279,13 +3297,13 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
   drawPixelEllipseRing(
     ctx,
     Math.round(targetX),
-    SHIP_FLOOR_Y + 1,
+    floorY + 1,
     rx,
     ry,
     1,
     `rgba(103, 232, 249, ${alpha.toFixed(2)})`
   );
-  rect(ctx, Math.round(targetX) - 2, SHIP_FLOOR_Y, 4, 2, '#e0f2fe');
+  rect(ctx, Math.round(targetX) - 2, floorY, 4, 2, '#e0f2fe');
 }
 
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
@@ -3511,7 +3529,7 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: GhostShipRend
   const pillW = Math.max(36, tw + (speaking ? 16 : 12));
   const pillH = 13;
   const pillX = Math.max(6, Math.min(SHIP_W - pillW - 6, Math.round(cx - pillW / 2)));
-  const pillY = SHIP_FLOOR_Y + 6;
+  const pillY = getShipFloorY(state.deckId) + 6;
 
   drawSteppedPill(
     ctx,
@@ -3887,8 +3905,15 @@ function buildGhostShipPixelcorePreset(state: GhostShipRenderState): PixelcoreLi
   }
 }
 
-function drawForegroundHullRail(ctx: CanvasRenderingContext2D): void {
+function drawForegroundHullRail(ctx: CanvasRenderingContext2D, isHd = false): void {
   beginHiRes(ctx);
+  if (isHd) {
+    // Sleek 8px nautical gunwale trim so the full 1280×720 HD deck stays 100% unobstructed!
+    rect(ctx, 0, HIRES_H - 8, HIRES_W, 8, '#070b14');
+    rect(ctx, 0, HIRES_H - 10, HIRES_W, 2, '#22d3ee');
+    endHiRes(ctx);
+    return;
+  }
   rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
   drawBevelPanel(ctx, 0, 636, HIRES_W, 12, '#3b2415', '#120a05', 2);
   rect(ctx, 0, 648, HIRES_W, 3, '#22d3ee');
@@ -4034,14 +4059,13 @@ function drawGhostShipHdLiveMechanisms(
           rect(ctx, gx - 2, gy - 1, 4, 4, `rgba(254, 249, 195, ${alpha.toFixed(2)})`);
         }
       }
-      // Interactive Mainmast Halyard Pulley & Winch Lever anchored on a solid oak-and-iron deck bitt post (hi-res x=412, y=386..532)
+      // Interactive Mainmast Halyard Pulley & Winch Lever anchored on a solid oak-and-iron deck bitt post down to HD deck boards (y=600)
       const halyardX = 412;
       const hitchY = 426 - Math.round(sailGold * 22);
-      // Deck floor contact shadow & carved oak winch bitt post down to deck boards (y=532)
       ctx.fillStyle = 'rgba(8, 12, 24, 0.52)';
-      ctx.fillRect(halyardX - 24, 528, 48, 8);
-      drawBevelPanel(ctx, halyardX - 18, 514, 36, 18, '#3b2416', '#140b06', 2);
-      drawBevelPanel(ctx, halyardX - 12, 434, 24, 84, '#4e311d', '#140b06', 2);
+      ctx.fillRect(halyardX - 24, 594, 48, 8);
+      drawBevelPanel(ctx, halyardX - 18, 578, 36, 20, '#3b2416', '#140b06', 2);
+      drawBevelPanel(ctx, halyardX - 12, 434, 24, 148, '#4e311d', '#140b06', 2);
       drawBevelPanel(ctx, halyardX - 16, 456, 32, 18, '#334155', '#0f172a', 2);
       drawPixelEllipseRing(ctx, halyardX, hitchY, 11, 11, 3, sailGold > 0.35 ? '#fef08a' : '#fbbf24');
       const leverPivotX = halyardX + 14;
@@ -4056,14 +4080,14 @@ function drawGhostShipHdLiveMechanisms(
         drawLayeredGlow(ctx, halyardX, 479, 42 * sailGold, 36 * sailGold, 16, 185, 129, 0.38 * sailGold, 3);
       }
 
-      // Spinning Wooden Helm Wheel mounted on a solid dark-oak binnacle pedestal anchored to deck floorboards (hi-res cx=572, cy=384..534)
+      // Spinning Wooden Helm Wheel mounted on a solid dark-oak binnacle pedestal anchored to HD deck floorboards (hi-res cx=572, y=384..602)
       const wheelCx = 572;
       const wheelCy = 384;
       ctx.fillStyle = 'rgba(8, 12, 24, 0.56)';
-      ctx.fillRect(wheelCx - 42, 530, 84, 10);
-      drawBevelPanel(ctx, wheelCx - 36, 514, 72, 20, '#362014', '#120a06', 2);
-      drawBevelPanel(ctx, wheelCx - 24, 422, 48, 96, '#4a2c1a', '#140b06', 2);
-      drawBevelPanel(ctx, wheelCx - 16, 434, 32, 72, '#3b2214', '#1a0f08', 2);
+      ctx.fillRect(wheelCx - 42, 596, 84, 10);
+      drawBevelPanel(ctx, wheelCx - 36, 578, 72, 22, '#362014', '#120a06', 2);
+      drawBevelPanel(ctx, wheelCx - 24, 422, 48, 160, '#4a2c1a', '#140b06', 2);
+      drawBevelPanel(ctx, wheelCx - 16, 434, 32, 134, '#3b2214', '#1a0f08', 2);
       drawBevelPanel(ctx, wheelCx - 18, 376, 36, 52, '#5c3720', '#140b06', 2);
       rect(ctx, wheelCx - 20, 420, 40, 5, '#b45309');
       drawLayeredGlow(
@@ -4324,9 +4348,11 @@ export function renderGhostShipDeck(
   // 2. Interconnected Deck Hatches (hidden cleanly during cutscenes)
   drawDeckHatches(ctx, state, drewHdShip);
 
-  // 3. Click-to-walk floor ripple
+  // 3. Click-to-walk floor ripple (aligned per-deck to HD unobstructed floorY)
+  const floorY = getShipFloorY(state.deckId);
+  const floorDelta = floorY - SHIP_FLOOR_Y;
   if (state.walkTargetX !== null) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
   }
 
   // 4. Glowing Nautical Clue & Crew Beacons (empty during cutscenes!)
@@ -4338,13 +4364,17 @@ export function renderGhostShipDeck(
     | { kind: 'actor'; y: number; order: number; actor: GhostShipRenderActor }
     | { kind: 'player'; y: number; order: number };
 
-  const entities: DepthEnt[] = state.actors.map((actor, idx) => ({
+  const shiftedActors = state.actors.map((actor) => ({
+    ...actor,
+    y: actor.y + floorDelta,
+  }));
+  const entities: DepthEnt[] = shiftedActors.map((actor, idx) => ({
     kind: 'actor',
     y: actor.y,
     order: idx,
     actor,
   }));
-  entities.push({ kind: 'player', y: SHIP_FLOOR_Y, order: 10000 });
+  entities.push({ kind: 'player', y: floorY, order: 10000 });
   entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
   for (const ent of entities) {
@@ -4356,7 +4386,7 @@ export function renderGhostShipDeck(
         drawLayeredGlow(
           ctx,
           state.playerX,
-          SHIP_FLOOR_Y + 1,
+          floorY + 1,
           22 * pulse,
           7.5 * pulse,
           251,
@@ -4368,7 +4398,7 @@ export function renderGhostShipDeck(
         drawPixelEllipseRing(
           ctx,
           Math.round(state.playerX),
-          SHIP_FLOOR_Y + 1,
+          floorY + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
           1,
@@ -4378,7 +4408,7 @@ export function renderGhostShipDeck(
 
       const playerScale = 1.52;
       ctx.save();
-      ctx.translate(Math.round(state.playerX), Math.round(SHIP_FLOOR_Y - state.playerHopY));
+      ctx.translate(Math.round(state.playerX), Math.round(floorY - state.playerHopY));
       ctx.scale(playerScale, playerScale);
       drawWorldCharacter(
         ctx,
@@ -4396,7 +4426,7 @@ export function renderGhostShipDeck(
       if (state.deckId !== 'compass_vault') {
         const dir = state.facing === 'right' ? 1 : -1;
         const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
-        const ly = Math.round(SHIP_FLOOR_Y - state.playerHopY - Math.round(22 * playerScale));
+        const ly = Math.round(floorY - state.playerHopY - Math.round(22 * playerScale));
         drawBevelPanel(ctx, lx - 3, ly - 3, 6, 8, '#b88d42', '#261808', 1);
         rect(ctx, lx - 1, ly - 1, 3, 4, '#a5f3fc');
         drawLayeredGlow(ctx, lx, ly + 1, 24, 20, 34, 211, 238, 0.26, 3);
@@ -4411,7 +4441,7 @@ export function renderGhostShipDeck(
   applyPixelcoreSceneLighting(ctx, SHIP_W, SHIP_H, state.time, buildGhostShipPixelcorePreset(state));
 
   // 7. Foreground Architectural Hull Curb
-  drawForegroundHullRail(ctx);
+  drawForegroundHullRail(ctx, drewHdShip);
 
   // 7b. Progressive Abyssal Maritime Horror Atmospheric Grading Overlay (0 on Act 1 -> ramps to 0.88 -> fades to 0 on dawn)
   const dawn = clamp01(state.dawnProgress);
@@ -4425,7 +4455,7 @@ export function renderGhostShipDeck(
   }
 
   // 8. Unobstructed Emote Bubbles & Compact Crisp Nameplates
-  for (const actor of state.actors) {
+  for (const actor of shiftedActors) {
     drawGhostShipActorOverlay(ctx, actor, state.time);
   }
   drawPlayerNameplate(ctx, state);

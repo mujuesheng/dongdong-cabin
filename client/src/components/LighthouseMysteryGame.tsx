@@ -57,6 +57,7 @@ import {
 import {
   LIGHTHOUSE_CLICK_PAD,
   LIGHTHOUSE_FLOOR_Y,
+  getLighthouseFloorY,
   LIGHTHOUSE_H,
   LIGHTHOUSE_PROP_HITBOXES,
   LIGHTHOUSE_STAIR_HITBOXES,
@@ -680,12 +681,13 @@ export function LighthouseMysteryGame({
         }
       }
 
+      const curFloorY = getLighthouseFloorY(s.floorId);
       if (beat.speakerId === 'player') {
-        setBubbleAnchor({ x: s.playerX, y: LIGHTHOUSE_FLOOR_Y - 90 });
+        setBubbleAnchor({ x: s.playerX, y: curFloorY - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
+          setBubbleAnchor({ x: sp.targetX, y: curFloorY + (sp.y - LIGHTHOUSE_FLOOR_Y) - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -2061,9 +2063,10 @@ export function LighthouseMysteryGame({
     }
 
     // Visible NPCs (Priority 2 — yields to unsolved mechanisms, mini-game triggers, clues & active traps!)
+    const floorDeltaY = getLighthouseFloorY(s.floorId) - LIGHTHOUSE_FLOOR_Y;
     for (const a of s.actors) {
       if (!a.visible || !floor.npcChatBeats?.[a.id]) continue;
-      const npcBox = { x: a.x - 18, y: a.y - 58, w: 36, h: 60 };
+      const npcBox = { x: a.x - 18, y: a.y + floorDeltaY - 58, w: 36, h: 60 };
       if (hitTestLighthouseBox(pt.x, pt.y, npcBox, LIGHTHOUSE_CLICK_PAD)) {
         candidates.push({
           kind: 'npc',

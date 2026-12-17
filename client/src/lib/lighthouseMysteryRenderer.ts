@@ -33,7 +33,7 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
-import { drawHdInstanceBackdrop, type HdSceneId } from './hdSceneBackdrop';
+import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
 
 const LIGHTHOUSE_HD_SCENE_IDS: Record<LighthouseFloorId, HdSceneId> = {
   watchroom: 'inst_lighthouse_watchroom',
@@ -52,6 +52,20 @@ import type {
 export const LIGHTHOUSE_W = 640;
 export const LIGHTHOUSE_H = 360;
 export const LIGHTHOUSE_FLOOR_Y = 278;
+
+/** Pixel-verified unobstructed floor baselines for all 4 1280×720 HD Foggy Lighthouse floors */
+const LIGHTHOUSE_HD_FLOOR_Y: Record<LighthouseFloorId, number> = {
+  watchroom: 308,
+  logroom: 312,
+  clockwork: 300,
+  lantern_deck: 294,
+};
+
+export function getLighthouseFloorY(floorId: LighthouseFloorId): number {
+  return isHdSceneReady(LIGHTHOUSE_HD_SCENE_IDS[floorId])
+    ? LIGHTHOUSE_HD_FLOOR_Y[floorId]
+    : LIGHTHOUSE_FLOOR_Y;
+}
 
 export const STAIRS_DOWN_X = 68;
 export const STAIRS_UP_X = 572;
@@ -3019,6 +3033,8 @@ function drawAllNameplatesNonOverlapping(
   ctx.save();
   ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
 
+  const lhFloorY = getLighthouseFloorY(state.floorId);
+  const lhDelta = lhFloorY - LIGHTHOUSE_FLOOR_Y;
   const tags: NameTagBox[] = state.actors.map((actor) => {
     const label = actor.name;
     const tw = Math.ceil(ctx.measureText(label).width);
@@ -3030,7 +3046,7 @@ function drawAllNameplatesNonOverlapping(
     return {
       label,
       cx: Math.round(actor.x),
-      y: Math.round(actor.y) + 6,
+      y: Math.round(actor.y + lhDelta) + 6,
       speaking: Boolean(actor.isSpeaking),
       isPlayer: false,
       pillW,
@@ -3044,7 +3060,7 @@ function drawAllNameplatesNonOverlapping(
   tags.push({
     label: pLabel,
     cx: Math.round(state.playerX),
-    y: LIGHTHOUSE_FLOOR_Y + 6,
+    y: lhFloorY + 6,
     speaking: state.playerSpeaking,
     isPlayer: true,
     pillW: pPillW,
@@ -3115,7 +3131,12 @@ function drawAllNameplatesNonOverlapping(
 // Interactive Clue Beacons, Walk Target Ripple & Stairway Signposts
 // ============================================================================
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, x: number, time: number): void {
+function drawWalkTargetBeacon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  time: number,
+  floorY = LIGHTHOUSE_FLOOR_Y
+): void {
   const pulse = (time * 2.4) % 1;
   const rx = Math.round(8 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
@@ -3123,7 +3144,7 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, x: number, time: nu
   drawPixelEllipseRing(
     ctx,
     Math.round(x),
-    LIGHTHOUSE_FLOOR_Y + 2,
+    floorY + 2,
     rx,
     ry,
     1,
@@ -3431,8 +3452,15 @@ function drawStageCueOverlayHiRes(
   endHiRes(ctx);
 }
 
-function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D): void {
+function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D, isHd = false): void {
   beginHiRes(ctx);
+  if (isHd) {
+    // Sleek 8px maritime trim so full 1280×720 HD lighthouse floor stays 100% unobstructed!
+    pFill(ctx, 0, HIRES_H - 8, HIRES_W, 8, '#090e17');
+    pFill(ctx, 0, HIRES_H - 10, HIRES_W, 2, '#c89b4b');
+    endHiRes(ctx);
+    return;
+  }
   pFill(ctx, 0, 640, HIRES_W, 80, '#090e17');
   pFill(ctx, 0, 640, HIRES_W, 6, '#1e293b');
   pFill(ctx, 0, 646, HIRES_W, 3, '#c89b4b');
@@ -3835,9 +3863,12 @@ export function renderLighthouseFloor(
   // 1b. Gritty 16+ horror environmental grime (dried stains, scratch marks, cobwebs & porthole eyes)
   drawFloorHorrorDetails(ctx, state);
 
-  // 2. Click-to-walk destination ripple
+  // 2. Click-to-walk destination ripple (aligned per-floor to HD floorY)
+  const floorY = getLighthouseFloorY(state.floorId);
+  const floorDelta = floorY - LIGHTHOUSE_FLOOR_Y;
+  const drewHdFloor = isHdSceneReady(LIGHTHOUSE_HD_SCENE_IDS[state.floorId]);
   if (state.walkTargetX !== null && state.showInteractiveMarkers) {
-    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time, floorY);
   }
 
   // 3. Clue & Stairway Beacons (cleanly hidden during cutscenes!)
@@ -3851,11 +3882,11 @@ export function renderLighthouseFloor(
 
   const items: DepthItem[] = state.actors.map((actor, idx) => ({
     kind: 'actor',
-    y: actor.y,
+    y: actor.y + floorDelta,
     order: idx,
-    actor,
+    actor: { ...actor, y: actor.y + floorDelta },
   }));
-  items.push({ kind: 'player', y: LIGHTHOUSE_FLOOR_Y, order: 1000 });
+  items.push({ kind: 'player', y: floorY, order: 1000 });
   items.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
 
   for (const item of items) {
@@ -3868,7 +3899,7 @@ export function renderLighthouseFloor(
         drawLayeredGlow(
           ctx,
           state.playerX,
-          LIGHTHOUSE_FLOOR_Y + 1,
+          floorY + 1,
           22 * pulse,
           7.5 * pulse,
           251,
@@ -3880,7 +3911,7 @@ export function renderLighthouseFloor(
         drawPixelEllipseRing(
           ctx,
           Math.round(state.playerX),
-          LIGHTHOUSE_FLOOR_Y + 1,
+          floorY + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
           1,
@@ -3893,7 +3924,7 @@ export function renderLighthouseFloor(
       ctx.save();
       ctx.translate(
         Math.round(state.playerX),
-        Math.round(LIGHTHOUSE_FLOOR_Y - state.playerHopY)
+        Math.round(floorY - state.playerHopY)
       );
       ctx.scale(playerScale, playerScale);
       drawWorldCharacter(
@@ -3928,7 +3959,7 @@ export function renderLighthouseFloor(
     buildLighthousePixelcorePreset(state, activeHorror)
   );
 
-  drawForegroundSillHiRes(ctx);
+  drawForegroundSillHiRes(ctx, drewHdFloor);
 
   // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
 

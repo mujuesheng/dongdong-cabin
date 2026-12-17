@@ -32,7 +32,12 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
-import { drawHdInstanceBackdrop, isHdSceneReady, type HdSceneId } from './hdSceneBackdrop';
+import {
+  drawHdInstanceBackdrop,
+  isHdSceneReady,
+  READY_HD_SCENES,
+  type HdSceneId,
+} from './hdSceneBackdrop';
 
 const STORY_HD_SCENE_IDS: Record<StoryStageTheme, HdSceneId> = {
   bedroom_night: 'inst_story_bedroom_night',
@@ -58,6 +63,47 @@ export type { StoryRenderActor };
 
 export const STAGE_W = 640;
 export const STAGE_H = 360;
+
+export interface StoryWalkBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/**
+ * Pixel-verified unobstructed floor walkbands for all 17 1280×720 HD Story Theater stages
+ * (in 640×360 logical coordinates). Guarantees zero characters ever walk onto walls, beds,
+ * desks, sofas, banquet tables, or supermarket shelves!
+ */
+export const HD_STORY_WALK_BOUNDS: Record<StoryStageTheme, StoryWalkBounds> = {
+  bedroom_night: { minX: 68, maxX: 560, minY: 306, maxY: 348 },
+  school_gate: { minX: 64, maxX: 572, minY: 310, maxY: 348 },
+  exam_hall: { minX: 64, maxX: 576, minY: 274, maxY: 348 },
+  computer_midnight: { minX: 72, maxX: 568, minY: 294, maxY: 348 },
+  rainy_street: { minX: 64, maxX: 576, minY: 294, maxY: 326 },
+  backstage_mirror: { minX: 68, maxX: 552, minY: 288, maxY: 344 },
+  banquet_hall: { minX: 68, maxX: 572, minY: 296, maxY: 348 },
+  airport_dawn: { minX: 64, maxX: 576, minY: 298, maxY: 348 },
+  mansion_living: { minX: 68, maxX: 572, minY: 300, maxY: 348 },
+  attic_guestroom: { minX: 72, maxX: 568, minY: 304, maxY: 348 },
+  boardroom_glass: { minX: 68, maxX: 572, minY: 284, maxY: 348 },
+  crystal_ballroom: { minX: 68, maxX: 572, minY: 294, maxY: 348 },
+  supermarket_rush: { minX: 112, maxX: 576, minY: 318, maxY: 350 },
+  homestead_yard: { minX: 68, maxX: 572, minY: 308, maxY: 334 },
+  fortress_rooftop: { minX: 68, maxX: 572, minY: 294, maxY: 334 },
+  winter_watch: { minX: 68, maxX: 572, minY: 288, maxY: 312 },
+  spring_dawn: { minX: 68, maxX: 572, minY: 288, maxY: 344 },
+};
+
+export function getStoryEffectiveWalkBounds(
+  stage: StoryStageTheme,
+  fallback: StoryWalkBounds
+): StoryWalkBounds {
+  // Check synchronous READY_HD_SCENES registry (not async image-load state) so initial actor spawns
+  // never race the first-visit .webp download and always land squarely on the calibrated HD floor!
+  return READY_HD_SCENES.has(STORY_HD_SCENE_IDS[stage]) ? HD_STORY_WALK_BOUNDS[stage] : fallback;
+}
 
 const OUTLINE = '#120b1e';
 
@@ -3839,10 +3885,26 @@ function drawStageBarrierOverlay(
   time: number,
   bookId?: StoryBookId
 ): void {
+  const isHd = READY_HD_SCENES.has(STORY_HD_SCENE_IDS[stage]);
   if (stage === 'winter_watch') {
-    // Reinforced steel basement ventilation louver grille & storm rain streaks over left window (x = 52..384, y = 32..146)
     const rattle = Math.round(Math.sin(time * 28) * 1.2);
-    // Crisp diagonal pouring storm rain streaks right across window bars
+    if (isHd) {
+      // HD Snowbound Outpost: riveted steel fortification bars fitted cleanly inside the stone battlement embrasure (x=276..336, y=206..270)
+      for (let bx = 282; bx <= 330; bx += 12) {
+        rect(ctx, bx + Math.round(rattle * 0.4), 208, 3, 62, '#1e293b');
+        rect(ctx, bx + 1 + Math.round(rattle * 0.4), 208, 1, 62, '#94a3b8');
+      }
+      rect(ctx, 276, 206, 62, 5, '#334155');
+      rect(ctx, 276, 236, 62, 4, '#334155');
+      rect(ctx, 276, 266, 62, 6, '#334155');
+      if (Math.sin(time * 16) > 0.15) {
+        drawLayeredHalo(ctx, 306, 242, 16, 12, 251, 146, 60, 0.36, 2);
+        rect(ctx, 302 + rattle, 238, 3, 3, '#fef08a');
+        rect(ctx, 310 - rattle, 244, 2, 2, '#fb923c');
+      }
+      return;
+    }
+    // Legacy procedural basement vent grille (only when HD backdrop is not active)
     ctx.strokeStyle = 'rgba(147,197,253,0.48)';
     ctx.lineWidth = 1.25;
     for (let i = 0; i < 24; i++) {
@@ -3853,39 +3915,48 @@ function drawStageBarrierOverlay(
       ctx.lineTo(Math.max(52, sx - 5), Math.min(145, sy + 11));
       ctx.stroke();
     }
-    // Heavy vertical riveted steel ventilation bars in front of intruder!
     for (let bx = 76; bx <= 178; bx += 14) {
       rect(ctx, bx + (bx < 152 ? rattle * 0.4 : 0), 34, 4, 112, '#1e293b');
       rect(ctx, bx + 1 + (bx < 152 ? rattle * 0.4 : 0), 34, 1, 112, '#94a3b8');
     }
-    // Horizontal cross-bars + steel vent louver frame
     rect(ctx, 52, 86, 332, 5, '#334155');
     rect(ctx, 72, 134, 112, 12, '#334155');
     rect(ctx, 74, 136, 108, 2, '#94a3b8');
     drawPixelTextOutlined(ctx, '⚠ 地窖通风铁栅 ⚠', 128, 141, '#fde047', 7, 'center', '#0f172a');
-    // Animated orange bolt-cutter prying sparks rattling against the steel bars!
     if (Math.sin(time * 16) > 0.15) {
       drawLayeredHalo(ctx, 136, 116, 16, 12, 251, 146, 60, 0.36, 2);
       rect(ctx, 132 + rattle, 112, 3, 3, '#fef08a');
       rect(ctx, 140 - rattle, 118, 2, 2, '#fb923c');
       rect(ctx, 128, 121, 2, 2, '#ffffff');
     }
-    // Outer steel window casing border (pure fillRect frame, zero strokeRect)
     drawPixelFrame(ctx, 48, 28, 340, 122, 4, '#334155');
   } else if (stage === 'fortress_rooftop') {
-    // Exterior reinforced steel parapet railing & CCTV camera bracket drawn IN FRONT OF exterior zombie hounds!
     const rattle = Math.round(Math.sin(time * 24) * 1.1);
-    // Horizontal top & mid steel safety rails across right-side exterior parapet
+    if (isHd) {
+      // HD Rooftop Lookout: align steel safety railing & rattling CCTV arm directly onto the real HD concrete parapet (y=244..284)
+      outlinedRect(ctx, 376, 244 + rattle * 0.3, 188, 5, '#475569', OUTLINE, '#cbd5e1');
+      outlinedRect(ctx, 376, 260, 188, 4, '#334155', OUTLINE, '#94a3b8');
+      for (let bx = 384; bx <= 558; bx += 18) {
+        rect(ctx, bx, 244, 4, 38, '#1e293b');
+        rect(ctx, bx + 1, 244, 1, 38, '#94a3b8');
+      }
+      outlinedRect(ctx, 374, 272, 194, 12, '#64748b', OUTLINE, '#cbd5e1');
+      rect(ctx, 462, 224, 4, 50, '#334155');
+      outlinedRect(ctx, 454 + rattle, 220, 20, 10, '#1e293b', OUTLINE, '#64748b');
+      rect(ctx, 469 + rattle, 223, 3, 3, Math.floor(time * 4) % 2 === 0 ? '#ef4444' : '#7f1d1d');
+      if (Math.sin(time * 18) > 0.25) {
+        rect(ctx, 456 + rattle, 246, 3, 3, '#fef08a');
+        rect(ctx, 474 - rattle, 252, 2, 2, '#38bdf8');
+      }
+      return;
+    }
     outlinedRect(ctx, 396, 166 + rattle * 0.3, 188, 5, '#475569', OUTLINE, '#cbd5e1');
     outlinedRect(ctx, 396, 186, 188, 4, '#334155', OUTLINE, '#94a3b8');
-    // Vertical steel stanchion bars
     for (let bx = 404; bx <= 578; bx += 18) {
       rect(ctx, bx, 166, 4, 44, '#1e293b');
       rect(ctx, bx + 1, 166, 1, 44, '#94a3b8');
     }
-    // Concrete knee-wall base hiding lower legs of exterior climbing hounds
     outlinedRect(ctx, 394, 198, 194, 14, '#64748b', OUTLINE, '#cbd5e1');
-    // Exterior CCTV monitoring camera arm on pole (rattling under attack!)
     rect(ctx, 482, 144, 4, 54, '#334155');
     outlinedRect(ctx, 474 + rattle, 140, 20, 10, '#1e293b', OUTLINE, '#64748b');
     rect(ctx, 489 + rattle, 143, 3, 3, Math.floor(time * 4) % 2 === 0 ? '#ef4444' : '#7f1d1d');
@@ -3894,30 +3965,50 @@ function drawStageBarrierOverlay(
       rect(ctx, 494 - rattle, 174, 2, 2, '#38bdf8');
     }
   } else if (stage === 'homestead_yard') {
-    // Double-layer welded I-beam steel security gate grille drawn IN FRONT OF exterior visitors/intruders!
+    if (isHd) {
+      // HD Homestead Courtyard: wrought-iron perimeter gate cleanly nested inside the stone wall gap between farmhouse & greenhouse (x=308..366, y=224..288)
+      outlinedRect(ctx, 308, 224, 58, 5, '#475569', OUTLINE, '#94a3b8');
+      outlinedRect(ctx, 308, 282, 58, 6, '#334155', OUTLINE, '#64748b');
+      for (let bx = 313; bx <= 361; bx += 10) {
+        rect(ctx, bx, 228, 3, 56, '#1e293b');
+        rect(ctx, bx + 1, 228, 1, 56, '#94a3b8');
+      }
+      outlinedRect(ctx, 310, 252, 12, 14, '#b45309', OUTLINE, '#fde047');
+      return;
+    }
     outlinedRect(ctx, 464, 196, 98, 6, '#475569', OUTLINE, '#94a3b8');
     outlinedRect(ctx, 464, 266, 98, 8, '#334155', OUTLINE, '#64748b');
     for (let bx = 470; bx <= 556; bx += 12) {
       rect(ctx, bx, 200, 3, 70, '#1e293b');
       rect(ctx, bx + 1, 200, 1, 70, '#94a3b8');
     }
-    // Diagonal welded cross-brace bar
     ctx.strokeStyle = '#475569';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(468, 202);
     ctx.lineTo(558, 268);
     ctx.stroke();
-    // Gate lock plate
     outlinedRect(ctx, 466, 230, 14, 16, '#b45309', OUTLINE, '#fde047');
   } else if (stage === 'bedroom_night' && (!bookId || bookId === 'gaokao')) {
-    // Slightly ajar wooden bedroom door leaf drawn IN FRONT OF hallway actor peeking through the crack!
+    if (isHd) {
+      // HD Bedroom: floor-standing slightly ajar oak bedroom door anchored cleanly on the far-left open wall down to floorboards (x=4..52, y=144..304 — ZERO overlap with bed or guitar!)
+      const doorX = 4;
+      outlinedRect(ctx, doorX, 144, 48, 160, '#5e3927', OUTLINE, '#8c5840');
+      outlinedRect(ctx, doorX + 8, 158, 32, 54, '#4a2b1d', '#321c12', '#754935');
+      outlinedRect(ctx, doorX + 8, 224, 32, 66, '#4a2b1d', '#321c12', '#754935');
+      outlinedRect(ctx, doorX + 38, 226, 6, 6, '#fbbf24', OUTLINE, '#fef08a');
+      // Subtle pulsing violet static leaking along the right door crack
+      for (let i = 0; i < 6; i++) {
+        const gy = 156 + ((i * 23 + Math.floor(time * 24)) % 136);
+        rect(ctx, doorX + 50, gy, 7, 2, i % 2 === 0 ? 'rgba(232,121,249,0.75)' : 'rgba(244,63,94,0.65)');
+      }
+      return;
+    }
     const doorX = 468;
     outlinedRect(ctx, doorX + 18, 58, 66, 140, '#69402e', OUTLINE, '#8c5840');
     outlinedRect(ctx, doorX + 28, 72, 46, 48, '#543224', '#3b2218', '#7d4d38');
     outlinedRect(ctx, doorX + 28, 132, 46, 52, '#543224', '#3b2218', '#7d4d38');
     outlinedRect(ctx, doorX + 22, 124, 6, 6, '#fbbf24', OUTLINE, '#fef08a');
-    // Subtle pulsing violet static edge along door crack
     for (let i = 0; i < 6; i++) {
       const gy = 72 + ((i * 21 + Math.floor(time * 24)) % 116);
       rect(ctx, doorX + 14, gy, 7, 2, i % 2 === 0 ? 'rgba(232,121,249,0.75)' : 'rgba(244,63,94,0.65)');
@@ -5043,89 +5134,92 @@ function drawStoryHdLiveScreenOverlay(
       break;
 
     case 'computer_midnight': {
+      // Aligned cleanly onto the central HD wide workstation display (x=289..351, y=166..208) + crisp floating terminal readout directly over the central screen!
       const isZhenjia = bookId === 'zhenjiaqianjin';
       const isMoshi = bookId === 'moshi';
       const headerBarCol = isZhenjia ? '#581c87' : isMoshi ? '#991b1b' : '#0284c7';
       const headerTitle = isZhenjia
-        ? 'Z CAPITAL · 加密离岸审计终端'
+        ? 'Z CAPITAL · 离岸审计终端'
         : isMoshi
-          ? '末日应急监测 · 72小时警报终端'
-          : '全国普通高校招生考试成绩查询';
-      rect(ctx, 220, 44, 200, 84, isZhenjia ? '#140c29' : '#082f49');
-      rect(ctx, 220, 44, 200, 16, headerBarCol);
-      drawPixelTextOutlined(ctx, headerTitle, 320, 52, '#f0f9ff', 9, 'center', '#082f49');
+          ? '末日监测 · 72小时警报'
+          : '高考成绩查询终端';
+      // Illuminated monitor glass glow inside the HD monitor bay (clear of desk lamp at x>=366)
+      drawLayeredHalo(ctx, 307, 186, 56, 32, isMoshi ? 239 : 56, isMoshi ? 68 : 189, isMoshi ? 68 : 248, 0.24, 3);
+      outlinedRect(ctx, 250, 162, 114, 48, isZhenjia ? '#140c29' : '#082f49', '#38bdf8', '#7dd3fc');
+      rect(ctx, 252, 164, 110, 12, headerBarCol);
+      drawPixelTextOutlined(ctx, headerTitle, 307, 170, '#f0f9ff', 7, 'center', '#082f49');
       const textToShow = screenDisplayText || '总分：1 分';
       const pulse = 0.8 + 0.2 * Math.sin(time * 5);
       ctx.fillStyle = `rgba(251,191,36,${(0.18 * pulse).toFixed(2)})`;
-      ctx.fillRect(232, 70, 176, 34);
+      ctx.fillRect(256, 179, 102, 26);
       const lines = textToShow.split('\n');
       if (lines.length === 1) {
-        drawPixelTextOutlined(ctx, lines[0], 320, 88, '#fef08a', lines[0].length > 14 ? 11 : 15, 'center', '#0c4a6e');
+        drawPixelTextOutlined(ctx, lines[0], 307, 192, '#fef08a', lines[0].length > 12 ? 8 : 10, 'center', '#0c4a6e');
       } else {
-        drawPixelTextOutlined(ctx, lines[0], 320, 79, '#bae6fd', 10, 'center', '#0c4a6e');
-        drawPixelTextOutlined(ctx, lines[1], 320, 96, '#fef08a', 13, 'center', '#0c4a6e');
+        drawPixelTextOutlined(ctx, lines[0], 307, 186, '#bae6fd', 7, 'center', '#0c4a6e');
+        drawPixelTextOutlined(ctx, lines[1], 307, 198, '#fef08a', 9, 'center', '#0c4a6e');
       }
       if (Math.floor(time * 2) % 2 === 0) {
-        rect(ctx, 412, 128, 4, 4, '#22c55e');
+        rect(ctx, 358, 204, 3, 3, '#22c55e');
       }
       break;
     }
 
     case 'banquet_hall':
       if (revealed || screenDisplayText) {
-        outlinedRect(ctx, 166, 20, 308, 128, '#1e1b4b', '#fbbf24', '#4338ca');
-        drawLayeredHalo(ctx, 320, 84, 195, 96, 56, 189, 248, 0.3, 4);
-        rect(ctx, 174, 28, 292, 112, '#0c1a38');
-        rect(ctx, 174, 28, 292, 22, '#b91c1c');
-        drawPixelTextOutlined(ctx, '★ 现场大屏同步直播 · 实锤公开 ★', 320, 39, '#fef08a', 10, 'center', '#450a0a');
+        outlinedRect(ctx, 236, 102, 168, 78, '#1e1b4b', '#fbbf24', '#4338ca');
+        drawLayeredHalo(ctx, 320, 141, 112, 54, 56, 189, 248, 0.26, 3);
+        rect(ctx, 240, 106, 160, 70, '#0c1a38');
+        rect(ctx, 240, 106, 160, 16, '#b91c1c');
+        drawPixelTextOutlined(ctx, '★ 现场大屏同步直播 ★', 320, 114, '#fef08a', 8, 'center', '#450a0a');
         const display = screenDisplayText || '真相大白 · 723分状元实锤！';
         const lines = display.split('\n');
         if (lines.length === 1) {
-          drawPixelTextOutlined(ctx, lines[0], 320, 92, '#fef08a', display.length > 16 ? 12 : 16, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[0], 320, 148, '#fef08a', display.length > 14 ? 9 : 11, 'center', '#082f49');
         } else {
-          drawPixelTextOutlined(ctx, lines[0], 320, 78, '#7dd3fc', 12, 'center', '#082f49');
-          drawPixelTextOutlined(ctx, lines[1], 320, 102, '#fef08a', 14, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[0], 320, 138, '#7dd3fc', 9, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[1], 320, 155, '#fef08a', 10, 'center', '#082f49');
         }
       }
       break;
 
     case 'boardroom_glass':
+      // Fitted 1:1 inside the real HD wall-mounted dark glass presentation monitor on the walnut pillar (x=193, y=135, w=96, h=58)
       if (revealed || screenDisplayText) {
-        outlinedRect(ctx, 160, 16, 320, 132, '#0f172a', '#fbbf24', '#334155');
-        drawLayeredHalo(ctx, 320, 82, 205, 98, 56, 189, 248, 0.3, 4);
-        rect(ctx, 168, 24, 304, 116, '#071a33');
-        rect(ctx, 168, 24, 304, 22, '#991b1b');
-        drawPixelTextOutlined(ctx, '★ 昭盛集团股权实况 · 最终控股揭晓 ★', 320, 35, '#fef08a', 10, 'center', '#450a0a');
+        drawLayeredHalo(ctx, 241, 164, 68, 42, 56, 189, 248, 0.28, 3);
+        rect(ctx, 194, 136, 94, 56, '#071a33');
+        rect(ctx, 194, 136, 94, 12, '#991b1b');
+        drawPixelTextOutlined(ctx, '昭盛股权实况', 241, 142, '#fef08a', 7, 'center', '#450a0a');
         const barPulse = 0.85 + 0.15 * Math.sin(time * 4);
-        rect(ctx, 182, 118, 276, 14, '#0f294a');
-        rect(ctx, 184, 120, Math.round(168 * barPulse), 10, '#fbbf24');
-        rect(ctx, 356, 120, 62, 10, '#38bdf8');
-        rect(ctx, 422, 120, 34, 10, '#f43f5e');
-        const display = screenDisplayText || '控股股东变更生效 · 51% 绝对控股！';
+        rect(ctx, 199, 179, 84, 8, '#0f294a');
+        rect(ctx, 200, 180, Math.round(50 * barPulse), 6, '#fbbf24');
+        rect(ctx, 252, 180, 18, 6, '#38bdf8');
+        rect(ctx, 272, 180, 10, 6, '#f43f5e');
+        const display = screenDisplayText || '51% 绝对控股！';
         const lines = display.split('\n');
         if (lines.length === 1) {
-          drawPixelTextOutlined(ctx, lines[0], 320, 82, '#fef08a', display.length > 16 ? 12 : 15, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[0], 241, 163, '#fef08a', lines[0].length > 10 ? 7 : 9, 'center', '#082f49');
         } else {
-          drawPixelTextOutlined(ctx, lines[0], 320, 69, '#7dd3fc', 11, 'center', '#082f49');
-          drawPixelTextOutlined(ctx, lines[1], 320, 92, '#fef08a', 14, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[0], 241, 156, '#7dd3fc', 7, 'center', '#082f49');
+          drawPixelTextOutlined(ctx, lines[1], 241, 168, '#fef08a', 8, 'center', '#082f49');
         }
       }
       break;
 
     case 'crystal_ballroom':
+      // Fitted 1:1 inside the real HD gold-framed blank white gala projection screen inside the crimson velvet arch (x=266, y=136, w=108, h=80)
       if (revealed || screenDisplayText) {
-        outlinedRect(ctx, 164, 18, 312, 128, '#1e1b4b', '#fde68a', '#6366f1');
-        drawLayeredHalo(ctx, 320, 82, 200, 96, 192, 132, 252, 0.28, 4);
-        rect(ctx, 172, 26, 296, 112, '#0c1636');
-        rect(ctx, 172, 26, 296, 22, '#7e22ce');
-        drawPixelTextOutlined(ctx, '💎 昭盛钻石盛典直播 · 全场见证 💎', 320, 37, '#fef08a', 10, 'center', '#2e1065');
-        const display = screenDisplayText || '真千金华丽归位 · 全场掌声雷动！';
+        drawLayeredHalo(ctx, 320, 176, 84, 56, 192, 132, 252, 0.28, 3);
+        rect(ctx, 270, 140, 100, 72, '#0c1636');
+        rect(ctx, 270, 140, 100, 14, '#7e22ce');
+        drawPixelTextOutlined(ctx, '💎 盛典实锤直播', 320, 147, '#fef08a', 7, 'center', '#2e1065');
+        const display = screenDisplayText || '真千金华丽归位！';
         const lines = display.split('\n');
         if (lines.length === 1) {
-          drawPixelTextOutlined(ctx, lines[0], 320, 90, '#fef08a', display.length > 16 ? 12 : 15, 'center', '#1e1b4b');
+          drawPixelTextOutlined(ctx, lines[0], 320, 182, '#fef08a', lines[0].length > 12 ? 7 : 9, 'center', '#1e1b4b');
         } else {
-          drawPixelTextOutlined(ctx, lines[0], 320, 76, '#e9d5ff', 11, 'center', '#1e1b4b');
-          drawPixelTextOutlined(ctx, lines[1], 320, 100, '#fef08a', 14, 'center', '#1e1b4b');
+          drawPixelTextOutlined(ctx, lines[0], 320, 172, '#e9d5ff', 7, 'center', '#1e1b4b');
+          drawPixelTextOutlined(ctx, lines[1], 320, 189, '#fef08a', 8, 'center', '#1e1b4b');
         }
       }
       break;

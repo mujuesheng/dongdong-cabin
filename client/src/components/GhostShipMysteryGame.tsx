@@ -75,6 +75,7 @@ import {
 } from '../lib/ghostShipScript';
 import {
   SHIP_FLOOR_Y,
+  getShipFloorY,
   SHIP_H,
   SHIP_W,
   renderGhostShipDeck,
@@ -372,16 +373,18 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
 
 function getHotspotSpriteBox(
   hs: GhostShipHotspotDef,
-  actors: readonly LiveShipActorState[]
+  actors: readonly LiveShipActorState[],
+  deckId?: GhostShipDeckId
 ): SpriteRect {
   if (hs.kind === 'crew' && hs.id.startsWith('hs_talk_')) {
     const actorId = hs.id.slice('hs_talk_'.length);
     const actor = actors.find((a) => a.id === actorId && a.visible);
     if (actor) {
-      // Unified 72×96 NPC sprite drawn at scale 1.5 -> 54×72 logical px anchored at feet (actor.x, actor.y)
+      // Unified 72×96 NPC sprite drawn at scale 1.5 -> 54×72 logical px anchored at feet (actor.x, actor.y + floorDeltaY)
+      const floorDeltaY = deckId ? getShipFloorY(deckId) - SHIP_FLOOR_Y : 0;
       return {
         x: Math.round(actor.x - 24),
-        y: Math.round(actor.y - 72),
+        y: Math.round(actor.y + floorDeltaY - 72),
         w: 48,
         h: 72,
       };
@@ -887,13 +890,14 @@ export function GhostShipMysteryGame({
         }
       }
 
+      const curFloorY = getShipFloorY(s.deckId);
       if (beat.speakerId === 'player') {
         const pxTarget = s.walkTargetX ?? s.playerX;
-        setBubbleAnchor({ x: pxTarget, y: SHIP_FLOOR_Y - 90 });
+        setBubbleAnchor({ x: pxTarget, y: curFloorY - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
+          setBubbleAnchor({ x: sp.targetX, y: curFloorY + (sp.y - SHIP_FLOOR_Y) - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -2104,7 +2108,7 @@ export function GhostShipMysteryGame({
                                 (h.testimonyId &&
                                   sessionTestimoniesRef.current.includes(h.testimonyId))
                             );
-                    const box = getHotspotSpriteBox(h, s.actors);
+                    const box = getHotspotSpriteBox(h, s.actors, s.deckId);
                     return {
                       id: h.id,
                       kind: h.kind,
@@ -2251,7 +2255,7 @@ export function GhostShipMysteryGame({
 
     // 1. Hotspots: Active Mini-Game Triggers (Priority 4) > Unsolved Clues/Crew (Priority 3) > Completed (Priority 1)
     for (const h of deck.hotspots) {
-      const box = getHotspotSpriteBox(h, s.actors);
+      const box = getHotspotSpriteBox(h, s.actors, s.deckId);
       const isActiveMinigame =
         (h.minigameId === 'ghost_helm_wheel' && !helmCalibratedRef.current) ||
         (h.minigameId === 'ghost_astrolabe_dial' && !astrolabeAlignedRef.current);

@@ -63,6 +63,7 @@ import {
   ZOO_TABOO_TRAP_RECTS,
   ZOO_W,
   getZooActorHitRect,
+  getZooFloorY,
   renderMidnightZooZone,
   type ZooGateIndicator,
   type ZooRect,
@@ -243,13 +244,15 @@ function hitTestRect(x: number, y: number, r: ZooRect, pad = HIT_PAD): boolean {
 
 function getHotspotRenderedRect(
   hs: ZooHotspotDef,
-  actors: readonly LiveZooActorState[]
+  actors: readonly LiveZooActorState[],
+  zoneId?: ZooZoneId
 ): ZooRect | null {
   if (hs.kind === 'staff') {
     const actorId = hs.id.startsWith('hs_talk_') ? hs.id.slice('hs_talk_'.length) : '';
     const actor = actors.find((a) => a.id === actorId);
     if (!actor || !actor.visible) return null;
-    return getZooActorHitRect(actor.x, actor.y);
+    const floorDeltaY = zoneId ? getZooFloorY(zoneId) - ZOO_FLOOR_Y : 0;
+    return getZooActorHitRect(actor.x, actor.y + floorDeltaY);
   }
   const exact = ZOO_PROP_RECTS[hs.id];
   if (exact) return exact;
@@ -674,13 +677,14 @@ export function MidnightZooGame({
         }
       }
 
+      const curFloorY = getZooFloorY(s.zoneId);
       if (beat.speakerId === 'player') {
         const pxTarget = s.walkTargetX ?? s.playerX;
-        setBubbleAnchor({ x: pxTarget, y: ZOO_FLOOR_Y - 90 });
+        setBubbleAnchor({ x: pxTarget, y: curFloorY - 90 });
       } else if (beat.speakerId !== 'narrator') {
         const sp = s.actors.find((a) => a.id === beat.speakerId);
         if (sp) {
-          setBubbleAnchor({ x: sp.targetX, y: sp.y - 86 });
+          setBubbleAnchor({ x: sp.targetX, y: curFloorY + (sp.y - ZOO_FLOOR_Y) - 86 });
         } else {
           setBubbleAnchor(null);
         }
@@ -1738,7 +1742,7 @@ export function MidnightZooGame({
           const renderHotspots: ZooRenderHotspot[] = [];
           if (stageModeRef.current === 'explore') {
             for (const h of zone.hotspots) {
-              const r = getHotspotRenderedRect(h, s.actors);
+              const r = getHotspotRenderedRect(h, s.actors, s.zoneId);
               if (!r) continue;
               renderHotspots.push({
                 id: h.id,
@@ -1902,7 +1906,7 @@ export function MidnightZooGame({
 
     // 1. Hotspots (active mini-game triggers = 400, unsolved clues = 300, unheard NPCs = 200, examined = 100)
     for (const h of zone.hotspots) {
-      const baseRect = getHotspotRenderedRect(h, s.actors);
+      const baseRect = getHotspotRenderedRect(h, s.actors, s.zoneId);
       if (!baseRect) continue;
       const isUnsolvedMinigame = Boolean(h.minigameId && (!h.clueId || !clues.includes(h.clueId)));
       // Once lion pedestal drawer is already open, clicking either the upper plaque OR the glowing UV drawer triggers zoo_uv_keypad!
@@ -1910,7 +1914,7 @@ export function MidnightZooGame({
         h.id === 'hs_lion_pedestal_note' &&
         isUnsolvedMinigame &&
         (s.lionPedestalOpen || s.lionPedestalSlide >= 0.35)
-          ? { x: 252, y: 168, w: 72, h: 90 }
+          ? { x: 196, y: 170, w: 88, h: 106 }
           : baseRect;
       const pad = isUnsolvedMinigame || rect.w < 30 || rect.h < 30 ? 12 : HIT_PAD;
       if (!hitTestRect(pt.x, pt.y, rect, pad)) continue;
