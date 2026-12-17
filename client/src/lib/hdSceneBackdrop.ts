@@ -296,17 +296,35 @@ export const READY_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
   'inst_story_fortress_rooftop',
   'inst_story_winter_watch',
   'inst_story_spring_dawn',
-  // Batch 4A: Dungeon Core Stage-1 Dark-Value Parallax Biomes (6 HD biomes ready; remaining 18 auto-fallback to 60fps Bayer cache!)
+  // Batch 4: ALL 24 Dungeon Dark-Value Parallax Biomes (Stages 1-3 + All 3 Secret Biomes — 72/72 Instance Grand Slam!)
   'inst_dungeon_forest',
   'inst_dungeon_temple',
   'inst_dungeon_snow',
   'inst_dungeon_fungal',
   'inst_dungeon_swamp',
+  'inst_dungeon_candy',
   'inst_dungeon_sakura',
+  'inst_dungeon_toybox',
+  'inst_dungeon_castle',
+  'inst_dungeon_crystal',
+  'inst_dungeon_school',
+  'inst_dungeon_office',
+  'inst_dungeon_prison',
+  'inst_dungeon_pyramid',
+  'inst_dungeon_steampunk',
+  'inst_dungeon_library',
+  'inst_dungeon_volcano',
+  'inst_dungeon_alien',
+  'inst_dungeon_cyber',
+  'inst_dungeon_ocean',
+  'inst_dungeon_astral',
+  'inst_dungeon_graveyard',
+  'inst_dungeon_palace',
+  'inst_dungeon_matrix',
   // AUTO-READY-SCENES-END
 ]);
 
-const HD_SCENE_VER = '20261217hd14';
+const HD_SCENE_VER = '20261217hd15';
 
 /** Scenes whose sky above the mountain/ocean/rooftop skyline is alpha-transparent and swaps cleanly with real Day/Sunset/Night sky panoramas. */
 const SKY_SWAPPABLE_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
