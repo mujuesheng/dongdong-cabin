@@ -4,6 +4,14 @@ import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
 import { GamePauseModal } from '../components/GamePauseModal';
 import { GamepadToast } from '../components/GamepadToast';
 import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
+import {
+  PixelSceneTransition,
+  getPixelTransitionKind,
+  getPixelTransitionTiming,
+  prefersReducedPixelMotion,
+  type PixelTransitionKind,
+  type PixelTransitionPhase,
+} from '../components/PixelSceneTransition';
 import { ensureSlotsInitialized, saveActiveSlotSnapshot } from '../lib/saveSlotManager';
 import { syncAchievementsToSteam, updateSteamRichPresence } from '../lib/steamBridge';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
@@ -271,33 +279,110 @@ const ZONE_PRESENCE_LABELS: Partial<Record<WorldZone, string>> = {
   train: 'K404 午夜列车',
 };
 
+const ZONE_TRANSITION_LABELS: Record<WorldZone, string> = {
+  pond: '绒溪鱼塘',
+  farm: '像素农场',
+  yard: '小屋庭院',
+  station: '森林车站',
+  hotspring: '樱花温泉',
+  market: '福瑞夜市',
+  living: '一楼客厅',
+  loft: '二楼阁楼',
+  sunroom: '星穹观星展馆',
+  arcade: '像素游艺厅',
+  dungeon: '福瑞地牢冒险',
+  dorm: '猛鬼宿舍',
+  train: 'K404 午夜列车',
+  seaside: '潮汐灯塔海滨镇',
+  school: '绒谷第一学园',
+  zhaosheng: '昭盛绒光大楼',
+  fortress: '雾岭老宅堡垒',
+  barn: '农场红谷仓',
+  windmill: '农场风车塔',
+  school_interior: '学园教学楼',
+  zhaosheng_interior: '昭盛晶辉大堂',
+  seaside_cafe: '海獭阿浪小馆',
+  lighthouse_interior: '星穹古灯塔',
+  lighthouse_mystery: '雾海灯塔',
+  aurora: '极光雪松镇',
+  snowstorm_manor: '暴风雪山庄',
+  maple_town: '赤枫古镇',
+  maple_parade: '赤枫百鬼夜行',
+  zoo_plaza: '午夜动物园广场',
+  midnight_zoo: '404 午夜动物园',
+  coral_island: '珊瑚珍珠岛',
+  ghost_ship: '星潮幽灵船',
+  fortress_interior: '地下安全屋',
+  ramen_interior: '狐狸拉面奶茶馆',
+  magic_shop_interior: '星弦魔法铺',
+  tavern_interior: '风语酒馆',
+};
+
 export function CabinPage() {
   const navigate = useNavigate();
   const { settings } = useApp();
   const [zone, setZone] = useState<WorldZone>('yard');
+  const zoneRef = useRef<WorldZone>('yard');
+  zoneRef.current = zone;
+  const pendingZoneRef = useRef<WorldZone | null>(null);
   const previousZoneRef = useRef<WorldZone>('yard');
   const lastZoneRef = useRef<WorldZone>('yard');
   const [skyMode, setSkyMode] = useState<SkyMode>('day');
-  const [sceneFadeOpacity, setSceneFadeOpacity] = useState(0);
-  const sceneFadeTimersRef = useRef<number[]>([]);
+  const [sceneTransition, setSceneTransition] = useState<{
+    phase: PixelTransitionPhase;
+    kind: PixelTransitionKind;
+    label: string;
+    runId: number;
+    coverMs: number;
+    revealMs: number;
+  }>({
+    phase: 'idle',
+    kind: 'shutter',
+    label: '',
+    runId: 0,
+    coverMs: 115,
+    revealMs: 150,
+  });
+  const sceneTransitionTimersRef = useRef<number[]>([]);
+
+  const clearSceneTransitionTimers = () => {
+    for (const id of sceneTransitionTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    sceneTransitionTimersRef.current = [];
+  };
 
   useEffect(() => {
     return () => {
-      for (const id of sceneFadeTimersRef.current) {
-        window.clearTimeout(id);
-      }
+      clearSceneTransitionTimers();
+      pendingZoneRef.current = null;
     };
   }, []);
 
   const navigateToZone = (next: WorldZone) => {
-    // Smooth cinema fade-to-black -> scene swap -> fade-in transition!
-    for (const id of sceneFadeTimersRef.current) {
-      window.clearTimeout(id);
-    }
-    sceneFadeTimersRef.current = [];
-    setSceneFadeOpacity(1);
+    // Ignore redundant navigation to the already-active or already-pending zone
+    const effectiveTarget = pendingZoneRef.current ?? zoneRef.current;
+    if (next === effectiveTarget) return;
+
+    clearSceneTransitionTimers();
+    pendingZoneRef.current = next;
+
+    const kind = getPixelTransitionKind(next);
+    const reduced = prefersReducedPixelMotion();
+    const { coverMs, revealMs } = getPixelTransitionTiming(kind, reduced);
+    const label = ZONE_TRANSITION_LABELS[next] ?? ZONE_PRESENCE_LABELS[next] ?? '福瑞小镇';
+
+    setSceneTransition((prev) => ({
+      phase: 'covering',
+      kind,
+      label,
+      runId: prev.runId + 1,
+      coverMs,
+      revealMs,
+    }));
 
     const swapTimer = window.setTimeout(() => {
+      pendingZoneRef.current = null;
       setZone((cur) => {
         if (cur !== next) {
           lastZoneRef.current = cur;
@@ -305,14 +390,24 @@ export function CabinPage() {
             previousZoneRef.current = cur;
           }
         }
+        zoneRef.current = next;
         return next;
       });
-      const revealTimer = window.setTimeout(() => {
-        setSceneFadeOpacity(0);
-      }, 45);
-      sceneFadeTimersRef.current.push(revealTimer);
-    }, 155);
-    sceneFadeTimersRef.current.push(swapTimer);
+
+      setSceneTransition((prev) => ({
+        ...prev,
+        phase: 'revealing',
+      }));
+
+      const idleTimer = window.setTimeout(() => {
+        setSceneTransition((prev) =>
+          prev.phase === 'revealing' ? { ...prev, phase: 'idle' } : prev,
+        );
+      }, revealMs + 20);
+      sceneTransitionTimersRef.current.push(idleTimer);
+    }, coverMs);
+
+    sceneTransitionTimersRef.current.push(swapTimer);
   };
 
   const [character, setCharacter] = useState<CharacterConfig>(() => {
@@ -1533,12 +1628,13 @@ export function CabinPage() {
         </Suspense>
       )}
       <GamepadToast />
-      {/* Smooth Cinema Fade-to-Black Scene Transition Curtain */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none fixed inset-0 z-[9990] bg-[#05070e] transition-opacity duration-200 ease-out ${
-          sceneFadeOpacity > 0 ? 'opacity-100' : 'opacity-0'
-        }`}
+      <PixelSceneTransition
+        phase={sceneTransition.phase}
+        kind={sceneTransition.kind}
+        label={sceneTransition.label}
+        runId={sceneTransition.runId}
+        coverMs={sceneTransition.coverMs}
+        revealMs={sceneTransition.revealMs}
       />
     </div>
   );

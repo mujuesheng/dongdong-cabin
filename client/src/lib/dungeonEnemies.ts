@@ -3,11 +3,13 @@ import type { BossVariant, RoguelikeRoomDef, RoomTheme } from './roguelikeDungeo
 import { drawBiomeBoss, type BiomeBackdropStyle, type BiomeBossDef } from './dungeonBiomes';
 import { EXTRA_ENEMY_META, updateExtraEnemyAI } from './dungeonEnemiesExtraAI';
 import { drawExtraEnemy } from './dungeonEnemiesExtraArt';
-import { drawModularBoss, drawModularMonster } from './modularHdSprites';
+import { drawModularBoss, drawModularMonster, type ModularKineticOpts } from './modularHdSprites';
 import {
   BIOME_ENEMY_CATALOG,
+  drawBiomeEliteAuraRing,
   drawBiomeEnemyBackLayer,
   drawBiomeEnemyFrontLayer,
+  drawBiomeTelegraphRuneWarning,
   getBiomeEnemySpecById,
   getFloorDifficultyProfile,
   updateBiomeEnemySignatureSkill,
@@ -1922,31 +1924,55 @@ function drawMiniHpBar(ctx: CanvasRenderingContext2D, en: ActiveEnemy) {
   rect(ctx, bx + 1, by + 1, fillW, 1, en.isElite ? '#fef08a' : '#fca5a5');
 }
 
-function drawEliteAura(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: number) {
-  if (!en.isElite || en.kind === 'boss') return;
-  const cx = Math.round(en.x);
-  const cy = Math.round(en.y - en.h * 0.5);
-  const pulse = 0.65 + 0.35 * Math.sin(now * 0.007 + en.x * 0.05);
-  const rx = Math.round(en.w * 0.65 + 4);
-  const ry = Math.round(en.h * 0.58 + 4);
+function drawFallbackContactShadow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  floorY: number,
+  baseWidthPx: number,
+  altitudePx: number,
+  accentColor?: string,
+  highlightPulse = false
+) {
+  const alt = Math.max(0, altitudePx);
+  const scale = Math.max(0.38, 1 - alt / 150);
+  const rw = Math.max(10, Math.round(baseWidthPx * scale));
+  const halfW = Math.round(rw / 2);
+  const rx = Math.round(cx);
+  const ry = Math.round(floorY);
 
   ctx.save();
-  ctx.fillStyle = `rgba(168, 85, 247, ${(0.2 * pulse).toFixed(3)})`;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = `rgba(250, 204, 21, ${(0.42 * pulse).toFixed(3)})`;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx - 1, ry - 1, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = 'rgba(8, 6, 16, 0.24)';
+  ctx.fillRect(rx - halfW, ry - 2, rw, 2);
+  ctx.fillStyle = 'rgba(8, 6, 16, 0.42)';
+  const midW = Math.max(6, rw - 4);
+  ctx.fillRect(rx - Math.round(midW / 2), ry - 3, midW, 4);
+  if (rw >= 16) {
+    ctx.fillStyle = 'rgba(8, 6, 16, 0.26)';
+    const coreW = Math.max(4, rw - 10);
+    ctx.fillRect(rx - Math.round(coreW / 2), ry - 2, coreW, 2);
+  }
+  if (highlightPulse && accentColor) {
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(rx - Math.round(midW / 2), ry - 4, midW, 1);
+    ctx.fillRect(rx - Math.round(midW / 2), ry + 1, midW, 1);
+  }
   ctx.restore();
+}
 
-  // Rising purple/amber elite aura sparkles
+function drawEliteAura(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: number) {
+  if (!en.isElite || en.kind === 'boss') return;
+  const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
+  const accentColor = biomeSpec?.skin.accent ?? biomeSpec?.skin.glow ?? '#facc15';
+  drawBiomeEliteAuraRing(ctx, en, now, accentColor);
+
+  // Rising 8-step purple/amber elite aura pixel sparkles (strictly zero shadowBlur)
+  const cx = Math.round(en.x);
+  const step8 = Math.floor(now / 96) & 7;
   for (let i = 0; i < 3; i++) {
-    const phase = (now * 0.0018 + i * 0.34) % 1;
-    const sx = Math.round(cx + Math.sin(now * 0.005 + i * 2.1) * (en.w * 0.52));
+    const phase = ((step8 / 8) + i * 0.34) % 1;
+    const sx = Math.round(cx + Math.sin((step8 * 0.785) + i * 2.1) * (en.w * 0.52));
     const sy = Math.round(en.y - 2 - phase * (en.h + 10));
     rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#facc15' : '#c084fc');
   }
@@ -2124,11 +2150,17 @@ function drawEnemyOverlays(
   now: number,
   skipBiomeFrontProps = false
 ) {
-  if (!skipBiomeFrontProps) {
-    const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
-    if (biomeSpec) {
-      drawBiomeEnemyFrontLayer(ctx, en, biomeSpec, now);
-    }
+  const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
+  if (!skipBiomeFrontProps && biomeSpec) {
+    drawBiomeEnemyFrontLayer(ctx, en, biomeSpec, now);
+  } else if (en.aiState === 'telegraph') {
+    const telAccent =
+      biomeSpec?.skin.accent ??
+      biomeSpec?.skin.glow ??
+      en.biomeBoss?.accentColor ??
+      en.biomeBoss?.projectileColor ??
+      '#f43f5e';
+    drawBiomeTelegraphRuneWarning(ctx, en, now, telAccent);
   }
   drawBurnFlames(ctx, en, now);
   drawMiniHpBar(ctx, en);
@@ -2145,28 +2177,24 @@ export function drawEnemy(
   const f = en.facing;
   const x = Math.round(en.x);
   const y = Math.round(en.y);
-  const walkStep = Math.floor(now / 120) % 4;
-  const legA = walkStep === 1 ? -2 : walkStep === 3 ? 2 : 0;
+  const speedScale = Math.max(0.7, Math.min(2.0, Math.abs(en.vx) / 1.35));
+  const walkStep8 = Math.floor(now / Math.round(95 / speedScale)) & 7;
+  const walkStep = walkStep8 >> 1;
+  const strideLegTable = [-2, -1, 0, 1, 2, 1, 0, -1];
+  const legA = Math.abs(en.vx) > 0.2 ? strideLegTable[walkStep8] : 0;
   const legB = -legA;
-
-  // Ground contact shadow for grounded foes
-  if (GROUNDED_KINDS.has(en.kind) || en.isTrainingDummy) {
-    const shadowY = Math.round(en.homeFloorY);
-    const heightGap = Math.max(0, en.homeFloorY - en.y);
-    const scale = Math.max(0.45, 1 - heightGap / 140);
-    ctx.fillStyle = 'rgba(8, 6, 16, 0.36)';
-    ctx.fillRect(
-      Math.round(x - (en.w * 0.48) * scale),
-      shadowY - 2,
-      Math.round(en.w * 0.96 * scale),
-      4
-    );
-  }
 
   // --------------------------------------------------------------------------
   // 0. TRAINING DUMMY: Cute Pixel-Art 🐶 柯基稻草人木桩 (Zero shadowBlur!)
   // --------------------------------------------------------------------------
   if (en.isTrainingDummy) {
+    drawFallbackContactShadow(
+      ctx,
+      x,
+      en.homeFloorY,
+      en.w * 0.96,
+      Math.max(0, en.homeFloorY - en.y)
+    );
     const baseAnchorX = Math.round(en.dummyAnchorX ?? x);
     const wobbleAng = (en.dummyWobble ?? 0) + (en.x - baseAnchorX) * 0.012;
     const isHit = flash;
@@ -2273,12 +2301,13 @@ export function drawEnemy(
     return;
   }
 
-  // Subtle purple/amber elite aura behind elite enemies
+  // Crisp stepped pixel Elite Aura Ring behind elite enemies
   drawEliteAura(ctx, en, now);
 
-  // Modular HD 4-Frame Monster Sprites (28 species × Idle / Telegraph / Attack / Hurt!)
+  // Modular HD 8-Frame Kinetic Monster Sprites (28 species + True 8F Sheet Hot-Swap!)
   // Drawn BEFORE procedural biome back/front layers so old pixel hats/capes/masks NEVER overlap HD sprites!
   if (en.kind !== 'boss') {
+    const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
     const mobFrame: 0 | 1 | 2 | 3 = flash
       ? 3
       : en.aiState === 'telegraph'
@@ -2286,20 +2315,38 @@ export function drawEnemy(
       : en.aiState === 'attack' || en.aiState === 'orbCast' || en.aiState === 'jump'
       ? 2
       : 0;
-    const isMoving = Math.abs(en.vx) > 0.25 && en.grounded;
-    const bobY = isMoving ? (walkStep === 1 || walkStep === 3 ? -2 : 0) : Math.round(Math.sin(now / 260) * 1);
-    const telShake = en.aiState === 'telegraph' ? Math.round(Math.sin(now / 28) * 1.5) : 0;
-    if (drawModularMonster(ctx, en.kind, x + telShake, y, Math.max(22, en.h), mobFrame, f, flash, bobY)) {
+    const accentColor =
+      biomeSpec?.skin.accent ??
+      biomeSpec?.skin.glow ??
+      (en.isElite ? '#facc15' : '#38bdf8');
+    const monsterKinetic: ModularKineticOpts = {
+      timeMs: now,
+      aiState: en.aiState,
+      vx: en.vx,
+      vy: en.vy,
+      grounded: Boolean(en.grounded),
+      hurtFlash: en.hurtFlash,
+      accentColor,
+      altitudePx: Math.max(0, en.homeFloorY - en.y),
+    };
+    if (drawModularMonster(ctx, en.kind, x, y, Math.max(22, en.h), mobFrame, f, flash, 0, monsterKinetic)) {
       drawEnemyOverlays(ctx, en, now, true);
       return;
     }
-  }
 
-  // Biome-native back props & ambient aura particles (procedural fallback only; never on bosses or HD monsters)
-  if (en.kind !== 'boss') {
-    const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
+    // Fallback procedural monster (while modular image loads): crisp stepped contact shadow + lagged biome layers
+    const fallbackAlt = Math.max(0, en.homeFloorY - en.y);
+    drawFallbackContactShadow(
+      ctx,
+      x,
+      GROUNDED_KINDS.has(en.kind) ? en.homeFloorY : en.y + Math.max(8, fallbackAlt),
+      en.w * 0.96,
+      GROUNDED_KINDS.has(en.kind) ? fallbackAlt : Math.max(8, fallbackAlt),
+      accentColor,
+      en.aiState === 'telegraph'
+    );
     if (biomeSpec) {
-      drawBiomeEnemyBackLayer(ctx, en, biomeSpec, now);
+      drawBiomeEnemyBackLayer(ctx, en, biomeSpec, now, true);
     }
   }
 
@@ -2785,23 +2832,12 @@ export function drawEnemy(
   }
 
   // --------------------------------------------------------------------------
-  // 9. STAGE BOSSES: Custom 55-Boss Biome Renderer OR Fallback 3 Classic Bosses
+  // 9. STAGE BOSSES: 55-Boss 8-Frame Kinetic HD Renderer OR Fallback 3 Classic Bosses
   // --------------------------------------------------------------------------
   if (en.kind === 'boss') {
-    const bossEnraged = (en.bossRuntime?.phase ?? 1) >= 2 || en.hp <= en.maxHp * 0.55;
-    if (en.biomeBoss) {
-      drawBiomeBoss(ctx, x, y, f, en.biomeBoss, en.aiState, flash, now, bossEnraged);
-      drawBossOrbitShieldAndAura(ctx, en, now);
-      drawEnemyOverlays(ctx, en, now, true);
-      return;
-    }
-    const bv: BossVariant = en.bossVariant ?? 'abyssOverlord';
-    const fallbackBossId =
-      bv === 'forestWolf'
-        ? 'forest_wolf_king'
-        : bv === 'crystalQueen'
-        ? 'crystal_wing_queen'
-        : 'final_abyss_watcher';
+    const rawPhase = en.bossRuntime?.phase ?? (en.hp <= en.maxHp * 0.55 ? 2 : 1);
+    const enragedPhase: 1 | 2 | 3 = rawPhase >= 3 ? 3 : rawPhase === 2 ? 2 : 1;
+    const bossEnraged = enragedPhase >= 2 || en.hp <= en.maxHp * 0.55;
     const bossFrame: 0 | 1 | 2 | 3 =
       en.aiState === 'telegraph'
         ? 1
@@ -2810,12 +2846,77 @@ export function drawEnemy(
         : bossEnraged
         ? 3
         : 0;
-    if (drawModularBoss(ctx, fallbackBossId, x, y, 58, bossFrame, f, flash, Math.round(Math.sin(now / 150) * 2))) {
+    const bossAltPx = Math.max(0, en.homeFloorY - en.y);
+
+    if (en.biomeBoss) {
+      const biomeBossKinetic: ModularKineticOpts = {
+        timeMs: now,
+        aiState: en.aiState,
+        vx: en.vx,
+        vy: en.vy,
+        grounded: Boolean(en.grounded),
+        hurtFlash: en.hurtFlash,
+        enragedPhase,
+        accentColor: en.biomeBoss.accentColor || en.biomeBoss.projectileColor || '#f59e0b',
+        altitudePx: bossAltPx,
+      };
+      if (drawModularBoss(ctx, en.biomeBoss.id, x, y, 58, bossFrame, f, flash, 0, biomeBossKinetic)) {
+        drawBossOrbitShieldAndAura(ctx, en, now);
+        drawEnemyOverlays(ctx, en, now, true);
+        return;
+      }
+      // Fallback procedural biome boss while modular asset loads
+      drawFallbackContactShadow(
+        ctx,
+        x,
+        en.homeFloorY,
+        Math.max(38, en.w * 1.05),
+        bossAltPx,
+        en.biomeBoss.accentColor || '#f43f5e',
+        en.aiState === 'telegraph'
+      );
+      drawBiomeBoss(ctx, x, y, f, en.biomeBoss, en.aiState, flash, now, bossEnraged);
       drawBossOrbitShieldAndAura(ctx, en, now);
       drawEnemyOverlays(ctx, en, now, true);
       return;
     }
-    const pulse = Math.sin(now / 150) * 2;
+
+    const bv: BossVariant = en.bossVariant ?? 'abyssOverlord';
+    const fallbackBossId =
+      bv === 'forestWolf'
+        ? 'forest_wolf_king'
+        : bv === 'crystalQueen'
+        ? 'crystal_wing_queen'
+        : 'final_abyss_watcher';
+    const fallbackAccent =
+      bv === 'forestWolf' ? '#4ade80' : bv === 'crystalQueen' ? '#f472b6' : '#38bdf8';
+    const fallbackBossKinetic: ModularKineticOpts = {
+      timeMs: now,
+      aiState: en.aiState,
+      vx: en.vx,
+      vy: en.vy,
+      grounded: Boolean(en.grounded),
+      hurtFlash: en.hurtFlash,
+      enragedPhase,
+      accentColor: fallbackAccent,
+      altitudePx: bossAltPx,
+    };
+    if (drawModularBoss(ctx, fallbackBossId, x, y, 58, bossFrame, f, flash, 0, fallbackBossKinetic)) {
+      drawBossOrbitShieldAndAura(ctx, en, now);
+      drawEnemyOverlays(ctx, en, now, true);
+      return;
+    }
+    // Fallback procedural classic boss contact shadow
+    drawFallbackContactShadow(
+      ctx,
+      x,
+      en.homeFloorY,
+      Math.max(38, en.w * 1.05),
+      bossAltPx,
+      fallbackAccent,
+      en.aiState === 'telegraph'
+    );
+    const pulse = [0, -1, -2, -1, 0, 1, 2, 1][Math.floor(now / 110) & 7];
     const isTel = en.aiState === 'telegraph';
 
     if (bv === 'forestWolf') {

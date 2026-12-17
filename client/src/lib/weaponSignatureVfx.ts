@@ -1,5 +1,5 @@
 import { rect, bevelRect } from './pixelRenderer';
-import { RAINBOW_COLORS } from './furryWeapons';
+import { RAINBOW_COLORS, type WeaponRarity } from './furryWeapons';
 import { WARRIOR_EXTRA_VFX } from './weaponsWarriorExtra';
 import { RANGER_EXTRA_VFX } from './weaponsRangerExtra';
 import { MAGE_EXTRA_VFX } from './weaponsMageExtra';
@@ -1713,6 +1713,7 @@ export interface CastSigilVfx {
   colorCore: string;
   rainbow?: boolean;
   scale?: number;
+  rarity?: WeaponRarity;
   life: number;
   maxLife: number;
 }
@@ -2098,6 +2099,66 @@ export function drawCastSigilVfx(
       }
       drawFourStar(ctx, 0, 0, 7 * sc * ratio, outer, '#ffffff');
       break;
+    }
+  }
+
+  // Rarity Visual Escalation overlay on cast/muzzle sigils (pure integer fillRect, ZERO shadowBlur!)
+  if (cs.rarity && cs.rarity !== 'common') {
+    const rBase = (13 + progress * 11) * sc;
+    if (cs.rarity === 'legendary') {
+      // Dual-layer golden-white luminous pixel afterimage crescent + 4 stardust motes
+      const steps = 11;
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        const a = -0.95 + t * 1.9;
+        const ox = Math.round(Math.cos(a) * (rBase + 4));
+        const oy = Math.round(Math.sin(a) * (rBase + 4));
+        const ix = Math.round(Math.cos(a) * (rBase - 1));
+        const iy = Math.round(Math.sin(a) * (rBase - 1));
+        ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fef08a';
+        ctx.fillRect(ox - 1, oy - 1, 2, 2);
+        if (i > 1 && i < steps - 2) {
+          ctx.fillStyle = i % 3 === 0 ? '#ffffff' : '#fef9c3';
+          ctx.fillRect(ix - 1, iy - 1, 2, 2);
+        }
+      }
+      for (let m = 0; m < 4; m++) {
+        const ma = -0.75 + m * 0.5 + progress * 0.45;
+        const md = rBase + 6 + progress * 8 + (m % 2) * 3;
+        const mx = Math.round(Math.cos(ma) * md);
+        const my = Math.round(Math.sin(ma) * md);
+        ctx.fillStyle = m % 2 === 0 ? '#fef08a' : '#ffffff';
+        ctx.fillRect(mx - 1, my - 1, 2, 2);
+      }
+    } else if (cs.rarity === 'epic') {
+      // Rich arcane violet outer pixel rim + twin violet glint sparks
+      const steps = 9;
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        const a = -0.82 + t * 1.64;
+        const ox = Math.round(Math.cos(a) * (rBase + 3));
+        const oy = Math.round(Math.sin(a) * (rBase + 3));
+        ctx.fillStyle = i % 2 === 0 ? '#a855f7' : '#d8b4fe';
+        ctx.fillRect(ox - 1, oy - 1, 2, 2);
+      }
+      const gA = -0.45 + progress * 0.9;
+      const gx = Math.round(Math.cos(gA) * (rBase + 5));
+      const gy = Math.round(Math.sin(gA) * (rBase + 5));
+      ctx.fillStyle = '#f5d0fe';
+      ctx.fillRect(gx - 2, gy, 5, 1);
+      ctx.fillRect(gx, gy - 2, 1, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx, gy, 1, 1);
+    } else if (cs.rarity === 'fine') {
+      // Crisp frost-cyan edge gleam spark
+      const gA = -0.5 + progress * 1.0;
+      const gx = Math.round(Math.cos(gA) * (rBase + 2));
+      const gy = Math.round(Math.sin(gA) * (rBase + 2));
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(gx - 2, gy, 5, 1);
+      ctx.fillRect(gx, gy - 2, 1, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx, gy, 1, 1);
     }
   }
 
@@ -3564,4 +3625,284 @@ const DEFAULT_WEAPON_VFX_PROFILE: WeaponVfxProfile = {
  */
 export function getWeaponVfxProfile(weaponId: string): WeaponVfxProfile {
   return WEAPON_VFX_PROFILES[weaponId] ?? DEFAULT_WEAPON_VFX_PROFILE;
+}
+
+// ============================================================================
+// 6. WEAPON RARITY VISUAL ESCALATION (ZERO shadowBlur, PURE INTEGER fillRect)
+//    Legendary (Gold) > Epic (Purple) > Fine/Rare (Blue) > Common (Clean)
+// ============================================================================
+
+function normalizeRarityTier(rarity?: WeaponRarity | 'rare'): 'common' | 'rare' | 'epic' | 'legendary' {
+  if (rarity === 'legendary') return 'legendary';
+  if (rarity === 'epic') return 'epic';
+  if (rarity === 'fine' || rarity === 'rare') return 'rare';
+  return 'common';
+}
+
+function getHeldWeaponTipDistance(weaponShape: string): number {
+  if (
+    weaponShape === 'greatsword' ||
+    weaponShape === 'staff' ||
+    weaponShape === 'whip' ||
+    weaponShape === 'broom' ||
+    weaponShape === 'umbrella'
+  ) {
+    return 32;
+  }
+  if (
+    weaponShape === 'gatling' ||
+    weaponShape === 'rifle' ||
+    weaponShape === 'cannon' ||
+    weaponShape === 'katana' ||
+    weaponShape === 'guitar' ||
+    weaponShape === 'summonStaff'
+  ) {
+    return 28;
+  }
+  if (
+    weaponShape === 'ball' ||
+    weaponShape === 'fruit' ||
+    weaponShape === 'orb' ||
+    weaponShape === 'book' ||
+    weaponShape === 'flask'
+  ) {
+    return 15;
+  }
+  if (weaponShape === 'dagger' || weaponShape === 'chalk' || weaponShape === 'whistle') {
+    return 20;
+  }
+  return 25;
+}
+
+/**
+ * Renders crisp, bounded 16-bit rarity ambient motes/glints on the player's held weapon.
+ * Uses strictly integer `fillRect` primitives with ZERO `shadowBlur`.
+ */
+export function drawEquippedWeaponRarityAura(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  aimAngle: number,
+  rarity: WeaponRarity | 'rare' | undefined,
+  weaponShape: string,
+  now: number,
+  recoil = 0,
+  swingOffset = 0,
+  isSwinging = false
+): void {
+  const tier = normalizeRarityTier(rarity);
+  if (tier === 'common') return;
+
+  const ang = aimAngle + swingOffset;
+  const cosA = Math.cos(ang);
+  const sinA = Math.sin(ang);
+  const perpX = -sinA;
+  const perpY = cosA;
+  const tipDist = Math.max(10, getHeldWeaponTipDistance(weaponShape) - recoil);
+  const handX = px;
+  const handY = py - 18;
+  const tipX = handX + cosA * tipDist;
+  const tipY = handY + sinA * tipDist;
+
+  ctx.save();
+
+  if (tier === 'legendary') {
+    // 4 orbiting & trailing 2x2 golden stardust pixel motes around the held weapon tip
+    const orbitR = isSwinging ? 8.5 : 6.2;
+    const baseRot = now * 0.0046;
+    for (let i = 0; i < 4; i++) {
+      const phase = baseRot + (i * Math.PI) / 2;
+      const trailLag = ((now * 0.003 + i * 0.25) % 1);
+      const ox =
+        tipX +
+        Math.cos(phase) * orbitR -
+        cosA * (trailLag * (isSwinging ? 9 : 4.5));
+      const oy =
+        tipY +
+        Math.sin(phase) * (orbitR * 0.78) -
+        sinA * (trailLag * (isSwinging ? 9 : 4.5)) -
+        trailLag * 3.5;
+      const ix = Math.round(ox);
+      const iy = Math.round(oy);
+      const fade = 1 - trailLag * 0.55;
+      ctx.globalAlpha = Math.max(0.28, Math.min(0.96, fade));
+      ctx.fillStyle = i === 0 ? '#ffffff' : i % 2 === 1 ? '#fef08a' : '#facc15';
+      ctx.fillRect(ix - 1, iy - 1, 2, 2);
+    }
+
+    // Crisp pulsing 4-point golden-white star glint right at weapon tip
+    const glintPulse = Math.sin(now * 0.011);
+    if (isSwinging || glintPulse > 0.18) {
+      const tx = Math.round(tipX);
+      const ty = Math.round(tipY);
+      const arm = isSwinging || glintPulse > 0.72 ? 3 : 2;
+      ctx.globalAlpha = isSwinging ? 0.95 : 0.75;
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(tx - arm, ty, arm * 2 + 1, 1);
+      ctx.fillRect(tx, ty - arm, 1, arm * 2 + 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(tx - 1, ty, 3, 1);
+      ctx.fillRect(tx, ty - 1, 1, 3);
+    }
+  } else if (tier === 'epic') {
+    // 3 crisp arcane violet pixel glint sparks along the blade/muzzle
+    const bladeFrac = [0.56, 0.78, 0.96];
+    for (let i = 0; i < 3; i++) {
+      const blink = Math.sin(now * 0.0085 + i * 2.15);
+      if (!isSwinging && blink < -0.15) continue;
+      const dist = tipDist * bladeFrac[i];
+      const lateral = Math.sin(now * 0.006 + i * 2.4) * (isSwinging ? 3.5 : 2.4);
+      const gx = Math.round(handX + cosA * dist + perpX * lateral);
+      const gy = Math.round(handY + sinA * dist + perpY * lateral);
+      ctx.globalAlpha = isSwinging ? 0.92 : 0.48 + Math.max(0, blink) * 0.45;
+      ctx.fillStyle = i === 2 ? '#e9d5ff' : '#c084fc';
+      ctx.fillRect(gx - 1, gy - 1, 2, 2);
+      if (i === 2 && (isSwinging || blink > 0.55)) {
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(gx - 2, gy, 5, 1);
+        ctx.fillRect(gx, gy - 2, 1, 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(gx, gy, 1, 1);
+      }
+    }
+  } else if (tier === 'rare') {
+    // Frost-cyan blade edge gleam spark (subtle idle sweep, crisp flare on swing)
+    const sweepT = (now * 0.0011) % 1;
+    if (isSwinging || sweepT < 0.36) {
+      const frac = isSwinging ? 0.94 : 0.52 + (sweepT / 0.36) * 0.46;
+      const gx = Math.round(handX + cosA * (tipDist * frac) + perpX * 1.5);
+      const gy = Math.round(handY + sinA * (tipDist * frac) + perpY * 1.5);
+      ctx.globalAlpha = isSwinging ? 0.92 : Math.sin((sweepT / 0.36) * Math.PI) * 0.82;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(gx - 2, gy, 5, 1);
+      ctx.fillRect(gx, gy - 2, 1, 5);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(gx - 1, gy - 1, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx, gy, 1, 1);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders pure integer-pixel rarity escalation arcs & sparks directly on melee swings.
+ * - Legendary (Gold): Dual-layer golden-white luminous slash afterimage arc + 5 stardust motes
+ * - Epic (Purple): Rich violet outer slash rim + 3 arcane glint crosses
+ * - Fine/Rare (Blue): Crisp frost-cyan edge gleam spark travelling along the swing edge
+ * Strictly ZERO `shadowBlur`.
+ */
+export function drawSlashRarityEscalation(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  radius: number,
+  lifeRatio: number,
+  rarity: WeaponRarity | 'rare' | undefined,
+  flipDir: number,
+  now: number
+): void {
+  const tier = normalizeRarityTier(rarity);
+  if (tier === 'common' || lifeRatio <= 0.03 || radius <= 8) return;
+
+  const dir = flipDir >= 0 ? 1 : -1;
+  const progress = 1 - lifeRatio;
+  const arcHalf = 1.04;
+
+  ctx.save();
+
+  if (tier === 'legendary') {
+    // Layer 1: Outer trailing golden luminous afterimage arc (stepped integer 3x3 / 2x2 pixels)
+    const outerSteps = 16;
+    const outerR = radius * 1.07;
+    const outerLag = -dir * (0.14 + progress * 0.1);
+    ctx.globalAlpha = Math.min(0.95, lifeRatio * 1.15);
+    for (let i = 0; i < outerSteps; i++) {
+      const t = i / (outerSteps - 1);
+      const a = angle + outerLag + dir * (-arcHalf + t * arcHalf * 2);
+      const px = Math.round(x + Math.cos(a) * outerR);
+      const py = Math.round(y + Math.sin(a) * outerR);
+      const isEdge = i === 0 || i === outerSteps - 1;
+      const sz = isEdge ? 2 : 3;
+      ctx.fillStyle = i % 3 === 0 ? '#fef08a' : '#facc15';
+      ctx.fillRect(px - 1, py - 1, sz, sz);
+    }
+
+    // Layer 2: Inner white-gold luminous slash afterimage arc
+    const innerSteps = 14;
+    const innerR = radius * 0.93;
+    const innerLag = -dir * (0.06 + progress * 0.06);
+    ctx.globalAlpha = Math.min(1, lifeRatio * 1.3);
+    for (let i = 0; i < innerSteps; i++) {
+      const t = i / (innerSteps - 1);
+      const a = angle + innerLag + dir * (-arcHalf * 0.88 + t * arcHalf * 1.76);
+      const px = Math.round(x + Math.cos(a) * innerR);
+      const py = Math.round(y + Math.sin(a) * innerR);
+      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fef9c3';
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+
+    // 5 trailing 2x2 golden stardust pixel motes drifting outward
+    ctx.globalAlpha = Math.min(0.95, lifeRatio * 1.1);
+    for (let m = 0; m < 5; m++) {
+      const frac = (m + 0.5) / 5;
+      const ma = angle + dir * (-arcHalf * 0.85 + frac * arcHalf * 1.7);
+      const drift = radius * (1.02 + progress * 0.24) + ((m * 5 + Math.floor(now / 60)) % 4);
+      const mx = Math.round(x + Math.cos(ma) * drift);
+      const my = Math.round(y + Math.sin(ma) * drift - progress * 5);
+      ctx.fillStyle = m % 2 === 0 ? '#fef08a' : '#ffffff';
+      ctx.fillRect(mx - 1, my - 1, 2, 2);
+    }
+  } else if (tier === 'epic') {
+    // Rich arcane violet outer pixel slash rim
+    const steps = 13;
+    const rimR = radius * 1.05;
+    ctx.globalAlpha = Math.min(0.92, lifeRatio * 1.15);
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      const a = angle + dir * (-arcHalf * 0.95 + t * arcHalf * 1.9);
+      const px = Math.round(x + Math.cos(a) * rimR);
+      const py = Math.round(y + Math.sin(a) * rimR);
+      ctx.fillStyle = i % 3 === 0 ? '#e9d5ff' : i % 2 === 0 ? '#c084fc' : '#a855f7';
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+    // 3 crisp arcane violet pixel glint crosses along the outer rim
+    for (let g = 0; g < 3; g++) {
+      const ga = angle + dir * (-0.55 + g * 0.55 + progress * 0.2);
+      const gx = Math.round(x + Math.cos(ga) * (rimR + 3 + progress * 4));
+      const gy = Math.round(y + Math.sin(ga) * (rimR + 3 + progress * 4));
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(gx - 2, gy, 5, 1);
+      ctx.fillRect(gx, gy - 2, 1, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx, gy, 1, 1);
+    }
+  } else if (tier === 'rare') {
+    // Crisp frost-cyan edge gleam spark travelling along the swing tip
+    const leadA = angle + dir * (-arcHalf * 0.6 + progress * arcHalf * 1.45);
+    const tipR = radius * 1.03;
+    const gx = Math.round(x + Math.cos(leadA) * tipR);
+    const gy = Math.round(y + Math.sin(leadA) * tipR);
+    ctx.globalAlpha = Math.min(0.95, lifeRatio * 1.25);
+    // 2 trailing frost-cyan pixel pips behind the gleam
+    for (let k = 1; k <= 2; k++) {
+      const ta = leadA - dir * (k * 0.14);
+      const tx = Math.round(x + Math.cos(ta) * tipR);
+      const ty = Math.round(y + Math.sin(ta) * tipR);
+      ctx.fillStyle = k === 1 ? '#7dd3fc' : '#38bdf8';
+      ctx.fillRect(tx - 1, ty - 1, 2, 2);
+    }
+    // Crisp 4-point frost-cyan + white gleam cross
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(gx - 3, gy, 7, 1);
+    ctx.fillRect(gx, gy - 3, 1, 7);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(gx - 1, gy - 1, 3, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(gx, gy, 1, 1);
+  }
+
+  ctx.restore();
 }

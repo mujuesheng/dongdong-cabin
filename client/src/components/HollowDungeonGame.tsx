@@ -127,7 +127,9 @@ import {
 } from '../lib/webgl2/webgl2EffectsState';
 import {
   drawCastSigilVfx,
+  drawEquippedWeaponRarityAura,
   drawShapedParticle,
+  drawSlashRarityEscalation,
   drawWarriorSlashMotif,
   getWeaponVfxProfile,
   type CastSigilVfx,
@@ -1976,6 +1978,183 @@ export function HollowDungeonGame({
     comboPopSeq: 0,
   });
   const [banner, setBanner] = useState<{ title: string; sub: string } | null>(null);
+  // Boss Delayed Ghost Damage Bar + Shield Shatter Flash + Non-Blocking Intro Curtain + P2/P3 Phase Spectacle
+  const [bossGhostPct, setBossGhostPct] = useState<number>(100);
+  const bossGhostStateRef = useRef<{
+    ghostPct: number;
+    lastHpPct: number;
+    holdUntilMs: number;
+    bossKey: string;
+  }>({ ghostPct: 100, lastHpPct: 100, holdUntilMs: 0, bossKey: '' });
+  const [bossShieldBreakFlash, setBossShieldBreakFlash] = useState(false);
+  const prevBossShieldRef = useRef<{ bossKey: string; shieldHp: number }>({
+    bossKey: '',
+    shieldHp: 0,
+  });
+  const bossShieldFlashTimerRef = useRef<number | null>(null);
+  const [bossIntroBanner, setBossIntroBanner] = useState<{
+    key: number;
+    title: string;
+    subtitle: string;
+  } | null>(null);
+  const lastBossIntroSigRef = useRef<string>('');
+  const bossIntroTimerRef = useRef<number | null>(null);
+  const [bossPhaseBanner, setBossPhaseBanner] = useState<{
+    key: number;
+    phase: 2 | 3;
+    title: string;
+    sub: string;
+  } | null>(null);
+  const bossPhaseTimerRef = useRef<number | null>(null);
+  const bossPhaseTrackRef = useRef<{ bossId: string; phase: 1 | 2 | 3 }>({
+    bossId: '',
+    phase: 1,
+  });
+  const phaseShockwaveRef = useRef<
+    Array<{
+      x: number;
+      y: number;
+      phase: 2 | 3;
+      elapsedMs: number;
+      durationMs: number;
+      maxRadius: number;
+      embers: Array<{
+        angle: number;
+        speed: number;
+        size: number;
+        color: string;
+        lift: number;
+      }>;
+    }>
+  >([]);
+
+  // Delayed Ghost Damage Bar (260ms hold -> ~38%/sec smooth white-gold drain; instant reset on new boss/maxHp)
+  useEffect(() => {
+    if (!selectedClass || hud.bossMaxHp <= 0 || hud.bossHp <= 0) {
+      bossGhostStateRef.current.bossKey = '';
+      bossGhostStateRef.current.ghostPct = 100;
+      bossGhostStateRef.current.lastHpPct = 100;
+      bossGhostStateRef.current.holdUntilMs = 0;
+      setBossGhostPct(100);
+      return;
+    }
+    const targetPct = Math.max(0, Math.min(100, (hud.bossHp / hud.bossMaxHp) * 100));
+    const bossKey = `${hud.bossTitle}::${hud.bossMaxHp}::${roomId}::${bossRushInfo.round}`;
+    const st = bossGhostStateRef.current;
+    const nowMs = performance.now();
+
+    if (st.bossKey !== bossKey) {
+      st.bossKey = bossKey;
+      st.ghostPct = targetPct;
+      st.lastHpPct = targetPct;
+      st.holdUntilMs = 0;
+      setBossGhostPct(targetPct);
+      return;
+    }
+
+    if (targetPct < st.lastHpPct - 0.01) {
+      if (st.ghostPct < st.lastHpPct) st.ghostPct = st.lastHpPct;
+      st.holdUntilMs = nowMs + 260;
+      st.lastHpPct = targetPct;
+    } else if (targetPct > st.lastHpPct + 0.01) {
+      st.lastHpPct = targetPct;
+      if (st.ghostPct < targetPct) {
+        st.ghostPct = targetPct;
+        setBossGhostPct(targetPct);
+      }
+    }
+
+    if (st.ghostPct <= targetPct + 0.02) {
+      st.ghostPct = targetPct;
+      setBossGhostPct(targetPct);
+      return;
+    }
+
+    let rafId = 0;
+    let lastFrameMs = performance.now();
+    const tickGhost = (frameNow: number) => {
+      const dtSec = Math.min(0.06, Math.max(0, (frameNow - lastFrameMs) / 1000));
+      lastFrameMs = frameNow;
+      if (frameNow >= st.holdUntilMs) {
+        st.ghostPct = Math.max(targetPct, st.ghostPct - dtSec * 38);
+        setBossGhostPct(st.ghostPct);
+      }
+      if (st.ghostPct > targetPct + 0.02) {
+        rafId = window.requestAnimationFrame(tickGhost);
+      } else {
+        st.ghostPct = targetPct;
+        setBossGhostPct(targetPct);
+      }
+    };
+    rafId = window.requestAnimationFrame(tickGhost);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [selectedClass, hud.bossHp, hud.bossMaxHp, hud.bossTitle, roomId, bossRushInfo.round]);
+
+  // Brief crisp cyan shield-shatter highlight when Boss Shield breaks to 0
+  useEffect(() => {
+    const bossKey =
+      selectedClass && hud.bossMaxHp > 0 && hud.bossHp > 0
+        ? `${hud.bossTitle}::${hud.bossMaxHp}::${roomId}::${bossRushInfo.round}`
+        : '';
+    const prev = prevBossShieldRef.current;
+    if (bossKey && prev.bossKey === bossKey && prev.shieldHp > 0 && hud.bossShieldHp === 0) {
+      setBossShieldBreakFlash(true);
+      if (bossShieldFlashTimerRef.current) window.clearTimeout(bossShieldFlashTimerRef.current);
+      bossShieldFlashTimerRef.current = window.setTimeout(() => {
+        setBossShieldBreakFlash(false);
+        bossShieldFlashTimerRef.current = null;
+      }, 540);
+    } else if (!bossKey) {
+      setBossShieldBreakFlash(false);
+    }
+    prevBossShieldRef.current = { bossKey, shieldHp: hud.bossShieldHp };
+  }, [selectedClass, hud.bossShieldHp, hud.bossHp, hud.bossMaxHp, hud.bossTitle, roomId, bossRushInfo.round]);
+
+  // Non-Blocking Hollow Knight / Dead Cells Style Boss Intro Nameplate (1.3s, never locks input!)
+  useEffect(() => {
+    if (!selectedClass || hud.bossMaxHp <= 0 || hud.bossHp <= 0 || !hud.bossTitle) {
+      if (!selectedClass || hud.bossMaxHp <= 0) {
+        lastBossIntroSigRef.current = '';
+      }
+      return;
+    }
+    const introSig = `${roomId}::${hud.bossTitle}::${hud.bossMaxHp}::${bossRushInfo.active ? bossRushInfo.round : 0}`;
+    if (lastBossIntroSigRef.current === introSig) return;
+    lastBossIntroSigRef.current = introSig;
+    const subText = bossRushInfo.active
+      ? `BOSS RUSH · 第 ${bossRushInfo.round}/${bossRushInfo.totalRounds} 轮${hud.bossCombatBadge ? ` · ${hud.bossCombatBadge}` : ''}`
+      : hud.bossCombatBadge || '灾厄领主降临';
+    setBossIntroBanner({
+      key: Date.now(),
+      title: hud.bossTitle,
+      subtitle: subText,
+    });
+    if (bossIntroTimerRef.current) window.clearTimeout(bossIntroTimerRef.current);
+    bossIntroTimerRef.current = window.setTimeout(() => {
+      setBossIntroBanner(null);
+      bossIntroTimerRef.current = null;
+    }, 1300);
+  }, [
+    selectedClass,
+    hud.bossTitle,
+    hud.bossMaxHp,
+    hud.bossHp,
+    hud.bossCombatBadge,
+    roomId,
+    bossRushInfo.active,
+    bossRushInfo.round,
+    bossRushInfo.totalRounds,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (bossShieldFlashTimerRef.current) window.clearTimeout(bossShieldFlashTimerRef.current);
+      if (bossIntroTimerRef.current) window.clearTimeout(bossIntroTimerRef.current);
+      if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
+    };
+  }, []);
   const [lootToast, setLootToast] = useState<{
     weapon?: FurryWeaponDef;
     title: string;
@@ -2565,6 +2744,7 @@ export function HollowDungeonGame({
       colorCore: weapon.colorCore,
       rainbow: weapon.rainbow,
       scale,
+      rarity: weapon.rarity,
       life: 230,
       maxLife: 230,
     });
@@ -3075,6 +3255,8 @@ export function HollowDungeonGame({
     sim.slashEffects = [];
     sim.castSigils = [];
     sim.pixelfxEffects = [];
+    phaseShockwaveRef.current = [];
+    bossPhaseTrackRef.current = { bossId: '', phase: 1 };
     pixelFxRef.current.clear();
     sim.boomerangShields = [];
     sim.grapplingHook = null;
@@ -11428,6 +11610,8 @@ export function HollowDungeonGame({
           life: 270,
           maxLife: 270,
           style: 'diveSlam',
+          weaponId: diveWeapon.id,
+          weaponName: diveWeapon.name,
         });
         spawnRing(sim.px, sim.py - 6, slamRadius, slamCol, 280);
         spawnParticles(sim.px, sim.py - 4, slamCol, 18, 4.6, 0.12);
@@ -13536,6 +13720,63 @@ export function HollowDungeonGame({
         r.radius = r.maxRadius * (1 - r.life / r.maxLife);
       }
       sim.shockRings = sim.shockRings.filter((r) => r.life > 0);
+      if (phaseShockwaveRef.current.length > 0) {
+        for (const sw of phaseShockwaveRef.current) {
+          sw.elapsedMs += dt;
+        }
+        phaseShockwaveRef.current = phaseShockwaveRef.current.filter(
+          (sw) => sw.elapsedMs < sw.durationMs
+        );
+      }
+      // Exact-frame Boss P2 (55% HP 灾厄觉醒) & P3 (25% HP 终局绝望) Transition Spectacle trigger!
+      {
+        const liveBoss = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
+        if (!liveBoss) {
+          bossPhaseTrackRef.current = { bossId: '', phase: 1 };
+        } else {
+          const livePhase: 1 | 2 | 3 = liveBoss.bossRuntime?.phase ?? 1;
+          const prevTrack = bossPhaseTrackRef.current;
+          if (prevTrack.bossId !== liveBoss.id) {
+            bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
+          } else if (livePhase > prevTrack.phase && (livePhase === 2 || livePhase === 3)) {
+            bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
+            // Snappy hit-stop punch (strictly <= 90ms) + Trauma² camera shake burst
+            triggerHitstop(livePhase === 3 ? 88 : 72);
+            addShake(sim.cam, livePhase === 3 ? 11.5 : 9.2, livePhase === 3 ? 420 : 340);
+            const emberColors =
+              livePhase === 3
+                ? ['#facc15', '#ef4444', '#fef08a', '#ffffff']
+                : ['#f43f5e', '#d946ef', '#fde047', '#ffffff'];
+            const embers = Array.from({ length: 18 }, (_, idx) => ({
+              angle: (idx / 18) * Math.PI * 2 + (idx % 3) * 0.09,
+              speed: 0.16 + (idx % 4) * 0.055,
+              size: idx % 3 === 0 ? 3 : 2,
+              color: emberColors[idx % emberColors.length],
+              lift: 0.02 + (idx % 3) * 0.015,
+            }));
+            phaseShockwaveRef.current.push({
+              x: liveBoss.x,
+              y: liveBoss.y - liveBoss.h * 0.55,
+              phase: livePhase,
+              elapsedMs: 0,
+              durationMs: 780,
+              maxRadius: livePhase === 3 ? 185 : 155,
+              embers,
+            });
+            setBossPhaseBanner({
+              key: Date.now(),
+              phase: livePhase,
+              title: livePhase === 3 ? 'P3 · 终局绝望' : 'P2 · 灾厄觉醒',
+              sub: liveBoss.biomeBoss?.name ?? liveBoss.displayName,
+            });
+            if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
+            bossPhaseTimerRef.current = window.setTimeout(() => {
+              setBossPhaseBanner(null);
+              bossPhaseTimerRef.current = null;
+            }, 1100);
+          }
+        }
+      }
       for (const st of sim.hitStars) st.life -= dt;
       sim.hitStars = sim.hitStars.filter((s) => s.life > 0);
       for (const il of sim.impactLines) il.life -= dt;
@@ -13761,7 +14002,7 @@ export function HollowDungeonGame({
           gold: sim.gold,
           bossHp: boss ? Math.max(0, Math.round(boss.hp * 10) / 10) : 0,
           bossMaxHp: boss ? boss.maxHp : 0,
-          bossTitle: boss ? `👑 ${boss.biomeBoss?.name ?? boss.displayName}` : '',
+          bossTitle: boss ? (boss.biomeBoss?.name ?? boss.displayName) : '',
           bossCombatBadge: boss?.bossRuntime?.combatBadge ?? '',
           bossPhase: boss?.bossRuntime?.phase ?? 1,
           bossShieldHp: boss?.bossRuntime ? Math.max(0, Math.round(boss.bossRuntime.shieldHp)) : 0,
@@ -14459,6 +14700,18 @@ export function HollowDungeonGame({
             drawGlidingUmbrella(ctx, sim.px, sim.py, sim.vx, curWeapon, now);
           } else if (!(curWeapon.weaponShape === 'yoyo' && sim.activeYoyos.length > 0)) {
             drawEquippedFurryWeapon(ctx, sim.px, sim.py, sim.aimAngle, curWeapon, now, recoil, swingOffset);
+            drawEquippedWeaponRarityAura(
+              ctx,
+              sim.px,
+              sim.py,
+              sim.aimAngle,
+              curWeapon.rarity,
+              curWeapon.weaponShape,
+              now,
+              recoil,
+              swingOffset,
+              sim.swingAnimMs > 0
+            );
           }
           drawWeaponQuirkAura(
             ctx,
@@ -14554,6 +14807,7 @@ export function HollowDungeonGame({
       for (const fl of sim.cameraFlashCones) drawCameraFlashCone(ctx, fl, now);
       for (const se of sim.slashEffects) {
         drawWeaponSlashVfx(ctx, se, now);
+        const seLifeRatio = Math.max(0, se.life / Math.max(1, se.maxLife));
         if (se.slashMotif) {
           drawWarriorSlashMotif(
             ctx,
@@ -14561,7 +14815,7 @@ export function HollowDungeonGame({
             se.y,
             se.angle,
             Math.max(30, se.radius * 0.85),
-            Math.max(0, se.life / se.maxLife),
+            seLifeRatio,
             se.slashMotif,
             se.colorOuter,
             se.colorCore,
@@ -14569,6 +14823,22 @@ export function HollowDungeonGame({
             se.flipDir ?? 1,
             now
           );
+        }
+        if (se.weaponId) {
+          const seWeaponDef = getFurryWeaponDef(se.weaponId as FurryWeaponId);
+          if (seWeaponDef && seWeaponDef.rarity !== 'common') {
+            drawSlashRarityEscalation(
+              ctx,
+              se.x,
+              se.y,
+              se.angle,
+              Math.max(30, se.radius * 0.85),
+              seLifeRatio,
+              seWeaponDef.rarity,
+              se.flipDir ?? 1,
+              now
+            );
+          }
         }
       }
       for (const wl of sim.whipLashes) drawWhipLashVfx(ctx, wl, now);
@@ -14706,6 +14976,47 @@ export function HollowDungeonGame({
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      }
+      // Expanding 3-tier Stepped Pixel Shockwave Ring + Flying Pixel Embers for Boss P2/P3 Transitions (ZERO shadowBlur!)
+      if (phaseShockwaveRef.current.length > 0) {
+        ctx.save();
+        for (const sw of phaseShockwaveRef.current) {
+          const isP3 = sw.phase === 3;
+          const tiers = [
+            { delay: 0, span: 580, rMult: 1.0, pxSize: 4, colA: isP3 ? '#ef4444' : '#f43f5e', colB: isP3 ? '#facc15' : '#d946ef', steps: 40 },
+            { delay: 85, span: 520, rMult: 0.78, pxSize: 3, colA: isP3 ? '#facc15' : '#e879f9', colB: isP3 ? '#fef08a' : '#fda4af', steps: 32 },
+            { delay: 165, span: 450, rMult: 0.56, pxSize: 2, colA: '#ffffff', colB: isP3 ? '#fef08a' : '#fbcfe8', steps: 24 },
+          ];
+          for (const tr of tiers) {
+            const localMs = sw.elapsedMs - tr.delay;
+            if (localMs <= 0 || localMs >= tr.span) continue;
+            const prog = localMs / tr.span;
+            const eased = 1 - Math.pow(1 - prog, 2.4);
+            const ringR = 14 + sw.maxRadius * tr.rMult * eased;
+            const alpha = Math.max(0, Math.min(1, (1 - prog) * 1.15));
+            ctx.globalAlpha = alpha;
+            for (let i = 0; i < tr.steps; i++) {
+              const ang = (i / tr.steps) * Math.PI * 2;
+              // Crisp octagonal-circular pixel ring modulation
+              const octMod = 1 + 0.055 * Math.cos(ang * 8);
+              const rx = Math.round(sw.x + Math.cos(ang) * ringR * octMod);
+              const ry = Math.round(sw.y + Math.sin(ang) * ringR * octMod);
+              ctx.fillStyle = i % 2 === 0 ? tr.colA : tr.colB;
+              ctx.fillRect(rx - Math.floor(tr.pxSize / 2), ry - Math.floor(tr.pxSize / 2), tr.pxSize, tr.pxSize);
+            }
+          }
+          // Flying pixel embers radiating from boss center
+          const emberProg = Math.min(1, sw.elapsedMs / sw.durationMs);
+          ctx.globalAlpha = Math.max(0, (1 - emberProg) * 1.1);
+          for (const em of sw.embers) {
+            const d = 10 + sw.elapsedMs * em.speed * (1 - emberProg * 0.35);
+            const ex = Math.round(sw.x + Math.cos(em.angle) * d);
+            const ey = Math.round(sw.y + Math.sin(em.angle) * d - sw.elapsedMs * em.lift);
+            ctx.fillStyle = em.color;
+            ctx.fillRect(ex - 1, ey - 1, em.size, em.size);
+          }
+        }
         ctx.restore();
       }
       for (const st of sim.hitStars) {
@@ -16320,8 +16631,203 @@ export function HollowDungeonGame({
         />
       )}
 
-      {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape) */}
-      {banner && selectedClass && (
+      {/* Scoped Pixel Keyframes for Non-Blocking Boss Intro Curtain & P2/P3 Phase Transition Spectacle */}
+      <style>{`
+        @keyframes pxBossCurtainTop {
+          0% { transform: translateY(-100%); opacity: 0; }
+          15% { transform: translateY(0); opacity: 1; }
+          78% { transform: translateY(0); opacity: 1; }
+          100% { transform: translateY(-100%); opacity: 0; }
+        }
+        @keyframes pxBossCurtainBottom {
+          0% { transform: translateY(100%); opacity: 0; }
+          15% { transform: translateY(0); opacity: 1; }
+          78% { transform: translateY(0); opacity: 1; }
+          100% { transform: translateY(100%); opacity: 0; }
+        }
+        @keyframes pxBossIntroPlaque {
+          0% { transform: translateY(-10px) scale(0.96); opacity: 0; }
+          16% { transform: translateY(0) scale(1); opacity: 1; }
+          76% { transform: translateY(0) scale(1); opacity: 1; }
+          100% { transform: translateY(-6px) scale(0.98); opacity: 0; }
+        }
+        @keyframes pxBossPhaseBanner {
+          0% { transform: scale(1.08); opacity: 0; }
+          12% { transform: scale(1); opacity: 1; }
+          76% { transform: scale(1); opacity: 1; }
+          100% { transform: translateY(-8px) scale(0.98); opacity: 0; }
+        }
+        @keyframes pxBossVignettePulse {
+          0% { opacity: 0; }
+          14% { opacity: 0.9; }
+          45% { opacity: 0.55; }
+          100% { opacity: 0; }
+        }
+      `}</style>
+
+      {/* Non-Blocking Hollow Knight / Dead Cells Style Boss Intro Pixel Letterbox Curtain (1.3s, NEVER locks input!) */}
+      {selectedClass && bossIntroBanner && (
+        <div
+          key={bossIntroBanner.key}
+          className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+        >
+          {/* Top 18px Dark Pixel Cinema Strip */}
+          <div
+            className="absolute inset-x-0 top-0 h-[18px] border-b-2 border-[#3b2559] bg-[#080410]/95"
+            style={{ animation: 'pxBossCurtainTop 1.3s steps(12, end) forwards' }}
+          >
+            <div className="h-[1px] w-full bg-[#facc15]/45 mt-[15px]" />
+          </div>
+          {/* Bottom 18px Dark Pixel Cinema Strip */}
+          <div
+            className="absolute inset-x-0 bottom-0 h-[18px] border-t-2 border-[#3b2559] bg-[#080410]/95"
+            style={{ animation: 'pxBossCurtainBottom 1.3s steps(12, end) forwards' }}
+          >
+            <div className="h-[1px] w-full bg-[#facc15]/45" />
+          </div>
+          {/* Centered Ornate Pixel Boss Title Banner with Golden Flanking Rules */}
+          <div
+            className="absolute inset-x-0 top-14 flex flex-col items-center px-4 sm:top-20"
+            style={{ animation: 'pxBossIntroPlaque 1.3s ease-out forwards' }}
+          >
+            <div className="relative border-2 border-[#120b1e] bg-[#140c24]/94 px-5 py-2 text-center shadow-[0_4px_0_#07040d,inset_0_0_0_1px_#5b3d85]">
+              {/* 4 Corner Gold Pixel Rivets */}
+              <span className="absolute -left-[2px] -top-[2px] h-1.5 w-1.5 border border-[#2a170b] bg-[#facc15]" />
+              <span className="absolute -right-[2px] -top-[2px] h-1.5 w-1.5 border border-[#2a170b] bg-[#facc15]" />
+              <span className="absolute -bottom-[2px] -left-[2px] h-1.5 w-1.5 border border-[#2a170b] bg-[#facc15]" />
+              <span className="absolute -bottom-[2px] -right-[2px] h-1.5 w-1.5 border border-[#2a170b] bg-[#facc15]" />
+              <div className="flex items-center justify-center gap-2.5">
+                <span className="flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rotate-45 border border-[#2a170b] bg-[#facc15]" />
+                  <span className="h-[2px] w-7 bg-gradient-to-r from-transparent via-[#facc15] to-[#fef08a] sm:w-12" />
+                </span>
+                <PixelUiIcon name="crown" size={16} />
+                <span className="text-sm font-black tracking-[0.18em] text-[#fef08a] sm:text-base">
+                  {bossIntroBanner.title.replace(/^[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+/gu, '')}
+                </span>
+                <PixelUiIcon name="crown" size={16} />
+                <span className="flex items-center gap-1">
+                  <span className="h-[2px] w-7 bg-gradient-to-l from-transparent via-[#facc15] to-[#fef08a] sm:w-12" />
+                  <span className="h-1.5 w-1.5 rotate-45 border border-[#2a170b] bg-[#facc15]" />
+                </span>
+              </div>
+              <div className="mt-1 text-[10px] font-bold tracking-[0.22em] text-[#d8b4fe]">
+                {bossIntroBanner.subtitle}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Boss P2 (55% HP 灾厄觉醒) & P3 (25% HP 终局绝望) Awakening Banner + Screen-Edge Stepped Pixel Vignette Pulse (1.1s) */}
+      {selectedClass && bossPhaseBanner && (() => {
+        const isP3 = bossPhaseBanner.phase === 3;
+        const edgeColor = isP3 ? '#ef4444' : '#d946ef';
+        const innerEdge = isP3 ? '#facc15' : '#f43f5e';
+        return (
+          <div
+            key={bossPhaseBanner.key}
+            className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+          >
+            {/* Brief Screen-Edge Stepped Pixel Vignette Pulse (ZERO blur, respects reduceFlash) */}
+            <div
+              className="absolute inset-0"
+              style={{
+                animation: 'pxBossVignettePulse 1.1s steps(10, end) forwards',
+                opacity: reduceFlash ? 0.35 : 0.9,
+              }}
+            >
+              <div
+                className="absolute inset-x-0 top-0 h-[8px]"
+                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
+              />
+              <div
+                className="absolute inset-x-0 top-[8px] h-[4px]"
+                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
+              />
+              <div
+                className="absolute inset-x-0 bottom-0 h-[8px]"
+                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
+              />
+              <div
+                className="absolute inset-x-0 bottom-[8px] h-[4px]"
+                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
+              />
+              <div
+                className="absolute inset-y-0 left-0 w-[8px]"
+                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
+              />
+              <div
+                className="absolute inset-y-0 left-[8px] w-[4px]"
+                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
+              />
+              <div
+                className="absolute inset-y-0 right-0 w-[8px]"
+                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
+              />
+              <div
+                className="absolute inset-y-0 right-[8px] w-[4px]"
+                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
+              />
+            </div>
+            {/* Crisp Phase Awakening Banner */}
+            <div
+              className="absolute inset-x-0 top-20 flex justify-center px-4 sm:top-24"
+              style={{ animation: 'pxBossPhaseBanner 1.1s ease-out forwards' }}
+            >
+              <div
+                className={`relative border-2 border-[#120b1e] px-5 py-2 text-center shadow-[0_4px_0_#07040d] ${
+                  isP3
+                    ? 'bg-[#2a0912]/95 ring-1 ring-inset ring-[#facc15]/80'
+                    : 'bg-[#230a29]/95 ring-1 ring-inset ring-[#f43f5e]/80'
+                }`}
+              >
+                <span
+                  className={`absolute -left-[2px] -top-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
+                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
+                  }`}
+                />
+                <span
+                  className={`absolute -right-[2px] -top-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
+                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
+                  }`}
+                />
+                <span
+                  className={`absolute -bottom-[2px] -left-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
+                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
+                  }`}
+                />
+                <span
+                  className={`absolute -bottom-[2px] -right-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
+                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
+                  }`}
+                />
+                <div className="flex items-center justify-center gap-2">
+                  <PixelUiIcon name={isP3 ? 'skull' : 'sword'} size={16} />
+                  <span
+                    className={`text-sm font-black tracking-[0.22em] sm:text-base ${
+                      isP3 ? 'text-[#fef08a]' : 'text-[#fda4af]'
+                    }`}
+                  >
+                    {bossPhaseBanner.title}
+                  </span>
+                  <PixelUiIcon name={isP3 ? 'skull' : 'sword'} size={16} />
+                </div>
+                <div
+                  className={`mt-0.5 text-[10px] font-bold tracking-[0.18em] ${
+                    isP3 ? 'text-[#fca5a5]' : 'text-[#f0abfc]'
+                  }`}
+                >
+                  {bossPhaseBanner.sub}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape; yields cleanly while Boss Intro Curtain plays) */}
+      {banner && selectedClass && !bossIntroBanner && (
         <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
           <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
             <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
@@ -16334,9 +16840,10 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Calamity-Grade Boss HP Bar (55% P2 灾厄觉醒 · 25% P3 终局绝望 · Orbiting Shield Core Bar · 1.6× Stagger Badge) */}
+      {/* Commercial 16-bit Ornate Arcane Pixel Boss Plaque (Delayed Ghost Damage Bar · 55% P2 / 25% P3 Diamond Pips · Shield Shatter Flash · ZERO Raw Emojis) */}
       {selectedClass && hud.bossMaxHp > 0 && hud.bossHp > 0 && (() => {
         const bossHpPct = Math.max(0, Math.min(100, (hud.bossHp / hud.bossMaxHp) * 100));
+        const ghostWidthPct = Math.max(bossHpPct, Math.min(100, bossGhostPct));
         const inDesperation = hud.bossPhase === 3 || bossHpPct <= 25;
         const inEnrage = !inDesperation && (hud.bossPhase === 2 || bossHpPct <= 55);
         const hasShield = hud.bossShieldMaxHp > 0 && hud.bossShieldHp > 0;
@@ -16344,88 +16851,161 @@ export function HollowDungeonGame({
           ? Math.max(0, Math.min(100, (hud.bossShieldHp / hud.bossShieldMaxHp) * 100))
           : 0;
         const barGradient = hud.bossStaggered
-          ? 'from-amber-400 via-yellow-200 to-white'
+          ? 'from-amber-500 via-yellow-300 to-white'
           : inDesperation
-            ? 'from-rose-600 via-amber-400 to-yellow-100'
+            ? 'from-rose-700 via-red-500 to-amber-300'
             : inEnrage
-              ? 'from-fuchsia-600 via-rose-400 to-amber-200'
-              : 'from-violet-500 via-fuchsia-400 to-white';
+              ? 'from-fuchsia-700 via-rose-500 to-amber-300'
+              : 'from-violet-700 via-fuchsia-500 to-rose-300';
+        const rivetColor = bossShieldBreakFlash
+          ? 'bg-[#38bdf8]'
+          : inDesperation
+            ? 'bg-[#ef4444]'
+            : 'bg-[#facc15]';
+        const plaqueBorder = bossShieldBreakFlash
+          ? 'border-[#38bdf8] bg-[#0c273a]/95 shadow-[0_4px_0_#071724,0_0_0_2px_#38bdf8,inset_0_0_0_1px_#bae6fd]'
+          : inDesperation
+            ? 'border-[#120b1e] bg-[#1d0b16]/95 shadow-[0_4px_0_#07040d,0_0_0_2px_#7f1d1d,inset_0_0_0_1px_#f59e0b]'
+            : inEnrage
+              ? 'border-[#120b1e] bg-[#1a0d24]/95 shadow-[0_4px_0_#07040d,0_0_0_2px_#701a75,inset_0_0_0_1px_#e879f9]'
+              : 'border-[#120b1e] bg-[#150d22]/95 shadow-[0_4px_0_#07040d,0_0_0_2px_#3b2559,inset_0_0_0_1px_#6d4c9c]';
         return (
           <div className="pointer-events-none fixed inset-x-0 bottom-14 z-20 mx-auto max-w-xl px-4">
-            <div className="mb-1 flex items-center justify-between gap-2 text-xs font-black tracking-wider text-slate-100">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span>{hud.bossTitle}</span>
-                {hud.bossCombatBadge && (
-                  <span className="rounded border border-slate-400/50 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-bold tracking-normal text-sky-200">
-                    {hud.bossCombatBadge}
-                  </span>
-                )}
-                {hud.bossStaggered ? (
-                  <span className="animate-pulse rounded border border-yellow-300 bg-amber-950/95 px-1.5 py-0.5 text-[11px] tracking-wider text-yellow-200">
-                    💥 破防易伤 1.6×
-                  </span>
-                ) : inDesperation ? (
-                  <span className="rounded border border-amber-300/80 bg-rose-950/90 px-1.5 py-0.5 text-[11px] tracking-wider text-amber-200">
-                    💀 P3 终局绝望
-                  </span>
-                ) : inEnrage ? (
-                  <span className="rounded border border-amber-400/75 bg-fuchsia-950/85 px-1.5 py-0.5 text-[11px] tracking-wider text-amber-300">
-                    🔥 P2 灾厄觉醒
-                  </span>
-                ) : null}
-              </span>
-              <span className="shrink-0 tabular-nums">
-                {hud.bossHp} / {hud.bossMaxHp}
-              </span>
-            </div>
-            <div className="px-bar relative h-4 w-full">
-              <div className="h-full w-full overflow-hidden">
+            <div className={`relative border-2 px-3 py-2 transition-colors duration-150 ${plaqueBorder}`}>
+              {/* 4 Corner Gold / Phase / Shield-Shatter Pixel Rivets */}
+              <span className={`absolute -left-[2px] -top-[2px] h-1.5 w-1.5 border border-[#120b1e] ${rivetColor}`} />
+              <span className={`absolute -right-[2px] -top-[2px] h-1.5 w-1.5 border border-[#120b1e] ${rivetColor}`} />
+              <span className={`absolute -bottom-[2px] -left-[2px] h-1.5 w-1.5 border border-[#120b1e] ${rivetColor}`} />
+              <span className={`absolute -bottom-[2px] -right-[2px] h-1.5 w-1.5 border border-[#120b1e] ${rivetColor}`} />
+
+              {/* Crisp Cyan Shield-Shatter Top Highlight Band */}
+              {bossShieldBreakFlash && (
                 <div
-                  className={`px-bar-fill bg-gradient-to-r transition-all duration-150 ${barGradient}`}
-                  style={{ width: `${bossHpPct}%` }}
+                  aria-hidden="true"
+                  className="absolute inset-x-1 top-0.5 h-[2px] bg-gradient-to-r from-sky-400 via-cyan-100 to-sky-400"
                 />
-              </div>
-              {/* 25% Phase 3 Desperation Milestone Pixel Notch */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-y-[-2px] left-[25%] -translate-x-1/2 flex flex-col items-center"
-              >
-                <div
-                  className={`h-full w-[3px] border border-[#09080f] transition-opacity duration-200 ${
-                    bossHpPct > 25 ? 'bg-amber-300' : 'bg-amber-900/60'
-                  }`}
-                />
-              </div>
-              {/* 55% Phase 2 Calamity Awakening Milestone Pixel Notch */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-y-[-2px] left-[55%] -translate-x-1/2 flex flex-col items-center"
-              >
-                <div
-                  className={`h-full w-[3px] border border-[#09080f] transition-opacity duration-200 ${
-                    bossHpPct > 55 ? 'bg-amber-300' : 'bg-amber-900/60'
-                  }`}
-                />
-              </div>
-            </div>
-            {hasShield && (
-              <div className="mt-1 flex items-center gap-2">
-                <span className="shrink-0 text-[10px] font-black tracking-wider text-cyan-200">
-                  🛡 星核护盾
+              )}
+
+              {/* Header Row: Recessed Boss Crest + Title + Combat Badge + Status Pill + HP Readout */}
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-black tracking-wider text-slate-100">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {/* Recessed 16-bit Boss Crest Socket */}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#120b1e] bg-[#0b0714] shadow-[inset_0_2px_0_#2b1b47]">
+                    <PixelUiIcon name={inDesperation ? 'skull' : 'crown'} size={16} />
+                  </span>
+                  <span className="truncate text-[13px] font-black tracking-[0.12em] text-[#fef08a]">
+                    {hud.bossTitle.replace(/^[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+/gu, '')}
+                  </span>
+                  {hud.bossCombatBadge && (
+                    <span className="border border-[#475569] bg-[#0b1020]/90 px-1.5 py-0.5 text-[10px] font-bold tracking-normal text-sky-200">
+                      {hud.bossCombatBadge}
+                    </span>
+                  )}
+                  {hud.bossStaggered ? (
+                    <span className="inline-flex animate-pulse items-center gap-1 border border-[#fde047] bg-[#451a03]/95 px-1.5 py-0.5 text-[10px] tracking-wider text-[#fef08a]">
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>破防易伤 1.6×</span>
+                    </span>
+                  ) : inDesperation ? (
+                    <span className="inline-flex items-center gap-1 border border-[#facc15]/85 bg-[#4c0519]/95 px-1.5 py-0.5 text-[10px] tracking-wider text-[#fef08a]">
+                      <PixelUiIcon name="skull" size={12} />
+                      <span>P3 终局绝望</span>
+                    </span>
+                  ) : inEnrage ? (
+                    <span className="inline-flex items-center gap-1 border border-[#f43f5e]/85 bg-[#4a044e]/90 px-1.5 py-0.5 text-[10px] tracking-wider text-[#fda4af]">
+                      <PixelUiIcon name="sword" size={12} />
+                      <span>P2 灾厄觉醒</span>
+                    </span>
+                  ) : null}
+                  {bossShieldBreakFlash && (
+                    <span className="inline-flex items-center gap-1 border border-[#38bdf8] bg-[#082f49]/95 px-1.5 py-0.5 text-[10px] tracking-wider text-[#bae6fd]">
+                      <PixelUiIcon name="shield" size={12} />
+                      <span>护盾击碎</span>
+                    </span>
+                  )}
+                </div>
+                <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#e2e8f0]">
+                  {hud.bossHp} / {hud.bossMaxHp}
                 </span>
-                <div className="px-bar relative h-2 flex-1">
-                  <div className="h-full w-full overflow-hidden">
-                    <div
-                      className="px-bar-fill bg-gradient-to-r from-sky-500 via-cyan-300 to-white transition-all duration-100"
-                      style={{ width: `${shieldPct}%` }}
-                    />
+              </div>
+
+              {/* Recessed Arcane Boss HP Bar Track + Delayed White-Gold Ghost Damage Bar + Diamond Phase Pips */}
+              <div className="relative h-4 w-full border-2 border-[#090512] bg-[#0b0714] p-[1px] shadow-[inset_0_2px_0_#1e1330]">
+                <div className="relative h-full w-full overflow-hidden bg-[#130c1f]">
+                  {/* Delayed Ghost Damage Bar (Holds 260ms, drains smoothly at ~38%/sec in luminous white-gold!) */}
+                  <div
+                    className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#facc15] via-[#fef08a] to-white"
+                    style={{ width: `${ghostWidthPct}%` }}
+                  >
+                    <div className="h-[2px] w-full bg-white/80" />
+                  </div>
+                  {/* Active Boss HP Fill */}
+                  <div
+                    className={`relative h-full bg-gradient-to-r transition-[width] duration-75 ${barGradient}`}
+                    style={{ width: `${bossHpPct}%` }}
+                  >
+                    {/* Crisp 16-bit top pixel sheen & bottom shade */}
+                    <div className="h-[2px] w-full bg-white/40" />
+                    <div className="absolute inset-x-0 bottom-0 h-[2px] bg-black/30" />
                   </div>
                 </div>
-                <span className="shrink-0 text-[10px] font-bold tabular-nums text-cyan-100">
-                  {hud.bossShieldHp}/{hud.bossShieldMaxHp}
-                </span>
+
+                {/* 25% Phase 3 Desperation Milestone Golden Pixel Diamond Pip */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-[-3px] left-[25%] -translate-x-1/2 flex flex-col items-center justify-between"
+                >
+                  <span
+                    className={`h-2 w-2 rotate-45 border border-[#090512] transition-colors duration-200 ${
+                      bossHpPct > 25 ? 'bg-[#facc15]' : 'bg-[#3b261d] opacity-75'
+                    }`}
+                  />
+                  <span
+                    className={`w-[2px] flex-1 ${
+                      bossHpPct > 25 ? 'bg-[#fef08a]/85' : 'bg-[#1a0e12]/80'
+                    }`}
+                  />
+                </div>
+
+                {/* 55% Phase 2 Calamity Awakening Milestone Golden Pixel Diamond Pip */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-[-3px] left-[55%] -translate-x-1/2 flex flex-col items-center justify-between"
+                >
+                  <span
+                    className={`h-2 w-2 rotate-45 border border-[#090512] transition-colors duration-200 ${
+                      bossHpPct > 55 ? 'bg-[#facc15]' : 'bg-[#3b261d] opacity-75'
+                    }`}
+                  />
+                  <span
+                    className={`w-[2px] flex-1 ${
+                      bossHpPct > 55 ? 'bg-[#fef08a]/85' : 'bg-[#1a0e12]/80'
+                    }`}
+                  />
+                </div>
               </div>
-            )}
+
+              {/* Orbiting Shield Core Sub-Bar (ZERO raw emojis!) */}
+              {hasShield && (
+                <div className="mt-1.5 flex items-center gap-2">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black tracking-wider text-cyan-200">
+                    <PixelUiIcon name="shield" size={12} />
+                    <span>星核护盾</span>
+                  </span>
+                  <div className="relative h-2.5 flex-1 border border-[#090512] bg-[#081524] p-[1px]">
+                    <div className="h-full w-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-sky-500 via-cyan-300 to-white transition-[width] duration-75"
+                        style={{ width: `${shieldPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-cyan-100">
+                    {hud.bossShieldHp}/{hud.bossShieldMaxHp}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         );
       })()}

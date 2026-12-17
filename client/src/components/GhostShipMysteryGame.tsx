@@ -21,6 +21,12 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import {
+  setInstanceAmbientMuted,
+  startInstanceAmbient,
+  stopInstanceAmbient,
+  unlockInstanceAmbient,
+} from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import {
   STUDIO_DUNGEON_FALLBACK_TRACKS,
@@ -789,6 +795,7 @@ export function GhostShipMysteryGame({
       clearTimers();
       bgmPlayerRef.current?.stop(0.15);
       bgmPlayerRef.current = null;
+      stopInstanceAmbient(0.3);
     };
   }, [clearTimers]);
 
@@ -796,8 +803,13 @@ export function GhostShipMysteryGame({
     const player = bgmPlayerRef.current;
     if (!player) return;
     player.setMuted(muted, 0.15);
+    setInstanceAmbientMuted(muted);
     if (phase === 'playing') {
-      if (!muted) player.unlock();
+      if (!muted) {
+        player.unlock();
+        unlockInstanceAmbient();
+      }
+      startInstanceAmbient('ghostship', 0.9);
       const useSunriseSeaside = cutsceneOrigin === 'finale';
       player.play(
         useSunriseSeaside
@@ -815,12 +827,14 @@ export function GhostShipMysteryGame({
       );
     } else {
       player.stop(0.3);
+      stopInstanceAmbient(0.35);
     }
   }, [cutsceneOrigin, muted, phase]);
 
   const handleExitShip = useCallback(() => {
     clearTimers();
     bgmPlayerRef.current?.stop(0.18);
+    stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
   }, [clearTimers, onExit]);

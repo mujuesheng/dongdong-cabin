@@ -19,6 +19,14 @@ import {
   STUDIO_MUSIC_ATTRIBUTION,
 } from './studioMusicCatalog';
 import { EDITION } from './editionConfig';
+import {
+  resolveDungeonBiomeAmbient,
+  setInstanceAmbientMuted,
+  startInstanceAmbient,
+  stopInstanceAmbient,
+  syncInstanceAmbientVolume,
+  unlockInstanceAmbient,
+} from './instanceAmbientAudio';
 
 export interface ActiveBgmStatus {
   biome: BiomeBackdropStyle | null;
@@ -182,8 +190,13 @@ class DungeonBgmEngine {
     };
   }
 
+  private getAmbientScale(): number {
+    return Math.min(1.2, Math.max(0.12, this.volume * 1.25));
+  }
+
   public unlock(): void {
     this.player.unlock();
+    unlockInstanceAmbient();
     if (
       this.desiredBiome &&
       (!this.isRunning ||
@@ -202,8 +215,11 @@ class DungeonBgmEngine {
       // ignore
     }
     this.player.setMuted(this.muted, 0.16);
+    setInstanceAmbientMuted(this.muted);
     if (!this.muted && this.desiredBiome && !this.isRunning) {
       this.setTrack(this.desiredBiome, this.desiredMood);
+    } else if (!this.muted && this.desiredBiome && this.isRunning) {
+      startInstanceAmbient(resolveDungeonBiomeAmbient(this.desiredBiome), this.getAmbientScale());
     }
     this.emit();
   }
@@ -222,6 +238,7 @@ class DungeonBgmEngine {
       // ignore
     }
     this.player.setVolume(this.volume, 0.1);
+    syncInstanceAmbientVolume(this.getAmbientScale());
     this.emit();
   }
 
@@ -258,6 +275,8 @@ class DungeonBgmEngine {
       },
       crossfadeSec
     );
+    setInstanceAmbientMuted(this.muted);
+    startInstanceAmbient(resolveDungeonBiomeAmbient(biome), this.getAmbientScale());
     this.emit();
   }
 
@@ -266,6 +285,7 @@ class DungeonBgmEngine {
     this.desiredBiome = null;
     this.usingOfflineFallback = false;
     this.player.stop(fadeSec);
+    stopInstanceAmbient(fadeSec);
     this.emit();
   }
 }

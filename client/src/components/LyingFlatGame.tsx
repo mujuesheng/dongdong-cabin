@@ -69,6 +69,12 @@ import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
 import {
+  setInstanceAmbientMuted,
+  startInstanceAmbient,
+  stopInstanceAmbient,
+  unlockInstanceAmbient,
+} from '../lib/instanceAmbientAudio';
+import {
   DungeonTouchControls,
   type DormQuickAction,
   type TouchDirectionState,
@@ -466,6 +472,7 @@ export function LyingFlatGame({
       hotkeyToastTimerRef.current = null;
     }
     lyingFlatBgm.stop(0.18);
+    stopInstanceAmbient(0.25);
     pixelFxRef.current.clear();
     onExitToWorld(returnZone);
   };
@@ -847,8 +854,19 @@ export function LyingFlatGame({
       }
       unsub();
       lyingFlatBgm.stop(0.18);
+      stopInstanceAmbient(0.3);
     };
   }, []);
+
+  // Procedural midnight dorm corridor ambient bed synced with Dorm BGM mute/volume
+  useEffect(() => {
+    setInstanceAmbientMuted(bgmStatus.muted);
+    if (!bgmStatus.muted && hud.phase !== 'lobby') {
+      unlockInstanceAmbient();
+    }
+    const ambientScale = Math.min(1.15, Math.max(0.22, bgmStatus.volume * 1.15));
+    startInstanceAmbient('dorm_corridor', ambientScale);
+  }, [bgmStatus.muted, bgmStatus.volume, hud.phase]);
 
   const syncHudNow = () => {
     const sim = simRef.current;

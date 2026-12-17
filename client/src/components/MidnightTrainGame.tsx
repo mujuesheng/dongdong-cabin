@@ -20,6 +20,12 @@ import { loadOrCreatePet, type CharacterConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import {
+  setInstanceAmbientMuted,
+  startInstanceAmbient,
+  stopInstanceAmbient,
+  unlockInstanceAmbient,
+} from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
@@ -481,6 +487,7 @@ export function MidnightTrainGame({
       clearTimers();
       bgmPlayerRef.current?.stop(0.15);
       bgmPlayerRef.current = null;
+      stopInstanceAmbient(0.3);
     };
   }, [clearTimers]);
 
@@ -488,8 +495,13 @@ export function MidnightTrainGame({
     const player = bgmPlayerRef.current;
     if (!player) return;
     player.setMuted(muted, 0.15);
+    setInstanceAmbientMuted(muted);
     if (phase === 'playing') {
-      if (!muted) player.unlock();
+      if (!muted) {
+        player.unlock();
+        unlockInstanceAmbient();
+      }
+      startInstanceAmbient('midnight_train', 0.9);
       const track = STUDIO_WORLD_TRACKS.train;
       player.play(
         {
@@ -501,6 +513,7 @@ export function MidnightTrainGame({
       );
     } else {
       player.stop(0.3);
+      stopInstanceAmbient(0.35);
     }
   }, [muted, phase]);
 
@@ -562,6 +575,7 @@ export function MidnightTrainGame({
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
       bgmPlayerRef.current?.stop(0.18);
+      stopInstanceAmbient(0.25);
       if (!muted) horrorAudio.playWoodDoorCreak();
       onExitToWorld(targetZone);
     },

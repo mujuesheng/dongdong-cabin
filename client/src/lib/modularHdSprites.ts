@@ -23,7 +23,40 @@ export type ModularCategory =
   | 'destructibles'
   | 'weapons'
   | 'monsters'
-  | 'bosses';
+  | 'bosses'
+  | 'monsters_8f'
+  | 'bosses_8f';
+
+// ============================================================================
+// True 8-Frame Sheet Hot-Swap Registry (4×2 8-Frame .webp Strips — Zero 404s!)
+// Future GPT 8-frame strips drop into:
+//   ./modular_hd/monsters_8f/<kind>_<action>.webp
+//   ./modular_hd/bosses_8f/<bossId>_<action>.webp
+// Only keys explicitly listed below are fetched, guaranteeing zero 404 noise.
+// ============================================================================
+export type Modular8fAction = 'idle' | 'move' | 'telegraph' | 'attack' | 'hurt' | 'enraged';
+
+export const READY_MONSTER_8F_SHEETS: ReadonlySet<string> = new Set<string>([
+  // AUTO-READY-8F-START
+  // AUTO-READY-8F-END
+]);
+
+export const READY_BOSS_8F_SHEETS: ReadonlySet<string> = new Set<string>([
+  // AUTO-READY-8F-START
+  // AUTO-READY-8F-END
+]);
+
+export interface ModularKineticOpts {
+  timeMs: number;
+  aiState: 'patrol' | 'telegraph' | 'attack' | 'recover' | 'jump' | 'orbCast';
+  vx: number;
+  vy: number;
+  grounded: boolean;
+  hurtFlash?: number;
+  enragedPhase?: 1 | 2 | 3;
+  accentColor?: string;
+  altitudePx?: number; // px above floor for dynamic contact shadow
+}
 
 const imageCache = new Map<string, HTMLImageElement>();
 const failedSet = new Set<string>();
@@ -56,9 +89,11 @@ export function preloadModularAssets(entries: ReadonlyArray<readonly [ModularCat
   }
 }
 
-// Reusable offscreen canvas for crisp silhouette white hit-flash (zero allocations per frame!)
+// Reusable offscreen canvases for crisp white hit-flash & tinted velocity smear ghosts (zero per-frame allocations!)
 let flashCanvas: HTMLCanvasElement | null = null;
 let flashCtx: CanvasRenderingContext2D | null = null;
+let tintCanvas: HTMLCanvasElement | null = null;
+let tintCtx: CanvasRenderingContext2D | null = null;
 
 function getFlashedSprite(
   img: HTMLImageElement,
@@ -87,6 +122,737 @@ function getFlashedSprite(
   flashCtx.fillRect(0, 0, sw, sh);
   flashCtx.restore();
   return flashCanvas;
+}
+
+function getTintedSprite(
+  img: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  tintColor: string,
+  tintStrength = 0.78
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (!tintCanvas) {
+    tintCanvas = document.createElement('canvas');
+    tintCtx = tintCanvas.getContext('2d');
+  }
+  if (!tintCanvas || !tintCtx) return null;
+  if (tintCanvas.width < sw || tintCanvas.height < sh) {
+    tintCanvas.width = Math.max(tintCanvas.width, sw);
+    tintCanvas.height = Math.max(tintCanvas.height, sh);
+  }
+  tintCtx.save();
+  tintCtx.clearRect(0, 0, sw, sh);
+  tintCtx.imageSmoothingEnabled = false;
+  tintCtx.globalCompositeOperation = 'source-over';
+  tintCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  tintCtx.globalCompositeOperation = 'source-atop';
+  tintCtx.globalAlpha = tintStrength;
+  tintCtx.fillStyle = tintColor;
+  tintCtx.fillRect(0, 0, sw, sh);
+  tintCtx.restore();
+  return tintCanvas;
+}
+
+// ============================================================================
+// 8-Frame Kinetic Sub-Frame Synthesizer & True 4×2 8-Frame Sheet Slicer
+// Strictly ZERO shadowBlur, imageSmoothingEnabled = false, integer pixel coords
+// ============================================================================
+
+const IDLE_BREATHE_SY: readonly number[] = [1.0, 0.985, 0.97, 0.985, 1.0, 1.015, 1.028, 1.015];
+const STRIDE_LEG_DX: readonly number[] = [-2, -1, 0, 1, 2, 1, 0, -1];
+const STRIDE_TORSO_DX: readonly number[] = [1, 1, 1, 0, 1, 1, 1, 0];
+const STRIDE_HEAD_DX: readonly number[] = [1, 2, 2, 1, 1, 2, 2, 1];
+const STRIDE_HOP_Y: readonly number[] = [0, -1, -2, -1, 0, -1, -2, -1];
+const STRIDE_SX: readonly number[] = [1.03, 1.0, 0.98, 1.0, 1.03, 1.0, 0.98, 1.0];
+const STRIDE_SY: readonly number[] = [0.97, 1.0, 1.025, 1.0, 0.97, 1.0, 1.025, 1.0];
+
+const TEL_COIL_SX: readonly number[] = [1.03, 1.05, 1.07, 1.09, 1.11, 1.13, 1.12, 1.13];
+const TEL_COIL_SY: readonly number[] = [0.97, 0.95, 0.92, 0.9, 0.88, 0.86, 0.87, 0.86];
+const TEL_TREMBLE_X: readonly number[] = [-1, 1, -1, 1, -2, 2, -2, 2];
+
+const ATK_BURST_SX: readonly number[] = [1.16, 1.15, 1.12, 1.09, 1.06, 1.03, 1.01, 1.0];
+const ATK_BURST_SY: readonly number[] = [0.88, 0.89, 0.91, 0.94, 0.96, 0.98, 0.99, 1.0];
+const ATK_LUNGE_DX: readonly number[] = [4, 5, 4, 3, 2, 1, 0, 0];
+const ATK_HEAD_LEAN: readonly number[] = [2, 2, 2, 1, 1, 1, 0, 0];
+const ATK_TORSO_LEAN: readonly number[] = [1, 1, 1, 1, 0, 0, 0, 0];
+
+const RECOVER_SX: readonly number[] = [1.06, 1.04, 1.02, 1.0, 0.99, 0.995, 1.0, 1.0];
+const RECOVER_SY: readonly number[] = [0.95, 0.965, 0.98, 1.0, 1.01, 1.005, 1.0, 1.0];
+const AIR_HOVER_Y: readonly number[] = [0, -1, -2, -1, 0, 1, 1, 0];
+const HURT_RECOIL_X: readonly number[] = [-3, -2, -2, -1, -2, -1, -1, 0];
+
+interface KineticPose8 {
+  step8: number;
+  scaleX: number;
+  scaleY: number;
+  offsetX: number;
+  offsetY: number;
+  headDx: number;
+  torsoDx: number;
+  legsDx: number;
+  useBandShear: boolean;
+  smearActive: boolean;
+  smearDirX: number;
+  smearDirY: number;
+  smearSpreadPx: number;
+  rimPulseAlpha: number;
+  rimColor: string;
+}
+
+function getDefaultKineticOpts(frameIdx: 0 | 1 | 2 | 3, flash: boolean, isBoss: boolean): ModularKineticOpts {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return {
+    timeMs: now,
+    aiState: frameIdx === 1 ? 'telegraph' : frameIdx === 2 ? 'attack' : 'patrol',
+    vx: 0,
+    vy: 0,
+    grounded: true,
+    hurtFlash: flash || (!isBoss && frameIdx === 3) ? 1 : 0,
+    enragedPhase: isBoss && frameIdx === 3 ? 2 : 1,
+    altitudePx: 0,
+  };
+}
+
+function computeKineticPose8(
+  kinetic: ModularKineticOpts,
+  facing: -1 | 1,
+  flash: boolean,
+  isBoss: boolean
+): KineticPose8 {
+  const timeMs = kinetic.timeMs;
+  const vx = kinetic.vx;
+  const vy = kinetic.vy;
+  const absVx = Math.abs(vx);
+  const enragedPhase = kinetic.enragedPhase ?? 1;
+  const bandMult = isBoss ? 1.5 : 1;
+  const defaultAccent = isBoss
+    ? enragedPhase >= 3
+      ? '#f43f5e'
+      : '#f59e0b'
+    : '#38bdf8';
+  const rimColor = kinetic.accentColor || defaultAccent;
+
+  // 1) Hurt Knockback Recoil (highest priority for crisp impact readability)
+  if (flash || (kinetic.hurtFlash ?? 0) > 0) {
+    const step8 = Math.floor(timeMs / 48) & 7;
+    const recoil = Math.round(HURT_RECOIL_X[step8] * bandMult);
+    return {
+      step8,
+      scaleX: 1.08,
+      scaleY: 0.92,
+      offsetX: -facing * Math.max(1, Math.round(bandMult)),
+      offsetY: 0,
+      headDx: recoil - 1,
+      torsoDx: Math.round(recoil * 0.6),
+      legsDx: 0,
+      useBandShear: true,
+      smearActive: false,
+      smearDirX: -facing,
+      smearDirY: 0,
+      smearSpreadPx: 0,
+      rimPulseAlpha: 0,
+      rimColor: '#ffffff',
+    };
+  }
+
+  // 2) Telegraph Windup (8 steps: progressive coil-back squash + rear lean + charge tremble + rim pulse)
+  if (kinetic.aiState === 'telegraph') {
+    const stepMs = enragedPhase >= 2 ? 50 : 62;
+    const step8 = Math.floor(timeMs / stepMs) & 7;
+    const rageBoost = enragedPhase >= 2 ? 1.03 : 1.0;
+    const sx = TEL_COIL_SX[step8] * rageBoost;
+    const sy = TEL_COIL_SY[step8] / rageBoost;
+    const tremble = Math.round(TEL_TREMBLE_X[step8] * (isBoss ? 1.3 : 1));
+    const rearCoil = step8 >= 4 ? -2 : -1;
+    const rimPulseAlpha = step8 >= 2 && step8 % 2 === 1 ? (step8 >= 5 ? 0.48 : 0.3) : 0;
+    return {
+      step8,
+      scaleX: sx,
+      scaleY: sy,
+      offsetX: tremble - facing * (step8 >= 4 ? 1 : 0),
+      offsetY: 0,
+      headDx: Math.round(rearCoil * bandMult),
+      torsoDx: Math.round(rearCoil * 0.5 * bandMult),
+      legsDx: 0,
+      useBandShear: true,
+      smearActive: false,
+      smearDirX: -facing,
+      smearDirY: 0,
+      smearSpreadPx: 0,
+      rimPulseAlpha,
+      rimColor: kinetic.accentColor || '#f43f5e',
+    };
+  }
+
+  // 3) Attack / OrbCast Burst (8 steps: explosive forward lunge stretch + 2-step velocity smear ghost)
+  if (kinetic.aiState === 'attack' || kinetic.aiState === 'orbCast') {
+    const stepMs = enragedPhase >= 2 ? 46 : 55;
+    const step8 = Math.floor(timeMs / stepMs) & 7;
+    const lungeDir = absVx > 0.35 ? (vx >= 0 ? 1 : -1) : facing;
+    const lungePx = Math.round(ATK_LUNGE_DX[step8] * (isBoss ? 1.35 : 1));
+    const smearSpread = Math.max(
+      isBoss ? 8 : 5,
+      Math.min(isBoss ? 15 : 10, Math.round((isBoss ? 8 : 5) + absVx * 1.4))
+    );
+    return {
+      step8,
+      scaleX: ATK_BURST_SX[step8],
+      scaleY: ATK_BURST_SY[step8],
+      offsetX: lungeDir * lungePx,
+      offsetY: step8 <= 2 ? -1 : 0,
+      headDx: Math.round(ATK_HEAD_LEAN[step8] * bandMult),
+      torsoDx: Math.round(ATK_TORSO_LEAN[step8] * bandMult),
+      legsDx: 0,
+      useBandShear: true,
+      smearActive: step8 <= 5,
+      smearDirX: -lungeDir,
+      smearDirY: Math.abs(vy) > 1.2 ? -Math.sign(vy) * 0.35 : 0,
+      smearSpreadPx: smearSpread,
+      rimPulseAlpha: step8 <= 2 ? 0.36 : 0,
+      rimColor,
+    };
+  }
+
+  // 4) Airborne / Jump (8 steps: vertical stretch on ascent, landing squash on descent)
+  if (!kinetic.grounded || kinetic.aiState === 'jump') {
+    const step8 = Math.floor(timeMs / 82) & 7;
+    // Supports both px/frame (~-7..+8) and px/sec (~-300..+300) velocity conventions!
+    const ascending = vy < -0.65;
+    const descending = vy > 0.65;
+    if (ascending) {
+      const stretch = vy < -20 || vy < -3.5 ? 1.15 : 1.1;
+      return {
+        step8,
+        scaleX: 1 / Math.sqrt(stretch),
+        scaleY: stretch,
+        offsetX: 0,
+        offsetY: 0,
+        headDx: Math.round(1 * bandMult),
+        torsoDx: 0,
+        legsDx: Math.round(-1 * bandMult),
+        useBandShear: true,
+        smearActive: vy < -20 || vy < -3.2,
+        smearDirX: absVx > 0.4 ? -Math.sign(vx) * 0.5 : 0,
+        smearDirY: 1,
+        smearSpreadPx: isBoss ? 7 : 5,
+        rimPulseAlpha: 0,
+        rimColor,
+      };
+    }
+    if (descending) {
+      const squash = vy > 20 || vy > 3.5 ? 0.89 : 0.93;
+      return {
+        step8,
+        scaleX: 1 / Math.sqrt(squash),
+        scaleY: squash,
+        offsetX: 0,
+        offsetY: 0,
+        headDx: 0,
+        torsoDx: 0,
+        legsDx: Math.round(1 * bandMult),
+        useBandShear: true,
+        smearActive: false,
+        smearDirX: 0,
+        smearDirY: -1,
+        smearSpreadPx: 0,
+        rimPulseAlpha: 0,
+        rimColor,
+      };
+    }
+    // Aerial hover / jump apex: gentle 8-step hover wave + subtle horizontal lean if moving
+    const moveLean = absVx > 0.3 ? Math.round(1 * bandMult) : 0;
+    return {
+      step8,
+      scaleX: IDLE_BREATHE_SY[step8] > 1 ? 0.985 : 1.015,
+      scaleY: IDLE_BREATHE_SY[step8],
+      offsetX: 0,
+      offsetY: AIR_HOVER_Y[step8],
+      headDx: moveLean,
+      torsoDx: 0,
+      legsDx: -moveLean,
+      useBandShear: moveLean !== 0,
+      smearActive: false,
+      smearDirX: -facing,
+      smearDirY: 0,
+      smearSpreadPx: 0,
+      rimPulseAlpha: enragedPhase >= 2 && step8 % 4 === 0 ? 0.22 : 0,
+      rimColor,
+    };
+  }
+
+  // 5) Recover Settle (8 steps: smooth elastic return from Attack into Idle)
+  if (kinetic.aiState === 'recover') {
+    const step8 = Math.floor(timeMs / 75) & 7;
+    const moving = absVx > 0.28;
+    return {
+      step8,
+      scaleX: RECOVER_SX[step8],
+      scaleY: RECOVER_SY[step8],
+      offsetX: 0,
+      offsetY: moving ? STRIDE_HOP_Y[step8] : 0,
+      headDx: moving ? Math.round(STRIDE_HEAD_DX[step8] * 0.6 * bandMult) : step8 <= 1 ? 1 : 0,
+      torsoDx: 0,
+      legsDx: moving ? Math.round(STRIDE_LEG_DX[step8] * 0.6 * bandMult) : 0,
+      useBandShear: moving || step8 <= 1,
+      smearActive: false,
+      smearDirX: -facing,
+      smearDirY: 0,
+      smearSpreadPx: 0,
+      rimPulseAlpha: 0,
+      rimColor,
+    };
+  }
+
+  // 6) Grounded Patrol / Walk / Run Stride (8 steps scaled by |vx| + 3-Band Horizontal Pixel Shear!)
+  if (absVx > 0.22) {
+    // Handles both px/frame (~0.4..5.5) and px/sec (~25..330)
+    const speedMetric = absVx > 15 ? absVx / 90 : absVx / 1.45;
+    const speedNorm = Math.min(2.3, Math.max(0.65, speedMetric));
+    const stepMs = Math.max(48, Math.round(105 / speedNorm));
+    const step8 = Math.floor(timeMs / stepMs) & 7;
+    const fastRun = speedNorm >= 1.55;
+    return {
+      step8,
+      scaleX: STRIDE_SX[step8],
+      scaleY: STRIDE_SY[step8],
+      offsetX: 0,
+      offsetY: Math.round(STRIDE_HOP_Y[step8] * (isBoss ? 1.25 : 1)),
+      headDx: Math.round(STRIDE_HEAD_DX[step8] * bandMult),
+      torsoDx: Math.round(STRIDE_TORSO_DX[step8] * bandMult),
+      legsDx: Math.round(STRIDE_LEG_DX[step8] * bandMult),
+      useBandShear: true,
+      smearActive: fastRun && (step8 === 1 || step8 === 5),
+      smearDirX: vx >= 0 ? -1 : 1,
+      smearDirY: 0,
+      smearSpreadPx: isBoss ? 8 : 5,
+      rimPulseAlpha: enragedPhase >= 2 && step8 % 4 === 2 ? 0.24 : 0,
+      rimColor,
+    };
+  }
+
+  // 7) Grounded Idle Breathing (8 steps, ~7 Hz -> 142ms/step; area-preserving scaleX/scaleY)
+  const breatheMs = enragedPhase >= 2 ? 108 : 142;
+  const step8 = Math.floor(timeMs / breatheMs) & 7;
+  const rawDelta = IDLE_BREATHE_SY[step8] - 1.0;
+  const sy = 1.0 + rawDelta * (enragedPhase >= 2 ? 1.35 : 1.0);
+  const sx = 1.0 / sy;
+  return {
+    step8,
+    scaleX: sx,
+    scaleY: sy,
+    offsetX: 0,
+    offsetY: 0,
+    headDx: 0,
+    torsoDx: 0,
+    legsDx: 0,
+    useBandShear: false,
+    smearActive: false,
+    smearDirX: -facing,
+    smearDirY: 0,
+    smearSpreadPx: 0,
+    rimPulseAlpha: enragedPhase >= 2 && (step8 === 2 || step8 === 6) ? 0.26 : 0,
+    rimColor,
+  };
+}
+
+/** Crisp stepped dark-ink pixel contact shadow anchored cleanly to floor (ZERO shadowBlur, ZERO ellipses!) */
+function drawPixelContactShadow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  shadowBottomY: number,
+  baseWidthPx: number,
+  altitudePx: number,
+  scaleX: number,
+  accentColor?: string,
+  highlightPulse = false
+): void {
+  const alt = Math.max(0, altitudePx);
+  const altScale = Math.max(0.36, 1 - alt / 150);
+  const rw = Math.max(10, Math.round(baseWidthPx * altScale * (0.86 + 0.14 * scaleX)));
+  const halfW = Math.round(rw / 2);
+  const rx = Math.round(cx);
+  const ry = Math.round(shadowBottomY);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  // 3-step crisp pixel oval shadow (outer soft rim + core dark ink + inner center)
+  ctx.fillStyle = 'rgba(8, 6, 16, 0.24)';
+  ctx.fillRect(rx - halfW, ry - 2, rw, 2);
+  ctx.fillStyle = 'rgba(8, 6, 16, 0.42)';
+  const midW = Math.max(6, rw - 4);
+  ctx.fillRect(rx - Math.round(midW / 2), ry - 3, midW, 4);
+  if (rw >= 16) {
+    ctx.fillStyle = 'rgba(8, 6, 16, 0.26)';
+    const coreW = Math.max(4, rw - 10);
+    ctx.fillRect(rx - Math.round(coreW / 2), ry - 2, coreW, 2);
+  }
+  // Optional crisp 1px stepped pixel perimeter accent during telegraph/enraged peak
+  if (highlightPulse && accentColor) {
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(rx - halfW - 1, ry - 1, 2, 1);
+    ctx.fillRect(rx + halfW - 1, ry - 1, 2, 1);
+    ctx.fillRect(rx - Math.round(midW / 2), ry - 4, midW, 1);
+    ctx.fillRect(rx - Math.round(midW / 2), ry + 1, midW, 1);
+  }
+  ctx.restore();
+}
+
+/** Draw a sprite bbox with 3-Band Horizontal Row-Sliced Pixel Shear (zero seams!) or crisp single draw */
+function drawSlicedOrSolidSprite(
+  ctx: CanvasRenderingContext2D,
+  source: HTMLImageElement | HTMLCanvasElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dw: number,
+  dh: number,
+  pose: KineticPose8
+): void {
+  const halfDw = Math.round(dw / 2);
+  if (!pose.useBandShear || dh < 12 || sh < 12) {
+    ctx.drawImage(source, sx, sy, sw, sh, -halfDw, -dh, dw, dh);
+    return;
+  }
+
+  // Exact integer source splits: Head (0..40%), Torso (40..72%), Legs (72..100%)
+  const sHeadH = Math.max(1, Math.round(sh * 0.4));
+  const sTorsoEnd = Math.max(sHeadH + 1, Math.round(sh * 0.72));
+  const sTorsoH = Math.max(1, sTorsoEnd - sHeadH);
+  const sLegsH = Math.max(1, sh - sTorsoEnd);
+
+  // Exact integer destination splits summing to dh with ZERO 1px seam gaps!
+  const dHeadH = Math.max(1, Math.round(dh * 0.4));
+  const dTorsoEnd = Math.max(dHeadH + 1, Math.round(dh * 0.72));
+  const dTorsoH = Math.max(1, dTorsoEnd - dHeadH);
+  const dLegsH = Math.max(1, dh - dTorsoEnd);
+
+  const dHeadY = -dh;
+  const dTorsoY = -dh + dHeadH;
+  const dLegsY = -dh + dTorsoEnd;
+
+  // Draw bottom-to-top (Legs -> Torso -> Head) so forward head lean sits cleanly over torso
+  ctx.drawImage(
+    source,
+    sx,
+    sy + sTorsoEnd,
+    sw,
+    sLegsH,
+    -halfDw + pose.legsDx,
+    dLegsY,
+    dw,
+    dLegsH
+  );
+  ctx.drawImage(
+    source,
+    sx,
+    sy + sHeadH,
+    sw,
+    sTorsoH,
+    -halfDw + pose.torsoDx,
+    dTorsoY,
+    dw,
+    dTorsoH
+  );
+  ctx.drawImage(
+    source,
+    sx,
+    sy,
+    sw,
+    sHeadH,
+    -halfDw + pose.headDx,
+    dHeadY,
+    dw,
+    dHeadH
+  );
+}
+
+/** Master kinetic sprite renderer: contact shadow + 2-step velocity smear ghost + 3-band sheared crisp sprite + telegraph rim pulse */
+function drawKineticBboxSprite(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  bbox: SpriteBbox,
+  cx: number,
+  bottomY: number,
+  baseDestW: number,
+  baseDestH: number,
+  facing: -1 | 1,
+  flash: boolean,
+  bobY: number,
+  kinetic: ModularKineticOpts,
+  isBoss: boolean,
+  shadowFootOffset: number
+): void {
+  const [x0, y0, x1, y1] = bbox;
+  const sw = Math.max(1, x1 - x0);
+  const sh = Math.max(1, y1 - y0);
+  const pose = computeKineticPose8(kinetic, facing, flash, isBoss);
+
+  const dw = Math.max(1, Math.round(baseDestW * pose.scaleX));
+  const dh = Math.max(1, Math.round(baseDestH * pose.scaleY));
+  const rx = Math.round(cx + pose.offsetX);
+  const ry = Math.round(bottomY + bobY + pose.offsetY + shadowFootOffset);
+
+  // 1) Dynamic Ground Contact Shadow (anchored to floor using altitudePx!)
+  const rawAlt = Math.max(0, kinetic.altitudePx ?? 0);
+  const effectiveAlt = kinetic.grounded ? rawAlt : Math.max(rawAlt, 8);
+  const shadowFloorY = Math.round(bottomY + effectiveAlt);
+  const shadowBaseW = Math.max(isBoss ? 34 : 18, Math.round(baseDestW * (isBoss ? 0.68 : 0.72)));
+  drawPixelContactShadow(
+    ctx,
+    cx,
+    shadowFloorY,
+    shadowBaseW,
+    effectiveAlt,
+    pose.scaleX,
+    pose.rimColor,
+    pose.rimPulseAlpha > 0
+  );
+
+  // 2) 2-Step Tinted Velocity Afterimage / Smear Ghost (Attack burst / fast dash / upward leap)
+  if (pose.smearActive && pose.smearSpreadPx > 0) {
+    const tinted = getTintedSprite(img, x0, y0, sw, sh, pose.rimColor, 0.8);
+    const ghostSrc: HTMLImageElement | HTMLCanvasElement = tinted ?? img;
+    const gsx = tinted ? 0 : x0;
+    const gsy = tinted ? 0 : y0;
+    const ghostAlphas: readonly [number, number] = [0.17, 0.34];
+    const ghostSteps: readonly [number, number] = [2, 1];
+    for (let g = 0; g < 2; g++) {
+      const mult = ghostSteps[g];
+      const gx = Math.round(rx + pose.smearDirX * pose.smearSpreadPx * mult);
+      const gy = Math.round(ry + pose.smearDirY * pose.smearSpreadPx * mult);
+      const gdw = Math.max(1, Math.round(dw * (g === 0 ? 1.04 : 1.02)));
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha *= ghostAlphas[g];
+      ctx.translate(gx, gy);
+      if (facing < 0) ctx.scale(-1, 1);
+      ctx.drawImage(ghostSrc, gsx, gsy, sw, sh, -Math.round(gdw / 2), -dh, gdw, dh);
+      ctx.restore();
+    }
+  }
+
+  // 3) Subtle 1px Stepped Pixel Rim Accent Pulse during Telegraph / Enraged peaks (ZERO shadowBlur!)
+  if (!flash && pose.rimPulseAlpha > 0) {
+    const rimCanvas = getTintedSprite(img, x0, y0, sw, sh, pose.rimColor, 0.92);
+    if (rimCanvas) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha *= pose.rimPulseAlpha;
+      ctx.translate(rx, ry);
+      if (facing < 0) ctx.scale(-1, 1);
+      const halfDw = Math.round(dw / 2);
+      ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw - 1, -dh, dw, dh);
+      ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw + 1, -dh, dw, dh);
+      ctx.drawImage(rimCanvas, 0, 0, sw, sh, -halfDw, -dh - 1, dw, dh);
+      ctx.restore();
+    }
+  }
+
+  // 4) Main Crisp Ground-Anchored Pixel Sprite (with 3-Band Horizontal Pixel Shear + Hit-Flash)
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(rx, ry);
+  if (facing < 0) ctx.scale(-1, 1);
+
+  if (flash) {
+    const fc = getFlashedSprite(img, x0, y0, sw, sh);
+    if (fc) {
+      drawSlicedOrSolidSprite(ctx, fc, 0, 0, sw, sh, dw, dh, pose);
+      ctx.restore();
+      return;
+    }
+  }
+  drawSlicedOrSolidSprite(ctx, img, x0, y0, sw, sh, dw, dh, pose);
+  ctx.restore();
+}
+
+// ============================================================================
+// True 8-Frame Sheet (4×2 Grid) Ground-Anchored Bbox Cache & Hot-Swap Drawer
+// ============================================================================
+const sheet8fBboxCache = new Map<string, readonly SpriteBbox[]>();
+let scan8fCanvas: HTMLCanvasElement | null = null;
+let scan8fCtx: CanvasRenderingContext2D | null = null;
+
+function get8fSheetFrameBboxes(cacheKey: string, img: HTMLImageElement): readonly SpriteBbox[] {
+  const existing = sheet8fBboxCache.get(cacheKey);
+  if (existing) return existing;
+
+  const cellW = Math.max(1, Math.floor(img.naturalWidth / 4));
+  const cellH = Math.max(1, Math.floor(img.naturalHeight / 2));
+  const fallback: SpriteBbox[] = [];
+  for (let i = 0; i < 8; i++) {
+    const col = i & 3;
+    const row = (i >> 2) & 1;
+    fallback.push([col * cellW, row * cellH, (col + 1) * cellW, (row + 1) * cellH] as const);
+  }
+
+  if (typeof document === 'undefined') {
+    sheet8fBboxCache.set(cacheKey, fallback);
+    return fallback;
+  }
+
+  try {
+    if (!scan8fCanvas) {
+      scan8fCanvas = document.createElement('canvas');
+      scan8fCtx = scan8fCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!scan8fCanvas || !scan8fCtx) {
+      sheet8fBboxCache.set(cacheKey, fallback);
+      return fallback;
+    }
+    scan8fCanvas.width = cellW;
+    scan8fCanvas.height = cellH;
+    const tight: SpriteBbox[] = [];
+    for (let i = 0; i < 8; i++) {
+      const col = i & 3;
+      const row = (i >> 2) & 1;
+      const ox = col * cellW;
+      const oy = row * cellH;
+      scan8fCtx.clearRect(0, 0, cellW, cellH);
+      scan8fCtx.drawImage(img, ox, oy, cellW, cellH, 0, 0, cellW, cellH);
+      const data = scan8fCtx.getImageData(0, 0, cellW, cellH).data;
+      let minX = cellW;
+      let minY = cellH;
+      let maxX = -1;
+      let maxY = -1;
+      for (let py = 0; py < cellH; py++) {
+        const rowOff = py * cellW * 4;
+        for (let px = 0; px < cellW; px++) {
+          if (data[rowOff + px * 4 + 3] > 20) {
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          }
+        }
+      }
+      if (maxX >= minX && maxY >= minY) {
+        tight.push([ox + minX, oy + minY, ox + maxX + 1, oy + maxY + 1] as const);
+      } else {
+        tight.push(fallback[i]);
+      }
+    }
+    sheet8fBboxCache.set(cacheKey, tight);
+    return tight;
+  } catch {
+    sheet8fBboxCache.set(cacheKey, fallback);
+    return fallback;
+  }
+}
+
+function resolve8fActionOrder(
+  kinetic: ModularKineticOpts,
+  frameIdx: 0 | 1 | 2 | 3,
+  flash: boolean,
+  isBoss: boolean
+): readonly Modular8fAction[] {
+  if (!isBoss && (flash || (kinetic.hurtFlash ?? 0) > 0 || frameIdx === 3)) {
+    return ['hurt', 'idle'];
+  }
+  if (kinetic.aiState === 'telegraph' || frameIdx === 1) {
+    return ['telegraph', 'idle'];
+  }
+  if (kinetic.aiState === 'attack' || kinetic.aiState === 'orbCast' || kinetic.aiState === 'jump' || frameIdx === 2) {
+    return ['attack', 'idle'];
+  }
+  if (isBoss && ((kinetic.enragedPhase ?? 1) >= 2 || frameIdx === 3)) {
+    return Math.abs(kinetic.vx) > 0.22 ? ['enraged', 'move', 'idle'] : ['enraged', 'idle'];
+  }
+  if (Math.abs(kinetic.vx) > 0.22 && kinetic.grounded) {
+    return ['move', 'idle'];
+  }
+  return ['idle'];
+}
+
+function tryDrawTrue8fSheet(
+  ctx: CanvasRenderingContext2D,
+  cat: 'monsters_8f' | 'bosses_8f',
+  readySet: ReadonlySet<string>,
+  entityId: string,
+  cx: number,
+  bottomY: number,
+  targetH: number,
+  scaleMult: number,
+  frameIdx: 0 | 1 | 2 | 3,
+  facing: -1 | 1,
+  flash: boolean,
+  bobY: number,
+  kinetic: ModularKineticOpts,
+  isBoss: boolean,
+  footOffset: number
+): boolean {
+  if (readySet.size === 0) return false;
+  const actions = resolve8fActionOrder(kinetic, frameIdx, flash, isBoss);
+  let matchedSheetKey: string | null = null;
+  for (const act of actions) {
+    const candidate = `${entityId}_${act}`;
+    if (readySet.has(candidate)) {
+      matchedSheetKey = candidate;
+      break;
+    }
+  }
+  if (!matchedSheetKey) return false;
+
+  const img = getModularImage(cat, matchedSheetKey);
+  if (!img) return false;
+
+  const cacheKey = `${cat}/${matchedSheetKey}`;
+  const bboxes = get8fSheetFrameBboxes(cacheKey, img);
+  const pose = computeKineticPose8(kinetic, facing, flash, isBoss);
+  const frame8 = pose.step8 & 7;
+  const refBbox = bboxes[0];
+  const bbox = bboxes[frame8] ?? refBbox;
+  const refH = Math.max(1, refBbox[3] - refBbox[1]);
+  const sw = Math.max(1, bbox[2] - bbox[0]);
+  const sh = Math.max(1, bbox[3] - bbox[1]);
+  const pxScale = (targetH * scaleMult) / refH;
+  const dw = Math.max(1, Math.round(sw * pxScale));
+  const dh = Math.max(1, Math.round(sh * pxScale));
+
+  const rawAlt = Math.max(0, kinetic.altitudePx ?? 0);
+  const effectiveAlt = kinetic.grounded ? rawAlt : Math.max(rawAlt, 8);
+  const shadowFloorY = Math.round(bottomY + effectiveAlt);
+  drawPixelContactShadow(
+    ctx,
+    cx,
+    shadowFloorY,
+    Math.max(isBoss ? 34 : 18, Math.round(dw * (isBoss ? 0.68 : 0.72))),
+    effectiveAlt,
+    1,
+    pose.rimColor,
+    pose.rimPulseAlpha > 0
+  );
+
+  // Preserve crisp 2-step velocity smear ghosts during attack bursts even on true 8f sheets!
+  const rx = Math.round(cx);
+  const ry = Math.round(bottomY + bobY + footOffset);
+  if (pose.smearActive && pose.smearSpreadPx > 0) {
+    const tinted = getTintedSprite(img, bbox[0], bbox[1], sw, sh, pose.rimColor, 0.8);
+    const ghostSrc: HTMLImageElement | HTMLCanvasElement = tinted ?? img;
+    const gsx = tinted ? 0 : bbox[0];
+    const gsy = tinted ? 0 : bbox[1];
+    for (let g = 0; g < 2; g++) {
+      const mult = g === 0 ? 2 : 1;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha *= g === 0 ? 0.17 : 0.34;
+      ctx.translate(
+        Math.round(rx + pose.smearDirX * pose.smearSpreadPx * mult),
+        Math.round(ry + pose.smearDirY * pose.smearSpreadPx * mult)
+      );
+      if (facing < 0) ctx.scale(-1, 1);
+      ctx.drawImage(ghostSrc, gsx, gsy, sw, sh, -Math.round(dw / 2), -dh, dw, dh);
+      ctx.restore();
+    }
+  }
+
+  drawBboxSprite(ctx, img, bbox, rx, ry, dw, dh, facing < 0, flash, 1);
+  return true;
 }
 
 function drawBboxSprite(
@@ -220,7 +986,7 @@ export function drawModularDestructible(
 }
 
 // ============================================================================
-// 3. Dungeon Monsters (28 Species × 4 Animation Frames: Idle / Telegraph / Attack / Hurt)
+// 3. Dungeon Monsters (28 Species — True 8F Sheet Hot-Swap + 8-Frame Kinetic Synthesizer)
 // ============================================================================
 export function drawModularMonster(
   ctx: CanvasRenderingContext2D,
@@ -231,8 +997,35 @@ export function drawModularMonster(
   frameIdx: 0 | 1 | 2 | 3,
   facing: -1 | 1,
   flash = false,
-  bobY = 0
+  bobY = 0,
+  kinetic?: ModularKineticOpts
 ): boolean {
+  const effectiveKinetic = kinetic ?? getDefaultKineticOpts(frameIdx, flash, false);
+
+  // 1) Hot-swap true 4×2 8-frame sheet if registered & loaded (zero 404s!)
+  if (
+    tryDrawTrue8fSheet(
+      ctx,
+      'monsters_8f',
+      READY_MONSTER_8F_SHEETS,
+      kind,
+      cx,
+      bottomY,
+      targetH,
+      1.42,
+      frameIdx,
+      facing,
+      flash,
+      bobY,
+      effectiveKinetic,
+      false,
+      1
+    )
+  ) {
+    return true;
+  }
+
+  // 2) Fallback to 4-pose HD sheet upgraded with 8-frame kinetic sub-frame synthesizer!
   const key = `mob_${kind}`;
   const img = getModularImage('monsters', key);
   if (!img) return false;
@@ -245,12 +1038,26 @@ export function drawModularMonster(
   const sh = Math.max(1, bbox[3] - bbox[1]);
   // Lock consistent pixel scale to idle frame height so crouching/lunging never shrinks or balloons!
   const pxScale = (targetH * 1.42) / idleH;
-  drawBboxSprite(ctx, img, bbox, cx, bottomY + bobY + 1, sw * pxScale, sh * pxScale, facing < 0, flash, 1);
+  drawKineticBboxSprite(
+    ctx,
+    img,
+    bbox,
+    cx,
+    bottomY,
+    sw * pxScale,
+    sh * pxScale,
+    facing,
+    flash,
+    bobY,
+    effectiveKinetic,
+    false,
+    1
+  );
   return true;
 }
 
 // ============================================================================
-// 4. Dungeon Bosses (55 Bosses × 4 States: 0=Idle, 1=Telegraph, 2=Attack, 3=Enraged Phase 2)
+// 4. Dungeon Bosses (55 Bosses — True 8F Sheet Hot-Swap + 8-Frame Kinetic Synthesizer)
 // ============================================================================
 export function drawModularBoss(
   ctx: CanvasRenderingContext2D,
@@ -261,8 +1068,35 @@ export function drawModularBoss(
   frameIdx: 0 | 1 | 2 | 3,
   facing: -1 | 1,
   flash = false,
-  bobY = 0
+  bobY = 0,
+  kinetic?: ModularKineticOpts
 ): boolean {
+  const effectiveKinetic = kinetic ?? getDefaultKineticOpts(frameIdx, flash, true);
+
+  // 1) Hot-swap true 4×2 8-frame sheet if registered & loaded (zero 404s!)
+  if (
+    tryDrawTrue8fSheet(
+      ctx,
+      'bosses_8f',
+      READY_BOSS_8F_SHEETS,
+      bossId,
+      cx,
+      bottomY,
+      targetH,
+      1.56,
+      frameIdx,
+      facing,
+      flash,
+      bobY,
+      effectiveKinetic,
+      true,
+      2
+    )
+  ) {
+    return true;
+  }
+
+  // 2) Fallback to 4-state HD boss sheet upgraded with 8-frame kinetic sub-frame synthesizer!
   const key = `boss_${bossId}`;
   const img = getModularImage('bosses', key);
   if (!img) return false;
@@ -274,7 +1108,21 @@ export function drawModularBoss(
   const sw = Math.max(1, bbox[2] - bbox[0]);
   const sh = Math.max(1, bbox[3] - bbox[1]);
   const pxScale = (targetH * 1.56) / idleH;
-  drawBboxSprite(ctx, img, bbox, cx, bottomY + bobY + 2, sw * pxScale, sh * pxScale, facing < 0, flash, 1);
+  drawKineticBboxSprite(
+    ctx,
+    img,
+    bbox,
+    cx,
+    bottomY,
+    sw * pxScale,
+    sh * pxScale,
+    facing,
+    flash,
+    bobY,
+    effectiveKinetic,
+    true,
+    2
+  );
   return true;
 }
 
