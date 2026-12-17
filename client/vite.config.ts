@@ -56,15 +56,23 @@ export default defineConfig({
             return undefined;
           }
           if (
-            norm.includes('/src/lib/dungeonBossCatalog24') ||
-            norm.includes('/src/lib/dungeonBossEngine') ||
             norm.includes('/src/lib/dungeonBgm') ||
-            norm.includes('/src/lib/weaponSfx') ||
-            norm.includes('/src/lib/weaponSignatureVfx') ||
+            norm.includes('/src/lib/weaponSfx')
+          ) {
+            return 'dungeon-audio';
+          }
+          if (
+            norm.includes('/src/lib/dungeonBossCatalog24') ||
+            norm.includes('/src/lib/dungeonBossEngine')
+          ) {
+            return 'dungeon-boss';
+          }
+          if (
             norm.includes('/src/lib/modularHdSprites') ||
+            norm.includes('/src/lib/weaponSignatureVfx') ||
             norm.includes('/src/lib/pixelfxKineticVfx')
           ) {
-            return 'dungeon-systems';
+            return 'dungeon-vfx';
           }
           return undefined;
         },

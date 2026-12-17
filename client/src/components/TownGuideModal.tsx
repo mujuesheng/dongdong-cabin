@@ -2,8 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { soundEngine } from '../lib/sound';
 import { loadTreasureHuntState, TREASURE_CLUES, TREASURE_REWARD_COINS } from '../lib/townTreasureHunt';
+import { EDITION } from '../lib/editionConfig';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+function cleanGuideHighlight(raw: string): string {
+  return raw
+    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 export type TownGuideModalKey =
   | 'arcade'
@@ -692,9 +700,10 @@ export function TownGuideModal({
                 {meta.highlights.map((hl) => (
                   <span
                     key={hl}
-                    className="inline-flex items-center border border-[#b88246]/65 bg-[#f6e6c4] px-2 py-0.5 text-[11px] font-bold text-[#4a2810]"
+                    className="inline-flex items-center gap-1 border border-[#b88246]/65 bg-[#f6e6c4] px-2 py-0.5 text-[11px] font-bold text-[#4a2810]"
                   >
-                    {hl}
+                    <PixelUiIcon name="sparkle" size={10} className="shrink-0 opacity-85" />
+                    <span>{cleanGuideHighlight(hl)}</span>
                   </span>
                 ))}
               </div>
@@ -1037,7 +1046,7 @@ export function TownGuideModal({
                       <PixelUiIcon name="honey" size={13} />
                       <span>蜜罐币全镇通用：</span>
                     </strong>
-                    每日转盘、45 项全球成就、巡游小镇 NPC（阿东 / 旺财 / 亲友团）赠礼、钓鱼农场与风语酒馆委托板都能赚取蜜罐币，可在风语酒馆扭蛋或装扮养成中畅快消费。
+                    每日转盘、53 项全球成就、巡游小镇 NPC（阿东 / 旺财 / 亲友团）赠礼、钓鱼农场与风语酒馆委托板都能赚取蜜罐币，可在风语酒馆扭蛋或装扮养成中畅快消费。
                   </div>
                   <div className="border-2 border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
                     <strong className="inline-flex items-center gap-1 font-black text-[#3b210e]">
@@ -1150,7 +1159,7 @@ export function TownGuideModal({
                             disabled={!onJumpZone}
                             className="px-btn !min-h-[24px] !px-2 text-[10px] disabled:opacity-50"
                           >
-                            {idx + 1}.{z.emoji}
+                            {idx + 1}. {z.name}
                           </button>
                         );
                       })}
@@ -1265,7 +1274,7 @@ export function TownGuideModal({
                       <strong className="font-black text-[#3b210e]">角色工坊 256×256 像素头像导出 + 盲盒造型</strong>）、
                       <strong className="font-black text-[#3b210e]">29 款内置游戏</strong>战绩（含
                       <strong className="font-black text-[#3b210e]"> 6 室机关密室解谜</strong>）与
-                      <strong className="font-black text-[#3b210e]">45 项全球成就</strong>进度均可一键打包！打开
+                      <strong className="font-black text-[#3b210e]">53 项全球成就</strong>进度均可一键打包！打开
                       <strong className="font-black text-[#3b210e]">「全站 JSON 存档备份舱」</strong>
                       即可导出 JSON 存档或随时导入还原，换浏览器也不丢进度。
                     </p>
@@ -1288,7 +1297,8 @@ export function TownGuideModal({
                   </div>
                 </article>
 
-                {/* Study Resources & Notes Archive */}
+                {/* Study Resources & Notes Archive (hidden in pure-game Steam/mobile builds) */}
+                {EDITION.hasStudyFeatures && (
                 <article className="px-card flex flex-col justify-between p-4">
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -1347,6 +1357,7 @@ export function TownGuideModal({
                     </Link>
                   </div>
                 </article>
+                )}
               </div>
             </div>
           )}

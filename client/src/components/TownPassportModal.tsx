@@ -6,6 +6,14 @@ import {
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
+import {
+  FRIEND_BOND_CHANGED_EVENT,
+  FRIEND_BOND_IDS,
+  FRIEND_BOND_PROFILES,
+  getFriendBondInfo,
+  type FriendBondId,
+} from '../lib/friendBonding';
+import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   PASSPORT_TITLES,
@@ -319,6 +327,8 @@ export function TownPassportModal({
   );
   const [equipToast, setEquipToast] = useState<string | null>(null);
   const [selectedAxisKey, setSelectedAxisKey] = useState<string | null>(null);
+  const [selectedFriendId, setSelectedFriendId] = useState<FriendBondId | null>(null);
+  const [bondVersion, setBondVersion] = useState(0);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -334,15 +344,20 @@ export function TownPassportModal({
     if (!open) return;
     refreshProfile();
 
-    const handleRefresh = () => refreshProfile();
+    const handleRefresh = () => {
+      refreshProfile();
+      setBondVersion((v) => v + 1);
+    };
     window.addEventListener('storage', handleRefresh);
     window.addEventListener('dongdong:equipped-title-changed', handleRefresh);
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('storage', handleRefresh);
       window.removeEventListener(
         'dongdong:equipped-title-changed',
         handleRefresh
       );
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
     };
   }, [open, refreshProfile]);
 
@@ -937,6 +952,126 @@ export function TownPassportModal({
               </div>
             </section>
           </div>
+
+          {/* ==================== PAGE 03: 7 Core Friends 16-Bit Portrait Bond Gallery ==================== */}
+          <section
+            data-bond-version={bondVersion}
+            className="border-t-2 border-dashed border-[#c8a26a] bg-[#f8edd4]/65 p-4 sm:p-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-1.5">
+              <div className="flex items-center gap-2">
+                <PixelUiIcon name="heart" size={16} />
+                <span className="text-[11px] font-black tracking-wider text-[#754a26]">
+                  PAGE 03 · 7 位核心亲友羁绊手札
+                </span>
+              </div>
+              <span className="px-plate !py-0.5 font-mono text-[10px]">
+                满级挚友{' '}
+                {FRIEND_BOND_IDS.filter((id) => getFriendBondInfo(id).isMax).length} /{' '}
+                {FRIEND_BOND_IDS.length}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {FRIEND_BOND_IDS.map((fid) => {
+                const bond = getFriendBondInfo(fid);
+                const meta = FRIEND_BOND_PROFILES[fid];
+                const isSelected = selectedFriendId === fid;
+                const span =
+                  bond.nextLevelXp !== null
+                    ? Math.max(1, bond.nextLevelXp - bond.currentLevelXp)
+                    : 1;
+                const pct =
+                  bond.nextLevelXp !== null
+                    ? Math.max(
+                        0,
+                        Math.min(100, Math.round(((bond.xp - bond.currentLevelXp) / span) * 100))
+                      )
+                    : 100;
+
+                return (
+                  <button
+                    key={fid}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedFriendId(isSelected ? null : fid);
+                    }}
+                    className={`px-card flex flex-col gap-2 p-2.5 text-left transition hover:brightness-105 ${
+                      bond.isMax ? 'ring-2 ring-[#f59e0b]/70 ring-inset' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <PixelPortrait
+                        npcId={fid}
+                        speakerName={meta.name}
+                        expression={bond.isMax ? 'happy' : bond.level >= 3 ? 'happy' : 'neutral'}
+                        size="sm"
+                        tone={bond.isMax ? 'amber' : 'wood'}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-xs font-black text-[#3b210e]">
+                            {meta.shortName}
+                          </span>
+                          <span
+                            className={`shrink-0 border px-1 py-0.5 font-mono text-[9px] font-black ${
+                              bond.isMax
+                                ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
+                                : 'border-[#b88246] bg-[#fef3c7] text-[#754a26]'
+                            }`}
+                          >
+                            {bond.isMax ? 'MAX' : `Lv.${bond.level}`}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-0.5" aria-label={`羁绊等级 ${bond.level} / 5`}>
+                          {[1, 2, 3, 4, 5].map((lv) => (
+                            <span
+                              key={lv}
+                              className={lv <= bond.level ? 'opacity-100' : 'opacity-25 grayscale'}
+                            >
+                              <PixelUiIcon name="heart" size={11} />
+                            </span>
+                          ))}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <div className="px-bar h-2 flex-1">
+                            <div
+                              className={`px-bar-fill ${bond.isMax ? 'bg-[#f59e0b]' : 'bg-[#f43f5e]'}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="font-mono text-[9px] font-bold text-[#754a26]">
+                            {bond.isMax ? `${bond.xp}` : `${bond.xp}/${bond.nextLevelXp}`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-dashed border-[#d4b078] pt-1 text-[10px] font-bold text-[#754a26]">
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                        <PixelUiIcon name={bond.isMax ? 'crown' : 'sparkle'} size={11} />
+                        <span className="truncate">
+                          {bond.isMax ? meta.maxBondTitle : bond.title}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[9px] opacity-75">
+                        {isSelected ? '收起' : '手札'}
+                      </span>
+                    </div>
+
+                    {isSelected && (
+                      <div className="border border-[#c8a26a] bg-[#fffaf0] px-2 py-1.5 text-[10px] leading-relaxed font-semibold text-[#451a03]">
+                        {bond.isMax
+                          ? meta.maxBondQuote
+                          : `前往小镇找到「${meta.shortName}」赠送暖茶、拉面或蜂蜜蛋糕，满级解锁专属称号「${meta.maxBondTitle}」！`}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </div>
 
         {/* ==================== Warm-Oak Footer Strip ==================== */}

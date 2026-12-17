@@ -6054,7 +6054,20 @@ export function LyingFlatGame({
                           <div>
                             <div className="flex items-center justify-between gap-2 text-xs font-black text-white">
                               <span className="flex items-center gap-1.5">
-                                <span className="text-base leading-none">{u.emoji}</span>
+                                <PixelUiIcon
+                                  name={
+                                    u.key === 'startGoldLv'
+                                      ? 'coin'
+                                      : u.key === 'doorArmorLv'
+                                        ? 'shield'
+                                        : u.key === 'turretHasteLv'
+                                          ? 'sword'
+                                          : u.key === 'powerBoostLv' || u.key === 'startPowerLv'
+                                            ? 'sparkle'
+                                            : 'crown'
+                                  }
+                                  size={14}
+                                />
                                 <span>{u.name}</span>
                                 {isNewPerk && (
                                   <span className="px-plate text-[9px] text-sky-200">
@@ -6085,7 +6098,18 @@ export function LyingFlatGame({
                                   : 'opacity-55'
                             }`}
                           >
-                            {cost !== null ? `花费 ${cost} 🍯 升级至 Lv.${lv + 1}` : '✨ 已满级'}
+                            {cost !== null ? (
+                              <span className="inline-flex items-center gap-1">
+                                <span>花费 {cost}</span>
+                                <PixelUiIcon name="honey" size={12} />
+                                <span>升级至 Lv.{lv + 1}</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <PixelUiIcon name="sparkle" size={12} />
+                                <span>已满级</span>
+                              </span>
+                            )}
                           </button>
                         </div>
                       );
@@ -6109,8 +6133,8 @@ export function LyingFlatGame({
                           <div>
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="flex h-10 w-10 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-2xl">
-                                  {skin.emoji}
+                                <span className="flex h-10 w-10 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+                                  <PixelUiIcon name="decor" size={20} />
                                 </span>
                                 <div>
                                   <div className="flex items-center gap-1.5 text-sm font-black text-white">
@@ -6130,7 +6154,19 @@ export function LyingFlatGame({
                                       : 'text-amber-200'
                                 }`}
                               >
-                                {equipped ? '✓ 已装备' : owned ? '已拥有' : `${skin.cost} 🍯`}
+                                {equipped ? (
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <PixelUiIcon name="check" size={10} />
+                                    <span>已装备</span>
+                                  </span>
+                                ) : owned ? (
+                                  '已拥有'
+                                ) : (
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <span>{skin.cost}</span>
+                                    <PixelUiIcon name="honey" size={10} />
+                                  </span>
+                                )}
                               </span>
                             </div>
 
@@ -6177,13 +6213,28 @@ export function LyingFlatGame({
                                   : 'opacity-55'
                             }`}
                           >
-                            {equipped
-                              ? '✅ 当前已装备'
-                              : owned
-                                ? '🎨 立即装备'
-                                : canBuy
-                                  ? `🍯 花费 ${skin.cost} 购买并装备`
-                                  : `蜜罐币不足（需 ${skin.cost} 🍯）`}
+                            {equipped ? (
+                              <span className="inline-flex items-center gap-1">
+                                <PixelUiIcon name="check" size={12} />
+                                <span>当前已装备</span>
+                              </span>
+                            ) : owned ? (
+                              <span className="inline-flex items-center gap-1">
+                                <PixelUiIcon name="decor" size={12} />
+                                <span>立即装备</span>
+                              </span>
+                            ) : canBuy ? (
+                              <span className="inline-flex items-center gap-1">
+                                <PixelUiIcon name="honey" size={12} />
+                                <span>花费 {skin.cost} 购买并装备</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <span>蜜罐币不足（需 {skin.cost}</span>
+                                <PixelUiIcon name="honey" size={11} />
+                                <span>）</span>
+                              </span>
+                            )}
                           </button>
                         </div>
                       );
@@ -6442,8 +6493,9 @@ export function LyingFlatGame({
                     {/* 12 Bed Levels */}
                     <div className="px-card p-3">
                       <div className="mb-2 flex items-center justify-between">
-                        <h4 className="text-sm font-black text-amber-200">
-                          🛏️ 床铺成长（Lv.1 → Lv.{MAX_BED_LEVEL}）
+                        <h4 className="inline-flex items-center gap-1.5 text-sm font-black text-amber-200">
+                          <PixelUiIcon name="coin" size={14} />
+                          <span>床铺成长（Lv.1 → Lv.{MAX_BED_LEVEL}）</span>
                         </h4>
                         <span className="px-plate text-[10px] text-amber-300">
                           Lv.7+ 需⚡
@@ -6476,8 +6528,9 @@ export function LyingFlatGame({
                     {/* 12 Door Levels */}
                     <div className="px-card p-3">
                       <div className="mb-2 flex items-center justify-between">
-                        <h4 className="text-sm font-black text-sky-200">
-                          🚪 房门防御（Lv.1 → Lv.{MAX_DOOR_LEVEL}）
+                        <h4 className="inline-flex items-center gap-1.5 text-sm font-black text-sky-200">
+                          <PixelUiIcon name="door" size={14} />
+                          <span>房门防御（Lv.1 → Lv.{MAX_DOOR_LEVEL}）</span>
                         </h4>
                         <span className="px-plate text-[10px] text-sky-300">
                           升级瞬回满血
@@ -6516,8 +6569,9 @@ export function LyingFlatGame({
                   <div className="space-y-4">
                     {/* Dream Hunter 4 Signature Skills */}
                     <div>
-                      <h4 className="mb-2 text-sm font-black text-rose-200">
-                        👹 暗影猎梦者 · 四大核心技能
+                      <h4 className="mb-2 inline-flex items-center gap-1.5 text-sm font-black text-rose-200">
+                        <PixelUiIcon name="skull" size={15} />
+                        <span>暗影猎梦者 · 四大核心技能</span>
                       </h4>
                       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                         {HUNTER_CODEX_SKILLS.map((sk) => (
@@ -6533,8 +6587,9 @@ export function LyingFlatGame({
                             </div>
                             <div className="mt-1 text-[10px] font-bold opacity-85">{sk.cd}</div>
                             <p className="mt-1.5 text-[11px] leading-relaxed opacity-95">{sk.desc}</p>
-                            <p className="mt-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--px-fg)]">
-                              ⚔️ 应对：{sk.tip}
+                            <p className="mt-2 flex items-start gap-1.5 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--px-fg)]">
+                              <PixelUiIcon name="sword" size={11} className="mt-0.5 shrink-0" />
+                              <span>应对：{sk.tip}</span>
                             </p>
                           </div>
                         ))}
@@ -6544,8 +6599,9 @@ export function LyingFlatGame({
                     {/* Evolution Table */}
                     <div className="px-card p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-                        <h4 className="text-sm font-black text-rose-200">
-                          📈 猎梦者进化成长曲线
+                        <h4 className="inline-flex items-center gap-1.5 text-sm font-black text-rose-200">
+                          <PixelUiIcon name="star" size={14} />
+                          <span>猎梦者进化成长曲线</span>
                         </h4>
                         <span className="text-[10px] font-bold text-[var(--px-muted)]">
                           挠门与破门积累 XP 升级回血

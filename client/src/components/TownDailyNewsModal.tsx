@@ -20,7 +20,20 @@ import {
   loadDailyQuestBoard,
   type DailyQuestBoardState,
 } from '../lib/townQuests';
+import { EDITION } from '../lib/editionConfig';
+import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+const FEATURED_ARCADE_ICON_IDS: ReadonlySet<string> = new Set<PixelArcadeIconId>([
+  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
+  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
+  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
+  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
+]);
+
+function resolveFeaturedArcadeIconId(id: string): PixelArcadeIconId {
+  return FEATURED_ARCADE_ICON_IDS.has(id) ? (id as PixelArcadeIconId) : 'dungeon';
+}
 
 // ---------------------------------------------------------------------------
 // 1. Public Props & Types
@@ -414,7 +427,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     title: '霓虹像素俄罗斯方块',
     genre: '经典消除',
     difficulty: 'Lv.1 休闲 → Lv.15 狂飙',
-    desc: '现代 7-Bag 随机池 + SRS 踢墙 + Hold 暂存 + 幽灵落点！四行连消触发星穹爆破 +8🍯。',
+    desc: '现代 7-Bag 随机池 + SRS 踢墙 + Hold 暂存 + 幽灵落点！四行连消触发星穹爆破 +8 蜜罐币。',
     tip: '右侧留出一列做“直条井”，手里 Hold 住一根长条 I 块随时连打两次 Tetris 四消！',
     accentBg: 'bg-violet-100/90',
     accentBorder: 'border-violet-700/40',
@@ -498,7 +511,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     emoji: '🃏',
     title: '福瑞幸运 21 点茶馆',
     genre: '狐狸荷官',
-    difficulty: '免费练习 / 10 / 25 / 50 🍯',
+    difficulty: '免费练习 / 10 / 25 / 50 蜜罐币',
     desc: '6 副牌茶馆牌局！要牌、停牌、双倍下注，自然黑杰克 2.5× 爆奖与狐狸阿东趣味互动。',
     tip: '手牌 11 点时面对庄家弱牌 (4~6) 勇敢双倍下注；手握硬 17 点及以上稳健停牌最稳妥！',
     accentBg: 'bg-emerald-100/90',
@@ -1036,7 +1049,9 @@ export function TownDailyNewsModal({
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[11px] font-semibold text-[#754a26]">
-                晨间精选电玩头条 · 计科期末每日一记 · 小镇打卡实况与风物志
+                {EDITION.hasStudyFeatures
+                  ? '晨间精选电玩头条 · 计科期末每日一记 · 小镇打卡实况与风物志'
+                  : '晨间精选电玩头条 · 小镇探险实况 · 亲友羁绊与风物志'}
               </p>
             </div>
           </div>
@@ -1051,7 +1066,7 @@ export function TownDailyNewsModal({
                 borderColor: passport.equippedTitle.color,
               }}
             >
-              <span>{passport.equippedTitle.emoji}</span>
+              <PixelUiIcon name="sparkle" size={12} />
               <span>{passport.equippedTitle.name}</span>
             </span>
 
@@ -1131,12 +1146,14 @@ export function TownDailyNewsModal({
               {/* Game Feature Card */}
               <div className="flex flex-1 flex-col justify-between gap-3">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a] shadow-[2px_2px_0_var(--px-ink)] sm:h-20 sm:w-20">
-                    <span className="text-3xl leading-none sm:text-4xl">
-                      {featuredGame.emoji}
-                    </span>
-                    <span className="mt-1 font-mono text-[9px] font-black text-[#451a03]">
-                      #{String(currentGameIndex + 1).padStart(2, '0')}/25
+                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#1b1228] shadow-[2px_2px_0_var(--px-ink)] sm:h-20 sm:w-20">
+                    <PixelArcadeCartridgeIcon
+                      id={resolveFeaturedArcadeIconId(featuredGame.id)}
+                      size={30}
+                      className="!h-11 !w-11"
+                    />
+                    <span className="mt-1 font-mono text-[9px] font-black text-[#fde68a]">
+                      #{String(currentGameIndex + 1).padStart(2, '0')}/{FEATURED_ARCADE_GAMES.length}
                     </span>
                   </div>
 
@@ -1215,7 +1232,8 @@ export function TownDailyNewsModal({
               </div>
             </section>
 
-            {/* ---------- 3. TODAY'S STUDY & KNOWLEDGE BASE COLUMN ---------- */}
+            {/* ---------- 3. TODAY'S STUDY OR STEAM ADVENTURE DIGEST COLUMN ---------- */}
+            {EDITION.hasStudyFeatures ? (
             <section className="px-card flex flex-col p-4 lg:col-span-5">
               <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2.5">
                 <div className="flex items-center gap-2">
@@ -1270,7 +1288,8 @@ export function TownDailyNewsModal({
                   <span
                     className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[10px] font-black ${currentCSReview.badgeBg} ${currentCSReview.badgeText} ${currentCSReview.badgeBorder}`}
                   >
-                    {currentCSReview.emoji} {currentCSReview.subject}
+                    <PixelUiIcon name="book" size={11} />
+                    <span>{currentCSReview.subject}</span>
                   </span>
                   <span className="text-[10px] font-bold text-[#754a26]">
                     每日核心速记
@@ -1332,6 +1351,95 @@ export function TownDailyNewsModal({
                 </Link>
               </div>
             </section>
+            ) : (
+            <section className="px-card flex flex-col p-4 lg:col-span-5">
+              <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <PixelUiIcon name="trophy" size={16} />
+                  <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                    福瑞小镇探险速报
+                  </h3>
+                </div>
+                <span className="px-plate !py-0.5 text-[10px]">Steam 纯净游戏版</span>
+              </div>
+
+              {/* Live Adventure Collection Metrics */}
+              <div className="mb-3 grid grid-cols-3 gap-2">
+                <div className="border-2 border-[#b88246] bg-[#f6e6c4] px-2 py-1.5 text-center">
+                  <div className="text-base leading-tight font-black text-[#7c2d12] tabular-nums sm:text-lg">
+                    {achSummary.unlocked}/{achSummary.total}
+                  </div>
+                  <div className="text-[10px] font-bold text-[#6e4926]">
+                    已解锁成就
+                  </div>
+                </div>
+                <div className="border-2 border-[#b88246] bg-[#f6e6c4] px-2 py-1.5 text-center">
+                  <div className="text-base leading-tight font-black text-[#1e3a8a] tabular-nums sm:text-lg">
+                    {snapshot.fishSpeciesUnlocked}/{FISH_SPECIES.length}
+                  </div>
+                  <div className="text-[10px] font-bold text-[#6e4926]">
+                    鱼类图鉴
+                  </div>
+                </div>
+                <div className="border-2 border-[#b88246] bg-[#f6e6c4] px-2 py-1.5 text-center">
+                  <div className="text-base leading-tight font-black text-[#14532d] tabular-nums sm:text-lg">
+                    {snapshot.gachaUniqueUnlocked}/{GACHA_ITEMS.length}
+                  </div>
+                  <div className="text-[10px] font-bold text-[#6e4926]">
+                    扭蛋手办
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-3 flex-1 space-y-2 border-2 border-[#b88246] bg-[#fffaf0] p-3">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span>今日小镇必玩推荐路线</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#4f3119] sm:text-xs">
+                  先到庭院、拉面馆或风语酒馆与 7 位核心亲友聊天送礼提升羁绊，再挑战地牢众神殿堂 24 位首领或登上 K404 午夜怪谈专列解锁海滨灯塔镇！
+                </p>
+                <div className="border border-[#b88246] bg-[#f6e6c4] px-2.5 py-1.5 text-[11px] font-bold text-[#5c3518]">
+                  已发现星穹星座：{snapshot.starsDiscovered} / {STAR_CONSTELLATIONS.length} · 冒险者段位：{passport.rank} 级
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleActionAndClose(onOpenTrophyHall)}
+                  className="px-btn px-btn-accent text-[11px] sm:text-xs"
+                >
+                  <PixelUiIcon name="trophy" size={13} />
+                  <span>全站成就殿堂</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleActionAndClose(onOpenQuests)}
+                  className="px-btn text-[11px] sm:text-xs"
+                >
+                  <PixelUiIcon name="notes" size={13} />
+                  <span>每日悬赏板</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleActionAndClose(onOpenFortune)}
+                  className="px-btn text-[11px] sm:text-xs"
+                >
+                  <PixelUiIcon name="fortune" size={13} />
+                  <span>每日幸运转盘</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleActionAndClose(onOpenArcade)}
+                  className="px-btn text-[11px] sm:text-xs"
+                >
+                  <PixelUiIcon name="arcade" size={13} />
+                  <span>福瑞游艺厅</span>
+                </button>
+              </div>
+            </section>
+            )}
           </div>
 
           {/* ---------- 4. LIVE DAILY CHECKLIST & TOWN PROGRESS ---------- */}
@@ -1487,9 +1595,8 @@ export function TownDailyNewsModal({
                                 : 'border-[#c89454] bg-[#f4e8ce] text-[#6e4926]'
                           }`}
                         >
-                          <span>{q.def.emoji}</span>
+                          <PixelUiIcon name={q.claimed ? 'check' : 'star'} size={10} />
                           <span>{q.def.jumpLabel}</span>
-                          {q.claimed && <span>✓</span>}
                         </span>
                       ))}
                     </div>
@@ -1743,7 +1850,11 @@ export function TownDailyNewsModal({
             </span>
           </span>
           <span className="inline-flex items-center gap-1 text-[#754a26]">
-            <span>愿你在东东小镇学得开心、玩得尽兴</span>
+            <span>
+              {EDITION.hasStudyFeatures
+                ? '愿你在东东小镇学得开心、玩得尽兴'
+                : '愿你在福瑞小镇玩得尽兴、收获满满'}
+            </span>
             <PixelUiIcon name="sparkle" size={13} />
           </span>
         </div>
