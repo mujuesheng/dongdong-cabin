@@ -86,6 +86,11 @@ import { GachaponModal } from './GachaponModal';
 import { FarmSeedBar } from './FarmSeedBar';
 import { FriendGiftBar } from './FriendGiftBar';
 import {
+  PixelPortrait,
+  PixelTypewriterText,
+  type PortraitExpression,
+} from './PixelPortrait';
+import {
   buyAutoSprinkler,
   formatDurationZh,
   getFarmGrowthSummary,
@@ -145,6 +150,7 @@ interface Dialogue {
   actionLabel?: string;
   onAction?: () => void;
   npcId?: string;
+  expression?: PortraitExpression;
 }
 
 const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
@@ -984,6 +990,8 @@ export function PixelOutdoorWorld({
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [hovered, setHovered] = useState<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
+  const [dialogueTyping, setDialogueTyping] = useState(false);
+  const [dialogueReveal, setDialogueReveal] = useState(0);
 
   const [farmState, setFarmState] = useState<FarmSaveState>(() => loadFarmSave());
   const crops = farmState.plots.map((p) => p.stage);
@@ -4958,29 +4966,56 @@ export function PixelOutdoorWorld({
 
       {dialogue && (
         <div
-          onClick={() => setDialogue(null)}
-          className="stardew-wood fixed top-[max(3.25rem,calc(env(safe-area-inset-top)+2.9rem))] right-3 left-3 z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-12 sm:right-4 sm:left-4 sm:px-3.5 sm:py-2.5 [@media(max-height:460px)]:top-10 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
+          onClick={() => {
+            if (dialogueTyping) {
+              setDialogueReveal((n) => n + 1);
+            } else {
+              setDialogue(null);
+            }
+          }}
+          className="stardew-wood fixed top-[max(3.25rem,calc(env(safe-area-inset-top)+2.9rem))] right-3 left-3 z-30 mx-auto max-w-xl cursor-pointer px-3 py-2.5 sm:top-12 sm:right-4 sm:left-4 sm:px-4 sm:py-3 [@media(max-height:460px)]:top-10 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
         >
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#593318] bg-[#fff5d6] text-lg">
-              {dialogue.emoji}
-            </div>
+          <div className="flex items-start gap-3">
+            <PixelPortrait
+              npcId={dialogue.npcId}
+              speakerName={dialogue.speaker}
+              expression={dialogue.expression}
+              dialogueText={dialogue.text}
+              fallbackEmoji={dialogue.emoji}
+              size="md"
+              tone="wood"
+            />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-[11px] font-black text-[#8c4a18]">
+              <div className="flex items-center justify-between gap-2 border-b border-[#b07b3c]/45 pb-1">
+                <span className="truncate text-xs font-black tracking-wide text-[#7c370f]">
                   {dialogue.speaker}
                 </span>
                 <span className="anim-bob shrink-0 text-[10px] font-black text-[#8c4a18]">
-                  ▼ 关闭
+                  {dialogueTyping ? '▸ 跳过' : '▼ 关闭'}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs leading-snug font-bold">{dialogue.text}</p>
+              <p className="mt-1.5 min-h-[2.25rem] text-xs leading-relaxed font-bold text-[#3b200e] sm:text-[13px]">
+                <PixelTypewriterText
+                  text={dialogue.text}
+                  speakerId={dialogue.npcId ?? dialogue.speaker}
+                  revealSignal={dialogueReveal}
+                  onTypingStateChange={setDialogueTyping}
+                />
+              </p>
               {dialogue.npcId && (
                 <FriendGiftBar
                   npcId={dialogue.npcId}
                   onGiftGiven={(res) => {
                     setHoneyCoins(getTownHoneyCoins());
-                    setDialogue((prev) => (prev ? { ...prev, text: res.replyText } : prev));
+                    setDialogue((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            text: res.replyText,
+                            expression: res.leveledUp ? 'surprised' : 'happy',
+                          }
+                        : prev
+                    );
                     const targetNpc = npcsRef.current.find((n) => n.id === dialogue.npcId);
                     if (targetNpc) {
                       const reactPose =

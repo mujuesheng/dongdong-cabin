@@ -10,6 +10,7 @@ import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { HIRES_H, HIRES_W, renderIndoorHiResOverlay } from '../lib/sceneHiResDetails';
 import { RoomModals, type ActiveRoomModal } from './RoomModals';
 import { FriendGiftBar } from './FriendGiftBar';
+import { PixelPortrait, PixelTypewriterText } from './PixelPortrait';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   PET_SPECIES_OPTIONS,
@@ -3829,12 +3830,24 @@ export function PixelRoomInterior({
             className="w-full max-w-md border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-sky-500/30 pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🦈</span>
+            <div className="flex items-start justify-between gap-3 border-b border-sky-500/30 pb-3">
+              <div className="flex items-center gap-3">
+                <PixelPortrait
+                  npcId="cuicuisha"
+                  speakerName={CUICUISHA_PROFILE.name}
+                  expression={csCuddleNote ? 'happy' : undefined}
+                  dialogueText={
+                    csCuddleNote ??
+                    (csLineIdx < 0
+                      ? cuicuishaRef.current.greeting
+                      : CUICUISHA_PROFILE.lines[csLineIdx % CUICUISHA_PROFILE.lines.length]!)
+                  }
+                  size="lg"
+                  tone="sky"
+                />
                 <div>
                   <div className="text-sm font-black text-sky-200">{CUICUISHA_PROFILE.name}</div>
-                  <div className="text-[11px] font-bold text-sky-400/90">{CUICUISHA_PROFILE.title}</div>
+                  <div className="mt-0.5 text-[11px] font-bold text-sky-400/90">{CUICUISHA_PROFILE.title}</div>
                 </div>
               </div>
               <button
@@ -3846,10 +3859,15 @@ export function PixelRoomInterior({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-sky-50/95">
-              {csLineIdx < 0
-                ? cuicuishaRef.current.greeting
-                : CUICUISHA_PROFILE.lines[csLineIdx % CUICUISHA_PROFILE.lines.length]}
+            <p className="mt-3 min-h-[2.75rem] text-sm leading-relaxed text-sky-50/95">
+              <PixelTypewriterText
+                text={
+                  csLineIdx < 0
+                    ? cuicuishaRef.current.greeting
+                    : CUICUISHA_PROFILE.lines[csLineIdx % CUICUISHA_PROFILE.lines.length]!
+                }
+                speakerId="cuicuisha"
+              />
             </p>
             {csCuddleNote && (
               <div className="mt-2.5 rounded-lg border border-pink-400/50 bg-pink-500/15 px-3 py-1.5 text-xs font-bold text-pink-200">
@@ -3918,12 +3936,24 @@ export function PixelRoomInterior({
             className="w-full max-w-md border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-amber-500/30 pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🦊</span>
+            <div className="flex items-start justify-between gap-3 border-b border-amber-500/30 pb-3">
+              <div className="flex items-center gap-3">
+                <PixelPortrait
+                  npcId="dongdong"
+                  speakerName={DONGDONG_PROFILE.name}
+                  expression={ddCuddleNote ? 'happy' : undefined}
+                  dialogueText={
+                    ddCuddleNote ??
+                    (ddLineIdx < 0
+                      ? dongdongRef.current.greeting
+                      : DONGDONG_PROFILE.lines[ddLineIdx % DONGDONG_PROFILE.lines.length]!)
+                  }
+                  size="lg"
+                  tone="amber"
+                />
                 <div>
                   <div className="text-sm font-black text-amber-200">{DONGDONG_PROFILE.name}</div>
-                  <div className="text-[11px] font-bold text-amber-400/90">{DONGDONG_PROFILE.title}</div>
+                  <div className="mt-0.5 text-[11px] font-bold text-amber-400/90">{DONGDONG_PROFILE.title}</div>
                 </div>
               </div>
               <button
@@ -3935,10 +3965,15 @@ export function PixelRoomInterior({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-amber-50/95">
-              {ddLineIdx < 0
-                ? dongdongRef.current.greeting
-                : DONGDONG_PROFILE.lines[ddLineIdx % DONGDONG_PROFILE.lines.length]}
+            <p className="mt-3 min-h-[2.75rem] text-sm leading-relaxed text-amber-50/95">
+              <PixelTypewriterText
+                text={
+                  ddLineIdx < 0
+                    ? dongdongRef.current.greeting
+                    : DONGDONG_PROFILE.lines[ddLineIdx % DONGDONG_PROFILE.lines.length]!
+                }
+                speakerId="dongdong"
+              />
             </p>
             {ddCuddleNote && (
               <div className="mt-2.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">

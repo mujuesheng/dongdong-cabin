@@ -41,6 +41,11 @@ import {
 import { GachaponModal } from './GachaponModal';
 import { FriendGiftBar } from './FriendGiftBar';
 import {
+  PixelPortrait,
+  PixelTypewriterText,
+  type PortraitExpression,
+} from './PixelPortrait';
+import {
   PLAYER_EMOTES,
   PLAYER_EMOTE_DURATION_MS,
   type ActivePlayerEmote,
@@ -77,6 +82,7 @@ interface ActiveNpcDialogState {
   text: string;
   dailyGiftEarned: number;
   lineIdx: number;
+  expression?: PortraitExpression;
 }
 
 function measureCompactTagWidth(text: string, fontSize: number): number {
@@ -1868,15 +1874,34 @@ export function PixelBuildingInterior({
                 </div>
               )}
 
-              <p className="px-card p-3 text-sm leading-relaxed font-bold">
-                「{activeNpcDialog.text}」
-              </p>
+              <div className="px-card flex items-start gap-3 p-3">
+                <PixelPortrait
+                  npcId={activeNpcDialog.npc.id}
+                  speakerName={activeNpcDialog.npc.name}
+                  expression={activeNpcDialog.expression}
+                  dialogueText={activeNpcDialog.text}
+                  fallbackEmoji={activeNpcDialog.npc.emoji}
+                  size="lg"
+                  tone="wood"
+                />
+                <p className="min-w-0 flex-1 text-sm leading-relaxed font-bold">
+                  「<PixelTypewriterText text={activeNpcDialog.text} speakerId={activeNpcDialog.npc.id} />」
+                </p>
+              </div>
 
               <FriendGiftBar
                 npcId={activeNpcDialog.npc.id}
                 onGiftGiven={(res) => {
                   setCoins(getTownHoneyCoins());
-                  setActiveNpcDialog((prev) => (prev ? { ...prev, text: res.replyText } : prev));
+                  setActiveNpcDialog((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          text: res.replyText,
+                          expression: res.leveledUp ? 'surprised' : 'happy',
+                        }
+                      : prev
+                  );
                 }}
               />
 

@@ -418,6 +418,12 @@
   100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
 }
 
+@keyframes pxPortraitPop {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-4px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+
 @keyframes styleRainbowShift {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

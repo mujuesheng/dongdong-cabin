@@ -323,6 +323,38 @@ class PixelSoundEngine {
     this.playTone(110, 0.18, 'square', 0.055, 0.07);
   }
 
+  /** Cozy Undertale / Animal-Crossing style soft character voice blip for typewriter dialogues */
+  public playDialogueBlip(speakerId?: string | null) {
+    if (this.sfxVolume <= 0) return;
+    const key = (speakerId ?? '').toLowerCase();
+    let baseFreq = 460;
+    let wave: OscillatorType = 'triangle';
+    if (key.includes('dongdong')) {
+      baseFreq = 540;
+      wave = 'triangle';
+    } else if (key.includes('cuicuisha')) {
+      baseFreq = 430;
+      wave = 'triangle';
+    } else if (key.includes('mingsu')) {
+      baseFreq = 350;
+      wave = 'sine';
+    } else if (key.includes('xiaoyu')) {
+      baseFreq = 620;
+      wave = 'sine';
+    } else if (key.includes('lingxun')) {
+      baseFreq = 390;
+      wave = 'triangle';
+    } else if (key.includes('ramian')) {
+      baseFreq = 490;
+      wave = 'triangle';
+    } else if (key.includes('rf_cui') || key.includes('cui')) {
+      baseFreq = 410;
+      wave = 'sine';
+    }
+    const jitter = (Math.random() - 0.5) * 44;
+    this.playTone(baseFreq + jitter, 0.042, wave, 0.026, 0);
+  }
+
   public toggleBgm(): boolean {
     if (this.bgmPlaying) {
       this.stopBgm();
