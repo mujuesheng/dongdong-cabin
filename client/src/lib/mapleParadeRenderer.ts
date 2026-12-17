@@ -120,10 +120,10 @@ export interface MapleSpriteRect {
 export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
   // Scene 1: Hanging copper wind-chime under main crimson Torii crossbeam
   hs_wind_chime: { x: 146, y: 150, w: 72, h: 52 },
-  // Scene 2: Wooden teahouse counter & warm hojicha tea service
-  hs_amber_tea: { x: 374, y: 214, w: 96, h: 66 },
-  // Scene 2: Right half of teahouse counter & lantern tally ledger
-  hs_lantern_count: { x: 478, y: 214, w: 96, h: 66 },
+  // Scene 2: Left half of wooden teahouse counter & warm hojicha tea service
+  hs_amber_tea: { x: 374, y: 214, w: 74, h: 66 },
+  // Scene 2: Center of wooden teahouse counter & lantern tally ledger
+  hs_lantern_count: { x: 454, y: 214, w: 76, h: 66 },
   // Scene 3: Central standing wooden easel & hero crimson-gold wagasa
   hs_red_umbrella: { x: 256, y: 180, w: 68, h: 98 },
   // Scene 4: Vermilion bamboo fox shrine veranda & emerald bamboo flute
@@ -132,19 +132,19 @@ export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
   hs_heart_lantern: { x: 288, y: 148, w: 64, h: 112 },
 };
 
-/** Exact 1:1 logical 640×360 bounding boxes for interactive environmental mechanisms & portals. */
+/** Exact 1:1 logical 640×360 bounding boxes for interactive environmental mechanisms & portals (HD calibrated). */
 export const MAPLE_MECHANISM_RECTS = {
-  // Scene 1: Taboo Trap ① — Eerie pale-cyan 100th shadowless ghost lantern hanging low on far-left Torii post (logical x≈116, y≈204)
+  // Scene 1: Taboo Trap ① — Eerie pale-cyan 100th shadowless ghost lantern hanging low on far-left Torii post
   taboo100thLantern: { x: 102, y: 184, w: 28, h: 42 } as MapleSpriteRect,
-  // Scene 1: Bonus Folklore Puzzle — Four-Element Talisman Stone Pedestal (`maple_talisman_seal`, hi-res cx=1068, y=392..516)
+  // Scene 1: Bonus Folklore Puzzle — Four-Element Talisman Stone Pedestal on right shrine pillar
   talismanSealStone: { x: 514, y: 196, w: 40, h: 62 } as MapleSpriteRect,
-  // Scene 2: Taboo Trap ② — Isolated shadowless white porcelain teacup at right corner of low tea table (logical x: 254..280)
-  tabooShadowlessCup: { x: 254, y: 212, w: 26, h: 28 } as MapleSpriteRect,
-  // Scene 4: Left stone fox komainu bronze-bell switch (hi-res cx=414, x:394..434, y:452..518)
-  leftFoxSwitch: { x: 197, y: 226, w: 20, h: 33 } as MapleSpriteRect,
-  // Scene 4: Rising golden moon-cloud stone steps & portal (hi-res x:988..1176, y:330..518)
-  moonStepsPortal: { x: 494, y: 165, w: 94, h: 94 } as MapleSpriteRect,
-  // Left & Right carved shrine archway portals (hi-res x:10..94 / 1186..1270, y:274..520)
+  // Scene 2: Taboo Trap ② — Isolated shadowless white porcelain teacup on far-right end of wooden tea counter
+  tabooShadowlessCup: { x: 534, y: 214, w: 38, h: 44 } as MapleSpriteRect,
+  // Scene 4: Real HD stone fox komainu statue & bronze-bell switch on right courtyard
+  leftFoxSwitch: { x: 444, y: 184, w: 54, h: 102 } as MapleSpriteRect,
+  // Scene 4: Rising golden moon-cloud stone steps & portal on far right (clear of stone fox statue!)
+  moonStepsPortal: { x: 522, y: 164, w: 108, h: 124 } as MapleSpriteRect,
+  // Left & Right carved shrine archway portals
   leftDoor: { x: 5, y: 137, w: 42, h: 123 } as MapleSpriteRect,
   rightDoor: { x: 593, y: 137, w: 42, h: 123 } as MapleSpriteRect,
 } as const;
@@ -4243,37 +4243,39 @@ function drawMapleHdLiveMechanismsHiRes(
     }
 
     case 'maple_teahouse': {
-      // Rising amber hojicha tea steam (hi-res 412, 420)
+      // Rising amber hojicha tea steam aligned onto left half of real HD wooden tea counter (hi-res 822, 434)
       for (let s = 0; s < 4; s++) {
         const p = (t * 0.72 + s * 0.25) % 1;
-        const sx = 410 + Math.round(Math.sin(p * 6 + s) * 6);
-        const sy = Math.round(422 - p * 42);
+        const sx = 822 + Math.round(Math.sin(p * 6 + s) * 6);
+        const sy = Math.round(434 - p * 42);
         ctx.fillStyle = `rgba(254, 243, 199, ${(Math.sin(p * Math.PI) * 0.65).toFixed(2)})`;
         ctx.fillRect(sx, sy, 4, 5);
       }
 
-      // Taboo Trap ②: Shadowless White Porcelain Teacup eerie chill (hi-res cx=534, cy=452)
+      // Taboo Trap ②: Shadowless White Porcelain Teacup resting on far-right end of real HD tea counter (hi-res cx=1106, cy=454)
       const cPulse = 0.65 + 0.35 * Math.sin(t * 4.8);
-      drawPixelGlow(ctx, 534, 452, 28 * cPulse, 24 * cPulse, '#bae6fd', 0.28 * cPulse, 3);
+      drawPixelGlow(ctx, 1106, 454, 30 * cPulse, 26 * cPulse, '#bae6fd', 0.3 * cPulse, 3);
+      drawBevelPanel(ctx, 1094, 444, 24, 18, '#f8fafc', '#0f172a', 2);
+      rect(ctx, 1098, 448, 16, 4, '#38bdf8');
 
-      // Animated Lantern-Tally Parchment Scroll (`scrollUnfurled` 0..1, hi-res x=628..772, y=366..516)
+      // Animated Lantern-Tally Parchment Scroll centered on tea counter (`scrollUnfurled` 0..1, hi-res x=930..994, y=428..496)
       const unfurl = clamp01(state.scrollUnfurled ?? 0);
       if (unfurl > 0.04) {
         const sh = Math.round(24 + unfurl * 68);
-        drawBevelPanel(ctx, 668, 392, 64, sh, '#fef3c7', '#78350f', 2);
-        drawPixelGlow(ctx, 700, 392 + sh / 2, 54 * unfurl, 46 * unfurl, '#fbbf24', 0.32 * unfurl, 3);
+        drawBevelPanel(ctx, 932, 428, 62, sh, '#fef3c7', '#78350f', 2);
+        drawPixelGlow(ctx, 963, 428 + sh / 2, 54 * unfurl, 46 * unfurl, '#fbbf24', 0.32 * unfurl, 3);
       }
       break;
     }
 
     case 'umbrella_workshop': {
-      // Hero Crimson-Gold Maple Wagasa inspection state (hi-res x=468..636, y=320..436)
+      // Hero Crimson-Gold Maple Wagasa inspection state aligned to central wooden easel (hi-res cx=580, cy=454)
       const inspected = clamp01(state.wagasaInspected ?? (state.hasRedUmbrella ? 1 : 0));
       const uPulse = 0.78 + 0.22 * Math.sin(t * 4.2);
       drawPixelGlow(
         ctx,
-        552,
-        378,
+        580,
+        454,
         (68 + inspected * 32) * uPulse,
         (56 + inspected * 24) * uPulse,
         inspected > 0.4 ? '#fbbf24' : '#ef4444',
@@ -4281,59 +4283,55 @@ function drawMapleHdLiveMechanismsHiRes(
         4
       );
       if (inspected > 0.35) {
-        drawPixelEllipseRing(ctx, 552, 378, Math.round(52 * inspected), Math.round(52 * inspected), 'rgba(254, 240, 138, 0.72)', 2);
+        drawPixelEllipseRing(ctx, 580, 454, Math.round(52 * inspected), Math.round(52 * inspected), 'rgba(254, 240, 138, 0.72)', 2);
       }
       break;
     }
 
     case 'bamboo_fox_shrine': {
-      const scx = 560;
       const foxTurn = clamp01(state.foxStatueTurned ?? 0);
-      // Glowing emerald bamboo flute on stone altar bench (hi-res cx=560, y=412)
-      drawPixelGlow(ctx, scx, 412, 54, 28, '#34d399', 0.24 + 0.08 * Math.sin(t * 3.6), 3);
+      // Glowing emerald bamboo flute on real HD shrine veranda steps (hi-res cx=420, y=456 -> logical 210, 228)
+      drawPixelGlow(ctx, 420, 456, 54, 28, '#34d399', 0.24 + 0.08 * Math.sin(t * 3.6), 3);
 
-      // Interactive Stone Fox Bronze-Bell Mechanism (`foxStatueTurned` 0..1)
+      // Interactive Stone Fox Bronze-Bell Mechanism aura aligned directly onto the real HD stone fox statue (hi-res cx=942, cy=476 -> logical x=444..498, y=184..286)
+      const foxCx = 942;
+      const foxCy = 476;
+      const bellPulse = 0.75 + 0.25 * Math.sin(t * 4.4);
+      drawPixelGlow(ctx, foxCx, foxCy - 18, (32 + foxTurn * 62) * bellPulse, (34 + foxTurn * 56) * bellPulse, '#fbbf24', 0.18 + 0.26 * foxTurn, 4);
       if (foxTurn > 0.02) {
-        const runePulse = 0.8 + 0.2 * Math.sin(t * 4.8);
-        drawPixelGlow(ctx, scx, 366, 148 * foxTurn * runePulse, 84 * foxTurn, '#fbbf24', 0.28 * foxTurn, 4);
-        drawPixelEllipseRing(ctx, scx, 344, Math.round(96 * foxTurn), Math.round(32 * foxTurn), `rgba(251, 191, 36, ${(0.68 * foxTurn).toFixed(2)})`, 2);
+        drawPixelEllipseRing(ctx, foxCx, foxCy - 24, Math.round(72 * foxTurn), Math.round(28 * foxTurn), `rgba(251, 191, 36, ${(0.72 * foxTurn).toFixed(2)})`, 2);
         for (let g = 0; g < 8; g++) {
           const a = t * 1.9 + (g * Math.PI) / 4;
-          const gx = Math.round(scx + Math.cos(a) * 114 * foxTurn);
-          const gy = Math.round(344 + Math.sin(a) * 38 * foxTurn);
+          const gx = Math.round(foxCx + Math.cos(a) * 86 * foxTurn);
+          const gy = Math.round(foxCy - 24 + Math.sin(a) * 32 * foxTurn);
           rect(ctx, gx - 2, gy - 2, 4, 4, g % 2 === 0 ? '#fef08a' : '#f59e0b');
         }
       }
-      drawHiResStoneFoxKomainu(ctx, scx - 146, 518, 'right', 0.85, {
-        glow: foxTurn,
-        time: t,
-        hasBellSwitch: true,
-      });
 
-      // Right-Side Physical Rising Golden Moon-Cloud Stone Steps & Portal (`moonStepsRise` 0..1)
+      // Far-Right Physical Rising Golden Moon-Cloud Stone Steps & Portal (`moonStepsRise` 0..1, hi-res x=1044..1260, clear of stone fox!)
       const stepsProg = clamp01(state.moonStepsRise ?? (state.altarUnlocked ? 1 : 0));
       if (stepsProg > 0.005) {
         const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
         ctx.save();
         ctx.beginPath();
-        ctx.rect(956, 232, 316, 288);
+        ctx.rect(1036, 232, 240, 340);
         ctx.clip();
         const archP = clamp01((stepsProg - 0.3) / 0.7);
         if (archP > 0.01) {
           const archEase = 1 - Math.pow(1 - archP, 3);
-          const portalY = 344 + Math.round((1 - archEase) * 188);
-          drawBevelPanel(ctx, 1052, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
-          rect(ctx, 1066, portalY + 14, 92, 156, '#fde047');
-          rect(ctx, 1078, portalY + 26, 68, 136, '#fffbeb');
-          drawPixelGlow(ctx, 1112, portalY + 90, 92 * pulse * archEase, 104 * pulse * archEase, '#fbbf24', 0.4 * pulse * archEase, 4);
+          const portalY = 344 + Math.round((1 - archEase) * 200);
+          drawBevelPanel(ctx, 1110, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
+          rect(ctx, 1124, portalY + 14, 92, 156, '#fde047');
+          rect(ctx, 1136, portalY + 26, 68, 136, '#fffbeb');
+          drawPixelGlow(ctx, 1170, portalY + 90, 92 * pulse * archEase, 104 * pulse * archEase, '#fbbf24', 0.4 * pulse * archEase, 4);
         }
         for (let i = 0; i < 6; i++) {
           const localP = clamp01((stepsProg - i * 0.1) / 0.36);
           if (localP <= 0.01) continue;
           const eased = 1 - Math.pow(1 - localP, 3);
-          const sx = 988 + i * 14;
+          const sx = 1046 + i * 14;
           const sw = 122 - i * 6;
-          const curY = Math.round(502 - i * 19 + (1 - eased) * 70);
+          const curY = Math.round(542 - i * 19 + (1 - eased) * 70);
           drawBevelPanel(ctx, sx, curY, sw, 14, '#4d5d63', '#141c24', 2);
           rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
         }

@@ -303,44 +303,44 @@ function resolveGhostShipWayfinder(params: {
  * in `ghostShipRenderer.ts` (HiRes 1280×720 coordinates ÷ 2).
  */
 const PROP_SPRITE_BOUNDS: Record<string, SpriteRect> = {
-  // quarterdeck: carved wooden helm wheel + brass binnacle (HiRes x=504..640, y=316..516)
-  hs_wheel_notch_clue: { x: 252, y: 158, w: 68, h: 100 },
-  // captain_cabin: walnut captain's desk + open logbook + globe + spyglass (HiRes x=300..528, y=360..516)
-  hs_torn_logbook_clue: { x: 150, y: 180, w: 114, h: 78 },
-  // captain_cabin: iron-bound antique sea chest + coral glass bottle (HiRes x=618..760, y=380..516)
-  hs_coral_bottle_clue: { x: 309, y: 190, w: 71, h: 68 },
-  // chart_room: giant brass armillary astrolabe + drafting table silver pin (HiRes x=452..700, y=156..516)
-  hs_star_chart_pin: { x: 226, y: 78, w: 124, h: 180 },
-  // cargo_hold: oak gantry + suspended bronze ship's bell (HiRes x=480..620, y=274..516)
-  hs_pearl_ship_bell: { x: 240, y: 137, w: 70, h: 121 },
-  // compass_vault: mosaic dais + iridescent pearl clam altar + star-core (HiRes x=502..770, y=306..516)
-  hs_pearl_compass_core: { x: 251, y: 153, w: 134, h: 105 },
+  // quarterdeck: carved wooden helm wheel + oak binnacle pedestal (HiRes cx=468, y=316..596)
+  hs_wheel_notch_clue: { x: 200, y: 158, w: 70, h: 140 },
+  // captain_cabin: left half of central walnut captain's desk + sealed/open logbook
+  hs_torn_logbook_clue: { x: 244, y: 214, w: 84, h: 82 },
+  // captain_cabin: right half of central walnut captain's desk + glowing coral glass bottle
+  hs_coral_bottle_clue: { x: 332, y: 214, w: 66, h: 82 },
+  // chart_room: framed wall star chart + brass armillary astrolabe + drafting table
+  hs_star_chart_pin: { x: 216, y: 112, w: 180, h: 180 },
+  // cargo_hold: real HD suspended bronze ship's bell under deck timber beam
+  hs_pearl_ship_bell: { x: 336, y: 84, w: 56, h: 86 },
+  // compass_vault: ornate stone mosaic altar + luminous pearl compass core
+  hs_pearl_compass_core: { x: 250, y: 158, w: 140, h: 128 },
 };
 
-/** Exact 1:1 logical 640×360 sprite boxes for interactive physical deck mechanisms */
+/** Exact 1:1 logical 640×360 sprite boxes for interactive physical deck mechanisms (HD calibrated) */
 const DECK_MECHANISM_BOUNDS: Partial<
   Record<
     GhostShipDeckId,
     { id: 'mech_sail_halyard' | 'mech_bell_cord'; rect: SpriteRect; emoji: string; label: string }
   >
 > = {
-  // quarterdeck: mainmast halyard pulley block, cleat & brass pull ring (HiRes x=388..436, y=380..516)
+  // quarterdeck: mainmast halyard pulley winch anchored right beside real HD mainmast
   quarterdeck: {
     id: 'mech_sail_halyard',
-    rect: { x: 194, y: 190, w: 24, h: 68 },
+    rect: { x: 310, y: 200, w: 36, h: 98 },
     emoji: '⛵',
     label: '拉起主桅扬帆索',
   },
-  // cargo_hold: braided 铜钟暗索 cord & gleaming brass pull ring (HiRes x=428..464, y=364..452)
+  // cargo_hold: braided 铜钟暗索 cord & gleaming brass pull ring hanging directly below real HD bronze bell
   cargo_hold: {
     id: 'mech_bell_cord',
-    rect: { x: 214, y: 182, w: 18, h: 44 },
+    rect: { x: 344, y: 174, w: 40, h: 98 },
     emoji: '🔔',
     label: '铜钟暗索拉绳',
   },
 };
 
-/** Exact 1:1 logical 640×360 fitted 2D hitboxes for 2 playable 16+ Taboo Jumpscare Death Traps */
+/** Exact 1:1 logical 640×360 fitted 2D hitboxes for 2 playable 16+ Taboo Jumpscare Death Traps (HD calibrated) */
 const DECK_TABOO_TRAP_BOUNDS: Partial<
   Record<
     GhostShipDeckId,
@@ -353,19 +353,19 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
     }
   >
 > = {
-  // captain_cabin: dark iron-bound red-lacquered Envoy chest dripping dried crimson wax seals (x≈466, y≈226)
+  // captain_cabin: dark iron-bound red-lacquered Envoy chest resting on right cabin floor (x=446..504, y=220..286)
   captain_cabin: {
     id: 'trap_ship_cursed_chest',
     deathId: 'ship_cursed_chest',
-    rect: { x: 441, y: 204, w: 50, h: 49 },
+    rect: { x: 446, y: 220, w: 58, h: 66 },
     emoji: '⚠️',
     label: '禁忌 · 血封红漆木箱',
   },
-  // cargo_hold: red-rusted deck bilge wheel valve oozing black seawater on left floor (x≈118, y≈236)
+  // cargo_hold: red-rusted deck bilge wheel valve on left coiled anchor chains & wet deck (x=162..234, y=238..296)
   cargo_hold: {
     id: 'trap_ship_abyssal_chains',
     deathId: 'ship_abyssal_chains',
-    rect: { x: 96, y: 217, w: 44, h: 41 },
+    rect: { x: 162, y: 238, w: 72, h: 58 },
     emoji: '⚠️',
     label: '禁忌 · 锈蚀漏水暗阀',
   },
@@ -2313,14 +2313,14 @@ export function GhostShipMysteryGame({
       });
     }
 
-    // 4. Deck Exit Hatches: Unlocked (Priority 2) > Locked (Priority 1)
+    // 4. Deck Exit Hatches: Unlocked (Priority 2) > Locked (Priority 1) — aligned to HD doors & cargo vault bulkhead
     for (const ex of deck.exits) {
       const hatchBox: SpriteRect =
         ex.side === 'left'
-          ? { x: 8, y: 152, w: 36, h: 116 }
+          ? { x: 10, y: 150, w: 62, h: 136 }
           : s.deckId === 'cargo_hold' && ex.targetDeck === 'compass_vault'
-            ? { x: 522, y: 140, w: 110, h: 128 }
-            : { x: SHIP_W - 44, y: 152, w: 36, h: 116 };
+            ? { x: 472, y: 172, w: 84, h: 120 }
+            : { x: SHIP_W - 72, y: 150, w: 62, h: 136 };
       if (!hitTestSpriteBox(pt, hatchBox, 6)) continue;
       const locked = Boolean(ex.requiresVaultUnlock && !vaultUnlockedRef.current);
       candidates.push({

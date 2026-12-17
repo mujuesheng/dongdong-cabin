@@ -68,10 +68,10 @@ export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
   seat12_manual: { x: 146, y: 210, w: 50, h: 66 },
   window_frost: { x: 264, y: 120, w: 112, h: 98 },
   seat44_note: { x: 432, y: 210, w: 54, h: 66 },
-  // Carriage 02: Dining Car
+  // Carriage 02: Dining Car (aligned to real HD kitchen counter & white-cloth booth tables!)
   counter_log: { x: 84, y: 192, w: 120, h: 74 },
-  dining_menu: { x: 256, y: 210, w: 84, h: 64 },
-  service_bell: { x: 422, y: 210, w: 72, h: 64 },
+  dining_menu: { x: 222, y: 204, w: 62, h: 66 },
+  service_bell: { x: 342, y: 204, w: 66, h: 66 },
   // Carriage 03: Sleeper Car
   berth_diary: { x: 108, y: 204, w: 94, h: 72 },
   curtain_knocks: { x: 424, y: 136, w: 96, h: 138 },
@@ -80,22 +80,22 @@ export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
   fog_mirror: { x: 416, y: 122, w: 78, h: 146 },
   // Carriage 05: Postal Luggage Car
   mail_manifest: { x: 66, y: 196, w: 96, h: 86 },
-  crate_inspect: { x: 224, y: 170, w: 130, h: 74 },
-  mist_vent: { x: 428, y: 184, w: 82, h: 96 },
+  crate_inspect: { x: 222, y: 166, w: 146, h: 60 },
+  mist_vent: { x: 432, y: 162, w: 88, h: 98 },
   // Carriage 06: Steam Locomotive Cab
   conductor_log: { x: 78, y: 216, w: 96, h: 74 },
   truth_confrontation: { x: 220, y: 198, w: 162, h: 84 },
-  dawn_brake: { x: 412, y: 206, w: 148, h: 78 },
+  dawn_brake: { x: 422, y: 196, w: 148, h: 86 },
 };
 
 /** Exact 2D sprite-fitted bounding rects for interactive mechanisms, exit doors & 16+ taboo death traps */
 export const TRAIN_SPECIAL_RECTS = {
   /** Carriage 03/04 mounted iron carriage latch lever beside right steel bulkhead door */
   bulkhead_lever: { x: 560, y: 146, w: 28, h: 58 } as TrainRect,
-  /** Carriage 01 taboo empty Seat 44 (x≈466, y≈212, red 44 headrest — separated cleanly from seat44_note!) */
-  taboo_seat44: { x: 462, y: 164, w: 40, h: 104 } as TrainRect,
-  /** Carriage 04/05 upper-wall glowing crimson fake emergency brake pull-handle (x≈218, y≈154) */
-  taboo_fake_brake: { x: 204, y: 132, w: 30, h: 44 } as TrainRect,
+  /** Carriage 01 taboo empty Seat 44 (far-right green bench — zero overlap with seat44_note table!) */
+  taboo_seat44: { x: 492, y: 174, w: 52, h: 98 } as TrainRect,
+  /** Carriage 04/05 upper-wall glowing crimson fake emergency brake pull-handle (zero overlap with window or crates!) */
+  taboo_fake_brake: { x: 236, y: 112, w: 34, h: 48 } as TrainRect,
   /** Right-side forward connecting steel door */
   exit_door: { x: 594, y: 120, w: 44, h: 154 } as TrainRect,
 } as const;
@@ -1324,9 +1324,9 @@ function drawFakeEmergencyBrakeWallUnit(ctx: CanvasRenderingContext2D, state: Tr
   const dawn = clamp01(state.endingDawnProgress);
   if (dawn > 0.85) return;
 
-  // Taboo Trap ②: Glowing crimson fake emergency brake pull-handle on upper wall (x≈218, y≈154)
-  const bx = 205;
-  const by = 134;
+  // Taboo Trap ②: Glowing crimson fake emergency brake pull-handle synced 1:1 to TRAIN_SPECIAL_RECTS.taboo_fake_brake
+  const bx = TRAIN_SPECIAL_RECTS.taboo_fake_brake.x + 3;
+  const by = TRAIN_SPECIAL_RECTS.taboo_fake_brake.y + 4;
   const pulse = 0.55 + 0.45 * Math.sin(t * 4.8);
 
   // Dark steel wall box + crimson-black hazard trim
@@ -3262,33 +3262,33 @@ function drawTrainHdInteractiveMechanisms(
           ctx.fillRect(rx - 2, ry + 1, 2, 1);
         }
       }
-      // Glowing manual booklet on Seat 12 (TRAIN_CLUE_RECTS.seat12_manual: x:164, y:200)
-      bevelRect(ctx, 178, 210 + bob, 20, 11, '#fef3c7', '#78350f');
-      rect(ctx, 181, 213 + bob, 14, 1, '#92400e');
-      rect(ctx, 181, 216 + bob, 10, 1, '#b91c1c');
-      drawLayeredGlow(ctx, 188, 215 + bob, 16, 10, 253, 224, 71, 0.24 * pulse, 3);
+      // Glowing manual booklet on Seat 12 table (TRAIN_CLUE_RECTS.seat12_manual: x:146..196, y:210..276)
+      bevelRect(ctx, 160, 214 + bob, 20, 11, '#fef3c7', '#78350f');
+      rect(ctx, 163, 217 + bob, 14, 1, '#92400e');
+      rect(ctx, 163, 220 + bob, 10, 1, '#b91c1c');
+      drawLayeredGlow(ctx, 170, 219 + bob, 16, 10, 253, 224, 71, 0.24 * pulse, 3);
 
-      // Center tea table pocketwatch glint (x:345, y:208)
-      drawLayeredGlow(ctx, 345, 208 + bob, 13, 10, 250, 204, 21, 0.24 * pulse, 3);
-      px(ctx, 344, 206 + bob, '#fef9c3');
+      // Center tea table pocketwatch glint (x:320, y:214)
+      drawLayeredGlow(ctx, 320, 214 + bob, 13, 10, 250, 204, 21, 0.24 * pulse, 3);
+      px(ctx, 319, 212 + bob, '#fef9c3');
 
-      // Seat 44 note on side table (TRAIN_CLUE_RECTS.seat44_note: x:406, y:198)
-      bevelRect(ctx, 419, 209 + bob, 16, 8, '#fef08a', '#78350f');
-      px(ctx, 423, 212 + bob, '#991b1b');
-      px(ctx, 428, 213 + bob, '#78350f');
-      drawLayeredGlow(ctx, 427, 213 + bob, 14, 9, 254, 240, 138, 0.22 * pulse, 2);
+      // Seat 44 note on right tea table (TRAIN_CLUE_RECTS.seat44_note: x:432..486, y:210..276)
+      bevelRect(ctx, 448, 214 + bob, 16, 8, '#fef08a', '#78350f');
+      px(ctx, 452, 217 + bob, '#991b1b');
+      px(ctx, 457, 218 + bob, '#78350f');
+      drawLayeredGlow(ctx, 456, 218 + bob, 14, 9, 254, 240, 138, 0.22 * pulse, 2);
 
-      // Taboo Seat 44 crimson plaque & eerie seated silhouette shimmer (TRAIN_SPECIAL_RECTS.taboo_seat44: x:462, y:164)
-      bevelRect(ctx, 482, 164 + bob, 18, 11, '#7f1d1d', '#1c1208');
+      // Taboo Seat 44 crimson plaque & eerie seated silhouette shimmer (TRAIN_SPECIAL_RECTS.taboo_seat44: x:492..544, y:174..272)
+      bevelRect(ctx, 509, 176 + bob, 18, 11, '#7f1d1d', '#1c1208');
       ctx.fillStyle = '#fecaca';
       ctx.font = 'bold 8px monospace';
-      ctx.fillText('44', 486, 172 + bob);
-      drawLayeredGlow(ctx, 491, 170 + bob, 16, 10, 225, 29, 72, 0.24 + 0.12 * Math.sin(t * 3.4), 3);
+      ctx.fillText('44', 513, 184 + bob);
+      drawLayeredGlow(ctx, 518, 182 + bob, 16, 10, 225, 29, 72, 0.24 + 0.12 * Math.sin(t * 3.4), 3);
       const ghostA = 0.24 + state.flickerIntensity * 0.26 + (state.san < 55 ? 0.14 : 0);
       const ghostShift = Math.round(Math.sin(t * 1.4) * 1.5);
       ctx.fillStyle = `rgba(10, 14, 22, ${ghostA.toFixed(2)})`;
-      ctx.fillRect(472 + ghostShift, 184 + bob, 12, 14);
-      ctx.fillRect(466 + ghostShift, 199 + bob, 22, 34);
+      ctx.fillRect(512 + ghostShift, 196 + bob, 12, 14);
+      ctx.fillRect(507 + ghostShift, 211 + bob, 22, 34);
 
       if (state.hoveredSpecialId === 'taboo_seat44' || state.showHints) {
         const isHov = state.hoveredSpecialId === 'taboo_seat44';
@@ -3321,28 +3321,28 @@ function drawTrainHdInteractiveMechanisms(
     }
 
     case 1: {
-      // Carriage 02: Dining Car — counter ledger (x:122, y:108), dining menu & steam (x:262, y:184), brass service bell (x:424, y:222)
-      bevelRect(ctx, 142, 166 + bob, 26, 14, '#fef3c7', '#451a03');
-      rect(ctx, 146, 170 + bob, 16, 1, '#991b1b');
-      rect(ctx, 146, 174 + bob, 12, 1, '#78350f');
-      drawLayeredGlow(ctx, 155, 172 + bob, 18, 12, 251, 191, 36, 0.22 * pulse, 3);
+      // Carriage 02: Dining Car — counter ledger (x:118, y:208), dining menu & steam on Table 1 (x:242, y:220), brass service bell on Table 2 (x:368, y:224)
+      bevelRect(ctx, 118, 208 + bob, 26, 14, '#fef3c7', '#451a03');
+      rect(ctx, 122, 212 + bob, 16, 1, '#991b1b');
+      rect(ctx, 122, 216 + bob, 12, 1, '#78350f');
+      drawLayeredGlow(ctx, 131, 215 + bob, 18, 12, 251, 191, 36, 0.22 * pulse, 3);
 
-      // Dining menu card & rising noodle steam on booth table (x:262, y:184)
-      bevelRect(ctx, 290, 208 + bob, 18, 12, '#fffbeb', '#78350f');
-      rect(ctx, 293, 211 + bob, 12, 1, '#b91c1c');
-      rect(ctx, 293, 214 + bob, 10, 1, '#78350f');
+      // Dining menu card & rising noodle steam on booth Table 1 (TRAIN_CLUE_RECTS.dining_menu: x:222..284)
+      bevelRect(ctx, 242, 220 + bob, 18, 12, '#fffbeb', '#78350f');
+      rect(ctx, 245, 223 + bob, 12, 1, '#b91c1c');
+      rect(ctx, 245, 226 + bob, 10, 1, '#78350f');
       for (let s = 0; s < 3; s++) {
         const rise = (t * 14 + s * 6) % 16;
-        const sx = 320 + s * 4 + Math.round(Math.sin(t * 2.5 + s) * 2);
-        const sy = 195 + bob - rise;
+        const sx = 262 + s * 4 + Math.round(Math.sin(t * 2.5 + s) * 2);
+        const sy = 212 + bob - rise;
         const sa = Math.max(0, 0.55 - rise / 26);
         ctx.fillStyle = `rgba(241, 245, 249, ${sa.toFixed(2)})`;
         ctx.fillRect(sx, Math.round(sy), 2, 2);
       }
 
-      // Gleaming brass service bell at (x:424, y:222)
-      const bellX = 436;
-      const bellY = 233 + bob;
+      // Gleaming brass service bell on booth Table 2 (TRAIN_CLUE_RECTS.service_bell: x:342..408)
+      const bellX = 368;
+      const bellY = 224 + bob;
       bevelRect(ctx, bellX, bellY, 14, 7, '#d4a64a', '#2b1c08');
       rect(ctx, bellX + 3, bellY - 2, 8, 2, '#facc15');
       rect(ctx, bellX + 6, bellY - 4, 2, 2, '#fef08a');

@@ -4059,8 +4059,8 @@ function drawGhostShipHdLiveMechanisms(
           rect(ctx, gx - 2, gy - 1, 4, 4, `rgba(254, 249, 195, ${alpha.toFixed(2)})`);
         }
       }
-      // Interactive Mainmast Halyard Pulley & Winch Lever anchored on a solid oak-and-iron deck bitt post down to HD deck boards (y=600)
-      const halyardX = 412;
+      // Interactive Mainmast Halyard Pulley & Winch Lever anchored right beside the real HD mainmast (hi-res halyardX=656, y=408..600 -> logical x=310..346, y=200..298)
+      const halyardX = 656;
       const hitchY = 426 - Math.round(sailGold * 22);
       ctx.fillStyle = 'rgba(8, 12, 24, 0.52)';
       ctx.fillRect(halyardX - 24, 594, 48, 8);
@@ -4080,8 +4080,8 @@ function drawGhostShipHdLiveMechanisms(
         drawLayeredGlow(ctx, halyardX, 479, 42 * sailGold, 36 * sailGold, 16, 185, 129, 0.38 * sailGold, 3);
       }
 
-      // Spinning Wooden Helm Wheel mounted on a solid dark-oak binnacle pedestal anchored to HD deck floorboards (hi-res cx=572, y=384..602)
-      const wheelCx = 572;
+      // Spinning Wooden Helm Wheel mounted on a solid dark-oak binnacle pedestal anchored to HD deck floorboards (hi-res cx=468, y=384..602 -> logical x=200..270, y=158..298)
+      const wheelCx = 468;
       const wheelCy = 384;
       ctx.fillStyle = 'rgba(8, 12, 24, 0.56)';
       ctx.fillRect(wheelCx - 42, 596, 84, 10);
@@ -4128,52 +4128,62 @@ function drawGhostShipHdLiveMechanisms(
       const swayX = Math.sin(t * 2.1) * swayAmp;
       drawLightCone(ctx, Math.round(640 + swayX), 222, 40, 310, 300, 253, 224, 128, 0.14, swayX * 1.6);
 
-      // Ship Logbook State (closed crimson wax seal vs wide-open golden parchment, hi-res x=362..442, y=372..402)
+      // Ship Logbook State resting cleanly on the left half of the real HD walnut captain's desk (hi-res x=520..608, y=432..462 -> logical x=244..328, y=214..296)
       const logOpen = Boolean(state.logbookSolved);
       if (logOpen) {
         const gPulse = 0.84 + 0.16 * Math.sin(t * 4.2);
-        drawLayeredGlow(ctx, 404, 384, 78 * gPulse, 46 * gPulse, 251, 191, 36, 0.38, 4);
-        drawBevelPanel(ctx, 362, 372, 46, 30, '#fef3c7', '#78350f', 2);
-        drawBevelPanel(ctx, 408, 372, 34, 26, '#fde68a', '#78350f', 2);
-        rect(ctx, 406, 374, 3, 24, '#b45309');
+        drawLayeredGlow(ctx, 564, 446, 72 * gPulse, 40 * gPulse, 251, 191, 36, 0.38, 4);
+        drawBevelPanel(ctx, 524, 434, 42, 26, '#fef3c7', '#78350f', 2);
+        drawBevelPanel(ctx, 566, 434, 34, 24, '#fde68a', '#78350f', 2);
+        rect(ctx, 565, 436, 3, 20, '#b45309');
         for (let m = 0; m < 4; m++) {
-          const mx = 376 + m * 18 + Math.round(Math.sin(t * 3 + m) * 3);
-          const my = 366 - Math.round((t * 14 + m * 9) % 18);
+          const mx = 536 + m * 16 + Math.round(Math.sin(t * 3 + m) * 3);
+          const my = 428 - Math.round((t * 14 + m * 9) % 18);
           drawPixelSparkleHiRes(ctx, mx, my, 3, '#fef08a');
         }
       } else {
-        drawBevelPanel(ctx, 372, 378, 62, 24, '#5c141d', '#1c0609', 2);
-        fillPixelEllipse(ctx, 403, 390, 6, 6, '#dc2626');
-        drawLayeredGlow(ctx, 403, 390, 36, 22, 220, 38, 38, 0.2, 3);
+        drawBevelPanel(ctx, 532, 438, 60, 22, '#5c141d', '#1c0609', 2);
+        fillPixelEllipse(ctx, 562, 449, 6, 6, '#dc2626');
+        drawLayeredGlow(ctx, 562, 449, 36, 22, 220, 38, 38, 0.22, 3);
       }
 
-      // Glowing Coral Glass Bottle Message (hi-res 690, 410)
+      // Glowing Coral Glass Bottle Message resting on the right half of the real HD captain's desk (hi-res cx=728, cy=444 -> logical x=332..398, y=214..296)
       const bGlow = 0.72 + 0.28 * Math.sin(t * 4.5);
-      drawLayeredGlow(ctx, 690, 410, 46 * bGlow, 36 * bGlow, 56, 189, 248, 0.34 * bGlow, 3);
+      drawLayeredGlow(ctx, 728, 444, 42 * bGlow, 34 * bGlow, 56, 189, 248, 0.34 * bGlow, 3);
+      drawBevelPanel(ctx, 718, 426, 20, 30, '#0e7490', '#082f49', 2);
+      rect(ctx, 724, 418, 8, 10, '#67e8f9');
+      rect(ctx, 722, 434, 12, 14, '#fef3c7');
 
-      // Taboo Trap ①: Cursed Red-Lacquered Envoy Sea Chest (hi-res x=882..982, y=414..506)
-      const chestX = 882;
-      const chestY = 414;
+      // Taboo Trap ①: Cursed Red-Lacquered Envoy Sea Chest resting on right cabin floorboards (hi-res x=896..1004, y=456..568 -> logical x=446..504, y=220..286)
+      const chestX = 896;
+      const chestY = 468;
+      ctx.fillStyle = 'rgba(8, 10, 18, 0.54)';
+      ctx.fillRect(chestX - 6, chestY + 96, 120, 8);
+      drawBevelPanel(ctx, chestX, chestY + 24, 108, 76, '#5c121b', '#1a0508', 3);
+      drawBevelPanel(ctx, chestX - 4, chestY, 116, 30, '#7f1d1d', '#1a0508', 3);
+      rect(ctx, chestX + 14, chestY + 2, 10, 96, '#334155');
+      rect(ctx, chestX + 84, chestY + 2, 10, 96, '#334155');
+      drawBevelPanel(ctx, chestX + 46, chestY + 20, 16, 20, '#b45309', '#1a0508', 2);
       const chestCursed = !state.helmCalibrated && clamp01(state.dawnProgress) < 0.7;
       if (chestCursed) {
         const chestPulse = 0.65 + 0.35 * Math.sin(t * 3.6);
-        drawLayeredGlow(ctx, chestX + 50, chestY + 46, 62 * chestPulse, 46 * chestPulse, 153, 27, 27, 0.24, 3);
+        drawLayeredGlow(ctx, chestX + 54, chestY + 48, 66 * chestPulse, 48 * chestPulse, 153, 27, 27, 0.28, 3);
         if (Math.sin(t * 2.1) > -0.35) {
           rect(ctx, chestX + 34, chestY + 28, 6, 3, '#2dd4bf');
-          rect(ctx, chestX + 60, chestY + 28, 6, 3, '#2dd4bf');
+          rect(ctx, chestX + 68, chestY + 28, 6, 3, '#2dd4bf');
           px(ctx, chestX + 36, chestY + 29, '#f0fdfa');
-          px(ctx, chestX + 62, chestY + 29, '#f0fdfa');
+          px(ctx, chestX + 70, chestY + 29, '#f0fdfa');
         }
       } else if (state.helmCalibrated) {
-        drawPixelSparkleHiRes(ctx, chestX + 50, chestY + 34, 8, '#fde047');
+        drawPixelSparkleHiRes(ctx, chestX + 54, chestY + 34, 8, '#fde047');
       }
       break;
     }
 
     case 'chart_room': {
-      // Giant Rotating Brass Armillary Astrolabe (hi-res 576, 246; cyan wobble -> golden aligned!)
-      const astroX = 576;
-      const astroY = 246;
+      // Subtle Rotating Brass Armillary Aura aligned directly onto the real HD brass armillary sphere on left of chart table (hi-res 484, 444 -> logical 242, 222)
+      const astroX = 484;
+      const astroY = 444;
       const astroSolved = Boolean(state.astrolabeAligned);
       const spinSpeed = state.stageCue === 'astrolabe_spin' ? 2.6 : astroSolved ? 1.15 : 0.48;
       const rot = t * spinSpeed;
@@ -4181,24 +4191,21 @@ function drawGhostShipHdLiveMechanisms(
         ctx,
         astroX,
         astroY,
-        astroSolved ? 152 : 118,
-        astroSolved ? 128 : 98,
+        astroSolved ? 74 : 52,
+        astroSolved ? 64 : 46,
         astroSolved ? 251 : 56,
         astroSolved ? 191 : 189,
         astroSolved ? 36 : 248,
-        astroSolved ? 0.38 : 0.2,
+        astroSolved ? 0.38 : 0.22,
         4
       );
       if (astroSolved) {
         const beamPulse = 0.85 + 0.15 * Math.sin(t * 4.4);
-        drawLightCone(ctx, astroX, astroY + 12, 28, 124, 154, 253, 224, 71, 0.24 * beamPulse, 0);
+        drawLightCone(ctx, 612, 290, 28, 124, 154, 253, 224, 71, 0.24 * beamPulse, 0);
       }
-      drawPixelEllipseRing(ctx, astroX, astroY, 88, 88, 5, astroSolved ? '#f59e0b' : '#b45309');
-      const innerRx = Math.max(16, Math.round(Math.abs(Math.cos(rot)) * 72));
-      drawPixelEllipseRing(ctx, astroX, astroY, innerRx, 72, 4, astroSolved ? '#fef08a' : '#38bdf8');
-      const innerRy = Math.max(16, Math.round(Math.abs(Math.sin(rot * 1.25)) * 66));
-      drawPixelEllipseRing(ctx, astroX, astroY, 66, innerRy, 3, astroSolved ? '#fde047' : '#67e8f9');
-      fillPixelEllipse(ctx, astroX, astroY, 12, 12, astroSolved ? '#fef08a' : '#22d3ee');
+      const innerRx = Math.max(10, Math.round(Math.abs(Math.cos(rot)) * 34));
+      drawPixelEllipseRing(ctx, astroX, astroY, innerRx, 34, 3, astroSolved ? '#fef08a' : '#38bdf8');
+      fillPixelEllipse(ctx, astroX, astroY, 6, 6, astroSolved ? '#fef08a' : '#22d3ee');
       break;
     }
 
@@ -4206,27 +4213,35 @@ function drawGhostShipHdLiveMechanisms(
       const bellPull = clamp01(state.bellPulled ?? 0);
       const hatchSlide = clamp01(state.vaultHatchSlide ?? (state.vaultUnlocked ? 1 : 0));
 
-      // Suspended Bronze Ship Bell & Sound Rings (hi-res cx=548, y=356)
+      // Real HD Suspended Bronze Ship Bell Sound Rings & Hanging Braided Pull Rope (hi-res cx=728, bell cy=240, cord y=288..532)
+      const cordPullY = Math.round(bellPull * 24);
+      drawPixelLine(ctx, 728, 288, 728, 504 + cordPullY, '#140b06', 8);
+      drawPixelLine(ctx, 728, 288, 728, 504 + cordPullY, '#c89b4b', 4);
+      drawPixelEllipseRing(ctx, 728, 514 + cordPullY, 12, 12, 3, bellPull > 0.35 ? '#fef08a' : '#fbbf24');
       if (bellPull > 0.04) {
-        const ringR = Math.round(36 + ((t * 140) % 90));
-        const ringA = Math.max(0, (1 - (ringR - 36) / 90) * 0.72 * bellPull);
-        drawPixelEllipseRing(ctx, 548, 356, ringR, ringR, 3, `rgba(253, 224, 71, ${ringA.toFixed(2)})`);
-        drawLayeredGlow(ctx, 548, 356, 62, 62, 253, 224, 71, 0.34 * bellPull, 3);
+        const ringR = Math.round(32 + ((t * 140) % 90));
+        const ringA = Math.max(0, (1 - (ringR - 32) / 90) * 0.72 * bellPull);
+        drawPixelEllipseRing(ctx, 728, 240, ringR, ringR, 3, `rgba(253, 224, 71, ${ringA.toFixed(2)})`);
+        drawLayeredGlow(ctx, 728, 240, 62, 62, 253, 224, 71, 0.34 * bellPull, 3);
       }
 
-      // Far-Right Twin Sliding Watertight Iron Pearl Vault Hatch Doors (hi-res x=1058..1170, y=296..512)
-      const hatchCx = 1114;
-      const doorInnerL = 1058;
-      const doorInnerR = 1170;
-      const doorTopY = 296;
-      const doorH = 216;
-      const doorHalfW = 56;
-      const slideHiRes = Math.round(hatchSlide * 56);
+      // Twin Sliding Watertight Iron Pearl Vault Hatch Doors fitted 1:1 into real HD arched cargo bulkhead doorway (hi-res x=950..1106, y=348..584)
+      const hatchCx = 1028;
+      const doorInnerL = 950;
+      const doorInnerR = 1106;
+      const doorTopY = 348;
+      const doorH = 236;
+      const doorHalfW = 78;
+      const slideHiRes = Math.round(hatchSlide * 74);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(doorInnerL - 4, doorTopY - 4, doorInnerR - doorInnerL + 8, doorH + 8);
+      ctx.clip();
       if (hatchSlide > 0.01) {
-        rect(ctx, doorInnerL, doorTopY, 112, doorH, '#0e7490');
+        rect(ctx, doorInnerL, doorTopY, doorInnerR - doorInnerL, doorH, '#0e7490');
         const vaultPulse = 0.8 + 0.2 * Math.sin(t * 4.4);
-        drawLayeredGlow(ctx, hatchCx, doorTopY + 114, 62 * vaultPulse, 82 * vaultPulse, 103, 232, 249, 0.56 * hatchSlide, 4);
-        fillPixelEllipse(ctx, hatchCx, doorTopY + 118, 22, 22, '#e0f2fe');
+        drawLayeredGlow(ctx, hatchCx, doorTopY + 118, 66 * vaultPulse, 88 * vaultPulse, 103, 232, 249, 0.56 * hatchSlide, 4);
+        fillPixelEllipse(ctx, hatchCx, doorTopY + 122, 24, 24, '#e0f2fe');
       }
       for (const [lx, isLeft] of [
         [doorInnerL - slideHiRes, true],
@@ -4236,6 +4251,7 @@ function drawGhostShipHdLiveMechanisms(
         const seamEdgeX = isLeft ? lx + doorHalfW - 4 : lx;
         rect(ctx, seamEdgeX, doorTopY + 4, 4, doorH - 8, state.vaultUnlocked ? '#22d3ee' : '#64748b');
       }
+      ctx.restore();
       if (hatchSlide > 0.04) {
         const beamAlpha = hatchSlide * (0.84 + 0.16 * Math.sin(t * 3.8));
         fillPixelPolygon(
@@ -4243,23 +4259,26 @@ function drawGhostShipHdLiveMechanisms(
           [
             [doorInnerL + 8, doorTopY + 14],
             [doorInnerR - 8, doorTopY + 14],
-            [doorInnerL - 220 * hatchSlide, 540],
-            [doorInnerL - 320 * hatchSlide, 410],
+            [doorInnerL - 220 * hatchSlide, 584],
+            [doorInnerL - 320 * hatchSlide, 440],
           ],
           `rgba(34, 211, 238, ${(0.20 * beamAlpha).toFixed(3)})`
         );
       }
 
-      // Taboo Trap ②: Red-Rusted Leaking Bilge Wheel Valve (hi-res cx=236, cy=468)
-      const valveCx = 236;
-      const valveCy = 468;
+      // Taboo Trap ②: Red-Rusted Leaking Bilge Wheel Valve anchored onto real HD left coiled chains & wet deck (hi-res cx=396, cy=534 -> logical x=162..234, y=238..296)
+      const valveCx = 396;
+      const valveCy = 534;
+      drawPixelEllipseRing(ctx, valveCx, valveCy, 20, 20, 4, '#7f1d1d');
+      drawPixelLine(ctx, valveCx - 16, valveCy, valveCx + 16, valveCy, '#991b1b', 4);
+      drawPixelLine(ctx, valveCx, valveCy - 16, valveCx, valveCy + 16, '#991b1b', 4);
       const valveDanger = !state.astrolabeAligned && clamp01(state.dawnProgress) < 0.7;
       if (valveDanger) {
         const vPulse = 0.65 + 0.35 * Math.sin(t * 4.2);
-        drawLayeredGlow(ctx, valveCx, valveCy + 10, 46 * vPulse, 38 * vPulse, 185, 28, 28, 0.22, 3);
+        drawLayeredGlow(ctx, valveCx, valveCy + 6, 48 * vPulse, 38 * vPulse, 185, 28, 28, 0.26, 3);
         for (let b = 0; b < 4; b++) {
           const bx = valveCx - 24 + b * 16 + Math.round(Math.sin(t * 4 + b) * 3);
-          const by = 512 - Math.round((t * 16 + b * 9) % 16);
+          const by = 574 - Math.round((t * 16 + b * 9) % 18);
           drawPixelEllipseRing(ctx, bx, by, 3, 3, 1, 'rgba(34, 211, 238, 0.72)');
         }
       } else {
@@ -4274,11 +4293,11 @@ function drawGhostShipHdLiveMechanisms(
         state.stageCue === 'compass_reunite' ||
         state.stageCue === 'dawn_departure';
       const pulse = 0.82 + 0.18 * Math.sin(t * 3.8);
-      // Luminous Pearl Compass Altar Core (hi-res cx=636, cy=358)
+      // Luminous Pearl Compass Altar Core floating directly above real HD stone altar (hi-res cx=640, cy=388)
       drawLayeredGlow(
         ctx,
-        636,
-        358,
+        640,
+        388,
         (lit ? 136 : 92) * pulse,
         (lit ? 114 : 82) * pulse,
         lit ? 253 : 103,
@@ -4287,12 +4306,11 @@ function drawGhostShipHdLiveMechanisms(
         lit ? 0.44 : 0.26,
         4
       );
-      drawPixelEllipseRing(ctx, 636, 358, 34, 34, 3, lit ? '#fef08a' : '#67e8f9');
-      // Orbiting starlight pearl motes
+      drawPixelEllipseRing(ctx, 640, 388, 34, 34, 3, lit ? '#fef08a' : '#67e8f9');
       for (let i = 0; i < 10; i++) {
         const ang = t * (lit ? 1.8 : 0.9) + (i * Math.PI * 2) / 10;
-        const mx = Math.round(636 + Math.cos(ang) * (lit ? 96 : 64));
-        const my = Math.round(358 + Math.sin(ang) * (lit ? 52 : 34));
+        const mx = Math.round(640 + Math.cos(ang) * (lit ? 96 : 64));
+        const my = Math.round(388 + Math.sin(ang) * (lit ? 52 : 34));
         drawPixelSparkleHiRes(ctx, mx, my, i % 2 === 0 ? 4 : 3, lit ? '#fef08a' : '#a5f3fc');
       }
       break;

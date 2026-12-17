@@ -78,38 +78,38 @@ export interface LighthouseSpriteHitbox {
   h: number;
 }
 
-/** Exact 1:1 logical 640x360 sprite bounding boxes aligned to painted spiral stair archways. */
+/** Exact 1:1 logical 640x360 sprite bounding boxes aligned to painted spiral stair archways (HD 1280×720 calibrated). */
 export const LIGHTHOUSE_STAIR_HITBOXES: Readonly<
   Record<'down' | 'up', LighthouseSpriteHitbox>
 > = {
-  down: { x: 28, y: 124, w: 65, h: 140 },
-  up: { x: 547, y: 124, w: 65, h: 140 },
+  down: { x: 4, y: 96, w: 46, h: 176 },
+  up: { x: 526, y: 96, w: 104, h: 194 },
 };
 
-/** Exact 1:1 logical 640x360 sprite bounding boxes aligned to every interactive prop & physical lever. */
+/** Exact 1:1 logical 640x360 sprite bounding boxes aligned to every interactive prop & physical lever (HD 1280×720 calibrated). */
 export const LIGHTHOUSE_PROP_HITBOXES: Readonly<
   Record<string, LighthouseSpriteHitbox>
 > = {
-  // 1F watchroom: brass ship bell + open 1998 logbook & watch desk
-  bell_log_book: { x: 376, y: 147, w: 84, h: 86 },
-  // 1F watchroom: taboo trap ① — rusted iron sea-flood storm hatch on left granite wall (x≈126, y≈196)
-  lighthouse_sea_hatch: { x: 105, y: 175, w: 42, h: 42 },
-  // 2F logroom: oak chart table with rolled charts & open 1998 logbook
-  mist_tide_1998: { x: 144, y: 186, w: 120, h: 42 },
-  // 2F logroom: tall glass-fronted mahogany sea-glass bottle cabinet
-  sea_glass_bottle: { x: 409, y: 140, w: 90, h: 117 },
-  // 3F clockwork: suspended bronze counterweight & counterweight pin housing
-  counterweight_pin: { x: 151, y: 157, w: 86, h: 71 },
-  // 3F clockwork: interactive bronze clutch lever beside counterweight
-  gear_clutch_lever: { x: 238, y: 200, w: 56, h: 57 },
-  // 3F clockwork: taboo trap ② — sparking dark-iron exposed gear gap (x≈356, y≈196)
-  lighthouse_gear_crush: { x: 335, y: 177, w: 42, h: 38 },
-  // 3F clockwork: harmonic brass tuning fork & carved oak pedestal
-  harmonic_tuning_fork: { x: 437, y: 173, w: 36, h: 83 },
-  // 4F lantern_deck: giant Fresnel crystal prism lens assembly
-  starlight_prism_lens: { x: 280, y: 90, w: 78, h: 167 },
-  // 4F lantern_deck: interactive Fresnel brass shutter pull lever
-  fresnel_shutter_lever: { x: 358, y: 198, w: 46, h: 58 },
+  // 1F watchroom: wooden crates & open 1998 logbook beside rope coil (real HD crates x=326..420, y=218..294)
+  bell_log_book: { x: 326, y: 218, w: 94, h: 74 },
+  // 1F watchroom: taboo trap ① — heavy iron-strapped exterior sea storm door on left granite wall (x=54..140, y=152..292)
+  lighthouse_sea_hatch: { x: 58, y: 156, w: 80, h: 132 },
+  // 2F logroom: central oak chart table with glowing brass lamp & open 1998 logbook (x=244..398, y=196..294)
+  mist_tide_1998: { x: 244, y: 196, w: 154, h: 96 },
+  // 2F logroom: tall glass-fronted mahogany sea-glass bottle cabinet (x=406..508, y=120..294)
+  sea_glass_bottle: { x: 406, y: 120, w: 102, h: 174 },
+  // 3F clockwork: suspended iron chains & cylindrical counterweights (x=230..344, y=118..216)
+  counterweight_pin: { x: 230, y: 118, w: 114, h: 98 },
+  // 3F clockwork: interactive bronze clutch lever mounted on right copper pipe junction (x=422..482, y=186..258)
+  gear_clutch_lever: { x: 422, y: 186, w: 60, h: 72 },
+  // 3F clockwork: taboo trap ② — sparking interlocking giant bronze gear teeth gap (x=298..370, y=214..280)
+  lighthouse_gear_crush: { x: 298, y: 214, w: 72, h: 66 },
+  // 3F clockwork: harmonic brass tuning fork rack & wooden workbench on far left (x=54..150, y=204..290)
+  harmonic_tuning_fork: { x: 54, y: 204, w: 96, h: 86 },
+  // 4F lantern_deck: giant central Fresnel crystal prism lens assembly & brass column (x=266..374, y=72..286)
+  starlight_prism_lens: { x: 266, y: 72, w: 108, h: 214 },
+  // 4F lantern_deck: interactive Fresnel brass shutter pull lever beside right pedestal rail (x=384..438, y=208..276)
+  fresnel_shutter_lever: { x: 384, y: 208, w: 54, h: 68 },
 };
 
 export const LIGHTHOUSE_CLICK_PAD = 7;
@@ -1359,16 +1359,52 @@ function drawWatchroomFloorHiRes(
       ctx.fillRect(sx + 4, sy - 4, Math.max(4, sz - 2), Math.max(3, Math.round(sz * 0.6)));
     }
   } else {
-    // Subtle flickering embers & warm glow aligned to HD Watchroom right-side cast-iron stove (hi-res cx=908, y=476)
+    // Subtle flickering embers & warm glow aligned to HD Watchroom right-side cast-iron stove (hi-res cx=978, y=506)
     const hearthPulse = 0.84 + 0.16 * Math.sin(t * 7.8);
-    drawLayeredGlow(ctx, 908, 476, 84, 58, 249, 115, 22, 0.28 * hearthPulse, 3);
+    drawLayeredGlow(ctx, 978, 506, 84, 58, 249, 115, 22, 0.28 * hearthPulse, 3);
     for (let sp = 0; sp < 4; sp++) {
       const life = (t * 1.1 + sp * 0.25) % 1;
-      const sx = 894 + sp * 9 + Math.round(Math.sin(life * 8 + sp) * 4);
-      const sy = Math.round(484 - life * 32);
+      const sx = 964 + sp * 9 + Math.round(Math.sin(life * 8 + sp) * 4);
+      const sy = Math.round(510 - life * 32);
       ctx.fillStyle = `rgba(254, 240, 138, ${(Math.sin(life * Math.PI) * 0.85).toFixed(2)})`;
       ctx.fillRect(sx, sy, 3, 3);
     }
+
+    // Open 1998 watch logbook resting cleanly on the real HD wooden crates (hi-res x=700..772, y=452..478)
+    const logPulse = 0.78 + 0.22 * Math.sin(t * 4.1);
+    drawLayeredGlow(ctx, 736, 466, 46 * logPulse, 26 * logPulse, 253, 224, 71, 0.26, 3);
+    drawBevelPanel(ctx, 704, 454, 32, 20, '#fef3c7', OUTLINE, 2);
+    drawBevelPanel(ctx, 736, 454, 32, 20, '#fde68a', OUTLINE, 2);
+    pFill(ctx, 735, 456, 2, 16, '#92400e');
+    pFill(ctx, 710, 460, 20, 2, '#92400e');
+    pFill(ctx, 742, 460, 20, 2, '#991b1b');
+
+    // Taboo Trap ① (`lighthouse_sea_hatch`): Eerie weeping abyssal sea-fog seeping from the real HD left storm door (hi-res x=116..276, y=312..576)
+    const hatchArmed = state.symphonyProgress < 0.5;
+    const fogStrength = clamp01(1 - state.symphonyProgress * 1.6);
+    const hx = 196;
+    const hy = 446;
+    if (hatchArmed && fogStrength > 0.05) {
+      const seamPulse = 0.55 + 0.45 * Math.sin(t * 3.8);
+      drawLayeredGlow(ctx, hx, hy + 18, 66, 92, 16, 185, 129, 0.16 * seamPulse * fogStrength, 3);
+      for (let f = 0; f < 5; f++) {
+        const life = (t * 0.48 + f * 0.2) % 1;
+        const fx = Math.round(hx - 44 + f * 22 + Math.sin(life * 5 + f) * 7);
+        const fy = Math.round(542 + life * 36);
+        const fa = Math.sin(life * Math.PI) * 0.46 * fogStrength;
+        ctx.fillStyle =
+          f % 2 === 0
+            ? `rgba(6, 78, 59, ${fa.toFixed(2)})`
+            : `rgba(16, 185, 129, ${(fa * 0.65).toFixed(2)})`;
+        const fw = Math.round(16 + life * 18);
+        ctx.fillRect(fx - Math.floor(fw / 2), fy, fw, 6);
+      }
+      const tremble = Math.sin(t * 9.5) > 0.72 ? Math.round(Math.sin(t * 42) * 1.5) : 0;
+      drawPixelEllipseRing(ctx, hx + tremble, hy, 14, 14, 3, '#64748b');
+      drawPixelLine(ctx, hx - 12 + tremble, hy, hx + 12 + tremble, hy, '#94a3b8', 3);
+      drawPixelLine(ctx, hx + tremble, hy - 12, hx + tremble, hy + 12, '#94a3b8', 3);
+    }
+    return;
   }
 
   // 4b. Taboo Trap ① (`lighthouse_sea_hatch` — 一楼锈蚀迎海泄水铁门) at logical (126, 196) -> hi-res (252, 392)
@@ -1684,22 +1720,28 @@ function drawLogroomFloorHiRes(
     }
   }
 
-  // 3. Animated Brass Barometer Needle (cx = 468, cy = 216)
+  // 3. Animated Brass Barometer Needle (HD left wall barometer cx=52, cy=332; fallback cx=468, cy=216)
+  const baroX = isHd ? 52 : 468;
+  const baroY = isHd ? 332 : 216;
   const needleAng = -0.65 + Math.sin(t * 1.45) * 0.28;
   drawPixelLine(
     ctx,
-    468,
-    216,
-    468 + Math.cos(needleAng) * 18,
-    216 + Math.sin(needleAng) * 18,
+    baroX,
+    baroY,
+    baroX + Math.cos(needleAng) * (isHd ? 12 : 18),
+    baroY + Math.sin(needleAng) * (isHd ? 12 : 18),
     '#991b1b',
     3
   );
-  fillPixelEllipse(ctx, 468, 216, 4, 4, '#b88d42');
+  fillPixelEllipse(ctx, baroX, baroY, 3, 3, '#b88d42');
 
-  // 4. Shimmering Sea-Glass Bottle Aura inside Cabinet
+  // 4. Shimmering Sea-Glass Bottle Aura inside Mahogany Cabinet (hi-res x=836..988) + Warm Lamp Glow on Central Desk (cx=548, cy=442)
   const bottlePulse = 0.24 + 0.1 * Math.sin(t * 3.4);
-  drawLayeredGlow(ctx, 908, 412, 62, 56, 56, 189, 248, bottlePulse, 4);
+  drawLayeredGlow(ctx, 912, 408, 66, 68, 56, 189, 248, bottlePulse, 4);
+  if (isHd) {
+    const deskFlicker = 0.88 + 0.12 * Math.sin(t * 6.4);
+    drawLayeredGlow(ctx, 548, 434, 62 * deskFlicker, 46 * deskFlicker, 251, 191, 36, 0.24, 3);
+  }
   // Tiny floating aqua glints inside cabinet
   for (let g = 0; g < 3; g++) {
     const gx = 860 + g * 44;
@@ -1902,6 +1944,95 @@ function drawClockworkFloorHiRes(
   );
   const fixed = state.counterweightFixed || clutch >= 0.55;
   const clutchTransition = Math.sin(clutch * Math.PI); // peaks during active 0->1 engagement
+
+  if (isHd) {
+    // Clean Layer-1 Interactive Overlays aligned 1:1 to 1280×720 HD Clockwork Machinery Layer!
+    // A. Counterweight pin glow & status badge on real HD suspended counterweights (hi-res cx=574, cy=336)
+    const pinPulse = 0.78 + 0.22 * Math.sin(t * 5.2);
+    drawLayeredGlow(
+      ctx,
+      574,
+      336,
+      56 * pinPulse,
+      44 * pinPulse,
+      fixed ? 52 : 251,
+      fixed ? 211 : 191,
+      fixed ? 153 : 36,
+      fixed ? 0.28 : 0.26,
+      3
+    );
+
+    // B. Interactive Bronze Clutch Lever mounted on right steel/copper frame (hi-res leverHubX=904, leverHubY=474 -> logical x=422..482, y=186..258)
+    const leverHubX = 904;
+    const leverHubY = 474;
+    drawBevelPanel(ctx, leverHubX - 28, leverHubY - 12, 56, 46, '#2b3646', OUTLINE, 2);
+    drawPixelEllipseRing(ctx, leverHubX, leverHubY, 26, 26, 5, '#784a18');
+    drawPixelEllipseRing(ctx, leverHubX, leverHubY, 24, 24, 2, '#e2b95b');
+    const lampHex = fixed ? '#34d399' : Math.sin(t * 6.2) > 0 ? '#ef4444' : '#b91c1c';
+    pFill(ctx, leverHubX - 7, leverHubY + 12, 14, 10, OUTLINE);
+    pFill(ctx, leverHubX - 5, leverHubY + 14, 10, 6, lampHex);
+    drawLayeredGlow(
+      ctx,
+      leverHubX,
+      leverHubY + 17,
+      24,
+      20,
+      fixed ? 16 : 239,
+      fixed ? 185 : 68,
+      fixed ? 129 : 68,
+      fixed ? 0.42 : 0.28,
+      2
+    );
+    const leverAng = lerpNum(-0.78, 1.55, clutch);
+    const leverLen = 62;
+    const gripX = Math.round(leverHubX + Math.sin(leverAng) * leverLen);
+    const gripY = Math.round(leverHubY - Math.cos(leverAng) * leverLen);
+    drawPixelLine(ctx, leverHubX, leverHubY, gripX, gripY, OUTLINE, 11);
+    drawPixelLine(ctx, leverHubX, leverHubY, gripX, gripY, '#b88630', 7);
+    fillPixelEllipse(ctx, gripX, gripY, 11, 11, OUTLINE);
+    fillPixelEllipse(ctx, gripX, gripY, 8, 8, fixed ? '#047857' : '#991b1b');
+    fillPixelEllipse(ctx, gripX - 2, gripY - 2, 4, 4, fixed ? '#34d399' : '#ef4444');
+    fillPixelEllipse(ctx, leverHubX, leverHubY, 9, 9, OUTLINE);
+    fillPixelEllipse(ctx, leverHubX, leverHubY, 6, 6, '#d4a64a');
+
+    // C. Taboo Trap ② (`lighthouse_gear_crush`): Live sparking pinch hazard right at the real HD interlocking bronze gears (hi-res gx=668, gy=494)
+    const gx = 668;
+    const gy = 494;
+    if (!fixed) {
+      const pinchPulse = 0.5 + 0.5 * Math.sin(t * 14);
+      drawLayeredGlow(ctx, gx, gy, 44, 34, 245, 158, 11, 0.28 + 0.2 * pinchPulse, 3);
+      for (let sp = 0; sp < 10; sp++) {
+        const life = (t * (2.8 + (sp % 3) * 0.8) + sp * 0.31) % 1;
+        const ang = -Math.PI * 0.9 + hash2d(sp * 23, 67) * Math.PI * 1.8;
+        const dist = 6 + life * 48;
+        const sx = Math.round(gx + Math.cos(ang) * dist);
+        const sy = Math.round(gy + Math.sin(ang) * dist + life * life * 24);
+        const alpha = (1 - life) * 0.92;
+        if (alpha <= 0.08) continue;
+        ctx.fillStyle =
+          sp % 3 === 0
+            ? `rgba(255, 255, 255, ${alpha.toFixed(2)})`
+            : sp % 2 === 0
+              ? `rgba(251, 191, 36, ${alpha.toFixed(2)})`
+              : `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+    } else if (clutchTransition > 0.08) {
+      drawLayeredGlow(ctx, gx, gy, 88 * clutchTransition, 88 * clutchTransition, 251, 191, 36, 0.32 * clutchTransition, 3);
+    }
+
+    // D. Harmonic Brass Tuning Fork acoustic shimmer right on the real HD left workbench rack (hi-res cx=156, cy=460)
+    const vibrating = state.tuningForkFound || state.stageCue === 'harmonic_wave';
+    drawLayeredGlow(ctx, 156, 460, 42, 42, 103, 232, 249, vibrating ? 0.34 : 0.16, 3);
+    if (vibrating) {
+      for (let ring = 0; ring < 2; ring++) {
+        const waveR = 22 + ((t * 54 + ring * 30) % 62);
+        const waveA = Math.max(0, 0.65 - waveR / 98);
+        drawPixelEllipseRing(ctx, 156, 460, waveR, waveR, 3, `rgba(103, 232, 249, ${waveA.toFixed(2)})`);
+      }
+    }
+    return;
+  }
 
   // 1. Industrial Brass Cage Ceiling Lamps & Warm Amber Cones against deep indigo
   const lampPulse = 0.92 + 0.08 * Math.sin(t * 5.1) + clutchTransition * 0.14;
@@ -2455,6 +2586,89 @@ function drawLanternDeckFloorHiRes(
   );
   const shutterOpen = ignite; // 0 = twin brass storm shutters partly closed, 1 = wide open!
   const igniteSurge = Math.sin(ignite * Math.PI);
+
+  if (isHd) {
+    // Clean Layer-1 Live Sweeping Fresnel Starlight Beams + Shutter Pull Lever over 1280×720 HD Lantern Deck!
+    const lensCx = 640;
+    const lensCy = 278;
+    const beamAngle = Math.sin(t * (0.55 + brightBoost * 0.45)) * (0.22 + ignite * 0.1);
+    const beamAlpha = (state.allCluesCollected ? 0.2 : 0.12) + brightBoost * 0.36 + igniteSurge * 0.14;
+    const beamSpreadScale = 0.72 + shutterOpen * 0.46;
+    ctx.save();
+    ctx.translate(lensCx, lensCy);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(side * (0.04 + beamAngle * 0.46));
+      ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.46).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -Math.round(28 * beamSpreadScale));
+      ctx.lineTo(side * 760, -Math.round(200 * beamSpreadScale));
+      ctx.lineTo(side * 760, Math.round(126 * beamSpreadScale));
+      ctx.lineTo(0, Math.round(28 * beamSpreadScale));
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.68).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -Math.round(12 * beamSpreadScale));
+      ctx.lineTo(side * 760, -Math.round(68 * beamSpreadScale));
+      ctx.lineTo(side * 760, Math.round(42 * beamSpreadScale));
+      ctx.lineTo(0, Math.round(12 * beamSpreadScale));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Radiant Core Glow on real HD Fresnel lens (cx=640, cy=278)
+    const prismGlow = state.allCluesCollected || brightBoost > 0.2;
+    const prismPulse = 0.84 + 0.16 * Math.sin(t * (state.allCluesCollected ? 4.8 : 2.3));
+    const glowScale = (prismGlow ? 1.05 : 0.72) + shutterOpen * 0.42 + igniteSurge * 0.25;
+    drawLayeredGlow(
+      ctx,
+      lensCx,
+      lensCy,
+      128 * glowScale * prismPulse,
+      116 * glowScale * prismPulse,
+      253,
+      224,
+      71,
+      Math.min(0.68, (prismGlow ? 0.34 : 0.18) + brightBoost * 0.32),
+      4
+    );
+
+    // Interactive Fresnel Optical-Shutter Pull Lever mounted cleanly right of lens base (hi-res fLeverX=822, fLeverY=496 -> logical x=384..438, y=208..276)
+    const fLeverX = 822;
+    const fLeverY = 496;
+    drawBevelPanel(ctx, fLeverX - 24, fLeverY - 12, 48, 62, '#1e293b', OUTLINE, 2);
+    drawBevelPanel(ctx, fLeverX - 30, fLeverY + 42, 60, 12, '#664319', OUTLINE, 2);
+    drawPixelEllipseRing(ctx, fLeverX, fLeverY, 24, 24, 5, '#b88d42');
+    const beaconJewelCol =
+      shutterOpen >= 0.5 ? '#67e8f9' : Math.sin(t * 5.2) > 0 ? '#f59e0b' : '#dc2626';
+    pFill(ctx, fLeverX - 6, fLeverY + 14, 12, 12, OUTLINE);
+    pFill(ctx, fLeverX - 4, fLeverY + 16, 8, 8, beaconJewelCol);
+    drawLayeredGlow(
+      ctx,
+      fLeverX,
+      fLeverY + 20,
+      24,
+      20,
+      shutterOpen >= 0.5 ? 56 : 245,
+      shutterOpen >= 0.5 ? 189 : 158,
+      shutterOpen >= 0.5 ? 248 : 11,
+      shutterOpen >= 0.5 ? 0.48 : 0.26,
+      2
+    );
+    const fAng = lerpNum(-0.14, 1.15, shutterOpen);
+    const fGripX = Math.round(fLeverX + Math.sin(fAng) * 58);
+    const fGripY = Math.round(fLeverY - Math.cos(fAng) * 58);
+    drawPixelLine(ctx, fLeverX, fLeverY, fGripX, fGripY, OUTLINE, 10);
+    drawPixelLine(ctx, fLeverX, fLeverY, fGripX, fGripY, '#d4a64a', 6);
+    fillPixelEllipse(ctx, fGripX, fGripY, 10, 10, OUTLINE);
+    fillPixelEllipse(ctx, fGripX, fGripY, 8, 8, shutterOpen >= 0.5 ? '#0284c7' : '#b45309');
+    fillPixelEllipse(ctx, fLeverX, fLeverY, 8, 8, OUTLINE);
+    fillPixelEllipse(ctx, fLeverX, fLeverY, 5, 5, '#fbbf24');
+    return;
+  }
 
   // 1. Dynamic Starlight Sky Brightening during Finale Symphony
   if (brightBoost > 0.02) {

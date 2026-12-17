@@ -1552,8 +1552,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const y = ((e.clientY - rect.top) / rect.height) * H;
     const s = liveRef.current;
 
-    // Grand 404 Zoo Archway Gate
-    if (x >= 200 && x <= 440 && y >= 72 && y <= 255) {
+    // Grand 404 Zoo Archway Gate (HD archway x=196..444, y=40..274)
+    if (x >= 196 && x <= 444 && y >= 40 && y <= 274) {
       if (Math.hypot(s.playerX - 320, s.playerY - 266) <= 95) {
         soundEngine.playDoorOpen();
         onChangeZone('midnight_zoo');
@@ -1565,8 +1565,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       }
       return;
     }
-    // Left Ticket Booth
-    if (x >= 48 && x <= 148 && y >= 158 && y <= 248) {
+    // Right-Side HD Ticket Booth (x=504..616, y=132..276)
+    if (x >= 504 && x <= 616 && y >= 132 && y <= 276) {
       soundEngine.playClick();
       showNotice(
         zooClearedRef.current
@@ -1575,8 +1575,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       );
       return;
     }
-    // Right Notice Board
-    if (x >= 534 && x <= 592 && y >= 214 && y <= 268) {
+    // Left Stone Pillar Plaque / Park Notice (x=106..190, y=132..270)
+    if (x >= 106 && x <= 190 && y >= 132 && y <= 270) {
       soundEngine.playClick();
       showNotice(
         zooClearedRef.current
@@ -1599,9 +1599,9 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
-    if (x >= 200 && x <= 440 && y >= 72 && y <= 255) setHovered('zooGate');
-    else if (x >= 48 && x <= 148 && y >= 158 && y <= 248) setHovered('ticketBooth');
-    else if (x >= 534 && x <= 592 && y >= 214 && y <= 268) setHovered('notice');
+    if (x >= 196 && x <= 444 && y >= 40 && y <= 274) setHovered('zooGate');
+    else if (x >= 504 && x <= 616 && y >= 132 && y <= 276) setHovered('ticketBooth');
+    else if (x >= 106 && x <= 190 && y >= 132 && y <= 270) setHovered('notice');
     else setHovered(null);
   };
 

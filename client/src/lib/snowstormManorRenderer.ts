@@ -116,16 +116,16 @@ export const MANOR_PROP_RECTS: Record<string, ManorHitRect> = {
   hs_hearth_flue: { x: 256, y: 186, w: 120, h: 96 },
   // Dining: silver teacup + blackberry wine goblet directly ON the HD white-linen dining table
   hs_warm_teacup: { x: 274, y: 242, w: 108, h: 44 },
-  // Corridor: mahogany grandfather clock cabinet frozen at 23:17
-  hs_frozen_clock: { x: 216, y: 64, w: 58, h: 210 },
+  // Corridor: floor-standing mahogany grandfather clock cabinet on right solid wall panel (clear of both gothic snow windows!)
+  hs_frozen_clock: { x: 468, y: 68, w: 60, h: 224 },
   // Study: illuminated study desk with green banker's lamp & parchment draft
   hs_study_draft: { x: 326, y: 210, w: 120, h: 74 },
-  // Attic: shortwave telegraph radio / snipped wire on attic floor beside frames & trunk
+  // Attic: shortwave telegraph radio / snipped wire resting on attic floor below rose window
   hs_snipped_wire: { x: 244, y: 236, w: 96, h: 52 },
 };
 
-/** Study secondary icy-draft wall sconce / bookshelf seam (Taboo Trap #2 while lion sconce lever unpulled) */
-export const STUDY_FIREBOX_RECT: ManorHitRect = { x: 438, y: 146, w: 46, h: 58 };
+/** Study secondary icy-draft bookshelf alcove / trap on left ladder side (cleanly separated from right studyLever!) */
+export const STUDY_FIREBOX_RECT: ManorHitRect = { x: 146, y: 174, w: 54, h: 74 };
 
 /** Dining Hall right-end gleaming poisoned blackberry wine chalice (Taboo Trap #1) */
 export const DINING_POISON_WINE_RECT: ManorHitRect = { x: 404, y: 244, w: 32, h: 32 };
@@ -157,10 +157,10 @@ export function getManorHotspotRect(
   if (hsId === 'hs_hollow_cask') {
     const clamped = Math.max(0, Math.min(1, caskSlide));
     return {
-      x: 302 + Math.round(clamped * 48),
-      y: 157,
-      w: 84,
-      h: 99,
+      x: 380 + Math.round(clamped * 44),
+      y: 202,
+      w: 68,
+      h: 92,
     };
   }
   return MANOR_PROP_RECTS[hsId] ?? fallback;
@@ -175,22 +175,22 @@ export function getManorMechanismRects(
   caskSpigot?: ManorHitRect;
 } {
   if (roomId === 'study') {
-    // Brass Lion-Head Candle Sconce Lever mounted beside right bookshelf (hi-res 870..926, 286..348)
-    return { studyLever: { x: 435, y: 143, w: 28, h: 31 } };
+    // Brass Lion-Head Candle Sconce Lever mounted on right oak pilaster beside bookshelf (hi-res cx=896, cy=314)
+    return { studyLever: { x: 432, y: 136, w: 32, h: 42 } };
   }
   if (roomId === 'hall' && opts.cellarUnlocked) {
-    // Heavy iron-bound twin-door cellar hatch bulkhead (hi-res 1014..1166, 364..530)
-    return { cellarHatch: { x: 507, y: 182, w: 76, h: 83 } };
+    // Heavy iron-bound twin-door cellar hatch bulkhead on right hall alcove (hi-res 1004..1140, 372..556)
+    return { cellarHatch: { x: 498, y: 184, w: 72, h: 96 } };
   }
   if (roomId === 'cellar') {
     const clamped = Math.max(0, Math.min(1, opts.caskSlide ?? 0));
-    // Brass spigot valve plate & pivoting lever on right side of 1896 oak cask
+    // Brass spigot valve plate & pivoting lever on right side of real HD right oak cask
     return {
       caskSpigot: {
-        x: 302 + Math.round(clamped * 48) + 81,
-        y: 196,
-        w: 21,
-        h: 22,
+        x: 448 + Math.round(clamped * 44),
+        y: 226,
+        w: 24,
+        h: 28,
       },
     };
   }
@@ -199,8 +199,8 @@ export function getManorMechanismRects(
 
 export function getManorDoorRect(side: 'left' | 'right'): ManorHitRect {
   return side === 'left'
-    ? { x: 5, y: 122, w: 46, h: 148 }
-    : { x: MANOR_W - 51, y: 122, w: 46, h: 148 };
+    ? { x: 8, y: 132, w: 66, h: 158 }
+    : { x: MANOR_W - 74, y: 132, w: 66, h: 158 };
 }
 
 export interface ManorRenderState {
@@ -4099,13 +4099,13 @@ function drawManorHdLiveMechanisms(
         drawLayeredGlow(ctx, cx, cy - 4, 30, 24, 251, 191, 36, 0.18, 3);
       }
 
-      // Interactive Twin Iron-Bound Cellar Hatch Bulkhead (logical x:507, y:182, w:76, h:83 -> hi-res 1014..1166, 364..530)
+      // Interactive Twin Iron-Bound Cellar Hatch Bulkhead (logical x:498, y:184, w:72, h:96 -> hi-res 1004..1140, 372..556)
       if (state.cellarUnlocked || (state.cellarHatchOpen ?? 0) > 0.01) {
         const hatchOpen = clamp01(state.cellarHatchOpen ?? (state.cellarUnlocked ? 1 : 0));
-        const hatchX = 1020;
-        const hatchY = 368;
-        const hatchW = 140;
-        const hatchH = 148;
+        const hatchX = 1004;
+        const hatchY = 372;
+        const hatchW = 136;
+        const hatchH = 184;
         const leafW = Math.floor(hatchW / 2);
         const doorSlide = Math.round(hatchOpen * (leafW - 14));
 
@@ -4137,8 +4137,11 @@ function drawManorHdLiveMechanisms(
     }
 
     case 'corridor': {
-      // Complete Floor-Standing Mahogany Gothic Grandfather Clock Cabinet anchored down to corridor floor (hi-res x:434..548, y:122..594)
+      // Complete Floor-Standing Mahogany Gothic Grandfather Clock Cabinet on right solid burgundy wall panel (hi-res x:938..1052, cx=995, y:122..594 -> logical x=468..528, y=68..292, ZERO window overlap!)
       const clockFixed = Boolean(state.clockFixed);
+      const clockShiftX = 504;
+      ctx.save();
+      ctx.translate(clockShiftX, 0);
       ctx.fillStyle = 'rgba(8, 6, 16, 0.55)';
       ctx.fillRect(426, 588, 130, 10);
       hrBevel(ctx, 434, 136, 114, 18, '#3f2214', '#120906', 2);
@@ -4227,6 +4230,7 @@ function drawManorHdLiveMechanisms(
         hrRect(ctx, 493, 354, 24, 4, '#facc15');
         hrRect(ctx, 510, 352, 6, 3, '#ffffff');
       }
+      ctx.restore();
       // Sconce flickers
       for (const sx of [396, 904]) {
         const fl = Math.sin(t * 13 + sx) > 0.2 ? 2 : 0;
@@ -4250,9 +4254,9 @@ function drawManorHdLiveMechanisms(
         drawLayeredGlow(ctx, chX + chW / 2, chY + 220, 72 * bsSlide * icyPulse, 134 * bsSlide, 56, 189, 248, 0.36 * bsSlide, 4);
       }
 
-      // Interactive Brass Lion-Head Candle Sconce Lever (logical x:435, y:143 -> hi-res 886, 316)
-      const lvX = 886;
-      const lvY = 316;
+      // Interactive Brass Lion-Head Candle Sconce Lever (logical x:432, y:136 -> hi-res 896, 314)
+      const lvX = 896;
+      const lvY = 314;
       hrEllipse(ctx, lvX, lvY, 13, 13, '#c89b4b');
       hrEllipse(ctx, lvX, lvY + 2, 4, 4, leverLockedDown ? '#10b981' : '#b45309');
       const leverAngle = lerpNum(-0.72, 2.36, bsSlide);
@@ -4281,24 +4285,23 @@ function drawManorHdLiveMechanisms(
         3
       );
 
-      // Study firebox embers, un-disarmed blade glint & curling icy-blue draft ribbons (STUDY_FIREBOX_RECT)
+      // Study icy-draft bookshelf trap glint & curling chill ribbons aligned to STUDY_FIREBOX_RECT on left ladder alcove (hi-res cx=346, cy=424)
       if (bsSlide < 0.5) {
         const bladeGlint = 0.55 + 0.45 * Math.sin(t * 5.5);
-        for (let bx = 686; bx <= 796; bx += 22) {
-          hrRect(ctx, bx + 2, 384, 6, 8, '#94a3b8');
-          hrRect(ctx, bx + 4, 392, 2, 4, bladeGlint > 0.72 ? '#f8fafc' : '#cbd5e1');
+        for (let bx = 304; bx <= 388; bx += 20) {
+          hrRect(ctx, bx + 2, 366, 6, 8, '#94a3b8');
+          hrRect(ctx, bx + 4, 374, 2, 4, bladeGlint > 0.72 ? '#f8fafc' : '#cbd5e1');
         }
       }
-      drawLayeredGlow(ctx, 746, 476, 88, 54, 251, 146, 60, 0.24, 3);
       for (let d = 0; d < 6; d++) {
         const prog = (t * 0.65 + d * 0.16) % 1;
-        const dx = 744 + Math.sin(prog * 6.5 + d) * 32;
-        const dy = 464 - prog * 102;
+        const dx = 342 + Math.sin(prog * 6.5 + d) * 26;
+        const dy = 480 - prog * 102;
         ctx.fillStyle = `rgba(186, 230, 253, ${(Math.sin(prog * Math.PI) * 0.56).toFixed(2)})`;
         ctx.fillRect(Math.round(dx), Math.round(dy), 14, 3);
       }
-      // Emerald banker's lamp & sparkling broken glass shards
-      drawLayeredGlow(ctx, 425, 404, 66, 48, 74, 222, 128, 0.22, 3);
+      // Emerald banker's lamp glow aligned directly onto the real green lamp shade on HD study desk (hi-res 844, 426)
+      drawLayeredGlow(ctx, 844, 426, 66, 48, 74, 222, 128, 0.24, 3);
       break;
     }
 
@@ -4314,17 +4317,17 @@ function drawManorHdLiveMechanisms(
         hrRect(ctx, cx - 2, cy - 6 - fl, 4, 5, '#fef08a');
         drawLayeredGlow(ctx, cx, cy - 4, 42, 30, 251, 191, 36, 0.22, 3);
       }
-      // Warm teacup rising chamomile steam (x:598, y:384)
+      // Warm teacup rising chamomile steam aligned to hs_warm_teacup on banquet table (hi-res 650, 496)
       for (let s = 0; s < 4; s++) {
         const p = (t * 0.78 + s * 0.25) % 1;
-        const sx = 598 + Math.round(Math.sin(p * 6.2 + s) * 6);
-        const sy = Math.round(384 - p * 46);
+        const sx = 650 + Math.round(Math.sin(p * 6.2 + s) * 6);
+        const sy = Math.round(496 - p * 44);
         ctx.fillStyle = `rgba(241, 245, 249, ${(Math.sin(p * Math.PI) * 0.76).toFixed(2)})`;
         ctx.fillRect(sx, sy, 4, 6);
       }
-      // Taboo Trap #1: Poisoned Blackberry Wine Chalice glint & vapor wisps (DINING_POISON_WINE_RECT: hi-res 890, 412)
-      const chalX = 890;
-      const chalBaseY = 412;
+      // Taboo Trap #1: Poisoned Blackberry Wine Chalice glint & vapor wisps (DINING_POISON_WINE_RECT: hi-res 840, 518)
+      const chalX = 840;
+      const chalBaseY = 518;
       const winePulse = 0.72 + 0.28 * Math.sin(t * 4.6);
       drawLayeredGlow(
         ctx,
@@ -4363,27 +4366,29 @@ function drawManorHdLiveMechanisms(
       hrRect(ctx, lanternX - 8, lanternY + 8, 16, 20, '#fef08a');
       drawLayeredGlow(ctx, lanternX, lanternY + 18, 86, 74, 251, 191, 36, 0.3, 4);
 
-      // Shortwave telegraph radio console state (hs_snipped_wire: hi-res 504..648, 348..396)
+      // Shortwave telegraph radio console resting solidly on attic floor inside hs_snipped_wire (hi-res 510..654, 492..546)
       const radioFixed = Boolean(state.radioFixed);
+      hrBevel(ctx, 514, 504, 134, 48, '#2b2019', '#0e0907', 2);
+      hrRect(ctx, 524, 514, 54, 24, '#0f172a');
       for (let v = 0; v < 3; v++) {
-        const vx = 558 + v * 14;
+        const vx = 532 + v * 14;
         if (radioFixed) {
           const glowA = 0.72 + 0.28 * Math.sin(t * 7.5 + v * 1.9);
-          hrRect(ctx, vx + 3, 361, 4, 12, '#10b981');
-          hrRect(ctx, vx + 4, 363, 2, 8, '#a7f3d0');
-          drawLayeredGlow(ctx, vx + 5, 366, 18, 18, 16, 185, 129, 0.34 * glowA, 3);
+          hrRect(ctx, vx + 3, 520, 4, 12, '#10b981');
+          hrRect(ctx, vx + 4, 522, 2, 8, '#a7f3d0');
+          drawLayeredGlow(ctx, vx + 5, 525, 18, 18, 16, 185, 129, 0.34 * glowA, 3);
         } else {
-          hrRect(ctx, vx + 3, 362, 4, 10, '#0f172a');
+          hrRect(ctx, vx + 3, 521, 4, 10, '#1e293b');
         }
       }
       if (radioFixed) {
-        hrBevel(ctx, 628, 377, 16, 8, '#059669', '#022c22', 1);
-        hrRect(ctx, 632, 380, 8, 2, '#a7f3d0');
-        drawLayeredGlow(ctx, 532, 372, 24, 24, 16, 185, 129, 0.28, 3);
+        hrBevel(ctx, 622, 526, 16, 8, '#059669', '#022c22', 1);
+        hrRect(ctx, 626, 529, 8, 2, '#a7f3d0');
+        drawLayeredGlow(ctx, 558, 526, 28, 24, 16, 185, 129, 0.28, 3);
       } else if (Math.sin(t * 9.2) > 0.45) {
-        hrRect(ctx, 626, 378, 14, 4, '#7dd3fc');
-        hrRect(ctx, 631, 372, 4, 15, '#ffffff');
-        drawLayeredGlow(ctx, 634, 380, 30, 24, 56, 189, 248, 0.44, 3);
+        hrRect(ctx, 620, 526, 14, 4, '#7dd3fc');
+        hrRect(ctx, 625, 520, 4, 15, '#ffffff');
+        drawLayeredGlow(ctx, 628, 528, 30, 24, 56, 189, 248, 0.44, 3);
       }
       break;
     }
@@ -4397,18 +4402,18 @@ function drawManorHdLiveMechanisms(
         drawLayeredGlow(ctx, sx, 246, 36, 30, 251, 174, 82, 0.22, 3);
       }
 
-      // Giant Hollow "1896" Cask Rolling Mechanism & Sanctuary Glow (caskSlide 0..1)
+      // Giant Hollow "1896" Cask Rolling Mechanism & Sanctuary Glow aligned to real HD right oak barrel (hi-res x=760..896, y=404..588)
       const caskSlide = clamp01(state.caskSlide ?? (state.hollowCaskOpened ? 1 : 0));
-      const caskX = 604 + Math.round(caskSlide * 96);
+      const caskX = 760 + Math.round(caskSlide * 88);
       const sancPulse = 0.85 + 0.15 * Math.sin(t * 4.2);
       if (caskSlide > 0.04) {
-        hrBevel(ctx, 588, 254, Math.min(200, Math.round(40 + caskSlide * 160)), 258, '#462c20', '#180d07', 2);
-        drawLayeredGlow(ctx, 668, 392, (118 + caskSlide * 54) * sancPulse, 102 * sancPulse, 251, 191, 36, 0.34 * caskSlide, 4);
-        drawLightCone(ctx, 646, 300, 74 * caskSlide, 186 * caskSlide, 244, 253, 210, 108, 0.24 * caskSlide * sancPulse);
+        hrBevel(ctx, 756, 384, Math.min(148, Math.round(32 + caskSlide * 116)), 204, '#462c20', '#180d07', 2);
+        drawLayeredGlow(ctx, 818, 488, (108 + caskSlide * 48) * sancPulse, 94 * sancPulse, 251, 191, 36, 0.34 * caskSlide, 4);
+        drawLightCone(ctx, 814, 396, 68 * caskSlide, 174 * caskSlide, 206, 253, 210, 108, 0.24 * caskSlide * sancPulse);
       }
-      // Interactive Brass Spigot Valve Lever mounted on right side of 1896 Cask (spX, 414)
-      const spX = caskX + 168;
-      const spY = 414;
+      // Interactive Brass Spigot Valve Lever mounted right on right rim of HD oak barrel (spX = caskX + 144, spY = 478 -> logical x=448+slide, y=226..254)
+      const spX = caskX + 144;
+      const spY = 478;
       const spigotUnlocked = caskSlide >= 0.5;
       hrBevel(ctx, spX - 5, spY - 16, 16, 32, '#c89b4b', '#2b1b0a', 2);
       const sealPulse = 0.75 + 0.25 * Math.sin(t * 5.4);
@@ -4433,12 +4438,12 @@ function drawManorHdLiveMechanisms(
       hrEllipse(ctx, 30, 0, 6, 6, spigotUnlocked ? '#34d399' : '#f59e0b');
       ctx.restore();
 
-      // Golden seam light around cask edges when closed + floating cellar dust motes
+      // Golden seam light around real oak barrel edges when closed + floating cellar dust motes
       if (caskSlide < 0.85) {
         const seamAlpha = clamp01(1 - caskSlide * 0.8);
         ctx.globalAlpha = seamAlpha;
-        hrRect(ctx, 598, 322, 5, 186, '#fde047');
-        hrRect(ctx, caskX + 166, 322, 4, 186, '#fde047');
+        hrRect(ctx, 760, 412, 4, 170, '#fde047');
+        hrRect(ctx, caskX + 136, 412, 4, 170, '#fde047');
         ctx.globalAlpha = 1;
       }
       for (let m = 0; m < 16; m++) {

@@ -4237,11 +4237,20 @@ function drawZooHdLiveMechanisms(
     }
 
     case 'rabbit_deer_lane': {
-      // Park lamps & glinting pinecone badge resting on the right wooden bench (hi-res 930, 500)
+      // Park lamps, painted tampered zoo map signpost inside hs_altered_zoo_map (hi-res 348..452, 434..554), and glinting pinecone badge on right wooden bench (hi-res 930, 500)
       const pulse = 0.84 + 0.16 * Math.sin(t * 4.5);
       for (const mx of [126, 488, 840]) {
         drawLayeredPixelGlow(ctx, mx, 434, 34 * pulse, 26 * pulse, 251, 191, 36, 0.22, 3);
       }
+      // Wooden park map signpost anchored into grass (exact 1:1 match to ZOO_PROP_RECTS.hs_altered_zoo_map)
+      drawBevelPanel(ctx, 392, 514, 16, 48, '#5c3a21', '#140b05', 2);
+      drawBevelPanel(ctx, 350, 436, 100, 82, '#6b4226', '#140b05', 3);
+      rect(ctx, 360, 446, 80, 62, '#e2d4b7');
+      rect(ctx, 368, 454, 24, 16, '#4d7c0f');
+      rect(ctx, 404, 456, 26, 14, '#0369a1');
+      rect(ctx, 396, 476, 36, 22, '#1e293b'); // blacked-out Zone 3 area!
+      rect(ctx, 402, 482, 24, 10, '#ef4444');
+      drawLayeredPixelGlow(ctx, 400, 476, 46 * pulse, 36 * pulse, 251, 191, 36, 0.22, 3);
       drawLayeredPixelGlow(ctx, 930, 500, 26 * pulse, 18 * pulse, 56, 189, 248, 0.34 * pulse, 3);
       break;
     }
