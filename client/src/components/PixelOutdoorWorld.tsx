@@ -85,6 +85,7 @@ import { FishingMiniGameModal } from './FishingMiniGameModal';
 import { GachaponModal } from './GachaponModal';
 import { FarmSeedBar } from './FarmSeedBar';
 import { FriendGiftBar } from './FriendGiftBar';
+import { MainStoryTrackerHud } from './MainStoryTrackerHud';
 import { resolveFriendBondId } from '../lib/friendBonding';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import {
@@ -1191,6 +1192,182 @@ function drawCourtyardGoldenMonument(
       }
     }
   }
+  ctx.restore();
+}
+
+/**
+ * 5th Town Prosperity Visual Landmark: Night Market Arcade Neon Archway
+ * (unlocked by `'arcade_neon_arch'`).
+ * Drawn in 640×360 logical world coords framing the right promenade arcade entrance,
+ * with animated chasing cyan/magenta/gold pixel bulbs & crisp pixel-font marquee.
+ * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ */
+function drawMarketArcadeNeonArch(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  skyMode: SkyMode,
+  timeSec: number
+): void {
+  const frame = Math.floor(timeSec * 7);
+  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.84 : 0.48;
+  const lx = cx - 34; // left pillar x (w=8)
+  const rx = cx + 26; // right pillar x (w=8)
+  const topY = baseY - 46; // marquee bottom / lintel y
+
+  ctx.save();
+
+  // Subtle neon pavement reflection streaks beneath the archway
+  ctx.fillStyle = `rgba(34, 211, 238, ${(0.2 * glowMult).toFixed(3)})`;
+  ctx.fillRect(lx - 4, baseY + 1, 28, 2);
+  ctx.fillStyle = `rgba(244, 114, 182, ${(0.2 * glowMult).toFixed(3)})`;
+  ctx.fillRect(cx + 6, baseY + 1, 28, 2);
+  ctx.fillStyle = `rgba(253, 224, 71, ${(0.16 * glowMult).toFixed(3)})`;
+  ctx.fillRect(cx - 10, baseY + 3, 20, 1);
+
+  // Ambient layered neon halos behind marquee crown & pillar capitals
+  drawLayeredHalo(ctx, cx - 18, topY - 8, 24, 12, '#22d3ee', 0.24 * glowMult);
+  drawLayeredHalo(ctx, cx + 18, topY - 8, 24, 12, '#f472b6', 0.24 * glowMult);
+  drawLayeredHalo(ctx, cx, topY - 14, 16, 10, '#fde047', 0.22 * glowMult);
+
+  // Twin steel-indigo archway pillars with stepped golden plinths & vertical neon tubes
+  for (let pi = 0; pi < 2; pi++) {
+    const px = pi === 0 ? lx : rx;
+    const tubeColor = pi === 0 ? '#22d3ee' : '#f472b6';
+    const tubeHi = pi === 0 ? '#cffafe' : '#fce7f3';
+
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.34)';
+    ctx.fillRect(px - 3, baseY, 14, 3);
+
+    // Stepped plinth base
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(px - 2, baseY - 6, 12, 7);
+    ctx.fillStyle = '#312e81';
+    ctx.fillRect(px - 1, baseY - 5, 10, 5);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(px - 1, baseY - 6, 10, 2);
+
+    // Vertical dark-indigo pillar shaft
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(px, topY, 8, baseY - topY - 5);
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(px + 1, topY + 1, 6, baseY - topY - 7);
+    ctx.fillStyle = '#4338ca';
+    ctx.fillRect(px + 1, topY + 1, 2, baseY - topY - 7);
+
+    // Vertical glowing neon side strip along each pillar
+    const stripX = pi === 0 ? px + 5 : px + 1;
+    ctx.fillStyle = tubeColor;
+    ctx.fillRect(stripX, topY + 3, 2, baseY - topY - 11);
+    ctx.fillStyle = tubeHi;
+    const pulseY = topY + 4 + ((frame * 3 + pi * 9) % Math.max(4, baseY - topY - 15));
+    ctx.fillRect(stripX, pulseY, 1, 4);
+
+    // Brass capital collar at pillar top
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(px - 2, topY - 2, 12, 4);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(px - 1, topY - 1, 10, 2);
+  }
+
+  // Arched stepped marquee lintel beam + upper signboard box
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(lx - 4, topY - 17, 76, 17);
+  ctx.fillRect(cx - 24, topY - 21, 48, 5);
+  ctx.fillStyle = '#1e1b4b';
+  ctx.fillRect(lx - 3, topY - 16, 74, 15);
+  ctx.fillRect(cx - 23, topY - 20, 46, 4);
+
+  // Inner golden trim border (built from filled rects, zero strokeRect)
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(lx - 1, topY - 14, 70, 1);
+  ctx.fillRect(lx - 1, topY - 3, 70, 1);
+  ctx.fillRect(lx - 1, topY - 14, 1, 12);
+  ctx.fillRect(lx + 68, topY - 14, 1, 12);
+
+  // Dark marquee screen backing
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(lx + 1, topY - 12, 66, 8);
+
+  // Crisp 3x5 pixel-font "ARCADE" lettering centered inside marquee
+  const letters: ReadonlyArray<readonly string[]> = [
+    ['010', '101', '111', '101', '101'], // A
+    ['110', '101', '110', '101', '101'], // R
+    ['011', '100', '100', '100', '011'], // C
+    ['010', '101', '111', '101', '101'], // A
+    ['110', '101', '101', '101', '110'], // D
+    ['111', '100', '110', '100', '111'], // E
+  ];
+  const letterPalette = ['#22d3ee', '#f472b6', '#fde047'] as const;
+  const textStartX = cx - 12;
+  const textStartY = topY - 11;
+  for (let li = 0; li < letters.length; li++) {
+    const glyph = letters[li];
+    const isLit = (frame + li) % 6 === 0;
+    ctx.fillStyle = isLit ? '#ffffff' : letterPalette[(li + Math.floor(frame / 4)) % 3];
+    for (let row = 0; row < glyph.length; row++) {
+      for (let col = 0; col < glyph[row].length; col++) {
+        if (glyph[row][col] === '1') {
+          ctx.fillRect(textStartX + li * 4 + col, textStartY + row, 1, 1);
+        }
+      }
+    }
+  }
+
+  // Twin flanking mini pixel stars inside marquee
+  for (const sx of [lx + 7, rx + 1]) {
+    const starBright = (frame + (sx > cx ? 2 : 0)) % 4 < 2;
+    ctx.fillStyle = starBright ? '#fef08a' : '#f59e0b';
+    ctx.fillRect(sx, topY - 10, 3, 1);
+    ctx.fillRect(sx + 1, topY - 11, 1, 3);
+  }
+
+  // Top starlight crown finial
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(cx - 5, topY - 25, 10, 5);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(cx - 4, topY - 24, 8, 3);
+  ctx.fillRect(cx - 1, topY - 27, 2, 7);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(cx - 1, topY - 24, 2, 2);
+
+  // Animated chasing cyan / magenta / gold pixel bulbs around the archway perimeter
+  const bulbs: ReadonlyArray<readonly [number, number]> = [
+    [lx - 2, topY - 4],
+    [lx - 2, topY - 10],
+    [lx - 2, topY - 16],
+    [lx + 8, topY - 17],
+    [lx + 18, topY - 17],
+    [cx - 12, topY - 20],
+    [cx, topY - 20],
+    [cx + 12, topY - 20],
+    [rx - 8, topY - 17],
+    [rx + 2, topY - 17],
+    [rx + 9, topY - 16],
+    [rx + 9, topY - 10],
+    [rx + 9, topY - 4],
+  ];
+  const bulbColors = ['#22d3ee', '#f472b6', '#fde047'] as const;
+  for (let i = 0; i < bulbs.length; i++) {
+    const [bx, by] = bulbs[i];
+    const col = bulbColors[i % 3];
+    const dist = (i - (frame % bulbs.length) + bulbs.length) % bulbs.length;
+    const isChasePeak = dist === 0 || dist === 1 || dist === Math.floor(bulbs.length / 2);
+
+    if (isChasePeak) {
+      drawLayeredHalo(ctx, bx + 1, by + 1, 6, 6, col, 0.36 * glowMult);
+    }
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(bx - 1, by - 1, 4, 4);
+    ctx.fillStyle = isChasePeak ? '#ffffff' : col;
+    ctx.fillRect(bx, by, 2, 2);
+    if (!isChasePeak && skyMode !== 'night') {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.fillRect(bx + 1, by + 1, 1, 1);
+    }
+  }
+
   ctx.restore();
 }
 
@@ -2323,6 +2500,12 @@ export function PixelOutdoorWorld({
             draw: () => drawKoiWoodBench(ctx, 444, 272, 'onsen'),
           });
         } else if (s.zone === 'market') {
+          if (s.builtProjects.includes('arcade_neon_arch')) {
+            entities.push({
+              y: 248,
+              draw: () => drawMarketArcadeNeonArch(ctx, 500, 252, s.skyMode, tSec),
+            });
+          }
           entities.push({
             y: 296,
             draw: () => drawKoiWishingFountain(ctx, 378, 300, tSec),
@@ -5292,6 +5475,9 @@ export function PixelOutdoorWorld({
           )}
         </button>
       </div>
+
+      {/* Collapsible Main Story Tracker HUD + 1-Time New-Player Welcome Card */}
+      <MainStoryTrackerHud onOpenPassport={onOpenPassport} hidden={Boolean(dialogue)} />
 
       {/* Sleek Bottom-Center Persistent Physical Pose Pill (never overlaps mobile bottom dock or FarmSeedBar!) */}
       {!dialogue &&

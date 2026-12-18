@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
 import { loadTownSeason, type TownSeason } from '../lib/townSeason';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+} from '../lib/gameSettings';
 
 const OUTDOOR_ATMOSPHERE_ZONES: ReadonlySet<WorldZone> = new Set([
   'yard',
@@ -106,6 +111,9 @@ export function TownAtmosphereOverlay({
 }: TownAtmosphereOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [weatherParticlesEnabled, setWeatherParticlesEnabled] = useState<boolean>(
+    () => loadGameSettings().weatherParticlesEnabled
+  );
 
   useEffect(() => {
     const onSeasonChange = (ev: Event) => {
@@ -116,7 +124,20 @@ export function TownAtmosphereOverlay({
     return () => window.removeEventListener('dongdong:season-changed', onSeasonChange);
   }, []);
 
-  const enabled = active && OUTDOOR_ATMOSPHERE_ZONES.has(zone);
+  useEffect(() => {
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      setWeatherParticlesEnabled(
+        typeof detail?.weatherParticlesEnabled === 'boolean'
+          ? detail.weatherParticlesEnabled
+          : loadGameSettings().weatherParticlesEnabled
+      );
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+  }, []);
+
+  const enabled = active && weatherParticlesEnabled && OUTDOOR_ATMOSPHERE_ZONES.has(zone);
   const kind = resolveAtmosphereKind(zone, season, skyMode);
 
   useEffect(() => {

@@ -24,6 +24,12 @@ import { ensureSlotsInitialized, saveActiveSlotSnapshot } from '../lib/saveSlotM
 import { syncAchievementsToSteam, updateSteamRichPresence } from '../lib/steamBridge';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { loadKeybinds, saveKeybinds, type KeybindMap } from '../lib/keybinds';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+} from '../lib/gameSettings';
+import { soundEngine } from '../lib/sound';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
@@ -185,6 +191,9 @@ const SaveBackupModal = lazy(() =>
 const KeybindSettingsModal = lazy(() =>
   import('../components/KeybindSettingsModal').then((m) => ({ default: m.KeybindSettingsModal })),
 );
+const GameSettingsModal = lazy(() =>
+  import('../components/GameSettingsModal').then((m) => ({ default: m.GameSettingsModal })),
+);
 const TownDailyNewsModal = lazy(() =>
   import('../components/TownDailyNewsModal').then((m) => ({ default: m.TownDailyNewsModal })),
 );
@@ -251,6 +260,57 @@ function hasDailyFortuneAvailable(): boolean {
 
 function LazyModalFallback({ label = '加载星穹场景中...' }: { label?: string }) {
   return <PixelLoadingOverlay label={label} />;
+}
+
+function FpsCounterBadge() {
+  const [visible, setVisible] = useState<boolean>(() => loadGameSettings().showFpsCounter);
+  const [fps, setFps] = useState<number>(60);
+
+  useEffect(() => {
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      setVisible(
+        typeof detail?.showFpsCounter === 'boolean'
+          ? detail.showFpsCounter
+          : loadGameSettings().showFpsCounter,
+      );
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    let rafId = 0;
+    let frames = 0;
+    let windowStart = performance.now();
+
+    const tick = (now: number) => {
+      frames += 1;
+      const elapsed = now - windowStart;
+      if (elapsed >= 400) {
+        setFps(Math.max(1, Math.round((frames * 1000) / elapsed)));
+        frames = 0;
+        windowStart = now;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [visible]);
+
+  if (!visible) return null;
+
+  return (
+    <div
+      aria-live="off"
+      className="pointer-events-none fixed top-[58px] right-3 z-[35] inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#1a1226]/88 px-2 py-0.5 font-mono text-[11px] font-black text-[#86efac] shadow-[2px_2px_0_#0b0712]"
+    >
+      <PixelUiIcon name="clock" size={11} />
+      <span>{fps} FPS</span>
+    </div>
+  );
 }
 
 const SKY_ORDER: SkyMode[] = ['day', 'sunset', 'night'];
@@ -427,6 +487,7 @@ export function CabinPage() {
   const [explored, setExplored] = useState<string[]>(() => loadExplorationProgress());
   const [saveSlotEpoch, setSaveSlotEpoch] = useState(0);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [showGameSettings, setShowGameSettings] = useState(false);
   const [keybindsOpen, setKeybindsOpen] = useState(false);
   const [dungeonKeybinds, setDungeonKeybinds] = useState<KeybindMap>(() => loadKeybinds());
 
@@ -566,6 +627,7 @@ export function CabinPage() {
         muralOpen ||
         backupOpen ||
         dailyNewsOpen ||
+        showGameSettings ||
         keybindsOpen ||
         photoModal.open
       ) {
@@ -582,6 +644,12 @@ export function CabinPage() {
       const isTyping =
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (e.key === 'F2' && !isTyping) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setShowGameSettings((v) => !v);
+        return;
+      }
       if (showTitleScreen) return;
       if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
         e.preventDefault();
@@ -596,7 +664,11 @@ export function CabinPage() {
         setPaletteOpen(true);
       }
     };
+    const onOpenSettingsEvent = () => {
+      setShowGameSettings(true);
+    };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('furrytown:open-settings', onOpenSettingsEvent);
 
     const unsubscribeGamepad = subscribeGamepadFrame((snap) => {
       if (!snap.connected || !snap.justPressed.start) return;
@@ -607,6 +679,7 @@ export function CabinPage() {
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('furrytown:open-settings', onOpenSettingsEvent);
       unsubscribeGamepad();
     };
   }, [
@@ -637,6 +710,7 @@ export function CabinPage() {
     muralOpen,
     backupOpen,
     dailyNewsOpen,
+    showGameSettings,
     keybindsOpen,
     photoModal.open,
   ]);
@@ -1355,6 +1429,23 @@ export function CabinPage() {
         />
       )}
 
+      {showGameSettings && (
+        <Suspense fallback={<LazyModalFallback label="加载游戏系统设置中心中..." />}>
+          <GameSettingsModal
+            open={showGameSettings}
+            onClose={() => setShowGameSettings(false)}
+            onOpenKeybinds={() => {
+              setShowGameSettings(false);
+              setKeybindsOpen(true);
+            }}
+            onOpenSaveBackup={() => {
+              setShowGameSettings(false);
+              setBackupOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+
       {keybindsOpen && (
         <Suspense fallback={<LazyModalFallback label="加载键位绑定设置中..." />}>
           <KeybindSettingsModal
@@ -1726,15 +1817,35 @@ export function CabinPage() {
         skyMode={skyMode}
         active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
       />
-      {autoSaveFlash && !showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed bottom-3 left-3 z-[35] inline-flex items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
-        >
-          <PixelUiIcon name="save" size={12} />
-          <span>已自动存档</span>
+      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
+        <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-2 z-20 flex items-center gap-2 md:bottom-3 md:left-3">
+          <div className="px-hud-bar inline-flex">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowGameSettings(true);
+              }}
+              title="打开游戏系统设置中心 (F2)"
+              aria-label="打开游戏系统设置中心"
+              className="px-btn"
+            >
+              <PixelUiIcon name="settings" size={14} />
+              <span>系统设置</span>
+            </button>
+          </div>
+          {autoSaveFlash && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none inline-flex items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+            >
+              <PixelUiIcon name="save" size={12} />
+              <span>已自动存档</span>
+            </div>
+          )}
         </div>
       )}
+      <FpsCounterBadge />
       <GamepadToast />
       <PixelSceneTransition
         phase={sceneTransition.phase}

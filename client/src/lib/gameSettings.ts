@@ -1,0 +1,82 @@
+/**
+ * Unified Commercial Game Settings Store for 《福瑞小镇》 (Furry Town).
+ *
+ * Persisted in `localStorage` under `furry_town_settings_v1` (automatically
+ * included in cross-device sync codes & Steam Cloud backups).
+ */
+
+export const GAME_SETTINGS_STORAGE_KEY = 'furry_town_settings_v1';
+export const GAME_SETTINGS_CHANGED_EVENT = 'furrytown:settings-changed';
+
+export type TypewriterSpeedMode = 'normal' | 'fast' | 'instant';
+
+export interface GameSettings {
+  weatherParticlesEnabled: boolean;
+  screenShakeEnabled: boolean;
+  showFpsCounter: boolean;
+  typewriterSpeed: TypewriterSpeedMode;
+}
+
+export const DEFAULT_GAME_SETTINGS: GameSettings = {
+  weatherParticlesEnabled: true,
+  screenShakeEnabled: true,
+  showFpsCounter: false,
+  typewriterSpeed: 'normal',
+};
+
+let cachedSettings: GameSettings | null = null;
+
+export function loadGameSettings(): GameSettings {
+  if (cachedSettings) return cachedSettings;
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_GAME_SETTINGS };
+  }
+  try {
+    const raw = window.localStorage.getItem(GAME_SETTINGS_STORAGE_KEY);
+    if (!raw) {
+      cachedSettings = { ...DEFAULT_GAME_SETTINGS };
+      return cachedSettings;
+    }
+    const parsed = JSON.parse(raw) as Partial<GameSettings> | null;
+    const speed: TypewriterSpeedMode =
+      parsed?.typewriterSpeed === 'fast' || parsed?.typewriterSpeed === 'instant'
+        ? parsed.typewriterSpeed
+        : 'normal';
+    cachedSettings = {
+      weatherParticlesEnabled:
+        typeof parsed?.weatherParticlesEnabled === 'boolean'
+          ? parsed.weatherParticlesEnabled
+          : true,
+      screenShakeEnabled:
+        typeof parsed?.screenShakeEnabled === 'boolean'
+          ? parsed.screenShakeEnabled
+          : true,
+      showFpsCounter:
+        typeof parsed?.showFpsCounter === 'boolean'
+          ? parsed.showFpsCounter
+          : false,
+      typewriterSpeed: speed,
+    };
+    return cachedSettings;
+  } catch {
+    cachedSettings = { ...DEFAULT_GAME_SETTINGS };
+    return cachedSettings;
+  }
+}
+
+export function updateGameSettings(patch: Partial<GameSettings>): GameSettings {
+  const next: GameSettings = {
+    ...loadGameSettings(),
+    ...patch,
+  };
+  cachedSettings = next;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage?.setItem(GAME_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore quota errors
+    }
+    window.dispatchEvent(new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: next }));
+  }
+  return next;
+}

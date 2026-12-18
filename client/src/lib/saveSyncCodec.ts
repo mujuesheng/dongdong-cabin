@@ -7,11 +7,14 @@
  *   - `DDC0-<8-HEX-CRC32>-<base64url>` — uncompressed UTF-8 JSON payload fallback
  *     (100% compatible with browsers lacking CompressionStream)
  *
- * Strictly collects and restores only `dongdong_*` localStorage keys.
+ * Strictly collects and restores only `dongdong_*` and `furry_town_*` localStorage keys.
  */
 
-const DONGDONG_KEY_PREFIX = 'dongdong_';
 const SYNC_APP_ID = 'dongdong-cabin';
+
+function isManagedSaveKey(key: string): boolean {
+  return key.startsWith('dongdong_') || key.startsWith('furry_town_');
+}
 
 export type SyncCodeFormat = 'DDC1' | 'DDC0';
 
@@ -155,7 +158,7 @@ function collectDongdongLocalStorage(): { data: Record<string, string>; keyCount
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key && key.startsWith(DONGDONG_KEY_PREFIX)) {
+      if (key && isManagedSaveKey(key)) {
         keys.push(key);
       }
     }
@@ -177,7 +180,7 @@ function collectDongdongLocalStorage(): { data: Record<string, string>; keyCount
 // ---------------------------------------------------------------------------
 
 /**
- * Collects all `dongdong_*` localStorage entries and encodes them into a
+ * Collects all `dongdong_*` and `furry_town_*` localStorage entries and encodes them into a
  * checksum-protected, compact cross-device sync code (`DDC1-...` gzip or
  * `DDC0-...` plain UTF-8 fallback).
  */
@@ -296,7 +299,7 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
 
   const safeData: Record<string, string> = {};
   for (const [k, v] of Object.entries(rawDict as Record<string, unknown>)) {
-    if (typeof k === 'string' && k.startsWith(DONGDONG_KEY_PREFIX) && typeof v === 'string') {
+    if (typeof k === 'string' && isManagedSaveKey(k) && typeof v === 'string') {
       safeData[k] = v;
     }
   }
@@ -305,7 +308,7 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
   if (keyCount === 0) {
     return {
       ok: false,
-      error: '该同步码中不包含任何合法的 dongdong_* 存档条目。',
+      error: '该同步码中不包含任何合法的 dongdong_* / furry_town_* 存档条目。',
     };
   }
 
@@ -329,7 +332,7 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
 }
 
 /**
- * Safely writes validated `dongdong_*` entries into `localStorage`.
+ * Safely writes validated `dongdong_*` and `furry_town_*` entries into `localStorage`.
  * Returns the exact number of restored keys.
  */
 export function applyCompactSyncData(data: Record<string, string>): number {
@@ -338,7 +341,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
   }
   let restored = 0;
   for (const [key, value] of Object.entries(data)) {
-    if (!key.startsWith(DONGDONG_KEY_PREFIX) || typeof value !== 'string') {
+    if (!isManagedSaveKey(key) || typeof value !== 'string') {
       continue;
     }
     window.localStorage.setItem(key, value);

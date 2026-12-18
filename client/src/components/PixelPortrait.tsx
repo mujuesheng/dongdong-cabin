@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+  type TypewriterSpeedMode,
+} from '../lib/gameSettings';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -351,28 +357,52 @@ export interface PixelTypewriterTextProps {
   onTypingStateChange?: (isTyping: boolean) => void;
 }
 
-/**
- * Smooth 16-bit RPG typewriter dialogue text with soft character-voiced blips.
- */
-export const PixelTypewriterText: React.FC<PixelTypewriterTextProps> = ({
-  text,
-  speakerId,
-  speedMs = 22,
-  className = '',
+export function useTypewriterText(
+  text: string,
+  charIntervalMs = 22,
+  speakerId?: string | null,
   revealSignal = 0,
-  onTypingStateChange,
-}) => {
-  const [shownCount, setShownCount] = useState(0);
-  const chars = Array.from(text);
+  onTypingStateChange?: (isTyping: boolean) => void
+): { visibleText: string; isTyping: boolean; shownCount: number; total: number } {
+  const chars = useMemo(() => Array.from(text), [text]);
   const total = chars.length;
+  const [speedMode, setSpeedMode] = useState<TypewriterSpeedMode>(
+    () => loadGameSettings().typewriterSpeed
+  );
+  const [shownCount, setShownCount] = useState<number>(() =>
+    loadGameSettings().typewriterSpeed === 'instant' ? total : 0
+  );
   const lastRevealRef = useRef(revealSignal);
   const onStateRef = useRef(onTypingStateChange);
   onStateRef.current = onTypingStateChange;
 
   useEffect(() => {
-    setShownCount(0);
-    onStateRef.current?.(total > 0);
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      setSpeedMode(detail?.typewriterSpeed ?? loadGameSettings().typewriterSpeed);
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+  }, []);
+
+  useEffect(() => {
+    const currentSpeed = loadGameSettings().typewriterSpeed;
+    setSpeedMode(currentSpeed);
+    if (currentSpeed === 'instant') {
+      setShownCount(total);
+      onStateRef.current?.(false);
+    } else {
+      setShownCount(0);
+      onStateRef.current?.(total > 0);
+    }
   }, [text, total]);
+
+  useEffect(() => {
+    if (speedMode === 'instant' && shownCount < total) {
+      setShownCount(total);
+      onStateRef.current?.(false);
+    }
+  }, [speedMode, shownCount, total]);
 
   useEffect(() => {
     if (revealSignal !== lastRevealRef.current) {
@@ -382,8 +412,13 @@ export const PixelTypewriterText: React.FC<PixelTypewriterTextProps> = ({
     }
   }, [revealSignal, total]);
 
+  const effectiveIntervalMs =
+    speedMode === 'fast'
+      ? Math.max(8, Math.round(charIntervalMs * 0.45))
+      : charIntervalMs;
+
   useEffect(() => {
-    if (shownCount >= total) {
+    if (speedMode === 'instant' || shownCount >= total) {
       onStateRef.current?.(false);
       return;
     }
@@ -396,15 +431,38 @@ export const PixelTypewriterText: React.FC<PixelTypewriterTextProps> = ({
       if (next >= total) {
         onStateRef.current?.(false);
       }
-    }, speedMs);
+    }, effectiveIntervalMs);
     return () => window.clearTimeout(timer);
-  }, [shownCount, total, speedMs, speakerId, chars]);
+  }, [shownCount, total, effectiveIntervalMs, speedMode, speakerId, chars]);
 
   const isTyping = shownCount < total;
+  const visibleText = useMemo(() => chars.slice(0, shownCount).join(''), [chars, shownCount]);
+
+  return { visibleText, isTyping, shownCount, total };
+}
+
+/**
+ * Smooth 16-bit RPG typewriter dialogue text with soft character-voiced blips.
+ */
+export const PixelTypewriterText: React.FC<PixelTypewriterTextProps> = ({
+  text,
+  speakerId,
+  speedMs = 22,
+  className = '',
+  revealSignal = 0,
+  onTypingStateChange,
+}) => {
+  const { visibleText, isTyping } = useTypewriterText(
+    text,
+    speedMs,
+    speakerId,
+    revealSignal,
+    onTypingStateChange
+  );
 
   return (
     <span className={className}>
-      {chars.slice(0, shownCount).join('')}
+      {visibleText}
       {isTyping && (
         <span className="ml-0.5 inline-block animate-pulse text-[#b45309]">▌</span>
       )}

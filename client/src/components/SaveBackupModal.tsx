@@ -59,8 +59,11 @@ interface RestoreResult {
   sourceName: string;
 }
 
-const DONGDONG_KEY_PREFIX = 'dongdong_';
 const BACKUP_APP_ID = 'dongdong-cabin';
+
+function isManagedSaveKey(key: string): boolean {
+  return key.startsWith('dongdong_') || key.startsWith('furry_town_');
+}
 
 const CATEGORY_META: Record<
   BackupCategoryId,
@@ -102,8 +105,11 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_dungeon_bgm_vol: { label: '地牢音乐音量设置', category: 'character_decor' },
   dongdong_dungeon_keybinds_v1: { label: '地牢自定义键位方案', category: 'character_decor' },
   dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' },
+  furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
+  furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
 
   // 田园生活与收藏
+  furry_town_gameplay_loop_v1: { label: '小镇主线进度、繁荣建设与便当盒', category: 'pastoral_collection' },
   dongdong_town_meta_v1: { label: '小镇蜂蜜币经济与扭蛋图鉴', category: 'pastoral_collection' },
   dongdong_farm_v1: { label: '像素农场与作物成长', category: 'pastoral_collection' },
   dongdong_flower_garden_v1: { label: '温室花圃与花种收藏', category: 'pastoral_collection' },
@@ -191,7 +197,7 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
       lower
     )
   ) {
-    return { label: key.replace(/^dongdong_/, ''), category: 'arcade_dungeon' };
+    return { label: key.replace(/^(dongdong_|furry_town_)/, ''), category: 'arcade_dungeon' };
   }
 
   if (
@@ -199,10 +205,10 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
       lower
     )
   ) {
-    return { label: key.replace(/^dongdong_/, ''), category: 'pastoral_collection' };
+    return { label: key.replace(/^(dongdong_|furry_town_)/, ''), category: 'pastoral_collection' };
   }
 
-  return { label: key.replace(/^dongdong_/, ''), category: 'character_decor' };
+  return { label: key.replace(/^(dongdong_|furry_town_)/, ''), category: 'character_decor' };
 }
 
 function scanLocalStorageSaves(): ScannedSaveEntry[] {
@@ -212,7 +218,7 @@ function scanLocalStorageSaves(): ScannedSaveEntry[] {
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key || !key.startsWith(DONGDONG_KEY_PREFIX)) continue;
+      if (!key || !isManagedSaveKey(key)) continue;
       const value = storage.getItem(key);
       if (value === null) continue;
       const { label, category } = classifySaveKey(key);
@@ -309,7 +315,7 @@ function validateBackupJson(rawText: string): ParsedValidationResult | ParsedVal
   for (const [k, v] of Object.entries(record.data as Record<string, unknown>)) {
     if (
       typeof k === 'string' &&
-      k.startsWith(DONGDONG_KEY_PREFIX) &&
+      isManagedSaveKey(k) &&
       typeof v === 'string'
     ) {
       safeEntries.push([k, v]);
@@ -321,7 +327,7 @@ function validateBackupJson(rawText: string): ParsedValidationResult | ParsedVal
   if (safeEntries.length === 0) {
     return {
       ok: false,
-      error: '该备份文件中未包含任何合法的 dongdong_* 存档条目，已取消写入以保护当前数据。',
+      error: '该备份文件中未包含任何合法的 dongdong_* / furry_town_* 存档条目，已取消写入以保护当前数据。',
     };
   }
 
@@ -656,8 +662,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       let restoredBytes = 0;
       try {
         for (const [key, value] of validation.safeEntries) {
-          // Double guard: strictly only write dongdong_* keys
-          if (!key.startsWith(DONGDONG_KEY_PREFIX)) continue;
+          // Double guard: strictly only write dongdong_* / furry_town_* keys
+          if (!isManagedSaveKey(key)) continue;
           window.localStorage.setItem(key, value);
           restoredBytes += getUtf8ByteLength(key) + getUtf8ByteLength(value);
         }
@@ -747,7 +753,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 </span>
               </div>
               <p className="truncate text-[11px] text-[#f6deb4] sm:text-xs">
-                自动扫描全部 <code className="font-mono text-[#fde68a]">dongdong_*</code> 本地档案 · 一键打包迁移与安全校验恢复
+                自动扫描全部 <code className="font-mono text-[#fde68a]">dongdong_* / furry_town_*</code> 本地档案 · 一键打包迁移与安全校验恢复
               </p>
             </div>
           </div>
@@ -830,7 +836,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                         ? ` · 备份时间 ${formatIsoTimestamp(restoreResult.exportedAt)}`
                         : ''}
                       {restoreResult.ignoredCount > 0
-                        ? `（已安全拦截 ${restoreResult.ignoredCount} 项非 dongdong_* 键）`
+                        ? `（已安全拦截 ${restoreResult.ignoredCount} 项非受管存档键）`
                         : ''}
                     </p>
                   </div>
@@ -945,7 +951,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                         <td className="px-3 py-2 text-xs">
                           <span className="inline-flex items-center gap-1.5">
                             <PixelUiIcon name="chest" size={15} />
-                            <span>全部 <code className="font-mono text-[11px] text-[#78350f]">dongdong_*</code> 存档合计</span>
+                            <span>全部 <code className="font-mono text-[11px] text-[#78350f]">dongdong_* / furry_town_*</code> 存档合计</span>
                           </span>
                         </td>
                         <td className="px-2 py-2 text-right font-mono text-xs tabular-nums">
@@ -961,7 +967,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
 
                 {entries.length === 0 && (
                   <p className="mt-2 text-center text-[11px] font-bold text-[var(--px-muted)]">
-                    当前浏览器尚未检测到任何 <code className="font-mono">dongdong_*</code> 存档，您仍可直接导入旧设备的 JSON 备份文件。
+                    当前浏览器尚未检测到任何 <code className="font-mono">dongdong_* / furry_town_*</code> 存档，您仍可直接导入旧设备的 JSON 备份文件。
                   </p>
                 )}
               </section>
@@ -1024,7 +1030,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   </div>
                   <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
                     <PixelUiIcon name="shield" size={13} />
-                    仅写入 dongdong_* 键位
+                    仅写入受管存档键位
                   </span>
                 </div>
 
@@ -1116,7 +1122,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 </div>
 
                 <p className="mb-3 text-[11px] leading-relaxed font-bold text-[var(--px-muted)]">
-                  将当前设备全部 <code className="font-mono font-black text-[var(--px-fg)]">dongdong_*</code> 进度自动压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发给微信/QQ/备忘录即可在手机或电脑间一键迁移。
+                  将当前设备全部 <code className="font-mono font-black text-[var(--px-fg)]">dongdong_* / furry_town_*</code> 进度自动压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发给微信/QQ/备忘录即可在手机或电脑间一键迁移。
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2">

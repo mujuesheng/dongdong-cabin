@@ -919,6 +919,56 @@ export function saveTownMeta(meta: TownMetaState): void {
 // 7. Unified Honey Coin Wallet Helpers (Synced with Lying Flat Save)
 // ---------------------------------------------------------------------------
 
+let arcadeCoinScopeActive = false;
+
+/**
+ * Sets whether positive Honey Coin payouts are currently scoped inside an active
+ * arcade mini-game modal, applying 脆脆鲨 bond & 霓虹游艺拱门 multipliers automatically.
+ */
+export function setActiveArcadeCoinScope(active: boolean): void {
+  arcadeCoinScopeActive = active;
+}
+
+function readFriendBondXpDirect(friendId: string): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem('dongdong_friend_bonding_v1');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, { xp?: unknown }> | null;
+    if (!parsed || typeof parsed !== 'object') return 0;
+    const xp = parsed[friendId]?.xp;
+    return typeof xp === 'number' && Number.isFinite(xp) ? Math.max(0, Math.floor(xp)) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function hasBuiltProsperityProjectDirect(projectId: string): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem('furry_town_gameplay_loop_v1');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { builtProjects?: unknown } | null;
+    return Boolean(parsed && Array.isArray(parsed.builtProjects) && parsed.builtProjects.includes(projectId));
+  } catch {
+    return false;
+  }
+}
+
+function getArcadeCoinMultiplierDirect(): number {
+  const xp = readFriendBondXpDirect('cuicuisha');
+  const friendMult = xp >= 260 ? 1.2 : xp >= 80 ? 1.1 : 1;
+  const archMult = hasBuiltProsperityProjectDirect('arcade_neon_arch') ? 1.15 : 1;
+  return friendMult * archMult;
+}
+
+function getFishingRarityBoostDirect(): number {
+  const xp = readFriendBondXpDirect('lingxun');
+  const friendBoost = xp >= 260 ? 0.35 : xp >= 80 ? 0.15 : 0;
+  const fountainBoost = hasBuiltProsperityProjectDirect('golden_fountain') ? 0.1 : 0;
+  return friendBoost + fountainBoost;
+}
+
 /**
  * Reads the unified Honey Coin (🍯 蜜罐币) balance shared across all town activities.
  */
@@ -932,7 +982,13 @@ export function getTownHoneyCoins(): number {
  */
 export function addTownHoneyCoins(delta: number): number {
   const save = loadLyingFlatSave();
-  const safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+  let safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+  if (safeDelta > 0 && arcadeCoinScopeActive) {
+    const mult = getArcadeCoinMultiplierDirect();
+    if (mult > 1) {
+      safeDelta = Math.round(safeDelta * mult);
+    }
+  }
   const nextCoins = Math.max(0, save.honeyCoins + safeDelta);
   saveLyingFlatSave({
     ...save,
@@ -995,11 +1051,30 @@ function rollWeightedRarity(mode: 'gacha' | 'fish'): RarityTier {
   return 'common';
 }
 
+function rollBoostedFishRarity(boost: number): RarityTier {
+  const safeBoost = Math.max(0, boost);
+  const weights: ReadonlyArray<{ tier: RarityTier; weight: number }> = [
+    { tier: 'common', weight: TOWN_RARITY_META.common.fishWeight },
+    { tier: 'rare', weight: TOWN_RARITY_META.rare.fishWeight * (1 + safeBoost) },
+    { tier: 'epic', weight: TOWN_RARITY_META.epic.fishWeight * (1 + safeBoost * 1.5) },
+    { tier: 'legendary', weight: TOWN_RARITY_META.legendary.fishWeight * (1 + safeBoost * 2) },
+  ];
+  const totalWeight = weights.reduce((sum, entry) => sum + entry.weight, 0);
+  let r = Math.random() * totalWeight;
+  for (const entry of weights) {
+    r -= entry.weight;
+    if (r <= 0) return entry.tier;
+  }
+  return 'common';
+}
+
 /**
- * Rolls a random pixel fish species weighted by rarity tier.
+ * Rolls a random pixel fish species weighted by rarity tier (boosted by
+ * 凌巽 bond perk & 庭院星辉喷泉 when unlocked).
  */
 export function rollRandomFishSpecies(): FishSpeciesDef {
-  const rarity = rollWeightedRarity('fish');
+  const boost = getFishingRarityBoostDirect();
+  const rarity = boost > 0 ? rollBoostedFishRarity(boost) : rollWeightedRarity('fish');
   const pool = FISH_SPECIES.filter((f) => f.rarity === rarity);
   const targetPool = pool.length > 0 ? pool : FISH_SPECIES;
   return targetPool[Math.floor(Math.random() * targetPool.length)];

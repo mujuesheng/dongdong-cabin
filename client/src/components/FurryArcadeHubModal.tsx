@@ -3,7 +3,8 @@ import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import type { CharacterConfig } from '../lib/character';
-import { getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, setActiveArcadeCoinScope } from '../lib/townEconomy';
+import { getActiveFriendPerks, loadGameplayLoopState } from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 const FurryLiarsBarModal = lazy(() =>
@@ -619,7 +620,20 @@ export function FurryArcadeHubModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, activeMini, onClose]);
 
+  useEffect(() => {
+    setActiveArcadeCoinScope(Boolean(open && activeMini));
+    return () => {
+      setActiveArcadeCoinScope(false);
+    };
+  }, [open, activeMini]);
+
   if (!open) return null;
+
+  const arcadeBonusPct = (() => {
+    const friendMult = getActiveFriendPerks().arcadeCoinMult;
+    const archMult = loadGameplayLoopState().builtProjects.includes('arcade_neon_arch') ? 1.15 : 1;
+    return Math.round((friendMult * archMult - 1) * 100);
+  })();
 
   const STUDY_GAME_IDS = new Set(['gaokao', 'csquiz', 'demidovich', 'leetcode100']);
   const availableGames = EDITION.hasStudyFeatures
@@ -676,6 +690,15 @@ export function FurryArcadeHubModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {arcadeBonusPct > 0 && (
+                  <span
+                    title="亲友「脆脆鲨」羁绊与「霓虹游艺拱门」正在为全部游艺厅蜜罐币结算提供加成"
+                    className="inline-flex items-center gap-1 border-2 border-amber-400/80 bg-amber-950/85 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow-[inset_0_1px_0_rgba(254,243,199,0.25)] sm:text-[11px]"
+                  >
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>蜜罐币 +{arcadeBonusPct}%</span>
+                  </span>
+                )}
                 <span className="px-plate inline-flex items-center gap-1 text-amber-200">
                   <PixelUiIcon name="honey" size={14} />
                   <span>{coins}</span>

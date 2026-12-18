@@ -15,6 +15,13 @@ import {
   getTownHoneyCoins,
   recordFarmHarvest,
 } from './townEconomy';
+import { getActiveFriendPerks, loadGameplayLoopState } from './townGameplayLoop';
+
+function getFarmYieldMultiplier(): number {
+  const friendMult = getActiveFriendPerks().farmYieldMult;
+  const fountainMult = loadGameplayLoopState().builtProjects.includes('golden_fountain') ? 1.1 : 1;
+  return friendMult * fountainMult;
+}
 
 export const FARM_STORAGE_KEY = 'dongdong_farm_v1';
 export const FARM_PLOT_COUNT = 6;
@@ -488,8 +495,11 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     };
   }
 
-  // Harvest mature crop (stage === 2)
-  const harvestRes = recordFarmHarvest(crop.id);
+  // Harvest mature crop (stage === 2) with 东东 bond perk & 庭院星辉喷泉 yield multipliers
+  const yieldMult = getFarmYieldMultiplier();
+  const boostedSellCoins = Math.round(crop.sellCoins * yieldMult);
+  const bonusCoins = Math.max(0, boostedSellCoins - crop.sellCoins);
+  const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
   const coinsEarned = harvestRes.coinsEarned;
 
   // Auto-replant selected seed if affordable; otherwise plant free starter strawberry
@@ -653,6 +663,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
   const plots: FarmPlotState[] = current.plots.map((p) => ({ ...p }));
   const desiredSeed = resolveFarmCrop(current.selectedSeedId);
   const starterCrop = resolveFarmCrop(DEFAULT_STARTER_CROP_ID);
+  const yieldMult = getFarmYieldMultiplier();
 
   let simCoins = initialCoins;
   let totalHarvested = current.totalHarvested;
@@ -667,12 +678,14 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
   const harvestAndReplantOne = (plotIdx: number, harvestAt: number, useDirectRecord: boolean) => {
     const plot = plots[plotIdx];
     const crop = resolveFarmCrop(plot.cropId);
-    let coinsEarned = crop.sellCoins;
+    const boostedSellCoins = Math.round(crop.sellCoins * yieldMult);
+    const bonusCoins = Math.max(0, boostedSellCoins - crop.sellCoins);
+    let coinsEarned = boostedSellCoins;
     let seedCostSpent = 0;
     let replantedCrop: FarmCropDef;
 
     if (useDirectRecord) {
-      const res = recordFarmHarvest(crop.id);
+      const res = recordFarmHarvest(crop.id, bonusCoins);
       coinsEarned = res.coinsEarned;
       simCoins = res.coinsTotal;
       recordedOneHarvest = true;
