@@ -2741,16 +2741,197 @@ export function PixelOutdoorWorld({
     launchFirework(loc.x / 640, loc.y / 360, undefined, !bgmStatus.muted);
   };
 
+  const findHitNpcAtClient = (
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number
+  ): TownNpcRuntime | null => {
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const loc = pt.matrixTransform(ctm.inverse());
+    let best: TownNpcRuntime | null = null;
+    let bestDist = Infinity;
+    for (const n of npcsRef.current) {
+      const dx = Math.abs(loc.x - n.x);
+      const inBox = dx <= 20 && loc.y >= n.y - 50 && loc.y <= n.y + 6;
+      const dist = Math.hypot(loc.x - n.x, loc.y - (n.y - 20));
+      if ((inBox || dist < 24) && dist < bestDist) {
+        best = n;
+        bestDist = dist;
+      }
+    }
+    return best;
+  };
+
+  const triggerNpcInteraction = (hitNpc: TownNpcRuntime) => {
+    const av = avatarRef.current;
+    const side = av.x <= hitNpc.x ? -1 : 1;
+    const meetX = Math.max(24, Math.min(616, hitNpc.x + side * 24));
+    const meetY = hitNpc.y;
+    walkThenTrigger(
+      meetX,
+      meetY,
+      () => {
+        const facingNpc: 'left' | 'right' = avatarRef.current.x <= hitNpc.x ? 'right' : 'left';
+        const nowMs = performance.now();
+        if (hitNpc.id === 'bear_scrub_master') {
+          startPhysicalAction({
+            kind: 'greet',
+            x: avatarRef.current.x,
+            y: avatarRef.current.y,
+            facing: facingNpc,
+            startedAt: nowMs,
+            durationMs: 950,
+            label: '🐻 与大熊师傅热血击掌',
+            propId: 'bearMaster',
+          });
+          interactionVfxRef.current.spawnWarmEmbers(hitNpc.x, hitNpc.y - 6, 10);
+          interactionVfxRef.current.spawnHeartBurst(
+            hitNpc.x,
+            hitNpc.y - 10,
+            8,
+            '🐻 大熊师傅：哈哈！击掌松松筋骨～'
+          );
+        } else if (hitNpc.id === 'fox_shopkeeper') {
+          startPhysicalAction({
+            kind: 'greet',
+            x: avatarRef.current.x,
+            y: avatarRef.current.y,
+            facing: facingNpc,
+            startedAt: nowMs,
+            durationMs: 900,
+            label: '🦊 与阿东元气击掌',
+            propId: 'adong',
+          });
+          interactionVfxRef.current.spawnHeartBurst(
+            hitNpc.x,
+            hitNpc.y - 8,
+            8,
+            '🦊 阿东：击掌！今天也要元气满满～'
+          );
+        } else {
+          startPhysicalAction({
+            kind: 'greet',
+            x: avatarRef.current.x,
+            y: avatarRef.current.y,
+            facing: facingNpc,
+            startedAt: nowMs,
+            durationMs: 900,
+            label: `👋 与${hitNpc.name}挥手打招呼`,
+            propId: hitNpc.id,
+          });
+          interactionVfxRef.current.spawnHeartBurst(
+            hitNpc.x,
+            hitNpc.y - 8,
+            7,
+            `${hitNpc.emoji} 击掌成功！元气满满～`
+          );
+        }
+
+        const dlg = getNpcDialogue(hitNpc, skyMode);
+        const friendId = resolveFriendBondId(hitNpc.id);
+        let finalDialogueText = dlg.text;
+        if (friendId) {
+          const congratLine = getDynamicFriendCongratLine(friendId, character.nickname);
+          if (congratLine) {
+            const greetCount = friendCongratCountRef.current[friendId] ?? 0;
+            friendCongratCountRef.current[friendId] = greetCount + 1;
+            if (greetCount % 3 === 0) {
+              const giftSuffix =
+                dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0
+                  ? ` ✨（每日初次问候奖励：+${dlg.dailyGiftCoins} 🍯 蜜罐币已送达！）`
+                  : '';
+              finalDialogueText = `${congratLine}${giftSuffix}`;
+            }
+          }
+        }
+        // Joyful reactive true 8-frame cheer emote on named friends when greeted!
+        triggerTownNpcReaction(hitNpc, 'cheer_joy', 2400);
+        if (hitNpc.id === 'cuicuisha' || hitNpc.id === 'dongdong') {
+          const partnerId = hitNpc.id === 'cuicuisha' ? 'dongdong' : 'cuicuisha';
+          const partnerNpc = npcsRef.current.find((n) => n.id === partnerId);
+          if (partnerNpc) triggerTownNpcReaction(partnerNpc, 'cheer_joy', 2400);
+        }
+        if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
+          addTownHoneyCoins(dlg.dailyGiftCoins);
+          setHoneyCoins(getTownHoneyCoins());
+          soundEngine.playSecretUnlock();
+        } else {
+          soundEngine.playHeal();
+        }
+        const actionMap: Record<string, (() => void) | undefined> = {
+          arcade: () => {
+            setDialogue(null);
+            onOpenArcade?.();
+          },
+          dungeon: () => {
+            setDialogue(null);
+            onChangeZone('dungeon');
+          },
+          map: () => {
+            setDialogue(null);
+            onOpenMap();
+          },
+          fireworks: () => {
+            setDialogue(null);
+            launchFireworkShow(6, !bgmStatus.muted);
+          },
+          guide: () => {
+            setDialogue(null);
+            onOpenGuide?.();
+          },
+          study: () => {
+            setDialogue(null);
+            if (onOpenCSQuiz) onOpenCSQuiz();
+            else onOpenPomodoro?.();
+          },
+        };
+        setDialogue({
+          speaker: dlg.speaker,
+          emoji: dlg.emoji,
+          text: finalDialogueText,
+          actionLabel: dlg.actionLabel,
+          onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
+          npcId: hitNpc.id,
+        });
+      },
+      36
+    );
+  };
+
+  const handleStageSvgMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const targetEl = e.target as Element | null;
+    if (targetEl?.closest?.('[data-outdoor-tag="true"]')) {
+      hoveredNpcIdRef.current = null;
+      return;
+    }
+    const hitNpc = findHitNpcAtClient(e.currentTarget, e.clientX, e.clientY);
+    hoveredNpcIdRef.current = hitNpc ? hitNpc.id : null;
+    if (hitNpc) {
+      setHovered((prev) => (prev !== null ? null : prev));
+    }
+  };
+
+  const handleStageSvgClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
+    const targetEl = e.target as Element | null;
+    // Explicit clickable floating tag pills (e.g. "开始垂钓") always keep top priority
+    if (targetEl?.closest?.('[data-outdoor-tag="true"]')) return;
+    // Standing or wandering Town NPCs ALWAYS win over underlying dock/bench/prop hitboxes!
+    const hitNpc = findHitNpcAtClient(e.currentTarget, e.clientX, e.clientY);
+    if (hitNpc) {
+      e.stopPropagation();
+      e.preventDefault();
+      triggerNpcInteraction(hitNpc);
+    }
+  };
+
   const handleGroundMove = (e: React.MouseEvent<SVGRectElement>) => {
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const loc = pt.matrixTransform(ctm.inverse());
-    const hitNpc = npcsRef.current.find((n) => Math.hypot(loc.x - n.x, loc.y - (n.y - 18)) < 28);
+    const hitNpc = findHitNpcAtClient(svg, e.clientX, e.clientY);
     hoveredNpcIdRef.current = hitNpc ? hitNpc.id : null;
   };
 
@@ -2764,141 +2945,9 @@ export function PixelOutdoorWorld({
     if (!ctm) return;
     const loc = pt.matrixTransform(ctm.inverse());
     // Clicking directly on a wandering Town NPC walks over for a physical high-five/wave + hearts + conversation!
-    const hitNpc = npcsRef.current.find((n) => Math.hypot(loc.x - n.x, loc.y - (n.y - 18)) < 28);
+    const hitNpc = findHitNpcAtClient(svg, e.clientX, e.clientY);
     if (hitNpc) {
-      const av = avatarRef.current;
-      const side = av.x <= hitNpc.x ? -1 : 1;
-      const meetX = Math.max(24, Math.min(616, hitNpc.x + side * 24));
-      const meetY = hitNpc.y;
-      walkThenTrigger(
-        meetX,
-        meetY,
-        () => {
-          const facingNpc: 'left' | 'right' = avatarRef.current.x <= hitNpc.x ? 'right' : 'left';
-          const nowMs = performance.now();
-          if (hitNpc.id === 'bear_scrub_master') {
-            startPhysicalAction({
-              kind: 'greet',
-              x: avatarRef.current.x,
-              y: avatarRef.current.y,
-              facing: facingNpc,
-              startedAt: nowMs,
-              durationMs: 950,
-              label: '🐻 与大熊师傅热血击掌',
-              propId: 'bearMaster',
-            });
-            interactionVfxRef.current.spawnWarmEmbers(hitNpc.x, hitNpc.y - 6, 10);
-            interactionVfxRef.current.spawnHeartBurst(
-              hitNpc.x,
-              hitNpc.y - 10,
-              8,
-              '🐻 大熊师傅：哈哈！击掌松松筋骨～'
-            );
-          } else if (hitNpc.id === 'fox_shopkeeper') {
-            startPhysicalAction({
-              kind: 'greet',
-              x: avatarRef.current.x,
-              y: avatarRef.current.y,
-              facing: facingNpc,
-              startedAt: nowMs,
-              durationMs: 900,
-              label: '🦊 与阿东元气击掌',
-              propId: 'adong',
-            });
-            interactionVfxRef.current.spawnHeartBurst(
-              hitNpc.x,
-              hitNpc.y - 8,
-              8,
-              '🦊 阿东：击掌！今天也要元气满满～'
-            );
-          } else {
-            startPhysicalAction({
-              kind: 'greet',
-              x: avatarRef.current.x,
-              y: avatarRef.current.y,
-              facing: facingNpc,
-              startedAt: nowMs,
-              durationMs: 900,
-              label: `👋 与${hitNpc.name}挥手打招呼`,
-              propId: hitNpc.id,
-            });
-            interactionVfxRef.current.spawnHeartBurst(
-              hitNpc.x,
-              hitNpc.y - 8,
-              7,
-              `${hitNpc.emoji} 击掌成功！元气满满～`
-            );
-          }
-
-          const dlg = getNpcDialogue(hitNpc, skyMode);
-          const friendId = resolveFriendBondId(hitNpc.id);
-          let finalDialogueText = dlg.text;
-          if (friendId) {
-            const congratLine = getDynamicFriendCongratLine(friendId, character.nickname);
-            if (congratLine) {
-              const greetCount = friendCongratCountRef.current[friendId] ?? 0;
-              friendCongratCountRef.current[friendId] = greetCount + 1;
-              if (greetCount % 3 === 0) {
-                const giftSuffix =
-                  dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0
-                    ? ` ✨（每日初次问候奖励：+${dlg.dailyGiftCoins} 🍯 蜜罐币已送达！）`
-                    : '';
-                finalDialogueText = `${congratLine}${giftSuffix}`;
-              }
-            }
-          }
-          // Joyful reactive true 8-frame cheer emote on named friends when greeted!
-          triggerTownNpcReaction(hitNpc, 'cheer_joy', 2400);
-          if (hitNpc.id === 'cuicuisha' || hitNpc.id === 'dongdong') {
-            const partnerId = hitNpc.id === 'cuicuisha' ? 'dongdong' : 'cuicuisha';
-            const partnerNpc = npcsRef.current.find((n) => n.id === partnerId);
-            if (partnerNpc) triggerTownNpcReaction(partnerNpc, 'cheer_joy', 2400);
-          }
-          if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
-            addTownHoneyCoins(dlg.dailyGiftCoins);
-            setHoneyCoins(getTownHoneyCoins());
-            soundEngine.playSecretUnlock();
-          } else {
-            soundEngine.playHeal();
-          }
-          const actionMap: Record<string, (() => void) | undefined> = {
-            arcade: () => {
-              setDialogue(null);
-              onOpenArcade?.();
-            },
-            dungeon: () => {
-              setDialogue(null);
-              onChangeZone('dungeon');
-            },
-            map: () => {
-              setDialogue(null);
-              onOpenMap();
-            },
-            fireworks: () => {
-              setDialogue(null);
-              launchFireworkShow(6, !bgmStatus.muted);
-            },
-            guide: () => {
-              setDialogue(null);
-              onOpenGuide?.();
-            },
-            study: () => {
-              setDialogue(null);
-              if (onOpenCSQuiz) onOpenCSQuiz();
-              else onOpenPomodoro?.();
-            },
-          };
-          setDialogue({
-            speaker: dlg.speaker,
-            emoji: dlg.emoji,
-            text: finalDialogueText,
-            actionLabel: dlg.actionLabel,
-            onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
-            npcId: hitNpc.id,
-          });
-        },
-        36
-      );
+      triggerNpcInteraction(hitNpc);
       return;
     }
     // Clicking directly on the roaming pet outdoors triggers physical cuddle hop + floating hearts!
@@ -3763,6 +3812,7 @@ export function PixelOutdoorWorld({
     return (
       <g
         key={`otag-${opts.id}`}
+        data-outdoor-tag="true"
         className={opts.onClick ? 'cursor-pointer' : undefined}
         pointerEvents={opts.onClick ? undefined : 'none'}
         onMouseEnter={opts.onClick ? () => setHovered(opts.id) : undefined}
@@ -3865,7 +3915,17 @@ export function PixelOutdoorWorld({
         />
 
         {/* Crisp interactive hitboxes & floating compact arcade-scale labels */}
-        <svg viewBox="0 0 640 360" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        <svg
+          viewBox="0 0 640 360"
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full"
+          onClickCapture={handleStageSvgClickCapture}
+          onMouseMove={handleStageSvgMove}
+          onMouseLeave={() => {
+            hoveredNpcIdRef.current = null;
+            setHovered(null);
+          }}
+        >
           {/* Open-sky click target: launches an interactive pixel firework right where you click! */}
           <rect
             x="0"
