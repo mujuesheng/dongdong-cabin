@@ -17,6 +17,8 @@ import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -2362,10 +2364,10 @@ export function FurryMonopolyModal({
             </button>
 
             <div
-              className="px-plate text-xs text-amber-200"
+              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200"
               title="小镇统一蜜罐币余额"
             >
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
             </div>
 
@@ -2525,13 +2527,23 @@ export function FurryMonopolyModal({
                   <div className="flex flex-col justify-between h-full gap-2">
                     <div className="text-center">
                       <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
-                        <Sparkles className="w-3.5 h-3.5" /> 东东小镇大富翁巡回赛
+                        <Sparkles className="w-3.5 h-3.5" /> {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}大富翁巡回赛
                       </div>
                       <h3 className="mt-1.5 text-base sm:text-lg font-extrabold text-amber-100">
                         选择赛制 · 开启环游之旅
                       </h3>
-                      <p className="text-[11px] text-slate-300">
-                        与 🦊 赤狐阿东 &amp; 🐶 柯基教官 同场竞逐，按总资产排名领蜜罐币！
+                      <p className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300">
+                        <span>与</span>
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                          <StorySpeakerPortrait speakerId="adong" speakerName="赤狐阿东" size="xs" tone="amber" />
+                          <span>赤狐阿东</span>
+                        </span>
+                        <span>&amp;</span>
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                          <StorySpeakerPortrait speakerId="wangcai" speakerName="柯基教官" size="xs" tone="amber" />
+                          <span>柯基教官</span>
+                        </span>
+                        <span>同场竞逐，按总资产排名领蜜罐币！</span>
                       </p>
                     </div>
 
@@ -2553,7 +2565,12 @@ export function FurryMonopolyModal({
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-xl shrink-0">{diff.emoji}</span>
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
+                                <PixelUiIcon
+                                  name={diff.id === 'tycoon' ? 'crown' : diff.id === 'classic' ? 'trophy' : 'spring'}
+                                  size={18}
+                                />
+                              </span>
                               <div className="min-w-0">
                                 <div className="text-xs sm:text-sm font-extrabold truncate">
                                   {diff.label}
@@ -2563,8 +2580,9 @@ export function FurryMonopolyModal({
                                 </div>
                               </div>
                             </div>
-                            <span className="shrink-0 border border-amber-300/60 bg-amber-950 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
-                              {diff.badge}
+                            <span className="shrink-0 inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
+                              <span>{diff.rounds}回合 · +{diff.rewardHoney}</span>
+                              <PixelUiIcon name="honey" size={11} />
                             </span>
                           </button>
                         );
@@ -2589,11 +2607,12 @@ export function FurryMonopolyModal({
                       </div>
                       <h3 className="mt-1 text-base sm:text-lg font-black text-amber-100">
                         {game.placement === 1
-                          ? '东东小镇首富诞生！'
+                          ? `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富诞生！`
                           : `环游商战结算 · 第 ${game.placement} 名`}
                       </h3>
                       <div className="mt-1 inline-flex items-center gap-1.5 border-2 border-amber-300 bg-[#362208] px-3 py-0.5 text-xs font-extrabold text-amber-200">
-                        <span>🍯 结算奖励 +{game.rewardEarned} 蜜罐币</span>
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>结算奖励 +{game.rewardEarned} 蜜罐币</span>
                       </div>
                     </div>
 
@@ -2915,12 +2934,18 @@ export function FurryMonopolyModal({
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          style={{ backgroundColor: p.color }}
-                          className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-xs shrink-0"
-                        >
-                          {p.emoji}
-                        </span>
+                        <StorySpeakerPortrait
+                          speakerId={
+                            p.id === 'fox'
+                              ? 'adong'
+                              : p.id === 'corgi'
+                                ? 'wangcai'
+                                : resolvePlayerPortraitSpeakerId(character.species)
+                          }
+                          speakerName={p.name}
+                          size="xs"
+                          tone="amber"
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1">
                             <span className="text-xs font-extrabold text-amber-50 truncate">

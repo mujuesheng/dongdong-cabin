@@ -12,6 +12,8 @@ import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 // ============================================================================
@@ -1064,8 +1066,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </button>
 
             {/* Unified Honey Coin Balance Pill */}
-            <div className="px-plate text-xs text-[#fde047]">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1 text-xs text-[#fde047]">
+              <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
             </div>
 
@@ -1146,10 +1148,16 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3">
               {/* Dealer Portrait + Live Speech Bubble */}
               <div className="flex items-center gap-2.5 w-full sm:w-auto sm:max-w-[46%]">
-                <FoxDealerAvatar mood={dealerMood} />
+                <StorySpeakerPortrait
+                  speakerId="adong"
+                  speakerName="狐狸荷官阿东"
+                  dialogueText={dealerLine}
+                  size="sm"
+                  tone="amber"
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 mb-1">
-                    <span className="text-xs font-black text-[#fde047]">🦊 狐狸荷官阿东</span>
+                    <span className="text-xs font-black text-[#fde047]">狐狸荷官阿东</span>
                     <span className="text-[10px] px-1.5 py-0.5 bg-[#064e3b] text-[#6ee7b7] border border-[#10b981]/50 font-bold">
                       17 点停牌
                     </span>
@@ -1237,8 +1245,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                     ✦ BLACKJACK PAYS 3 TO 2 · 庄家逢 17 停牌 ✦
                   </div>
                   {reshuffleFlash && (
-                    <span className="mt-1 text-[11px] font-bold text-[#fde047]">
-                      🔄 牌靴已自动重洗（312 张全新 6 副牌）
+                    <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#fde047]">
+                      <RotateCcw className="w-3 h-3" />
+                      <span>牌靴已自动重洗（312 张全新 6 副牌）</span>
                     </span>
                   )}
                 </div>
@@ -1251,29 +1260,37 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3">
               {/* Player Identity & Bet Chip Pill */}
               <div className="flex items-center gap-2.5">
-                <div className="w-12 h-12 bg-[#064e3b] border-2 border-[#34d399] flex items-center justify-center text-2xl shrink-0">
-                  {playerSpeciesEmoji}
-                </div>
+                <StorySpeakerPortrait
+                  speakerId={resolvePlayerPortraitSpeakerId(character.species)}
+                  speakerName={playerDisplayName}
+                  size="sm"
+                  tone="amber"
+                />
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs sm:text-sm font-black text-[#fef3c7] max-w-[140px] truncate">
                       {playerDisplayName}
                     </span>
                     {isDoubled && (
-                      <span className="text-[10px] font-black px-1.5 py-0.5 bg-[#f59e0b] text-[#2a150a]">
-                        ⚡ 双倍
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.5 bg-[#f59e0b] text-[#2a150a]">
+                        <Zap className="w-2.5 h-2.5" />
+                        <span>双倍</span>
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="text-[11px] font-bold px-2 py-0.5 bg-[#451a03] border-2 border-[#f59e0b]/80 text-[#fde047]">
-                      {phase === 'betting'
-                        ? selectedStake === 0
-                          ? '本局：免费练习 (0 🍯)'
-                          : `准备下注：${selectedStake} 🍯`
-                        : activeBet === 0
-                          ? '本局：免费练习 (0 🍯)'
-                          : `当前注码：${activeBet} 🍯`}
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-[#451a03] border-2 border-[#f59e0b]/80 text-[#fde047]">
+                      <span>
+                        {phase === 'betting'
+                          ? selectedStake === 0
+                            ? '本局：免费练习 (0'
+                            : `准备下注：${selectedStake}`
+                          : activeBet === 0
+                            ? '本局：免费练习 (0'
+                            : `当前注码：${activeBet}`}
+                      </span>
+                      <PixelUiIcon name="honey" size={11} />
+                      {(phase === 'betting' ? selectedStake === 0 : activeBet === 0) && <span>)</span>}
                     </span>
                   </div>
                 </div>
@@ -1341,7 +1358,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                 onClick={handleHit}
                 className="flex-1 min-w-[140px] max-w-[220px] py-2.5 px-4 border-2 border-[#34d399] bg-gradient-to-b from-[#10b981] to-[#059669] hover:from-[#34d399] hover:to-[#10b981] text-[#022c22] font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#022c22] transition-transform active:translate-y-0.5 cursor-pointer"
               >
-                <span>🃏 要牌 (Hit)</span>
+                <PixelUiIcon name="sparkle" size={14} />
+                <span>要牌 (Hit)</span>
                 <kbd className="text-[10px] px-1.5 py-0.5 bg-[#022c22]/20 font-mono">H</kbd>
               </button>
 
@@ -1350,7 +1368,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                 onClick={handleStand}
                 className="flex-1 min-w-[140px] max-w-[220px] py-2.5 px-4 border-2 border-[#fbbf24] bg-gradient-to-b from-[#f59e0b] to-[#d97706] hover:from-[#fbbf24] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
               >
-                <span>✋ 停牌 (Stand)</span>
+                <PixelUiIcon name="shield" size={14} />
+                <span>停牌 (Stand)</span>
                 <kbd className="text-[10px] px-1.5 py-0.5 bg-[#2a150a]/20 font-mono">S</kbd>
               </button>
 
@@ -1374,7 +1393,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             </div>
           ) : phase === 'dealer_turn' ? (
             <div className="py-2 flex items-center justify-center gap-2 text-sm font-black text-[#fde047]">
-              <span className="animate-bounce">🦊</span>
+              <PixelUiIcon name="sparkle" size={16} className="animate-bounce" />
               <span>狐狸荷官阿东正在亮牌补牌中，请稍候…</span>
             </div>
           ) : (
@@ -1399,10 +1418,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                             : 'bg-[#1f1008] text-[#78716c] border-[#442514] opacity-50 cursor-not-allowed'
                       }`}
                     >
-                      <span>{opt.amount === 0 ? opt.label : opt.tag}</span>
-                      {opt.amount === 0 && (
-                        <span className="text-[10px] opacity-80">({opt.tag})</span>
-                      )}
+                      <span>{opt.amount === 0 ? opt.label : opt.amount}</span>
+                      <PixelUiIcon name="honey" size={11} />
                     </button>
                   );
                 })}
@@ -1414,7 +1431,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                 onClick={handleDeal}
                 className="px-5 py-2 border-2 border-[#fef08a] bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#f59e0b] text-[#2a150a] font-black text-sm flex items-center gap-2 shadow-[0_3px_0_#2a150a] transition-transform active:translate-y-0.5 cursor-pointer"
               >
-                <span>{phase === 'settled' ? '🃏 再来一局' : '🃏 发牌开局'}</span>
+                <PixelUiIcon name="star" size={14} />
+                <span>{phase === 'settled' ? '再来一局' : '发牌开局'}</span>
                 <kbd className="text-[10px] px-1.5 py-0.5 bg-[#2a150a]/20 font-mono">
                   Space
                 </kbd>
@@ -1454,15 +1472,16 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             <span className="flex items-center gap-1 text-[#fcd34d]">
               <span>本场盈亏：</span>
               <strong
-                className={
+                className={`inline-flex items-center gap-1 ${
                   sessionNetProfit > 0
                     ? 'text-[#4ade80]'
                     : sessionNetProfit < 0
                       ? 'text-[#fb7185]'
                       : 'text-[#e7e5e4]'
-                }
+                }`}
               >
-                {sessionNetProfit > 0 ? `+${sessionNetProfit}` : sessionNetProfit} 🍯
+                <span>{sessionNetProfit > 0 ? `+${sessionNetProfit}` : sessionNetProfit}</span>
+                <PixelUiIcon name="honey" size={12} />
               </strong>
             </span>
           </div>

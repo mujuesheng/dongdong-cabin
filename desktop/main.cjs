@@ -160,6 +160,21 @@ function resolveEntryHtmlPath() {
   return path.join(__dirname, '..', 'client', 'dist-steam', 'index.html');
 }
 
+function resolveAppIconPath() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'dist-steam', 'icons', 'icon-512.png'),
+    path.join(__dirname, 'dist-steam', 'icons', 'icon-512.png'),
+    path.join(__dirname, '..', 'client', 'dist-steam', 'icons', 'icon-512.png'),
+    path.join(__dirname, '..', 'client', 'public', 'icons', 'icon-512.png'),
+  ];
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
 function buildSteamStatusPayload() {
   return {
     isElectron: true,
@@ -178,15 +193,18 @@ function toggleWindowFullscreen() {
 }
 
 function createMainWindow() {
+  const iconPath = resolveAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 720,
     minWidth: 960,
     minHeight: 540,
     center: true,
+    show: false,
     autoHideMenuBar: true,
     backgroundColor: '#1a120b',
     title: '福瑞小镇 · Furry Town',
+    ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -194,13 +212,21 @@ function createMainWindow() {
     },
   });
 
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
+  });
+
   mainWindow.setMenuBarVisibility(false);
 
-  // Bind F11 to toggle fullscreen cleanly
+  // Bind F11 and Alt+Enter to toggle fullscreen cleanly
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'F11' && !input.isAutoRepeat) {
-      event.preventDefault();
-      toggleWindowFullscreen();
+    if (input.type === 'keyDown' && !input.isAutoRepeat) {
+      if (input.key === 'F11' || (input.alt && input.key === 'Enter')) {
+        event.preventDefault();
+        toggleWindowFullscreen();
+      }
     }
   });
 
@@ -302,16 +328,32 @@ function registerIpcHandlers() {
 // 5. App Lifecycle
 // ---------------------------------------------------------------------------
 
-app.whenReady().then(() => {
-  registerIpcHandlers();
-  createMainWindow();
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.furrytown.game');
+}
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
     }
   });
-});
+
+  app.whenReady().then(() => {
+    registerIpcHandlers();
+    createMainWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow();
+      }
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

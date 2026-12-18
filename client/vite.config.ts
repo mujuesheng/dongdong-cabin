@@ -68,6 +68,33 @@ export default defineConfig({
             return 'dungeon-boss';
           }
           if (
+            norm.includes('/src/lib/dungeonEnemies')
+          ) {
+            return 'dungeon-enemies';
+          }
+          if (
+            norm.includes('/src/lib/dungeonWeapons') ||
+            norm.includes('/src/lib/dungeonData') ||
+            norm.includes('/src/lib/dungeonBiomes') ||
+            norm.includes('/src/lib/dungeonRelics') ||
+            norm.includes('/src/lib/dungeonBindings') ||
+            norm.includes('/src/lib/dungeonClearRecords')
+          ) {
+            return 'dungeon-catalog';
+          }
+          if (
+            norm.includes('/src/lib/dungeonProps') ||
+            norm.includes('/src/lib/dungeonRoomLayouts') ||
+            norm.includes('/src/lib/dungeonTraps') ||
+            norm.includes('/src/lib/dungeonDestructibles') ||
+            norm.includes('/src/lib/dungeonSecretWalls') ||
+            norm.includes('/src/lib/dungeonVerticalRoutes') ||
+            norm.includes('/src/lib/roguelikeDungeon') ||
+            norm.includes('/src/lib/dungeonCamera')
+          ) {
+            return 'dungeon-world';
+          }
+          if (
             norm.includes('/src/lib/modularHdSprites') ||
             norm.includes('/src/lib/weaponSignatureVfx') ||
             norm.includes('/src/lib/pixelfxKineticVfx')

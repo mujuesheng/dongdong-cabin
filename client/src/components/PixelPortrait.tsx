@@ -70,16 +70,35 @@ export type CastPortraitId =
   | 'yuangungun'
   | 'bingyan'
   | 'feiying'
-  | 'qingke';
+  | 'qingke'
+  | 'baifan'
+  | 'ayou'
+  | 'bingchuan'
+  | 'mochao'
+  | 'chiwei'
+  | 'manpai'
+  | 'lingdang'
+  | 'yexiao'
+  | 'ali'
+  | 'jiuyao'
+  | 'huijue'
+  | 'xueyin';
 
-/** Resolve recurring Town, K404 Train & Regional Town cast NPCs to their bespoke 160x160 HD pixel bust. */
+/** Resolve recurring Town, Mystery Instance & Regional Town cast NPCs to their bespoke 160x160 HD pixel bust. */
 export function resolveCastPortraitId(
   npcId?: string | null,
   speakerName?: string | null
 ): CastPortraitId | null {
   const combined = `${npcId ?? ''} ${speakerName ?? ''}`.toLowerCase();
   if (combined.includes('adong') || combined.includes('阿东')) return 'adong';
-  if (combined.includes('wangcai') || combined.includes('旺财') || combined.includes('柯基教官')) return 'wangcai';
+  if (
+    combined.includes('wangcai') ||
+    combined.includes('旺财') ||
+    combined.includes('柯基') ||
+    combined.includes('阿黄')
+  ) {
+    return 'wangcai';
+  }
   if (combined.includes('ayan') || combined.includes('阿焰') || combined.includes('拉面老板')) return 'ayan';
   if (combined.includes('aju') || combined.includes('阿橘')) return 'aju';
   if (combined.includes('boen') || combined.includes('伯恩')) return 'boen';
@@ -90,11 +109,69 @@ export function resolveCastPortraitId(
   if (combined.includes('polar_ranger') || combined.includes('bingyan') || combined.includes('冰岩')) return 'bingyan';
   if (combined.includes('fox_miko') || combined.includes('feiying') || combined.includes('绯樱')) return 'feiying';
   if (combined.includes('turtle_shipwright') || combined.includes('qingke') || combined.includes('青壳')) return 'qingke';
+  // Wave 6: 12 flagship Mystery Instance leads (Lighthouse, Ghost Ship, Midnight Zoo, Maple Parade, Snowstorm Manor)
+  if (combined.includes('seagull_captain') || combined.includes('baifan') || combined.includes('白帆')) return 'baifan';
+  if (combined.includes('otter_postman') || combined.includes('ayou') || combined.includes('阿邮')) return 'ayou';
+  if (combined.includes('beluga_officer') || combined.includes('bingchuan') || combined.includes('冰川')) return 'bingchuan';
+  if (combined.includes('orca_captain') || combined.includes('mochao') || combined.includes('墨潮')) return 'mochao';
+  if (combined.includes('redfox_mate') || combined.includes('chiwei') || combined.includes('赤尾')) return 'chiwei';
+  if (combined.includes('sloth_clerk') || combined.includes('manpai') || combined.includes('慢拍')) return 'manpai';
+  if (combined.includes('sika_deer') || combined.includes('lingdang') || combined.includes('铃铛')) return 'lingdang';
+  if (combined.includes('owl_director') || combined.includes('yexiao') || combined.includes('夜鸮')) return 'yexiao';
+  if (combined.includes('tanuki_teller') || combined.includes('ali') || combined.includes('阿狸')) return 'ali';
+  if (combined.includes('ninetails_elder') || combined.includes('jiuyao') || combined.includes('九曜')) return 'jiuyao';
+  if (
+    combined.includes('wolf_butler') ||
+    combined.includes('huijue') ||
+    combined.includes('灰爵') ||
+    combined.includes('凛风')
+  ) {
+    return 'huijue';
+  }
+  if (
+    combined.includes('silverfox_pianist') ||
+    combined.includes('xueyin') ||
+    combined.includes('雪音') ||
+    combined.includes('玲珑')
+  ) {
+    return 'xueyin';
+  }
   return null;
 }
 
 export function getCastPortraitSrc(castId: CastPortraitId): string {
   return `./portraits/hd/cast_${castId}.webp`;
+}
+
+/** Map any player CharacterSpecies (including the 7 core friends and generic fursona species) to its closest bespoke HD portrait key. */
+export function resolvePlayerPortraitSpeakerId(species?: string | null): string {
+  const s = (species ?? '').toLowerCase();
+  if (PORTRAIT_FRIEND_SET.has(s)) return s;
+  switch (s) {
+    case 'fox':
+      return 'adong';
+    case 'cat':
+    case 'panther':
+      return 'aju';
+    case 'wolf':
+    case 'dragonwolf':
+      return 'huijue';
+    case 'owl':
+      return 'boen';
+    case 'otter':
+      return 'ayou';
+    case 'deer':
+      return 'lingdang';
+    case 'bear':
+    case 'panda':
+      return 'bingyan';
+    case 'raccoon':
+      return 'ali';
+    case 'corgi':
+    case 'shiba':
+    default:
+      return 'wangcai';
+  }
 }
 
 export function getPortraitSrc(friendId: PortraitFriendId, expression: PortraitExpression): string {

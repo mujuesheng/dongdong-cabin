@@ -16,6 +16,8 @@ import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
+import { EDITION } from '../lib/editionConfig';
 
 // ============================================================================
 // 1. Types, Constants & Arena Configs
@@ -2280,8 +2282,8 @@ export function FurryLandlordModal({
             )}
 
             {/* Unified Honey Coin Wallet */}
-            <div className="px-plate px-3 py-1 text-sm text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1.5 px-3 py-1 text-sm text-amber-200">
+              <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
             </div>
 
@@ -2378,11 +2380,20 @@ export function FurryLandlordModal({
                 <PixelArcadeCartridgeIcon id="landlord" size={32} className="!h-12 !w-12" />
                 <div>
                   <div className="text-sm font-black text-amber-100 sm:text-base">
-                    欢迎来到东东福瑞棋牌茶馆，{character.nickname || '旅人'}！
+                    欢迎来到{EDITION.isPureGame ? '福瑞小镇' : '东东'}福瑞棋牌茶馆，{character.nickname || '旅人'}！
                   </div>
-                  <div className="text-xs text-emerald-200/85">
-                    你的两位牌友 <span className="font-bold text-amber-200">🦊 算盘狐·小九</span> 与{' '}
-                    <span className="font-bold text-amber-200">🐻 豪爽棕熊·大壮</span> 已就座等开局！
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-emerald-200/85">
+                    <span>你的两位牌友</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                      <StorySpeakerPortrait speakerId="chiwei" speakerName="算盘狐·小九" size="xs" tone="amber" />
+                      <span>算盘狐·小九</span>
+                    </span>
+                    <span>与</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                      <StorySpeakerPortrait speakerId="bingyan" speakerName="豪爽棕熊·大壮" size="xs" tone="amber" />
+                      <span>豪爽棕熊·大壮</span>
+                    </span>
+                    <span>已就座等开局！</span>
                   </div>
                 </div>
               </div>
@@ -2439,8 +2450,9 @@ export function FurryLandlordModal({
                           />
                         </span>
                         <div className="flex flex-col items-end gap-1">
-                          <span className="px-plate text-xs text-amber-300">
-                            底分 {item.baseStake} 🍯
+                          <span className="px-plate inline-flex items-center gap-1 text-xs text-amber-300">
+                            <span>底分 {item.baseStake}</span>
+                            <PixelUiIcon name="honey" size={12} />
                           </span>
                           <span className="text-xs text-amber-400">
                             {'★'.repeat(item.stars)}
@@ -2463,8 +2475,9 @@ export function FurryLandlordModal({
                     </div>
 
                     <div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3">
-                      <span className="text-[11px] font-semibold text-amber-200/75">
-                        3分+炸弹最高可赢 {item.baseStake * 3 * 4 * 2}+ 🍯
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-200/75">
+                        <span>3分+炸弹最高可赢 {item.baseStake * 3 * 4 * 2}+</span>
+                        <PixelUiIcon name="honey" size={11} />
                       </span>
                       <span
                         className={`border border-[var(--px-ink)] px-2.5 py-1 text-xs font-black ${
@@ -2488,15 +2501,21 @@ export function FurryLandlordModal({
                 onClick={() => startNewMatch(arenaId)}
                 className="stardew-btn flex items-center gap-2.5 px-10 py-3.5 text-base font-black tracking-wide sm:text-lg"
               >
-                <span>🃏</span>
+                <PixelUiIcon
+                  name={arena.id === 'champion' ? 'crown' : arena.id === 'parlor' ? 'trophy' : 'star'}
+                  size={18}
+                />
                 <span>
-                  进入 {arena.emoji} {arena.name} · 立即发牌！
+                  进入 {arena.name} · 立即发牌！
                 </span>
               </button>
-              <p className="text-[11px] text-emerald-200/75">
-                {coins < arena.baseStake
-                  ? '💡 提示：当前蜜罐币略低于底分也没关系，茶馆支持无负债畅玩，赢牌照样全额领奖！'
-                  : '✨ 提示：支持点击或按住拖动连选多张牌，快捷选出顺子与连对！'}
+              <p className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/75">
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>
+                  {coins < arena.baseStake
+                    ? '提示：当前蜜罐币略低于底分也没关系，茶馆支持无负债畅玩，赢牌照样全额领奖！'
+                    : '提示：支持点击或按住拖动连选多张牌，快捷选出顺子与连对！'}
+                </span>
               </p>
             </div>
           </div>
@@ -2564,18 +2583,16 @@ export function FurryLandlordModal({
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <div
-                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-br text-2xl ${seatMetas[2].avatarBg}`}
-                    >
-                      {seatMetas[2].emoji}
+                    <div className="relative shrink-0">
+                      <StorySpeakerPortrait speakerId="chiwei" speakerName={seatMetas[2].name} size="xs" tone="amber" />
                       {landlordSeat !== null && (
                         <span
-                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] text-[10px] ${
+                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] ${
                             landlordSeat === 2 ? 'bg-amber-500' : 'bg-emerald-600'
                           }`}
                           title={landlordSeat === 2 ? '地主' : '农民'}
                         >
-                          {landlordSeat === 2 ? '👑' : '🌾'}
+                          <PixelUiIcon name={landlordSeat === 2 ? 'crown' : 'spring'} size={11} />
                         </span>
                       )}
                     </div>
@@ -2701,18 +2718,16 @@ export function FurryLandlordModal({
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <div
-                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-gradient-to-br text-2xl ${seatMetas[1].avatarBg}`}
-                    >
-                      {seatMetas[1].emoji}
+                    <div className="relative shrink-0">
+                      <StorySpeakerPortrait speakerId="bingyan" speakerName={seatMetas[1].name} size="xs" tone="amber" />
                       {landlordSeat !== null && (
                         <span
-                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] text-[10px] ${
+                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center border border-[var(--px-ink)] ${
                             landlordSeat === 1 ? 'bg-amber-500' : 'bg-emerald-600'
                           }`}
                           title={landlordSeat === 1 ? '地主' : '农民'}
                         >
-                          {landlordSeat === 1 ? '👑' : '🌾'}
+                          <PixelUiIcon name={landlordSeat === 1 ? 'crown' : 'spring'} size={11} />
                         </span>
                       )}
                     </div>
@@ -2868,21 +2883,20 @@ export function FurryLandlordModal({
               {/* Player Info Strip */}
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
-                  <div
-                    className={`relative flex h-9 w-9 items-center justify-center border-2 bg-gradient-to-br text-xl ${
-                      isPlayerTurn && phase !== 'settled'
-                        ? 'border-amber-300 shadow-[2px_2px_0_0_#2a170b]'
-                        : 'border-[var(--px-ink)]'
-                    } ${seatMetas[0].avatarBg}`}
-                  >
-                    {seatMetas[0].emoji}
+                  <div className="relative shrink-0">
+                    <StorySpeakerPortrait
+                      speakerId={resolvePlayerPortraitSpeakerId(character.species)}
+                      speakerName={seatMetas[0].name}
+                      size="xs"
+                      tone="amber"
+                    />
                     {landlordSeat !== null && (
                       <span
-                        className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center border border-[var(--px-ink)] text-[9px] ${
+                        className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center border border-[var(--px-ink)] ${
                           landlordSeat === 0 ? 'bg-amber-500' : 'bg-emerald-600'
                         }`}
                       >
-                        {landlordSeat === 0 ? '👑' : '🌾'}
+                        <PixelUiIcon name={landlordSeat === 0 ? 'crown' : 'spring'} size={10} />
                       </span>
                     )}
                   </div>

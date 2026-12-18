@@ -14,6 +14,7 @@ import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait } from './PixelPortrait';
 
 export interface FurryLiarsBarModalProps {
   open: boolean;
@@ -114,7 +115,7 @@ interface Particle {
 const TABLES: readonly TableDifficultyConfig[] = [
   {
     id: 'beginner',
-    title: '🍺 新手酒桌',
+    title: '新手酒桌',
     subtitle: '微醺暖灯 · 轻松摸鱼',
     badge: '入门推荐',
     entryFee: 10,
@@ -124,14 +125,14 @@ const TABLES: readonly TableDifficultyConfig[] = [
     accentTo: '#24140c',
     borderColor: '#d97706',
     glowColor: 'rgba(245, 158, 11, 0.28)',
-    description: '友好的福瑞牌友！AI 说谎时经常会露怯冒出 💧 冷汗破绽，适合熟悉抓谎节奏。',
+    description: '友好的福瑞牌友！AI 说谎时经常会露怯冒出冷汗破绽，适合熟悉抓谎节奏。',
     bluffTellChance: 0.72,
     falseTellChance: 0.06,
     aiSmartness: 0.3,
   },
   {
     id: 'veteran',
-    title: '🕯️ 老千包间',
+    title: '老千包间',
     subtitle: '烛影摇曳 · 虚实难辨',
     badge: '进阶博弈',
     entryFee: 25,
@@ -148,7 +149,7 @@ const TABLES: readonly TableDifficultyConfig[] = [
   },
   {
     id: 'master',
-    title: '👑 暗影赌王厅',
+    title: '暗影赌王厅',
     subtitle: '高额盲注 · 巅峰心理战',
     badge: '高额回报',
     entryFee: 50,
@@ -168,7 +169,7 @@ const TABLES: readonly TableDifficultyConfig[] = [
 const AI_RIVALS = [
   {
     id: 'ai_fox',
-    name: '🦊 狡黠白狐·玲珑',
+    name: '狡黠白狐·玲珑',
     shortName: '白狐·玲珑',
     emoji: '🦊',
     persona: 'fox' as const,
@@ -176,7 +177,7 @@ const AI_RIVALS = [
   },
   {
     id: 'ai_corgi',
-    name: '🐶 憨厚柯基·阿黄',
+    name: '憨厚柯基·阿黄',
     shortName: '柯基·阿黄',
     emoji: '🐶',
     persona: 'corgi' as const,
@@ -184,7 +185,7 @@ const AI_RIVALS = [
   },
   {
     id: 'ai_wolf',
-    name: '🐺 冷静灰狼·凛风',
+    name: '冷静灰狼·凛风',
     shortName: '灰狼·凛风',
     emoji: '🐺',
     persona: 'wolf' as const,
@@ -705,17 +706,25 @@ function RivalSeatPanel({
 
         <div className="flex items-center gap-2">
           {/* Avatar */}
-          <div
-            className="relative w-10 h-10 border-2 flex items-center justify-center text-2xl shrink-0 bg-[#180d08]"
-            style={{ borderColor: seat.eliminated ? '#78716c' : seat.accentColor }}
-          >
-            <span>{seat.emoji}</span>
+          <div className="relative shrink-0">
+            <StorySpeakerPortrait
+              speakerId={
+                seat.persona === 'fox'
+                  ? 'xueyin'
+                  : seat.persona === 'corgi'
+                    ? 'wangcai'
+                    : 'huijue'
+              }
+              speakerName={seat.shortName}
+              size="xs"
+              tone="amber"
+            />
             {seat.eliminated && (
               <span
-                className="absolute -bottom-1 -right-1 text-base drop-shadow"
+                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[9px] font-black text-white"
                 title="已被奶油派淘汰"
               >
-                🥧
+                ×
               </span>
             )}
           </div>
@@ -1007,6 +1016,7 @@ function TavernParticleLayer({
   return (
     <canvas
       ref={canvasRef}
+      data-webgl2-ignore="true"
       className="pointer-events-none absolute inset-0 z-30 h-full w-full"
       aria-hidden="true"
     />
@@ -1931,8 +1941,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
           <div className="flex items-center gap-2 shrink-0">
             {/* Honey Coin Wallet */}
-            <div className="px-plate text-sm text-amber-300">
-              <span className="text-sm">🍯</span>
+            <div className="px-plate inline-flex items-center gap-1.5 text-sm text-amber-300">
+              <PixelUiIcon name="honey" size={14} />
               <span className="text-sm font-black tabular-nums">{coins}</span>
             </div>
 
@@ -2020,9 +2030,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         欢迎入座，{character.nickname || '小镇旅人'}！今晚想挑战哪一桌？
                       </h3>
                       <p className="text-xs sm:text-sm text-amber-200/80 mt-1">
-                        与 <span className="text-orange-300 font-bold">🦊 白狐·玲珑</span>、
-                        <span className="text-yellow-300 font-bold">🐶 柯基·阿黄</span>、
-                        <span className="text-sky-300 font-bold">🐺 灰狼·凛风</span> 同桌斗智斗勇，看穿虚实，赢走满罐蜂蜜币！
+                        与 <span className="text-orange-300 font-bold">白狐·玲珑</span>、
+                        <span className="text-yellow-300 font-bold">柯基·阿黄</span>、
+                        <span className="text-sky-300 font-bold">灰狼·凛风</span> 同桌斗智斗勇，看穿虚实，赢走满罐蜂蜜币！
                       </p>
                     </div>
                   </div>
@@ -2033,13 +2043,17 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                       本场战绩
                     </div>
                     <div className="flex items-center gap-3 text-xs font-bold">
-                      <span className="text-amber-200">🏆 胜 {sessionWins} 局</span>
+                      <span className="inline-flex items-center gap-1 text-amber-200">
+                        <PixelUiIcon name="trophy" size={13} />
+                        <span>胜 {sessionWins} 局</span>
+                      </span>
                       <span
-                        className={
+                        className={`inline-flex items-center gap-1 ${
                           sessionProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                        }
+                        }`}
                       >
-                        {sessionProfit >= 0 ? `+${sessionProfit}` : sessionProfit} 🍯
+                        <span>{sessionProfit >= 0 ? `+${sessionProfit}` : sessionProfit}</span>
+                        <PixelUiIcon name="honey" size={12} />
                       </span>
                     </div>
                   </div>
@@ -2089,15 +2103,17 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         <div className="mt-3.5 grid grid-cols-2 gap-2 bg-black/45 border-2 border-white/15 p-2.5">
                           <div>
                             <div className="text-[10px] text-amber-200/65">入场盲注</div>
-                            <div className="text-sm font-black text-amber-200 mt-0.5">
-                              {table.entryFee} 🍯
+                            <div className="inline-flex items-center gap-1 text-sm font-black text-amber-200 mt-0.5">
+                              <span>{table.entryFee}</span>
+                              <PixelUiIcon name="honey" size={12} />
                             </div>
                           </div>
                           <div>
                             <div className="text-[10px] text-amber-200/65">夺冠奖励</div>
-                            <div className="text-sm font-black text-emerald-300 mt-0.5">
-                              {table.winReward} 🍯
-                              <span className="text-[10px] font-bold text-emerald-400/80 ml-1">
+                            <div className="inline-flex items-center gap-1 text-sm font-black text-emerald-300 mt-0.5">
+                              <span>{table.winReward}</span>
+                              <PixelUiIcon name="honey" size={12} />
+                              <span className="text-[10px] font-bold text-emerald-400/80 ml-0.5">
                                 (净+{netProfit})
                               </span>
                             </div>
@@ -2121,10 +2137,18 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         {canAfford ? (
                           <>
                             <span>入座开局</span>
-                            <span className="text-xs opacity-85">(-{table.entryFee} 🍯)</span>
+                            <span className="inline-flex items-center gap-0.5 text-xs opacity-85">
+                              <span>(-{table.entryFee}</span>
+                              <PixelUiIcon name="honey" size={11} />
+                              <span>)</span>
+                            </span>
                           </>
                         ) : (
-                          <span>蜜罐币不足（需 {table.entryFee} 🍯）</span>
+                          <span className="inline-flex items-center gap-1">
+                            <span>蜜罐币不足（需 {table.entryFee}</span>
+                            <PixelUiIcon name="honey" size={11} />
+                            <span>）</span>
+                          </span>
                         )}
                       </button>
                     </div>
@@ -2154,10 +2178,19 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               {/* Rival Cast Showcase */}
               <div className="border-2 border-amber-900/80 bg-[#1a0d08] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200/80">
                 <span className="font-bold text-amber-300">常驻酒馆牌友：</span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span>🦊 <b>白狐·玲珑</b>（爱耍小心机）</span>
-                  <span>🐶 <b>柯基·阿黄</b>（憨厚爱脸红）</span>
-                  <span>🐺 <b>灰狼·凛风</b>（冷静善抓谎）</span>
+                <div className="flex flex-wrap items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <StorySpeakerPortrait speakerId="xueyin" speakerName="白狐·玲珑" size="xs" tone="amber" />
+                    <span><b>白狐·玲珑</b>（爱耍小心机）</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <StorySpeakerPortrait speakerId="wangcai" speakerName="柯基·阿黄" size="xs" tone="amber" />
+                    <span><b>柯基·阿黄</b>（憨厚爱脸红）</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <StorySpeakerPortrait speakerId="huijue" speakerName="灰狼·凛风" size="xs" tone="amber" />
+                    <span><b>灰狼·凛风</b>（冷静善抓谎）</span>
+                  </span>
                 </div>
               </div>
             </div>

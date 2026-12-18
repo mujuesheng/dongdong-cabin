@@ -222,6 +222,7 @@ export function TownAtmosphereOverlay({
       ref={canvasRef}
       width={BUF_W}
       height={BUF_H}
+      data-webgl2-ignore="true"
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[5] h-full w-full"
       style={{ imageRendering: 'pixelated' }}

@@ -809,6 +809,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         {/* Koi-particle celebration overlay */}
         <canvas
           ref={celebrateCanvasRef}
+          data-webgl2-ignore="true"
           className="pointer-events-none absolute inset-0 z-40 h-full w-full"
         />
 
