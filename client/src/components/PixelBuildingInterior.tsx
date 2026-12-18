@@ -1015,6 +1015,12 @@ export function PixelBuildingInterior({
           vfxRef.current.spawnFeedbackPill(368, 258, '🪑 听着酒馆风铃与欢笑声歇歇脚～', '#fde047');
           return;
         }
+        if (spot.id === 'tavernGacha') {
+          soundEngine.playGachaCrank();
+          setTavernGachaOpen(true);
+          vfxRef.current.spawnSparkBurst(439, 198, '#fbbf24', 14, '✨ 转动酒馆角落的幸运扭蛋机！');
+          return;
+        }
         if (spot.id === 'tavernBoard') {
           soundEngine.playBountyStamp();
           setTavernBoardOpen(true);

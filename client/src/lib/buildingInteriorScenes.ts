@@ -361,7 +361,7 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
       '好多小镇熟面孔晚上都会溜来这儿喝一杯聊天呢，好热闹呀🐾',
       '右边墙上那块委托悬赏板贴得满满当当，说不定能碰见风系龙凌巽📜🐉',
     ],
-    welcomeToast: '🍺 欢迎推门走进「风语酒馆」！橡木吧台小酌、壁炉取暖、查看凌巽的冒险者委托板，看看今晚都有谁在喝酒聊天～',
+    welcomeToast: '🍺 欢迎推门走进「风语酒馆」！橡木吧台小酌、壁炉取暖、窗下幸运扭蛋机一发入魂，或查看凌巽的委托板～',
   },
 };
 
@@ -752,6 +752,8 @@ export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, Z
       { x: 368, y: 280, w: 46, h: 28 },
       // Right wall bounty board & weapon rack base
       { x: 548, y: 224, w: 58, h: 34 },
+      // Vintage Lucky Gachapon Machine standing beneath the moonlit window
+      { x: 420, y: 224, w: 36, h: 20 },
     ],
   },
 };
@@ -1653,6 +1655,23 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       walkX: 344,
       walkY: 298,
       accent: '#fde047',
+      kind: 'prop',
+    },
+    {
+      id: 'tavernGacha',
+      emoji: '🎰',
+      label: '酒馆角落 · 幸运扭蛋机',
+      shortLabel: '幸运扭蛋机',
+      subLabel: '16款限定手办 · 保底返币',
+      x: 416,
+      y: 156,
+      w: 46,
+      h: 88,
+      tagX: 439,
+      tagY: 148,
+      walkX: 439,
+      walkY: 256,
+      accent: '#fbbf24',
       kind: 'prop',
     },
     {
@@ -6600,6 +6619,51 @@ export function renderBuildingInteriorScene(
         drawTavernInteriorScene(ctx, tSec, skyMode, hoveredId);
         break;
     }
+  }
+
+  // 1b. Windwhisper Tavern Corner: Physical Vintage Lucky Gachapon Machine standing beneath the moonlit window!
+  if (buildingId === 'tavern_interior') {
+    const gx = 439;
+    const gBottomY = 242;
+    const gHovered = hoveredId === 'tavernGacha';
+    const lanternPulse = 0.55 + 0.45 * Math.sin(tSec * 3.1);
+
+    ctx.save();
+    // Warm grounded oak floor shadow directly under the claw feet
+    ctx.fillStyle = 'rgba(18, 9, 4, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(gx, gBottomY - 1, 20, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle warm golden aura behind the top brass lantern & marquee bulbs
+    const lanternGlow = ctx.createRadialGradient(gx, gBottomY - 68, 2, gx, gBottomY - 68, gHovered ? 30 : 22);
+    lanternGlow.addColorStop(0, `rgba(254, 240, 138, ${(gHovered ? 0.42 : 0.24 * lanternPulse).toFixed(3)})`);
+    lanternGlow.addColorStop(0.55, `rgba(251, 191, 36, ${(gHovered ? 0.18 : 0.09 * lanternPulse).toFixed(3)})`);
+    lanternGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = lanternGlow;
+    ctx.beginPath();
+    ctx.arc(gx, gBottomY - 68, gHovered ? 30 : 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw the crisp chroma-keyed HD pixel Gachapon Machine prop (101x240 aspect -> 36x84 fits beneath moon window)
+    const gachaDrawn = drawModularSpriteBottom(ctx, 'props', 'prop_tavern_gachapon', gx, gBottomY, 38, 84);
+    if (!gachaDrawn) {
+      // Crisp pixel fallback while the WebP finishes loading on very first frame
+      rect(ctx, gx - 14, gBottomY - 40, 28, 38, '#b91c1c');
+      rect(ctx, gx - 12, gBottomY - 68, 24, 28, '#bae6fd');
+      rect(ctx, gx - 10, gBottomY - 74, 20, 6, '#f59e0b');
+    }
+
+    // Subtle twinkling sparkle on the glass dome so players spot it effortlessly
+    if (lanternPulse > 0.72 || gHovered) {
+      const spA = gHovered ? 0.92 : (lanternPulse - 0.72) * 2.4;
+      const sx = gx - 7;
+      const sy = gBottomY - 58;
+      ctx.fillStyle = `rgba(255, 253, 224, ${Math.min(0.95, spA).toFixed(2)})`;
+      ctx.fillRect(sx - 2, sy, 5, 1);
+      ctx.fillRect(sx, sy - 2, 1, 5);
+    }
+    ctx.restore();
   }
 
   // 2. Depth-sort player, companion pet, interior-exclusive NPCs, and living tavern patrons by foot Y!
