@@ -1,5 +1,6 @@
 import { bevelRect, hash2d, shadeHex } from './pixelRenderer';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
+import { drawModularSpriteBottom } from './modularHdSprites';
 
 export const ARCADE_W = 1280;
 export const ARCADE_H = 720;
@@ -22,6 +23,7 @@ export type ArcadeStationAction =
   | 'leetcode100'
   | 'csquiz'
   | 'hub'
+  | 'trophy_kiosk'
   | 'exit_loft';
 
 export interface ArcadeStationPickerOption {
@@ -2226,12 +2228,94 @@ const BACK_STATIONS = ARCADE_STATIONS.filter((s) => s.tier === 'back');
 const MID_STATIONS = ARCADE_STATIONS.filter((s) => s.tier === 'mid');
 const FRONT_STATIONS = ARCADE_STATIONS.filter((s) => s.tier === 'front');
 
+export const ARCADE_TROPHY_KIOSK_STATION: ArcadeStationDef = {
+  id: 'champion_trophy_kiosk',
+  label: '星穹霓虹冠军奖杯台',
+  shortLabel: '冠军奖杯台',
+  subLabel: '全游艺厅+15%币 · 每日领幸运代币',
+  emoji: '',
+  x: 1162,
+  y: 494,
+  w: 88,
+  h: 176,
+  walkX: 1162,
+  walkY: 536,
+  action: 'trophy_kiosk',
+  accent: '#fde047',
+  tier: 'front',
+};
+
+function drawChampionTrophyKioskLandmark(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  hovered: boolean
+): void {
+  const cx = 1206;
+  const bottomY = 670;
+  const pulse = 0.84 + 0.16 * Math.sin(timeSec * 3.1);
+
+  ctx.save();
+  // Grounded carpet shadow + cyan/gold neon floor reflection under the octagonal pedestal
+  ctx.fillStyle = 'rgba(10, 6, 24, 0.52)';
+  ctx.beginPath();
+  ctx.ellipse(cx, bottomY - 2, 42, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const floorGlow = ctx.createRadialGradient(cx, bottomY - 6, 6, cx, bottomY - 6, 54);
+  floorGlow.addColorStop(0, `rgba(34, 211, 238, ${(hovered ? 0.34 : 0.22 * pulse).toFixed(3)})`);
+  floorGlow.addColorStop(0.55, `rgba(253, 224, 71, ${(hovered ? 0.18 : 0.1 * pulse).toFixed(3)})`);
+  floorGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+  ctx.fillStyle = floorGlow;
+  ctx.beginPath();
+  ctx.ellipse(cx, bottomY - 4, 54, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Top starlight neon crown aura
+  const crownGlow = ctx.createRadialGradient(cx, bottomY - 154, 4, cx, bottomY - 154, hovered ? 52 : 38);
+  crownGlow.addColorStop(0, `rgba(254, 240, 138, ${(hovered ? 0.44 : 0.28 * pulse).toFixed(3)})`);
+  crownGlow.addColorStop(0.55, `rgba(34, 211, 238, ${(hovered ? 0.22 : 0.12 * pulse).toFixed(3)})`);
+  crownGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+  ctx.fillStyle = crownGlow;
+  ctx.beginPath();
+  ctx.arc(cx, bottomY - 154, hovered ? 52 : 38, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Handcrafted HD pixel-art Champion Trophy & Prize Kiosk (120x240 -> 88x176 fits cleanly in lower-right honor corner)
+  const drawn = drawModularSpriteBottom(
+    ctx,
+    'props',
+    'prop_landmark_arcade_trophy_kiosk',
+    cx,
+    bottomY,
+    88,
+    176
+  );
+  if (!drawn) {
+    bevelRect(ctx, cx - 34, bottomY - 62, 68, 60, '#312e81', '#09090b');
+    bevelRect(ctx, cx - 28, bottomY - 146, 56, 86, '#38bdf8', '#b45309');
+  }
+
+  // Orbiting crisp pixel sparkles around the golden champion trophy & star crown
+  const tw = Math.sin(timeSec * 4.4);
+  if (tw > 0.1 || hovered) {
+    pSparkle4(ctx, cx - 30, bottomY - 122, 3, '#67e8f9', '#ffffff', hovered ? 0.95 : 0.78);
+    pSparkle4(ctx, cx + 30, bottomY - 138, 3, '#fde047', '#ffffff', hovered ? 0.95 : 0.78);
+  }
+  if (hovered) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(1162.5, 494.5, 87, 175);
+  }
+  ctx.restore();
+}
+
 export function renderArcadeHallScene(
   ctx: CanvasRenderingContext2D,
   timeSec: number,
   hoveredId: string | null,
   _playerPos?: { x: number; y: number } | null,
-  renderDepthEntities?: (layer: ArcadeDepthLayer) => void
+  renderDepthEntities?: (layer: ArcadeDepthLayer) => void,
+  showTrophyKiosk = false
 ): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -2279,9 +2363,12 @@ export function renderArcadeHallScene(
     renderDepthEntities('mid');
   }
 
-  // Tier C: Lower scholar & geek study lounge
+  // Tier C: Lower scholar & geek study lounge + Built Arcade Champion Trophy Kiosk in honor corner
   for (const st of FRONT_STATIONS) {
     drawStationById(ctx, st, timeSec, hoveredId === st.id);
+  }
+  if (showTrophyKiosk) {
+    drawChampionTrophyKioskLandmark(ctx, timeSec, hoveredId === ARCADE_TROPHY_KIOSK_STATION.id);
   }
 
   // Entities standing in bottom edge (y >= 650)

@@ -356,10 +356,10 @@ export const TOWN_PROSPERITY_PROJECTS: readonly ProsperityProjectDef[] = [
   },
   {
     id: 'arcade_neon_arch',
-    name: '霓虹游艺拱门',
+    name: '星穹冠军奖杯台',
     baseCost: 1500,
-    visualEffect: '游艺厅入口点亮商业级星穹霓虹迎宾牌坊',
-    bonusSummary: '全游艺厅蜜罐币奖励永久 +15%',
+    visualEffect: '在实体像素游艺厅落成发光的星穹霓虹冠军奖杯展示台',
+    bonusSummary: '全游艺厅蜜罐币奖励永久 +15% · 每日可领幸运代币',
   },
   {
     id: 'furry_golden_monument',

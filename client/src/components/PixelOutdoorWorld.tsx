@@ -1241,87 +1241,6 @@ function drawCourtyardGoldenMonument(
   ctx.restore();
 }
 
-/**
- * 5th Town Prosperity Visual Landmark: Night Market Retro Arcade Neon Archway
- * (unlocked by `'arcade_neon_arch'`).
- * Uses handcrafted HD pixel-art archway `prop_landmark_arcade_neon_arch.webp`
- * layered with chasing neon pulses, marquee radiance & pavement reflections.
- */
-function drawMarketArcadeNeonArch(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  baseY: number,
-  skyMode: SkyMode,
-  timeSec: number
-): void {
-  const frame = Math.floor(timeSec * 7);
-  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.84 : 0.48;
-  const archW = 104;
-  const archH = 91;
-
-  ctx.save();
-
-  // Neon pavement reflection streaks beneath both archway pedestals
-  ctx.fillStyle = `rgba(34, 211, 238, ${(0.24 * glowMult).toFixed(3)})`;
-  ctx.fillRect(cx - 48, baseY, 34, 2);
-  ctx.fillStyle = `rgba(251, 113, 133, ${(0.24 * glowMult).toFixed(3)})`;
-  ctx.fillRect(cx + 14, baseY, 34, 2);
-  ctx.fillStyle = `rgba(253, 224, 71, ${(0.18 * glowMult).toFixed(3)})`;
-  ctx.fillRect(cx - 14, baseY + 2, 28, 1);
-
-  // Ambient layered neon halos behind marquee crown & pillars
-  drawLayeredHalo(ctx, cx - 28, baseY - 76, 26, 14, '#22d3ee', 0.24 * glowMult);
-  drawLayeredHalo(ctx, cx + 28, baseY - 76, 26, 14, '#fb7185', 0.24 * glowMult);
-  drawLayeredHalo(ctx, cx, baseY - 82, 22, 12, '#fde047', 0.26 * glowMult);
-
-  // Ground contact shadows under left & right pillar pedestals
-  ctx.fillStyle = 'rgba(9, 9, 11, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(cx - 41, baseY - 1, 13, 3.5, 0, 0, Math.PI * 2);
-  ctx.ellipse(cx + 41, baseY - 1, 13, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const drawn = drawModularSpriteBottom(
-    ctx,
-    'props',
-    'prop_landmark_arcade_neon_arch',
-    cx,
-    baseY,
-    archW,
-    archH
-  );
-  if (!drawn) {
-    ctx.fillStyle = '#1e1b4b';
-    ctx.fillRect(cx - 46, baseY - 64, 12, 64);
-    ctx.fillRect(cx + 34, baseY - 64, 12, 64);
-    ctx.fillRect(cx - 48, baseY - 82, 96, 18);
-  }
-
-  // Animated chasing sparkles along the marquee top bulbs & vertical neon tube pulses
-  const pulseY = baseY - 62 + ((frame * 3) % 44);
-  ctx.fillStyle = '#cffafe';
-  ctx.fillRect(cx - 41, pulseY, 2, 5);
-  ctx.fillStyle = '#ffe4e6';
-  ctx.fillRect(cx + 39, baseY - 62 + ((frame * 3 + 22) % 44), 2, 5);
-
-  const chaseStops: ReadonlyArray<readonly [number, number]> = [
-    [-46, -80],
-    [-30, -82],
-    [-14, -86],
-    [0, -88],
-    [14, -86],
-    [30, -82],
-    [46, -80],
-  ];
-  const chaseIdx = frame % chaseStops.length;
-  const [sx, sy] = chaseStops[chaseIdx];
-  drawLayeredHalo(ctx, cx + sx, baseY + sy, 7, 7, '#fef08a', 0.42 * glowMult);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(cx + sx, baseY + sy, 2, 2);
-
-  ctx.restore();
-}
-
 interface SeasonTreeParticle {
   kind: 'leaf' | 'apple' | 'maple' | 'snow';
   x: number;
@@ -2515,12 +2434,6 @@ export function PixelOutdoorWorld({
             draw: () => drawKoiWoodBench(ctx, 444, 272, 'onsen'),
           });
         } else if (s.zone === 'market') {
-          if (s.builtProjects.includes('arcade_neon_arch')) {
-            entities.push({
-              y: 244,
-              draw: () => drawMarketArcadeNeonArch(ctx, 516, 286, s.skyMode, tSec),
-            });
-          }
           entities.push({
             y: 296,
             draw: () => drawCourtyardGoldenFountain(ctx, 378, 300, s.skyMode, tSec),
@@ -3244,28 +3157,6 @@ export function PixelOutdoorWorld({
     );
   };
 
-  const handleInteractMarketNeonArch = () => {
-    setDialogue(null);
-    walkThenTrigger(
-      516,
-      292,
-      () => {
-        soundEngine.playSecretUnlock();
-        interactionVfxRef.current.spawnSparkBurst(
-          516,
-          224,
-          '#22d3ee',
-          20,
-          '穿过星穹霓虹游艺拱门！全游艺厅蜜罐币 +15% 加成生效中'
-        );
-        if (onOpenArcade) {
-          onOpenArcade();
-        }
-      },
-      36
-    );
-  };
-
   const handleSitYardBench = () => {
     setDialogue(null);
     walkThenTrigger(528, 274, () => {
@@ -3965,10 +3856,6 @@ export function PixelOutdoorWorld({
       }
       handleToggleSoak();
     } else if (zone === 'market') {
-      if (builtProjects.includes('arcade_neon_arch') && Math.hypot(av.x - 516, av.y - 286) <= 64) {
-        handleInteractMarketNeonArch();
-        return;
-      }
       handleTossFountainCoin();
     }
   };
@@ -5062,32 +4949,6 @@ export function PixelOutdoorWorld({
                 textColor: '#831843',
                 onClick: handleMarketLanternDance,
               })}
-              {/* Built Night Market Retro Arcade Neon Archway (upper marquee clickable so walk-through & shop door stay 100% clear) */}
-              {builtProjects.includes('arcade_neon_arch') && (
-                <>
-                  <rect
-                    x="466"
-                    y="194"
-                    width="100"
-                    height="40"
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHovered('marketNeonArch')}
-                    onMouseLeave={() => setHovered(null)}
-                    onClick={handleInteractMarketNeonArch}
-                  />
-                  {renderOutdoorTag({
-                    id: 'marketNeonArch',
-                    cx: 516,
-                    y: 186,
-                    text: '霓虹牌坊 · 进游艺厅',
-                    fill: '#1e1b4b',
-                    stroke: '#22d3ee',
-                    textColor: '#cffafe',
-                    onClick: handleInteractMarketNeonArch,
-                  })}
-                </>
-              )}
               {/* Midnight 404 Zoo Grand Plaza Portal Archway on far-right of Night Market */}
               <rect
                 x="578"

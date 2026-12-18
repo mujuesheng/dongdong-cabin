@@ -14,6 +14,7 @@ import {
 import {
   ARCADE_H,
   ARCADE_STATIONS,
+  ARCADE_TROPHY_KIOSK_STATION,
   ARCADE_W,
   renderArcadeHallScene,
   type ArcadeDepthLayer,
@@ -39,7 +40,11 @@ import {
   type ActivePlayerEmote,
   type PlayerEmoteId,
 } from '../lib/playerEmotes';
-import { getTownHoneyCoins } from '../lib/townEconomy';
+import { claimDailyActivityReward, getTownHoneyCoins } from '../lib/townEconomy';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  loadGameplayLoopState,
+} from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 
@@ -120,6 +125,11 @@ export function PixelArcadeHall({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [hasTrophyKiosk, setHasTrophyKiosk] = useState<boolean>(() =>
+    loadGameplayLoopState().builtProjects.includes('arcade_neon_arch')
+  );
+  const [kioskToast, setKioskToast] = useState<string | null>(null);
+  const kioskToastTimerRef = useRef<number | null>(null);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const musicOn = !bgmStatus.muted;
 
@@ -156,6 +166,7 @@ export function PixelArcadeHall({
     pickerStation,
     moreMenuOpen,
     emotePickerOpen,
+    hasTrophyKiosk,
   });
   stateRef.current = {
     skyMode,
@@ -167,6 +178,7 @@ export function PixelArcadeHall({
     pickerStation,
     moreMenuOpen,
     emotePickerOpen,
+    hasTrophyKiosk,
   };
 
   // Keep BGM status & honey coins synced
@@ -175,12 +187,20 @@ export function PixelArcadeHall({
   }, []);
 
   useEffect(() => {
-    const refresh = () => setCoins(getTownHoneyCoins());
+    const refresh = () => {
+      setCoins(getTownHoneyCoins());
+      setHasTrophyKiosk(loadGameplayLoopState().builtProjects.includes('arcade_neon_arch'));
+    };
     const id = window.setInterval(refresh, 2500);
     window.addEventListener('focus', refresh);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
+      if (kioskToastTimerRef.current !== null) {
+        window.clearTimeout(kioskToastTimerRef.current);
+      }
     };
   }, []);
 
@@ -223,6 +243,24 @@ export function PixelArcadeHall({
         soundEngine.playDoorOpen();
         onOpenArcade();
         break;
+      case 'trophy_kiosk': {
+        soundEngine.playSecretUnlock();
+        triggerPlayerEmote('sparkle');
+        const reward = claimDailyActivityReward('landmark_arcade_trophy', 10, 1);
+        setCoins(reward.coinsTotal);
+        const msg = reward.granted
+          ? `星穹冠军奖杯台点亮！领取今日游艺幸运代币 +${reward.coinsEarned} 蜜罐币（全游艺厅永久 +15% 收益生效中）`
+          : '星穹冠军奖杯台熠熠生辉！全游艺厅蜜罐币永久 +15% 加成持续生效中';
+        setKioskToast(msg);
+        if (kioskToastTimerRef.current !== null) {
+          window.clearTimeout(kioskToastTimerRef.current);
+        }
+        kioskToastTimerRef.current = window.setTimeout(() => {
+          setKioskToast(null);
+          kioskToastTimerRef.current = null;
+        }, 4200);
+        break;
+      }
       default:
         soundEngine.playDoorOpen();
         onLaunchArcadeGame(station.action);
@@ -335,7 +373,10 @@ export function PixelArcadeHall({
         keysRef.current.add(k);
       } else if ((k === 'e' || k === ' ' || k === 'enter') && ui.nearbyId && !ui.pickerStation) {
         e.preventDefault();
-        const st = ARCADE_STATIONS.find((item) => item.id === ui.nearbyId);
+        const st = (ui.hasTrophyKiosk
+          ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+          : ARCADE_STATIONS
+        ).find((item) => item.id === ui.nearbyId);
         if (st) handleStationClickRef.current(st, true);
       } else if (!e.repeat && !ui.pickerStation) {
         const matched = PLAYER_EMOTES.find((em) => em.key === e.key);
@@ -517,7 +558,10 @@ export function PixelArcadeHall({
         lastNearbyCheck = timeMs;
         let bestId: string | null = null;
         let bestDist = 112;
-        for (const st of ARCADE_STATIONS) {
+        const stationsPool = s.hasTrophyKiosk
+          ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+          : ARCADE_STATIONS;
+        for (const st of stationsPool) {
           const d = Math.hypot(av.x - st.walkX, av.y - st.walkY);
           if (d < bestDist) {
             bestDist = d;
@@ -616,7 +660,8 @@ export function PixelArcadeHall({
             } else if (drawPt) {
               drawPetAndBubble();
             }
-          }
+          },
+          s.hasTrophyKiosk
         );
         shot?.finish();
       }
@@ -666,7 +711,11 @@ export function PixelArcadeHall({
   }
 
   // Render compact tags: on hover show hovered tag cleanly on top; avoid cluttering two adjacent tags!
-  const visibleTags = ARCADE_STATIONS.filter((st) => {
+  const activeStations = hasTrophyKiosk
+    ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+    : ARCADE_STATIONS;
+
+  const visibleTags = activeStations.filter((st) => {
     if (showAllTags) return true;
     if (hoveredId) return st.id === hoveredId;
     return st.id === nearbyId;
@@ -707,6 +756,11 @@ export function PixelArcadeHall({
       data-px-theme="arcade"
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
+      {kioskToast && (
+        <div className="pointer-events-none fixed left-1/2 top-14 z-40 -translate-x-1/2 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
+          {kioskToast}
+        </div>
+      )}
       {/* Shared 16:9 Stage: panoramic horizontal touch-pan on portrait phones, crisp uncropped 16:9 fit on >= md so all 18 models & labels align 1:1 */}
       <div
         ref={stageScrollRef}
@@ -740,8 +794,8 @@ export function PixelArcadeHall({
               className="cursor-pointer"
             />
 
-            {/* 18 Miniature Game Station Hitboxes */}
-            {ARCADE_STATIONS.map((st) => (
+            {/* Miniature Game Station Hitboxes (+ Built Champion Trophy Kiosk) */}
+            {activeStations.map((st) => (
               <rect
                 key={st.id}
                 x={st.x}

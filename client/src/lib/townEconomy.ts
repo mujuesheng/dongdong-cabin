@@ -1259,7 +1259,8 @@ export type DailyCozyActivityId =
   | 'campfire_marshmallow'
   | 'onsen_scrub'
   | 'landmark_fountain_wish'
-  | 'landmark_gazebo_tea';
+  | 'landmark_gazebo_tea'
+  | 'landmark_arcade_trophy';
 
 export interface DailyActivityRewardResult {
   granted: boolean;
