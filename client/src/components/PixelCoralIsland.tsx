@@ -48,6 +48,16 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
+import { getPantryDishList } from '../lib/townGameplayLoop';
+import {
+  FRIEND_CAMEO_CHANGED_EVENT,
+  isFriendCameoDiscovered,
+  triggerFriendCameo,
+  type FriendCameoId,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 
 export interface PixelCoralIslandProps {
   character: CharacterConfig;
@@ -94,6 +104,131 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
+interface CoralCameoSpot {
+  readonly id: FriendCameoId;
+  readonly spriteId: string;
+  readonly species: CharacterConfig['species'];
+  readonly name: string;
+  readonly accent: string;
+  readonly x: number;
+  readonly y: number;
+  readonly walkX: number;
+  readonly walkY: number;
+  readonly facing: 'left' | 'right';
+}
+
+const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
+  {
+    id: 'coral_cuicuisha_shells',
+    spriteId: 'town_cuicuisha',
+    species: 'cuicuisha',
+    name: '脆脆鲨',
+    accent: '#38bdf8',
+    x: 342,
+    y: 306,
+    walkX: 326,
+    walkY: 306,
+    facing: 'left',
+  },
+  {
+    id: 'coral_dongdong_waves',
+    spriteId: 'town_dongdong',
+    species: 'dongdong',
+    name: '东东',
+    accent: '#f59e0b',
+    x: 526,
+    y: 312,
+    walkX: 508,
+    walkY: 312,
+    facing: 'left',
+  },
+];
+
+function drawCoralCameoNamePill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  accent: string,
+  undiscovered: boolean,
+  timeMs: number,
+  showFullPill: boolean
+) {
+  const cx = Math.round(x);
+  const topY = Math.round(y - 52);
+
+  if (!showFullPill) {
+    if (!undiscovered) return;
+    const pulse = Math.floor(timeMs / 280) % 2;
+    const sy = topY - (pulse === 0 ? 1 : 0);
+    ctx.save();
+    ctx.fillStyle = '#041826';
+    ctx.fillRect(cx - 2, sy - 2, 5, 5);
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+    ctx.fillRect(cx - 1, sy - 2, 3, 5);
+    ctx.fillRect(cx - 2, sy - 1, 5, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(cx, sy, 1, 1);
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.font = 'bold 7px "ArkPixel", monospace';
+  const textW = Math.ceil(ctx.measureText(label).width);
+  const diamondW = 6;
+  const sparkW = undiscovered ? 7 : 0;
+  const padX = 5;
+  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+  const pillH = 13;
+  const bx = Math.round(cx - pillW / 2);
+  const by = Math.round(y - 65);
+
+  ctx.fillStyle = 'rgba(4, 24, 38, 0.72)';
+  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+
+  ctx.fillStyle = 'rgba(11, 40, 59, 0.95)';
+  ctx.fillRect(bx, by, pillW, pillH);
+
+  const borderColor = undiscovered ? '#fde047' : accent;
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(bx, by, pillW, 1);
+  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+  ctx.fillRect(bx, by, 1, pillH);
+  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+
+  ctx.fillRect(cx - 1, by + pillH, 3, 1);
+  ctx.fillRect(cx, by + pillH + 1, 1, 1);
+
+  // Crisp 4x4 pixel diamond
+  const dx = bx + padX;
+  const dy = by + 4;
+  ctx.fillStyle = accent;
+  ctx.fillRect(dx + 1, dy, 2, 1);
+  ctx.fillRect(dx, dy + 1, 4, 2);
+  ctx.fillRect(dx + 1, dy + 3, 2, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+
+  ctx.fillStyle = '#f0fdfa';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, dx + diamondW, by + 7);
+
+  if (undiscovered) {
+    const sx = bx + pillW - padX - 2;
+    const sy = by + 6;
+    const pulse = Math.floor(timeMs / 240) % 2;
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+    ctx.fillRect(sx - 1, sy, 3, 1);
+    ctx.fillRect(sx, sy - 1, 1, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+
+  ctx.restore();
+}
+
 export function PixelCoralIsland({
   character,
   pet,
@@ -126,6 +261,7 @@ export function PixelCoralIsland({
   const [npcQuoteIdx, setNpcQuoteIdx] = useState(0);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [cameoResult, setCameoResult] = useState<TriggerCameoResult | null>(null);
 
   // Mutable animation refs for silky 60fps loop
   const avatarRef = useRef({ x: 106, y: 294, facing: 'right' as 'left' | 'right', moving: false });
@@ -138,6 +274,7 @@ export function PixelCoralIsland({
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<CoralHotspotDef | null>(null);
   const pendingNpcRef = useRef<'turtle' | 'dolphin' | null>(null);
+  const pendingCameoRef = useRef<CoralCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -149,6 +286,11 @@ export function PixelCoralIsland({
 
   const hoveredIdRef = useRef<string | null>(null);
   const activePanelRef = useRef<ActiveCoralPanel>(null);
+  const cameoResultRef = useRef<TriggerCameoResult | null>(null);
+  const cameoDiscoveredRef = useRef<Record<string, boolean>>({
+    coral_cuicuisha_shells: isFriendCameoDiscovered('coral_cuicuisha_shells'),
+    coral_dongdong_waves: isFriendCameoDiscovered('coral_dongdong_waves'),
+  });
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
@@ -156,6 +298,7 @@ export function PixelCoralIsland({
 
   hoveredIdRef.current = hoveredId;
   activePanelRef.current = activePanel;
+  cameoResultRef.current = cameoResult;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
@@ -240,6 +383,40 @@ export function PixelCoralIsland({
 
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
+
+  // Preload NB3 cameo friend sprites & sync discovery state
+  useEffect(() => {
+    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong']);
+    const syncCameos = () => {
+      cameoDiscoveredRef.current = {
+        coral_cuicuisha_shells: isFriendCameoDiscovered('coral_cuicuisha_shells'),
+        coral_dongdong_waves: isFriendCameoDiscovered('coral_dongdong_waves'),
+      };
+    };
+    syncCameos();
+    window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+    return () => window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+  }, []);
+
+  const triggerCoralCameo = useCallback((cameo: CoralCameoSpot) => {
+    const secretConditionMet =
+      cameo.id === 'coral_cuicuisha_shells' &&
+      (characterRef.current.outfitStyle === 'none' || getPantryDishList().length > 0);
+    const result = triggerFriendCameo(cameo.id, { secretConditionMet });
+    cameoDiscoveredRef.current[cameo.id] = true;
+    setCoins(getTownHoneyCoins());
+    vfxRef.current.spawnSparkBurst(cameo.x, cameo.y - 24, cameo.accent, 12);
+    if (result.isFirstDiscovery) {
+      koiRef.current?.burst(cameo.x / CORAL_W, (cameo.y - 20) / CORAL_H, '#fde047', {
+        count: 22,
+        withPaw: true,
+      });
+    }
+    setCameoResult(result);
+  }, []);
+
+  const triggerCoralCameoRef = useRef(triggerCoralCameo);
+  triggerCoralCameoRef.current = triggerCoralCameo;
 
   // Subscribe to BGM status, unified Honey Coin updates & ghost_ship purification status
   useEffect(() => {
@@ -418,12 +595,14 @@ export function PixelCoralIsland({
   openDolphinDialogRef.current = openDolphinDialog;
 
   const handleHotspotClick = (spot: CoralHotspotDef, immediate = false) => {
+    if (cameoResult) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
       activateHotspot(spot);
       return;
     }
@@ -432,10 +611,12 @@ export function PixelCoralIsland({
     pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
     pendingNpcRef.current = null;
+    pendingCameoRef.current = null;
     soundEngine.playClick();
   };
 
   const handleNpcClick = (npc: 'turtle' | 'dolphin') => {
+    if (cameoResult) return;
     const av = avatarRef.current;
     const tx = npc === 'turtle' ? 472 : 318;
     const ty = npc === 'turtle' ? 282 : 280;
@@ -443,6 +624,7 @@ export function PixelCoralIsland({
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
       if (npc === 'turtle') openTurtleDialog();
       else openDolphinDialog();
       return;
@@ -452,6 +634,27 @@ export function PixelCoralIsland({
     pathQueueRef.current = path.length > 0 ? path : [{ x: tx, y: ty }];
     pendingHotspotRef.current = null;
     pendingNpcRef.current = npc;
+    pendingCameoRef.current = null;
+    soundEngine.playClick();
+  };
+
+  const handleCameoClick = (cameo: CoralCameoSpot) => {
+    if (activePanel || cameoResult) return;
+    const av = avatarRef.current;
+    if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
+      triggerCoralCameo(cameo);
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(av.x, av.y, cameo.walkX, cameo.walkY, CORAL_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: cameo.walkX, y: cameo.walkY }];
+    pendingHotspotRef.current = null;
+    pendingNpcRef.current = null;
+    pendingCameoRef.current = cameo;
     soundEngine.playClick();
   };
 
@@ -460,7 +663,9 @@ export function PixelCoralIsland({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
-        if (activePanelRef.current) {
+        if (cameoResultRef.current) {
+          setCameoResult(null);
+        } else if (activePanelRef.current) {
           setActivePanel(null);
         } else if (playerActionRef.current) {
           soundEngine.playClick();
@@ -469,7 +674,7 @@ export function PixelCoralIsland({
         return;
       }
 
-      if (activePanelRef.current) return;
+      if (activePanelRef.current || cameoResultRef.current) return;
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -479,8 +684,26 @@ export function PixelCoralIsland({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;
-      } else if (k === 'e' || k === 'enter') {
+        pendingCameoRef.current = null;
+      } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
+        let closestCameo: CoralCameoSpot | null = null;
+        let bestCameo = 66;
+        for (const cm of CORAL_CAMEOS) {
+          if (characterRef.current.species === cm.species) continue;
+          const d = Math.hypot(av.x - cm.x, av.y - cm.y);
+          if (d < bestCameo) {
+            bestCameo = d;
+            closestCameo = cm;
+          }
+        }
+        if (k === ' ') {
+          if (closestCameo) {
+            e.preventDefault();
+            triggerCoralCameoRef.current(closestCameo);
+          }
+          return;
+        }
         let closest: CoralHotspotDef | null = null;
         let closestNpc: 'turtle' | 'dolphin' | null = null;
         let best = 66;
@@ -504,7 +727,10 @@ export function PixelCoralIsland({
           closest = null;
           closestNpc = 'dolphin';
         }
-        if (closestNpc === 'turtle') {
+        if (closestCameo && bestCameo <= best) {
+          e.preventDefault();
+          triggerCoralCameoRef.current(closestCameo);
+        } else if (closestNpc === 'turtle') {
           e.preventDefault();
           openTurtleDialogRef.current();
         } else if (closestNpc === 'dolphin') {
@@ -555,7 +781,7 @@ export function PixelCoralIsland({
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
-      } else if (!activePanelRef.current) {
+      } else if (!activePanelRef.current && !cameoResultRef.current) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
@@ -600,6 +826,10 @@ export function PixelCoralIsland({
               } else if (pendingNpcRef.current === 'dolphin') {
                 pendingNpcRef.current = null;
                 openDolphinDialogRef.current();
+              } else if (pendingCameoRef.current) {
+                const cameo = pendingCameoRef.current;
+                pendingCameoRef.current = null;
+                triggerCoralCameoRef.current(cameo);
               }
             }
           } else {
@@ -638,6 +868,12 @@ export function PixelCoralIsland({
                   } else if (pendingNpcRef.current === 'dolphin') {
                     pendingNpcRef.current = null;
                     openDolphinDialogRef.current();
+                  } else if (pendingCameoRef.current) {
+                    const cameo = pendingCameoRef.current;
+                    pendingCameoRef.current = null;
+                    if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 95) {
+                      triggerCoralCameoRef.current(cameo);
+                    }
                   }
                 }
               }
@@ -648,6 +884,10 @@ export function PixelCoralIsland({
         }
       } else {
         av.moving = false;
+      }
+
+      if (av.moving) {
+        soundEngine.playFootstep('sand');
       }
 
       // Collision-aware companion pet beach follow (never clips through rope rails, benches, or piers!)
@@ -835,6 +1075,41 @@ export function PixelCoralIsland({
             },
           ];
 
+          for (const cameo of CORAL_CAMEOS) {
+            if (characterRef.current.species === cameo.species) continue;
+            drawables.push({
+              y: cameo.y,
+              draw: () => {
+                const dist = Math.hypot(av.x - cameo.x, av.y - cameo.y);
+                const facing: 'left' | 'right' =
+                  dist < 72 ? (av.x < cameo.x ? 'left' : 'right') : cameo.facing;
+                const isHover = hoveredIdRef.current === `cameo_${cameo.id}`;
+                const isNear = dist < 66;
+                drawNb3Sprite(ctx, cameo.spriteId, cameo.x, cameo.y, {
+                  facing,
+                  moving: false,
+                  timeMs: now,
+                  scale: 1,
+                  entityKey: `coral_${cameo.id}`,
+                  shadowHalfW: 11,
+                  isHovered: isHover,
+                });
+                if (!activeAction) {
+                  drawCoralCameoNamePill(
+                    ctx,
+                    cameo.x,
+                    cameo.y,
+                    cameo.name,
+                    cameo.accent,
+                    !cameoDiscoveredRef.current[cameo.id],
+                    now,
+                    isHover || isNear
+                  );
+                }
+              },
+            });
+          }
+
           drawables.sort((a, b) => a.y - b.y);
           for (const d of drawables) {
             d.draw();
@@ -855,7 +1130,7 @@ export function PixelCoralIsland({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activePanel) return;
+    if (activePanel || cameoResult) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -880,6 +1155,7 @@ export function PixelCoralIsland({
     const ty = Math.max(256, Math.min(CORAL_H - 12, y));
     pendingHotspotRef.current = null;
     pendingNpcRef.current = null;
+    pendingCameoRef.current = null;
     const av = avatarRef.current;
     const path = computeWalkPath(av.x, av.y, tx, ty, CORAL_COLLISION, 8);
     if (path.length > 0) {
@@ -1197,6 +1473,30 @@ export function PixelCoralIsland({
                 </g>
               );
             })}
+
+            {/* Cross-Scene Friend Cameo Hitboxes (1:1 aligned with canvas NB3 sprites) */}
+            {CORAL_CAMEOS.filter((cm) => character.species !== cm.species).map((cm) => (
+              <rect
+                key={cm.id}
+                x={cm.x - 17}
+                y={cm.y - 48}
+                width={34}
+                height={50}
+                rx="4"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId(`cameo_${cm.id}`)}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === `cameo_${cm.id}` ? null : prev))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCameoClick(cm);
+                }}
+              >
+                <title>{cm.name}</title>
+              </rect>
+            ))}
           </svg>
         </div>
       </div>
@@ -1684,6 +1984,8 @@ export function PixelCoralIsland({
           </div>
         </div>
       )}
+
+      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
     </div>
   );
 }

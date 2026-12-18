@@ -85,6 +85,11 @@ import { FishingMiniGameModal } from './FishingMiniGameModal';
 import { GachaponModal } from './GachaponModal';
 import { FarmSeedBar } from './FarmSeedBar';
 import { FriendGiftBar } from './FriendGiftBar';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  triggerFriendCameo,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
 import { MainStoryTrackerHud } from './MainStoryTrackerHud';
 import { resolveFriendBondId } from '../lib/friendBonding';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
@@ -1524,6 +1529,7 @@ export function PixelOutdoorWorld({
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
   const [dialogueTyping, setDialogueTyping] = useState(false);
   const [dialogueReveal, setDialogueReveal] = useState(0);
+  const [activeCameo, setActiveCameo] = useState<TriggerCameoResult | null>(null);
 
   const [farmState, setFarmState] = useState<FarmSaveState>(() => loadFarmSave());
   const crops = farmState.plots.map((p) => p.stage);
@@ -1923,6 +1929,7 @@ export function PixelOutdoorWorld({
     secondaryActionHandlerRef.current = null;
     interactionVfxRef.current.clear();
     setDialogue(null);
+    setActiveCameo(null);
     setEmotePickerOpen(false);
     if (zone !== 'station') {
       setTrainPhase('absent');
@@ -2256,6 +2263,12 @@ export function PixelOutdoorWorld({
         }
       } else {
         av.moving = false;
+      }
+
+      if (av.moving) {
+        soundEngine.playFootstep(
+          s.zone === 'hotspring' || s.zone === 'pond' ? 'stone' : 'grass'
+        );
       }
 
       interactionVfxRef.current.update(dtMs / 1000, activeActionRef.current);
@@ -5721,19 +5734,75 @@ export function PixelOutdoorWorld({
                   }}
                 />
               )}
-              {dialogue.actionLabel && dialogue.onAction && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    dialogue.onAction?.();
-                  }}
-                  className="stardew-btn mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
-                >
-                  <PixelUiIcon name="sparkle" size={12} />
-                  <span>{stripLeadingEmoji(dialogue.actionLabel)}</span>
-                </button>
-              )}
+              {(() => {
+                const dialogueFriendId = dialogue.npcId
+                  ? resolveFriendBondId(dialogue.npcId)
+                  : null;
+                const showYardDuoCameo =
+                  zone === 'yard' &&
+                  (dialogueFriendId === 'dongdong' || dialogueFriendId === 'cuicuisha');
+                const showOutdoorTeaCameo =
+                  dialogueFriendId === 'mingsu' || dialogueFriendId === 'lingxun';
+                const hasActionBtn = Boolean(dialogue.actionLabel && dialogue.onAction);
+
+                if (!hasActionBtn && !showYardDuoCameo && !showOutdoorTeaCameo) {
+                  return null;
+                }
+
+                return (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {hasActionBtn && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          dialogue.onAction?.();
+                        }}
+                        className="stardew-btn inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
+                      >
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>{stripLeadingEmoji(dialogue.actionLabel!)}</span>
+                      </button>
+                    )}
+
+                    {showYardDuoCameo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const res = triggerFriendCameo('yard_dongdong_cuicuisha_duo');
+                          setDialogue(null);
+                          setActiveCameo(res);
+                          setHoneyCoins(getTownHoneyCoins());
+                        }}
+                        className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2.5 py-0.5 text-[11px] font-black text-[#451a03] shadow-[0_0_10px_rgba(250,204,21,0.55)] transition hover:brightness-105 active:translate-y-[1px]"
+                      >
+                        <PixelUiIcon name="heart" size={12} />
+                        <span>双狐彩蛋</span>
+                      </button>
+                    )}
+
+                    {showOutdoorTeaCameo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const res = triggerFriendCameo('yard_mingsu_lingxun_tea', {
+                            secretConditionMet: skyMode === 'sunset' || skyMode === 'night',
+                          });
+                          setDialogue(null);
+                          setActiveCameo(res);
+                          setHoneyCoins(getTownHoneyCoins());
+                        }}
+                        className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#451a03] shadow-[0_0_10px_rgba(245,158,11,0.45)] transition hover:bg-[#fde68a] active:translate-y-[1px]"
+                      >
+                        <PixelUiIcon name="sunset" size={12} />
+                        <span>慢聊彩蛋</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -6135,6 +6204,14 @@ export function PixelOutdoorWorld({
           setHoneyCoins(getTownHoneyCoins());
         }}
         onOpen3DViewer={onOpen3DViewer}
+      />
+
+      <FriendCameoDialogCard
+        result={activeCameo}
+        onClose={() => {
+          setActiveCameo(null);
+          setHoneyCoins(getTownHoneyCoins());
+        }}
       />
     </div>
   );

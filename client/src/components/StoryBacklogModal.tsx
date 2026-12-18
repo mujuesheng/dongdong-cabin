@@ -190,6 +190,15 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const [filter, setFilter] = useState<BacklogFilter>('all');
   const [query, setQuery] = useState('');
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const prevOpenRef = useRef(false);
+
+  // Play crisp paper page-turn SFX whenever the backlog opens
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      soundEngine.playPageTurn();
+    }
+    prevOpenRef.current = open;
+  }, [open]);
 
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -330,7 +339,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => {
-                    soundEngine.playClick();
+                    soundEngine.playPageTurn();
                     setFilter(tab.id);
                   }}
                   className={`border px-2.5 py-1 text-[11px] font-black transition ${

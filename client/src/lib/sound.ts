@@ -9,8 +9,12 @@ function clampUnit(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
+export type FootstepSurface = 'grass' | 'wood' | 'stone' | 'sand' | 'snow' | 'water';
+
 class PixelSoundEngine {
   private ctx: AudioContext | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private lastFootstepAt = 0;
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private sfxVolume = DEFAULT_SFX_VOLUME;
@@ -118,6 +122,89 @@ class PixelSoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.5);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private playPitchSweep(
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    type: OscillatorType = 'triangle',
+    volume = 0.06,
+    delay = 0
+  ) {
+    if (this.sfxVolume <= 0.001) return;
+    const scaledVolume = volume * this.sfxVolume;
+    if (scaledVolume <= 0.0002) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, startFreq), now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+    const startGain = Math.max(0.00005, Math.min(0.0008, scaledVolume * 0.1));
+    const endGain = Math.max(0.00005, Math.min(0.0006, scaledVolume * 0.05));
+    gain.gain.setValueAtTime(startGain, now);
+    gain.gain.linearRampToValueAtTime(scaledVolume, now + Math.min(0.014, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(endGain, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  private playFilteredNoise(
+    duration: number,
+    filterType: BiquadFilterType,
+    freq: number,
+    q = 1.5,
+    volume = 0.045,
+    delay = 0
+  ) {
+    if (this.sfxVolume <= 0.001) return;
+    const scaledVolume = volume * this.sfxVolume;
+    if (scaledVolume <= 0.0002) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freq, now);
+    filter.Q.setValueAtTime(q, now);
+
+    const gain = ctx.createGain();
+    const startGain = Math.max(0.00005, scaledVolume * 0.12);
+    const endGain = Math.max(0.00005, scaledVolume * 0.04);
+    gain.gain.setValueAtTime(startGain, now);
+    gain.gain.linearRampToValueAtTime(scaledVolume, now + Math.min(0.012, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(endGain, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + duration + 0.02);
+  }
+
   public playClick() {
     if (earshotAudio.play('ui_click', 0.92)) return;
     this.playTone(587.33, 0.07, 'square', 0.035);
@@ -159,32 +246,48 @@ class PixelSoundEngine {
 
   public playTavernClink() {
     if (earshotAudio.play('tavern_clink', 0.95)) return;
-    this.playHeal();
+    // Crisp glass clink with high harmonic overtones
+    this.playTone(1760, 0.14, 'sine', 0.045, 0);
+    this.playTone(2637, 0.18, 'sine', 0.036, 0.006);
+    this.playTone(3136, 0.12, 'triangle', 0.022, 0.012);
   }
 
   public playHearthWarm() {
     if (earshotAudio.play('hearth_warm', 0.92)) return;
-    this.playHeal();
+    // Warm hearth crackle burst + gentle low ember hum
+    this.playFilteredNoise(0.055, 'bandpass', 1800, 2.2, 0.038, 0);
+    this.playFilteredNoise(0.045, 'highpass', 2400, 1.4, 0.03, 0.075);
+    this.playTone(146.8, 0.24, 'sine', 0.04, 0.01);
   }
 
   public playBountyStamp() {
     if (earshotAudio.play('bounty_stamp', 0.95)) return;
-    this.playSecretUnlock();
+    // Heavy wax-stamp thud + crisp confirmation chime
+    this.playPitchSweep(180, 62, 0.11, 'triangle', 0.07, 0);
+    this.playFilteredNoise(0.05, 'lowpass', 720, 1.0, 0.045, 0);
+    this.playTone(659.25, 0.12, 'triangle', 0.04, 0.06);
   }
 
   public playMagicSparkle() {
     if (earshotAudio.play('magic_sparkle', 0.92)) return;
-    this.playHeal();
+    // Shimmering crystalline celesta arpeggio
+    this.playTone(1046.5, 0.12, 'sine', 0.036, 0);
+    this.playTone(1318.5, 0.14, 'sine', 0.036, 0.055);
+    this.playTone(1567.98, 0.16, 'triangle', 0.034, 0.11);
+    this.playTone(2093.0, 0.24, 'sine', 0.04, 0.165);
   }
 
   public playBossRoar() {
     if (earshotAudio.play('boss_roar', 0.95)) return;
-    this.playHurt();
+    // Deep ominous sub-bass growl + gritty mid-roar sweep
+    this.playPitchSweep(140, 44, 0.42, 'sawtooth', 0.085, 0);
+    this.playPitchSweep(240, 72, 0.38, 'square', 0.048, 0.03);
+    this.playFilteredNoise(0.36, 'bandpass', 420, 1.8, 0.065, 0.02);
   }
 
   public playBossDefeat() {
     if (earshotAudio.play('boss_defeat', 0.96)) return;
-    this.playSecretUnlock();
+    this.playBossKillSlowmo();
   }
 
   public playCoinPickup() {
@@ -233,47 +336,194 @@ class PixelSoundEngine {
   }
 
   public playLowHpBeat() {
-    earshotAudio.play('low_hp_beat', 0.85);
+    if (earshotAudio.play('low_hp_beat', 0.85)) return;
+    this.playPitchSweep(92, 54, 0.11, 'sine', 0.065, 0);
+    this.playPitchSweep(82, 48, 0.12, 'sine', 0.05, 0.15);
   }
 
   public playWaterSplash() {
     if (earshotAudio.play('water_splash', 0.95)) return;
-    this.playJump();
+    this.playFilteredNoise(0.18, 'bandpass', 1100, 1.1, 0.065, 0);
+    this.playPitchSweep(420, 190, 0.13, 'sine', 0.042, 0.015);
   }
 
   public playFishCatch() {
     if (earshotAudio.play('fish_catch', 0.96)) return;
-    this.playSecretUnlock();
+    this.playFilteredNoise(0.14, 'bandpass', 1450, 1.4, 0.05, 0);
+    this.playTone(587.33, 0.09, 'triangle', 0.048, 0.04);
+    this.playTone(880, 0.11, 'triangle', 0.052, 0.11);
+    this.playTone(1174.66, 0.24, 'sine', 0.058, 0.19);
   }
 
   public playCookSizzle() {
     if (earshotAudio.play('cook_sizzle', 0.94)) return;
-    this.playHeal();
+    // Crisp wok sizzle hiss + gentle bubble pop
+    this.playFilteredNoise(0.28, 'highpass', 3200, 0.9, 0.055, 0);
+    this.playFilteredNoise(0.18, 'bandpass', 5200, 1.8, 0.04, 0.06);
+    this.playPitchSweep(280, 520, 0.06, 'sine', 0.028, 0.11);
   }
 
   public playPlantWater() {
     if (earshotAudio.play('plant_water', 0.94)) return;
-    this.playHeal();
+    // Soft watering-can shower droplets
+    this.playFilteredNoise(0.22, 'bandpass', 2400, 1.3, 0.042, 0);
+    this.playPitchSweep(780, 540, 0.06, 'sine', 0.025, 0.04);
+    this.playPitchSweep(920, 620, 0.06, 'sine', 0.025, 0.12);
   }
 
   public playPhotoShutter() {
     if (earshotAudio.play('photo_shutter', 0.96)) return;
-    this.playLampSwitch(true);
+    // Crisp mechanical Polaroid shutter click + film whir
+    this.playFilteredNoise(0.032, 'highpass', 2600, 1.2, 0.075, 0);
+    this.playTone(1320, 0.028, 'square', 0.032, 0.015);
+    this.playPitchSweep(240, 420, 0.14, 'sawtooth', 0.02, 0.055);
   }
 
   public playGachaCrank() {
     if (earshotAudio.play('gacha_crank', 0.94)) return;
-    this.playLampSwitch(true);
+    // Mechanical ratchet crank ticks
+    this.playTone(460, 0.03, 'square', 0.038, 0);
+    this.playTone(540, 0.03, 'square', 0.038, 0.055);
+    this.playTone(640, 0.035, 'square', 0.04, 0.11);
+    this.playFilteredNoise(0.04, 'bandpass', 1800, 2.0, 0.03, 0.15);
   }
 
   public playTrainWhistle() {
     if (earshotAudio.play('train_whistle', 0.94)) return;
-    this.playDoorOpen();
+    // Haunting dual-interval steam train whistle
+    this.playTone(311.13, 0.42, 'triangle', 0.05, 0);
+    this.playTone(392.0, 0.42, 'sine', 0.046, 0.01);
+    this.playFilteredNoise(0.32, 'bandpass', 1600, 1.5, 0.025, 0.04);
   }
 
   public playBellChime() {
     if (earshotAudio.play('bell_chime', 0.94)) return;
-    this.playHeal();
+    // Clear windchime harmonic bell
+    this.playTone(1318.51, 0.28, 'sine', 0.042, 0);
+    this.playTone(1975.53, 0.34, 'sine', 0.032, 0.012);
+    this.playTone(2637.02, 0.24, 'triangle', 0.018, 0.02);
+  }
+
+  // ── Wave 13 Commercial Combat Feel & Town Procedural Foley ──────────────
+
+  /** Ascending 3-step melee combo slash with distinct Finisher (step 2) punch. */
+  public playComboSlash(step: 0 | 1 | 2) {
+    if (this.sfxVolume <= 0.001) return;
+    if (step === 0) {
+      this.playPitchSweep(540, 250, 0.068, 'sawtooth', 0.038, 0);
+      this.playFilteredNoise(0.055, 'bandpass', 1900, 1.4, 0.035, 0);
+      return;
+    }
+    if (step === 1) {
+      this.playPitchSweep(660, 310, 0.075, 'sawtooth', 0.044, 0);
+      this.playFilteredNoise(0.065, 'bandpass', 2400, 1.5, 0.04, 0);
+      this.playTone(880, 0.045, 'triangle', 0.024, 0.015);
+      return;
+    }
+    // Step 2: Heavy 3rd-hit Finisher — wide crimson/gold arc + sub-bass thump + steel ring
+    this.playPitchSweep(860, 290, 0.115, 'sawtooth', 0.056, 0);
+    this.playPitchSweep(165, 68, 0.12, 'triangle', 0.062, 0);
+    this.playFilteredNoise(0.095, 'bandpass', 3000, 1.2, 0.052, 0);
+    this.playTone(1318.5, 0.13, 'sine', 0.038, 0.02);
+  }
+
+  /** High-clarity metallic impact pop for critical hits and finisher strikes. */
+  public playCritImpact() {
+    if (this.sfxVolume <= 0.001) return;
+    this.playPitchSweep(210, 72, 0.11, 'square', 0.058, 0);
+    this.playTone(1174.66, 0.11, 'triangle', 0.048, 0.008);
+    this.playTone(1760.0, 0.16, 'sine', 0.042, 0.022);
+    this.playFilteredNoise(0.06, 'highpass', 2800, 1.3, 0.042, 0);
+  }
+
+  /** Crystalline time-dilation shimmer + sonic pop on Perfect Dash Dodge (极限闪避). */
+  public playPerfectDodge() {
+    if (this.sfxVolume <= 0.001) return;
+    this.playPitchSweep(880, 320, 0.08, 'sine', 0.05, 0);
+    this.playPitchSweep(440, 1480, 0.17, 'triangle', 0.054, 0.03);
+    this.playTone(1975.53, 0.24, 'sine', 0.046, 0.06);
+    this.playFilteredNoise(0.11, 'bandpass', 2600, 2.2, 0.036, 0);
+  }
+
+  /** Resonant steel parry clang on pogo / counter-deflect. */
+  public playParryClang() {
+    if (this.sfxVolume <= 0.001) return;
+    this.playTone(1046.5, 0.16, 'square', 0.04, 0);
+    this.playTone(1567.98, 0.24, 'sine', 0.052, 0.01);
+    this.playTone(2349.32, 0.28, 'sine', 0.036, 0.02);
+    this.playFilteredNoise(0.05, 'highpass', 3600, 1.6, 0.045, 0);
+  }
+
+  /** Expanding sub-bass shockwave + ominous phase roar for Boss P2/P3 awakening. */
+  public playBossPhaseShockwave() {
+    if (this.sfxVolume <= 0.001) return;
+    this.playPitchSweep(130, 38, 0.48, 'sawtooth', 0.085, 0);
+    this.playPitchSweep(310, 88, 0.42, 'triangle', 0.058, 0.04);
+    this.playFilteredNoise(0.38, 'lowpass', 880, 1.2, 0.07, 0);
+    this.playTone(220, 0.34, 'square', 0.032, 0.12);
+  }
+
+  /** Dramatic 480ms slow-motion Boss shatter + heroic victory brass-fifth chime. */
+  public playBossKillSlowmo() {
+    if (this.sfxVolume <= 0.001) return;
+    // Deep slow-mo drop + radial shatter
+    this.playPitchSweep(180, 42, 0.46, 'sawtooth', 0.085, 0);
+    this.playFilteredNoise(0.32, 'bandpass', 1400, 0.9, 0.065, 0.02);
+    // Heroic victorious chord swell
+    this.playTone(392.0, 0.26, 'triangle', 0.055, 0.16);
+    this.playTone(523.25, 0.32, 'triangle', 0.06, 0.26);
+    this.playTone(659.25, 0.36, 'triangle', 0.06, 0.36);
+    this.playTone(783.99, 0.55, 'sine', 0.068, 0.46);
+  }
+
+  /** Crisp paper rustle for Story Backlog, Passport, and Codex page flips. */
+  public playPageTurn() {
+    if (this.sfxVolume <= 0.001) return;
+    this.playFilteredNoise(0.075, 'bandpass', 2700, 1.4, 0.038, 0);
+    this.playPitchSweep(620, 920, 0.045, 'triangle', 0.016, 0.02);
+  }
+
+  /** Warm 4-note secret arpeggio when discovering a cross-scene Friend Cameo Easter Egg. */
+  public playEasterEggChime() {
+    if (this.sfxVolume <= 0.001) return;
+    this.playTone(587.33, 0.11, 'triangle', 0.048, 0);
+    this.playTone(739.99, 0.11, 'triangle', 0.048, 0.075);
+    this.playTone(880.0, 0.14, 'sine', 0.052, 0.15);
+    this.playTone(1174.66, 0.34, 'sine', 0.06, 0.23);
+  }
+
+  /** Subtle throttled procedural footstep foley matched to ground surface. */
+  public playFootstep(surface: FootstepSurface = 'grass') {
+    if (this.sfxVolume <= 0.001) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastFootstepAt < 195) return;
+    this.lastFootstepAt = now;
+
+    const jitter = 0.92 + Math.random() * 0.16;
+    switch (surface) {
+      case 'wood':
+        this.playPitchSweep(175 * jitter, 98 * jitter, 0.042, 'triangle', 0.022, 0);
+        this.playFilteredNoise(0.028, 'bandpass', 900 * jitter, 1.6, 0.014, 0);
+        break;
+      case 'stone':
+        this.playFilteredNoise(0.032, 'highpass', 1800 * jitter, 1.4, 0.02, 0);
+        this.playPitchSweep(280 * jitter, 150 * jitter, 0.032, 'triangle', 0.016, 0);
+        break;
+      case 'sand':
+        this.playFilteredNoise(0.055, 'bandpass', 1500 * jitter, 0.9, 0.018, 0);
+        break;
+      case 'snow':
+        this.playFilteredNoise(0.062, 'bandpass', 2600 * jitter, 1.1, 0.022, 0);
+        break;
+      case 'water':
+        this.playFilteredNoise(0.075, 'bandpass', 1350 * jitter, 1.2, 0.026, 0);
+        this.playPitchSweep(420 * jitter, 260 * jitter, 0.05, 'sine', 0.014, 0.01);
+        break;
+      case 'grass':
+      default:
+        this.playFilteredNoise(0.044, 'bandpass', 1200 * jitter, 1.0, 0.016, 0);
+        break;
+    }
   }
 
   /** Play any curated 8-bit pixelfx OGG sound effect directly with zero latency. */

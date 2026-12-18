@@ -1,0 +1,183 @@
+import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import type { TriggerCameoResult } from '../lib/friendCameoEvents';
+import { PixelPortrait, useTypewriterText } from './PixelPortrait';
+import { PixelUiIcon } from './PixelUiIcons';
+import { soundEngine } from '../lib/sound';
+
+export interface FriendCameoDialogCardProps {
+  result: TriggerCameoResult | null;
+  onClose: () => void;
+}
+
+/**
+ * Shared 16-bit floating dialogue box for Cross-Scene Friend Cameos & Duo Easter Eggs.
+ * Renders bespoke HD expression portraits, first-discovery +35 Honey Coin reward badges,
+ * and supports Space/Enter/Click line advancement and ESC dismissal.
+ */
+export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
+  result,
+  onClose,
+}) => {
+  const [lineIdx, setLineIdx] = useState(0);
+  const [revealSignal, setRevealSignal] = useState(0);
+
+  useEffect(() => {
+    setLineIdx(0);
+    setRevealSignal(0);
+    if (result) {
+      if (result.isFirstDiscovery) {
+        soundEngine.playEasterEggChime();
+      } else {
+        soundEngine.playClick();
+      }
+    }
+  }, [result]);
+
+  const currentLine = result?.lines[lineIdx] ?? null;
+  const { visibleText, isTyping } = useTypewriterText(
+    result && currentLine ? currentLine.text : '',
+    22,
+    currentLine?.speakerId ?? null,
+    revealSignal,
+  );
+
+  const isLast = !result || lineIdx >= result.lines.length - 1;
+
+  const handleAdvance = () => {
+    if (!result) return;
+    if (isTyping) {
+      setRevealSignal((s) => s + 1);
+      return;
+    }
+    if (!isLast) {
+      soundEngine.playClick();
+      setLineIdx((i) => i + 1);
+      return;
+    }
+    soundEngine.playClick();
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!result) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        onClose();
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isTyping) {
+          setRevealSignal((s) => s + 1);
+        } else if (!isLast) {
+          soundEngine.playClick();
+          setLineIdx((i) => i + 1);
+        } else {
+          soundEngine.playClick();
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [result, isTyping, isLast, onClose]);
+
+  if (!result || !currentLine) return null;
+
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-3 z-[95] flex justify-center px-3 sm:bottom-5"
+    >
+      <div
+        role="dialog"
+        aria-modal="false"
+        aria-label={`奇遇彩蛋：${result.cameo.title}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleAdvance();
+        }}
+        className="pointer-events-auto w-full max-w-2xl cursor-pointer border-[3px] border-[#3b1e0a] bg-[#fff7e2]/96 p-3 text-[#2d1609] shadow-[5px_5px_0_rgba(24,12,5,0.68)]"
+      >
+        {/* Top Cameo Title & Reward Ribbon */}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-[#d4ae76] pb-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#451a03]">
+              <PixelUiIcon name={result.cameo.icon} size={11} />
+              <span>奇遇彩蛋 · {result.cameo.title}</span>
+            </span>
+            {result.isSecretVariant && (
+              <span className="inline-flex items-center gap-1 border border-[#7c3aed] bg-[#ede9fe] px-1.5 py-0.5 text-[10px] font-black text-[#4c1d95]">
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>限定条件触发</span>
+              </span>
+            )}
+            {result.isFirstDiscovery && (
+              <span className="inline-flex items-center gap-1 border border-[#15803d] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] font-black text-[#14532d]">
+                <PixelUiIcon name="honey" size={11} />
+                <span>首次发现 +{result.rewardCoins} 蜜罐币 ({result.totalDiscovered}/12)</span>
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundEngine.playClick();
+              onClose();
+            }}
+            aria-label="关闭奇遇对话"
+            className="flex h-6 w-6 items-center justify-center border border-[#7c4a1d] bg-[#f3dfc0] text-[#451a03] hover:bg-[#fde68a]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Portrait + Dialogue Body */}
+        <div className="flex items-start gap-3">
+          <PixelPortrait
+            npcId={currentLine.speakerId}
+            speakerName={currentLine.speakerName}
+            expression={currentLine.expression}
+            dialogueText={currentLine.text}
+            size="md"
+            tone="amber"
+          />
+
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-black text-[#451a03]">
+                  {currentLine.speakerName}
+                </span>
+                <span className="text-[10px] font-bold text-[#8c5a2b]">
+                  · {result.cameo.zoneLabel}
+                </span>
+              </div>
+              <span className="font-mono text-[10px] font-bold text-[#8c5a2b]">
+                {lineIdx + 1} / {result.lines.length}
+              </span>
+            </div>
+
+            <p className="min-h-[40px] text-xs leading-relaxed font-bold text-[#3d2210] sm:text-[13px]">
+              {visibleText}
+            </p>
+
+            <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold text-[#8c5a2b]">
+              <span>点击对话框或按 Space 继续 · ESC 关闭</span>
+              <span className="inline-flex items-center gap-1 border border-[#b45309]/60 bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                <PixelUiIcon name="play" size={10} />
+                <span>{isLast ? '收进手账' : '下一句'}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default FriendCameoDialogCard;

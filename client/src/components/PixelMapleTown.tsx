@@ -50,6 +50,16 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
+import { getFriendBondInfo } from '../lib/friendBonding';
+import {
+  FRIEND_CAMEO_CHANGED_EVENT,
+  isFriendCameoDiscovered,
+  triggerFriendCameo,
+  type FriendCameoId,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 
 export interface PixelMapleTownProps {
   character: CharacterConfig;
@@ -96,6 +106,138 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
+interface MapleCameoSpot {
+  readonly id: FriendCameoId;
+  readonly spriteId: string;
+  readonly species: CharacterConfig['species'];
+  readonly keepWhenSameSpecies: boolean;
+  readonly name: string;
+  readonly accent: string;
+  readonly x: number;
+  readonly y: number;
+  readonly walkX: number;
+  readonly walkY: number;
+  readonly facing: 'left' | 'right';
+}
+
+const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
+  {
+    id: 'maple_mingsu_cap',
+    spriteId: 'town_mingsu',
+    species: 'mingsu',
+    keepWhenSameSpecies: true,
+    name: '溟溯',
+    accent: '#facc15',
+    x: 174,
+    y: 288,
+    walkX: 158,
+    walkY: 288,
+    facing: 'right',
+  },
+  {
+    id: 'maple_rfcui_lantern',
+    spriteId: 'town_rf_cuimingzhe',
+    species: 'rf_cui',
+    keepWhenSameSpecies: false,
+    name: '崔铭哲',
+    accent: '#60a5fa',
+    x: 392,
+    y: 314,
+    walkX: 376,
+    walkY: 314,
+    facing: 'left',
+  },
+];
+
+function isMapleCameoVisible(cameo: MapleCameoSpot, playerSpecies: CharacterConfig['species']): boolean {
+  return cameo.keepWhenSameSpecies || playerSpecies !== cameo.species;
+}
+
+function drawMapleCameoNamePill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  accent: string,
+  undiscovered: boolean,
+  timeMs: number,
+  showFullPill: boolean
+) {
+  const cx = Math.round(x);
+  const topY = Math.round(y - 52);
+
+  if (!showFullPill) {
+    if (!undiscovered) return;
+    const pulse = Math.floor(timeMs / 280) % 2;
+    const sy = topY - (pulse === 0 ? 1 : 0);
+    ctx.save();
+    ctx.fillStyle = '#2b1014';
+    ctx.fillRect(cx - 2, sy - 2, 5, 5);
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+    ctx.fillRect(cx - 1, sy - 2, 3, 5);
+    ctx.fillRect(cx - 2, sy - 1, 5, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(cx, sy, 1, 1);
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.font = 'bold 7px "ArkPixel", monospace';
+  const textW = Math.ceil(ctx.measureText(label).width);
+  const diamondW = 6;
+  const sparkW = undiscovered ? 7 : 0;
+  const padX = 5;
+  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+  const pillH = 13;
+  const bx = Math.round(cx - pillW / 2);
+  const by = Math.round(y - 65);
+
+  ctx.fillStyle = 'rgba(24, 8, 10, 0.72)';
+  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+
+  ctx.fillStyle = 'rgba(43, 16, 20, 0.95)';
+  ctx.fillRect(bx, by, pillW, pillH);
+
+  const borderColor = undiscovered ? '#fde047' : accent;
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(bx, by, pillW, 1);
+  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+  ctx.fillRect(bx, by, 1, pillH);
+  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+
+  ctx.fillRect(cx - 1, by + pillH, 3, 1);
+  ctx.fillRect(cx, by + pillH + 1, 1, 1);
+
+  // Crisp 4x4 pixel diamond
+  const dx = bx + padX;
+  const dy = by + 4;
+  ctx.fillStyle = accent;
+  ctx.fillRect(dx + 1, dy, 2, 1);
+  ctx.fillRect(dx, dy + 1, 4, 2);
+  ctx.fillRect(dx + 1, dy + 3, 2, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+
+  ctx.fillStyle = '#fff7ed';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, dx + diamondW, by + 7);
+
+  if (undiscovered) {
+    const sx = bx + pillW - padX - 2;
+    const sy = by + 6;
+    const pulse = Math.floor(timeMs / 240) % 2;
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+    ctx.fillRect(sx - 1, sy, 3, 1);
+    ctx.fillRect(sx, sy - 1, 1, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+
+  ctx.restore();
+}
+
 export function PixelMapleTown({
   character,
   pet,
@@ -128,6 +270,7 @@ export function PixelMapleTown({
   const [npcQuoteIdx, setNpcQuoteIdx] = useState(0);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [cameoResult, setCameoResult] = useState<TriggerCameoResult | null>(null);
 
   // Mutable animation refs for silky 60fps loop
   const avatarRef = useRef({ x: 108, y: 294, facing: 'right' as 'left' | 'right', moving: false });
@@ -140,6 +283,7 @@ export function PixelMapleTown({
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<MapleHotspotDef | null>(null);
   const pendingNpcRef = useRef<'fox_miko' | null>(null);
+  const pendingCameoRef = useRef<MapleCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -151,6 +295,11 @@ export function PixelMapleTown({
 
   const hoveredIdRef = useRef<string | null>(null);
   const activePanelRef = useRef<ActiveMaplePanel>(null);
+  const cameoResultRef = useRef<TriggerCameoResult | null>(null);
+  const cameoDiscoveredRef = useRef<Record<string, boolean>>({
+    maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),
+    maple_rfcui_lantern: isFriendCameoDiscovered('maple_rfcui_lantern'),
+  });
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
@@ -158,6 +307,7 @@ export function PixelMapleTown({
 
   hoveredIdRef.current = hoveredId;
   activePanelRef.current = activePanel;
+  cameoResultRef.current = cameoResult;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
@@ -240,6 +390,40 @@ export function PixelMapleTown({
 
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
+
+  // Preload NB3 cameo friend sprites & sync discovery markers
+  useEffect(() => {
+    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe']);
+    const syncCameos = () => {
+      cameoDiscoveredRef.current = {
+        maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),
+        maple_rfcui_lantern: isFriendCameoDiscovered('maple_rfcui_lantern'),
+      };
+    };
+    syncCameos();
+    window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+    return () => window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+  }, []);
+
+  const triggerMapleCameo = useCallback((cameo: MapleCameoSpot) => {
+    const secretConditionMet =
+      cameo.id === 'maple_mingsu_cap' &&
+      (characterRef.current.species === 'mingsu' || getFriendBondInfo('mingsu').isMax);
+    const result = triggerFriendCameo(cameo.id, { secretConditionMet });
+    cameoDiscoveredRef.current[cameo.id] = true;
+    setCoins(getTownHoneyCoins());
+    vfxRef.current.spawnSparkBurst(cameo.x, cameo.y - 24, cameo.accent, 12);
+    if (result.isFirstDiscovery) {
+      koiRef.current?.burst(cameo.x / MAPLE_W, (cameo.y - 20) / MAPLE_H, '#fde047', {
+        count: 22,
+        withPaw: true,
+      });
+    }
+    setCameoResult(result);
+  }, []);
+
+  const triggerMapleCameoRef = useRef(triggerMapleCameo);
+  triggerMapleCameoRef.current = triggerMapleCameo;
 
   // Subscribe to BGM status, unified Honey Coin updates & maple_parade purification status
   useEffect(() => {
@@ -418,12 +602,14 @@ export function PixelMapleTown({
   openFoxMikoDialogRef.current = openFoxMikoDialog;
 
   const handleHotspotClick = (spot: MapleHotspotDef, immediate = false) => {
+    if (cameoResult) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
       activateHotspot(spot);
       return;
     }
@@ -432,10 +618,12 @@ export function PixelMapleTown({
     pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
     pendingNpcRef.current = null;
+    pendingCameoRef.current = null;
     soundEngine.playClick();
   };
 
   const handleFoxMikoClick = () => {
+    if (cameoResult) return;
     const av = avatarRef.current;
     const tx = 518;
     const ty = 282;
@@ -443,6 +631,7 @@ export function PixelMapleTown({
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
       openFoxMikoDialog();
       return;
     }
@@ -451,6 +640,27 @@ export function PixelMapleTown({
     pathQueueRef.current = path.length > 0 ? path : [{ x: tx, y: ty }];
     pendingHotspotRef.current = null;
     pendingNpcRef.current = 'fox_miko';
+    pendingCameoRef.current = null;
+    soundEngine.playClick();
+  };
+
+  const handleCameoClick = (cameo: MapleCameoSpot) => {
+    if (activePanel || cameoResult) return;
+    const av = avatarRef.current;
+    if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
+      triggerMapleCameo(cameo);
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(av.x, av.y, cameo.walkX, cameo.walkY, MAPLE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: cameo.walkX, y: cameo.walkY }];
+    pendingHotspotRef.current = null;
+    pendingNpcRef.current = null;
+    pendingCameoRef.current = cameo;
     soundEngine.playClick();
   };
 
@@ -459,7 +669,9 @@ export function PixelMapleTown({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
-        if (activePanelRef.current) {
+        if (cameoResultRef.current) {
+          setCameoResult(null);
+        } else if (activePanelRef.current) {
           setActivePanel(null);
         } else if (playerActionRef.current) {
           soundEngine.playClick();
@@ -468,7 +680,7 @@ export function PixelMapleTown({
         return;
       }
 
-      if (activePanelRef.current) return;
+      if (activePanelRef.current || cameoResultRef.current) return;
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -478,8 +690,26 @@ export function PixelMapleTown({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;
-      } else if (k === 'e' || k === 'enter') {
+        pendingCameoRef.current = null;
+      } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
+        let closestCameo: MapleCameoSpot | null = null;
+        let bestCameo = 66;
+        for (const cm of MAPLE_CAMEOS) {
+          if (!isMapleCameoVisible(cm, characterRef.current.species)) continue;
+          const d = Math.hypot(av.x - cm.x, av.y - cm.y);
+          if (d < bestCameo) {
+            bestCameo = d;
+            closestCameo = cm;
+          }
+        }
+        if (k === ' ') {
+          if (closestCameo) {
+            e.preventDefault();
+            triggerMapleCameoRef.current(closestCameo);
+          }
+          return;
+        }
         let closest: MapleHotspotDef | null = null;
         let closestNpc: 'fox_miko' | null = null;
         let best = 66;
@@ -497,7 +727,10 @@ export function PixelMapleTown({
           closest = null;
           closestNpc = 'fox_miko';
         }
-        if (closestNpc === 'fox_miko') {
+        if (closestCameo && bestCameo <= best) {
+          e.preventDefault();
+          triggerMapleCameoRef.current(closestCameo);
+        } else if (closestNpc === 'fox_miko') {
           e.preventDefault();
           openFoxMikoDialogRef.current();
         } else if (closest) {
@@ -545,7 +778,7 @@ export function PixelMapleTown({
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
-      } else if (!activePanelRef.current) {
+      } else if (!activePanelRef.current && !cameoResultRef.current) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
@@ -587,6 +820,10 @@ export function PixelMapleTown({
               } else if (pendingNpcRef.current === 'fox_miko') {
                 pendingNpcRef.current = null;
                 openFoxMikoDialogRef.current();
+              } else if (pendingCameoRef.current) {
+                const cameo = pendingCameoRef.current;
+                pendingCameoRef.current = null;
+                triggerMapleCameoRef.current(cameo);
               }
             }
           } else {
@@ -622,6 +859,12 @@ export function PixelMapleTown({
                   } else if (pendingNpcRef.current === 'fox_miko') {
                     pendingNpcRef.current = null;
                     openFoxMikoDialogRef.current();
+                  } else if (pendingCameoRef.current) {
+                    const cameo = pendingCameoRef.current;
+                    pendingCameoRef.current = null;
+                    if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 95) {
+                      triggerMapleCameoRef.current(cameo);
+                    }
                   }
                 }
               }
@@ -632,6 +875,10 @@ export function PixelMapleTown({
         }
       } else {
         av.moving = false;
+      }
+
+      if (av.moving) {
+        soundEngine.playFootstep('stone');
       }
 
       // Collision-aware companion pet autumn follow (crosses drum bridge over koi stream cleanly!)
@@ -838,6 +1085,41 @@ export function PixelMapleTown({
             },
           ];
 
+          for (const cameo of MAPLE_CAMEOS) {
+            if (!isMapleCameoVisible(cameo, characterRef.current.species)) continue;
+            drawables.push({
+              y: cameo.y,
+              draw: () => {
+                const dist = Math.hypot(av.x - cameo.x, av.y - cameo.y);
+                const facing: 'left' | 'right' =
+                  dist < 72 ? (av.x < cameo.x ? 'left' : 'right') : cameo.facing;
+                const isHover = hoveredIdRef.current === `cameo_${cameo.id}`;
+                const isNear = dist < 66;
+                drawNb3Sprite(ctx, cameo.spriteId, cameo.x, cameo.y, {
+                  facing,
+                  moving: false,
+                  timeMs: now,
+                  scale: 1,
+                  entityKey: `maple_${cameo.id}`,
+                  shadowHalfW: 11,
+                  isHovered: isHover,
+                });
+                if (!activeAction) {
+                  drawMapleCameoNamePill(
+                    ctx,
+                    cameo.x,
+                    cameo.y,
+                    cameo.name,
+                    cameo.accent,
+                    !cameoDiscoveredRef.current[cameo.id],
+                    now,
+                    isHover || isNear
+                  );
+                }
+              },
+            });
+          }
+
           drawables.sort((a, b) => a.y - b.y);
           for (const d of drawables) {
             d.draw();
@@ -858,7 +1140,7 @@ export function PixelMapleTown({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activePanel) return;
+    if (activePanel || cameoResult) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -883,6 +1165,7 @@ export function PixelMapleTown({
     const ty = Math.max(260, Math.min(MAPLE_H - 12, y));
     pendingHotspotRef.current = null;
     pendingNpcRef.current = null;
+    pendingCameoRef.current = null;
     const av = avatarRef.current;
     const path = computeWalkPath(av.x, av.y, tx, ty, MAPLE_COLLISION, 8);
     if (path.length > 0) {
@@ -1150,6 +1433,30 @@ export function PixelMapleTown({
                 </g>
               );
             })}
+
+            {/* Cross-Scene Friend Cameo Hitboxes (1:1 aligned with canvas NB3 sprites) */}
+            {MAPLE_CAMEOS.filter((cm) => isMapleCameoVisible(cm, character.species)).map((cm) => (
+              <rect
+                key={cm.id}
+                x={cm.x - 17}
+                y={cm.y - 48}
+                width={34}
+                height={50}
+                rx="4"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId(`cameo_${cm.id}`)}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === `cameo_${cm.id}` ? null : prev))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCameoClick(cm);
+                }}
+              >
+                <title>{cm.name}</title>
+              </rect>
+            ))}
           </svg>
         </div>
       </div>
@@ -1638,6 +1945,8 @@ export function PixelMapleTown({
           </div>
         </div>
       )}
+
+      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
     </div>
   );
 }

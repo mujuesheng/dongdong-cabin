@@ -22,6 +22,15 @@ import {
   getFriendMemoryKeepsake,
   loadUnlockedFriendMemories,
 } from './FriendBondMemoryModal';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  FRIEND_CAMEO_CHANGED_EVENT,
+  FRIEND_CAMEO_DEFS,
+  loadFriendCameoSave,
+  type FriendCameoDef,
+  type FriendCameoSaveState,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -363,6 +372,10 @@ export function TownPassportModal({
   const [selectedAxisKey, setSelectedAxisKey] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<FriendBondId | null>(null);
   const [memoryFriendId, setMemoryFriendId] = useState<FriendBondId | null>(null);
+  const [cameoSave, setCameoSave] = useState<FriendCameoSaveState>(() =>
+    loadFriendCameoSave()
+  );
+  const [replayCameo, setReplayCameo] = useState<TriggerCameoResult | null>(null);
   const [bondVersion, setBondVersion] = useState(0);
   const [loopVersion, setLoopVersion] = useState(0);
 
@@ -374,6 +387,7 @@ export function TownPassportModal({
 
   const refreshProfile = useCallback(() => {
     setProfile(computePassportProfile());
+    setCameoSave(loadFriendCameoSave());
     setLoopVersion((v) => v + 1);
   }, []);
 
@@ -390,7 +404,10 @@ export function TownPassportModal({
 
   // Recompute live data whenever the Passport opens or storage updates
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setReplayCameo(null);
+      return;
+    }
     refreshProfile();
 
     const handleRefresh = () => {
@@ -402,6 +419,7 @@ export function TownPassportModal({
     window.addEventListener('dongdong:coins-changed', handleRefresh);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('storage', handleRefresh);
@@ -412,6 +430,7 @@ export function TownPassportModal({
       window.removeEventListener('dongdong:coins-changed', handleRefresh);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
     };
   }, [open, refreshProfile]);
@@ -615,6 +634,27 @@ export function TownPassportModal({
     [refreshProfile, flashActionToast]
   );
 
+  const handleReplayCameo = useCallback(
+    (cameo: FriendCameoDef, hasSecret: boolean) => {
+      soundEngine.playPageTurn();
+      const isSecretVariant = Boolean(
+        hasSecret && cameo.secretLines && cameo.secretLines.length > 0
+      );
+      setReplayCameo({
+        cameo,
+        lines:
+          isSecretVariant && cameo.secretLines
+            ? cameo.secretLines
+            : cameo.defaultLines,
+        isFirstDiscovery: false,
+        isSecretVariant,
+        rewardCoins: 0,
+        totalDiscovered: cameoSave.discoveredIds.length,
+      });
+    },
+    [cameoSave.discoveredIds.length]
+  );
+
   const handleEquipTitle = useCallback(
     (title: PassportTitleDef, unlocked: boolean) => {
       if (!unlocked) {
@@ -719,7 +759,7 @@ export function TownPassportModal({
               aria-selected={activeTab === 'archive'}
               data-active={activeTab === 'archive' ? 'true' : undefined}
               onClick={() => {
-                soundEngine.playClick();
+                soundEngine.playPageTurn();
                 setActiveTab('archive');
               }}
               className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
@@ -736,7 +776,7 @@ export function TownPassportModal({
               aria-selected={activeTab === 'story'}
               data-active={activeTab === 'story' ? 'true' : undefined}
               onClick={() => {
-                soundEngine.playClick();
+                soundEngine.playPageTurn();
                 setActiveTab('story');
               }}
               className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
@@ -761,7 +801,7 @@ export function TownPassportModal({
               aria-selected={activeTab === 'prosperity'}
               data-active={activeTab === 'prosperity' ? 'true' : undefined}
               onClick={() => {
-                soundEngine.playClick();
+                soundEngine.playPageTurn();
                 setActiveTab('prosperity');
               }}
               className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
@@ -1367,6 +1407,103 @@ export function TownPassportModal({
                 );
               })}
             </div>
+
+            {/* 12 Cross-Scene Friend Cameo Easter Eggs Collection Tracker */}
+            <div className="mt-4 border-t-2 border-dashed border-[#c8a26a] pt-3.5">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <PixelUiIcon name="sparkle" size={15} />
+                  <div>
+                    <h4 className="text-xs font-black tracking-wide text-[#3b210e] sm:text-sm">
+                      小镇奇遇彩蛋收集 {cameoSave.discoveredIds.length} / {FRIEND_CAMEO_DEFS.length}
+                    </h4>
+                    <p className="text-[10px] font-semibold text-[#754a26]">
+                      造访外域城镇、小屋庭院与夜间建筑偶遇亲友彩蛋，首次发现奖励 +35 蜜罐币
+                    </p>
+                  </div>
+                </div>
+                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                  已发现 {cameoSave.discoveredIds.length} / {FRIEND_CAMEO_DEFS.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {FRIEND_CAMEO_DEFS.map((cameo) => {
+                  const discovered = cameoSave.discoveredIds.includes(cameo.id);
+                  const hasSecret = cameoSave.secretTriggeredIds.includes(cameo.id);
+
+                  if (!discovered) {
+                    return (
+                      <div
+                        key={cameo.id}
+                        className="flex flex-col justify-between gap-1.5 border-2 border-dashed border-[#b88246] bg-[#efe1c2]/80 p-2.5 text-left opacity-90"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black text-[#785a3a]">
+                            <PixelUiIcon name="lock" size={12} className="shrink-0 opacity-80" />
+                            <span className="truncate">未发现奇遇</span>
+                          </span>
+                          <span className="shrink-0 border border-[#b88246]/70 bg-[#e6d5b3] px-1.5 py-0.5 text-[9px] font-bold text-[#754a26]">
+                            {cameo.zoneLabel}
+                          </span>
+                        </div>
+                        <p className="text-[10px] leading-snug font-semibold text-[#754a26]">
+                          线索：{cameo.clueHint}
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={cameo.id}
+                      className="px-card flex flex-col justify-between gap-2 bg-[#fef9c3]/85 p-2.5 text-left ring-1 ring-[#d97706]/65 ring-inset"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#b45309] bg-[#fde047]">
+                              <PixelUiIcon name={cameo.icon} size={13} />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1">
+                                <span className="truncate text-xs font-black text-[#3b210e]">
+                                  {cameo.title}
+                                </span>
+                                <PixelUiIcon name="check" size={11} className="shrink-0" />
+                              </div>
+                              <div className="text-[9px] font-bold text-[#8c5a2b]">
+                                {cameo.zoneLabel}
+                              </div>
+                            </div>
+                          </div>
+
+                          {hasSecret && (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#7c3aed] bg-[#ede9fe] px-1.5 py-0.5 text-[9px] font-black text-[#4c1d95]">
+                              <PixelUiIcon name="sparkle" size={9} />
+                              <span>限定彩蛋</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-[10px] leading-snug font-semibold text-[#5c3518]">
+                          {cameo.summary}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleReplayCameo(cameo, hasSecret)}
+                        className="px-btn w-full !min-h-[24px] !px-2 text-[10px]"
+                      >
+                        <PixelUiIcon name="play" size={10} />
+                        <span>重温对话</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </section>
           </>
           )}
@@ -1772,6 +1909,11 @@ export function TownPassportModal({
         open={memoryFriendId !== null}
         friendId={memoryFriendId}
         onClose={() => setMemoryFriendId(null)}
+      />
+
+      <FriendCameoDialogCard
+        result={replayCameo}
+        onClose={() => setReplayCameo(null)}
       />
     </div>
   );

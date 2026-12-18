@@ -78,6 +78,15 @@ import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
+import {
+  FRIEND_CAMEO_CHANGED_EVENT,
+  isFriendCameoDiscovered,
+  triggerFriendCameo,
+  type FriendCameoId,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 
 export interface PixelSeasideTownProps {
   skyMode: SkyMode;
@@ -124,6 +133,131 @@ const SEASIDE_DIRECT_DOORS = [
   { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 264 },
   { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 578, walkY: 274 },
 ] as const;
+
+interface SeasideCameoSpot {
+  readonly id: FriendCameoId;
+  readonly spriteId: string;
+  readonly species: CharacterConfig['species'];
+  readonly name: string;
+  readonly accent: string;
+  readonly x: number;
+  readonly y: number;
+  readonly walkX: number;
+  readonly walkY: number;
+  readonly facing: 'left' | 'right';
+}
+
+const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
+  {
+    id: 'seaside_lingxun_windchime',
+    spriteId: 'town_lingxun',
+    species: 'lingxun',
+    name: '凌巽',
+    accent: '#38bdf8',
+    x: 446,
+    y: 244,
+    walkX: 430,
+    walkY: 244,
+    facing: 'left',
+  },
+  {
+    id: 'seaside_xiaoyu_sketch',
+    spriteId: 'town_xiaoyu',
+    species: 'xiaoyu',
+    name: '萧羽',
+    accent: '#7dd3fc',
+    x: 504,
+    y: 312,
+    walkX: 488,
+    walkY: 312,
+    facing: 'left',
+  },
+];
+
+function drawCameoNamePill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  accent: string,
+  undiscovered: boolean,
+  timeMs: number,
+  showFullPill: boolean
+) {
+  const cx = Math.round(x);
+  const topY = Math.round(y - 52);
+
+  if (!showFullPill) {
+    if (!undiscovered) return;
+    const pulse = Math.floor(timeMs / 280) % 2;
+    const sy = topY - (pulse === 0 ? 1 : 0);
+    ctx.save();
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(cx - 2, sy - 2, 5, 5);
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+    ctx.fillRect(cx - 1, sy - 2, 3, 5);
+    ctx.fillRect(cx - 2, sy - 1, 5, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(cx, sy, 1, 1);
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.font = 'bold 7px "ArkPixel", monospace';
+  const textW = Math.ceil(ctx.measureText(label).width);
+  const diamondW = 6;
+  const sparkW = undiscovered ? 7 : 0;
+  const padX = 5;
+  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+  const pillH = 13;
+  const bx = Math.round(cx - pillW / 2);
+  const by = Math.round(y - 65);
+
+  ctx.fillStyle = 'rgba(8, 12, 22, 0.72)';
+  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+
+  ctx.fillStyle = 'rgba(14, 22, 38, 0.94)';
+  ctx.fillRect(bx, by, pillW, pillH);
+
+  const borderColor = undiscovered ? '#fde047' : accent;
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(bx, by, pillW, 1);
+  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+  ctx.fillRect(bx, by, 1, pillH);
+  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+
+  ctx.fillRect(cx - 1, by + pillH, 3, 1);
+  ctx.fillRect(cx, by + pillH + 1, 1, 1);
+
+  // Crisp 4x4 pixel diamond
+  const dx = bx + padX;
+  const dy = by + 4;
+  ctx.fillStyle = accent;
+  ctx.fillRect(dx + 1, dy, 2, 1);
+  ctx.fillRect(dx, dy + 1, 4, 2);
+  ctx.fillRect(dx + 1, dy + 3, 2, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+
+  ctx.fillStyle = '#fef9c3';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, dx + diamondW, by + 7);
+
+  if (undiscovered) {
+    const sx = bx + pillW - padX - 2;
+    const sy = by + 6;
+    const pulse = Math.floor(timeMs / 240) % 2;
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+    ctx.fillRect(sx - 1, sy, 3, 1);
+    ctx.fillRect(sx, sy - 1, 1, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+
+  ctx.restore();
+}
 
 /** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=552, y=264). */
 function drawBoardwalkCafeChair(ctx: CanvasRenderingContext2D, highlighted: boolean) {
@@ -278,6 +412,7 @@ export function PixelSeasideTown({
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
+  const [cameoResult, setCameoResult] = useState<TriggerCameoResult | null>(null);
 
   // Scenic train cutscene ONLY when arriving directly from station/train (never when exiting a seaside building!)
   const [trainCutscene, setTrainCutscene] = useState<TrainCutsceneMode>(() =>
@@ -350,6 +485,7 @@ export function PixelSeasideTown({
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<SeasideHotspotDef | null>(null);
+  const pendingCameoRef = useRef<SeasideCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
@@ -360,6 +496,11 @@ export function PixelSeasideTown({
   const hoveredIdRef = useRef<string | null>(null);
   const diggingPoolRef = useRef<number | null>(null);
   const activePanelRef = useRef<ActivePanel>(null);
+  const cameoResultRef = useRef<TriggerCameoResult | null>(null);
+  const cameoDiscoveredRef = useRef<Record<string, boolean>>({
+    seaside_lingxun_windchime: isFriendCameoDiscovered('seaside_lingxun_windchime'),
+    seaside_xiaoyu_sketch: isFriendCameoDiscovered('seaside_xiaoyu_sketch'),
+  });
   const k404LoungeOpenRef = useRef<boolean>(false);
   const trainCutsceneRef = useRef<TrainCutsceneMode>(playArrivalCutscene ? 'arrival' : null);
   const skyModeRef = useRef<SkyMode>(skyMode);
@@ -371,6 +512,7 @@ export function PixelSeasideTown({
   hoveredIdRef.current = hoveredId;
   diggingPoolRef.current = diggingPool;
   activePanelRef.current = activePanel;
+  cameoResultRef.current = cameoResult;
   k404LoungeOpenRef.current = k404LoungeOpen;
   trainCutsceneRef.current = trainCutscene;
   skyModeRef.current = skyMode;
@@ -443,6 +585,42 @@ export function PixelSeasideTown({
 
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
+
+  // Preload NB3 cameo friend sprites & sync discovery markers
+  useEffect(() => {
+    preloadNb3Sprites(['town_lingxun', 'town_xiaoyu']);
+    const syncCameos = () => {
+      cameoDiscoveredRef.current = {
+        seaside_lingxun_windchime: isFriendCameoDiscovered('seaside_lingxun_windchime'),
+        seaside_xiaoyu_sketch: isFriendCameoDiscovered('seaside_xiaoyu_sketch'),
+      };
+    };
+    syncCameos();
+    window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+    return () => window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+  }, []);
+
+  const triggerSeasideCameo = useCallback((cameo: SeasideCameoSpot) => {
+    setMoreMenuOpen(false);
+    setEmoteBarOpen(false);
+    const secretConditionMet =
+      cameo.id === 'seaside_lingxun_windchime' &&
+      (skyModeRef.current === 'sunset' || skyModeRef.current === 'night');
+    const result = triggerFriendCameo(cameo.id, { secretConditionMet });
+    cameoDiscoveredRef.current[cameo.id] = true;
+    setCoins(getTownHoneyCoins());
+    vfxRef.current.spawnSparkBurst(cameo.x, cameo.y - 24, cameo.accent, 12);
+    if (result.isFirstDiscovery) {
+      koiRef.current?.burst(cameo.x / SEASIDE_W, (cameo.y - 20) / SEASIDE_H, '#fde047', {
+        count: 22,
+        withPaw: true,
+      });
+    }
+    setCameoResult(result);
+  }, []);
+
+  const triggerSeasideCameoRef = useRef(triggerSeasideCameo);
+  triggerSeasideCameoRef.current = triggerSeasideCameo;
 
   // Refresh lighthouse purification status on mount & whenever returning from lighthouse_mystery
   useEffect(() => {
@@ -672,12 +850,13 @@ export function PixelSeasideTown({
   activateHotspotRef.current = activateHotspot;
 
   const handleHotspotClick = (spot: SeasideHotspotDef, immediate = false) => {
-    if (trainCutscene) return;
+    if (trainCutscene || cameoResult) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
+      pendingCameoRef.current = null;
       activateHotspot(spot);
       return;
     }
@@ -685,6 +864,25 @@ export function PixelSeasideTown({
     const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, SEASIDE_COLLISION, 8);
     pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
+    pendingCameoRef.current = null;
+    soundEngine.playClick();
+  };
+
+  const handleCameoClick = (cameo: SeasideCameoSpot) => {
+    if (trainCutscene || activePanel || cameoResult) return;
+    const av = avatarRef.current;
+    if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingCameoRef.current = null;
+      triggerSeasideCameo(cameo);
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(av.x, av.y, cameo.walkX, cameo.walkY, SEASIDE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: cameo.walkX, y: cameo.walkY }];
+    pendingHotspotRef.current = null;
+    pendingCameoRef.current = cameo;
     soundEngine.playClick();
   };
 
@@ -693,7 +891,9 @@ export function PixelSeasideTown({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
-        if (k404LoungeOpenRef.current) {
+        if (cameoResultRef.current) {
+          setCameoResult(null);
+        } else if (k404LoungeOpenRef.current) {
           setK404LoungeOpen(false);
         } else if (trainCutsceneRef.current === 'arrival') {
           setTrainCutscene(null);
@@ -709,7 +909,7 @@ export function PixelSeasideTown({
         return;
       }
 
-      if (activePanelRef.current || k404LoungeOpenRef.current || trainCutsceneRef.current) return;
+      if (activePanelRef.current || cameoResultRef.current || k404LoungeOpenRef.current || trainCutsceneRef.current) return;
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -718,8 +918,26 @@ export function PixelSeasideTown({
         keysRef.current.add(k);
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
-      } else if (k === 'e' || k === 'enter') {
+        pendingCameoRef.current = null;
+      } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
+        let closestCameo: SeasideCameoSpot | null = null;
+        let bestCameo = 66;
+        for (const cm of SEASIDE_CAMEOS) {
+          if (characterRef.current.species === cm.species) continue;
+          const d = Math.hypot(av.x - cm.x, av.y - cm.y);
+          if (d < bestCameo) {
+            bestCameo = d;
+            closestCameo = cm;
+          }
+        }
+        if (k === ' ') {
+          if (closestCameo) {
+            e.preventDefault();
+            triggerSeasideCameoRef.current(closestCameo);
+          }
+          return;
+        }
         let closestDoor: (typeof SEASIDE_DIRECT_DOORS)[number] | null = null;
         let bestDoor = 28;
         for (const door of SEASIDE_DIRECT_DOORS) {
@@ -738,7 +956,10 @@ export function PixelSeasideTown({
             closest = sp;
           }
         }
-        if (closestDoor && (!closest || bestDoor <= best)) {
+        if (closestCameo && (!closestDoor || bestCameo <= bestDoor) && (!closest || bestCameo <= best)) {
+          e.preventDefault();
+          triggerSeasideCameoRef.current(closestCameo);
+        } else if (closestDoor && (!closest || bestDoor <= best)) {
           e.preventDefault();
           soundEngine.playDoorOpen();
           onChangeZoneRef.current(closestDoor.zone);
@@ -802,7 +1023,7 @@ export function PixelSeasideTown({
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
-      } else if (!activePanelRef.current && !k404LoungeOpenRef.current && !trainCutsceneRef.current) {
+      } else if (!activePanelRef.current && !cameoResultRef.current && !k404LoungeOpenRef.current && !trainCutsceneRef.current) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
@@ -830,10 +1051,16 @@ export function PixelSeasideTown({
             av.y = wp.y;
             pathQueueRef.current.shift();
             av.moving = pathQueueRef.current.length > 0;
-            if (pathQueueRef.current.length === 0 && pendingHotspotRef.current) {
-              const spot = pendingHotspotRef.current;
-              pendingHotspotRef.current = null;
-              activateHotspotRef.current(spot);
+            if (pathQueueRef.current.length === 0) {
+              if (pendingHotspotRef.current) {
+                const spot = pendingHotspotRef.current;
+                pendingHotspotRef.current = null;
+                activateHotspotRef.current(spot);
+              } else if (pendingCameoRef.current) {
+                const cameo = pendingCameoRef.current;
+                pendingCameoRef.current = null;
+                triggerSeasideCameoRef.current(cameo);
+              }
             }
           } else {
             const speed = Math.min(dist, 134 * dt);
@@ -858,11 +1085,19 @@ export function PixelSeasideTown({
                 pathQueueRef.current = reroute;
               } else {
                 pathQueueRef.current.shift();
-                if (pathQueueRef.current.length === 0 && pendingHotspotRef.current) {
-                  const spot = pendingHotspotRef.current;
-                  pendingHotspotRef.current = null;
-                  if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 95) {
-                    activateHotspotRef.current(spot);
+                if (pathQueueRef.current.length === 0) {
+                  if (pendingHotspotRef.current) {
+                    const spot = pendingHotspotRef.current;
+                    pendingHotspotRef.current = null;
+                    if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 95) {
+                      activateHotspotRef.current(spot);
+                    }
+                  } else if (pendingCameoRef.current) {
+                    const cameo = pendingCameoRef.current;
+                    pendingCameoRef.current = null;
+                    if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 95) {
+                      triggerSeasideCameoRef.current(cameo);
+                    }
                   }
                 }
               }
@@ -873,6 +1108,14 @@ export function PixelSeasideTown({
         }
       } else {
         av.moving = false;
+      }
+
+      if (av.moving) {
+        const footSurface =
+          (av.x >= 340 && av.x <= 468 && av.y <= 296) || av.x <= 146 || av.x >= 480
+            ? 'wood'
+            : 'sand';
+        soundEngine.playFootstep(footSurface);
       }
 
       // Smooth collision-aware companion pet follow (never walks through waves, umbrella, or café tables!)
@@ -1056,6 +1299,41 @@ export function PixelSeasideTown({
               },
             },
           ];
+          for (const cameo of SEASIDE_CAMEOS) {
+            if (characterRef.current.species === cameo.species) continue;
+            overlayDrawables.push({
+              y: cameo.y,
+              draw: () => {
+                const dist = Math.hypot(av.x - cameo.x, av.y - cameo.y);
+                const facing: 'left' | 'right' =
+                  dist < 72 ? (av.x < cameo.x ? 'left' : 'right') : cameo.facing;
+                const isHover = hoveredIdRef.current === `cameo_${cameo.id}`;
+                const isNear = dist < 66;
+                drawNb3Sprite(ctx, cameo.spriteId, cameo.x, cameo.y, {
+                  facing,
+                  moving: false,
+                  timeMs: now,
+                  scale: 1,
+                  entityKey: `seaside_${cameo.id}`,
+                  shadowHalfW: 11,
+                  isHovered: isHover,
+                });
+                if (!activeAction) {
+                  drawCameoNamePill(
+                    ctx,
+                    cameo.x,
+                    cameo.y,
+                    cameo.name,
+                    cameo.accent,
+                    !cameoDiscoveredRef.current[cameo.id],
+                    now,
+                    isHover || isNear
+                  );
+                }
+              },
+            });
+          }
+
           overlayDrawables.sort((a, b) => a.y - b.y);
           for (const item of overlayDrawables) {
             item.draw();
@@ -1167,7 +1445,7 @@ export function PixelSeasideTown({
 
   // Handle clicking walkable ground or pet on SVG
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (trainCutscene || activePanel) return;
+    if (trainCutscene || activePanel || cameoResult) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -1193,6 +1471,7 @@ export function PixelSeasideTown({
     const tx = Math.max(22, Math.min(SEASIDE_W - 22, x));
     const ty = Math.max(232, Math.min(SEASIDE_H - 14, y));
     pendingHotspotRef.current = null;
+    pendingCameoRef.current = null;
     const av = avatarRef.current;
     const path = computeWalkPath(av.x, av.y, tx, ty, SEASIDE_COLLISION, 8);
     if (path.length > 0) {
@@ -1627,6 +1906,30 @@ export function PixelSeasideTown({
                 </>
               )}
             </g>
+
+            {/* Cross-Scene Friend Cameo Hitboxes (1:1 aligned with canvas NB3 sprites) */}
+            {SEASIDE_CAMEOS.filter((cm) => character.species !== cm.species).map((cm) => (
+              <rect
+                key={cm.id}
+                x={cm.x - 17}
+                y={cm.y - 48}
+                width={34}
+                height={50}
+                rx="4"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId(`cameo_${cm.id}`)}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === `cameo_${cm.id}` ? null : prev))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCameoClick(cm);
+                }}
+              >
+                <title>{cm.name}</title>
+              </rect>
+            ))}
           </svg>
         </div>
       </div>
@@ -2971,6 +3274,8 @@ export function PixelSeasideTown({
           }
         }}
       />
+
+      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
     </div>
   );
 }

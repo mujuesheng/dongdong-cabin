@@ -45,10 +45,16 @@ import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { soundEngine } from '../lib/sound';
-import { getLivingWorldSnapshot } from '../lib/livingNpcSchedule';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
+import {
+  FRIEND_CAMEO_CHANGED_EVENT,
+  isFriendCameoDiscovered,
+  triggerFriendCameo,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 
 export interface PixelAuroraTownProps {
   character: CharacterConfig;
@@ -88,6 +94,147 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
+const AURORA_RAMIAN_SPOT = {
+  id: 'aurora_ramian_snowbowl' as const,
+  spriteId: 'town_ramian_bluepanda',
+  species: 'ramian' as const,
+  name: '拉面',
+  accent: '#38bdf8',
+  x: 416,
+  y: 316,
+  walkX: 398,
+  walkY: 316,
+  facing: 'left' as const,
+};
+
+/** Crisp integer-pixel warm aurora snow-ramen steaming kettle stand beside Ramian (zero blur). */
+function drawAuroraSnowRamenStand(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
+  const cx = Math.round(x);
+  const by = Math.round(y);
+  ctx.save();
+  // Ground snow contact shadow
+  ctx.fillStyle = 'rgba(10, 22, 42, 0.34)';
+  ctx.fillRect(cx - 10, by - 2, 20, 4);
+  // Warm cedar legs & counter frame
+  ctx.fillStyle = '#3b1d0b';
+  ctx.fillRect(cx - 9, by - 14, 18, 13);
+  ctx.fillStyle = '#92400e';
+  ctx.fillRect(cx - 8, by - 13, 16, 11);
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(cx - 7, by - 12, 14, 3);
+  // Snow-dusted top counter ledge
+  ctx.fillStyle = '#291508';
+  ctx.fillRect(cx - 10, by - 16, 20, 3);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(cx - 9, by - 15, 18, 1);
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(cx - 9, by - 16, 5, 1);
+  ctx.fillRect(cx + 5, by - 16, 4, 1);
+  // Iron tonkotsu soup pot & glowing amber hearth underneath
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(cx - 5, by - 20, 10, 5);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(cx - 4, by - 19, 8, 2);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(cx - 3, by - 20, 6, 1);
+  const glow = Math.floor(timeMs / 260) % 2;
+  ctx.fillStyle = glow === 0 ? '#f97316' : '#fbbf24';
+  ctx.fillRect(cx - 4, by - 7, 8, 3);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(cx - 2, by - 6, 4, 1);
+  // Rising pixel broth steam puffs
+  const step = Math.floor(timeMs / 220) % 4;
+  ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
+  ctx.fillRect(cx - 2, by - 23 - step * 2, 2, 2);
+  ctx.fillRect(cx + 1, by - 25 - ((step + 2) % 4) * 2, 2, 2);
+  ctx.restore();
+}
+
+function drawAuroraCameoNamePill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  accent: string,
+  undiscovered: boolean,
+  timeMs: number,
+  showFullPill: boolean
+) {
+  const cx = Math.round(x);
+  const topY = Math.round(y - 52);
+
+  if (!showFullPill) {
+    if (!undiscovered) return;
+    const pulse = Math.floor(timeMs / 280) % 2;
+    const sy = topY - (pulse === 0 ? 1 : 0);
+    ctx.save();
+    ctx.fillStyle = '#0b1d36';
+    ctx.fillRect(cx - 2, sy - 2, 5, 5);
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#fbbf24';
+    ctx.fillRect(cx - 1, sy - 2, 3, 5);
+    ctx.fillRect(cx - 2, sy - 1, 5, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(cx, sy, 1, 1);
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.font = 'bold 7px "ArkPixel", monospace';
+  const textW = Math.ceil(ctx.measureText(label).width);
+  const diamondW = 6;
+  const sparkW = undiscovered ? 7 : 0;
+  const padX = 5;
+  const pillW = Math.max(36, padX * 2 + diamondW + textW + sparkW);
+  const pillH = 13;
+  const bx = Math.round(cx - pillW / 2);
+  const by = Math.round(y - 65);
+
+  ctx.fillStyle = 'rgba(6, 16, 32, 0.72)';
+  ctx.fillRect(bx + 1, by + 1, pillW, pillH);
+
+  ctx.fillStyle = 'rgba(11, 29, 54, 0.95)';
+  ctx.fillRect(bx, by, pillW, pillH);
+
+  const borderColor = undiscovered ? '#fde047' : accent;
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(bx, by, pillW, 1);
+  ctx.fillRect(bx, by + pillH - 1, pillW, 1);
+  ctx.fillRect(bx, by, 1, pillH);
+  ctx.fillRect(bx + pillW - 1, by, 1, pillH);
+
+  ctx.fillRect(cx - 1, by + pillH, 3, 1);
+  ctx.fillRect(cx, by + pillH + 1, 1, 1);
+
+  // Crisp 4x4 pixel diamond
+  const dx = bx + padX;
+  const dy = by + 4;
+  ctx.fillStyle = accent;
+  ctx.fillRect(dx + 1, dy, 2, 1);
+  ctx.fillRect(dx, dy + 1, 4, 2);
+  ctx.fillRect(dx + 1, dy + 3, 2, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(dx + 1, dy + 1, 1, 1);
+
+  ctx.fillStyle = '#ecfeff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, dx + diamondW, by + 7);
+
+  if (undiscovered) {
+    const sx = bx + pillW - padX - 2;
+    const sy = by + 6;
+    const pulse = Math.floor(timeMs / 240) % 2;
+    ctx.fillStyle = pulse === 0 ? '#fde047' : '#f59e0b';
+    ctx.fillRect(sx - 1, sy, 3, 1);
+    ctx.fillRect(sx, sy - 1, 1, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+
+  ctx.restore();
+}
+
 export function PixelAuroraTown({
   character,
   pet,
@@ -117,6 +264,7 @@ export function PixelAuroraTown({
   const [npcQuoteIdx, setNpcQuoteIdx] = useState(0);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [cameoResult, setCameoResult] = useState<TriggerCameoResult | null>(null);
 
   // Mutable animation refs for silky 60fps loop
   const avatarRef = useRef({ x: 112, y: 292, facing: 'right' as 'left' | 'right', moving: false });
@@ -128,7 +276,7 @@ export function PixelAuroraTown({
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<AuroraHotspotDef | null>(null);
-  const pendingNpcRef = useRef<'ranger' | null>(null);
+  const pendingNpcRef = useRef<'ranger' | 'ramian' | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -150,11 +298,10 @@ export function PixelAuroraTown({
   });
 
   useEffect(() => {
-    preloadNb3Sprites(['town_xiaoyu']);
+    preloadNb3Sprites(['town_xiaoyu', 'town_ramian_bluepanda']);
     const syncXiaoYu = () => {
-      const snap = getLivingWorldSnapshot(skyMode);
       const xy = xiaoyuRef.current;
-      if (snap.xiaoyuLocation === 'aurora_town') {
+      if (character.species !== 'xiaoyu') {
         if (!xy.active) {
           const safe = findNearestWalkable(248, 298, AURORA_COLLISION, 80) ?? { x: 248, y: 298 };
           xy.x = safe.x;
@@ -171,13 +318,27 @@ export function PixelAuroraTown({
         setActivePanel((p) => (p === 'npc_xiaoyu' ? null : p));
       }
     };
+    const syncCameos = () => {
+      cameoDiscoveredRef.current = {
+        aurora_ramian_snowbowl: isFriendCameoDiscovered('aurora_ramian_snowbowl'),
+        aurora_xiaoyu_starlight: isFriendCameoDiscovered('aurora_xiaoyu_starlight'),
+      };
+    };
     syncXiaoYu();
-    const timer = window.setInterval(syncXiaoYu, 15000);
-    return () => window.clearInterval(timer);
-  }, [skyMode]);
+    syncCameos();
+    window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+    return () => {
+      window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
+    };
+  }, [character.species]);
 
   const hoveredIdRef = useRef<string | null>(null);
   const activePanelRef = useRef<ActiveAuroraPanel>(null);
+  const cameoResultRef = useRef<TriggerCameoResult | null>(null);
+  const cameoDiscoveredRef = useRef<Record<string, boolean>>({
+    aurora_ramian_snowbowl: isFriendCameoDiscovered('aurora_ramian_snowbowl'),
+    aurora_xiaoyu_starlight: isFriendCameoDiscovered('aurora_xiaoyu_starlight'),
+  });
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
@@ -185,6 +346,7 @@ export function PixelAuroraTown({
 
   hoveredIdRef.current = hoveredId;
   activePanelRef.current = activePanel;
+  cameoResultRef.current = cameoResult;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
@@ -448,7 +610,69 @@ export function PixelAuroraTown({
   const openRangerDialogRef = useRef(openRangerDialog);
   openRangerDialogRef.current = openRangerDialog;
 
+  const triggerRamianCameo = useCallback(() => {
+    const result = triggerFriendCameo('aurora_ramian_snowbowl');
+    cameoDiscoveredRef.current.aurora_ramian_snowbowl = true;
+    setCoins(getTownHoneyCoins());
+    vfxRef.current.spawnSparkBurst(
+      AURORA_RAMIAN_SPOT.x,
+      AURORA_RAMIAN_SPOT.y - 24,
+      AURORA_RAMIAN_SPOT.accent,
+      12
+    );
+    if (result.isFirstDiscovery) {
+      koiRef.current?.burst(
+        AURORA_RAMIAN_SPOT.x / AURORA_W,
+        (AURORA_RAMIAN_SPOT.y - 20) / AURORA_H,
+        '#fde047',
+        { count: 22, withPaw: true }
+      );
+    }
+    setCameoResult(result);
+  }, []);
+
+  const triggerRamianCameoRef = useRef(triggerRamianCameo);
+  triggerRamianCameoRef.current = triggerRamianCameo;
+
+  const triggerXiaoYuStarlightCameo = useCallback(() => {
+    const xy = xiaoyuRef.current;
+    const result = triggerFriendCameo('aurora_xiaoyu_starlight');
+    cameoDiscoveredRef.current.aurora_xiaoyu_starlight = true;
+    setCoins(getTownHoneyCoins());
+    setActivePanel(null);
+    vfxRef.current.spawnSparkBurst(xy.x, xy.y - 24, '#7dd3fc', 14);
+    if (result.isFirstDiscovery) {
+      koiRef.current?.burst(xy.x / AURORA_W, (xy.y - 20) / AURORA_H, '#fde047', {
+        count: 22,
+        withPaw: true,
+      });
+    }
+    setCameoResult(result);
+  }, []);
+
+  const interactWithXiaoYu = useCallback(() => {
+    const xy = xiaoyuRef.current;
+    if (!xy.active) return;
+    const av = avatarRef.current;
+    xy.facing = av.x < xy.x ? 'left' : 'right';
+    xy.moving = false;
+    xy.pauseUntil = Date.now() + 8000;
+    if (!isFriendCameoDiscovered('aurora_xiaoyu_starlight')) {
+      triggerXiaoYuStarlightCameo();
+      return;
+    }
+    soundEngine.playHeal();
+    vfxRef.current.spawnHeartBurst(xy.x, xy.y - 18, 7);
+    koiRef.current?.burst(xy.x / AURORA_W, xy.y / AURORA_H, '#7dd3fc', { count: 14, withPaw: true });
+    setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.xiaoyu.quotes.length);
+    setActivePanel('npc_xiaoyu');
+  }, [triggerXiaoYuStarlightCameo]);
+
+  const interactWithXiaoYuRef = useRef(interactWithXiaoYu);
+  interactWithXiaoYuRef.current = interactWithXiaoYu;
+
   const handleHotspotClick = (spot: AuroraHotspotDef, immediate = false) => {
+    if (cameoResult) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -467,6 +691,7 @@ export function PixelAuroraTown({
   };
 
   const handleRangerClick = () => {
+    if (cameoResult) return;
     const av = avatarRef.current;
     const tx = 482;
     const ty = 278;
@@ -485,12 +710,40 @@ export function PixelAuroraTown({
     soundEngine.playClick();
   };
 
+  const handleRamianClick = () => {
+    if (activePanel || cameoResult) return;
+    const av = avatarRef.current;
+    if (Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y) < 62) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      triggerRamianCameo();
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(
+      av.x,
+      av.y,
+      AURORA_RAMIAN_SPOT.walkX,
+      AURORA_RAMIAN_SPOT.walkY,
+      AURORA_COLLISION,
+      8
+    );
+    pathQueueRef.current =
+      path.length > 0 ? path : [{ x: AURORA_RAMIAN_SPOT.walkX, y: AURORA_RAMIAN_SPOT.walkY }];
+    pendingHotspotRef.current = null;
+    pendingNpcRef.current = 'ramian';
+    soundEngine.playClick();
+  };
+
   // Keyboard movement + E/Enter interact + Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
-        if (activePanelRef.current) {
+        if (cameoResultRef.current) {
+          setCameoResult(null);
+        } else if (activePanelRef.current) {
           setActivePanel(null);
         } else if (playerActionRef.current) {
           soundEngine.playClick();
@@ -499,7 +752,7 @@ export function PixelAuroraTown({
         return;
       }
 
-      if (activePanelRef.current) return;
+      if (activePanelRef.current || cameoResultRef.current) return;
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -509,8 +762,26 @@ export function PixelAuroraTown({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;
-      } else if (k === 'e' || k === 'enter') {
+      } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
+        const ramianVisible = characterRef.current.species !== AURORA_RAMIAN_SPOT.species;
+        const ramianDist = ramianVisible
+          ? Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y)
+          : Infinity;
+        const xy = xiaoyuRef.current;
+        const xiaoyuDist = xy.active ? Math.hypot(av.x - xy.x, av.y - xy.y) : Infinity;
+
+        if (k === ' ') {
+          if (ramianDist < 66 && ramianDist <= xiaoyuDist) {
+            e.preventDefault();
+            triggerRamianCameoRef.current();
+          } else if (xiaoyuDist < 66) {
+            e.preventDefault();
+            interactWithXiaoYuRef.current();
+          }
+          return;
+        }
+
         let closest: AuroraHotspotDef | null = null;
         let best = 66;
         for (const sp of AURORA_HOTSPOTS) {
@@ -521,7 +792,13 @@ export function PixelAuroraTown({
           }
         }
         const rangerDist = Math.hypot(av.x - 482, av.y - 278);
-        if (rangerDist < best) {
+        if (ramianDist < best && ramianDist <= rangerDist && ramianDist <= xiaoyuDist) {
+          e.preventDefault();
+          triggerRamianCameoRef.current();
+        } else if (xiaoyuDist < best && xiaoyuDist <= rangerDist) {
+          e.preventDefault();
+          interactWithXiaoYuRef.current();
+        } else if (rangerDist < best) {
           e.preventDefault();
           openRangerDialogRef.current();
         } else if (closest) {
@@ -569,7 +846,7 @@ export function PixelAuroraTown({
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
-      } else if (!activePanelRef.current) {
+      } else if (!activePanelRef.current && !cameoResultRef.current) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
@@ -611,6 +888,9 @@ export function PixelAuroraTown({
               } else if (pendingNpcRef.current === 'ranger') {
                 pendingNpcRef.current = null;
                 openRangerDialogRef.current();
+              } else if (pendingNpcRef.current === 'ramian') {
+                pendingNpcRef.current = null;
+                triggerRamianCameoRef.current();
               }
             }
           } else {
@@ -646,6 +926,11 @@ export function PixelAuroraTown({
                   } else if (pendingNpcRef.current === 'ranger') {
                     pendingNpcRef.current = null;
                     openRangerDialogRef.current();
+                  } else if (pendingNpcRef.current === 'ramian') {
+                    pendingNpcRef.current = null;
+                    if (Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y) < 95) {
+                      triggerRamianCameoRef.current();
+                    }
                   }
                 }
               }
@@ -656,6 +941,10 @@ export function PixelAuroraTown({
         }
       } else {
         av.moving = false;
+      }
+
+      if (av.moving) {
+        soundEngine.playFootstep('snow');
       }
 
       // Collision-aware companion pet snowy follow (never walks into frozen lake, bench, or snowman!)
@@ -889,10 +1178,62 @@ export function PixelAuroraTown({
             },
           ];
 
+          if (characterRef.current.species !== AURORA_RAMIAN_SPOT.species) {
+            drawables.push({
+              y: AURORA_RAMIAN_SPOT.y - 0.5,
+              draw: () =>
+                drawAuroraSnowRamenStand(ctx, AURORA_RAMIAN_SPOT.x + 18, AURORA_RAMIAN_SPOT.y, now),
+            });
+            drawables.push({
+              y: AURORA_RAMIAN_SPOT.y,
+              draw: () => {
+                const dist = Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y);
+                const facing: 'left' | 'right' =
+                  dist < 72
+                    ? av.x < AURORA_RAMIAN_SPOT.x
+                      ? 'left'
+                      : 'right'
+                    : AURORA_RAMIAN_SPOT.facing;
+                const isHover = hoveredIdRef.current === 'cameo_aurora_ramian_snowbowl';
+                const isNear = dist < 66;
+                drawNb3Sprite(
+                  ctx,
+                  AURORA_RAMIAN_SPOT.spriteId,
+                  AURORA_RAMIAN_SPOT.x,
+                  AURORA_RAMIAN_SPOT.y,
+                  {
+                    facing,
+                    moving: false,
+                    timeMs: now,
+                    scale: 1,
+                    entityKey: 'aurora_ramian_cameo',
+                    shadowHalfW: 11,
+                    isHovered: isHover,
+                  }
+                );
+                if (!activeAction) {
+                  drawAuroraCameoNamePill(
+                    ctx,
+                    AURORA_RAMIAN_SPOT.x,
+                    AURORA_RAMIAN_SPOT.y,
+                    AURORA_RAMIAN_SPOT.name,
+                    AURORA_RAMIAN_SPOT.accent,
+                    !cameoDiscoveredRef.current.aurora_ramian_snowbowl,
+                    now,
+                    isHover || isNear
+                  );
+                }
+              },
+            });
+          }
+
           if (xy.active) {
             drawables.push({
               y: xy.y,
               draw: () => {
+                const dist = Math.hypot(av.x - xy.x, av.y - xy.y);
+                const isNear = dist < 66;
+                const isHover = hoveredIdRef.current === 'cameo_aurora_xiaoyu';
                 drawNb3Sprite(ctx, 'town_xiaoyu', xy.x, xy.y, {
                   facing: xy.facing,
                   moving: xy.moving,
@@ -900,25 +1241,20 @@ export function PixelAuroraTown({
                   scale: 1,
                   entityKey: 'aurora_xiaoyu',
                   shadowHalfW: 11,
+                  isHovered: isHover,
                 });
-                ctx.save();
-                ctx.font = 'bold 9px "ArkPixel", monospace';
-                const tag = '萧羽';
-                const tw = Math.ceil(ctx.measureText(tag).width);
-                const bx = Math.round(xy.x - (tw + 8) / 2);
-                const by = Math.round(xy.y - 62);
-                ctx.fillStyle = 'rgba(10, 25, 48, 0.86)';
-                ctx.fillRect(bx, by, tw + 8, 13);
-                ctx.fillStyle = '#7dd3fc';
-                ctx.fillRect(bx, by, tw + 8, 1);
-                ctx.fillRect(bx, by + 12, tw + 8, 1);
-                ctx.fillRect(bx, by, 1, 13);
-                ctx.fillRect(bx + tw + 7, by, 1, 13);
-                ctx.fillStyle = '#e0f2fe';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(tag, Math.round(xy.x), by + 7);
-                ctx.restore();
+                if (!activeAction) {
+                  drawAuroraCameoNamePill(
+                    ctx,
+                    xy.x,
+                    xy.y,
+                    '萧羽',
+                    '#7dd3fc',
+                    !cameoDiscoveredRef.current.aurora_xiaoyu_starlight,
+                    now,
+                    isHover || isNear
+                  );
+                }
               },
             });
           }
@@ -943,7 +1279,7 @@ export function PixelAuroraTown({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activePanel) return;
+    if (activePanel || cameoResult) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -953,15 +1289,7 @@ export function PixelAuroraTown({
     // Living traveler 萧羽 click check!
     const xy = xiaoyuRef.current;
     if (xy.active && Math.hypot(x - xy.x, y - (xy.y - 22)) < 28) {
-      const av = avatarRef.current;
-      xy.facing = av.x < xy.x ? 'left' : 'right';
-      xy.moving = false;
-      xy.pauseUntil = Date.now() + 8000;
-      soundEngine.playHeal();
-      vfxRef.current.spawnHeartBurst(xy.x, xy.y - 18, 7, '❄️ 霜翼旅者·萧羽');
-      koiRef.current?.burst(x / AURORA_W, y / AURORA_H, '#7dd3fc', { count: 14, withPaw: true });
-      setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.xiaoyu.quotes.length);
-      setActivePanel('npc_xiaoyu');
+      interactWithXiaoYu();
       return;
     }
 
@@ -1055,6 +1383,21 @@ export function PixelAuroraTown({
               height="112"
               fill="transparent"
               onClick={handleGroundClick}
+              onMouseMove={(e) => {
+                const svg = e.currentTarget.ownerSVGElement;
+                const xy = xiaoyuRef.current;
+                if (!svg || !xy.active) return;
+                const rect = svg.getBoundingClientRect();
+                const mx = ((e.clientX - rect.left) / rect.width) * AURORA_W;
+                const my = ((e.clientY - rect.top) / rect.height) * AURORA_H;
+                const hit = Math.hypot(mx - xy.x, my - (xy.y - 22)) < 24;
+                setHoveredId((prev) =>
+                  hit ? 'cameo_aurora_xiaoyu' : prev === 'cameo_aurora_xiaoyu' ? null : prev
+                );
+              }}
+              onMouseLeave={() =>
+                setHoveredId((prev) => (prev === 'cameo_aurora_xiaoyu' ? null : prev))
+              }
               className="cursor-pointer"
             />
 
@@ -1244,6 +1587,29 @@ export function PixelAuroraTown({
                   按 E / 点击对话
                 </text>
               </g>
+            )}
+
+            {/* Cross-Scene Friend Cameo Hitbox: 拉面 (1:1 aligned with canvas NB3 sprite) */}
+            {character.species !== AURORA_RAMIAN_SPOT.species && (
+              <rect
+                x={AURORA_RAMIAN_SPOT.x - 17}
+                y={AURORA_RAMIAN_SPOT.y - 48}
+                width={34}
+                height={50}
+                rx="4"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId('cameo_aurora_ramian_snowbowl')}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === 'cameo_aurora_ramian_snowbowl' ? null : prev))
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRamianClick();
+                }}
+              >
+                <title>拉面</title>
+              </rect>
             )}
           </svg>
         </div>
@@ -1668,7 +2034,7 @@ export function PixelAuroraTown({
                   />”
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1680,6 +2046,16 @@ export function PixelAuroraTown({
                   <PixelUiIcon name="emote" size={13} />
                   <span>换句聊聊</span>
                 </button>
+                {activePanel === 'npc_xiaoyu' && (
+                  <button
+                    type="button"
+                    onClick={triggerXiaoYuStarlightCameo}
+                    className="px-btn inline-flex items-center gap-1 border-[#fbbf24] bg-[#fef3c7] px-3 py-1.5 text-xs text-[#451a03]"
+                  >
+                    <PixelUiIcon name="star" size={13} />
+                    <span>奇遇夜话</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
@@ -1693,6 +2069,8 @@ export function PixelAuroraTown({
           </div>
         </div>
       )}
+
+      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
     </div>
   );
 }

@@ -40,6 +40,11 @@ import {
 } from '../lib/livingNpcSchedule';
 import { GachaponModal } from './GachaponModal';
 import { FriendGiftBar } from './FriendGiftBar';
+import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  triggerFriendCameo,
+  type TriggerCameoResult,
+} from '../lib/friendCameoEvents';
 import {
   PixelPortrait,
   PixelTypewriterText,
@@ -178,6 +183,7 @@ export function PixelBuildingInterior({
   const [nearbyId, setNearbyId] = useState<string | null>(null);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
   const [activeNpcDialog, setActiveNpcDialog] = useState<ActiveNpcDialogState | null>(null);
+  const [activeCameo, setActiveCameo] = useState<TriggerCameoResult | null>(null);
   const [logbookModalOpen, setLogbookModalOpen] = useState(false);
   const [magicShopModalTab, setMagicShopModalTab] = useState<'shop' | 'bard' | null>(null);
   const [bardBgmStatus, setBardBgmStatus] = useState(() => getMagicShopBardStatus());
@@ -242,7 +248,12 @@ export function PixelBuildingInterior({
   absentInteriorNpcsRef.current = livingSnapshot.absentInteriorNpcs;
   effectiveHotspotsRef.current = hotspots;
   modalOpenRef.current = Boolean(
-    activeNpcDialog || logbookModalOpen || tavernBoardOpen || tavernGachaOpen || magicShopModalTab
+    activeNpcDialog ||
+      activeCameo ||
+      logbookModalOpen ||
+      tavernBoardOpen ||
+      tavernGachaOpen ||
+      magicShopModalTab
   );
 
   // Sync Windwhisper Tavern living patrons on skyMode change or every 55s
@@ -361,6 +372,7 @@ export function PixelBuildingInterior({
     playerActionRef.current = null;
     setPlayerAction(null);
     setActiveNpcDialog(null);
+    setActiveCameo(null);
     setLogbookModalOpen(false);
     setHoveredId(null);
     setNearbyId(null);
@@ -1055,6 +1067,7 @@ export function PixelBuildingInterior({
       if (e.key === 'Escape') {
         if (modalOpenRef.current) {
           setActiveNpcDialog(null);
+          setActiveCameo(null);
           setLogbookModalOpen(false);
         } else if (playerActionRef.current) {
           soundEngine.playClick();
@@ -1207,6 +1220,10 @@ export function PixelBuildingInterior({
         }
       } else {
         av.moving = false;
+      }
+
+      if (av.moving) {
+        soundEngine.playFootstep('wood');
       }
 
       // Smooth collision-aware companion pet follow (never clips through furniture or walls)
@@ -1404,6 +1421,22 @@ export function PixelBuildingInterior({
     };
     setEmoteBarOpen(false);
   };
+
+  const handleTriggerInteriorCameo = useCallback(
+    (kind: 'ramen' | 'tavern') => {
+      if (kind === 'tavern') {
+        soundEngine.playTavernClink();
+      }
+      const res = triggerFriendCameo(
+        kind === 'ramen' ? 'ramen_rfcui_ramian_duo' : 'tavern_mingsu_lingxun_toast'
+      );
+      setActiveNpcDialog(null);
+      setTavernBoardOpen(false);
+      setActiveCameo(res);
+      setCoins(getTownHoneyCoins());
+    },
+    []
+  );
 
   const cycleNpcLine = () => {
     if (!activeNpcDialog) return;
@@ -1631,13 +1664,39 @@ export function PixelBuildingInterior({
       <KoiParticleOverlay ref={koiRef} zIndexClass="z-40" />
 
       {/* ========== BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
-      {!activeNpcDialog && !logbookModalOpen && playerAction && (
+      {!activeNpcDialog && !activeCameo && !logbookModalOpen && playerAction && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <PixelUiIcon name="sparkle" size={12} />
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {stripLeadingEmoji(playerAction.label)}
             </span>
+            {buildingId === 'ramen_interior' &&
+              (playerAction.propId === 'ramenStool' ||
+                playerAction.propId === 'bobaCounter' ||
+                playerAction.propId === 'lanternCorner') && (
+                <button
+                  type="button"
+                  onClick={() => handleTriggerInteriorCameo('ramen')}
+                  className="px-btn px-btn-accent inline-flex items-center gap-1"
+                >
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>星辉控温彩蛋</span>
+                </button>
+              )}
+            {buildingId === 'tavern_interior' &&
+              (playerAction.propId === 'tavernBar' ||
+                playerAction.propId === 'tavernTable' ||
+                playerAction.propId === 'tavernHearth') && (
+                <button
+                  type="button"
+                  onClick={() => handleTriggerInteriorCameo('tavern')}
+                  className="px-btn px-btn-accent inline-flex items-center gap-1"
+                >
+                  <PixelUiIcon name="crown" size={12} />
+                  <span>午夜碰杯彩蛋</span>
+                </button>
+              )}
             {playerAction.secondaryLabel && (
               <button
                 type="button"
@@ -1927,6 +1986,28 @@ export function PixelBuildingInterior({
               />
 
               <div className="flex flex-wrap items-center justify-end gap-2">
+                {buildingId === 'ramen_interior' && (
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerInteriorCameo('ramen')}
+                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                  >
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>星辉控温彩蛋</span>
+                  </button>
+                )}
+
+                {buildingId === 'tavern_interior' && (
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerInteriorCameo('tavern')}
+                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                  >
+                    <PixelUiIcon name="crown" size={12} />
+                    <span>午夜碰杯彩蛋</span>
+                  </button>
+                )}
+
                 {activeNpcDialog.npc.specialAction && (
                   <button
                     type="button"
@@ -2115,18 +2196,28 @@ export function PixelBuildingInterior({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setTavernBoardOpen(false);
-                    setTavernGachaOpen(true);
-                  }}
-                  className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black"
-                >
-                  <PixelUiIcon name="fortune" size={14} />
-                  <span>酒馆角落·幸运扭蛋机</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerInteriorCameo('tavern')}
+                    className="px-btn px-btn-accent inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black"
+                  >
+                    <PixelUiIcon name="crown" size={13} />
+                    <span>午夜碰杯彩蛋</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setTavernBoardOpen(false);
+                      setTavernGachaOpen(true);
+                    }}
+                    className="px-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black"
+                  >
+                    <PixelUiIcon name="fortune" size={14} />
+                    <span>酒馆角落·幸运扭蛋机</span>
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -2211,6 +2302,14 @@ export function PixelBuildingInterior({
           </div>
         </div>
       )}
+
+      <FriendCameoDialogCard
+        result={activeCameo}
+        onClose={() => {
+          setActiveCameo(null);
+          setCoins(getTownHoneyCoins());
+        }}
+      />
     </div>
   );
 }

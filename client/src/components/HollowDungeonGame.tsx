@@ -1576,6 +1576,11 @@ function createInitialSim() {
     dashCooldownMs: 0,
     dashSlashWindowMs: 0,
     parrySurgeMs: 0,
+    perfectDodgeSlowMoMs: 0,
+    perfectDodgeCooldownMs: 0,
+    perfectDodgeCounterMs: 0,
+    bossKillSlowMoMs: 0,
+    lastFinisherCritAt: 0,
     diveSlamActive: false,
     diveSlamDmg: 0,
     diveSlamRadius: 110,
@@ -1667,6 +1672,8 @@ function createInitialSim() {
     whipTags: [] as WhipTagVfx[],
     muzzleFlashes: [] as MuzzleFlash[],
     shockRings: [] as ShockRing[],
+    perfectDodgeRings: [] as Array<{ x: number; y: number; r: number; maxR: number; life: number; maxLife: number }>,
+    bossShockwaves: [] as Array<{ x: number; y: number; r: number; maxR: number; color: string; life: number; maxLife: number; width: number }>,
     hitStars: [] as HitStar[],
     impactLines: [] as ImpactSlashLine[],
     localFlashes: [] as LocalKillFlash[],
@@ -3381,6 +3388,13 @@ export function HollowDungeonGame({
     sim.vx = Math.max(-5, Math.min(5, entryVx));
     sim.vy = Math.max(-6, Math.min(4, entryVy));
     sim.dashMs = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
     sim.chargeMs = 0;
@@ -3625,6 +3639,13 @@ export function HollowDungeonGame({
     sim.vx = 0;
     sim.vy = 0;
     sim.dashMs = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
     sim.chargeMs = 0;
@@ -4594,6 +4615,13 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
     sim.clearChestsByRoom = {};
@@ -4749,6 +4777,13 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
     sim.clearChestsByRoom = {};
@@ -5113,6 +5148,13 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
     sim.keys.clear();
@@ -5672,6 +5714,13 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
     sim.keys.clear();
@@ -5952,6 +6001,13 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.perfectDodgeRings = [];
+    sim.bossKillSlowMoMs = 0;
+    sim.bossShockwaves = [];
+    sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
     sim.droppedWeaponsByRoom = {};
@@ -6865,9 +6921,12 @@ export function HollowDungeonGame({
         skipWeaponTalent?: boolean;
         skipThunderChain?: boolean;
         rawExact?: boolean;
+        isFinisher?: boolean;
       }
     ) => {
       const sim = simRef.current;
+      const wasAliveBeforeHit = en.hp > 0;
+      const isFirstKill = wasAliveBeforeHit && !sim.killedEnemyIds.has(en.id);
       const tal = talentsRef.current;
       const lightHit = options?.lightHit ?? false;
       const quietHit = options?.quietHit ?? false;
@@ -6915,6 +6974,12 @@ export function HollowDungeonGame({
       const pogoRelicMult = isDownPogo ? rBonus.pogoDmgMult : 1;
       const relicTotalMult = rBonus.dmgMult * lowHpMult * execMult * pogoRelicMult;
       const vulnMult = (en.vulnMs ?? 0) > 0 ? 1.3 : 1;
+      const consumedPerfectDodgeCounter =
+        !options?.rawExact && !quietHit && sim.perfectDodgeCounterMs > 0;
+      if (consumedPerfectDodgeCounter) {
+        sim.perfectDodgeCounterMs = 0;
+      }
+      const perfectDodgeMult = consumedPerfectDodgeCounter ? 1.25 : 1;
       // Shield Knight frontal shield block (non-piercing frontal attacks clang off raised shield!)
       let effectiveDmg = rawDmg;
       if (!options?.rawExact && en.shieldFront && !options?.forceCrit && Math.sign(sim.px - en.x) === en.facing && !isDownPogo) {
@@ -6942,6 +7007,7 @@ export function HollowDungeonGame({
               relicTotalMult *
               runBonus.bonusDamageMult *
               vulnMult *
+              perfectDodgeMult *
               (isCrit ? critMult : 1) *
               10
           ) / 10;
@@ -7022,6 +7088,13 @@ export function HollowDungeonGame({
 
       const hitX = en.x;
       const hitY = en.y - en.h / 2;
+
+      if (consumedPerfectDodgeCounter) {
+        spawnRing(hitX, hitY, 44, '#fbbf24', 240);
+        spawnParticles(hitX, hitY, '#fde047', 10, 3.4, 0.02, 'spark', '#ffffff');
+        spawnText(hitX, hitY - 28, '反击 +25%!', '#fde047', true);
+        soundEngine.playCritImpact();
+      }
 
       // Relic: Thunder Charm — on crit hits, chain a crisp cyan zigzag arc (160ms) to nearest other enemy within 180px for 55% crit dmg!
       if (isCrit && rBonus.hasThunderCrit && !options?.skipThunderChain && !options?.rawExact) {
@@ -7143,9 +7216,10 @@ export function HollowDungeonGame({
       }
 
       // Differentiated Dead Cells Hitstop & Directional Camera Kick + Enemy Hit-Pop + Eye-Friendly Local Flash!
-      sim.enemyHitPopMap.set(en.id, killed || isCrit || heavyHit ? 155 : 115);
+      const isFinisherHit = Boolean(options?.isFinisher);
+      sim.enemyHitPopMap.set(en.id, killed || isCrit || heavyHit || isFinisherHit ? 155 : 115);
       if (killed) {
-        if (!quietHit) triggerHitstop(en.kind === 'boss' ? 98 : 54);
+        if (!quietHit) triggerHitstop(en.kind === 'boss' ? (isFinisherHit ? 110 : 98) : isFinisherHit ? 68 : 54);
         spawnPixelfx(
           'weaponExplosion',
           hitX,
@@ -7161,35 +7235,35 @@ export function HollowDungeonGame({
             x: hitX,
             y: hitY,
             radius: en.kind === 'boss' ? 68 : 38,
-            color: isCrit ? '#fef08a' : weaponColor,
+            color: isCrit || isFinisherHit ? '#fef08a' : weaponColor,
             life: en.kind === 'boss' ? 220 : 140,
             maxLife: en.kind === 'boss' ? 220 : 140,
           });
         }
-        addShake(sim.cam, en.kind === 'boss' ? 9.5 : 5.8, en.kind === 'boss' ? 380 : 185, knockDir, -0.2);
-      } else if (!quietHit && isCrit) {
-        triggerHitstop(44);
+        addShake(sim.cam, en.kind === 'boss' ? 9.5 : isFinisherHit ? 6.4 : 5.8, en.kind === 'boss' ? 380 : 185, knockDir, -0.2);
+      } else if (!quietHit && (isCrit || isFinisherHit)) {
+        triggerHitstop(isFinisherHit ? (isCrit ? 62 : 52) : 44);
         spawnPixelfx(
           'critImpact',
           hitX,
           hitY,
           Math.atan2(hitY - (sim.py - 18), hitX - sim.px),
-          weaponColor,
+          isFinisherHit ? '#f43f5e' : weaponColor,
           '#fef08a',
-          1.05,
+          isFinisherHit ? 1.15 : 1.05,
           230
         );
         if (!reduceFlashRef.current && sim.localFlashes.length < 6) {
           sim.localFlashes.push({
             x: hitX,
             y: hitY,
-            radius: 30,
+            radius: isFinisherHit ? 34 : 30,
             color: '#fef08a',
             life: 110,
             maxLife: 110,
           });
         }
-        addShake(sim.cam, 4.4, 120, knockDir, 0);
+        addShake(sim.cam, isFinisherHit ? 4.8 : 4.4, 125, knockDir, 0);
       } else if (!quietHit && heavyHit) {
         triggerHitstop(34);
         addShake(sim.cam, 3.4, 100, knockDir, 0);
@@ -7270,6 +7344,10 @@ export function HollowDungeonGame({
       }
 
       const nowMs = performance.now();
+      if (isFinisherHit && !quietHit && nowMs - sim.lastFinisherCritAt >= 55) {
+        sim.lastFinisherCritAt = nowMs;
+        soundEngine.playCritImpact();
+      }
       if (killed || nowMs - sim.lastHitSoundAt >= 45) {
         sim.lastHitSoundAt = nowMs;
         weaponSfx.playWeaponHit(activeHeldW, isCrit || killed, {
@@ -7335,7 +7413,34 @@ export function HollowDungeonGame({
         sim.bossHazards = [];
         const map = floorMapRef.current;
         const prog = floorProgressRef.current;
-        soundEngine.playBossDefeat();
+        if (isFirstKill) {
+          sim.bossKillSlowMoMs = 480;
+          sim.bossShockwaves.push(
+            {
+              x: hitX,
+              y: hitY,
+              r: 12,
+              maxR: 220,
+              color: '#fef08a',
+              life: 720,
+              maxLife: 720,
+              width: 5,
+            },
+            {
+              x: hitX,
+              y: hitY,
+              r: 6,
+              maxR: 155,
+              color: '#ffffff',
+              life: 580,
+              maxLife: 580,
+              width: 3,
+            }
+          );
+          soundEngine.playBossKillSlowmo();
+        } else {
+          soundEngine.playBossDefeat();
+        }
         addShake(sim.cam, 9, 450);
         pixelFxRef.current.spawn('dark_explosion', hitX, hitY, {
           scale: 0.72,
@@ -7856,6 +7961,7 @@ export function HollowDungeonGame({
         });
         if (classRef.current === 'warrior') {
           sim.parrySurgeMs = 2600;
+          soundEngine.playParryClang();
         }
         if (showLabel) {
           spawnText(
@@ -8195,7 +8301,7 @@ export function HollowDungeonGame({
 
     const tick = (now: number) => {
       if (disposed || isExitingRef.current) return;
-      const dt = Math.min(32, now - lastTime);
+      const rawDt = Math.min(32, now - lastTime);
       lastTime = now;
 
       const sim = simRef.current;
@@ -8234,13 +8340,13 @@ export function HollowDungeonGame({
 
       // Accumulate exact active play duration & max combo for 3-6 Victory Hall Certificate
       if (!sim.trophyLifted && !trainingModeRef.current && !isParkourModeRef.current) {
-        sim.runElapsedMs += dt;
+        sim.runElapsedMs += rawDt;
       }
       if (sim.comboCount > sim.maxCombo) {
         sim.maxCombo = sim.comboCount;
       }
       if (sim.trophyCelebrateMs > 0) {
-        sim.trophyCelebrateMs = Math.max(0, sim.trophyCelebrateMs - dt);
+        sim.trophyCelebrateMs = Math.max(0, sim.trophyCelebrateMs - rawDt);
         if (Math.random() < 0.35) {
           spawnRainbowConfetti(
             sim.px + (Math.random() - 0.5) * 140,
@@ -8252,7 +8358,7 @@ export function HollowDungeonGame({
       }
 
       if (sim.hitstopMs > 0) {
-        sim.hitstopMs = Math.max(0, Math.min(MAX_HITSTOP_MS, sim.hitstopMs) - dt);
+        sim.hitstopMs = Math.max(0, Math.min(MAX_HITSTOP_MS, sim.hitstopMs) - rawDt);
         // Buffer discrete player inputs THROUGH hit-stop so presses during impact never feel dropped!
         const kbFreeze = keybindsRef.current;
         if (isActionInSet(kbFreeze, 'jump', sim.justPressed)) sim.jumpBufferMs = 150;
@@ -8263,8 +8369,8 @@ export function HollowDungeonGame({
         sim.justPressed.clear();
         // Keep directional kick + Trauma² summed-sine camera shake decaying smoothly in real time during hit-stop!
         const shakeMult = screenShakeEnabledRef.current ? 1 : 0;
-        const sh = stepCameraShakeOnly(sim.cam, dt);
-        const tShake = stepTraumaShake(dt);
+        const sh = stepCameraShakeOnly(sim.cam, rawDt);
+        const tShake = stepTraumaShake(rawDt);
         sim.camRenderX = Math.round(sim.cam.x) + (sh.shakeOffsetX + tShake.ox) * shakeMult;
         sim.camRenderY = Math.round(sim.cam.y) + (sh.shakeOffsetY + tShake.oy) * shakeMult;
         renderFrame(now);
@@ -8272,12 +8378,12 @@ export function HollowDungeonGame({
         return;
       }
 
-      if (sim.arrivalBeamMs > 0) sim.arrivalBeamMs = Math.max(0, sim.arrivalBeamMs - dt);
+      if (sim.arrivalBeamMs > 0) sim.arrivalBeamMs = Math.max(0, sim.arrivalBeamMs - rawDt);
 
       // Smooth 940ms Portal-Warp Floor Transition state machine!
       if (sim.floorTransition) {
         const ft = sim.floorTransition;
-        ft.elapsedMs += dt;
+        ft.elapsedMs += rawDt;
         if (!ft.swapped && ft.elapsedMs >= ft.closeMs) {
           ft.swapped = true;
           ft.onSwap();
@@ -8290,7 +8396,7 @@ export function HollowDungeonGame({
         // Freeze controls only during Close + Hold (660ms); player regains instant control during Open!
         if (ft.elapsedMs < ft.closeMs + ft.holdMs) {
           for (const r of sim.shockRings) {
-            r.life -= dt;
+            r.life -= rawDt;
             r.radius = r.maxRadius * (1 - r.life / r.maxLife);
           }
           sim.shockRings = sim.shockRings.filter((r) => r.life > 0);
@@ -8300,6 +8406,26 @@ export function HollowDungeonGame({
         }
       }
 
+      // Wave 13: Real-time slow-mo window decay (world sim scales cleanly while camera shake & UI decay in real time!)
+      const slowMoScale =
+        sim.bossKillSlowMoMs > 0
+          ? 0.24
+          : sim.perfectDodgeSlowMoMs > 0
+            ? 0.32
+            : 1;
+      if (sim.bossKillSlowMoMs > 0) {
+        sim.bossKillSlowMoMs = Math.max(0, sim.bossKillSlowMoMs - rawDt);
+      }
+      if (sim.perfectDodgeSlowMoMs > 0) {
+        sim.perfectDodgeSlowMoMs = Math.max(0, sim.perfectDodgeSlowMoMs - rawDt);
+      }
+      if (sim.perfectDodgeCooldownMs > 0) {
+        sim.perfectDodgeCooldownMs = Math.max(0, sim.perfectDodgeCooldownMs - rawDt);
+      }
+      if (sim.perfectDodgeCounterMs > 0) {
+        sim.perfectDodgeCounterMs = Math.max(0, sim.perfectDodgeCounterMs - rawDt);
+      }
+      const dt = rawDt * slowMoScale;
       const step = dt / 16.67;
       const keys = sim.keys;
       const jp = sim.justPressed;
@@ -8595,9 +8721,25 @@ export function HollowDungeonGame({
       }
 
       // NATIVE SHADOW DASH (Phases through projectiles, enemies, spikes & sawblades! Scaled by Agility talent & Relics)
+      // Wave 13: Dash-Cancel cleanly interrupts attack backswing / recovery / charge / dive-slam!
       const agiLv = talentsRef.current.agility;
       const moveRelic = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
       if (wantDash && sim.dashCooldownMs <= 0) {
+        const isDashCancelingAttack =
+          sim.swingAnimMs > 0 ||
+          sim.slashCooldownMs > 0 ||
+          sim.weaponRecoilMs > 0 ||
+          sim.chargeActive ||
+          sim.diveSlamActive;
+        if (isDashCancelingAttack) {
+          sim.swingAnimMs = 0;
+          sim.weaponRecoilMs = 0;
+          sim.slashCooldownMs = Math.min(sim.slashCooldownMs, 55);
+          sim.chargeActive = false;
+          sim.chargeMs = 0;
+          sim.chargeMaxedNotified = false;
+          sim.diveSlamActive = false;
+        }
         sim.dashBufferMs = 0;
         triggerPlayerSquash(1.24, 0.82, 155);
         const dashDir: -1 | 1 =
@@ -8605,7 +8747,7 @@ export function HollowDungeonGame({
         const dashOriginX = sim.px;
         const dashOriginY = sim.py - 16;
         sim.dashMs = 175;
-        sim.dashInvulnMs = 285; // Full dash + graceful exit phase-out i-frames!
+        sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 285); // Full dash + graceful exit phase-out i-frames!
         sim.dashSlashWindowMs = 390; // Press Attack during or right after dash for Dash-Slash!
         sim.didDodgeThisDash = false;
         sim.dashCooldownMs = Math.max(
@@ -8632,6 +8774,36 @@ export function HollowDungeonGame({
           life: 210,
           maxLife: 210,
         });
+        if (isDashCancelingAttack) {
+          // Crisp extra afterimage burst on Dash-Cancel out of attack recovery!
+          sim.afterimages.push(
+            {
+              x: Math.round(dashOriginX - dashDir * 7),
+              y: Math.round(sim.py),
+              color: '#38bdf8',
+              coreColor: '#ffffff',
+              facing: dashDir,
+              scaleX: 1.3,
+              scaleY: 0.76,
+              nowSnap: now,
+              life: 235,
+              maxLife: 235,
+            },
+            {
+              x: Math.round(dashOriginX - dashDir * 14),
+              y: Math.round(sim.py),
+              color: '#7dd3fc',
+              coreColor: '#e0f2fe',
+              facing: dashDir,
+              scaleX: 1.18,
+              scaleY: 0.84,
+              nowSnap: now,
+              life: 195,
+              maxLife: 235,
+            }
+          );
+          spawnParticles(dashOriginX, dashOriginY, '#e0f2fe', 6, 3.2, 0, 'spark', '#38bdf8');
+        }
         sim.dashGhostsLeft = 2;
         sim.dashTrailCdMs = 52;
         if (moveRelic.hasDashBomb) {
@@ -9201,6 +9373,20 @@ export function HollowDungeonGame({
           return bounced;
         };
 
+        const applySafeFinisherMicroLunge = (dir: -1 | 1, impulseVx = 4.6) => {
+          if (sim.dashMs > 0) return;
+          const probeX = sim.px + dir * 13;
+          const blockedByWall = room.platforms.some(
+            (p) => !p.oneWay && aabbOverlap(probeX - 9, sim.py - 32, 18, 30, p.x, p.y, p.w, p.h)
+          );
+          if (blockedByWall) {
+            if (Math.sign(sim.vx) === dir) sim.vx = 0;
+            return;
+          }
+          const nextVx = sim.vx * 0.3 + dir * impulseVx;
+          sim.vx = Math.max(-6.6, Math.min(6.6, nextVx));
+        };
+
         const performMeleeSlash = (
           dmg: number,
           colorOuter: string,
@@ -9504,6 +9690,7 @@ export function HollowDungeonGame({
 
           // Single-fire rhythmic combo SFX (guaranteed never to double-fire on Dash-Slash / Uppercut / Dive-Slam / Pogo!)
           weaponSfx.playWeaponAttack(curWeapon, comboStep, { isSlam: isHammerSlam });
+          soundEngine.playComboSlash(comboStep);
 
           // Seamless directional flow across ALL 9 melee movesets!
           if (style === 'sword' || style === 'fan') {
@@ -9515,7 +9702,7 @@ export function HollowDungeonGame({
               sim.vx += Math.cos(slashAngle) * 1.5;
             } else if (isSwordThrust) {
               sim.swingDir = 1;
-              sim.vx = Math.cos(slashAngle) * 6.4;
+              applySafeFinisherMicroLunge(sim.facing, 6.2);
               if (!sim.grounded) sim.vy = Math.min(sim.vy, Math.sin(slashAngle) * 2.4);
               sim.afterimages.push(
                 { x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 },
@@ -9533,6 +9720,7 @@ export function HollowDungeonGame({
             } else {
               // Fan Hit 3: Five-Petal Lotus Bloom fires 2 fluttering bonus wind petals!
               sim.swingDir = 1;
+              applySafeFinisherMicroLunge(sim.facing, 4.4);
               for (const off of [-0.28, 0.28]) {
                 const pa = slashAngle + off;
                 sim.projectiles.push({
@@ -9558,8 +9746,15 @@ export function HollowDungeonGame({
               }
             }
           } else if (style === 'spear' && comboStep === 2) {
-            sim.vx = Math.cos(slashAngle) * 5.8;
+            applySafeFinisherMicroLunge(sim.facing, 5.8);
             sim.afterimages.push({ x: sim.px, y: sim.py, color: colorOuter, coreColor: colorCore, facing: sim.facing, nowSnap: now, life: 165, maxLife: 165 });
+          } else if (isFinisher) {
+            // Safe clamped horizontal Micro-Lunge impulse on 3rd-hit Finisher for katana/hammer/axe/scythe/dagger/greatsword!
+            applySafeFinisherMicroLunge(sim.facing, 4.6);
+          }
+
+          if (isFinisher) {
+            triggerPlayerSquash(1.18, 0.86, 135);
           }
 
           sim.swingAnimMs = isSpinMove
@@ -9611,12 +9806,12 @@ export function HollowDungeonGame({
             x: sim.px,
             y: sim.py - 18,
             angle: slashAngle,
-            colorCore,
+            colorCore: isFinisher ? '#fef08a' : colorCore,
             colorOuter,
             rainbow,
-            radius: Math.max(36, totalRange * 0.72),
-            life: isFinisher ? 225 : 180,
-            maxLife: isFinisher ? 225 : 180,
+            radius: Math.max(isFinisher ? 42 : 36, totalRange * (isFinisher ? 0.78 : 0.72)),
+            life: isFinisher ? 235 : 180,
+            maxLife: isFinisher ? 235 : 180,
             style,
             comboStep,
             flipDir: sim.swingDir,
@@ -9725,6 +9920,7 @@ export function HollowDungeonGame({
                 damageEnemy(en, stepDmg, colorOuter, en.x >= sim.px ? 1 : -1, false, {
                   burn: curWeapon.burn,
                   lifestealChance: curWeapon.lifestealChance,
+                  isFinisher,
                 });
               }
             }
@@ -9749,6 +9945,7 @@ export function HollowDungeonGame({
                   burn: curWeapon.burn,
                   lifestealChance: curWeapon.lifestealChance,
                   knockScale: comboStep === 2 ? 1.45 : 1.05,
+                  isFinisher,
                 });
               }
             }
@@ -9780,6 +9977,7 @@ export function HollowDungeonGame({
                   burn: curWeapon.burn,
                   lifestealChance: curWeapon.lifestealChance,
                   knockScale: style === 'hammer' ? 1.55 : style === 'scythe' && comboStep === 0 ? 0.15 : 1,
+                  isFinisher,
                 });
                 if (style === 'scythe' && comboStep === 0 && en.kind !== 'boss') {
                   en.vx = Math.sign(sim.px - en.x) * 3.4;
@@ -9904,6 +10102,7 @@ export function HollowDungeonGame({
             });
           } else if (yoyoStep === 0) {
             weaponSfx.playWeaponAttack(curWeapon, 0);
+            soundEngine.playComboSlash(0);
             // Combo 1: Terraria Sleeper Throw — flies to cursor & grinds continuous multi-hits!
             sim.activeYoyos.push({
               mode: 'sleeper',
@@ -9928,6 +10127,7 @@ export function HollowDungeonGame({
             });
           } else if (yoyoStep === 1) {
             weaponSfx.playWeaponAttack(curWeapon, 1);
+            soundEngine.playComboSlash(1);
             // Combo 2: Around The World — blazing 360° tethered orbital sweep!
             const orbR = Math.min(132, Math.max(66, Math.round(baseReach * 0.72)));
             spawnRing(handX, handY, orbR, curWeapon.colorOuter, 210);
@@ -9954,6 +10154,9 @@ export function HollowDungeonGame({
             });
           } else {
             weaponSfx.playWeaponAttack(curWeapon, 2);
+            soundEngine.playComboSlash(2);
+            applySafeFinisherMicroLunge(sim.facing, 4.0);
+            triggerPlayerSquash(1.16, 0.88, 130);
             // Combo 3: Twin Trapeze ∞ — dual mirrored counterweight yo-yos tracing figure-8!
             // Visual yoyo infinity trail only — avoid cluttering player!
             for (const dirSign of [-1, 1] as const) {
@@ -10699,6 +10902,11 @@ export function HollowDungeonGame({
           sim.swingAnimMs = 160;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
           weaponSfx.playWeaponAttack(curWeapon, whipStep);
+          soundEngine.playComboSlash(whipStep);
+          if (whipStep === 2) {
+            applySafeFinisherMicroLunge(sim.facing, 4.2);
+            triggerPlayerSquash(1.16, 0.88, 130);
+          }
 
           const whipRange = curWeapon.range || 135;
           const lashAng = isDownPogo ? Math.PI / 2 : aimAng;
@@ -10805,6 +11013,7 @@ export function HollowDungeonGame({
                 poison: wEff === 'poison',
                 forceCrit: wEff === 'kaleidoscope',
                 knockScale: wEff === 'morningStar' ? 1.25 : 0.7,
+                isFinisher: whipStep === 2,
               });
 
               const dtTip = Math.hypot(ex - tipX, ey - tipY);
@@ -11806,6 +12015,15 @@ export function HollowDungeonGame({
       }
       if (wasGrounded && !sim.grounded && sim.vy >= 0) {
         sim.coyoteMs = Math.max(sim.coyoteMs, sim.dashMs > 0 ? 165 : 145);
+      }
+      if (
+        sim.grounded &&
+        sim.dashMs <= 0 &&
+        !sim.benchSitting &&
+        !cutscenePlaying &&
+        Math.abs(sim.vx) > 1.6
+      ) {
+        soundEngine.playFootstep('stone');
       }
       if (!wasGrounded && sim.grounded && prevVyBeforeLand >= 2.6) {
         const heavyLand = prevVyBeforeLand >= 7.6;
@@ -13015,6 +13233,40 @@ export function HollowDungeonGame({
       sim.whipLashes = sim.whipLashes.filter((w) => w.life > 0);
 
       // ---- 7. HAZARDS & ENEMY / STAGE BOSS AI ----
+      const triggerPerfectDodge = (x: number, y: number): boolean => {
+        if (sim.perfectDodgeCooldownMs > 0) return false;
+        sim.perfectDodgeSlowMoMs = 180;
+        sim.perfectDodgeCooldownMs = 1100;
+        sim.perfectDodgeCounterMs = 1800;
+        sim.didDodgeThisDash = true;
+        sim.soul = Math.min(100, sim.soul + 10);
+        sim.perfectDodgeRings.push(
+          {
+            x: sim.px,
+            y: sim.py - 18,
+            r: 8,
+            maxR: 68,
+            life: 320,
+            maxLife: 320,
+          },
+          {
+            x: sim.px,
+            y: sim.py - 18,
+            r: 4,
+            maxR: 42,
+            life: 240,
+            maxLife: 240,
+          }
+        );
+        soundEngine.playPerfectDodge();
+        if (screenShakeEnabledRef.current) {
+          addShake(sim.cam, 3.0, 110);
+        }
+        spawnParticles(x, y, '#e0f2fe', 10, 3.2, 0, 'spark', '#38bdf8');
+        spawnText(sim.px, sim.py - 52, '极限闪避!', '#7dd3fc', true);
+        return true;
+      };
+
       const triggerDashDodgeReward = (x: number, y: number, label = '⚡ 闪避!') => {
         if (sim.didDodgeThisDash) return;
         sim.didDodgeThisDash = true;
@@ -13037,7 +13289,15 @@ export function HollowDungeonGame({
         causeKind?: BossLethalCauseKind
       ) => {
         if (sim.dashInvulnMs > 0) {
-          triggerDashDodgeReward(sim.px, sim.py - 18, isParkourHazard ? '⚡ 闪避陷阱!' : '⚡ 闪避!');
+          if (
+            !isParkourHazard &&
+            sim.dashSlashWindowMs > 0 &&
+            sim.perfectDodgeCooldownMs <= 0
+          ) {
+            triggerPerfectDodge(sim.px, sim.py - 18);
+          } else {
+            triggerDashDodgeReward(sim.px, sim.py - 18, isParkourHazard ? '⚡ 闪避陷阱!' : '⚡ 闪避!');
+          }
           return;
         }
         if (sim.invulnMs > 0 || (isParkourHazard && sim.pogoGraceMs > 0)) return;
@@ -13126,6 +13386,12 @@ export function HollowDungeonGame({
             sim.py = sim.parkourSafeY;
             sim.vx = 0;
             sim.vy = -1.5;
+            sim.perfectDodgeSlowMoMs = 0;
+            sim.perfectDodgeCooldownMs = 0;
+            sim.perfectDodgeCounterMs = 0;
+            sim.perfectDodgeRings = [];
+            sim.bossKillSlowMoMs = 0;
+            sim.bossShockwaves = [];
             spawnRing(sim.px, sim.py - 16, 44, '#f59e0b', 300);
             spawnText(sim.px, sim.py - 44, '🔥 绒锋试炼重聚 · 满血再战!', '#fde047');
           } else {
@@ -13392,6 +13658,25 @@ export function HollowDungeonGame({
           } else if (!en.isTrainingDummy) {
             hurtPlayer(en.x, false, en.kind === 'boss' ? 'boss_body' : undefined);
           }
+        } else if (
+          !en.isTrainingDummy &&
+          sim.dashInvulnMs > 0 &&
+          sim.dashSlashWindowMs > 0 &&
+          sim.perfectDodgeCooldownMs <= 0 &&
+          (en.kind === 'boss' || en.aiState !== 'patrol') &&
+          aabbOverlap(
+            sim.px - 14,
+            sim.py - 34,
+            28,
+            36,
+            en.x - en.w / 2 - 4,
+            en.y - en.h - 4,
+            en.w + 8,
+            en.h + 8
+          )
+        ) {
+          // Tight graze envelope while actively dashing past an attacking enemy/boss!
+          triggerPerfectDodge(sim.px, sim.py - 18);
         }
       }
 
@@ -13884,7 +14169,15 @@ export function HollowDungeonGame({
         // Forgiving core hurtbox (~25% smaller than visual sprite) + thrilling Bullet Graze micro-reward!
         const projDist = Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18));
         const forgivingHitR = Math.max(8, hitR - 3.5);
-        if (projDist < forgivingHitR) {
+        if (
+          sim.dashInvulnMs > 0 &&
+          sim.dashSlashWindowMs > 0 &&
+          sim.perfectDodgeCooldownMs <= 0 &&
+          projDist < forgivingHitR + 7
+        ) {
+          // Perfect Dash Dodge through or grazing an active enemy projectile!
+          triggerPerfectDodge(pr.x, pr.y);
+        } else if (projDist < forgivingHitR) {
           if (sim.dashInvulnMs > 0) {
             // Phase cleanly through enemy projectiles while Shadow Dashing!
             triggerDashDodgeReward(pr.x, pr.y, '⚡ 闪避');
@@ -14002,9 +14295,25 @@ export function HollowDungeonGame({
         r.radius = r.maxRadius * (1 - r.life / r.maxLife);
       }
       sim.shockRings = sim.shockRings.filter((r) => r.life > 0);
+      if (sim.perfectDodgeRings.length > 0) {
+        for (const dr of sim.perfectDodgeRings) {
+          dr.life -= rawDt;
+          const p = 1 - Math.max(0, dr.life) / Math.max(1, dr.maxLife);
+          dr.r = 6 + (dr.maxR - 6) * (1 - Math.pow(1 - p, 2.2));
+        }
+        sim.perfectDodgeRings = sim.perfectDodgeRings.filter((dr) => dr.life > 0);
+      }
+      if (sim.bossShockwaves.length > 0) {
+        for (const bs of sim.bossShockwaves) {
+          bs.life -= rawDt;
+          const p = 1 - Math.max(0, bs.life) / Math.max(1, bs.maxLife);
+          bs.r = 10 + (bs.maxR - 10) * (1 - Math.pow(1 - p, 2.3));
+        }
+        sim.bossShockwaves = sim.bossShockwaves.filter((bs) => bs.life > 0);
+      }
       if (phaseShockwaveRef.current.length > 0) {
         for (const sw of phaseShockwaveRef.current) {
-          sw.elapsedMs += dt;
+          sw.elapsedMs += rawDt;
         }
         phaseShockwaveRef.current = phaseShockwaveRef.current.filter(
           (sw) => sw.elapsedMs < sw.durationMs
@@ -14026,17 +14335,57 @@ export function HollowDungeonGame({
             bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
           } else if (livePhase > prevTrack.phase && (livePhase === 2 || livePhase === 3)) {
             bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
-            // Snappy 0.06s hit-stop punch + Trauma² camera shake burst + radial flash rings
+            // Snappy 0.06s hit-stop punch + Trauma² camera shake burst + radial shockwaves + phase audio!
+            const phaseCx = liveBoss.x;
+            const phaseCy = liveBoss.y - liveBoss.h * 0.55;
+            soundEngine.playBossPhaseShockwave();
             triggerHitstop(livePhase === 3 ? 72 : 60);
             addShake(sim.cam, livePhase === 3 ? 11.5 : 9.2, livePhase === 3 ? 420 : 340);
+            sim.bossShockwaves.push(
+              {
+                x: phaseCx,
+                y: phaseCy,
+                r: 14,
+                maxR: livePhase === 3 ? 195 : 160,
+                color: '#fbbf24',
+                life: 620,
+                maxLife: 620,
+                width: 4,
+              },
+              {
+                x: phaseCx,
+                y: phaseCy,
+                r: 6,
+                maxR: livePhase === 3 ? 132 : 108,
+                color: '#f43f5e',
+                life: 520,
+                maxLife: 520,
+                width: 3,
+              }
+            );
+            if (!reduceFlashRef.current) {
+              liveBoss.hurtFlash = Math.max(liveBoss.hurtFlash, 220);
+              if (sim.localFlashes.length < 6) {
+                sim.localFlashes.push({
+                  x: phaseCx,
+                  y: phaseCy,
+                  radius: livePhase === 3 ? 82 : 66,
+                  color: livePhase === 3 ? '#fbbf24' : '#f43f5e',
+                  life: 190,
+                  maxLife: 190,
+                });
+              }
+            }
             spawnRing(
-              liveBoss.x,
-              liveBoss.y - liveBoss.h * 0.55,
+              phaseCx,
+              phaseCy,
               livePhase === 3 ? 136 : 112,
               livePhase === 3 ? '#facc15' : '#f43f5e',
               420
             );
-            spawnRing(liveBoss.x, liveBoss.y - liveBoss.h * 0.55, 64, '#ffffff', 240);
+            if (!reduceFlashRef.current) {
+              spawnRing(phaseCx, phaseCy, 64, '#ffffff', 240);
+            }
             const emberColors =
               livePhase === 3
                 ? ['#facc15', '#ef4444', '#fef08a', '#ffffff']
@@ -14265,11 +14614,11 @@ export function HollowDungeonGame({
         facing: sim.facing,
         worldW: room.width,
         worldH: room.height,
-        dtMs: dt,
+        dtMs: rawDt,
         verticalBias: -14 + sim.cameraPeekOffsetY,
       });
       const shakeMult = screenShakeEnabledRef.current ? 1 : 0;
-      const tShake = stepTraumaShake(dt);
+      const tShake = stepTraumaShake(rawDt);
       sim.camRenderX = camRes.viewX + (camRes.shakeOffsetX + tShake.ox) * shakeMult;
       sim.camRenderY = camRes.viewY + (camRes.shakeOffsetY + tShake.oy) * shakeMult;
       sim.cutsceneLabel = camRes.cutsceneLabel;
@@ -14284,7 +14633,7 @@ export function HollowDungeonGame({
         sim.soul = tickBindRules.maxSoulCap;
       }
 
-      hudSyncTimer += dt;
+      hudSyncTimer += rawDt;
       if (hudSyncTimer > 75) {
         hudSyncTimer = 0;
         const boss = sim.enemies.find((e) => e.kind === 'boss');
@@ -15096,6 +15445,22 @@ export function HollowDungeonGame({
           ctx.restore();
         }
 
+        // Subtle crisp gold-cyan primed counter glint while Perfect Dodge +25% buff is active!
+        if (sim.perfectDodgeCounterMs > 0) {
+          ctx.save();
+          const cAlpha = reduceFlashRef.current ? 0.45 : 0.85;
+          ctx.globalAlpha = cAlpha * Math.min(1, sim.perfectDodgeCounterMs / 350);
+          for (let ci = 0; ci < 2; ci++) {
+            const cAng = now * 0.008 + ci * Math.PI;
+            const gx = Math.round(sim.px + Math.cos(cAng) * 18);
+            const gy = Math.round(sim.py - 20 + Math.sin(cAng) * 8);
+            ctx.fillStyle = ci === 0 ? '#fbbf24' : '#7dd3fc';
+            ctx.fillRect(gx - 2, gy - 1, 4, 2);
+            ctx.fillRect(gx - 1, gy - 2, 2, 4);
+          }
+          ctx.restore();
+        }
+
         // When celebrating in 3-6 Victory Hall, draw the radiant golden Champion Trophy held high overhead!
         if (sim.trophyLifted) {
           const liftBob = Math.sin(now * 0.008) * 2.5;
@@ -15112,6 +15477,30 @@ export function HollowDungeonGame({
       for (const se of sim.slashEffects) {
         drawWeaponSlashVfx(ctx, se, now);
         const seLifeRatio = Math.max(0, se.life / Math.max(1, se.maxLife));
+        // Wave 13: 3rd-Hit Finisher gold-crimson boosted slash arc accent (strictly respects reduceFlash!)
+        if (se.comboStep === 2) {
+          ctx.save();
+          const finAlpha = reduceFlashRef.current ? seLifeRatio * 0.52 : Math.min(1, seLifeRatio * 1.15);
+          const finDir = se.flipDir ?? 1;
+          const arcSpan = 1.42;
+          const finR = Math.max(36, se.radius * 1.06);
+          ctx.translate(Math.round(se.x), Math.round(se.y));
+          ctx.rotate(se.angle);
+          ctx.lineCap = 'butt';
+          ctx.globalAlpha = finAlpha * 0.85;
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = Math.max(2, Math.round(7 * seLifeRatio));
+          ctx.beginPath();
+          ctx.arc(0, 0, finR, -arcSpan * finDir, arcSpan * finDir, finDir < 0);
+          ctx.stroke();
+          ctx.globalAlpha = finAlpha;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = Math.max(1, Math.round(3.5 * seLifeRatio));
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(20, finR - 4), -arcSpan * 0.88 * finDir, arcSpan * 0.88 * finDir, finDir < 0);
+          ctx.stroke();
+          ctx.restore();
+        }
         if (se.slashMotif) {
           drawWarriorSlashMotif(
             ctx,
@@ -15280,6 +15669,79 @@ export function HollowDungeonGame({
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      }
+      // Wave 13: Perfect Dash Dodge cyan-silver stepped pixel shockwave rings + cardinal diamond glints
+      if (sim.perfectDodgeRings.length > 0) {
+        ctx.save();
+        const rf = reduceFlashRef.current;
+        for (const dr of sim.perfectDodgeRings) {
+          const t = Math.max(0, dr.life / Math.max(1, dr.maxLife));
+          const steps = 28;
+          const pxSz = t > 0.45 ? 3 : 2;
+          ctx.globalAlpha = (rf ? 0.5 : 0.92) * Math.min(1, t * 1.25);
+          for (let i = 0; i < steps; i++) {
+            const ang = (i / steps) * Math.PI * 2;
+            const rx = Math.round(dr.x + Math.cos(ang) * dr.r);
+            const ry = Math.round(dr.y + Math.sin(ang) * dr.r);
+            ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : rf ? '#bae6fd' : '#f1f5f9';
+            ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
+          }
+          // 4 crisp cardinal pixel diamonds
+          const dR = dr.r * 1.08;
+          ctx.fillStyle = rf ? '#7dd3fc' : '#ffffff';
+          for (let c = 0; c < 4; c++) {
+            const ca = (c * Math.PI) / 2;
+            const dx = Math.round(dr.x + Math.cos(ca) * dR);
+            const dy = Math.round(dr.y + Math.sin(ca) * dR);
+            ctx.fillRect(dx - 2, dy - 1, 4, 2);
+            ctx.fillRect(dx - 1, dy - 2, 2, 4);
+          }
+        }
+        ctx.restore();
+      }
+      // Wave 13: Boss P2/P3 Phase Transition & Boss Kill Slow-Mo stepped pixel shockwaves (strictly respects reduceFlash!)
+      if (sim.bossShockwaves.length > 0) {
+        ctx.save();
+        const rf = reduceFlashRef.current;
+        for (const bs of sim.bossShockwaves) {
+          const t = Math.max(0, bs.life / Math.max(1, bs.maxLife));
+          if (rf) {
+            // Reduced-flash mode: subtle soft amber outline ring only, zero bright white flash!
+            ctx.globalAlpha = 0.42 * t;
+            const steps = 32;
+            for (let i = 0; i < steps; i++) {
+              const ang = (i / steps) * Math.PI * 2;
+              const rx = Math.round(bs.x + Math.cos(ang) * bs.r);
+              const ry = Math.round(bs.y + Math.sin(ang) * bs.r);
+              ctx.fillStyle = '#d97706';
+              ctx.fillRect(rx - 1, ry - 1, 2, 2);
+            }
+          } else {
+            const steps = 40;
+            const pxSz = Math.max(2, Math.round(bs.width * (0.55 + t * 0.45)));
+            ctx.globalAlpha = Math.min(1, t * 1.2);
+            for (let i = 0; i < steps; i++) {
+              const ang = (i / steps) * Math.PI * 2;
+              const oct = 1 + 0.045 * Math.cos(ang * 8);
+              const rx = Math.round(bs.x + Math.cos(ang) * bs.r * oct);
+              const ry = Math.round(bs.y + Math.sin(ang) * bs.r * oct);
+              ctx.fillStyle = i % 3 === 0 ? '#ffffff' : bs.color;
+              ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
+            }
+            // Inner crisp pixel diamond ring accent
+            const innerR = bs.r * 0.72;
+            ctx.globalAlpha = Math.min(0.85, t);
+            ctx.fillStyle = bs.color;
+            for (let d = 0; d < 8; d++) {
+              const da = (d * Math.PI) / 4;
+              const ix = Math.round(bs.x + Math.cos(da) * innerR);
+              const iy = Math.round(bs.y + Math.sin(da) * innerR);
+              ctx.fillRect(ix - 2, iy - 1, 4, 2);
+              ctx.fillRect(ix - 1, iy - 2, 2, 4);
+            }
+          }
+        }
         ctx.restore();
       }
       // Expanding 3-tier Stepped Pixel Shockwave Ring + Flying Pixel Embers for Boss P2/P3 Transitions (ZERO shadowBlur!)
