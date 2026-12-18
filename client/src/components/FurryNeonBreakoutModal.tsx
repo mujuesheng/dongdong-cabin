@@ -11,9 +11,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import type { CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -92,7 +93,7 @@ interface BreakoutBestRecord {
 interface StageMeta {
   index: number; // 0..4
   number: number; // 1..5
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   subtitle: string;
   baseBallSpeed: number;
@@ -221,7 +222,7 @@ interface HudSnapshot {
 
 interface PowerUpMeta {
   type: PowerUpType;
-  emoji: string;
+  icon: PixelUiIconName;
   label: string;
   shortLabel: string;
   color: string;
@@ -235,7 +236,7 @@ interface PowerUpMeta {
 const POWERUP_META: Readonly<Record<PowerUpType, PowerUpMeta>> = {
   multi: {
     type: 'multi',
-    emoji: '⚡',
+    icon: 'sparkle',
     label: '三球分裂',
     shortLabel: '三球',
     color: '#38bdf8',
@@ -247,7 +248,7 @@ const POWERUP_META: Readonly<Record<PowerUpType, PowerUpMeta>> = {
   },
   wide: {
     type: 'wide',
-    emoji: '📏',
+    icon: 'shield',
     label: '加宽滑板',
     shortLabel: '加宽',
     color: '#34d399',
@@ -259,7 +260,7 @@ const POWERUP_META: Readonly<Record<PowerUpType, PowerUpMeta>> = {
   },
   fire: {
     type: 'fire',
-    emoji: '🔥',
+    icon: 'firework',
     label: '穿透火球',
     shortLabel: '火球',
     color: '#fb923c',
@@ -271,7 +272,7 @@ const POWERUP_META: Readonly<Record<PowerUpType, PowerUpMeta>> = {
   },
   laser: {
     type: 'laser',
-    emoji: '🔫',
+    icon: 'wand',
     label: '霓虹双炮',
     shortLabel: '双炮',
     color: '#e879f9',
@@ -283,7 +284,7 @@ const POWERUP_META: Readonly<Record<PowerUpType, PowerUpMeta>> = {
   },
   magnet: {
     type: 'magnet',
-    emoji: '🧲',
+    icon: 'compass',
     label: '磁力接板',
     shortLabel: '磁力',
     color: '#22d3ee',
@@ -295,7 +296,7 @@ const POWERUP_META: Readonly<Record<PowerUpType, PowerUpMeta>> = {
   },
   life: {
     type: 'life',
-    emoji: '💖',
+    icon: 'heart',
     label: '额外生命',
     shortLabel: '+1命',
     color: '#fb7185',
@@ -320,7 +321,7 @@ const STAGES: readonly StageMeta[] = [
   {
     index: 0,
     number: 1,
-    emoji: '🌸',
+    icon: 'spring',
     name: '樱花猫爪阵',
     subtitle: '轻柔球速 · 1HP 粉嫩砖块 · 超高道具掉率',
     baseBallSpeed: 315,
@@ -336,7 +337,7 @@ const STAGES: readonly StageMeta[] = [
   {
     index: 1,
     number: 2,
-    emoji: '🍯',
+    icon: 'honey',
     name: '绒花蜜罐桥',
     subtitle: '2HP 琥珀强化砖 · 蜂巢拱桥阵型',
     baseBallSpeed: 345,
@@ -352,7 +353,7 @@ const STAGES: readonly StageMeta[] = [
   {
     index: 2,
     number: 3,
-    emoji: '⚡',
+    icon: 'sparkle',
     name: '赛博霓虹矩阵',
     subtitle: '3HP 装甲砖 · 不可摧毁镀铬挡板（双侧通路）',
     baseBallSpeed: 375,
@@ -368,7 +369,7 @@ const STAGES: readonly StageMeta[] = [
   {
     index: 3,
     number: 4,
-    emoji: '🔮',
+    icon: 'fortune',
     name: '晶辉星穹堡垒',
     subtitle: '移动棱镜核心砖 · TNT 3×3 连锁爆破',
     baseBallSpeed: 405,
@@ -384,7 +385,7 @@ const STAGES: readonly StageMeta[] = [
   {
     index: 4,
     number: 5,
-    emoji: '👑',
+    icon: 'crown',
     name: '暗影机甲首领墙',
     subtitle: '横向巡航机甲首领 · 周期召唤能量护盾砖',
     baseBallSpeed: 425,
@@ -2836,8 +2837,6 @@ export function FurryNeonBreakoutModal({
   if (!open) return null;
 
   const currentStage = STAGES[hud.stageIndex] ?? STAGES[0];
-  const speciesInfo = SPECIES_OPTIONS.find((sp) => sp.id === character.species);
-  const playerEmoji = speciesInfo?.emoji ?? '🦊';
   const maxUnlockedIdx = Math.min(STAGES.length - 1, Math.max(0, best.maxStage - 1));
 
   return (
@@ -2863,15 +2862,18 @@ export function FurryNeonBreakoutModal({
                   {hud.loop > 0 ? `无尽 Loop+${hud.loop + 1}` : `第 ${currentStage.number}/5 关`}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                {currentStage.emoji} {currentStage.name} · {currentStage.subtitle}
+              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                <PixelUiIcon name={currentStage.icon} size={13} />
+                <span>
+                  {currentStage.name} · {currentStage.subtitle}
+                </span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -2934,7 +2936,13 @@ export function FurryNeonBreakoutModal({
                   <PixelArcadeCartridgeIcon id="breakout" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>{playerEmoji} {character.nickname} 的霓虹弹球挑战</span>
+                    <StorySpeakerPortrait
+                      speakerId={resolvePlayerPortraitSpeakerId(character.species)}
+                      speakerName={character.nickname}
+                      size="xs"
+                      className="!h-5 !w-5"
+                    />
+                    <span>{character.nickname} 的霓虹弹球挑战</span>
                   </div>
                   <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
                     福瑞霓虹像素打砖块
@@ -2962,7 +2970,8 @@ export function FurryNeonBreakoutModal({
                               : 'cursor-not-allowed opacity-45'
                           }`}
                         >
-                          {st.emoji} {st.number}关
+                          <PixelUiIcon name={st.icon} size={13} />
+                          <span>{st.number}关</span>
                         </button>
                       );
                     })}
@@ -2993,8 +3002,12 @@ export function FurryNeonBreakoutModal({
                     <Pause className="h-6 w-6 text-cyan-200" />
                   </div>
                   <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    当前关卡：{currentStage.emoji} {currentStage.name} · 得分 {hud.score}
+                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
+                    <span>当前关卡：</span>
+                    <PixelUiIcon name={currentStage.icon} size={13} />
+                    <span>
+                      {currentStage.name} · 得分 {hud.score}
+                    </span>
                   </p>
                   <div className="mt-4 flex gap-2.5">
                     <button
@@ -3033,8 +3046,9 @@ export function FurryNeonBreakoutModal({
                     {currentStage.name} 通关！
                   </h3>
                   <div className="mt-2 flex items-center gap-3 text-xs font-bold">
-                    <span className="px-plate px-3 py-1 text-amber-200">
-                      🍯 获得 +{hud.lastRewardCoins} 蜜罐币
+                    <span className="px-plate inline-flex items-center gap-1 px-3 py-1 text-amber-200">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>获得 +{hud.lastRewardCoins} 蜜罐币</span>
                     </span>
                     <span className="px-plate px-3 py-1 text-cyan-200">
                       总分 {hud.score}
@@ -3074,7 +3088,10 @@ export function FurryNeonBreakoutModal({
                   <p className="mt-1 text-xs text-slate-300">
                     最终得分 <strong className="text-white">{hud.score}</strong> · 最高连击{' '}
                     <strong className="text-pink-300">{hud.maxCombo}x</strong> · 本关奖励{' '}
-                    <strong className="text-amber-300">+{hud.lastRewardCoins} 🍯</strong>
+                    <strong className="inline-flex items-center gap-0.5 align-bottom text-amber-300">
+                      <span>+{hud.lastRewardCoins}</span>
+                      <PixelUiIcon name="honey" size={13} />
+                    </strong>
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2.5">
                     <button
@@ -3120,15 +3137,23 @@ export function FurryNeonBreakoutModal({
                     <PixelUiIcon name="skull" size={28} />
                   </div>
                   <h3 className="mt-1 text-2xl font-black text-rose-200">弹球能量耗尽</h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    止步于 {currentStage.emoji} {currentStage.name}
-                    {hud.loop > 0 ? ` (Loop+${hud.loop + 1})` : ''} · 得分{' '}
-                    <strong className="text-white">{hud.score}</strong> · 最高连击{' '}
+                  <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
+                    <span>止步于</span>
+                    <PixelUiIcon name={currentStage.icon} size={13} />
+                    <span>
+                      {currentStage.name}
+                      {hud.loop > 0 ? ` (Loop+${hud.loop + 1})` : ''} · 得分{' '}
+                    </span>
+                    <strong className="text-white">{hud.score}</strong>
+                    <span>· 最高连击</span>
                     <strong className="text-cyan-300">{hud.maxCombo}x</strong>
                   </p>
                   {hud.lastRewardCoins > 0 && (
-                    <div className="px-plate mt-2 px-3 py-1 text-xs text-amber-200">
-                      🍯 结算奖励 +{hud.lastRewardCoins} 蜜罐币（本局累计 +{hud.totalSessionCoins} 🍯）
+                    <div className="px-plate mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs text-amber-200">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>
+                        结算奖励 +{hud.lastRewardCoins} 蜜罐币（本局累计 +{hud.totalSessionCoins} 币）
+                      </span>
                     </div>
                   )}
                   <div className="mt-4 flex gap-2.5">
@@ -3203,7 +3228,10 @@ export function FurryNeonBreakoutModal({
             {/* Active Buff Timers */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>⚡ 生效道具</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>生效道具</span>
+                </span>
                 <span className="text-[10px] text-[var(--px-muted)]">
                   剩砖 {hud.bricksRemaining}
                 </span>
@@ -3229,8 +3257,9 @@ export function FurryNeonBreakoutModal({
                       }`}
                     >
                       <div className="flex items-center justify-between text-[10px] font-bold">
-                        <span className="text-slate-100">
-                          {item.meta.emoji} {item.meta.shortLabel}
+                        <span className="inline-flex items-center gap-1 text-slate-100">
+                          <PixelUiIcon name={item.meta.icon} size={12} />
+                          <span>{item.meta.shortLabel}</span>
                         </span>
                         <span className="font-mono text-cyan-200">
                           {active ? `${item.val.toFixed(1)}s` : '--'}
@@ -3253,13 +3282,14 @@ export function FurryNeonBreakoutModal({
 
             {/* 6 Power-Ups Legend */}
             <div className="px-card p-3">
-              <div className="mb-1.5 text-[11px] font-bold text-slate-300">
-                🎁 6种掉落道具
+              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-300">
+                <PixelUiIcon name="chest" size={12} />
+                <span>6种掉落道具</span>
               </div>
               <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-slate-300">
                 {POWERUP_LIST.map((p) => (
                   <div key={p.type} className="flex items-center gap-1 truncate">
-                    <span>{p.emoji}</span>
+                    <PixelUiIcon name={p.icon} size={12} />
                     <span className="truncate font-semibold" style={{ color: p.light }}>
                       {p.label}
                     </span>
@@ -3271,7 +3301,10 @@ export function FurryNeonBreakoutModal({
             {/* 5-Stage Roadmap */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🗺️ 关卡进度</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="map" size={12} />
+                  <span>关卡进度</span>
+                </span>
                 <span className="text-[10px] text-amber-300">最高第 {best.maxStage} 关</span>
               </div>
               <div className="space-y-1">
@@ -3281,7 +3314,7 @@ export function FurryNeonBreakoutModal({
                   return (
                     <div
                       key={st.index}
-                      className={`flex items-center justify-between border px-2 py-1 text-[10px] font-bold ${
+                      className={`flex items-center justify-between gap-1 border px-2 py-1 text-[10px] font-bold ${
                         isCurrent
                           ? 'border-cyan-400 bg-cyan-500/20 text-white'
                           : isCleared
@@ -3289,11 +3322,15 @@ export function FurryNeonBreakoutModal({
                             : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
                       }`}
                     >
-                      <span className="truncate">
-                        {st.emoji} {st.number}. {st.name}
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                        <PixelUiIcon name={st.icon} size={12} />
+                        <span className="truncate">
+                          {st.number}. {st.name}
+                        </span>
                       </span>
-                      <span className="shrink-0 text-[9px] text-amber-300">
-                        +{st.clearCoins}🍯
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
+                        <span>+{st.clearCoins}</span>
+                        <PixelUiIcon name="honey" size={10} />
                       </span>
                     </div>
                   );
@@ -3313,8 +3350,9 @@ export function FurryNeonBreakoutModal({
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="text-amber-300/90">
-            本局蜜罐币收益：+{hud.totalSessionCoins} 🍯
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>本局蜜罐币收益：+{hud.totalSessionCoins}</span>
+            <PixelUiIcon name="honey" size={12} />
           </span>
         </div>
       </div>

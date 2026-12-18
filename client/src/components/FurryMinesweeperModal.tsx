@@ -3,6 +3,8 @@ import { Flag, Radar, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { StorySpeakerPortrait } from './PixelPortrait';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMinesweeperModalProps {
@@ -17,7 +19,7 @@ type CellMark = 'none' | 'flag' | 'question';
 interface DifficultyConfig {
   readonly id: DifficultyId;
   readonly label: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly cols: number;
   readonly rows: number;
   readonly mines: number;
@@ -39,7 +41,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
   {
     id: 'easy',
     label: '萌新草地',
-    emoji: '🐾',
+    icon: 'paw',
     cols: 9,
     rows: 9,
     mines: 10,
@@ -60,7 +62,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
   {
     id: 'medium',
     label: '森林探险',
-    emoji: '🌲',
+    icon: 'compass',
     cols: 14,
     rows: 11,
     mines: 24,
@@ -81,7 +83,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
   {
     id: 'hard',
     label: '晶窟专家',
-    emoji: '🔮',
+    icon: 'sparkle',
     cols: 18,
     rows: 13,
     mines: 44,
@@ -102,7 +104,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
   {
     id: 'nightmare',
     label: '深渊噩梦',
-    emoji: '👑',
+    icon: 'crown',
     cols: 22,
     rows: 15,
     mines: 72,
@@ -447,97 +449,6 @@ function generateConfettiBurst(count = 44): ConfettiPiece[] {
     rotateDeg: Math.round((Math.random() - 0.5) * 720),
     shape: shapes[idx % shapes.length],
   }));
-}
-
-/** Cute pixel Furry Fox Mascot badge SVG that reacts to live gameplay mood */
-function PixelFoxMascot({
-  mood,
-}: {
-  mood: 'focus' | 'tense' | 'win' | 'boom';
-}) {
-  return (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 16 16"
-      className="pixel-art shrink-0"
-      aria-hidden="true"
-    >
-      {/* Fox ears */}
-      <rect x="2" y="1" width="3" height="3" fill="#ea580c" />
-      <rect x="11" y="1" width="3" height="3" fill="#ea580c" />
-      <rect x="3" y="2" width="1" height="2" fill="#fed7aa" />
-      <rect x="12" y="2" width="1" height="2" fill="#fed7aa" />
-      {/* Head */}
-      <rect x="2" y="4" width="12" height="9" fill="#f97316" />
-      <rect x="3" y="3" width="10" height="2" fill="#f97316" />
-      {/* Fluffy cream cheeks */}
-      <rect x="2" y="9" width="4" height="4" fill="#fff7ed" />
-      <rect x="10" y="9" width="4" height="4" fill="#fff7ed" />
-      <rect x="5" y="10" width="6" height="4" fill="#fff7ed" />
-      {/* Nose */}
-      <rect x="7" y="10" width="2" height="1" fill="#29160a" />
-
-      {/* Eyes & Expression by mood */}
-      {mood === 'win' && (
-        <>
-          {/* Cool pixel sunglasses */}
-          <rect x="3" y="6" width="10" height="3" fill="#1e1b4b" />
-          <rect x="4" y="7" width="3" height="1" fill="#38bdf8" />
-          <rect x="9" y="7" width="3" height="1" fill="#38bdf8" />
-          {/* Happy grin */}
-          <rect x="6" y="12" width="4" height="1" fill="#ea580c" />
-        </>
-      )}
-      {mood === 'boom' && (
-        <>
-          {/* X-X dizzy eyes */}
-          <rect x="4" y="6" width="1" height="1" fill="#1f2937" />
-          <rect x="6" y="6" width="1" height="1" fill="#1f2937" />
-          <rect x="5" y="7" width="1" height="1" fill="#1f2937" />
-          <rect x="4" y="8" width="1" height="1" fill="#1f2937" />
-          <rect x="6" y="8" width="1" height="1" fill="#1f2937" />
-
-          <rect x="9" y="6" width="1" height="1" fill="#1f2937" />
-          <rect x="11" y="6" width="1" height="1" fill="#1f2937" />
-          <rect x="10" y="7" width="1" height="1" fill="#1f2937" />
-          <rect x="9" y="8" width="1" height="1" fill="#1f2937" />
-          <rect x="11" y="8" width="1" height="1" fill="#1f2937" />
-          {/* Dizzy mouth */}
-          <rect x="7" y="12" width="2" height="2" fill="#dc2626" />
-        </>
-      )}
-      {mood === 'tense' && (
-        <>
-          {/* Wide nervous eyes */}
-          <rect x="4" y="6" width="2" height="2" fill="#ffffff" />
-          <rect x="10" y="6" width="2" height="2" fill="#ffffff" />
-          <rect x="5" y="7" width="1" height="1" fill="#1f2937" />
-          <rect x="10" y="7" width="1" height="1" fill="#1f2937" />
-          {/* Sweat drop */}
-          <rect x="13" y="4" width="1" height="2" fill="#38bdf8" />
-          {/* Surprised O mouth */}
-          <rect x="7" y="12" width="2" height="2" fill="#7c2d12" />
-        </>
-      )}
-      {mood === 'focus' && (
-        <>
-          {/* Bright focused eyes */}
-          <rect x="4" y="6" width="2" height="2" fill="#29160a" />
-          <rect x="10" y="6" width="2" height="2" fill="#29160a" />
-          <rect x="4" y="6" width="1" height="1" fill="#ffffff" />
-          <rect x="10" y="6" width="1" height="1" fill="#ffffff" />
-          {/* Rosy blush */}
-          <rect x="3" y="9" width="2" height="1" fill="#fda4af" />
-          <rect x="11" y="9" width="2" height="1" fill="#fda4af" />
-          {/* Cute smile */}
-          <rect x="6" y="12" width="1" height="1" fill="#7c2d12" />
-          <rect x="9" y="12" width="1" height="1" fill="#7c2d12" />
-          <rect x="7" y="13" width="2" height="1" fill="#7c2d12" />
-        </>
-      )}
-    </svg>
-  );
 }
 
 export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalProps) {
@@ -1005,7 +916,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
     if (!isFree && currentCoins < RADAR_HINT_COST) {
       soundEngine.playHurt();
-      showToastTip(`蜜罐币不足！安全雷达需要 ${RADAR_HINT_COST} 🍯`);
+      showToastTip(`蜜罐币不足！安全雷达需要 ${RADAR_HINT_COST} 蜜罐币`);
       return;
     }
 
@@ -1052,7 +963,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           setCoins(addTownHoneyCoins(-RADAR_HINT_COST));
         }
         soundEngine.playHeal();
-        showToastTip('🔍 雷达发现了一枚误插的小旗，已帮你移除！');
+        showToastTip('雷达发现了一枚误插的小旗，已帮你移除！');
         return;
       }
       soundEngine.playClick();
@@ -1090,23 +1001,23 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     });
     showToastTip(
       isFree
-        ? '🔍 免费雷达锁定 1 颗真实地雷并已安全插旗！'
-        : `🔍 消耗 ${RADAR_HINT_COST} 🍯，雷达已锁定 1 颗真实地雷！`
+        ? '免费雷达锁定 1 颗真实地雷并已安全插旗！'
+        : `消耗 ${RADAR_HINT_COST} 蜜罐币，雷达已锁定 1 颗真实地雷！`
     );
   }, [board, config.cols, config.rows, freeHintsLeft, getCellOverlayPoint, showToastTip, status]);
 
-  // Mascot mood & label
+  // Mascot portrait expression & label
   const mascotInfo = useMemo(() => {
     if (status === 'won') {
-      return { mood: 'win' as const, emoji: '😎', label: '胜利!' };
+      return { dialogue: '太棒', label: '胜利!' };
     }
     if (status === 'lost') {
-      return { mood: 'boom' as const, emoji: '😵', label: '踩雷啦' };
+      return { dialogue: '吓', label: '踩雷啦' };
     }
     if (isPressingCell || (status === 'playing' && remainingMines <= 3 && remainingMines >= 0)) {
-      return { mood: 'tense' as const, emoji: '😮', label: '紧张' };
+      return { dialogue: '小心', label: '紧张' };
     }
-    return { mood: 'focus' as const, emoji: '🦊', label: '专注' };
+    return { dialogue: '', label: '专注' };
   }, [isPressingCell, remainingMines, status]);
 
   const nextDifficulty: DifficultyConfig | null = useMemo(() => {
@@ -1255,7 +1166,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
           <div className="flex items-center gap-2">
             <div className="px-plate text-xs sm:text-sm">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span className="tabular-nums">{coins}</span>
               <span className="hidden text-[11px] font-bold opacity-85 sm:inline">蜜罐币</span>
             </div>
@@ -1295,17 +1206,19 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1">
-                    <span className="text-xs font-black sm:text-[13px]">
-                      {diff.emoji} {diff.label}
+                    <span className="inline-flex items-center gap-1 text-xs font-black sm:text-[13px]">
+                      <PixelUiIcon name={diff.icon} size={13} />
+                      <span>{diff.label}</span>
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
                         active
                           ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
                       }`}
                     >
-                      +{diff.reward}🍯
+                      <span>+{diff.reward}</span>
+                      <PixelUiIcon name="honey" size={10} />
                     </span>
                   </div>
                   <div
@@ -1333,7 +1246,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
-                <span className="text-sm">💣</span>
+                <PixelUiIcon name="skull" size={15} />
                 <span
                   className={`font-mono text-lg font-black tracking-wider tabular-nums ${
                     remainingMines < 0 ? 'text-amber-400' : 'text-rose-400'
@@ -1374,10 +1287,16 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     : ''
               }`}
             >
-              <PixelFoxMascot mood={mascotInfo.mood} />
+              <StorySpeakerPortrait
+                speakerId="dongdong"
+                speakerName="东东"
+                dialogueText={mascotInfo.dialogue}
+                size="xs"
+                tone="amber"
+              />
               <div className="flex flex-col items-start leading-tight">
                 <span className="text-xs font-black text-[#3d2210] sm:text-sm">
-                  {mascotInfo.emoji} {mascotInfo.label}
+                  {mascotInfo.label}
                 </span>
                 <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#7c4b22]">
                   <RotateCcw className="h-2.5 w-2.5" />
@@ -1398,7 +1317,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 </div>
               )}
               <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
-                <span className="text-sm">⏱️</span>
+                <PixelUiIcon name="clock" size={15} />
                 <span className="font-mono text-lg font-black tracking-wider text-amber-300 tabular-nums">
                   {formatLedNumber(elapsedSecondsInt)}
                 </span>
@@ -1423,7 +1342,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 }`}
               >
                 <Flag className="h-3.5 w-3.5" />
-                <span>{flagMode ? '🚩 插旗模式：开启 (F)' : '🚩 插旗模式 (F)'}</span>
+                <span>{flagMode ? '插旗模式：开启 (F)' : '插旗模式 (F)'}</span>
               </button>
 
               {/* Safety Radar Hint Button */}
@@ -1440,10 +1359,16 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 }`}
               >
                 <Radar className="h-3.5 w-3.5" />
-                <span>
-                  {freeHintsLeft > 0
-                    ? `🔍 免费探测 1 格 (剩 ${freeHintsLeft} 次)`
-                    : `🔍 雷达探测 1 格 (${RADAR_HINT_COST} 🍯)`}
+                <span className="inline-flex items-center gap-0.5">
+                  {freeHintsLeft > 0 ? (
+                    `免费探测 1 格 (剩 ${freeHintsLeft} 次)`
+                  ) : (
+                    <>
+                      <span>雷达探测 1 格 ({RADAR_HINT_COST}</span>
+                      <PixelUiIcon name="honey" size={11} />
+                      <span>)</span>
+                    </>
+                  )}
                 </span>
               </button>
             </div>
@@ -1457,7 +1382,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 </span>
               ) : (
                 <span>
-                  左键翻开 · 右键循环 <strong className="text-[#991b1b]">🚩/❓</strong> · 点击已翻数字自动连开
+                  左键翻开 · 右键循环{' '}
+                  <strong className="inline-flex items-center gap-0.5 align-middle text-[#991b1b]">
+                    <Flag className="inline h-3 w-3" />
+                    <span>/?</span>
+                  </strong>{' '}
+                  · 点击已翻数字自动连开
                 </span>
               )}
             </div>
@@ -1503,6 +1433,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       }
 
                       const rippleDelayMs = Math.min(cell.rippleDist * 22, 340);
+                      const cellIconSize = Math.max(14, Math.round(config.cellSizePx * 0.56));
 
                       return (
                         <button
@@ -1562,15 +1493,15 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                           {/* Cell Content */}
                           {cell.revealed ? (
                             cell.isMine ? (
-                              <span
+                              <PixelUiIcon
+                                name={cell.exploded ? 'firework' : 'skull'}
+                                size={cellIconSize}
                                 className={
                                   cell.exploded
                                     ? 'scale-115 drop-shadow-[0_0_4px_rgba(254,240,138,0.9)]'
                                     : ''
                                 }
-                              >
-                                {cell.exploded ? '💥' : '💣'}
-                              </span>
+                              />
                             ) : cell.adjacentMines > 0 ? (
                               <span
                                 style={{ color: NUMBER_COLORS[cell.adjacentMines] ?? '#1e293b' }}
@@ -1581,20 +1512,28 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                             ) : null
                           ) : cell.wrongFlag ? (
                             <span className="relative flex items-center justify-center">
-                              <span className="opacity-45">🚩</span>
-                              <span className="absolute text-xs font-black text-rose-700">✖</span>
+                              <Flag
+                                style={{ width: cellIconSize - 2, height: cellIconSize - 2 }}
+                                className="fill-rose-500/40 text-[#7f1d1d]/50"
+                                strokeWidth={2.5}
+                              />
+                              <X
+                                style={{ width: cellIconSize, height: cellIconSize }}
+                                className="absolute text-rose-800"
+                                strokeWidth={3}
+                              />
                             </span>
                           ) : cell.mark === 'flag' ? (
-                            <span
-                              className={`drop-shadow-[0_1px_0_rgba(0,0,0,0.35)] ${
+                            <Flag
+                              style={{ width: cellIconSize - 2, height: cellIconSize - 2 }}
+                              className={`fill-rose-600 text-[#7f1d1d] drop-shadow-[0_1px_0_rgba(255,255,255,0.4)] ${
                                 cell.radarMarked ? 'animate-pulse' : ''
                               }`}
-                            >
-                              🚩
-                            </span>
+                              strokeWidth={2.5}
+                            />
                           ) : cell.mark === 'question' ? (
-                            <span className="font-black text-amber-950 drop-shadow-[0_1px_0_rgba(255,255,255,0.65)]">
-                              ❓
+                            <span className="font-mono font-black text-amber-950 drop-shadow-[0_1px_0_rgba(255,255,255,0.65)]">
+                              ?
                             </span>
                           ) : null}
                         </button>
@@ -1615,19 +1554,26 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center border-2 border-current/25 bg-white/80 text-2xl">
-                    {status === 'won' ? '🎉' : '💥'}
+                  <div className="flex h-11 w-11 items-center justify-center border-2 border-current/25 bg-white/80">
+                    <PixelUiIcon name={status === 'won' ? 'firework' : 'warning'} size={24} />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-black sm:text-base">
-                        {status === 'won'
-                          ? `完美排雷！征服【${config.emoji} ${config.label}】！`
-                          : '哎呀！踩到隐藏的地雷啦！'}
+                      <span className="inline-flex items-center gap-1 text-sm font-black sm:text-base">
+                        {status === 'won' ? (
+                          <>
+                            <span>完美排雷！征服【</span>
+                            <PixelUiIcon name={config.icon} size={15} />
+                            <span>{config.label}】！</span>
+                          </>
+                        ) : (
+                          '哎呀！踩到隐藏的地雷啦！'
+                        )}
                       </span>
                       {status === 'won' && isNewRecord && (
-                        <span className="border-2 border-amber-700 bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#451a03]">
-                          ✨ 新纪录!
+                        <span className="inline-flex items-center gap-1 border-2 border-amber-700 bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#451a03]">
+                          <PixelUiIcon name="sparkle" size={11} />
+                          <span>新纪录!</span>
                         </span>
                       )}
                     </div>
@@ -1638,12 +1584,18 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                           {lastReward !== null && (
                             <>
                               {' '}
-                              · 获得 <strong className="text-[#92400e]">+{lastReward} 🍯 蜜罐币</strong>（已同步存入小镇钱包）
+                              · 获得{' '}
+                              <strong className="inline-flex items-center gap-0.5 align-middle text-[#92400e]">
+                                <span>+{lastReward}</span>
+                                <PixelUiIcon name="honey" size={12} />
+                                <span>蜜罐币</span>
+                              </strong>
+                              （已同步存入小镇钱包）
                             </>
                           )}
                         </>
                       ) : (
-                        '别灰心！标记错了的旗子已标红 ✖，再开一局首击依旧必开安全岛！'
+                        '别灰心！标记错了的旗子已标红叉，再开一局首击依旧必开安全岛！'
                       )}
                     </p>
                   </div>
@@ -1671,8 +1623,14 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       }}
                       className="flex items-center gap-1.5 border-2 border-[#4c1d95] bg-gradient-to-b from-[#a78bfa] to-[#7c3aed] px-3.5 py-2 text-xs font-black text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_3px_0_0_#3b0764] transition-transform hover:-translate-y-0.5 sm:text-sm cursor-pointer"
                     >
-                      <span>
-                        挑战 {nextDifficulty.emoji} {nextDifficulty.label} (+{nextDifficulty.reward}🍯)
+                      <span className="inline-flex items-center gap-1">
+                        <span>挑战</span>
+                        <PixelUiIcon name={nextDifficulty.icon} size={14} />
+                        <span>
+                          {nextDifficulty.label} (+{nextDifficulty.reward}
+                        </span>
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>)</span>
                       </span>
                     </button>
                   )}

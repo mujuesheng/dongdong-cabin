@@ -82,7 +82,19 @@ export type CastPortraitId =
   | 'ali'
   | 'jiuyao'
   | 'huijue'
-  | 'xueyin';
+  | 'xueyin'
+  | 'weilan'
+  | 'baizong'
+  | 'xingyu'
+  | 'tiemao'
+  | 'chaoyin'
+  | 'mozhua'
+  | 'baiyu_crane'
+  | 'mofei'
+  | 'hupo'
+  | 'baiyu_owl'
+  | 'baitu'
+  | 'laoshu';
 
 /** Resolve recurring Town, Mystery Instance & Regional Town cast NPCs to their bespoke 160x160 HD pixel bust. */
 export function resolveCastPortraitId(
@@ -136,6 +148,19 @@ export function resolveCastPortraitId(
   ) {
     return 'xueyin';
   }
+  // Wave 7: Final 12 Mystery Secondary Cast -> 64 total bespoke HD portraits (100% cast coverage)
+  if (combined.includes('dolphin_keeper') || combined.includes('weilan') || combined.includes('蔚蓝')) return 'weilan';
+  if (combined.includes('white_lion') || combined.includes('baizong') || combined.includes('白鬃')) return 'baizong';
+  if (combined.includes('snowy_owl') || combined.includes('snowowl_nav') || combined.includes('xingyu') || combined.includes('星羽')) return 'xingyu';
+  if (combined.includes('bear_bosun') || combined.includes('tiemao') || combined.includes('铁锚')) return 'tiemao';
+  if (combined.includes('seal_spirit') || combined.includes('chaoyin') || combined.includes('潮音')) return 'chaoyin';
+  if (combined.includes('blackcat_craft') || combined.includes('black_cat_artisan') || combined.includes('mozhua') || combined.includes('墨爪')) return 'mozhua';
+  if (combined.includes('owl_teacher') || combined.includes('owl_doctor') || combined.includes('baiyu_owl') || combined.includes('白羽先生') || combined.includes('白羽医生')) return 'baiyu_owl';
+  if (combined.includes('crane_flutist') || combined.includes('baiyu_crane') || combined.includes('白羽')) return 'baiyu_crane';
+  if (combined.includes('black_panther') || combined.includes('cat_heiress') || combined.includes('mofei') || combined.includes('墨菲')) return 'mofei';
+  if (combined.includes('golden_lion') || combined.includes('bear_dealer') || combined.includes('hupo') || combined.includes('琥珀')) return 'hupo';
+  if (combined.includes('angora_bunny') || combined.includes('baitu') || combined.includes('白兔')) return 'baitu';
+  if (combined.includes('shiba_lord') || combined.includes('laoshu') || combined.includes('老柴') || combined.includes('庄主')) return 'laoshu';
   return null;
 }
 
@@ -150,9 +175,16 @@ export function resolvePlayerPortraitSpeakerId(species?: string | null): string 
   switch (s) {
     case 'fox':
       return 'adong';
+    case 'bunny':
+      return 'baitu';
     case 'cat':
-    case 'panther':
       return 'aju';
+    case 'panther':
+      return 'mofei';
+    case 'tiger':
+      return 'hupo';
+    case 'snowleopard':
+      return 'baizong';
     case 'wolf':
     case 'dragonwolf':
       return 'huijue';

@@ -13,12 +13,12 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface Furry2048ModalProps {
   open: boolean;
@@ -68,7 +68,7 @@ interface Furry2048SaveData {
 
 interface RewardToast {
   id: number;
-  emoji: string;
+  icon: PixelUiIconName;
   title: string;
   coins: number;
   accent: 'gold' | 'violet' | 'emerald';
@@ -567,9 +567,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   }, []);
 
   const pushToast = useCallback(
-    (emoji: string, title: string, coins: number, accent: RewardToast['accent'] = 'gold') => {
+    (icon: PixelUiIconName, title: string, coins: number, accent: RewardToast['accent'] = 'gold') => {
       const id = nextToastIdRef.current++;
-      setToasts((prev) => [...prev.slice(-2), { id, emoji, title, coins, accent }]);
+      setToasts((prev) => [...prev.slice(-2), { id, icon, title, coins, accent }]);
       scheduleTimer(() => {
         setToasts((prev) => prev.filter((item) => item.id !== id));
       }, 3000);
@@ -776,7 +776,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           milestoneCoinsTotal += reward;
           const tier = getTierMeta(val);
           pushToast(
-            tier.emoji,
+            val >= 2048 ? 'crown' : val >= 1024 ? 'star' : 'sparkle',
             `首次进化 · ${tier.name} (${val})`,
             reward,
             val >= 1024 ? 'violet' : 'gold'
@@ -813,7 +813,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       if (!cur.reached4096InRun && uniqueMerged.some((v) => v >= 4096)) {
         setReached4096InRun(true);
         soundEngine.playSecretUnlock();
-        pushToast('👑', '无尽巅峰 · 万兽之王诞生！', 0, 'violet');
+        pushToast('crown', '无尽巅峰 · 万兽之王诞生！', 0, 'violet');
         koiRef.current?.victoryShower(0.5, 0.72, 34);
       }
       // New high-score milestone shower (once per run when crossing previous personal best)
@@ -856,7 +856,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             setHoneyCoins(updatedBalance);
             setRunCoinsEarned((prev) => prev + perfCoins);
             soundEngine.playHeal();
-            pushToast('🍯', '本局结算表现奖励', perfCoins, 'emerald');
+            pushToast('honey', '本局结算表现奖励', perfCoins, 'emerald');
           } else {
             soundEngine.playSleepChime();
           }
@@ -913,11 +913,6 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   const hasEndlessKing = useMemo(
     () => saveData.discoveredTiers.some((v) => v >= 4096) || saveData.highestTile >= 4096,
     [saveData.discoveredTiers, saveData.highestTile]
-  );
-
-  const playerSpecies = useMemo(
-    () => SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[1],
-    [character.species]
   );
 
   const currentMaxTier = useMemo(() => getTierMeta(highestTileInRun), [highestTileInRun]);
@@ -998,11 +993,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                       : 'border-amber-300 bg-[#2b1538] text-amber-100'
                 }`}
               >
-                <span className="text-base leading-none">{toast.emoji}</span>
+                <PixelUiIcon name={toast.icon} size={15} />
                 <span className="truncate">{toast.title}</span>
                 {toast.coins > 0 && (
-                  <span className="shrink-0 border border-amber-300/70 bg-amber-950 px-2 py-0.5 text-amber-200">
-                    +{toast.coins} 🍯
+                  <span className="inline-flex items-center gap-0.5 shrink-0 border border-amber-300/70 bg-amber-950 px-2 py-0.5 text-amber-200">
+                    <span>+{toast.coins}</span>
+                    <PixelUiIcon name="honey" size={12} />
                   </span>
                 )}
               </div>
@@ -1023,8 +1019,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                   <Sparkles className="w-3 h-3" /> 11 阶萌宠进化
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)] truncate">
-                {playerSpecies.emoji} {character.nickname} · 合成高阶萌宠解锁里程碑蜜罐币奖励
+              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)] truncate">
+                <PixelUiIcon name="paw" size={12} />
+                <span className="truncate">{character.nickname} · 合成高阶萌宠解锁里程碑蜜罐币奖励</span>
               </p>
             </div>
           </div>
@@ -1034,7 +1031,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
               className="px-plate py-1 text-xs sm:text-sm text-amber-200"
               title="小镇统一蜜罐币余额"
             >
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{honeyCoins}</span>
             </div>
             <div className="px-plate hidden sm:inline-flex py-1 text-xs text-violet-100">
@@ -1088,11 +1085,15 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     <span className="truncate">本局最高 · {moves}步</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-100 truncate">
-                    <span>{currentMaxTier.emoji}</span>
+                    <PixelUiIcon
+                      name={highestTileInRun >= 2048 ? 'crown' : highestTileInRun >= 128 ? 'star' : 'paw'}
+                      size={14}
+                    />
                     <span className="truncate">{currentMaxTier.shortName}</span>
                     {runCoinsEarned > 0 && (
-                      <span className="border border-amber-300/60 bg-amber-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200 shrink-0">
-                        +{runCoinsEarned}🍯
+                      <span className="inline-flex items-center gap-0.5 border border-amber-300/60 bg-amber-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200 shrink-0">
+                        <span>+{runCoinsEarned}</span>
+                        <PixelUiIcon name="honey" size={11} />
                       </span>
                     )}
                   </div>
@@ -1232,8 +1233,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                               {tile.value}
                             </span>
                             {tile.value >= 128 && (
-                              <span className="text-[10px] leading-none opacity-85">
-                                {tile.value >= 2048 ? '🌟' : '✦'}
+                              <span className="inline-flex items-center leading-none opacity-90">
+                                <PixelUiIcon name={tile.value >= 2048 ? 'crown' : 'sparkle'} size={11} />
                               </span>
                             )}
                           </div>
@@ -1268,10 +1269,20 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     </h3>
                     <p className="text-xs sm:text-sm text-amber-100/90 mt-1 max-w-xs">
                       恭喜合成 <span className="font-black text-amber-300">2048</span>！里程碑奖励{' '}
-                      <span className="font-black text-amber-300">+100 🍯</span> 已存入小镇钱包！
+                      <span className="inline-flex items-center gap-0.5 align-middle font-black text-amber-300">
+                        <span>+100</span>
+                        <PixelUiIcon name="honey" size={13} />
+                      </span>{' '}
+                      已存入小镇钱包！
                     </p>
                     <p className="text-[11px] text-violet-200/85 mt-1">
-                      还可继续无尽模式，挑战传说中的 <span className="font-bold text-amber-300">4096 👑 万兽之王</span>！
+                      还可继续无尽模式，挑战传说中的{' '}
+                      <span className="inline-flex items-center gap-0.5 align-middle font-bold text-amber-300">
+                        <span>4096</span>
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>万兽之王</span>
+                      </span>
+                      ！
                     </p>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       <button
@@ -1314,14 +1325,27 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     </div>
                     <div className="mt-2.5 border-2 border-emerald-400/70 bg-emerald-950/90 px-3 py-1.5 text-xs font-bold text-emerald-200">
                       {gameOverPerfCoins > 0 ? (
-                        <span>
-                          🎉 表现结算奖励 <span className="text-amber-300 font-black">+{gameOverPerfCoins} 🍯</span>
+                        <span className="inline-flex flex-wrap items-center justify-center gap-1">
+                          <PixelUiIcon name="firework" size={13} />
+                          <span>表现结算奖励</span>
+                          <span className="inline-flex items-center gap-0.5 text-amber-300 font-black">
+                            <span>+{gameOverPerfCoins}</span>
+                            <PixelUiIcon name="honey" size={12} />
+                          </span>
                           {runCoinsEarned > gameOverPerfCoins && (
-                            <span className="text-emerald-100/90">（本局共获 +{runCoinsEarned} 🍯）</span>
+                            <span className="inline-flex items-center gap-0.5 text-emerald-100/90">
+                              <span>（本局共获 +{runCoinsEarned}</span>
+                              <PixelUiIcon name="honey" size={11} />
+                              <span>）</span>
+                            </span>
                           )}
                         </span>
                       ) : runCoinsEarned > 0 ? (
-                        <span>本局累计获得 +{runCoinsEarned} 🍯 蜜罐币</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span>本局累计获得 +{runCoinsEarned}</span>
+                          <PixelUiIcon name="honey" size={12} />
+                          <span>蜜罐币</span>
+                        </span>
                       ) : (
                         <span>达到 400 分即可解锁结算蜜罐币奖励，再来一局冲刺吧！</span>
                       )}
@@ -1356,8 +1380,10 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
               <div className="min-w-0 text-[11px] leading-snug text-[var(--px-muted)]">
                 <div className="font-bold text-amber-100">操作方式</div>
                 <div className="truncate">WASD / 方向键 / 触屏或鼠标滑动</div>
-                <div className="text-[10px] text-amber-300/80 truncate">
-                  结算满 400 分起额外赠 1~30 🍯 · ESC 退出
+                <div className="flex items-center gap-1 text-[10px] text-amber-300/80 truncate">
+                  <span>结算满 400 分起额外赠 1~30</span>
+                  <PixelUiIcon name="honey" size={11} />
+                  <span>· ESC 退出</span>
                 </div>
               </div>
 
@@ -1404,7 +1430,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
           </div>
 
-          {/* Right Column: 📖 Evolution Codex & Progress Bar */}
+          {/* Right Column: Evolution Codex & Progress Bar */}
           <div className="px-card w-full md:w-[308px] lg:w-[324px] shrink-0 flex flex-col p-3 min-h-0">
             {/* Codex Header + Progress Bar */}
             <div className="shrink-0 mb-2">
@@ -1459,7 +1485,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                               }
                         }
                       >
-                        {discovered ? tier.emoji : '❔'}
+                        {discovered ? tier.emoji : <PixelUiIcon name="lock" size={14} />}
                       </span>
 
                       <div className="min-w-0 leading-tight">
@@ -1486,7 +1512,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     <div className="flex items-center gap-1 shrink-0">
                       {tier.milestoneCoins ? (
                         <span
-                          className={`border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                          className={`inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
                             milestoneClaimed
                               ? 'border-emerald-400 bg-emerald-950 text-emerald-200'
                               : 'border-amber-400/70 bg-amber-950 text-amber-200'
@@ -1497,7 +1523,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                               : `本局首次合成 ${tier.value} 奖励 +${tier.milestoneCoins} 蜜罐币`
                           }
                         >
-                          {milestoneClaimed ? `✓ +${tier.milestoneCoins}🍯` : `+${tier.milestoneCoins}🍯`}
+                          {milestoneClaimed && <PixelUiIcon name="check" size={10} />}
+                          <span>+{tier.milestoneCoins}</span>
+                          <PixelUiIcon name="honey" size={11} />
                         </span>
                       ) : (
                         <span
@@ -1523,7 +1551,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-violet-200/85'
                 }`}
               >
-                <span className="shrink-0">👑</span>
+                <PixelUiIcon name="crown" size={14} className="shrink-0" />
                 <span className="font-bold truncate">
                   {hasEndlessKing ? '4096 万兽之王 · 已加冕' : '无尽彩蛋: 4096 万兽之王'}
                 </span>

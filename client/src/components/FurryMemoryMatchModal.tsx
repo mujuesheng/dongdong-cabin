@@ -11,9 +11,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -30,7 +31,7 @@ interface DifficultyConfig {
   readonly id: DifficultyId;
   readonly label: string;
   readonly shortLabel: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly cols: number;
   readonly rows: number;
   readonly pairs: number;
@@ -42,7 +43,7 @@ interface DifficultyConfig {
   readonly cardBackFrom: string;
   readonly cardBackTo: string;
   readonly cardBackBorder: string;
-  readonly cardBackGlyph: string;
+  readonly cardBackIcon: PixelUiIconName;
   readonly activeTabClass: string;
   readonly boardTintClass: string;
 }
@@ -98,7 +99,7 @@ interface VictorySummary {
 
 interface ComboFeedback {
   id: number;
-  emoji: string;
+  icon: PixelUiIconName;
   text: string;
   subtext: string;
   tone: 'gold' | 'violet' | 'cyan';
@@ -113,7 +114,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     id: 'cozy',
     label: '萌新花田',
     shortLabel: '4×3 (6对)',
-    emoji: '🌱',
+    icon: 'spring',
     cols: 4,
     rows: 3,
     pairs: 6,
@@ -125,7 +126,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     cardBackFrom: '#1f4e3d',
     cardBackTo: '#133128',
     cardBackBorder: '#34d399',
-    cardBackGlyph: '🌿',
+    cardBackIcon: 'spring',
     activeTabClass:
       'border-emerald-300 bg-gradient-to-b from-emerald-400/90 to-emerald-600/90 text-slate-950',
     boardTintClass: 'from-emerald-950/55 via-slate-950/60 to-teal-950/55 border-emerald-400/35',
@@ -134,7 +135,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     id: 'forest',
     label: '森林探险',
     shortLabel: '4×4 (8对)',
-    emoji: '🌲',
+    icon: 'compass',
     cols: 4,
     rows: 4,
     pairs: 8,
@@ -146,7 +147,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     cardBackFrom: '#164e63',
     cardBackTo: '#0f293a',
     cardBackBorder: '#38bdf8',
-    cardBackGlyph: '🐾',
+    cardBackIcon: 'paw',
     activeTabClass:
       'border-sky-300 bg-gradient-to-b from-sky-400/90 to-cyan-600/90 text-slate-950',
     boardTintClass: 'from-cyan-950/55 via-slate-950/60 to-sky-950/55 border-sky-400/35',
@@ -155,7 +156,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     id: 'starry',
     label: '星夜秘境',
     shortLabel: '6×4 (12对)',
-    emoji: '🌌',
+    icon: 'star',
     cols: 6,
     rows: 4,
     pairs: 12,
@@ -167,7 +168,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     cardBackFrom: '#3b1d6b',
     cardBackTo: '#1f103d',
     cardBackBorder: '#c084fc',
-    cardBackGlyph: '✦',
+    cardBackIcon: 'sparkle',
     activeTabClass:
       'border-fuchsia-300 bg-gradient-to-b from-violet-400/90 to-fuchsia-600/90 text-white',
     boardTintClass: 'from-violet-950/55 via-slate-950/65 to-fuchsia-950/50 border-violet-400/40',
@@ -176,7 +177,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     id: 'abyss',
     label: '深渊记忆王',
     shortLabel: '6×6 (18对)',
-    emoji: '👑',
+    icon: 'crown',
     cols: 6,
     rows: 6,
     pairs: 18,
@@ -188,7 +189,7 @@ const DIFFICULTIES: readonly DifficultyConfig[] = [
     cardBackFrom: '#581c3a',
     cardBackTo: '#290d1f',
     cardBackBorder: '#fbbf24',
-    cardBackGlyph: '👑',
+    cardBackIcon: 'crown',
     activeTabClass:
       'border-amber-300 bg-gradient-to-b from-amber-400/95 to-rose-600/95 text-slate-950',
     boardTintClass: 'from-rose-950/55 via-slate-950/65 to-amber-950/45 border-amber-400/45',
@@ -625,14 +626,14 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   }, []);
 
   const showFeedback = useCallback(
-    (emoji: string, text: string, subtext: string, tone: 'gold' | 'violet' | 'cyan') => {
+    (icon: PixelUiIconName, text: string, subtext: string, tone: 'gold' | 'violet' | 'cyan') => {
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
       }
       feedbackSeqRef.current += 1;
       setFeedback({
         id: feedbackSeqRef.current,
-        emoji,
+        icon,
         text,
         subtext,
         tone,
@@ -716,7 +717,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     setIsPeeking(true);
     setPeekMsLeft(PEEK_DURATION_MS);
     koiRef.current?.electricHit(0.38, 0.54, '#38bdf8', 10);
-    showFeedback('👁️', '星光透视发动！', '全牌显形 1.5 秒，快记下配对位置', 'cyan');
+    showFeedback('sparkle', '星光透视发动！', '全牌显形 1.5 秒，快记下配对位置', 'cyan');
 
     const startedAt = Date.now();
     if (peekCountdownRef.current !== null) {
@@ -922,7 +923,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           if (nextStreak >= 3) {
             soundEngine.playHeal();
             showFeedback(
-              target.theme.emoji,
+              'firework',
               `${nextStreak} 连击 · ×${mult.toFixed(1)}！`,
               `${target.theme.label} 配对成功 +${gainedPoints} 分`,
               'violet'
@@ -930,7 +931,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           } else if (nextStreak === 2) {
             soundEngine.playHeal();
             showFeedback(
-              target.theme.emoji,
+              'star',
               `2 连击 · ×${mult.toFixed(1)}`,
               `${target.theme.label} 配对成功 +${gainedPoints} 分`,
               'gold'
@@ -978,11 +979,6 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       emitCardBurst,
       showFeedback,
     ]
-  );
-
-  const playerSpecies = useMemo(
-    () => SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[1],
-    [character.species]
   );
 
   const currentRecord = bestSave.records[difficultyId];
@@ -1135,7 +1131,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                     : 'border-amber-300 bg-[#3f2209] text-amber-100'
               }`}
             >
-              <span className="text-base leading-none">{feedback.emoji}</span>
+              <PixelUiIcon name={feedback.icon} size={15} />
               <span>{feedback.text}</span>
               <span className="hidden sm:inline text-[11px] font-semibold opacity-85">
                 · {feedback.subtext}
@@ -1157,8 +1153,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   <Sparkles className="w-3 h-3" /> 18 组福瑞与小镇图鉴
                 </span>
               </div>
-              <p className="text-[11px] text-amber-200/85 truncate">
-                {playerSpecies.emoji} {character.nickname} · 连击翻倍加分 · 通关赢取小镇统一蜜罐币
+              <p className="flex items-center gap-1 text-[11px] text-amber-200/85 truncate">
+                <PixelUiIcon name="paw" size={12} />
+                <span className="truncate">{character.nickname} · 连击翻倍加分 · 通关赢取小镇统一蜜罐币</span>
               </p>
             </div>
           </div>
@@ -1168,7 +1165,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               className="px-plate text-xs sm:text-sm text-amber-200"
               title="小镇统一蜜罐币余额"
             >
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{honeyCoins}</span>
             </div>
             <div className="px-plate hidden sm:inline-flex text-xs text-violet-100">
@@ -1211,15 +1208,18 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 text-xs font-extrabold truncate">
-                    <span>{diff.emoji}</span>
+                    <PixelUiIcon name={diff.icon} size={14} />
                     <span className="truncate">{diff.label}</span>
                   </div>
                   <div
-                    className={`text-[10px] font-bold truncate ${
+                    className={`flex items-center gap-0.5 text-[10px] font-bold truncate ${
                       active ? 'opacity-90' : 'text-slate-400'
                     }`}
                   >
-                    {diff.shortLabel} · +{diff.baseReward} 🍯
+                    <span>
+                      {diff.shortLabel} · +{diff.baseReward}
+                    </span>
+                    <PixelUiIcon name="honey" size={10} />
                   </div>
                 </div>
                 <div className="flex flex-col items-end shrink-0">
@@ -1315,13 +1315,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                             backgroundSize: '8px 8px',
                           }}
                         />
-                        <span
-                          className={`relative z-10 leading-none drop-shadow ${
-                            difficultyId === 'abyss' ? 'text-lg' : 'text-2xl'
-                          }`}
-                        >
-                          {difficulty.cardBackGlyph}
-                        </span>
+                        <PixelUiIcon
+                          name={difficulty.cardBackIcon}
+                          size={difficultyId === 'abyss' ? 18 : 24}
+                          className="relative z-10 drop-shadow"
+                        />
                         {difficultyId !== 'abyss' && (
                           <span className="relative z-10 mt-1 text-[9px] font-extrabold tracking-widest uppercase text-white/65">
                             FURRY
@@ -1363,9 +1361,11 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                                 }}
                               />
                             </div>
-                            <span className="pointer-events-none absolute top-0.5 right-1 text-[10px] leading-none">
-                              ✨
-                            </span>
+                            <PixelUiIcon
+                              name="sparkle"
+                              size={11}
+                              className="pointer-events-none absolute top-0.5 right-1"
+                            />
                           </>
                         )}
 
@@ -1401,22 +1401,23 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             {victory && (
               <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0b0a16]/90 p-3">
                 <div className="px-modal fmm-toast-in w-full max-w-md p-4 sm:p-5 text-center">
-                  <div className="flex items-center justify-center gap-1.5 text-2xl sm:text-3xl mb-1">
+                  <div className="flex items-center justify-center gap-1.5 mb-1">
                     {[1, 2, 3].map((s) => (
-                      <span
+                      <PixelUiIcon
                         key={s}
+                        name="star"
+                        size={26}
                         className={
                           victory.stars >= s
-                            ? 'text-amber-300 scale-110 transition-transform'
-                            : 'text-slate-600'
+                            ? 'scale-110 transition-transform'
+                            : 'opacity-25 grayscale'
                         }
-                      >
-                        ⭐
-                      </span>
+                      />
                     ))}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-amber-100">
-                    {victory.difficulty.emoji} {victory.difficulty.label} · 记忆通关！
+                  <h3 className="flex items-center justify-center gap-1.5 text-lg sm:text-xl font-extrabold text-amber-100">
+                    <PixelUiIcon name={victory.difficulty.icon} size={18} />
+                    <span>{victory.difficulty.label} · 记忆通关！</span>
                   </h3>
                   <p className="text-xs text-amber-200/80 mt-0.5">
                     {victory.stars === 3
@@ -1461,27 +1462,35 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   <div className="mt-3 border-2 border-amber-400/60 bg-[#2b1708] px-3 py-2.5 text-left text-xs space-y-1">
                     <div className="flex items-center justify-between text-amber-100/90">
                       <span>基础通关奖励</span>
-                      <span className="font-bold text-amber-200">+{victory.baseCoins} 🍯</span>
+                      <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                        <span>+{victory.baseCoins}</span>
+                        <PixelUiIcon name="honey" size={12} />
+                      </span>
                     </div>
                     {victory.starBonusCoins > 0 && (
                       <div className="flex items-center justify-between text-amber-100/90">
                         <span>{victory.stars} 星效率加成</span>
-                        <span className="font-bold text-amber-200">
-                          +{victory.starBonusCoins} 🍯
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                          <span>+{victory.starBonusCoins}</span>
+                          <PixelUiIcon name="honey" size={12} />
                         </span>
                       </div>
                     )}
                     {victory.streakBonusCoins > 0 && (
                       <div className="flex items-center justify-between text-amber-100/90">
                         <span>{victory.maxStreak} 连击倍率奖励</span>
-                        <span className="font-bold text-amber-200">
-                          +{victory.streakBonusCoins} 🍯
+                        <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                          <span>+{victory.streakBonusCoins}</span>
+                          <PixelUiIcon name="honey" size={12} />
                         </span>
                       </div>
                     )}
                     <div className="pt-1 border-t border-amber-300/30 flex items-center justify-between font-extrabold text-sm text-amber-200">
                       <span>已存入小镇钱包</span>
-                      <span>+{victory.totalCoins} 🍯</span>
+                      <span className="inline-flex items-center gap-1">
+                        <span>+{victory.totalCoins}</span>
+                        <PixelUiIcon name="honey" size={14} />
+                      </span>
                     </div>
                   </div>
 
@@ -1588,7 +1597,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             <div className="px-card border-cyan-400/50 bg-[#0d1f38] p-3">
               <div className="flex items-center justify-between mb-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-100">
-                  <span>👁️</span>
+                  <Eye className="w-3.5 h-3.5 text-cyan-300" />
                   <span>星光透视技能</span>
                 </div>
                 <span
@@ -1645,13 +1654,22 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-300">
-                <span>⭐⭐⭐ 条件</span>
+                <span className="inline-flex items-center gap-0.5">
+                  <PixelUiIcon name="star" size={11} />
+                  <PixelUiIcon name="star" size={11} />
+                  <PixelUiIcon name="star" size={11} />
+                  <span className="ml-1">条件</span>
+                </span>
                 <span className="font-mono font-bold text-amber-200">
                   ≤{difficulty.threeStarMoves}步 · ≤{formatTime(difficulty.threeStarSec)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-400">
-                <span>⭐⭐ 条件</span>
+                <span className="inline-flex items-center gap-0.5">
+                  <PixelUiIcon name="star" size={11} />
+                  <PixelUiIcon name="star" size={11} />
+                  <span className="ml-1">条件</span>
+                </span>
                 <span className="font-mono">
                   ≤{difficulty.twoStarMoves}步 · ≤{formatTime(difficulty.twoStarSec)}
                 </span>

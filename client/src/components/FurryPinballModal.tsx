@@ -12,7 +12,7 @@ import {
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   emitKoiBurst,
   emitKoiElectricHit,
@@ -79,7 +79,7 @@ interface PinballTheme {
   readonly id: TableThemeId;
   readonly label: string;
   readonly shortLabel: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly bgTop: string;
   readonly bgMid: string;
   readonly bgBot: string;
@@ -104,7 +104,7 @@ const PINBALL_THEMES: Readonly<Record<TableThemeId, PinballTheme>> = {
     id: 'cyber',
     label: '赛博霓虹街机台',
     shortLabel: '赛博霓虹',
-    emoji: '⚡',
+    icon: 'sparkle',
     bgTop: '#07061a',
     bgMid: '#100c2d',
     bgBot: '#09071d',
@@ -127,7 +127,7 @@ const PINBALL_THEMES: Readonly<Record<TableThemeId, PinballTheme>> = {
     id: 'sakura',
     label: '樱花神社星月台',
     shortLabel: '樱花神社',
-    emoji: '🌸',
+    icon: 'spring',
     bgTop: '#18091f',
     bgMid: '#2a1134',
     bgBot: '#15081d',
@@ -150,7 +150,7 @@ const PINBALL_THEMES: Readonly<Record<TableThemeId, PinballTheme>> = {
     id: 'cosmos',
     label: '星穹极光宇宙台',
     shortLabel: '星穹极光',
-    emoji: '🌌',
+    icon: 'star',
     bgTop: '#04091b',
     bgMid: '#0b1838',
     bgBot: '#060c22',
@@ -2934,8 +2934,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   TIER {hud.difficultyTier}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-300">
-                {activeTheme.emoji} {activeTheme.label} · 60fps 4×子步物理
+              <p className="flex items-center gap-1 text-[10px] text-slate-300">
+                <PixelUiIcon name={activeTheme.icon} size={12} />
+                <span>{activeTheme.label} · 60fps 4×子步物理</span>
               </p>
             </div>
           </div>
@@ -2952,14 +2953,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     setThemeId(t.id);
                     if (!muted) soundEngine.playClick();
                   }}
-                  className={`px-2 py-1 text-[11px] font-bold border transition cursor-pointer ${
+                  className={`inline-flex items-center px-2 py-1 text-[11px] font-bold border transition cursor-pointer ${
                     selected
                       ? 'border-cyan-300 bg-[#2a1554] text-white'
                       : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                   title={t.label}
                 >
-                  <span>{t.emoji}</span>
+                  <PixelUiIcon name={t.icon} size={13} />
                   <span className="ml-1 hidden md:inline">{t.shortLabel}</span>
                 </button>
               );
@@ -2969,7 +2970,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           {/* Wallet + Controls */}
           <div className="flex items-center gap-1.5">
             <div className="px-plate text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -3016,7 +3017,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               {hud.isMultiball && hud.phase === 'playing' && (
                 <div className="pointer-events-none absolute left-2.5 top-2 flex items-center gap-1 border-2 border-amber-300 bg-[#2b1708] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
                   <Sparkles className="h-3 w-3" />
-                  <span>🌟 MULTIBALL ×{hud.activeBalls}</span>
+                  <span>MULTIBALL ×{hud.activeBalls}</span>
                 </div>
               )}
 
@@ -3033,8 +3034,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   <h3 className="mt-1 text-2xl font-black tracking-wide text-white">
                     弹珠台结算
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-300">
-                    {activeTheme.emoji} {activeTheme.label}
+                  <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
+                    <PixelUiIcon name={activeTheme.icon} size={13} />
+                    <span>{activeTheme.label}</span>
                   </p>
 
                   <div className="px-card mt-3 w-full max-w-[270px] p-3">
@@ -3065,8 +3067,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   </div>
 
                   {hud.sessionCoinsAwarded > 0 && (
-                    <div className="mt-3 border-2 border-amber-400 bg-[#2b1908] px-3.5 py-1.5 text-xs font-black text-amber-200">
-                      🍯 获得 +{hud.sessionCoinsAwarded} 蜜罐币！
+                    <div className="mt-3 inline-flex items-center gap-1.5 border-2 border-amber-400 bg-[#2b1908] px-3.5 py-1.5 text-xs font-black text-amber-200">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>获得 +{hud.sessionCoinsAwarded} 蜜罐币！</span>
                     </div>
                   )}
 
@@ -3134,9 +3137,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-2 py-1.5">
                   <div className="text-[10px] text-slate-400">球台状态</div>
                   <div className="mt-0.5 truncate text-xs font-black text-amber-300">
-                    {hud.isMultiball
-                      ? `🌟 ${hud.activeBalls}球狂潮!`
-                      : `TIER ${hud.difficultyTier} · ${hud.difficultyTier >= 2 ? '金环开' : '热身'}`}
+                    {hud.isMultiball ? (
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="star" size={12} />
+                        <span>{hud.activeBalls}球狂潮!</span>
+                      </span>
+                    ) : (
+                      `TIER ${hud.difficultyTier} · ${hud.difficultyTier >= 2 ? '金环开' : '热身'}`
+                    )}
                   </div>
                 </div>
               </div>
@@ -3146,7 +3154,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             <div className="px-card p-3">
               {/* F·U·R Rollover Row */}
               <div className="flex items-center justify-between text-[11px] font-bold">
-                <span className="text-slate-300">✨ 顶道 F·U·R 倍率</span>
+                <span className="inline-flex items-center gap-1 text-slate-300">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>顶道 F·U·R 倍率</span>
+                </span>
                 <span className="text-[10px] text-cyan-300">全亮 +500 · 升倍率</span>
               </div>
               <div className="mt-1.5 grid grid-cols-3 gap-1.5">
@@ -3169,20 +3180,27 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* 4 Neon Star Drop Targets */}
               <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold">
-                <span className="text-slate-300">🌟 星光坠靶 ({targetsHitCount}/4)</span>
+                <span className="inline-flex items-center gap-1 text-slate-300">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>星光坠靶 ({targetsHitCount}/4)</span>
+                </span>
                 <span className="text-[10px] text-amber-300">全破开启3球多球!</span>
               </div>
               <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                 {hud.dropTargetsDown.map((down, idx) => (
                   <div
                     key={idx}
-                    className={`border-2 py-1 text-center text-xs font-black transition ${
+                    className={`flex items-center justify-center border-2 py-1 text-center text-xs font-black transition ${
                       down
                         ? 'border-amber-300 bg-[#3a2609] text-amber-200'
                         : 'border-[var(--px-ink)] bg-[#0e0a20] text-slate-500'
                     }`}
                   >
-                    {down ? '★' : '☆'}
+                    <PixelUiIcon
+                      name="star"
+                      size={12}
+                      className={down ? '' : 'opacity-25 grayscale'}
+                    />
                   </div>
                 ))}
               </div>
@@ -3216,7 +3234,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               {/* Spring Plunger Launch Control + Tension Bar */}
               <div className="mb-2">
                 <div className="mb-1 flex items-center justify-between text-[10px] font-bold">
-                  <span className="text-slate-300">🚀 弹簧蓄力发射器</span>
+                  <span className="inline-flex items-center gap-1 text-slate-300">
+                    <PixelUiIcon name="firework" size={12} />
+                    <span>弹簧蓄力发射器</span>
+                  </span>
                   <span className="font-mono text-amber-300">
                     {Math.round(hud.plungerCharge * 100)}%
                   </span>
@@ -3316,13 +3337,26 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             {/* Compact Bumper Cast & Tip */}
             <div className="border-2 border-[var(--px-ink)] bg-[#0d0c20] px-3 py-2 text-[10px] text-slate-400">
               <div className="flex items-center justify-between font-bold text-slate-300">
-                <span>🦊 狐狸 +100</span>
-                <span>🐱 猫咪 +100</span>
-                <span>🐶 柯基 +150</span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2.5 w-2.5 border border-[#1a0f08] bg-orange-400" />
+                  <span>狐狸 +100</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2.5 w-2.5 border border-[#1a0f08] bg-pink-400" />
+                  <span>猫咪 +100</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2.5 w-2.5 border border-[#1a0f08] bg-amber-300" />
+                  <span>柯基 +150</span>
+                </span>
               </div>
               <p className="mt-1 text-[10px] leading-snug text-slate-400">
                 提示：按左右挡板可切换顶道 <strong className="text-cyan-300">F·U·R</strong> 亮灯位置；结束按得分奖励{' '}
-                <strong className="text-amber-300">5~60 🍯</strong>！
+                <strong className="inline-flex items-center gap-0.5 align-bottom text-amber-300">
+                  <span>5~60</span>
+                  <PixelUiIcon name="honey" size={12} />
+                </strong>
+                ！
               </p>
             </div>
           </div>

@@ -29,6 +29,7 @@ import {
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ---------------------------------------------------------------------------
 // Constants & Types
@@ -197,7 +198,7 @@ interface BeatNote {
 
 interface SongDefinition {
   id: SongId;
-  emoji: string;
+  icon: PixelUiIconName;
   title: string;
   englishSub: string;
   difficulty: 'Easy' | 'Normal' | 'Hard';
@@ -219,7 +220,7 @@ interface SongDefinition {
 const SONGS: readonly SongDefinition[] = [
   {
     id: 'sakura_stroll',
-    emoji: '🌸',
+    icon: 'spring',
     title: '樱花狐社漫步',
     englishSub: 'Sakura Shrine Pentatonic',
     difficulty: 'Easy',
@@ -239,7 +240,7 @@ const SONGS: readonly SongDefinition[] = [
   },
   {
     id: 'market_jazz',
-    emoji: '🏮',
+    icon: 'jukebox',
     title: '夜市霓虹爵士',
     englishSub: 'Night Market Neon Swing',
     difficulty: 'Normal',
@@ -259,7 +260,7 @@ const SONGS: readonly SongDefinition[] = [
   },
   {
     id: 'zenith_finale',
-    emoji: '🌌',
+    icon: 'star',
     title: '星穹终曲',
     englishSub: 'Celestial Chiptune Anthem',
     difficulty: 'Hard',
@@ -1660,7 +1661,7 @@ function drawMascotPanel(
   ctx.textAlign = 'center';
   ctx.font = 'bold 12px monospace';
   ctx.fillStyle = '#f8fafc';
-  ctx.fillText(`${rt.song.emoji} ${rt.song.title}`, stageCenterX, py + 404);
+  ctx.fillText(rt.song.title, stageCenterX, py + 404);
   ctx.font = 'bold 11px monospace';
   ctx.fillStyle = rt.song.accentHex;
   ctx.fillText(`${rt.song.bpm} BPM · ${rt.song.difficulty}`, stageCenterX, py + 424);
@@ -2938,15 +2939,17 @@ export function FurryRhythmModal({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                实时 Web Audio 合成节拍 · 像素星爆特效 · 通关赢取 🍯 蜜罐币
+              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                <span>实时 Web Audio 合成节拍 · 像素星爆特效 · 通关赢取</span>
+                <PixelUiIcon name="honey" size={12} />
+                <span>蜜罐币</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{honeyCoins}</span>
             </div>
 
@@ -3050,7 +3053,7 @@ export function FurryRhythmModal({
                         >
                           <div>
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-xl">{song.emoji}</span>
+                              <PixelUiIcon name={song.icon} size={22} />
                               <span
                                 className={`border px-1.5 py-0.5 text-[10px] font-extrabold ${song.badgeClass}`}
                               >
@@ -3069,8 +3072,9 @@ export function FurryRhythmModal({
                           </div>
 
                           <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
-                            <span className="font-extrabold text-amber-300">
-                              +{song.clearBonus} 🍯
+                            <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-300">
+                              <span>+{song.clearBonus}</span>
+                              <PixelUiIcon name="honey" size={12} />
                             </span>
                             {best ? (
                               <span className="inline-flex items-center gap-1 font-mono font-bold text-sky-200">
@@ -3109,9 +3113,15 @@ export function FurryRhythmModal({
             {hud.phase === 'paused' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88">
                 <div className="px-card bg-[#0e0c1d]/95 px-7 py-5 text-center">
-                  <div className="text-lg font-black text-amber-200">⏸️ 演奏已暂停</div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {selectedSong.emoji} {selectedSong.title} · {selectedSong.bpm} BPM
+                  <div className="inline-flex items-center justify-center gap-1.5 text-lg font-black text-amber-200">
+                    <Pause className="h-4 w-4 text-amber-300" />
+                    <span>演奏已暂停</span>
+                  </div>
+                  <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-400">
+                    <PixelUiIcon name={selectedSong.icon} size={13} />
+                    <span>
+                      {selectedSong.title} · {selectedSong.bpm} BPM
+                    </span>
                   </p>
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button
@@ -3149,17 +3159,20 @@ export function FurryRhythmModal({
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-fuchsia-300">
-                          {selectedSong.emoji} {selectedSong.title}
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-fuchsia-300">
+                          <PixelUiIcon name={selectedSong.icon} size={13} />
+                          <span>{selectedSong.title}</span>
                         </span>
                         {results.isFullCombo && (
-                          <span className="px-plate border-yellow-300 text-[10px] text-yellow-200">
-                            ★ FULL COMBO!
+                          <span className="px-plate inline-flex items-center gap-1 border-yellow-300 text-[10px] text-yellow-200">
+                            <PixelUiIcon name="star" size={11} />
+                            <span>FULL COMBO!</span>
                           </span>
                         )}
                         {results.isNewBest && (
-                          <span className="px-plate border-sky-300 text-[10px] text-sky-200">
-                            🏆 NEW BEST!
+                          <span className="px-plate inline-flex items-center gap-1 border-sky-300 text-[10px] text-sky-200">
+                            <PixelUiIcon name="trophy" size={11} />
+                            <span>NEW BEST!</span>
                           </span>
                         )}
                       </div>
@@ -3203,8 +3216,9 @@ export function FurryRhythmModal({
                     </div>
                     <div className="border-2 border-amber-400/70 bg-amber-950/60 px-2 py-2">
                       <div className="text-[10px] text-amber-200">获得蜜罐币</div>
-                      <div className="font-mono text-base font-black text-yellow-200">
-                        +{results.totalCoinsEarned} 🍯
+                      <div className="inline-flex items-center justify-center gap-1 font-mono text-base font-black text-yellow-200">
+                        <span>+{results.totalCoinsEarned}</span>
+                        <PixelUiIcon name="honey" size={14} />
                       </div>
                     </div>
                   </div>
@@ -3230,10 +3244,16 @@ export function FurryRhythmModal({
                   </div>
 
                   {results.totalCoinsEarned > 0 && (
-                    <div className="mt-2 text-center text-[11px] text-amber-200/90">
-                      通关奖励 +{results.baseCoins} 🍯
-                      {results.bonusCoins > 0 && ` · 评级/全连额外奖励 +${results.bonusCoins} 🍯`}
-                      （已自动存入小镇钱包）
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-1 text-center text-[11px] text-amber-200/90">
+                      <span>通关奖励 +{results.baseCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                      {results.bonusCoins > 0 && (
+                        <>
+                          <span>· 评级/全连额外奖励 +{results.bonusCoins}</span>
+                          <PixelUiIcon name="honey" size={12} />
+                        </>
+                      )}
+                      <span>（已自动存入小镇钱包）</span>
                     </div>
                   )}
 
@@ -3254,7 +3274,9 @@ export function FurryRhythmModal({
                         className="px-btn px-btn-accent px-4 py-2 text-xs"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        下一首：{nextSong.emoji} {nextSong.title}
+                        <span>下一首：</span>
+                        <PixelUiIcon name={nextSong.icon} size={13} />
+                        <span>{nextSong.title}</span>
                       </button>
                     )}
                     <button

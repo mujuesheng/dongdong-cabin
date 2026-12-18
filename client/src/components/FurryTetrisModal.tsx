@@ -17,9 +17,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import type { CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -93,7 +93,7 @@ interface StartPreset {
   readonly level: StartPresetId;
   readonly label: string;
   readonly shortLabel: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly desc: string;
   readonly badgeClass: string;
 }
@@ -185,7 +185,7 @@ const START_PRESETS: readonly StartPreset[] = [
     level: 1,
     label: 'Lv.1 休闲入门',
     shortLabel: 'Lv.1 入门',
-    emoji: '🌿',
+    icon: 'spring',
     desc: '轻松上手，稳扎稳打冲连消',
     badgeClass: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200',
   },
@@ -193,7 +193,7 @@ const START_PRESETS: readonly StartPreset[] = [
     level: 4,
     label: 'Lv.4 进阶冲刺',
     shortLabel: 'Lv.4 进阶',
-    emoji: '⚡',
+    icon: 'sparkle',
     desc: '经典街机节奏，高倍得分起步',
     badgeClass: 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200',
   },
@@ -201,7 +201,7 @@ const START_PRESETS: readonly StartPreset[] = [
     level: 8,
     label: 'Lv.8 高手狂飙',
     shortLabel: 'Lv.8 狂飙',
-    emoji: '🔥',
+    icon: 'firework',
     desc: '极速霓虹瀑布，挑战极限手速',
     badgeClass: 'border-rose-400/60 bg-rose-500/15 text-rose-200',
   },
@@ -2172,8 +2172,6 @@ export function FurryTetrisModal({
 
   if (!open) return null;
 
-  const speciesInfo = SPECIES_OPTIONS.find((sp) => sp.id === character.species);
-  const playerEmoji = speciesInfo?.emoji ?? '🦊';
   const currentPreset = START_PRESETS.find((p) => p.level === hud.startLevel) ?? START_PRESETS[0];
   const linesIntoLevel = hud.lines % LINES_PER_LEVEL;
   const levelProgressPct = hud.level >= MAX_LEVEL ? 100 : (linesIntoLevel / LINES_PER_LEVEL) * 100;
@@ -2205,14 +2203,15 @@ export function FurryTetrisModal({
                 </span>
               </div>
               <p className="text-[11px] text-[var(--px-muted)]">
-                7-Bag 随机 · SRS 踢墙旋转 · 幽灵落点 · 4行 TETRIS 立即爆出 +8 🍯!
+                7-Bag 随机 · SRS 踢墙旋转 · 幽灵落点 · 4行 TETRIS 立即爆出 +8{' '}
+                <PixelUiIcon name="honey" size={12} className="align-[-2px]" />!
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1 py-1 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -2364,7 +2363,10 @@ export function FurryTetrisModal({
             {/* Starting Speed Selector */}
             <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🚀 起始速度档位</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="play" size={12} />
+                  <span>起始速度档位</span>
+                </span>
                 <span className="text-[9px] text-cyan-300">最高 Lv.15</span>
               </div>
               <div className="grid grid-cols-3 gap-1">
@@ -2381,7 +2383,9 @@ export function FurryTetrisModal({
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400 hover:border-slate-500 hover:text-slate-200'
                       }`}
                     >
-                      <div className="text-[11px] font-black">{preset.emoji}</div>
+                      <div className="flex justify-center">
+                        <PixelUiIcon name={preset.icon} size={14} />
+                      </div>
                       <div className="mt-0.5 text-[9px] font-bold leading-tight">
                         {preset.shortLabel}
                       </div>
@@ -2408,9 +2412,8 @@ export function FurryTetrisModal({
                   <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200">
                     <Sparkles className="h-3 w-3" />
-                    <span>
-                      {playerEmoji} {character.nickname}
-                    </span>
+                    <PixelUiIcon name="paw" size={12} />
+                    <span>{character.nickname}</span>
                   </div>
                   <h3 className="text-lg font-black tracking-wide text-white">
                     霓虹像素俄罗斯方块
@@ -2435,8 +2438,9 @@ export function FurryTetrisModal({
                           }`}
                         >
                           <div className="flex items-center justify-between text-xs font-black">
-                            <span>
-                              {preset.emoji} {preset.label}
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name={preset.icon} size={13} />
+                              <span>{preset.label}</span>
                             </span>
                             {active && (
                               <span className="text-[10px] text-cyan-300">已选</span>
@@ -2496,8 +2500,9 @@ export function FurryTetrisModal({
                   </div>
                   <h3 className="mt-1 text-lg font-black text-white">方块堆顶结算!</h3>
                   {(hud.isNewBestScore || hud.isNewMaxLines || hud.isNewBestLevel) && (
-                    <span className="px-plate mt-1 border-amber-300 px-2.5 py-0.5 text-[10px] text-amber-200">
-                      ✨ 刷新历史新纪录!
+                    <span className="px-plate mt-1 inline-flex items-center gap-1 border-amber-300 px-2.5 py-0.5 text-[10px] text-amber-200">
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>刷新历史新纪录!</span>
                     </span>
                   )}
 
@@ -2522,13 +2527,14 @@ export function FurryTetrisModal({
                     </div>
                     <div className="mt-1 border-t-2 border-[var(--px-ink)] pt-1.5 flex items-center justify-between">
                       <span className="font-bold text-amber-200">本局蜜罐币收益</span>
-                      <span className="font-mono font-black text-amber-300">
-                        +{hud.sessionCoins} 🍯
+                      <span className="inline-flex items-center gap-1 font-mono font-black text-amber-300">
+                        <span>+{hud.sessionCoins}</span>
+                        <PixelUiIcon name="honey" size={13} />
                       </span>
                     </div>
                     {hud.tetrisBonusCoins > 0 && (
                       <div className="text-right text-[10px] text-amber-200/80">
-                        (含 TETRIS 直发 +{hud.tetrisBonusCoins}🍯 + 结算 +{hud.settlementCoins}🍯)
+                        (含 TETRIS 直发 +{hud.tetrisBonusCoins} + 结算 +{hud.settlementCoins} 蜜罐币)
                       </div>
                     )}
                   </div>
@@ -2551,7 +2557,10 @@ export function FurryTetrisModal({
             {/* Next 3 Preview */}
             <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">
-                <span className="text-fuchsia-200">🔮 NEXT 下3块预览</span>
+                <span className="inline-flex items-center gap-1 text-fuchsia-200">
+                  <PixelUiIcon name="fortune" size={13} />
+                  <span>NEXT 下3块预览</span>
+                </span>
                 <span className="text-[9px] text-[var(--px-muted)]">7-Bag 队列</span>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -2582,17 +2591,36 @@ export function FurryTetrisModal({
             {/* Honey Coin Rules Card */}
             <div className="px-card p-2.5 text-[10px]">
               <div className="mb-1 flex items-center justify-between font-black text-amber-200">
-                <span>🍯 蜜罐币直通规则</span>
-                <span className="font-mono text-amber-300">本局 +{hud.sessionCoins}🍯</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="honey" size={13} />
+                  <span>蜜罐币直通规则</span>
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-mono text-amber-300">
+                  <span>本局 +{hud.sessionCoins}</span>
+                  <PixelUiIcon name="honey" size={11} />
+                </span>
               </div>
               <div className="space-y-0.5 text-slate-300">
                 <div className="flex items-center justify-between">
-                  <span>🌟 4行 TETRIS 消行</span>
-                  <span className="font-bold text-amber-300">+8 🍯 直发!</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="star" size={12} />
+                    <span>4行 TETRIS 消行</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 font-bold text-amber-300">
+                    <span>+8</span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>直发!</span>
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>🏁 结束结算 (≥1行)</span>
-                  <span className="font-bold text-emerald-300">最高 +90 🍯</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="trophy" size={12} />
+                    <span>结束结算 (≥1行)</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 font-bold text-emerald-300">
+                    <span>最高 +90</span>
+                    <PixelUiIcon name="honey" size={11} />
+                  </span>
                 </div>
               </div>
             </div>
@@ -2600,7 +2628,10 @@ export function FurryTetrisModal({
             {/* Compact Touch / Mouse Arcade Pad */}
             <div className="px-card p-2">
               <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold text-[var(--px-muted)]">
-                <span>🎮 触控 / 点击操作台</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="gamepad" size={12} />
+                  <span>触控 / 点击操作台</span>
+                </span>
                 <span>支持长按移动</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -2758,8 +2789,9 @@ export function FurryTetrisModal({
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
           </span>
-          <span className="font-bold text-amber-300/90">
-            {playerEmoji} {character.nickname}
+          <span className="inline-flex items-center gap-1 font-bold text-amber-300/90">
+            <PixelUiIcon name="paw" size={13} />
+            <span>{character.nickname}</span>
           </span>
         </div>
       </div>

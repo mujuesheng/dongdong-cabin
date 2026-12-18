@@ -12,9 +12,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import type { CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -65,7 +65,7 @@ interface WhackBestRecord {
 
 interface ModeConfig {
   id: WhackModeId;
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   fullLabel: string;
   subtitle: string;
@@ -85,7 +85,7 @@ interface ModeConfig {
 
 interface CritterSpec {
   kind: CritterKind;
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   basePoints: number;
   penaltyPoints: number;
@@ -174,7 +174,7 @@ interface HudSnapshot {
   isNewBestScore: boolean;
   isNewBestCombo: boolean;
   lastCallout: string;
-  rankEmoji: string;
+  rankIcon: PixelUiIconName;
   rankTitle: string;
 }
 
@@ -224,10 +224,10 @@ const MODE_ORDER: readonly WhackModeId[] = ['cozy', 'carnival', 'frenzy'];
 const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
   cozy: {
     id: 'cozy',
-    emoji: '🌿',
+    icon: 'spring',
     name: '悠闲草地',
-    fullLabel: '🌿 悠闲草地 · 45秒 · 温和出洞 · +20 🍯起',
-    subtitle: '45秒 · 温和出洞 · +20 🍯起',
+    fullLabel: '悠闲草地 · 45秒 · 温和出洞 · +20 蜜罐币起',
+    subtitle: '45秒 · 温和出洞 · +20 蜜罐币起',
     duration: 45,
     minCoinBase: 20,
     maxCoins: 55,
@@ -249,10 +249,10 @@ const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
   },
   carnival: {
     id: 'carnival',
-    emoji: '🎪',
+    icon: 'firework',
     name: '夜市嘉年华',
-    fullLabel: '🎪 夜市嘉年华 · 60秒 · 渐进加速 · +35 🍯起',
-    subtitle: '60秒 · 渐进加速 · +35 🍯起',
+    fullLabel: '夜市嘉年华 · 60秒 · 渐进加速 · +35 蜜罐币起',
+    subtitle: '60秒 · 渐进加速 · +35 蜜罐币起',
     duration: 60,
     minCoinBase: 35,
     maxCoins: 78,
@@ -274,10 +274,10 @@ const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
   },
   frenzy: {
     id: 'frenzy',
-    emoji: '⚡',
+    icon: 'sparkle',
     name: '极速狂潮',
-    fullLabel: '⚡ 极速狂潮 · 60秒 · 双洞齐出 & 炸弹陷阱 · +60 🍯起',
-    subtitle: '60秒 · 双洞齐出 & 炸弹陷阱 · +60 🍯起',
+    fullLabel: '极速狂潮 · 60秒 · 双洞齐出 & 炸弹陷阱 · +60 蜜罐币起',
+    subtitle: '60秒 · 双洞齐出 & 炸弹陷阱 · +60 蜜罐币起',
     duration: 60,
     minCoinBase: 60,
     maxCoins: 95,
@@ -302,7 +302,7 @@ const MODE_CONFIGS: Readonly<Record<WhackModeId, ModeConfig>> = {
 const CRITTER_SPECS: Readonly<Record<CritterKind, CritterSpec>> = {
   slime: {
     kind: 'slime',
-    emoji: '🟢',
+    icon: 'spring',
     name: '调皮草史莱姆',
     basePoints: 15,
     penaltyPoints: 0,
@@ -317,7 +317,7 @@ const CRITTER_SPECS: Readonly<Record<CritterKind, CritterSpec>> = {
   },
   golden_fox: {
     kind: 'golden_fox',
-    emoji: '🦊',
+    icon: 'paw',
     name: '黄金宝藏狐',
     basePoints: 45,
     penaltyPoints: 0,
@@ -327,12 +327,12 @@ const CRITTER_SPECS: Readonly<Record<CritterKind, CritterSpec>> = {
     baseStay: 0.90,
     riseSpeed: 8.6,
     retreatSpeed: 7.4,
-    badgeText: '+45分 +2🍯 速闪',
+    badgeText: '+45分 +2币 速闪',
     badgeColor: '#fbbf24',
   },
   clock_bunny: {
     kind: 'clock_bunny',
-    emoji: '⏱️',
+    icon: 'clock',
     name: '发条时钟兔',
     basePoints: 25,
     penaltyPoints: 0,
@@ -347,7 +347,7 @@ const CRITTER_SPECS: Readonly<Record<CritterKind, CritterSpec>> = {
   },
   bomb_goblin: {
     kind: 'bomb_goblin',
-    emoji: '💣',
+    icon: 'warning',
     name: '炸弹哥布林',
     basePoints: 0,
     penaltyPoints: 35,
@@ -362,7 +362,7 @@ const CRITTER_SPECS: Readonly<Record<CritterKind, CritterSpec>> = {
   },
   king_slime: {
     kind: 'king_slime',
-    emoji: '👑',
+    icon: 'crown',
     name: '彩虹史莱姆王',
     basePoints: 120,
     penaltyPoints: 0,
@@ -372,7 +372,7 @@ const CRITTER_SPECS: Readonly<Record<CritterKind, CritterSpec>> = {
     baseStay: 2.45,
     riseSpeed: 5.0,
     retreatSpeed: 4.5,
-    badgeText: '3HP · +120分 +5🍯',
+    badgeText: '3HP · +120分 +5币',
     badgeColor: '#e879f9',
   },
 };
@@ -528,13 +528,13 @@ function createInitialEngine(mode: WhackModeId): EngineState {
   };
 }
 
-function computeRank(score: number, mode: WhackModeId): { emoji: string; title: string } {
+function computeRank(score: number, mode: WhackModeId): { icon: PixelUiIconName; title: string } {
   const mult = mode === 'frenzy' ? 1.25 : mode === 'carnival' ? 1.0 : 0.72;
-  if (score >= Math.round(1450 * mult)) return { emoji: '👑', title: '传说疾风锤神' };
-  if (score >= Math.round(950 * mult)) return { emoji: '🏆', title: '绒谷打地鼠王' };
-  if (score >= Math.round(550 * mult)) return { emoji: '⭐', title: '夜市闪电锤手' };
-  if (score >= Math.round(250 * mult)) return { emoji: '🔨', title: '草地见习锤手' };
-  return { emoji: '🌱', title: '悠闲敲地萌新' };
+  if (score >= Math.round(1450 * mult)) return { icon: 'crown', title: '传说疾风锤神' };
+  if (score >= Math.round(950 * mult)) return { icon: 'trophy', title: '绒谷打地鼠王' };
+  if (score >= Math.round(550 * mult)) return { icon: 'star', title: '夜市闪电锤手' };
+  if (score >= Math.round(250 * mult)) return { icon: 'sword', title: '草地见习锤手' };
+  return { icon: 'spring', title: '悠闲敲地萌新' };
 }
 
 function computeCompletionCoins(mode: WhackModeId, score: number, hits: number): number {
@@ -569,7 +569,7 @@ function makeHudSnapshot(eng: EngineState): HudSnapshot {
     isNewBestScore: eng.isNewBestScore,
     isNewBestCombo: eng.isNewBestCombo,
     lastCallout: eng.lastCallout,
-    rankEmoji: rank.emoji,
+    rankIcon: rank.icon,
     rankTitle: rank.title,
   };
 }
@@ -1432,7 +1432,7 @@ export function FurryWhackMoleModal({
       setBest(updated);
     }
 
-    eng.lastCallout = `时间到！本局得分 ${eng.score} · 结算奖励 +${completionCoins} 🍯！`;
+    eng.lastCallout = `时间到！本局得分 ${eng.score} · 结算奖励 +${completionCoins} 蜜罐币！`;
     if (eng.score > 0) {
       emitKoiVictoryShower(
         eng.koiParticles,
@@ -1451,7 +1451,7 @@ export function FurryWhackMoleModal({
       const fresh = createInitialEngine(chosenMode);
       fresh.phase = 'playing';
       fresh.spawnTimer = 0.25;
-      fresh.lastCallout = `${MODE_CONFIGS[chosenMode].emoji} ${MODE_CONFIGS[chosenMode].name}开敲！12连击开启 FEVER ×2！`;
+      fresh.lastCallout = `${MODE_CONFIGS[chosenMode].name}开敲！12连击开启 FEVER ×2！`;
       engineRef.current = fresh;
       setWalletCoins(getTownHoneyCoins());
       setHud(makeHudSnapshot(fresh));
@@ -1525,7 +1525,7 @@ export function FurryWhackMoleModal({
         eng.shakeIntensity = 9;
         eng.flashTimer = 0.24;
         eng.flashColor = '#ef4444';
-        eng.lastCallout = `💣 敲中炸弹哥布林！-35分，连击中断！`;
+        eng.lastCallout = `敲中炸弹哥布林！-35分，连击中断！`;
 
         spawnVfx('weaponExplosion', b.x, b.y - 20, '#ef4444', '#fef08a', 1.45, 0.44);
         spawnBurstParticles(b.x, b.y - 20, ['#ef4444', '#f97316', '#fde047', '#1e293b'], 14, 170);
@@ -1574,7 +1574,7 @@ export function FurryWhackMoleModal({
             b.stayTimer = Math.min(b.maxStay, b.stayTimer + 0.58);
             const chipPts = 15 * mult;
             eng.score += chipPts;
-            eng.lastCallout = `👑 敲击彩虹史莱姆王！剩余 ${b.hp}/${b.maxHp} HP (+${chipPts})`;
+            eng.lastCallout = `敲击彩虹史莱姆王！剩余 ${b.hp}/${b.maxHp} HP (+${chipPts})`;
             spawnVfx('critImpact', b.x, b.y - 26, '#e879f9', '#fef08a', 1.15, 0.30);
             spawnBurstParticles(b.x, b.y - 26, RAINBOW_COLORS, 8, 120);
             emitKoiBurst(eng.koiParticles, b.x, b.y - 26, '#e879f9', {
@@ -1604,7 +1604,7 @@ export function FurryWhackMoleModal({
             eng.shakeIntensity = 7;
             eng.flashTimer = 0.20;
             eng.flashColor = '#e879f9';
-            eng.lastCallout = `👑 击破彩虹史莱姆王！+${pts}分 & 即得 +${spec.instantCoins} 🍯！`;
+            eng.lastCallout = `击破彩虹史莱姆王！+${pts}分 & 即得 +${spec.instantCoins} 蜜罐币！`;
 
             spawnVfx('magicNova', b.x, b.y - 24, '#e879f9', '#fef08a', 1.55, 0.48);
             spawnVfx('weaponExplosion', b.x, b.y - 22, '#f43f5e', '#ffffff', 1.25, 0.38);
@@ -1640,7 +1640,7 @@ export function FurryWhackMoleModal({
           const nextCoins = addTownHoneyCoins(spec.instantCoins);
           setWalletCoins(nextCoins);
 
-          eng.lastCallout = `🦊 命中黄金宝藏狐！+${pts}分 & 即得 +${spec.instantCoins} 🍯！`;
+          eng.lastCallout = `命中黄金宝藏狐！+${pts}分 & 即得 +${spec.instantCoins} 蜜罐币！`;
           spawnVfx('magicNova', b.x, b.y - 24, '#f59e0b', '#fef08a', 1.25, 0.38);
           spawnBurstParticles(b.x, b.y - 24, ['#fde047', '#f59e0b', '#ffffff'], 12, 155);
           // Golden Fox jackpot: shockRing + starGlint + spinning goldCoins + glowing pawPrint + confettiRibbon!
@@ -1702,7 +1702,7 @@ export function FurryWhackMoleModal({
           eng.timeLeft = Math.min(MAX_TIME_CAP, eng.timeLeft + spec.bonusTime);
           eng.maxDuration = Math.max(eng.maxDuration, eng.timeLeft);
 
-          eng.lastCallout = `⏱️ 命中发条时钟兔！+${pts}分 · 奖励时间 +${spec.bonusTime} 秒！`;
+          eng.lastCallout = `命中发条时钟兔！+${pts}分 · 奖励时间 +${spec.bonusTime} 秒！`;
           spawnVfx('magicNova', b.x, b.y - 24, '#38bdf8', '#e0f2fe', 1.15, 0.36);
           spawnBurstParticles(b.x, b.y - 24, ['#38bdf8', '#7dd3fc', '#fde047'], 10, 140);
           emitKoiBurst(eng.koiParticles, b.x, b.y - 24, '#38bdf8', {
@@ -1732,8 +1732,8 @@ export function FurryWhackMoleModal({
           eng.score += pts;
 
           eng.lastCallout = nowFever
-            ? `🔥 FEVER ×2！连击 ${eng.combo} · +${pts}分！`
-            : `🟢 命中调皮草史莱姆！+${pts}分（连击 ${eng.combo}）`;
+            ? `FEVER ×2！连击 ${eng.combo} · +${pts}分！`
+            : `命中调皮草史莱姆！+${pts}分（连击 ${eng.combo}）`;
           spawnVfx(
             'critImpact',
             b.x,
@@ -2193,7 +2193,6 @@ export function FurryWhackMoleModal({
   if (!open) return null;
 
   const currentModeCfg = MODE_CONFIGS[hud.mode];
-  const speciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species);
   const timePct = clamp((hud.timeLeft / Math.max(1, hud.maxDuration)) * 100, 0, 100);
   const feverPct = clamp((hud.combo / FEVER_THRESHOLD) * 100, 0, 100);
   const totalSwings = hud.hits + hud.misses + hud.bombsHit;
@@ -2217,19 +2216,21 @@ export function FurryWhackMoleModal({
                 <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
                   福瑞像素疾风打地鼠
                 </h2>
-                <span className="px-plate text-[10px] text-emerald-200">
-                  {currentModeCfg.emoji} {currentModeCfg.name}
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
+                  <PixelUiIcon name={currentModeCfg.icon} size={12} />
+                  <span>{currentModeCfg.name}</span>
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                {speciesMeta?.emoji ?? '🦊'} {character.nickname} · 3×3像素草地地洞 · 12连击开启 FEVER ×2
+              <p className="inline-flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                <PixelUiIcon name="paw" size={12} />
+                <span>{character.nickname} · 3×3像素草地地洞 · 12连击开启 FEVER ×2</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1 py-1 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={14} />
               <span className="font-mono">{walletCoins}</span>
             </div>
             <button
@@ -2276,8 +2277,9 @@ export function FurryWhackMoleModal({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-black">
-                    {m.emoji} {m.name}
+                  <div className="flex items-center gap-1 truncate text-xs font-black">
+                    <PixelUiIcon name={m.icon} size={13} />
+                    <span className="truncate">{m.name}</span>
                   </div>
                   <div className="truncate text-[10px] text-slate-300/90">{m.subtitle}</div>
                 </div>
@@ -2323,15 +2325,29 @@ export function FurryWhackMoleModal({
                   </p>
                   <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[10px]">
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
-                      <div className="font-black text-amber-200">🦊 宝藏狐 / 👑 史莱姆王</div>
-                      <div className="text-slate-300">直掉 +2 / +5 🍯</div>
+                      <div className="inline-flex items-center justify-center gap-1 font-black text-amber-200">
+                        <PixelUiIcon name="paw" size={11} />
+                        <span>宝藏狐 /</span>
+                        <PixelUiIcon name="crown" size={11} />
+                        <span>史莱姆王</span>
+                      </div>
+                      <div className="inline-flex items-center justify-center gap-0.5 text-slate-300">
+                        <span>直掉 +2 / +5</span>
+                        <PixelUiIcon name="honey" size={11} />
+                      </div>
                     </div>
                     <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
-                      <div className="font-black text-sky-200">⏱️ 发条时钟兔</div>
+                      <div className="inline-flex items-center justify-center gap-1 font-black text-sky-200">
+                        <PixelUiIcon name="clock" size={11} />
+                        <span>发条时钟兔</span>
+                      </div>
                       <div className="text-slate-300">延长 +4 秒时间</div>
                     </div>
                     <div className="border-2 border-rose-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
-                      <div className="font-black text-rose-200">💣 避开炸弹哥布林</div>
+                      <div className="inline-flex items-center justify-center gap-1 font-black text-rose-200">
+                        <PixelUiIcon name="warning" size={11} />
+                        <span>避开炸弹哥布林</span>
+                      </div>
                       <div className="text-slate-300">12连击 FEVER ×2!</div>
                     </div>
                   </div>
@@ -2350,18 +2366,7 @@ export function FurryWhackMoleModal({
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
                   <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon
-                      name={
-                        hud.rankEmoji === '👑'
-                          ? 'crown'
-                          : hud.rankEmoji === '🏆'
-                            ? 'trophy'
-                            : hud.rankEmoji === '🔨'
-                              ? 'star'
-                              : 'sparkle'
-                      }
-                      size={28}
-                    />
+                    <PixelUiIcon name={hud.rankIcon} size={28} />
                   </div>
                   <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Sparkles className="h-3.5 w-3.5" />
@@ -2376,24 +2381,35 @@ export function FurryWhackMoleModal({
                     最终得分 {hud.score.toLocaleString()}
                   </h3>
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
-                    <span>
-                      🔥 最高连击 <strong className="text-orange-300">{hud.maxCombo}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <Flame className="h-3 w-3 text-orange-300" />
+                      <span>最高连击</span>
+                      <strong className="text-orange-300">{hud.maxCombo}</strong>
                     </span>
-                    <span>
-                      🎯 命中率 <strong className="text-sky-300">{accuracyPct}%</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="star" size={12} />
+                      <span>命中率</span>
+                      <strong className="text-sky-300">{accuracyPct}%</strong>
                     </span>
-                    <span>
-                      👑 史莱姆王 <strong className="text-fuchsia-300">{hud.kingsDefeated}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="crown" size={12} />
+                      <span>史莱姆王</span>
+                      <strong className="text-fuchsia-300">{hud.kingsDefeated}</strong>
                     </span>
-                    <span>
-                      🦊 宝藏狐 <strong className="text-amber-300">{hud.foxesCaught}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="paw" size={12} />
+                      <span>宝藏狐</span>
+                      <strong className="text-amber-300">{hud.foxesCaught}</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2.5 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
-                    🍯 回合结算 +{hud.completionCoins} 蜜罐币
-                    {hud.instantCoins > 0
-                      ? `（含局内直掉 +${hud.instantCoins}，共 +${hud.completionCoins + hud.instantCoins} 🍯）`
-                      : ''}
+                  <div className="px-plate mt-2.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
+                    <PixelUiIcon name="honey" size={14} />
+                    <span>
+                      回合结算 +{hud.completionCoins} 蜜罐币
+                      {hud.instantCoins > 0
+                        ? `（含局内直掉 +${hud.instantCoins}，共 +${hud.completionCoins + hud.instantCoins} 蜜罐币）`
+                        : ''}
+                    </span>
                   </div>
                   <div className="mt-4 flex gap-2.5">
                     <button
@@ -2418,7 +2434,10 @@ export function FurryWhackMoleModal({
 
             {/* Live Callout Bar directly under canvas */}
             <div className="mt-2 flex w-full max-w-[580px] items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
-              <span className="truncate font-bold text-amber-200">{hud.lastCallout}</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
+                <PixelUiIcon name={currentModeCfg.icon} size={13} className="shrink-0" />
+                <span className="truncate">{hud.lastCallout}</span>
+              </span>
               <span className="shrink-0 pl-2 font-mono text-[10px] text-[var(--px-muted)]">
                 命中 {hud.hits} · 挥空 {hud.misses} · 炸弹 {hud.bombsHit}
               </span>
@@ -2441,8 +2460,9 @@ export function FurryWhackMoleModal({
                   {hud.score.toLocaleString()}
                 </span>
                 {hud.isFever && (
-                  <span className="border border-fuchsia-400 bg-fuchsia-950 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
-                    🔥 FEVER ×2
+                  <span className="inline-flex items-center gap-1 border border-fuchsia-400 bg-fuchsia-950 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
+                    <Flame className="h-3 w-3 text-amber-300" />
+                    <span>FEVER ×2</span>
                   </span>
                 )}
               </div>
@@ -2456,8 +2476,9 @@ export function FurryWhackMoleModal({
                 </div>
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <div className="text-[10px] text-[var(--px-muted)]">历史最高连击</div>
-                  <div className="font-mono font-black text-amber-300">
-                    ⚡ {Math.max(best.bestCombo, hud.maxCombo)}
+                  <div className="inline-flex items-center gap-0.5 font-mono font-black text-amber-300">
+                    <Zap className="h-3 w-3" />
+                    <span>{Math.max(best.bestCombo, hud.maxCombo)}</span>
                   </div>
                 </div>
               </div>
@@ -2516,7 +2537,10 @@ export function FurryWhackMoleModal({
                   <Hammer className="h-3.5 w-3.5 text-amber-300" />
                   5 种像素萌物图鉴
                 </span>
-                <span className="text-[10px] text-amber-300">直掉 +{hud.instantCoins}🍯</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300">
+                  <span>直掉 +{hud.instantCoins}</span>
+                  <PixelUiIcon name="honey" size={11} />
+                </span>
               </div>
               <div className="space-y-1 text-[10px]">
                 {(['slime', 'golden_fox', 'clock_bunny', 'bomb_goblin', 'king_slime'] as const).map(
@@ -2527,8 +2551,9 @@ export function FurryWhackMoleModal({
                         key={kind}
                         className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1"
                       >
-                        <span className="truncate font-bold text-slate-200">
-                          {spec.emoji} {spec.name}
+                        <span className="inline-flex items-center gap-1 truncate font-bold text-slate-200">
+                          <PixelUiIcon name={spec.icon} size={12} />
+                          <span className="truncate">{spec.name}</span>
                         </span>
                         <span
                           className="shrink-0 pl-1 font-mono font-bold"
@@ -2545,7 +2570,10 @@ export function FurryWhackMoleModal({
 
             {/* Keyboard Quick Map */}
             <div className="px-card px-2.5 py-2 text-[10px] text-slate-300">
-              <div className="font-bold text-sky-200">⌨️ 键盘九宫格直敲</div>
+              <div className="inline-flex items-center gap-1 font-bold text-sky-200">
+                <PixelUiIcon name="keyboard" size={12} />
+                <span>键盘九宫格直敲</span>
+              </div>
               <div className="mt-1 grid grid-cols-3 gap-1 text-center font-mono text-[10px]">
                 {BURROW_LAYOUT.map((b) => (
                   <span
@@ -2568,8 +2596,10 @@ export function FurryWhackMoleModal({
             <strong className="text-amber-300">1–9</strong> 瞬敲 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="text-amber-300/90">
-            结算蜜罐币：+15 ~ +95 🍯（局内狐狸/史莱姆王直掉叠加）
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>结算蜜罐币：+15 ~ +95</span>
+            <PixelUiIcon name="honey" size={12} />
+            <span>（局内狐狸/史莱姆王直掉叠加）</span>
           </span>
         </div>
       </div>

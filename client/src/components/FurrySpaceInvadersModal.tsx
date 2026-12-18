@@ -13,9 +13,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import type { CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { shadeHex } from '../lib/pixelRenderer';
 import {
   drawPixelfxEffect,
@@ -76,7 +77,7 @@ interface GalagaBestRecord {
 interface WaveMeta {
   index: number; // 0..4
   number: number; // 1..5
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   subtitle: string;
   clearCoins: number;
@@ -229,7 +230,7 @@ const WAVES: readonly WaveMeta[] = [
   {
     index: 0,
     number: 1,
-    emoji: '☄️',
+    icon: 'firework',
     name: '史莱姆星舰先锋',
     subtitle: '轻松热身 · 缓速单发红环弹',
     clearCoins: 15,
@@ -240,7 +241,7 @@ const WAVES: readonly WaveMeta[] = [
   {
     index: 1,
     number: 2,
-    emoji: '🐝',
+    icon: 'honey',
     name: '机械蜂群编队',
     subtitle: '俯冲突袭 · 三向扇形散弹',
     clearCoins: 25,
@@ -251,7 +252,7 @@ const WAVES: readonly WaveMeta[] = [
   {
     index: 2,
     number: 3,
-    emoji: '🔮',
+    icon: 'fortune',
     name: '晶辉棱镜巡洋舰',
     subtitle: '重甲巡洋 · 放射星芒弹环',
     clearCoins: 35,
@@ -262,7 +263,7 @@ const WAVES: readonly WaveMeta[] = [
   {
     index: 3,
     number: 4,
-    emoji: '⚡',
+    icon: 'sparkle',
     name: '赛博幽灵舰队',
     subtitle: '闪现侧翼 · 锁定双发脉冲',
     clearCoins: 50,
@@ -273,7 +274,7 @@ const WAVES: readonly WaveMeta[] = [
   {
     index: 4,
     number: 5,
-    emoji: '👑',
+    icon: 'crown',
     name: '暗影巨舰母体 Boss',
     subtitle: '多炮塔无畏母舰 · 双阶段弹幕',
     clearCoins: 100,
@@ -286,11 +287,11 @@ const WAVES: readonly WaveMeta[] = [
 const POWERUP_META: Readonly<
   Record<
     PowerUpKind,
-    { emoji: string; label: string; short: string; color: string; light: string; desc: string }
+    { icon: PixelUiIconName; label: string; short: string; color: string; light: string; desc: string }
   >
 > = {
   spread: {
-    emoji: '🔱',
+    icon: 'bow',
     label: '三向散射',
     short: '散射升级',
     color: '#f59e0b',
@@ -298,7 +299,7 @@ const POWERUP_META: Readonly<
     desc: '主炮火力 Lv.1→3',
   },
   laser: {
-    emoji: '⚡',
+    icon: 'sparkle',
     label: '贯通脉冲',
     short: '脉冲激光',
     color: '#06b6d4',
@@ -306,7 +307,7 @@ const POWERUP_META: Readonly<
     desc: '9秒高速贯通炮',
   },
   shield: {
-    emoji: '🛡️',
+    icon: 'shield',
     label: '星光护盾',
     short: '星光护盾',
     color: '#10b981',
@@ -314,7 +315,7 @@ const POWERUP_META: Readonly<
     desc: '无伤抵挡1次命中',
   },
   wingman: {
-    emoji: '🐾',
+    icon: 'paw',
     label: '福瑞僚机',
     short: '福瑞僚机',
     color: '#ec4899',
@@ -1344,7 +1345,7 @@ export function FurrySpaceInvadersModal({
       s.enemyBullets = [];
       s.enemies = buildWaveEnemies(waveNum, allocId);
       s.waveBannerTimer = 2.1;
-      s.waveBannerTitle = `WAVE ${waveNum} · ${meta.emoji} ${meta.name}`;
+      s.waveBannerTitle = `WAVE ${waveNum} · ${meta.name}`;
       s.waveBannerSub = meta.subtitle;
       updateBestIfNeeded(s.score, waveNum);
       syncHudNow();
@@ -2771,8 +2772,6 @@ export function FurrySpaceInvadersModal({
   if (!open) return null;
 
   const currentWaveMeta = getWaveMeta(hud.waveNumber);
-  const speciesInfo = SPECIES_OPTIONS.find((sp) => sp.id === character.species);
-  const playerEmoji = speciesInfo?.emoji ?? '🦊';
   const maxUnlockedWave = Math.min(5, Math.max(1, best.maxWave));
 
   return (
@@ -2798,15 +2797,18 @@ export function FurrySpaceInvadersModal({
                   {hud.waveNumber > 5 ? `无尽 Wave ${hud.waveNumber}` : `Wave ${hud.waveNumber}/5`}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                {currentWaveMeta.emoji} {currentWaveMeta.name} · {currentWaveMeta.subtitle}
+              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                <PixelUiIcon name={currentWaveMeta.icon} size={13} />
+                <span>
+                  {currentWaveMeta.name} · {currentWaveMeta.subtitle}
+                </span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -2897,7 +2899,13 @@ export function FurrySpaceInvadersModal({
                   <PixelArcadeCartridgeIcon id="galaga" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-cyan-200">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>{playerEmoji} {character.nickname} · 王牌福瑞战机已就绪</span>
+                    <StorySpeakerPortrait
+                      speakerId={resolvePlayerPortraitSpeakerId(character.species)}
+                      speakerName={character.nickname}
+                      size="xs"
+                      className="!h-5 !w-5"
+                    />
+                    <span>{character.nickname} · 王牌福瑞战机已就绪</span>
                   </div>
                   <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
                     星穹像素弹幕防御战
@@ -2923,7 +2931,8 @@ export function FurrySpaceInvadersModal({
                             unlocked ? '' : 'cursor-not-allowed opacity-45'
                           }`}
                         >
-                          {w.emoji} W{w.number}
+                          <PixelUiIcon name={w.icon} size={13} />
+                          <span>W{w.number}</span>
                         </button>
                       );
                     })}
@@ -2942,7 +2951,7 @@ export function FurrySpaceInvadersModal({
                   </button>
 
                   <p className="mt-2.5 text-[11px] text-slate-400">
-                    鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放⚡清屏星爆弹
+                    鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放清屏星爆弹
                   </p>
                 </div>
               )}
@@ -2954,8 +2963,10 @@ export function FurrySpaceInvadersModal({
                     <Pause className="h-6 w-6 text-cyan-200" />
                   </div>
                   <h3 className="mt-1 text-xl font-black text-white">星舰悬停暂停</h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    当前波次：Wave {hud.waveNumber} ({currentWaveMeta.emoji} {currentWaveMeta.name}) · 得分 {hud.score}
+                  <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
+                    <span>当前波次：Wave {hud.waveNumber} (</span>
+                    <PixelUiIcon name={currentWaveMeta.icon} size={13} />
+                    <span>{currentWaveMeta.name}) · 得分 {hud.score}</span>
                   </p>
                   <div className="mt-4 flex gap-2.5">
                     <button
@@ -3000,7 +3011,10 @@ export function FurrySpaceInvadersModal({
                   <p className="mt-1 text-xs text-slate-300">
                     最终得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> · 最高连击{' '}
                     <strong className="text-pink-300">{hud.maxCombo}x</strong> · 母舰悬赏{' '}
-                    <strong className="text-amber-300">+{hud.lastRewardCoins} 🍯</strong>
+                    <strong className="inline-flex items-center gap-0.5 align-bottom text-amber-300">
+                      <span>+{hud.lastRewardCoins}</span>
+                      <PixelUiIcon name="honey" size={13} />
+                    </strong>
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2.5">
                     <button
@@ -3012,7 +3026,7 @@ export function FurrySpaceInvadersModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <Zap className="h-4 w-4" />
-                      <span>挑战无尽 Wave 6+ (+1命 +1⚡)</span>
+                      <span>挑战无尽 Wave 6+ (+1命 +1星爆弹)</span>
                     </button>
                     <button
                       type="button"
@@ -3046,14 +3060,18 @@ export function FurrySpaceInvadersModal({
                     <PixelUiIcon name="skull" size={28} />
                   </div>
                   <h3 className="mt-1 text-2xl font-black text-rose-200">战机护甲耗尽</h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    止步于 Wave {hud.waveNumber} ({currentWaveMeta.emoji} {currentWaveMeta.name}) · 得分{' '}
-                    <strong className="text-white">{hud.score.toLocaleString()}</strong> · 最高连击{' '}
+                  <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
+                    <span>止步于 Wave {hud.waveNumber} (</span>
+                    <PixelUiIcon name={currentWaveMeta.icon} size={13} />
+                    <span>{currentWaveMeta.name}) · 得分</span>
+                    <strong className="text-white">{hud.score.toLocaleString()}</strong>
+                    <span>· 最高连击</span>
                     <strong className="text-cyan-300">{hud.maxCombo}x</strong>
                   </p>
                   {hud.sessionCoins > 0 && (
-                    <div className="px-plate mt-2 px-3 py-1 text-xs text-amber-200">
-                      🍯 本局共收获 +{hud.sessionCoins} 蜜罐币！
+                    <div className="px-plate mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs text-amber-200">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>本局共收获 +{hud.sessionCoins} 蜜罐币！</span>
                     </div>
                   )}
                   <div className="mt-4 flex gap-2.5">
@@ -3138,13 +3156,19 @@ export function FurrySpaceInvadersModal({
             {/* Active Weapon & Buff Status */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🚀 战机武装</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sword" size={12} />
+                  <span>战机武装</span>
+                </span>
                 <span className="text-[10px] text-[var(--px-muted)]">敌机剩余 {hud.enemiesRemaining}</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
                 <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-amber-200">🔱 散射等级</span>
+                    <span className="inline-flex items-center gap-1 text-amber-200">
+                      <PixelUiIcon name="bow" size={11} />
+                      <span>散射等级</span>
+                    </span>
                     <span className="font-mono text-white">Lv.{hud.shotLevel}/3</span>
                   </div>
                 </div>
@@ -3170,7 +3194,10 @@ export function FurrySpaceInvadersModal({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span>⚡ 贯通炮</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>贯通炮</span>
+                    </span>
                     <span className="font-mono">
                       {hud.laserTimer > 0.05 ? `${hud.laserTimer.toFixed(1)}s` : '--'}
                     </span>
@@ -3192,7 +3219,10 @@ export function FurrySpaceInvadersModal({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span>🐾 僚机</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="paw" size={11} />
+                      <span>僚机</span>
+                    </span>
                     <span className="font-mono">{hud.wingmen}/2</span>
                   </div>
                 </div>
@@ -3201,14 +3231,18 @@ export function FurrySpaceInvadersModal({
 
             {/* 4 Power-Ups Legend */}
             <div className="px-card p-3">
-              <div className="mb-1.5 text-[11px] font-bold text-slate-300">🎁 4种星穹掉落</div>
+              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-300">
+                <PixelUiIcon name="chest" size={12} />
+                <span>4种星穹掉落</span>
+              </div>
               <div className="grid grid-cols-2 gap-1.5 text-[10px]">
                 {POWERUP_LIST.map((kind) => {
                   const p = POWERUP_META[kind];
                   return (
                     <div key={kind} className="border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                      <div className="font-bold" style={{ color: p.light }}>
-                        {p.emoji} {p.label}
+                      <div className="flex items-center gap-1 font-bold" style={{ color: p.light }}>
+                        <PixelUiIcon name={p.icon} size={11} />
+                        <span>{p.label}</span>
                       </div>
                       <div className="truncate text-[9px] text-slate-400">{p.desc}</div>
                     </div>
@@ -3220,7 +3254,10 @@ export function FurrySpaceInvadersModal({
             {/* 5-Wave Roadmap */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🌌 5大星穹波次</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>5大星穹波次</span>
+                </span>
                 <span className="text-[10px] text-amber-300">最高 Wave {best.maxWave}</span>
               </div>
               <div className="space-y-1">
@@ -3231,7 +3268,7 @@ export function FurrySpaceInvadersModal({
                   return (
                     <div
                       key={w.number}
-                      className={`flex items-center justify-between border px-2 py-1 text-[10px] font-bold ${
+                      className={`flex items-center justify-between gap-1 border px-2 py-1 text-[10px] font-bold ${
                         isCurrent
                           ? 'border-cyan-400 bg-cyan-500/20 text-white'
                           : isCleared
@@ -3239,11 +3276,15 @@ export function FurrySpaceInvadersModal({
                             : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
                       }`}
                     >
-                      <span className="truncate">
-                        {w.emoji} W{w.number}. {w.name}
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                        <PixelUiIcon name={w.icon} size={12} />
+                        <span className="truncate">
+                          W{w.number}. {w.name}
+                        </span>
                       </span>
-                      <span className="shrink-0 text-[9px] text-amber-300">
-                        +{w.clearCoins}🍯
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
+                        <span>+{w.clearCoins}</span>
+                        <PixelUiIcon name="honey" size={10} />
                       </span>
                     </div>
                   );
@@ -3258,12 +3299,13 @@ export function FurrySpaceInvadersModal({
           <span>
             控制：<strong className="text-slate-200">鼠标跟随</strong> /{' '}
             <strong className="text-slate-200">WASD·方向键</strong> ·{' '}
-            <strong className="text-amber-300">Space / 右键</strong> ⚡清屏星爆弹 ·{' '}
+            <strong className="text-amber-300">Space / 右键</strong> 清屏星爆弹 ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="text-amber-300/90">
-            本局收益：+{hud.sessionCoins} 🍯
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>本局收益：+{hud.sessionCoins}</span>
+            <PixelUiIcon name="honey" size={12} />
           </span>
         </div>
       </div>

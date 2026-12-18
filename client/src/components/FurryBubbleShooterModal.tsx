@@ -11,9 +11,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { getCharacterSpriteCanvas } from '../lib/pixelRenderer';
 import { drawNb3ActionPose, drawNb3Sprite } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
@@ -81,7 +81,7 @@ interface BubbleBestRecord {
 
 interface BubbleColorMeta {
   readonly id: BubbleColorId;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly name: string;
   readonly base: string;
   readonly light: string;
@@ -93,7 +93,7 @@ interface BubbleColorMeta {
 interface StageDef {
   readonly index: number; // 0..3
   readonly number: number; // 1..4
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly name: string;
   readonly subtitle: string;
   readonly colorCount: number;
@@ -195,7 +195,7 @@ interface HudSnapshot {
 const BUBBLE_COLORS: readonly BubbleColorMeta[] = [
   {
     id: 0,
-    emoji: '🌸',
+    icon: 'spring',
     name: '樱花粉',
     base: '#f472b6',
     light: '#fbcfe8',
@@ -205,7 +205,7 @@ const BUBBLE_COLORS: readonly BubbleColorMeta[] = [
   },
   {
     id: 1,
-    emoji: '💧',
+    icon: 'rain',
     name: '晴溪蓝',
     base: '#38bdf8',
     light: '#bae6fd',
@@ -215,7 +215,7 @@ const BUBBLE_COLORS: readonly BubbleColorMeta[] = [
   },
   {
     id: 2,
-    emoji: '🍋',
+    icon: 'honey',
     name: '蜂蜜黄',
     base: '#facc15',
     light: '#fef08a',
@@ -225,7 +225,7 @@ const BUBBLE_COLORS: readonly BubbleColorMeta[] = [
   },
   {
     id: 3,
-    emoji: '🍀',
+    icon: 'summer',
     name: '森林绿',
     base: '#34d399',
     light: '#a7f3d0',
@@ -235,7 +235,7 @@ const BUBBLE_COLORS: readonly BubbleColorMeta[] = [
   },
   {
     id: 4,
-    emoji: '🔮',
+    icon: 'sparkle',
     name: '紫水晶',
     base: '#a855f7',
     light: '#e9d5ff',
@@ -245,7 +245,7 @@ const BUBBLE_COLORS: readonly BubbleColorMeta[] = [
   },
   {
     id: 5,
-    emoji: '🔥',
+    icon: 'firework',
     name: '绯红莓',
     base: '#fb7185',
     light: '#fecdd3',
@@ -265,7 +265,7 @@ const STAGES: readonly StageDef[] = [
   {
     index: 0,
     number: 1,
-    emoji: '🌸',
+    icon: 'spring',
     name: '樱花初绽',
     subtitle: '4色 · 温和下压',
     colorCount: 4,
@@ -286,7 +286,7 @@ const STAGES: readonly StageDef[] = [
   {
     index: 1,
     number: 2,
-    emoji: '🍯',
+    icon: 'honey',
     name: '蜂蜜蜂巢',
     subtitle: '5色 · 菱形阵',
     colorCount: 5,
@@ -308,7 +308,7 @@ const STAGES: readonly StageDef[] = [
   {
     index: 2,
     number: 3,
-    emoji: '🌌',
+    icon: 'star',
     name: '星夜晶塔',
     subtitle: '6色 · 悬空桥',
     colorCount: 6,
@@ -331,7 +331,7 @@ const STAGES: readonly StageDef[] = [
   {
     index: 3,
     number: 4,
-    emoji: '👑',
+    icon: 'crown',
     name: '彩虹泡泡城堡',
     subtitle: '6色 · 极速挑战',
     colorCount: 6,
@@ -354,7 +354,7 @@ const STAGES: readonly StageDef[] = [
 ] as const;
 
 const ENDLESS_META = {
-  emoji: '♾️',
+  icon: 'sparkle' as PixelUiIconName,
   name: '无尽星光海',
   subtitle: '6色 · 持续下压冲高分',
   colorCount: 6,
@@ -1751,7 +1751,7 @@ export function FurryBubbleShooterModal({
           s.endlessMilestoneCoinsGiven = targetMilestones;
           const actual = grantCoins(gained);
           if (actual > 0) {
-            spawnLabel(CANNON_X, 220, `🌟 里程碑 +${actual} 🍯`, '#fde047', 1.2);
+            spawnLabel(CANNON_X, 220, `★ 里程碑 +${actual} 蜜罐币`, '#fde047', 1.2);
           }
         }
       }
@@ -1792,7 +1792,7 @@ export function FurryBubbleShooterModal({
           // Endless all-clear jackpot! Spawn fresh 4-row wave and keep going!
           s.score += 1500;
           const actual = grantCoins(25);
-          spawnLabel(CANNON_X, 200, `✨ 全清奖励 +1500 · +${actual}🍯`, '#fde047', 1.25);
+          spawnLabel(CANNON_X, 200, `✦ 全清奖励 +1500 · +${actual} 蜜罐币`, '#fde047', 1.25);
           s.endlessWave += 1;
           for (let r = 0; r < 4; r++) {
             const cols = colsForRow(r, s.parityOffset);
@@ -2370,8 +2370,6 @@ export function FurryBubbleShooterModal({
 
   if (!open) return null;
 
-  const playerEmoji =
-    SPECIES_OPTIONS.find((sp) => sp.id === character.species)?.emoji ?? '🦊';
   const activeStage = STAGES[hud.stageIndex] ?? STAGES[0];
   const curBubbleMeta = BUBBLE_COLORS[hud.currentColor];
   const nextBubbleMeta = BUBBLE_COLORS[hud.nextColor];
@@ -2402,17 +2400,20 @@ export function FurryBubbleShooterModal({
                     : `Stage ${activeStage.number}/4`}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                {hud.mode === 'endless'
-                  ? `${ENDLESS_META.emoji} ${ENDLESS_META.name} · ${ENDLESS_META.subtitle}`
-                  : `${activeStage.emoji} ${activeStage.name} · ${activeStage.subtitle}`}
+              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                <PixelUiIcon name={hud.mode === 'endless' ? ENDLESS_META.icon : activeStage.icon} size={12} />
+                <span>
+                  {hud.mode === 'endless'
+                    ? `${ENDLESS_META.name} · ${ENDLESS_META.subtitle}`
+                    : `${activeStage.name} · ${activeStage.subtitle}`}
+                </span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -2423,7 +2424,7 @@ export function FurryBubbleShooterModal({
               title="交换当前球与下颗球 (Space / 右键)"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>🔄 换球</span>
+              <span>换球</span>
             </button>
             <button
               type="button"
@@ -2508,9 +2509,8 @@ export function FurryBubbleShooterModal({
                   <PixelArcadeCartridgeIcon id="bubble" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>
-                      {playerEmoji} {character.nickname} · 星光泡泡炮已就位
-                    </span>
+                    <PixelUiIcon name="paw" size={12} />
+                    <span>{character.nickname} · 星光泡泡炮已就位</span>
                   </div>
                   <h3 className="text-2xl font-black tracking-wide text-white sm:text-3xl">
                     福瑞星光泡泡龙
@@ -2538,8 +2538,11 @@ export function FurryBubbleShooterModal({
                               : 'bg-[#151030] text-indigo-200 hover:brightness-115'
                           }`}
                         >
-                          <div className="text-[11px] font-black">
-                            {st.emoji} {st.number}. {st.name}
+                          <div className="flex items-center gap-1 text-[11px] font-black">
+                            <PixelUiIcon name={st.icon} size={12} />
+                            <span>
+                              {st.number}. {st.name}
+                            </span>
                           </div>
                           <div className="text-[9px] text-slate-300">{st.subtitle}</div>
                         </button>
@@ -2573,7 +2576,7 @@ export function FurryBubbleShooterModal({
                   </div>
 
                   <p className="mt-2.5 text-[10px] text-slate-400">
-                    鼠标瞄准点击 / A·D 微调 + W·Enter 发射 · Space / 右键 🔄换球
+                    鼠标瞄准点击 / A·D 微调 + W·Enter 发射 · Space / 右键 换球
                   </p>
                 </div>
               )}
@@ -2630,8 +2633,9 @@ export function FurryBubbleShooterModal({
                     {activeStage.name} 清空成功 · 当前总分{' '}
                     <strong className="text-white">{hud.score.toLocaleString()}</strong>
                   </p>
-                  <div className="px-plate mt-2 px-3 py-1 text-xs text-amber-200">
-                    🍯 通关赏金 +{hud.lastRewardCoins} 蜜罐币！
+                  <div className="px-plate mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs text-amber-200">
+                    <PixelUiIcon name="honey" size={14} />
+                    <span>通关赏金 +{hud.lastRewardCoins} 蜜罐币！</span>
                   </div>
                   <div className="mt-4 flex gap-2.5">
                     <button
@@ -2643,9 +2647,12 @@ export function FurryBubbleShooterModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
+                      <PixelUiIcon
+                        name={STAGES[Math.min(STAGES.length - 1, hud.stageIndex + 1)].icon}
+                        size={13}
+                      />
                       <span>
-                        下一关：{STAGES[Math.min(STAGES.length - 1, hud.stageIndex + 1)].emoji}{' '}
-                        {STAGES[Math.min(STAGES.length - 1, hud.stageIndex + 1)].name}
+                        下一关：{STAGES[Math.min(STAGES.length - 1, hud.stageIndex + 1)].name}
                       </span>
                     </button>
                   </div>
@@ -2670,8 +2677,11 @@ export function FurryBubbleShooterModal({
                     <strong className="text-white">{hud.score.toLocaleString()}</strong> · 坠落连锁{' '}
                     <strong className="text-cyan-300">{hud.droppedTotal}球</strong>
                   </p>
-                  <div className="px-plate mt-2 px-3 py-1 text-xs text-amber-200">
-                    🍯 城堡大奖 +{hud.lastRewardCoins} 蜜罐币（本局累计 +{hud.sessionCoins} 🍯）
+                  <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 px-3 py-1 text-xs text-amber-200">
+                    <PixelUiIcon name="honey" size={14} />
+                    <span>城堡大奖 +{hud.lastRewardCoins} 蜜罐币（本局累计 +{hud.sessionCoins}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>）</span>
                   </div>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <button
@@ -2713,8 +2723,9 @@ export function FurryBubbleShooterModal({
                     <strong className="text-amber-300">{hud.droppedTotal}球</strong>
                   </p>
                   {hud.sessionCoins > 0 && (
-                    <div className="px-plate mt-2 px-3 py-1 text-xs text-amber-200">
-                      🍯 本局共收获 +{hud.sessionCoins} 蜜罐币！
+                    <div className="px-plate mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs text-amber-200">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>本局共收获 +{hud.sessionCoins} 蜜罐币！</span>
                     </div>
                   )}
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -2783,24 +2794,28 @@ export function FurryBubbleShooterModal({
             {/* Current / Next Bubble & Ceiling Press Countdown */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🎯 炮膛装填</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="compass" size={13} />
+                  <span>炮膛装填</span>
+                </span>
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing'}
                   onClick={swapBubbles}
                   className="px-btn min-h-[22px] px-2 py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  🔄 换球 (Space)
+                  <RefreshCw className="h-3 w-3" />
+                  <span>换球 (Space)</span>
                 </button>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex items-center gap-2 border-2 border-pink-400/70 bg-[var(--px-bg-2)] px-2 py-1.5">
                   <span
-                    className="px-keep-circle flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-950 text-xs"
+                    className="px-keep-circle flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-950"
                     style={{ backgroundColor: curBubbleMeta.base }}
                   >
-                    {curBubbleMeta.emoji}
+                    <PixelUiIcon name={curBubbleMeta.icon} size={13} />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[9px] text-[var(--px-muted)]">当前球</div>
@@ -2811,10 +2826,10 @@ export function FurryBubbleShooterModal({
                 </div>
                 <div className="flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1.5">
                   <span
-                    className="px-keep-circle flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-950 text-xs"
+                    className="px-keep-circle flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-950"
                     style={{ backgroundColor: nextBubbleMeta.base }}
                   >
-                    {nextBubbleMeta.emoji}
+                    <PixelUiIcon name={nextBubbleMeta.icon} size={13} />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[9px] text-[var(--px-muted)]">下颗球</div>
@@ -2828,8 +2843,9 @@ export function FurryBubbleShooterModal({
               {/* Ceiling Press Meter */}
               <div className="mt-2.5">
                 <div className="flex items-center justify-between text-[10px] font-bold">
-                  <span className="text-[var(--px-muted)]">
-                    {hud.mode === 'endless' ? '⬇️ 新行下压倒计时' : '⬇️ 天花板下压倒计时'}
+                  <span className="inline-flex items-center gap-1 text-[var(--px-muted)]">
+                    <PixelUiIcon name="warning" size={11} />
+                    <span>{hud.mode === 'endless' ? '新行下压倒计时' : '天花板下压倒计时'}</span>
                   </span>
                   <span
                     className={
@@ -2858,8 +2874,9 @@ export function FurryBubbleShooterModal({
 
             {/* 6 Starlight Bubble Colors Legend */}
             <div className="px-card p-3">
-              <div className="mb-1.5 text-[11px] font-bold text-slate-300">
-                ✨ 星光泡泡图鉴（悬空坠落 +150/球）
+              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-300">
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>星光泡泡图鉴（悬空坠落 +150/球）</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
                 {BUBBLE_COLORS.map((c) => (
@@ -2880,7 +2897,10 @@ export function FurryBubbleShooterModal({
             {/* 4 Progressive Stages + Endless Roadmap */}
             <div className="px-card p-3">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🗺️ 关卡路线图</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="map" size={13} />
+                  <span>关卡路线图</span>
+                </span>
                 <span className="text-[10px] text-amber-300">最高 Stage {best.maxStage}</span>
               </div>
               <div className="space-y-1">
@@ -2897,11 +2917,15 @@ export function FurryBubbleShooterModal({
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:brightness-115'
                       }`}
                     >
-                      <span className="truncate">
-                        {st.emoji} {st.number}. {st.name}
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <PixelUiIcon name={st.icon} size={12} />
+                        <span className="truncate">
+                          {st.number}. {st.name}
+                        </span>
                       </span>
-                      <span className="shrink-0 text-[9px] text-amber-300">
-                        +{st.baseCoins}🍯
+                      <span className="inline-flex items-center gap-0.5 shrink-0 text-[9px] text-amber-300">
+                        <span>+{st.baseCoins}</span>
+                        <PixelUiIcon name="honey" size={10} />
                       </span>
                     </button>
                   );
@@ -2915,8 +2939,14 @@ export function FurryBubbleShooterModal({
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-emerald-300/90 hover:brightness-115'
                   }`}
                 >
-                  <span className="truncate">♾️ 无尽模式 · 星光海</span>
-                  <span className="shrink-0 text-[9px] text-amber-300">每2500分+15🍯</span>
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <InfinityIcon className="h-3 w-3 shrink-0" />
+                    <span className="truncate">无尽模式 · 星光海</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 shrink-0 text-[9px] text-amber-300">
+                    <span>每2500分+15</span>
+                    <PixelUiIcon name="honey" size={10} />
+                  </span>
                 </button>
               </div>
             </div>
@@ -2928,10 +2958,13 @@ export function FurryBubbleShooterModal({
           <span>
             控制：<strong className="text-slate-200">鼠标瞄准点击</strong> /{' '}
             <strong className="text-slate-200">A·D·←·→ 微调 + W·Enter 发射</strong> ·{' '}
-            <strong className="text-cyan-300">Space / 右键</strong> 🔄换球 ·{' '}
+            <strong className="text-cyan-300">Space / 右键</strong> 换球 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
           </span>
-          <span className="text-amber-300/90">本局收益：+{hud.sessionCoins} 🍯</span>
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>本局收益：+{hud.sessionCoins}</span>
+            <PixelUiIcon name="honey" size={12} />
+          </span>
         </div>
       </div>
     </div>

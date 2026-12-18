@@ -15,9 +15,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import type { CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -89,7 +89,7 @@ interface PortalPair {
 
 interface ArenaMeta {
   id: ArenaId;
-  emoji: string;
+  icon: PixelUiIconName;
   shortName: string;
   name: string;
   badge: string;
@@ -247,9 +247,9 @@ function buildAbyssObstacles(): GridPoint[] {
 const ARENAS: readonly ArenaMeta[] = [
   {
     id: 'meadow',
-    emoji: '🌿',
+    icon: 'spring',
     shortName: '绒草牧场',
-    name: '🌿 绒草牧场 · 入门 · 围墙循环穿越',
+    name: '绒草牧场 · 入门 · 围墙循环穿越',
     badge: '入门 · 穿墙循环',
     subtitle: '柔和节奏 · 边界自由穿越，新手轻松冲长龙！',
     wrapWalls: true,
@@ -274,9 +274,9 @@ const ARENAS: readonly ArenaMeta[] = [
   },
   {
     id: 'portal',
-    emoji: '🌀',
+    icon: 'fortune',
     shortName: '霓虹传送门',
-    name: '🌀 霓虹传送门 · 进阶',
+    name: '霓虹传送门 · 进阶',
     badge: '进阶 · 双虫洞',
     subtitle: '2组发光量子虫洞瞬移穿梭 · 进阶提速与更高蜜罐币！',
     wrapWalls: false,
@@ -318,9 +318,9 @@ const ARENAS: readonly ArenaMeta[] = [
   },
   {
     id: 'cyber',
-    emoji: '⚡',
+    icon: 'sparkle',
     shortName: '赛博迷宫',
-    name: '⚡ 赛博霓虹迷宫 · 挑战',
+    name: '赛博霓虹迷宫 · 挑战',
     badge: '挑战 · 黄金果雨',
     subtitle: '霓虹能量屏障迷宫 · 每吃5果触发黄金蜜罐爆发！',
     wrapWalls: false,
@@ -345,10 +345,10 @@ const ARENAS: readonly ArenaMeta[] = [
   },
   {
     id: 'abyss',
-    emoji: '👑',
+    icon: 'crown',
     shortName: '星穹狂飙',
-    name: '👑 星穹狂飙 · 大师',
-    badge: '大师 · 狂热连击 ×2🪙',
+    name: '星穹狂飙 · 大师',
+    badge: '大师 · 狂热连击 ×2 蜜罐币',
     subtitle: '高速星穹柱阵 · 连续吞果触发最高 ×4 狂热倍率与巨额蜜罐币！',
     wrapWalls: false,
     baseStepSec: 0.102,
@@ -2452,8 +2452,6 @@ export function FurryNeonSnakeModal({
 
   const currentArena = getArenaMeta(hud.arenaId);
   const arenaBest = bestStore[hud.arenaId];
-  const speciesInfo = SPECIES_OPTIONS.find((sp) => sp.id === character.species);
-  const playerEmoji = speciesInfo?.emoji ?? '🦊';
 
   const activeMultiplier =
     (hud.boosting ? 2 : 1) *
@@ -2483,15 +2481,16 @@ export function FurryNeonSnakeModal({
                   {currentArena.badge}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                {currentArena.name}
+              <p className="inline-flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+                <PixelUiIcon name={currentArena.icon} size={12} />
+                <span>{currentArena.name}</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1 py-1 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -2549,7 +2548,8 @@ export function FurryNeonSnakeModal({
                   <PixelArcadeCartridgeIcon id="neonsnake" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-emerald-200">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>{playerEmoji} {character.nickname} 的星穹贪吃蛇</span>
+                    <PixelUiIcon name="paw" size={12} />
+                    <span>{character.nickname} 的星穹贪吃蛇</span>
                   </div>
                   <h3 className="text-xl font-black tracking-wide text-white sm:text-2xl">
                     霓虹星穹福瑞贪吃蛇
@@ -2575,11 +2575,13 @@ export function FurryNeonSnakeModal({
                           }`}
                         >
                           <div className="flex items-center justify-between text-xs font-black">
-                            <span>
-                              {ar.emoji} {ar.shortName}
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name={ar.icon} size={13} />
+                              <span>{ar.shortName}</span>
                             </span>
-                            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[9px] text-amber-300">
-                              ×{ar.coinMult}🍯
+                            <span className="inline-flex items-center gap-0.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[9px] text-amber-300">
+                              <span>×{ar.coinMult}</span>
+                              <PixelUiIcon name="honey" size={10} />
                             </span>
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
@@ -2596,7 +2598,11 @@ export function FurryNeonSnakeModal({
                     className="px-btn px-btn-accent mt-3.5 px-6 py-2 text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    <span>开始冲刺（{currentArena.emoji} {currentArena.shortName}）</span>
+                    <span className="inline-flex items-center gap-1">
+                      <span>开始冲刺（</span>
+                      <PixelUiIcon name={currentArena.icon} size={13} />
+                      <span>{currentArena.shortName}）</span>
+                    </span>
                   </button>
 
                   <p className="mt-2 text-[10px] text-slate-400">
@@ -2612,8 +2618,9 @@ export function FurryNeonSnakeModal({
                     <Pause className="h-6 w-6 text-emerald-200" />
                   </div>
                   <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    {currentArena.emoji} {currentArena.shortName} · 得分 {hud.score} · 长度 {hud.length}
+                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
+                    <PixelUiIcon name={currentArena.icon} size={12} />
+                    <span>{currentArena.shortName} · 得分 {hud.score} · 长度 {hud.length}</span>
                   </p>
                   <div className="mt-4 flex gap-2.5">
                     <button
@@ -2660,8 +2667,10 @@ export function FurryNeonSnakeModal({
                     <span className="px-plate px-2.5 py-1 text-emerald-100">
                       长度 <strong className="text-white">{hud.length}</strong> 节
                     </span>
-                    <span className="px-plate px-2.5 py-1 text-amber-200">
-                      本局收益 <strong>+{hud.sessionCoins} 🍯</strong>
+                    <span className="px-plate inline-flex items-center gap-1 px-2.5 py-1 text-amber-200">
+                      <span>本局收益</span>
+                      <strong>+{hud.sessionCoins}</strong>
+                      <PixelUiIcon name="honey" size={12} />
                     </span>
                   </div>
 
@@ -2679,8 +2688,10 @@ export function FurryNeonSnakeModal({
                   )}
 
                   {hud.lastEndCoins > 0 && (
-                    <p className="mt-1.5 text-[11px] text-amber-300/90">
-                      结算奖励 +{hud.lastEndCoins} 🍯 已自动存入小镇蜜罐钱包！
+                    <p className="mt-1.5 inline-flex items-center justify-center gap-1 text-[11px] text-amber-300/90">
+                      <span>结算奖励 +{hud.lastEndCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>已自动存入小镇蜜罐钱包！</span>
                     </p>
                   )}
 
@@ -2739,8 +2750,9 @@ export function FurryNeonSnakeModal({
               {/* Stamina / Turbo Dash Bar */}
               <div className="mt-2 border-t-2 border-[var(--px-ink)] pt-2">
                 <div className="flex items-center justify-between text-[10px] font-bold">
-                  <span className={hud.boosting ? 'text-cyan-300' : 'text-slate-300'}>
-                    ⚡ 冲刺体力 {hud.boosting ? '(×2激活!)' : ''}
+                  <span className={`inline-flex items-center gap-1 ${hud.boosting ? 'text-cyan-300' : 'text-slate-300'}`}>
+                    <Zap className="h-3 w-3 text-amber-300" />
+                    <span>冲刺体力 {hud.boosting ? '(×2激活!)' : ''}</span>
                   </span>
                   <span className="font-mono text-cyan-200">{hud.stamina}%</span>
                 </div>
@@ -2784,7 +2796,10 @@ export function FurryNeonSnakeModal({
             {/* 4 Arena Quick Switcher */}
             <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
-                <span>🗺️ 4大渐进赛场</span>
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="map" size={12} />
+                  <span>4大渐进赛场</span>
+                </span>
                 <span className="text-[10px] text-amber-300">点击切换</span>
               </div>
               <div className="grid grid-cols-2 gap-1">
@@ -2801,8 +2816,9 @@ export function FurryNeonSnakeModal({
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400 hover:border-slate-500 hover:text-slate-200'
                       }`}
                     >
-                      <div className="truncate text-[10px] font-black">
-                        {ar.emoji} {ar.shortName}
+                      <div className="flex items-center gap-1 truncate text-[10px] font-black">
+                        <PixelUiIcon name={ar.icon} size={12} />
+                        <span className="truncate">{ar.shortName}</span>
                       </div>
                       <div className="text-[9px] text-slate-400">
                         高{bestStore[ar.id].bestScore} · {bestStore[ar.id].maxLength}节
@@ -2815,18 +2831,34 @@ export function FurryNeonSnakeModal({
 
             {/* Special Fruits Legend */}
             <div className="px-card p-2.5">
-              <div className="mb-1 text-[11px] font-bold text-slate-300">🍬 特殊果实与奖励</div>
+              <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-bold text-slate-300">
+                <PixelUiIcon name="treasure" size={12} />
+                <span>特殊果实与奖励</span>
+              </div>
               <div className="space-y-1 text-[10px]">
                 <div className="flex items-center justify-between text-rose-200">
-                  <span>🍓 普通浆果</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="heart" size={11} />
+                    <span>普通浆果</span>
+                  </span>
                   <span className="text-slate-300">+10分 · +1节</span>
                 </div>
                 <div className="flex items-center justify-between text-amber-200">
-                  <span>🍯 金蜜罐</span>
-                  <span className="text-amber-300 font-bold">+30分 · +3🍯直发</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>金蜜罐</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-amber-300 font-bold">
+                    <span>+30分 · +3</span>
+                    <PixelUiIcon name="honey" size={10} />
+                    <span>直发</span>
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-cyan-200">
-                  <span>⚡ 加速星果</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="star" size={11} />
+                    <span>加速星果</span>
+                  </span>
                   <span className="text-cyan-300 font-bold">+50分 · 5s ×2狂热</span>
                 </div>
               </div>
@@ -2920,8 +2952,9 @@ export function FurryNeonSnakeModal({
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="text-amber-300/90">
-            本局蜜罐币收益：+{hud.sessionCoins} 🍯
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>本局蜜罐币收益：+{hud.sessionCoins}</span>
+            <PixelUiIcon name="honey" size={12} />
           </span>
         </div>
       </div>

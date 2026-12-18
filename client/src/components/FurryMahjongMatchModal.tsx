@@ -11,9 +11,10 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -57,7 +58,7 @@ interface BoardTile extends TileSlot {
 interface LayoutConfig {
   readonly id: LayoutId;
   readonly name: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly tierLabel: string;
   readonly totalTiles: number;
   readonly totalPairs: number;
@@ -394,7 +395,7 @@ const LAYOUTS: readonly LayoutConfig[] = [
   {
     id: 'sakura',
     name: '樱花小筑',
-    emoji: '🌸',
+    icon: 'spring',
     tierLabel: '入门',
     totalTiles: 40,
     totalPairs: 20,
@@ -407,7 +408,7 @@ const LAYOUTS: readonly LayoutConfig[] = [
   {
     id: 'market',
     name: '夜市灯楼',
-    emoji: '🏮',
+    icon: 'hall',
     tierLabel: '进阶',
     totalTiles: 64,
     totalPairs: 32,
@@ -420,7 +421,7 @@ const LAYOUTS: readonly LayoutConfig[] = [
   {
     id: 'palace',
     name: '黄金皇宫',
-    emoji: '👑',
+    icon: 'crown',
     tierLabel: '大师',
     totalTiles: 88,
     totalPairs: 44,
@@ -1157,11 +1158,6 @@ export function FurryMahjongMatchModal({
     [layoutId]
   );
 
-  const speciesEmoji = useMemo(
-    () => SPECIES_OPTIONS.find((s) => s.id === character.species)?.emoji ?? '🦊',
-    [character.species]
-  );
-
   const clearPendingTimers = useCallback(() => {
     if (popTimerRef.current !== null) {
       window.clearTimeout(popTimerRef.current);
@@ -1302,7 +1298,7 @@ export function FurryMahjongMatchModal({
     if (remainingTilesCount > 0 && availablePairs.length === 0) {
       if (shufflesLeft > 0) {
         soundEngine.playHurt();
-        showToast('⚠️ 当前无可用配对！点击「洗牌重排」即可继续！');
+        showToast('当前无可用配对！点击「洗牌重排」即可继续！');
       } else {
         soundEngine.playHurt();
         setStatus('deadlock');
@@ -1547,11 +1543,11 @@ export function FurryMahjongMatchModal({
 
         const burstLabel =
           nextCombo >= 5
-            ? `👑 ${nextCombo}连雀神! +${scoreDelta}`
+            ? `★ ${nextCombo}连雀神! +${scoreDelta}`
             : nextCombo >= 3
-              ? `🔥 ${nextCombo}连消! +${scoreDelta}`
+              ? `✦ ${nextCombo}连消! +${scoreDelta}`
               : isFlower
-                ? `🌸 花牌配对! +${scoreDelta}`
+                ? `✦ 花牌配对! +${scoreDelta}`
                 : `+${scoreDelta}`;
         const burstTone: 'gold' | 'jade' | 'pink' =
           nextCombo >= 4 ? 'gold' : isFlower ? 'pink' : 'jade';
@@ -1660,8 +1656,8 @@ export function FurryMahjongMatchModal({
       soundEngine.playHit();
       showToast(
         shufflesLeft > 0
-          ? '⚠️ 没有可消除的牌对，请点击「洗牌重排」！'
-          : '⚠️ 已经没有可用步数啦，请重新开局！'
+          ? '没有可消除的牌对，请点击「洗牌重排」！'
+          : '已经没有可用步数啦，请重新开局！'
       );
       return;
     }
@@ -1710,7 +1706,7 @@ export function FurryMahjongMatchModal({
     setShufflesLeft((prev) => prev - 1);
     setShufflesUsed((prev) => prev + 1);
     setStatus('playing');
-    showToast('🔀 已重新洗牌（保证有解），继续消除吧！');
+    showToast('已重新洗牌（保证有解），继续消除吧！');
   }, [status, matchingIds, shufflesLeft, tiles, showToast]);
 
   const handleUndo = useCallback(() => {
@@ -1829,8 +1825,9 @@ export function FurryMahjongMatchModal({
                   上海立体麻将 · 100%有解发牌
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-200/85">
-                {speciesEmoji} {character.nickname} · 消除成对自由麻将牌，赢取小镇蜜罐币！
+              <p className="flex items-center gap-1 text-[11px] text-emerald-200/85">
+                <PixelUiIcon name="paw" size={12} />
+                <span>{character.nickname} · 消除成对自由麻将牌，赢取小镇蜜罐币！</span>
               </p>
             </div>
           </div>
@@ -1838,7 +1835,7 @@ export function FurryMahjongMatchModal({
           <div className="flex items-center gap-2">
             {/* Unified Honey Coin Balance */}
             <div className="px-plate text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span className="font-mono text-sm text-amber-100">{honeyCoins}</span>
             </div>
 
@@ -1875,7 +1872,7 @@ export function FurryMahjongMatchModal({
                       : 'border-[var(--px-ink)] bg-[#142c23] text-emerald-100 hover:border-amber-300/70 hover:bg-[#1a3a2e]'
                   }`}
                 >
-                  <span className="text-sm leading-none">{layout.emoji}</span>
+                  <PixelUiIcon name={layout.icon} size={16} />
                   <div className="leading-tight">
                     <div className="flex items-center gap-1 text-xs font-extrabold">
                       <span>{layout.name}</span>
@@ -1890,11 +1887,14 @@ export function FurryMahjongMatchModal({
                       </span>
                     </div>
                     <div
-                      className={`text-[10px] font-semibold ${
+                      className={`flex items-center gap-0.5 text-[10px] font-semibold ${
                         active ? 'text-slate-900/85' : 'text-amber-300/85'
                       }`}
                     >
-                      {layout.tierLabel} · +{layout.baseReward}🍯
+                      <span>
+                        {layout.tierLabel} · +{layout.baseReward}
+                      </span>
+                      <PixelUiIcon name="honey" size={11} />
                       {rec.clears > 0 && (
                         <span className="ml-1 opacity-85">
                           · 通关{rec.clears}次
@@ -1975,8 +1975,11 @@ export function FurryMahjongMatchModal({
 
           {/* Corner best-time stamp */}
           <div className="pointer-events-none absolute left-5 top-4 z-10 flex items-center gap-2 text-[11px] font-bold text-emerald-100/75">
-            <span>
-              {currentLayout.emoji} {currentLayout.name} · {currentLayout.layers}层牌阵
+            <span className="inline-flex items-center gap-1">
+              <PixelUiIcon name={currentLayout.icon} size={13} />
+              <span>
+                {currentLayout.name} · {currentLayout.layers}层牌阵
+              </span>
             </span>
             {currentBest.bestTime !== null && (
               <span className="border border-[var(--px-ink)] bg-[#091711] px-1.5 py-0.5 font-mono text-amber-200/90">
@@ -1988,21 +1991,26 @@ export function FurryMahjongMatchModal({
           {/* Deadlock gentle inline banner when shuffles remain */}
           {isDeadlockWithShuffle && (
             <div className="absolute top-3.5 z-30 flex items-center gap-2 border-2 border-amber-300 bg-[#2b1a08] px-3.5 py-1.5 text-xs font-extrabold text-amber-100">
-              <span>⚠️ 局势陷入死局啦！</span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="warning" size={14} />
+                <span>局势陷入死局啦！</span>
+              </span>
               <button
                 type="button"
                 onClick={handleShuffle}
                 className="px-btn px-btn-accent text-xs"
               >
-                🔀 免费洗牌 ({shufflesLeft})
+                <Shuffle className="h-3.5 w-3.5" />
+                <span>免费洗牌 ({shufflesLeft})</span>
               </button>
             </div>
           )}
 
           {/* Floating Toast */}
           {toastMsg && !isDeadlockWithShuffle && (
-            <div className="pointer-events-none absolute top-3.5 z-30 border-2 border-amber-300/80 bg-[#0b1712] px-3.5 py-1.5 text-xs font-bold text-amber-100">
-              {toastMsg}
+            <div className="pointer-events-none absolute top-3.5 z-30 flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#0b1712] px-3.5 py-1.5 text-xs font-bold text-amber-100">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>{toastMsg}</span>
             </div>
           )}
 
@@ -2164,8 +2172,8 @@ export function FurryMahjongMatchModal({
           {status === 'deadlock' && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0a16]/88 p-4">
               <div className="px-modal w-full max-w-sm p-5 text-center">
-                <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-rose-400/70 bg-rose-950 text-2xl">
-                  🀄
+                <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-rose-400/70 bg-rose-950">
+                  <PixelUiIcon name="warning" size={24} />
                 </div>
                 <h3 className="text-lg font-black text-rose-200">牌局陷入死局啦</h3>
                 <p className="mt-1 text-xs text-slate-300">
@@ -2194,7 +2202,10 @@ export function FurryMahjongMatchModal({
                   <Crown className="h-8 w-8" />
                 </div>
                 <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
-                  <span>{victory.layout.emoji} {victory.layout.name} · 全清达成！</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name={victory.layout.icon} size={13} />
+                    <span>{victory.layout.name} · 全清达成！</span>
+                  </span>
                   {victory.isNewBestTime && (
                     <span className="bg-amber-300 px-1.5 text-[10px] font-black text-slate-950">
                       新纪录!
@@ -2231,20 +2242,30 @@ export function FurryMahjongMatchModal({
                 <div className="mt-3 border-2 border-amber-300/60 bg-[#2b1a08] px-3.5 py-2.5 text-xs">
                   <div className="flex items-center justify-between text-amber-100/90">
                     <span>通关基础奖励</span>
-                    <span className="font-mono font-bold">+{victory.baseCoins} 🍯</span>
+                    <span className="inline-flex items-center gap-1 font-mono font-bold">
+                      <span>+{victory.baseCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                    </span>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-emerald-200/90">
                     <span>速通奖励</span>
-                    <span className="font-mono font-bold">+{victory.speedBonusCoins} 🍯</span>
+                    <span className="inline-flex items-center gap-1 font-mono font-bold">
+                      <span>+{victory.speedBonusCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                    </span>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-orange-200/90">
                     <span>连击倍率奖励</span>
-                    <span className="font-mono font-bold">+{victory.comboBonusCoins} 🍯</span>
+                    <span className="inline-flex items-center gap-1 font-mono font-bold">
+                      <span>+{victory.comboBonusCoins}</span>
+                      <PixelUiIcon name="honey" size={12} />
+                    </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between border-t border-amber-300/30 pt-2 text-sm font-black text-amber-200">
                     <span>总计入账蜜罐币</span>
-                    <span className="font-mono text-base text-yellow-300">
-                      +{victory.totalCoins} 🍯
+                    <span className="inline-flex items-center gap-1 font-mono text-base text-yellow-300">
+                      <span>+{victory.totalCoins}</span>
+                      <PixelUiIcon name="honey" size={14} />
                     </span>
                   </div>
                 </div>
@@ -2338,8 +2359,9 @@ export function FurryMahjongMatchModal({
             <span className="inline-block h-2.5 w-2.5 border border-amber-200 bg-[#fffdf7]" />
             <span>亮色牌 = 可选（无压顶且左或右空出）</span>
             <span className="hidden text-emerald-300/50 md:inline">|</span>
-            <span className="hidden text-amber-200/80 md:inline">
-              含🦊🐶🐱🐰🌸🍯福瑞花牌
+            <span className="hidden items-center gap-1 text-amber-200/80 md:inline-flex">
+              <PixelUiIcon name="paw" size={12} />
+              <span>含 6 种福瑞专属花牌</span>
             </span>
           </div>
         </div>

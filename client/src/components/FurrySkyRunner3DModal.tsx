@@ -21,7 +21,7 @@ import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ---------------------------------------------------------------------------
 // Constants, Types & 5-Stage Cosmic Biome Definitions
@@ -50,7 +50,7 @@ type GamePhase = 'ready' | 'playing' | 'paused' | 'gameover';
 interface ZoneConfig {
   readonly id: number;
   readonly name: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly minDist: number;
   readonly baseSpeed: number;
   readonly scoreMult: number;
@@ -71,7 +71,7 @@ const ZONES: readonly ZoneConfig[] = [
   {
     id: 1,
     name: '晨曦云海',
-    emoji: '🌅',
+    icon: 'sunset',
     minDist: 0,
     baseSpeed: 18,
     scoreMult: 1.0,
@@ -90,7 +90,7 @@ const ZONES: readonly ZoneConfig[] = [
   {
     id: 2,
     name: '樱花浮岛',
-    emoji: '🌸',
+    icon: 'spring',
     minDist: 350,
     baseSpeed: 22,
     scoreMult: 1.3,
@@ -109,7 +109,7 @@ const ZONES: readonly ZoneConfig[] = [
   {
     id: 3,
     name: '紫晶星环',
-    emoji: '🔮',
+    icon: 'fortune',
     minDist: 800,
     baseSpeed: 26,
     scoreMult: 1.6,
@@ -128,7 +128,7 @@ const ZONES: readonly ZoneConfig[] = [
   {
     id: 4,
     name: '赛博光轨',
-    emoji: '⚡',
+    icon: 'sparkle',
     minDist: 1400,
     baseSpeed: 30,
     scoreMult: 2.0,
@@ -147,7 +147,7 @@ const ZONES: readonly ZoneConfig[] = [
   {
     id: 5,
     name: '极光深空',
-    emoji: '🌌',
+    icon: 'star',
     minDist: 2200,
     baseSpeed: 33,
     scoreMult: 2.5,
@@ -1684,7 +1684,7 @@ export function FurrySkyRunner3DModal({
       sim.coinsEarnedRun = 0;
       sim.runDeposited = false;
       sim.walletCoins = getTownHoneyCoins();
-      sim.zoneToast = `${ZONES[0].emoji} Zone 1 · ${ZONES[0].name}`;
+      sim.zoneToast = `Zone 1 · ${ZONES[0].name}`;
       sim.zoneToastTimer = 2.0;
       sim.eventToast = null;
       sim.eventToastTimer = 0;
@@ -1724,7 +1724,7 @@ export function FurrySkyRunner3DModal({
         sim.flipTimer = 0.48;
         playSfx(() => soundEngine.playDash());
         emitBurst(sim.playerX, sim.playerY + 0.3, 0.2, 18, 0.98, 0.85, 0.25);
-        showEventToast('✨ 二段空翻！', 0.9);
+        showEventToast('二段空翻！', 0.9);
       }
     }
 
@@ -1738,7 +1738,7 @@ export function FurrySkyRunner3DModal({
       sim.shakeTimer = 0.22;
       playSfx(() => soundEngine.playSecretUnlock());
       emitBurst(sim.playerX, sim.playerY + 0.7, 0.4, 28, 1.0, 0.85, 0.2);
-      showEventToast('⚡ 涡轮星穹冲刺 · 无敌撞击！', 1.8);
+      showEventToast('涡轮星穹冲刺 · 无敌撞击！', 1.8);
       syncHudNow();
     }
 
@@ -1855,7 +1855,7 @@ export function FurrySkyRunner3DModal({
       if (isPlaying && nextZoneIdx !== sim.zoneIndex) {
         sim.zoneIndex = nextZoneIdx;
         const zCfg = ZONES[sim.zoneIndex];
-        sim.zoneToast = `${zCfg.emoji} 进入 Zone ${zCfg.id} · ${zCfg.name}`;
+        sim.zoneToast = `进入 Zone ${zCfg.id} · ${zCfg.name}`;
         sim.zoneToastTimer = 2.6;
         playSfx(() => soundEngine.playSecretUnlock());
         syncHudNow();
@@ -2044,7 +2044,7 @@ export function FurrySkyRunner3DModal({
                 sim.shakeTimer = 0.14;
                 emitBurst(ob.x, 1.2, ob.z, 22, 1.0, 0.45, 0.25);
                 playSfx(() => soundEngine.playHit());
-                showEventToast(`⚡ 粉碎障碍 +${Math.round(100 * mult)}！`, 1.0);
+                showEventToast(`粉碎障碍 +${Math.round(100 * mult)}！`, 1.0);
                 continue;
               } else if (sim.invulnTimer <= 0) {
                 if (sim.hasShield) {
@@ -2055,7 +2055,7 @@ export function FurrySkyRunner3DModal({
                   obstacles.splice(i, 1);
                   emitBurst(sim.playerX, sim.playerY + 1.0, 0, 26, 0.22, 0.85, 1.0);
                   playSfx(() => soundEngine.playHeal());
-                  showEventToast('🛡️ 护盾抵挡了撞击！', 1.4);
+                  showEventToast('护盾抵挡了撞击！', 1.4);
                   syncHudNow();
                   continue;
                 } else {
@@ -2065,7 +2065,7 @@ export function FurrySkyRunner3DModal({
                   sim.shakeTimer = 0.34;
                   emitBurst(sim.playerX, sim.playerY + 0.9, 0, 24, 0.98, 0.25, 0.35);
                   playSfx(() => soundEngine.playHurt());
-                  showEventToast('💥 碰撞受损！注意闪避', 1.3);
+                  showEventToast('碰撞受损！注意闪避', 1.3);
                   if (sim.hearts <= 0) {
                     triggerGameOver();
                   } else {
@@ -2131,16 +2131,16 @@ export function FurrySkyRunner3DModal({
                 }
                 emitBurst(col.x, col.y, col.z, 20, 1.0, 0.65, 0.12);
                 playSfx(() => soundEngine.playHeal());
-                showEventToast('🍯 蜜晶 +2 蜜罐币！', 1.1);
+                showEventToast('蜜晶 +2 蜜罐币！', 1.1);
               } else {
                 // Shield Orb
                 if (sim.hasShield) {
                   sim.score += Math.round(180 * mult);
                   if (!sim.boostActive) sim.boostCharge = Math.min(100, sim.boostCharge + 25);
-                  showEventToast('🛡️ 护盾充能 +180分！', 1.2);
+                  showEventToast('护盾充能 +180分！', 1.2);
                 } else {
                   sim.hasShield = true;
-                  showEventToast('🛡️ 能量护盾已激活！', 1.4);
+                  showEventToast('能量护盾已激活！', 1.4);
                 }
                 emitBurst(col.x, col.y, col.z, 22, 0.25, 0.9, 1.0);
                 playSfx(() => soundEngine.playSecretUnlock());
@@ -2377,7 +2377,8 @@ export function FurrySkyRunner3DModal({
                 <span
                   className={`inline-flex items-center gap-1 border-2 px-2 py-0.2 text-[10px] font-bold ${currentZone.badgeClass}`}
                 >
-                  {currentZone.emoji} Zone {currentZone.id} · {currentZone.name}
+                  <PixelUiIcon name={currentZone.icon} size={12} />
+                  <span>Zone {currentZone.id} · {currentZone.name}</span>
                 </span>
               </div>
             </div>
@@ -2425,8 +2426,8 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Honey Wallet */}
-            <div className="px-plate hidden sm:inline-flex py-1.5 font-mono text-xs text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate hidden sm:inline-flex items-center gap-1 py-1.5 font-mono text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={14} />
               <span>{hud.walletCoins}</span>
               {hud.honeyCrystals > 0 && (
                 <span className="border border-amber-400/60 bg-amber-400/25 px-1 text-[10px] text-amber-100">
@@ -2496,15 +2497,17 @@ export function FurrySkyRunner3DModal({
               <>
                 {/* Zone Transition Banner */}
                 {hud.zoneToast && (
-                  <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border-2 border-[var(--px-frame-hi)] bg-[#0e0c1d]/92 px-5 py-1.5 text-sm font-black tracking-wide text-white shadow-[4px_4px_0_0_#070412]">
-                    {hud.zoneToast}
+                  <div className="pointer-events-none absolute top-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 border-2 border-[var(--px-frame-hi)] bg-[#0e0c1d]/92 px-5 py-1.5 text-sm font-black tracking-wide text-white shadow-[4px_4px_0_0_#070412]">
+                    <PixelUiIcon name={currentZone.icon} size={15} />
+                    <span>{hud.zoneToast}</span>
                   </div>
                 )}
 
                 {/* Event Pop Toast */}
                 {hud.eventToast && (
-                  <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 border-2 border-amber-400 bg-[#1a1208]/92 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_0_#070412]">
-                    {hud.eventToast}
+                  <div className="pointer-events-none absolute top-14 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 border-2 border-amber-400 bg-[#1a1208]/92 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_0_#070412]">
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>{hud.eventToast}</span>
                   </div>
                 )}
 
@@ -2514,7 +2517,7 @@ export function FurrySkyRunner3DModal({
                     <span className="flex items-center gap-1 text-cyan-200">
                       <Zap className="h-3.5 w-3.5 text-amber-300" />
                       {hud.boostActive
-                        ? '⚡ 涡轮无敌冲刺中！'
+                        ? '涡轮无敌冲刺中！'
                         : boostReady
                           ? '按 Shift 激活涡轮冲刺！'
                           : '涡轮能量'}
@@ -2558,7 +2561,9 @@ export function FurrySkyRunner3DModal({
                     光影星穹滑翔跑酷
                   </h3>
                   <p className="mt-1.5 text-xs text-slate-300">
-                    脚踏双涡轮霓虹滑板，穿越 5 大宇宙星域！收集金星环与 🍯 蜜晶晶体，蓄满能量开启无敌涡轮冲刺！
+                    脚踏双涡轮霓虹滑板，穿越 5 大宇宙星域！收集金星环与
+                    <PixelUiIcon name="honey" size={12} className="mx-0.5 align-[-2px]" />
+                    蜜晶晶体，蓄满能量开启无敌涡轮冲刺！
                   </p>
 
                   {/* 5-Zone Preview Strip */}
@@ -2568,7 +2573,9 @@ export function FurrySkyRunner3DModal({
                         key={z.id}
                         className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1.5"
                       >
-                        <div className="text-sm">{z.emoji}</div>
+                        <div className="flex justify-center">
+                          <PixelUiIcon name={z.icon} size={16} />
+                        </div>
                         <div className="mt-0.5 font-bold text-slate-200 truncate">{z.name}</div>
                         <div className="font-mono text-[9px] text-slate-400">{z.minDist}m+</div>
                       </div>
@@ -2617,8 +2624,10 @@ export function FurrySkyRunner3DModal({
                     <Pause className="h-6 w-6 text-cyan-200" />
                   </div>
                   <h3 className="text-xl font-black text-white">滑翔暂停</h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    当前位于 {currentZone.emoji} {currentZone.name} · {hud.distance}m
+                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-400">
+                    <span>当前位于</span>
+                    <PixelUiIcon name={currentZone.icon} size={12} />
+                    <span>{currentZone.name} · {hud.distance}m</span>
                   </p>
                   <div className="mt-4 flex flex-col gap-2">
                     <button
@@ -2655,8 +2664,9 @@ export function FurrySkyRunner3DModal({
                       <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
                     )}
                     {hud.isNewBest && (
-                      <span className="px-plate border-amber-400 text-xs text-amber-200">
-                        🏆 新纪录！
+                      <span className="px-plate inline-flex items-center gap-1 border-amber-400 text-xs text-amber-200">
+                        <PixelUiIcon name="trophy" size={13} />
+                        <span>新纪录！</span>
                       </span>
                     )}
                   </div>
@@ -2686,14 +2696,18 @@ export function FurrySkyRunner3DModal({
                     </div>
                     <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2.5">
                       <div className="text-amber-200/90">已入账蜜罐币</div>
-                      <div className="mt-0.5 font-mono text-base font-black text-amber-300">
-                        +{hud.coinsEarnedRun} 🍯
+                      <div className="mt-0.5 inline-flex items-center justify-center gap-1 font-mono text-base font-black text-amber-300">
+                        <span>+{hud.coinsEarnedRun}</span>
+                        <PixelUiIcon name="honey" size={14} />
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-2 text-[11px] text-slate-400">
-                    收集 🍯 蜜晶晶体 {hud.honeyCrystals} 颗 · 当前小镇钱包：{hud.walletCoins} 🍯
+                  <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-1 text-[11px] text-slate-400">
+                    <span>收集</span>
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>蜜晶晶体 {hud.honeyCrystals} 颗 · 当前小镇钱包：{hud.walletCoins}</span>
+                    <PixelUiIcon name="honey" size={12} />
                   </div>
 
                   <div className="mt-4 flex items-center justify-center gap-2.5">
@@ -2741,8 +2755,21 @@ export function FurrySkyRunner3DModal({
               </span>
               <span>满能涡轮</span>
             </div>
-            <div className="text-slate-400">
-              🌟 穿过金星环叠加连击并充能 · 🍯 采集蜜晶直赚蜜罐币 · 🛡️ 护盾可抵挡一次撞击
+            <div className="flex flex-wrap items-center gap-1.5 text-slate-400">
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="star" size={12} />
+                穿过金星环叠加连击并充能
+              </span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="honey" size={12} />
+                采集蜜晶直赚蜜罐币
+              </span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1">
+                <PixelUiIcon name="shield" size={12} />
+                护盾可抵挡一次撞击
+              </span>
             </div>
           </div>
 

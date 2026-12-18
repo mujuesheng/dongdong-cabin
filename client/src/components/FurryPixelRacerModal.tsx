@@ -14,9 +14,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig, type CharacterSpecies } from '../lib/character';
+import type { CharacterConfig, CharacterSpecies } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { rect, shadeHex } from '../lib/pixelRenderer';
 import {
   drawPixelfxEffect,
@@ -169,7 +170,7 @@ type RacerBestRecords = Partial<Record<TrackId, TrackBestEntry>>;
 
 interface TrackConfig {
   id: TrackId;
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   difficultyLabel: string;
   distanceM: number;
@@ -291,13 +292,13 @@ const TRACK_ORDER: readonly TrackId[] = ['sunset', 'sakura', 'cyber'];
 const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   sunset: {
     id: 'sunset',
-    emoji: '🌅',
+    icon: 'sunset',
     name: '日落海滨公路',
     difficultyLabel: '入门',
     distanceM: 1500,
     basePrize: 30,
-    subtitle: '入门 · 1500m · +30 🍯',
-    fullLabel: '🌅 日落海滨公路 · 入门 · 1500m · +30 🍯',
+    subtitle: '入门 · 1500m',
+    fullLabel: '日落海滨公路 · 入门 · 1500m · +30 蜜罐币',
     maxSpeed: 1960, // 49 m/s (~220 km/h)
     nitroSpeed: 2740, // 68.5 m/s (~310 km/h)
     accel: 1250,
@@ -325,13 +326,13 @@ const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   },
   sakura: {
     id: 'sakura',
-    emoji: '🌸',
+    icon: 'spring',
     name: '樱花山谷盘山道',
     difficultyLabel: '进阶',
     distanceM: 2200,
     basePrize: 55,
-    subtitle: '进阶 · 2200m · +55 🍯',
-    fullLabel: '🌸 樱花山谷盘山道 · 进阶 · 2200m · +55 🍯',
+    subtitle: '进阶 · 2200m',
+    fullLabel: '樱花山谷盘山道 · 进阶 · 2200m · +55 蜜罐币',
     maxSpeed: 2140, // 53.5 m/s (~250 km/h)
     nitroSpeed: 2980, // 74.5 m/s (~348 km/h)
     accel: 1380,
@@ -359,13 +360,13 @@ const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   },
   cyber: {
     id: 'cyber',
-    emoji: '⚡',
+    icon: 'sparkle',
     name: '赛博霓虹高架桥',
     difficultyLabel: '大师',
     distanceM: 3000,
     basePrize: 95,
-    subtitle: '大师 · 3000m · +95 🍯',
-    fullLabel: '⚡ 赛博霓虹高架桥 · 大师 · 3000m · +95 🍯',
+    subtitle: '大师 · 3000m',
+    fullLabel: '赛博霓虹高架桥 · 大师 · 3000m · +95 蜜罐币',
     maxSpeed: 2380, // 59.5 m/s (~285 km/h)
     nitroSpeed: 3320, // 83 m/s (~398 km/h)
     accel: 1560,
@@ -778,7 +779,7 @@ function createInitialEngine(trackId: TrackId): EngineState {
     overtakeCombo: 0,
     maxCombo: 0,
     coinsCollected: 0,
-    lastCallout: `准备出发！${cfg.emoji} ${cfg.name}（${cfg.distanceM}m）`,
+    lastCallout: `准备出发！${cfg.name}（${cfg.distanceM}m）`,
     finalRank: 'B',
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
@@ -1656,7 +1657,7 @@ export function FurryPixelRacerModal({
     overtakeCombo: 0,
     maxCombo: 0,
     coinsCollected: 0,
-    lastCallout: `准备出发！${TRACK_CONFIGS.sunset.emoji} ${TRACK_CONFIGS.sunset.name}`,
+    lastCallout: `准备出发！${TRACK_CONFIGS.sunset.name}`,
     finalRank: 'B',
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
@@ -1738,7 +1739,7 @@ export function FurryPixelRacerModal({
       fresh.phase = 'countdown';
       fresh.countdownTimer = 1.85;
       fresh.countdownLastBeep = 4;
-      fresh.lastCallout = `🏁 ${TRACK_CONFIGS[targetTrack].name} 发车倒计时！`;
+      fresh.lastCallout = `${TRACK_CONFIGS[targetTrack].name} 发车倒计时！`;
       engineRef.current = fresh;
       inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
       if (sfxRef.current) soundEngine.playClick();
@@ -1762,12 +1763,12 @@ export function FurryPixelRacerModal({
     const eng = engineRef.current;
     if (eng.phase === 'playing') {
       eng.phase = 'paused';
-      eng.lastCallout = '⏸ 已暂停比赛，按 P 或点击继续';
+      eng.lastCallout = '已暂停比赛，按 P 或点击继续';
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     } else if (eng.phase === 'paused') {
       eng.phase = 'playing';
-      eng.lastCallout = '🏎️ 回到赛道，全速冲刺！';
+      eng.lastCallout = '回到赛道，全速冲刺！';
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     }
@@ -1835,7 +1836,7 @@ export function FurryPixelRacerModal({
     eng.rankCoinsBonus = rankBonus;
     eng.totalCoinsEarned = totalEarned;
     eng.isNewBestTime = isNewBestTime;
-    eng.lastCallout = `🏁 冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 🍯`;
+    eng.lastCallout = `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`;
 
     // Celebration confetti & starburst VFX!
     const confettiColors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#f97316', '#ffffff'];
@@ -1984,7 +1985,7 @@ export function FurryPixelRacerModal({
         if (eng.countdownTimer <= 0) {
           eng.phase = 'playing';
           eng.speed = cfg.maxSpeed * 0.25;
-          eng.lastCallout = '🔥 GO!! 冲刺出发！按 Space/Shift 氮气加速！';
+          eng.lastCallout = 'GO!! 冲刺出发！按 Space/Shift 氮气加速！';
           spawnPopup(CANVAS_W / 2, CANVAS_H * 0.42, 'GO!!', '#4ade80', '全速冲刺！');
           if (sfxRef.current) soundEngine.playDash();
           syncHudFromEngine();
@@ -1999,7 +2000,7 @@ export function FurryPixelRacerModal({
         if (wantsNitro && (eng.nitroActive ? eng.nitro > 0.5 : eng.nitro >= 12)) {
           if (!eng.nitroActive) {
             eng.nitroActive = true;
-            eng.lastCallout = '🔥 氮气冲刺启动！超音速突破！';
+            eng.lastCallout = '氮气冲刺启动！超音速突破！';
             spawnVfx('dashCone', CANVAS_W / 2, CANVAS_H - 40, '#38bdf8', '#fde047', 1.25, -Math.PI / 2);
             const kartCx = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
             emitKoiBurst(eng.koiParticles, kartCx, CANVAS_H - 22, '#22d3ee', {
@@ -2163,7 +2164,7 @@ export function FurryPixelRacerModal({
             const pts = 100 * Math.min(5, eng.overtakeCombo);
             eng.score += pts;
             eng.nitro = Math.min(100, eng.nitro + 9);
-            const label = eng.overtakeCombo >= 2 ? `🏎️ 超车连击 ×${eng.overtakeCombo} +${pts}!` : `🏎️ 漂亮超车 +${pts}!`;
+            const label = eng.overtakeCombo >= 2 ? `超车连击 ×${eng.overtakeCombo} +${pts}!` : `漂亮超车 +${pts}!`;
             eng.lastCallout = label;
             const passX = CANVAS_W / 2 + (rival.offset < eng.playerX ? -70 : 70);
             spawnPopup(passX, CANVAS_H - 110, label, '#67e8f9', 'N2O +9%');
@@ -2190,7 +2191,7 @@ export function FurryPixelRacerModal({
               eng.speed = Math.max(cfg.maxSpeed * 0.28, eng.speed * 0.48);
               eng.shakeTimer = 0.24;
               eng.shakeIntensity = 7;
-              eng.lastCallout = '💥 擦碰减速！重整节奏加速超车！';
+              eng.lastCallout = '擦碰减速！重整节奏加速超车！';
               const bumpX = CANVAS_W / 2 - pushSign * 26;
               spawnVfx('critImpact', bumpX, CANVAS_H - 64, '#f43f5e', '#fde047', 1.25, 0.3);
               emitKoiExplosion(eng.koiParticles, bumpX, CANVAS_H - 64, '#f97316', 1.15);
@@ -2216,7 +2217,7 @@ export function FurryPixelRacerModal({
             eng.coinsCollected += 1;
             eng.score += 150;
             eng.nitro = Math.min(100, eng.nitro + 18);
-            eng.lastCallout = `🍯 拾取蜜罐金币！+150分 · N2O +18% · +1 🍯`;
+            eng.lastCallout = `拾取蜜罐金币！+150分 · N2O +18% · +1 币`;
             const pickupX = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
             spawnVfx('magicNova', pickupX, CANVAS_H - 72, '#f59e0b', '#fef08a', 0.95, 0);
             // Spinning goldCoin + starGlint + shockRing burst on coin/turbo pickup!
@@ -2681,7 +2682,6 @@ export function FurryPixelRacerModal({
   if (!open) return null;
 
   const cfg = TRACK_CONFIGS[hud.trackId];
-  const speciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species);
   const trackBest = bestRecords[hud.trackId];
   const progressPct = clamp((hud.distanceM / Math.max(1, hud.targetDistanceM)) * 100, 0, 100);
 
@@ -2719,19 +2719,30 @@ export function FurryPixelRacerModal({
                 <h2 className="text-sm font-black tracking-wide text-cyan-200 sm:text-base">
                   霓虹星穹像素赛车
                 </h2>
-                <span className="px-plate text-[10px] text-amber-200">
-                  {cfg.emoji} {cfg.name} · {cfg.difficultyLabel}
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-amber-200">
+                  <PixelUiIcon name={cfg.icon} size={12} />
+                  <span>
+                    {cfg.name} · {cfg.difficultyLabel}
+                  </span>
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
-                {speciesMeta?.emoji ?? '🦊'} {character.nickname} · OutRun 伪3D像素狂飙 · 拾取蜜罐金币充能氮气冲线
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
+                <StorySpeakerPortrait
+                  speakerId={resolvePlayerPortraitSpeakerId(character.species)}
+                  speakerName={character.nickname}
+                  size="xs"
+                  className="!h-5 !w-5"
+                />
+                <span>
+                  {character.nickname} · OutRun 伪3D像素狂飙 · 拾取蜜罐金币充能氮气冲线
+                </span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={14} />
               <span className="font-mono">{walletCoins}</span>
             </div>
             <button
@@ -2797,10 +2808,16 @@ export function FurryPixelRacerModal({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-black">
-                    {t.emoji} {t.name}
+                  <div className="flex items-center gap-1 truncate text-xs font-black">
+                    <PixelUiIcon name={t.icon} size={13} />
+                    <span className="truncate">{t.name}</span>
                   </div>
-                  <div className="truncate text-[10px] text-slate-300/90">{t.subtitle}</div>
+                  <div className="flex items-center gap-0.5 truncate text-[10px] text-slate-300/90">
+                    <span>
+                      {t.subtitle} · +{t.basePrize}
+                    </span>
+                    <PixelUiIcon name="honey" size={10} />
+                  </div>
                 </div>
                 <div className="ml-1.5 flex shrink-0 flex-col items-end">
                   {active && (
@@ -2840,22 +2857,38 @@ export function FurryPixelRacerModal({
                     霓虹星穹像素赛车
                   </h3>
                   <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-200">
-                    当前赛道：<strong className="text-amber-300">{cfg.fullLabel}</strong>
+                    当前赛道：
+                    <strong className="inline-flex items-center gap-1 align-bottom text-amber-300">
+                      <PixelUiIcon name={cfg.icon} size={13} />
+                      <span>{cfg.fullLabel}</span>
+                    </strong>
                     <br />
                     使用 <strong className="text-sky-300">A/D 或 ←/→</strong> 过弯漂移，
                     <strong className="text-orange-300">Space / Shift</strong> 启动氮气冲刺！
                   </p>
                   <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[10px]">
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
-                      <div className="font-black text-amber-200">🍯 蜜罐金币</div>
-                      <div className="text-slate-300">得分 + 充能 +1 🍯</div>
+                      <div className="flex items-center justify-center gap-1 font-black text-amber-200">
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>蜜罐金币</span>
+                      </div>
+                      <div className="inline-flex items-center justify-center gap-0.5 text-slate-300">
+                        <span>得分 + 充能 +1</span>
+                        <PixelUiIcon name="honey" size={10} />
+                      </div>
                     </div>
                     <div className="border-2 border-cyan-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
-                      <div className="font-black text-cyan-200">🏎️ 极速超车</div>
+                      <div className="flex items-center justify-center gap-1 font-black text-cyan-200">
+                        <PixelUiIcon name="firework" size={12} />
+                        <span>极速超车</span>
+                      </div>
                       <div className="text-slate-300">连击 +100~500 分</div>
                     </div>
                     <div className="border-2 border-fuchsia-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
-                      <div className="font-black text-fuchsia-200">🏁 冲线评级</div>
+                      <div className="flex items-center justify-center gap-1 font-black text-fuchsia-200">
+                        <PixelUiIcon name="trophy" size={12} />
+                        <span>冲线评级</span>
+                      </div>
                       <div className="text-slate-300">S/A/B 丰厚蜜罐奖</div>
                     </div>
                   </div>
@@ -2917,18 +2950,26 @@ export function FurryPixelRacerModal({
                     {formatRaceTime(hud.elapsedSec)}
                   </h3>
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
-                    <span>
-                      ⭐ 得分 <strong className="text-cyan-300">{hud.score.toLocaleString()}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="star" size={12} />
+                      <span>得分</span>
+                      <strong className="text-cyan-300">{hud.score.toLocaleString()}</strong>
                     </span>
-                    <span>
-                      🏎️ 超车 <strong className="text-emerald-300">{hud.overtakes}</strong>（最高连击 {hud.maxCombo}）
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="firework" size={12} />
+                      <span>超车</span>
+                      <strong className="text-emerald-300">{hud.overtakes}</strong>
+                      <span>（最高连击 {hud.maxCombo}）</span>
                     </span>
-                    <span>
-                      🍯 拾取 <strong className="text-amber-300">{hud.coinsCollected}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>拾取</span>
+                      <strong className="text-amber-300">{hud.coinsCollected}</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2.5 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
-                    🍯 完赛奖励 +{hud.totalCoinsEarned} 蜜罐币
+                  <div className="px-plate mt-2.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
+                    <PixelUiIcon name="honey" size={14} />
+                    <span>完赛奖励 +{hud.totalCoinsEarned} 蜜罐币</span>
                     <span className="ml-1 text-[11px] text-amber-300/90">
                       (赛道 +{cfg.basePrize}
                       {hud.rankCoinsBonus > 0 ? ` · ${hud.finalRank}级 +${hud.rankCoinsBonus}` : ''}
@@ -2990,7 +3031,8 @@ export function FurryPixelRacerModal({
                     hud.nitroActive ? 'px-btn-accent' : ''
                   }`}
                 >
-                  🔥 氮气
+                  <Flame className="h-3.5 w-3.5 text-orange-300" />
+                  <span>氮气</span>
                 </button>
               </div>
             </div>
@@ -3020,8 +3062,9 @@ export function FurryPixelRacerModal({
                   <span className="ml-1 text-xs font-bold text-slate-400">km/h</span>
                 </span>
                 {hud.nitroActive && (
-                  <span className="border border-cyan-400 bg-cyan-500/30 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">
-                    🔥 TURBO
+                  <span className="inline-flex items-center gap-1 border border-cyan-400 bg-cyan-500/30 px-1.5 py-0.5 text-[10px] font-black text-cyan-200">
+                    <Flame className="h-3 w-3 text-orange-300" />
+                    <span>TURBO</span>
                   </span>
                 )}
               </div>
@@ -3080,8 +3123,9 @@ export function FurryPixelRacerModal({
                 </div>
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <div className="text-[10px] text-[var(--px-muted)]">拾取蜜罐币</div>
-                  <div className="font-mono font-black text-amber-300">
-                    🍯 +{hud.coinsCollected}
+                  <div className="flex items-center gap-1 font-mono font-black text-amber-300">
+                    <PixelUiIcon name="honey" size={13} />
+                    <span>+{hud.coinsCollected}</span>
                   </div>
                 </div>
               </div>
@@ -3094,23 +3138,35 @@ export function FurryPixelRacerModal({
                   <Trophy className="h-3.5 w-3.5 text-amber-300" />
                   本赛道纪录 & 评级
                 </span>
-                <span className="font-mono text-[10px] text-cyan-300">
-                  +{cfg.basePrize} 🍯
+                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-cyan-300">
+                  <span>+{cfg.basePrize}</span>
+                  <PixelUiIcon name="honey" size={11} />
                 </span>
               </div>
               <div className="space-y-1 text-[10px]">
                 <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <span className="font-bold text-amber-300">🏆 个人最快</span>
+                  <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                    <PixelUiIcon name="trophy" size={12} />
+                    <span>个人最快</span>
+                  </span>
                   <span className="font-mono font-bold text-white">
                     {trackBest ? `${trackBest.bestRank} · ${formatRaceTime(trackBest.bestTimeSec)}` : '暂无纪录'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <span className="font-bold text-yellow-200">S 级目标 (+20 🍯)</span>
+                  <span className="inline-flex items-center gap-0.5 font-bold text-yellow-200">
+                    <span>S 级目标 (+20</span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>)</span>
+                  </span>
                   <span className="font-mono text-yellow-200">≤ {formatRaceTime(cfg.sRankTime)}</span>
                 </div>
                 <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <span className="font-bold text-sky-200">A 级目标 (+10 🍯)</span>
+                  <span className="inline-flex items-center gap-0.5 font-bold text-sky-200">
+                    <span>A 级目标 (+10</span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>)</span>
+                  </span>
                   <span className="font-mono text-sky-200">≤ {formatRaceTime(cfg.aRankTime)}</span>
                 </div>
               </div>
@@ -3118,7 +3174,10 @@ export function FurryPixelRacerModal({
 
             {/* Compact Key Hints */}
             <div className="px-card px-2.5 py-2 text-[10px] leading-relaxed text-slate-300">
-              <div className="font-bold text-cyan-200">🎮 赛车操控指南</div>
+              <div className="flex items-center gap-1 font-bold text-cyan-200">
+                <PixelUiIcon name="gamepad" size={12} />
+                <span>赛车操控指南</span>
+              </div>
               <div className="mt-1 space-y-0.5">
                 <div>
                   <strong className="text-white">A/D · ←/→</strong> 转向过弯
@@ -3127,8 +3186,10 @@ export function FurryPixelRacerModal({
                   <strong className="text-white">W/↑</strong> 加速 ·{' '}
                   <strong className="text-white">S/↓</strong> 刹车
                 </div>
-                <div>
-                  <strong className="text-amber-300">Space / Shift</strong> 🔥 氮气冲刺
+                <div className="flex items-center gap-1">
+                  <strong className="text-amber-300">Space / Shift</strong>
+                  <Flame className="h-3 w-3 text-orange-400" />
+                  <span>氮气冲刺</span>
                 </div>
                 <div>
                   <strong className="text-slate-200">P</strong> 暂停 ·{' '}
@@ -3148,8 +3209,10 @@ export function FurryPixelRacerModal({
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="text-amber-300/90">
-            完赛奖励：+30 / +55 / +95 🍯（叠加 S/A 评级奖励与赛道拾取金币）
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>完赛奖励：+30 / +55 / +95</span>
+            <PixelUiIcon name="honey" size={12} />
+            <span>（叠加 S/A 评级奖励与赛道拾取金币）</span>
           </span>
         </div>
       </div>

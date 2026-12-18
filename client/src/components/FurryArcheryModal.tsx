@@ -12,9 +12,9 @@ import {
   Wind,
   X,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import type { CharacterConfig } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -77,7 +77,7 @@ interface ArcheryBestRecord {
 interface RoundConfig {
   index: number; // 0..4
   number: number; // 1..5
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   subtitle: string;
   skyTheme: 'morning' | 'breeze' | 'carnival' | 'dusk' | 'starlit';
@@ -199,7 +199,7 @@ interface HudSnapshot {
   walletCoins: number;
   lastCallout: string;
   medalTitle: string;
-  medalEmoji: string;
+  medalIcon: PixelUiIconName;
   medalColor: string;
   isNewBestScore: boolean;
 }
@@ -255,7 +255,7 @@ const ROUNDS: readonly RoundConfig[] = [
   {
     index: 0,
     number: 1,
-    emoji: '🌿',
+    icon: 'spring',
     name: '草地静止靶',
     subtitle: '微风拂面，宽大稻草标靶热身，轻松瞄准正中十环！',
     skyTheme: 'morning',
@@ -268,7 +268,7 @@ const ROUNDS: readonly RoundConfig[] = [
   {
     index: 1,
     number: 2,
-    emoji: '🍃',
+    icon: 'autumn',
     name: '轻风升降靶',
     subtitle: '轻风侧吹 + 上下浮靶，穿射漂浮苹果赢额外加分与蜜罐币！',
     skyTheme: 'breeze',
@@ -281,9 +281,9 @@ const ROUNDS: readonly RoundConfig[] = [
   {
     index: 2,
     number: 3,
-    emoji: '🎈',
+    icon: 'firework',
     name: '嘉年华气球狂欢',
-    subtitle: '一箭连穿彩色气球群！击破黄金蜜罐立得 +5 🍯 蜜罐币！',
+    subtitle: '一箭连穿彩色气球群！击破黄金蜜罐立得 +5 蜜罐币！',
     skyTheme: 'carnival',
     windMin: 16,
     windMax: 34,
@@ -294,7 +294,7 @@ const ROUNDS: readonly RoundConfig[] = [
   {
     index: 3,
     number: 4,
-    emoji: '💨',
+    icon: 'rain',
     name: '强风双轨靶场',
     subtitle: '强风阵阵，近远双轨疾走标靶交错，远靶额外 +25% 得分！',
     skyTheme: 'dusk',
@@ -307,7 +307,7 @@ const ROUNDS: readonly RoundConfig[] = [
   {
     index: 4,
     number: 5,
-    emoji: '👑',
+    icon: 'crown',
     name: '星穹黄金疾风王靶',
     subtitle: '8字高速黄金王靶(×1.5分) + 皇冠星环(穿环箭矢星光增幅)！',
     skyTheme: 'starlit',
@@ -353,16 +353,16 @@ function saveBestRecord(rec: ArcheryBestRecord): void {
   }
 }
 
-function getWindLabel(wind: number): { emoji: string; text: string; strength: string; color: string } {
+function getWindLabel(wind: number): { icon: PixelUiIconName; shortTag: string; text: string; strength: string; color: string } {
   const abs = Math.abs(wind);
   const dir = wind > 4 ? '顺风 →' : wind < -4 ? '← 逆风' : '静风';
   if (abs < 22) {
-    return { emoji: '🍃', text: `微风 · ${dir}`, strength: (abs / 12).toFixed(1), color: '#86efac' };
+    return { icon: 'spring', shortTag: '微风', text: `微风 · ${dir}`, strength: (abs / 12).toFixed(1), color: '#86efac' };
   }
   if (abs < 58) {
-    return { emoji: '💨', text: `侧风 · ${dir}`, strength: (abs / 12).toFixed(1), color: '#7dd3fc' };
+    return { icon: 'autumn', shortTag: '侧风', text: `侧风 · ${dir}`, strength: (abs / 12).toFixed(1), color: '#7dd3fc' };
   }
-  return { emoji: '🌬️', text: `强风 · ${dir}`, strength: (abs / 12).toFixed(1), color: '#f9a8d4' };
+  return { icon: 'rain', shortTag: '强风', text: `强风 · ${dir}`, strength: (abs / 12).toFixed(1), color: '#f9a8d4' };
 }
 
 function getStreakMultiplier(streak: number): number {
@@ -373,7 +373,7 @@ function getStreakMultiplier(streak: number): number {
 
 function computeMedalAndCoins(score: number, bullseyes: number): {
   title: string;
-  emoji: string;
+  icon: PixelUiIconName;
   color: string;
   coins: number;
 } {
@@ -383,12 +383,12 @@ function computeMedalAndCoins(score: number, bullseyes: number): {
   const coins = clamp(20 + scoreCoins + bullseyeBonus, 20, 95);
 
   if (score >= 2100 || (score >= 1700 && bullseyes >= 7)) {
-    return { title: '黄金神射手', emoji: '🏆', color: '#fbbf24', coins: Math.max(68, coins) };
+    return { title: '黄金神射手', icon: 'trophy', color: '#fbbf24', coins: Math.max(68, coins) };
   }
   if (score >= 1200 || bullseyes >= 4) {
-    return { title: '白银猎手', emoji: '🥈', color: '#e2e8f0', coins: Math.max(42, coins) };
+    return { title: '白银猎手', icon: 'star', color: '#e2e8f0', coins: Math.max(42, coins) };
   }
-  return { title: '青铜新星', emoji: '🥉', color: '#fb923c', coins };
+  return { title: '青铜新星', icon: 'bow', color: '#fb923c', coins };
 }
 
 function createAmbientMotes(theme: RoundConfig['skyTheme']): AmbientMote[] {
@@ -462,7 +462,7 @@ function spawnRoundEntities(state: EngineState, roundIndex: number): void {
   state.roundScore = 0;
   state.roundEndDelay = 0;
   state.balloonWaveCleared = false;
-  state.lastCallout = `${cfg.emoji} 第 ${cfg.number} 轮 · ${cfg.name}`;
+  state.lastCallout = `第 ${cfg.number} 轮 · ${cfg.name}`;
 
   const nextId = () => ++state.nextId;
 
@@ -1071,7 +1071,7 @@ function drawWindSock(
   ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = info.color;
-  ctx.fillText(`${info.emoji} ${info.strength} ${wind > 4 ? '→' : wind < -4 ? '←' : '·'}`, pillX + pillW / 2, pillY + 12);
+  ctx.fillText(`${info.shortTag} ${info.strength} ${wind > 4 ? '→' : wind < -4 ? '←' : '·'}`, pillX + pillW / 2, pillY + 12);
 }
 
 function drawArcherPlatformAndBow(
@@ -1511,7 +1511,7 @@ export function FurryArcheryModal({
     walletCoins: getTownHoneyCoins(),
     lastCallout: '长按左键或空格蓄力拉弓，松开即射！',
     medalTitle: '青铜新星',
-    medalEmoji: '🥉',
+    medalIcon: 'bow',
     medalColor: '#fb923c',
     isNewBestScore: false,
   }));
@@ -1537,7 +1537,7 @@ export function FurryArcheryModal({
       walletCoins: getTownHoneyCoins(),
       lastCallout: st.lastCallout,
       medalTitle: medal.title,
-      medalEmoji: medal.emoji,
+      medalIcon: medal.icon,
       medalColor: medal.color,
       isNewBestScore: st.isNewBestScore,
     });
@@ -1851,7 +1851,7 @@ export function FurryArcheryModal({
       setBest(nextBest);
 
       st.phase = 'finished';
-      st.lastCallout = `${medal.emoji} ${medal.title} · 奖励 +${medal.coins} 🍯`;
+      st.lastCallout = `${medal.title} · 奖励 +${medal.coins} 蜜罐币`;
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.3, CANVAS_H * 0.45, 24);
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.7, CANVAS_H * 0.45, 24);
       playSfx(() => soundEngine.playSecretUnlock());
@@ -2022,7 +2022,7 @@ export function FurryArcheryModal({
               st.roundScore += pts;
               st.instantCoins += p.instantCoins;
               addTownHoneyCoins(p.instantCoins);
-              st.lastCallout = `👑 穿透星穹皇冠环！+${pts} 分 · +${p.instantCoins} 🍯 · 箭矢星光增幅×1.5`;
+              st.lastCallout = `穿透星穹皇冠环！+${pts} 分 · +${p.instantCoins} 蜜罐币 · 箭矢星光增幅×1.5`;
               pushPopup(st, p.x, p.y - 12, `👑 星环增幅 +${pts}`, '#fde047', `+${p.instantCoins} 🍯 蜜罐币`);
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.35, 0.52);
               pushParticles(st, p.x, p.y, ['#fde047', '#ffffff', '#38bdf8'], 14, 150);
@@ -2045,7 +2045,7 @@ export function FurryArcheryModal({
               addTownHoneyCoins(p.instantCoins);
               st.shakeTimer = 0.22;
               st.shakeIntensity = 4;
-              st.lastCallout = `🍯 击中黄金蜜罐！立得 +${p.instantCoins} 🍯 蜜罐币 (+${pts} 分)`;
+              st.lastCallout = `击中黄金蜜罐！立得 +${p.instantCoins} 蜜罐币 (+${pts} 分)`;
               pushPopup(st, p.x, p.y - 12, `🍯 +${p.instantCoins} 蜜罐币!`, '#fde047', `+${pts} 分`);
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.45, 0.55);
               pushVfx(st, 'critImpact', p.x, p.y, '#fbbf24', '#ffffff', 1.15, 0.36, arrow.angle);
@@ -2068,7 +2068,7 @@ export function FurryArcheryModal({
               st.roundScore += pts;
               st.instantCoins += p.instantCoins;
               addTownHoneyCoins(p.instantCoins);
-              st.lastCallout = `🍎 穿射红苹果！+${pts} 分 · +${p.instantCoins} 🍯`;
+              st.lastCallout = `穿射红苹果！+${pts} 分 · +${p.instantCoins} 蜜罐币`;
               pushPopup(st, p.x, p.y - 10, `🍎 穿果 +${pts}`, '#fca5a5', `+${p.instantCoins} 🍯`);
               pushVfx(st, 'critImpact', p.x, p.y, '#ef4444', '#fef08a', 1.0, 0.34, arrow.angle);
               pushParticles(st, p.x, p.y, ['#ef4444', '#fef2f2', '#4ade80'], 12, 130);
@@ -2088,8 +2088,8 @@ export function FurryArcheryModal({
               st.roundScore += pts;
               st.lastCallout =
                 arrow.pierceCount > 1
-                  ? `🎈 ${arrow.pierceCount}连穿刺气球！+${pts} 分`
-                  : `🎈 戳破嘉年华气球 +${pts} 分`;
+                  ? `${arrow.pierceCount}连穿刺气球！+${pts} 分`
+                  : `戳破嘉年华气球 +${pts} 分`;
               pushPopup(
                 st,
                 p.x,
@@ -2120,7 +2120,7 @@ export function FurryArcheryModal({
             st.balloonWaveCleared = true;
             st.score += 150;
             st.roundScore += 150;
-            st.lastCallout = '🎉 气球狂欢清场大满贯！+150 分 · 追加黄金奖励气球！';
+            st.lastCallout = '气球狂欢清场大满贯！+150 分 · 追加黄金奖励气球！';
             pushPopup(st, 480, 170, '🎉 清场大满贯 +150!', '#fde047');
             pushVfx(st, 'magicNova', 480, 180, '#f97316', '#fde047', 1.4, 0.55);
             emitKoiVictoryShower(st.koiParticles, 480, 190, 22);
@@ -2206,8 +2206,8 @@ export function FurryArcheryModal({
             st.shakeIntensity = st.streak >= 2 ? 5 : 3.5;
 
             const streakTag =
-              st.streak >= 2 ? `🔥 连中十环 ×${streakMult.toFixed(1)}` : undefined;
-            st.lastCallout = `🎯 正中十环 BULLSEYE +${pts}${streakTag ? ` (${streakTag})` : ''}`;
+              st.streak >= 2 ? `连中十环 ×${streakMult.toFixed(1)}` : undefined;
+            st.lastCallout = `正中十环 BULLSEYE +${pts}${streakTag ? ` (${streakTag})` : ''}`;
             pushPopup(st, hitX, hitY - 14, `🎯 十环 +${pts}`, '#fde047', streakTag);
             pushVfx(st, 'magicNova', hitX, hitY, '#f59e0b', '#fef08a', 1.35, 0.52, arrow.angle);
             pushVfx(st, 'critImpact', hitX, hitY, '#f43f5e', '#ffffff', 1.25, 0.38, arrow.angle);
@@ -2228,7 +2228,7 @@ export function FurryArcheryModal({
             const pts = Math.round(60 * hitTarget.scoreMult * starMult);
             st.score += pts;
             st.roundScore += pts;
-            st.lastCallout = `✨ 命中 8 环 +${pts} 分`;
+            st.lastCallout = `命中 8 环 +${pts} 分`;
             pushPopup(st, hitX, hitY - 12, `8环 +${pts}`, '#7dd3fc');
             pushVfx(st, 'critImpact', hitX, hitY, '#38bdf8', '#e0f2fe', 0.95, 0.32, arrow.angle);
             pushParticles(st, hitX, hitY, ['#38bdf8', '#fef08a', '#ffffff'], 10, 120);
@@ -2246,7 +2246,7 @@ export function FurryArcheryModal({
             const pts = Math.round(30 * hitTarget.scoreMult * starMult);
             st.score += pts;
             st.roundScore += pts;
-            st.lastCallout = `🏹 命中 5 环 +${pts} 分`;
+            st.lastCallout = `命中 5 环 +${pts} 分`;
             pushPopup(st, hitX, hitY - 10, `5环 +${pts}`, '#fef3c7');
             pushVfx(st, 'jumpSmoke', hitX, hitY, '#d97706', '#fef3c7', 0.85, 0.34);
             pushParticles(st, hitX, hitY, ['#fde68a', '#d97706'], 7, 90);
@@ -2324,7 +2324,7 @@ export function FurryArcheryModal({
               finishMatch(st);
             } else {
               st.phase = 'roundClear';
-              st.lastCallout = `✅ 第 ${roundCfg.number} 轮完成！本轮得分 +${st.roundScore}`;
+              st.lastCallout = `第 ${roundCfg.number} 轮完成！本轮得分 +${st.roundScore}`;
               emitKoiVictoryShower(st.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 18);
               playSfx(() => soundEngine.playHeal());
               syncHudFromEngine(st);
@@ -2454,7 +2454,7 @@ export function FurryArcheryModal({
           ctx.textAlign = 'left';
           ctx.fillStyle = roundCfg.accentHex;
           ctx.fillText(
-            `${roundCfg.emoji} R${roundCfg.number}/${TOTAL_ROUNDS} ${roundCfg.name}`,
+            `R${roundCfg.number}/${TOTAL_ROUNDS} ${roundCfg.name}`,
             18,
             26
           );
@@ -2540,7 +2540,6 @@ export function FurryArcheryModal({
     }
   };
 
-  const speciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species);
   const currentRound = ROUNDS[clamp(hud.roundIndex, 0, ROUNDS.length - 1)];
   const windInfo = getWindLabel(hud.windValue);
   const accuracyPct =
@@ -2565,8 +2564,9 @@ export function FurryArcheryModal({
                 <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
                   福瑞像素箭术标靶大赛
                 </h2>
-                <span className="px-plate text-[10px] text-emerald-200">
-                  {speciesMeta?.emoji ?? '🦊'} {character.nickname}
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
+                  <PixelUiIcon name="paw" size={12} />
+                  <span>{character.nickname}</span>
                 </span>
               </div>
               <p className="text-[11px] text-[var(--px-muted)]">
@@ -2576,8 +2576,8 @@ export function FurryArcheryModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="px-plate hidden py-1 text-xs text-amber-200 sm:inline-flex">
-              <span>🍯</span>
+            <div className="px-plate hidden items-center gap-1 py-1 text-xs text-amber-200 sm:inline-flex">
+              <PixelUiIcon name="honey" size={14} />
               <span>{hud.walletCoins}</span>
             </div>
             <button
@@ -2640,15 +2640,27 @@ export function FurryArcheryModal({
                   </p>
                   <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[11px]">
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2.5 py-1.5">
-                      <div className="font-black text-amber-200">🎯 正中十环</div>
+                      <div className="inline-flex items-center justify-center gap-1 font-black text-amber-200">
+                        <PixelUiIcon name="bow" size={12} />
+                        <span>正中十环</span>
+                      </div>
                       <div className="text-slate-300">+100 · 连中×2.0</div>
                     </div>
                     <div className="border-2 border-sky-400/60 bg-[var(--px-bg-2)] px-2.5 py-1.5">
-                      <div className="font-black text-sky-200">🎈 穿刺彩蛋</div>
-                      <div className="text-slate-300">苹果 / 蜜罐 +5🍯</div>
+                      <div className="inline-flex items-center justify-center gap-1 font-black text-sky-200">
+                        <PixelUiIcon name="firework" size={12} />
+                        <span>穿刺彩蛋</span>
+                      </div>
+                      <div className="inline-flex items-center justify-center gap-0.5 text-slate-300">
+                        <span>苹果 / 蜜罐 +5</span>
+                        <PixelUiIcon name="honey" size={11} />
+                      </div>
                     </div>
                     <div className="border-2 border-purple-400/60 bg-[var(--px-bg-2)] px-2.5 py-1.5">
-                      <div className="font-black text-purple-200">👑 星穹王靶</div>
+                      <div className="inline-flex items-center justify-center gap-1 font-black text-purple-200">
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>星穹王靶</span>
+                      </div>
                       <div className="text-slate-300">8字轨 ×1.5 分</div>
                     </div>
                   </div>
@@ -2683,10 +2695,11 @@ export function FurryArcheryModal({
                   {hud.roundIndex + 1 < TOTAL_ROUNDS && (
                     <div className="px-card mt-2.5 max-w-sm px-3 py-2 text-[11px] text-slate-300">
                       下一轮：
-                      <strong className="text-amber-200">
-                        {' '}
-                        {ROUNDS[hud.roundIndex + 1].emoji} 第 {hud.roundIndex + 2} 轮 ·{' '}
-                        {ROUNDS[hud.roundIndex + 1].name}
+                      <strong className="inline-flex items-center gap-1 text-amber-200">
+                        <PixelUiIcon name={ROUNDS[hud.roundIndex + 1].icon} size={12} />
+                        <span>
+                          第 {hud.roundIndex + 2} 轮 · {ROUNDS[hud.roundIndex + 1].name}
+                        </span>
                       </strong>
                       <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">
                         {ROUNDS[hud.roundIndex + 1].subtitle}
@@ -2708,16 +2721,7 @@ export function FurryArcheryModal({
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
                   <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon
-                      name={
-                        hud.medalEmoji === '🏆'
-                          ? 'trophy'
-                          : hud.medalEmoji === '🥈'
-                            ? 'star'
-                            : 'bow'
-                      }
-                      size={28}
-                    />
+                    <PixelUiIcon name={hud.medalIcon} size={28} />
                   </div>
                   <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
                     <Award className="h-3.5 w-3.5" />
@@ -2732,19 +2736,30 @@ export function FurryArcheryModal({
                     最终总分 {hud.score.toLocaleString()}
                   </h3>
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
-                    <span>
-                      🎯 十环 <strong className="text-amber-300">{hud.bullseyes}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="bow" size={12} />
+                      <span>十环</span>
+                      <strong className="text-amber-300">{hud.bullseyes}</strong>
                     </span>
-                    <span>
-                      🔥 最高连中 <strong className="text-orange-300">{hud.bestStreak}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="firework" size={12} />
+                      <span>最高连中</span>
+                      <strong className="text-orange-300">{hud.bestStreak}</strong>
                     </span>
-                    <span>
-                      🏹 命中率 <strong className="text-sky-300">{accuracyPct}%</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="star" size={12} />
+                      <span>命中率</span>
+                      <strong className="text-sky-300">{accuracyPct}%</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2.5 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
-                    🍯 赛事结算奖励 +{hud.matchCoins} 蜜罐币
-                    {hud.instantCoins > 0 ? `（含赛中彩蛋 +${hud.instantCoins}，共 +${hud.matchCoins + hud.instantCoins} 🍯）` : ''}
+                  <div className="px-plate mt-2.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
+                    <PixelUiIcon name="honey" size={14} />
+                    <span>
+                      赛事结算奖励 +{hud.matchCoins} 蜜罐币
+                      {hud.instantCoins > 0
+                        ? `（含赛中彩蛋 +${hud.instantCoins}，共 +${hud.matchCoins + hud.instantCoins} 蜜罐币）`
+                        : ''}
+                    </span>
                   </div>
                   <div className="mt-4 flex gap-2.5">
                     <button
@@ -2769,7 +2784,10 @@ export function FurryArcheryModal({
 
             {/* Live Callout Bar directly under canvas */}
             <div className="mt-2 flex w-full max-w-[680px] items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
-              <span className="truncate font-bold text-amber-200">{hud.lastCallout}</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
+                <PixelUiIcon name="bow" size={13} className="shrink-0" />
+                <span className="truncate">{hud.lastCallout}</span>
+              </span>
               <span className="shrink-0 pl-2 text-[11px] text-[var(--px-muted)]">
                 右键取消蓄力 · ↑↓ 微调角度
               </span>
@@ -2793,8 +2811,9 @@ export function FurryArcheryModal({
               <div className="mt-2 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-2 text-[11px]">
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <div className="text-[10px] text-[var(--px-muted)]">十环 Bullseye</div>
-                  <div className="font-mono font-black text-amber-300">
-                    🎯 {hud.bullseyes}{' '}
+                  <div className="inline-flex items-center gap-1 font-mono font-black text-amber-300">
+                    <PixelUiIcon name="bow" size={12} />
+                    <span>{hud.bullseyes}</span>
                     <span className="text-[10px] font-normal text-slate-400">
                       (最高{best.bestBullseyes})
                     </span>
@@ -2802,8 +2821,11 @@ export function FurryArcheryModal({
                 </div>
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
                   <div className="text-[10px] text-[var(--px-muted)]">十环连击</div>
-                  <div className="font-mono font-black text-orange-300">
-                    🔥 {hud.streak} (×{getStreakMultiplier(hud.streak).toFixed(1)})
+                  <div className="inline-flex items-center gap-1 font-mono font-black text-orange-300">
+                    <PixelUiIcon name="firework" size={12} />
+                    <span>
+                      {hud.streak} (×{getStreakMultiplier(hud.streak).toFixed(1)})
+                    </span>
                   </div>
                 </div>
               </div>
@@ -2816,8 +2838,9 @@ export function FurryArcheryModal({
                   <Wind className="h-3.5 w-3.5 text-sky-300" />
                   实时风力
                 </span>
-                <span style={{ color: windInfo.color }}>
-                  {windInfo.emoji} {windInfo.text}
+                <span className="inline-flex items-center gap-1" style={{ color: windInfo.color }}>
+                  <PixelUiIcon name={windInfo.icon} size={12} />
+                  <span>{windInfo.text}</span>
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between text-[11px] font-bold">
@@ -2845,8 +2868,9 @@ export function FurryArcheryModal({
               </div>
               <div className="mt-2 flex items-center justify-between text-[10px] text-[var(--px-muted)]">
                 <span>剩余箭矢</span>
-                <span className="font-mono font-bold text-amber-200">
-                  🏹 {hud.arrowsLeft} / {ARROWS_PER_ROUND}
+                <span className="inline-flex items-center gap-1 font-mono font-bold text-amber-200">
+                  <PixelUiIcon name="bow" size={12} />
+                  <span>{hud.arrowsLeft} / {ARROWS_PER_ROUND}</span>
                 </span>
               </div>
             </div>
@@ -2875,11 +2899,12 @@ export function FurryArcheryModal({
                             : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400'
                       }`}
                     >
-                      <span className="truncate">
-                        {r.emoji} {r.number}. {r.name}
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <PixelUiIcon name={r.icon} size={11} />
+                        <span className="truncate">{r.number}. {r.name}</span>
                       </span>
                       <span className="shrink-0 text-[9px]">
-                        {isDone ? '✓' : isCurrent ? '进行中' : '待解锁'}
+                        {isDone ? <PixelUiIcon name="check" size={11} /> : isCurrent ? '进行中' : '待解锁'}
                       </span>
                     </div>
                   );
@@ -2889,7 +2914,10 @@ export function FurryArcheryModal({
 
             {/* Scoring Legend */}
             <div className="px-card px-3 py-2 text-[10px] text-slate-300">
-              <div className="font-bold text-amber-200">🎯 环数计分规则</div>
+              <div className="inline-flex items-center gap-1 font-bold text-amber-200">
+                <PixelUiIcon name="bow" size={12} />
+                <span>环数计分规则</span>
+              </div>
               <div className="mt-1 flex items-center justify-between">
                 <span>10环十环</span>
                 <span className="font-mono font-bold text-amber-300">+100 (连中×2.0)</span>
@@ -2900,7 +2928,10 @@ export function FurryArcheryModal({
               </div>
               <div className="flex items-center justify-between">
                 <span>赛中彩蛋已获</span>
-                <span className="font-mono font-bold text-amber-300">+{hud.instantCoins} 🍯</span>
+                <span className="inline-flex items-center gap-0.5 font-mono font-bold text-amber-300">
+                  <span>+{hud.instantCoins}</span>
+                  <PixelUiIcon name="honey" size={11} />
+                </span>
               </div>
             </div>
           </div>
@@ -2914,8 +2945,10 @@ export function FurryArcheryModal({
             <strong className="text-slate-200">↑↓ / W·S</strong> 细调仰角 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
-          <span className="text-amber-300/90">
-            结算奖牌奖励：+20 ~ +95 🍯（统一蜜罐币）
+          <span className="inline-flex items-center gap-1 text-amber-300/90">
+            <span>结算奖牌奖励：+20 ~ +95</span>
+            <PixelUiIcon name="honey" size={12} />
+            <span>（统一蜜罐币）</span>
           </span>
         </div>
       </div>
