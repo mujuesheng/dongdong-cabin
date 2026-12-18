@@ -85,6 +85,14 @@ import { FishingMiniGameModal } from './FishingMiniGameModal';
 import { GachaponModal } from './GachaponModal';
 import { FarmSeedBar } from './FarmSeedBar';
 import { FriendGiftBar } from './FriendGiftBar';
+import { resolveFriendBondId } from '../lib/friendBonding';
+import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  getDynamicFriendCongratLine,
+  loadGameplayLoopState,
+  type ProsperityProjectId,
+} from '../lib/townGameplayLoop';
 import {
   PixelPortrait,
   PixelTypewriterText,
@@ -848,6 +856,344 @@ function drawStationPurificationOverlay(
   ctx.restore();
 }
 
+/**
+ * Floating Sakura Onsen blossom lanterns & warm shimmer (unlocked by `'sakura_gazebo'`).
+ * Drawn in 640×360 logical world coords inside the clipped hot-spring basin.
+ * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ */
+function drawOnsenSakuraLanterns(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SkyMode,
+  timeSec: number
+): void {
+  const tStep = Math.floor(timeSec * 4) / 4;
+  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.82 : 0.48;
+  const lanterns: ReadonlyArray<readonly [number, number, number]> = [
+    [154, 232, 0.2],
+    [258, 224, 1.9],
+    [296, 256, 3.4],
+    [176, 263, 4.7],
+  ];
+
+  ctx.save();
+  for (let i = 0; i < lanterns.length; i++) {
+    const [bx, by, phase] = lanterns[i];
+    const driftX = Math.round(Math.sin(tStep * 1.1 + phase) * 3);
+    const bobY = Math.round(Math.cos(tStep * 1.8 + phase) * 1);
+    const lx = bx + driftX;
+    const ly = by + bobY;
+
+    // Warm layered glow aura & stepped water reflection shimmer beneath tray
+    drawLayeredHalo(ctx, lx, ly - 3, 14, 9, '#fde047', 0.28 * glowMult);
+    drawLayeredHalo(ctx, lx, ly - 3, 9, 6, '#f9a8d4', 0.2 * glowMult);
+    ctx.fillStyle = skyMode === 'night' ? 'rgba(253, 224, 71, 0.45)' : 'rgba(255, 241, 242, 0.42)';
+    ctx.fillRect(lx - 4, ly + 2, 8, 1);
+    ctx.fillRect(lx - 2 + (Math.floor(tStep * 4 + i) % 2), ly + 4, 4, 1);
+
+    // Cedar wooden floating base tray
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(lx - 5, ly - 1, 10, 3);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(lx - 4, ly, 8, 1);
+
+    // Sakura-tinted washi paper lantern box + warm candlelight core
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(lx - 3, ly - 6, 6, 5);
+    ctx.fillStyle = '#fbcfe8';
+    ctx.fillRect(lx - 2, ly - 5, 4, 4);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(lx - 1, ly - 4, 2, 2);
+    // Tiny floating sakura blossom petals near lantern
+    ctx.fillStyle = '#f9a8d4';
+    ctx.fillRect(lx + 6, ly + 1, 2, 1);
+    ctx.fillStyle = '#fff1f2';
+    ctx.fillRect(lx - 7, ly - 1, 2, 1);
+  }
+  ctx.restore();
+}
+
+/**
+ * Compact stone-and-gold Courtyard Starlight Fountain (unlocked by `'golden_fountain'`).
+ * Positioned in the lower-left lawn (not obstructing cabin door or walking path).
+ * Stepped 7-FPS pixel water arcs & splashes; strictly zero ctx.shadowBlur.
+ */
+function drawCourtyardGoldenFountain(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  skyMode: SkyMode,
+  timeSec: number
+): void {
+  const tStep = Math.floor(timeSec * 7) / 7;
+  const frame = Math.floor(timeSec * 7);
+  const glowMult = skyMode === 'night' ? 0.95 : skyMode === 'sunset' ? 0.72 : 0.4;
+
+  ctx.save();
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2, 24, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer carved stone & gold-trimmed octagonal basin
+  ctx.fillStyle = '#292524';
+  ctx.fillRect(cx - 21, baseY - 10, 42, 11);
+  ctx.fillRect(cx - 23, baseY - 8, 46, 7);
+  ctx.fillStyle = '#a8a29e';
+  ctx.fillRect(cx - 20, baseY - 9, 40, 9);
+  ctx.fillRect(cx - 22, baseY - 7, 44, 5);
+  // Highlight stone rim lip & burnished gold corner bands
+  ctx.fillStyle = '#e7e5e4';
+  ctx.fillRect(cx - 20, baseY - 9, 40, 2);
+  ctx.fillStyle = '#78716c';
+  ctx.fillRect(cx - 20, baseY - 2, 40, 2);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(cx - 14, baseY - 6, 4, 4);
+  ctx.fillRect(cx - 2, baseY - 6, 4, 4);
+  ctx.fillRect(cx + 10, baseY - 6, 4, 4);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(cx - 13, baseY - 5, 2, 2);
+  ctx.fillRect(cx - 1, baseY - 5, 2, 2);
+  ctx.fillRect(cx + 11, baseY - 5, 2, 2);
+
+  // Turquoise pool interior + stepped 7-FPS water shimmer
+  ctx.fillStyle = '#0e7490';
+  ctx.fillRect(cx - 18, baseY - 12, 36, 5);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(cx - 16, baseY - 11, 32, 3);
+  const ripShift = frame % 3;
+  ctx.fillStyle = '#cffafe';
+  ctx.fillRect(cx - 14 + ripShift * 2, baseY - 10, 5, 1);
+  ctx.fillRect(cx + 7 - ripShift * 2, baseY - 10, 5, 1);
+
+  // Central stone-and-gold tiered column + upper dish
+  ctx.fillStyle = '#292524';
+  ctx.fillRect(cx - 5, baseY - 24, 10, 14);
+  ctx.fillStyle = '#d6d3d1';
+  ctx.fillRect(cx - 4, baseY - 23, 8, 13);
+  ctx.fillStyle = '#f5f5f4';
+  ctx.fillRect(cx - 3, baseY - 23, 2, 13);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(cx - 9, baseY - 23, 18, 4);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(cx - 8, baseY - 22, 16, 2);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(cx - 6, baseY - 22, 12, 1);
+
+  // Top golden star finial + subtle shimmer halo
+  drawLayeredHalo(ctx, cx, baseY - 28, 12, 10, '#fde047', 0.24 * glowMult);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(cx - 3, baseY - 31, 6, 7);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(cx - 2, baseY - 30, 4, 5);
+  ctx.fillRect(cx - 4, baseY - 28, 8, 2);
+  ctx.fillStyle = '#fef9c3';
+  ctx.fillRect(cx - 1, baseY - 30, 2, 2);
+
+  // Stepped 7-FPS symmetrical animated pixel water arcs cascading into the basin!
+  for (const dir of [-1, 1] as const) {
+    for (let step = 0; step < 6; step++) {
+      const phase = ((tStep * 1.9 + step / 6) % 1);
+      const ax = Math.round(cx + dir * (2 + phase * 14));
+      const ay = Math.round(baseY - 25 - Math.sin(phase * Math.PI) * 7 + phase * phase * 15);
+      ctx.fillStyle = step % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+      ctx.fillRect(ax, ay, 2, 2);
+      if (phase > 0.78) {
+        // Bouncing stepped splash pixels at landing spot
+        const spY = baseY - 12 - ((frame + step) % 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx + dir * 13, spY, 2, 1);
+        ctx.fillStyle = '#a5f3fc';
+        ctx.fillRect(cx + dir * 15, spY + 1, 2, 1);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Warm golden Courtyard Festoon String Lights (unlocked by `'starlight_garland'`).
+ * Draped cleanly across the left & right top yard timber posts framing the cabin.
+ * Glows richly at dusk/night and softly by day. Strictly zero ctx.shadowBlur.
+ */
+function drawCourtyardStarlightGarland(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SkyMode,
+  timeSec: number
+): void {
+  const isNight = skyMode === 'night';
+  const isSunset = skyMode === 'sunset';
+  const glowAlpha = isNight ? 0.44 : isSunset ? 0.34 : 0.14;
+  const spans: ReadonlyArray<readonly [number, number, number]> = [
+    [54, 202, 190],
+    [438, 586, 190],
+  ];
+
+  ctx.save();
+  for (let si = 0; si < spans.length; si++) {
+    const [x0, x1, topY] = spans[si];
+    const baseY = 236;
+
+    // Slender dark-wood garden garland posts anchored neatly at yard top edge
+    for (const px of [x0, x1]) {
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(px - 2, topY - 2, 4, baseY - topY + 2);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(px - 1, topY - 1, 2, baseY - topY);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px - 2, topY - 3, 4, 2);
+    }
+
+    // Stepped catenary festoon wire cord
+    for (let gx = x0; gx <= x1; gx += 2) {
+      const u = (gx - x0) / Math.max(1, x1 - x0);
+      const sag = Math.round(Math.sin(u * Math.PI) * 14);
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(gx, topY + sag, 2, 1);
+    }
+
+    // Warm glowing pixel festoon bulbs evenly spaced along the drape
+    const bulbCount = 7;
+    for (let bi = 0; bi < bulbCount; bi++) {
+      const u = (bi + 0.5) / bulbCount;
+      const bx = Math.round(x0 + u * (x1 - x0));
+      const by = topY + Math.round(Math.sin(u * Math.PI) * 14) + 2;
+      const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.8 + bi * 1.1 + si * 2.3);
+      const haloColor = bi % 2 === 0 ? '#fde047' : '#fbbf24';
+
+      drawLayeredHalo(
+        ctx,
+        bx,
+        by + 1,
+        isNight ? 13 : isSunset ? 11 : 7,
+        isNight ? 13 : isSunset ? 11 : 7,
+        haloColor,
+        glowAlpha * pulse
+      );
+
+      // Tiny brass socket + pixel bulb
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(bx - 1, by - 2, 2, 2);
+      ctx.fillStyle = isNight || isSunset ? '#f59e0b' : '#eab308';
+      ctx.fillRect(bx - 2, by, 4, 3);
+      ctx.fillStyle = isNight || isSunset ? '#fef08a' : '#fef9c3';
+      ctx.fillRect(bx - 1, by, 2, 2);
+      if (isNight || isSunset) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bx, by, 1, 1);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Compact Golden Pixel Star Monument Pedestal (unlocked by `'furry_golden_monument'`).
+ * Placed beside the right yard flowerbed with twinkling pixel sparkles.
+ * Strictly zero ctx.shadowBlur.
+ */
+function drawCourtyardGoldenMonument(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  skyMode: SkyMode,
+  timeSec: number
+): void {
+  const tStep = Math.floor(timeSec * 6) / 6;
+  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.78 : 0.5;
+
+  ctx.save();
+  // Ground contact shadow + tiny flowerbed border tufts
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 2, 16, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm ambient golden radiance behind star sculpture
+  drawLayeredHalo(ctx, cx, baseY - 30, 18, 16, '#fde047', 0.28 * glowMult);
+  drawLayeredHalo(ctx, cx, baseY - 30, 10, 10, '#fef9c3', 0.24 * glowMult);
+
+  // Stepped cream-marble & gold-trimmed pedestal plinth
+  ctx.fillStyle = '#291508';
+  ctx.fillRect(cx - 13, baseY - 6, 26, 7);
+  ctx.fillRect(cx - 10, baseY - 21, 20, 16);
+  ctx.fillRect(cx - 12, baseY - 23, 24, 4);
+  // Plinth stone body + crisp left bevel highlight
+  ctx.fillStyle = '#e7dfd3';
+  ctx.fillRect(cx - 12, baseY - 5, 24, 5);
+  ctx.fillRect(cx - 9, baseY - 20, 18, 15);
+  ctx.fillRect(cx - 11, baseY - 22, 22, 2);
+  ctx.fillStyle = '#fffbeb';
+  ctx.fillRect(cx - 9, baseY - 20, 3, 15);
+  ctx.fillRect(cx - 11, baseY - 22, 22, 1);
+  ctx.fillStyle = '#c4b59d';
+  ctx.fillRect(cx + 6, baseY - 20, 3, 15);
+
+  // Engraved golden honor plaque on pedestal front
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(cx - 6, baseY - 17, 12, 8);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(cx - 5, baseY - 16, 10, 6);
+  ctx.fillStyle = '#fef9c3';
+  ctx.fillRect(cx - 3, baseY - 14, 6, 2);
+
+  // Gleaming 4-shade Golden Pixel Star Monument atop pedestal
+  const sy = baseY - 31;
+  // Dark bronze outline silhouette
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(cx - 2, sy - 9, 4, 18);
+  ctx.fillRect(cx - 9, sy - 2, 18, 4);
+  ctx.fillRect(cx - 5, sy - 5, 10, 10);
+  ctx.fillRect(cx - 7, sy + 2, 4, 5);
+  ctx.fillRect(cx + 3, sy + 2, 4, 5);
+  // Rich gold fill
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(cx - 1, sy - 8, 2, 16);
+  ctx.fillRect(cx - 8, sy - 1, 16, 2);
+  ctx.fillRect(cx - 4, sy - 4, 8, 8);
+  ctx.fillRect(cx - 6, sy + 3, 3, 3);
+  ctx.fillRect(cx + 3, sy + 3, 3, 3);
+  // Bright sunlit gold inner facets & white glint
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(cx - 3, sy - 3, 5, 5);
+  ctx.fillRect(cx - 1, sy - 7, 2, 4);
+  ctx.fillRect(cx - 6, sy - 1, 4, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(cx - 2, sy - 3, 2, 2);
+
+  // Tiny flowerbed pixel blossoms hugging the base corners
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(cx - 15, baseY - 2, 4, 3);
+  ctx.fillRect(cx + 11, baseY - 2, 4, 3);
+  ctx.fillStyle = '#f472b6';
+  ctx.fillRect(cx - 14, baseY - 3, 2, 2);
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(cx + 12, baseY - 3, 2, 2);
+
+  // Twinkling stepped pixel cross-sparkles orbiting the golden monument
+  const sparks: ReadonlyArray<readonly [number, number, number]> = [
+    [-12, -37, 0.0],
+    [13, -34, 1.5],
+    [-9, -22, 3.1],
+    [11, -24, 4.6],
+  ];
+  for (let i = 0; i < sparks.length; i++) {
+    const [ox, oy, ph] = sparks[i];
+    const tw = Math.sin(tStep * 4.5 + ph);
+    if (tw > 0.15) {
+      const sx = cx + ox;
+      const sy0 = baseY + oy;
+      ctx.fillStyle = tw > 0.65 ? '#ffffff' : '#fef08a';
+      ctx.fillRect(sx, sy0, 1, 1);
+      if (tw > 0.55) {
+        ctx.fillRect(sx - 1, sy0, 3, 1);
+        ctx.fillRect(sx, sy0 - 1, 1, 3);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 interface SeasonTreeParticle {
   kind: 'leaf' | 'apple' | 'maple' | 'snow';
   x: number;
@@ -1009,6 +1355,10 @@ export function PixelOutdoorWorld({
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
   const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
   const [railwayPurified, setRailwayPurified] = useState<boolean>(() => isRailwayUnlocked());
+  const [builtProjects, setBuiltProjects] = useState<ProsperityProjectId[]>(
+    () => loadGameplayLoopState().builtProjects
+  );
+  const friendCongratCountRef = useRef<Record<string, number>>({});
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
@@ -1040,6 +1390,7 @@ export function PixelOutdoorWorld({
     setHoneyCoins(getTownHoneyCoins());
     setZooCleared(isMidnightZooCleared());
     setRailwayPurified(isRailwayUnlocked());
+    setBuiltProjects(loadGameplayLoopState().builtProjects);
   }, [unclaimedAchievements, dailyFortuneReady, zone]);
 
   useEffect(() => {
@@ -1049,19 +1400,28 @@ export function PixelOutdoorWorld({
       setZooCleared(isMidnightZooCleared());
       setRailwayPurified(isRailwayUnlocked());
     };
+    const syncGameplayLoop = () => {
+      setBuiltProjects(loadGameplayLoopState().builtProjects);
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('dongdong:season-changed', syncSeason);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncGameplayLoop);
     window.addEventListener('storage', syncCoins);
     window.addEventListener('storage', syncSeason);
     window.addEventListener('storage', syncPurification);
+    window.addEventListener('storage', syncGameplayLoop);
     window.addEventListener('focus', syncPurification);
+    window.addEventListener('focus', syncGameplayLoop);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('dongdong:season-changed', syncSeason);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncGameplayLoop);
       window.removeEventListener('storage', syncCoins);
       window.removeEventListener('storage', syncSeason);
       window.removeEventListener('storage', syncPurification);
+      window.removeEventListener('storage', syncGameplayLoop);
       window.removeEventListener('focus', syncPurification);
+      window.removeEventListener('focus', syncGameplayLoop);
     };
   }, []);
 
@@ -1157,6 +1517,7 @@ export function PixelOutdoorWorld({
     k404LoungeOpen,
     zooCleared,
     railwayPurified,
+    builtProjects,
   });
   stateRef.current = {
     zone,
@@ -1182,6 +1543,7 @@ export function PixelOutdoorWorld({
     k404LoungeOpen,
     zooCleared,
     railwayPurified,
+    builtProjects,
   };
 
   const triggerPlayerEmote = (id: PlayerEmoteId) => {
@@ -1790,6 +2152,38 @@ export function PixelOutdoorWorld({
           drawStationPurificationOverlay(ctx, s.railwayPurified, s.skyMode, timeMs);
         }
 
+        const tSec = timeMs / 1000;
+
+        // Stepped 7/4-FPS pixel-art water ripples & shoreline swash layered cleanly over water basins (before Y-sorted actors!)
+        if (s.zone === 'hotspring') {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(220, 245, 108, 33, 0, 0, Math.PI * 2);
+          ctx.clip();
+          drawSteppedPixelWaterSurface(
+            ctx,
+            { x: 112, y: 212, w: 216, h: 66, archetype: 'onsen', swashHeight: 6, pxSize: 2 },
+            tSec
+          );
+          if (s.builtProjects.includes('sakura_gazebo')) {
+            drawOnsenSakuraLanterns(ctx, s.skyMode, tSec);
+          }
+          ctx.restore();
+        } else if (s.zone === 'pond') {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(262, 253, 198, 41, 0, 0, Math.PI * 2);
+          // Punch out the dry wooden pier deck so water shimmer never paints on top of dry pier planks
+          ctx.rect(344, 190, 166, 82);
+          ctx.clip('evenodd');
+          drawSteppedPixelWaterSurface(
+            ctx,
+            { x: 64, y: 212, w: 396, h: 82, archetype: 'pond', swashHeight: 4, pxSize: 2 },
+            tSec
+          );
+          ctx.restore();
+        }
+
         // Auto-undress when walking INTO the steaming Sakura Onsen pool, auto-redress when stepping OUT!
         const act = activeActionRef.current;
         const drawCharX = act ? act.x : av.x;
@@ -1823,7 +2217,6 @@ export function PixelOutdoorWorld({
           }
         }
         const effectiveCharacter = inOnsenWater ? { ...s.character, outfitStyle: 'none' as const } : s.character;
-        const tSec = timeMs / 1000;
         const entities: Array<{ y: number; actor?: string; draw: () => void }> = [
           {
             y: pt.y,
@@ -1891,6 +2284,24 @@ export function PixelOutdoorWorld({
             y: 258,
             draw: () => drawKoiWoodBench(ctx, 528, 266, 'park'),
           });
+          if (s.builtProjects.includes('starlight_garland')) {
+            entities.push({
+              y: 234,
+              draw: () => drawCourtyardStarlightGarland(ctx, s.skyMode, tSec),
+            });
+          }
+          if (s.builtProjects.includes('golden_fountain')) {
+            entities.push({
+              y: 310,
+              draw: () => drawCourtyardGoldenFountain(ctx, 122, 312, s.skyMode, tSec),
+            });
+          }
+          if (s.builtProjects.includes('furry_golden_monument')) {
+            entities.push({
+              y: 308,
+              draw: () => drawCourtyardGoldenMonument(ctx, 568, 310, s.skyMode, tSec),
+            });
+          }
         } else if (s.zone === 'farm') {
           entities.push({
             y: 244,
@@ -2215,6 +2626,22 @@ export function PixelOutdoorWorld({
           }
 
           const dlg = getNpcDialogue(hitNpc, skyMode);
+          const friendId = resolveFriendBondId(hitNpc.id);
+          let finalDialogueText = dlg.text;
+          if (friendId) {
+            const congratLine = getDynamicFriendCongratLine(friendId, character.nickname);
+            if (congratLine) {
+              const greetCount = friendCongratCountRef.current[friendId] ?? 0;
+              friendCongratCountRef.current[friendId] = greetCount + 1;
+              if (greetCount % 3 === 0) {
+                const giftSuffix =
+                  dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0
+                    ? ` ✨（每日初次问候奖励：+${dlg.dailyGiftCoins} 🍯 蜜罐币已送达！）`
+                    : '';
+                finalDialogueText = `${congratLine}${giftSuffix}`;
+              }
+            }
+          }
           // Joyful reactive true 8-frame cheer emote on named friends when greeted!
           triggerTownNpcReaction(hitNpc, 'cheer_joy', 2400);
           if (hitNpc.id === 'cuicuisha' || hitNpc.id === 'dongdong') {
@@ -2259,7 +2686,7 @@ export function PixelOutdoorWorld({
           setDialogue({
             speaker: dlg.speaker,
             emoji: dlg.emoji,
-            text: dlg.text,
+            text: finalDialogueText,
             actionLabel: dlg.actionLabel,
             onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
             npcId: hitNpc.id,
@@ -2464,7 +2891,9 @@ export function PixelOutdoorWorld({
         setDialogue({
           speaker: '门前小红邮筒',
           emoji: '📮',
-          text: `叮咚！信箱里躺着新鲜来信～ 屋里共有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片。想翻看访客留言还是每日悬赏？`,
+          text: EDITION.hasStudyFeatures
+            ? `叮咚！信箱里躺着新鲜来信～ 屋里共有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片。想翻看访客留言还是每日悬赏？`
+            : '叮咚！信箱里躺着新鲜来信～ 来自福瑞小镇访客们的明信片与今日悬赏委托都在这里，想翻看访客留言还是每日悬赏？',
           actionLabel: onOpenGuestbook
             ? '📮 打开访客留言板'
             : onOpenDailyQuests
@@ -3013,7 +3442,9 @@ export function PixelOutdoorWorld({
       return;
     }
     setDialogue({
-      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站 · 联邦快线进站停靠',
+      speaker: clueRes.newlyFound
+        ? `${EDITION.isPureGame ? '福瑞森林车站' : '东东森林车站'} · 发现星穹线索②！`
+        : `${EDITION.isPureGame ? '福瑞森林车站' : '东东森林车站'} · 联邦快线进站停靠`,
       emoji: '🚂',
       text: clueRes.newlyFound
         ? `叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）列车停稳后点击车厢即可选择前往海滨镇、极光雪松镇、赤枫古镇或珊瑚珍珠岛！`

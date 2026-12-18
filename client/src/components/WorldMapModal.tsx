@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { EDITION } from '../lib/editionConfig';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { isRailwayUnlocked } from '../lib/anomalyTrainData';
@@ -95,6 +96,20 @@ const SEASON_TINT_OVERLAY: Readonly<Record<TownSeason, { tint: string; opacity: 
   winter: { tint: '#bae6fd', opacity: 0.24, accent: '#38bdf8' },
 };
 
+const TOWN_DISPLAY_NAME = EDITION.isPureGame ? '福瑞小镇' : '东东绒谷小镇';
+const VALLEY_DISPLAY_NAME = EDITION.isPureGame ? '福瑞绒谷' : '东东绒谷';
+const CABIN_DOCK_TITLE = EDITION.isPureGame ? '福瑞小屋 · 室内四厅' : '东东的小屋 · 室内四厅';
+
+function getWorldZoneDesc(zone: (typeof WORLD_ZONES)[number]): string {
+  if (!EDITION.isPureGame) return zone.desc;
+  if (zone.id === 'yard') return '福瑞小镇木屋正门与信箱';
+  if (zone.id === 'living') return '百变家具主题、图鉴书架与神秘宝箱';
+  if (zone.id === 'arcade') {
+    return '可漫步实体像素游艺厅：多台微缩街机、赛车座舱、弹珠台、酒馆牌桌与桌游雅座，点击即玩全部内置游戏！';
+  }
+  return zone.desc;
+}
+
 function getFooterPixelIcon(
   info: InspectedNode,
   mapLevel: MapLevel,
@@ -105,6 +120,10 @@ function getFooterPixelIcon(
   if (info.badgeTone === 'mystery') return 'warning';
   if (info.id === 'arcade') return 'arcade';
   if (info.id === 'living' || info.id === 'loft' || info.id === 'sunroom' || info.id === 'yard') return 'door';
+  if (info.id === 'train' || info.id === 'k404_status' || info.id === 'coast_station') return 'compass';
+  if (info.id === 'lighthouse') return 'star';
+  if (info.id === 'otter_cafe') return 'honey';
+  if (info.id === 'zoo_plaza' || info.id === 'sign_zoo') return 'paw';
   if (info.id === 'prov_aurora' || info.id === 'city_frostcrown' || info.id === 'town_aurora' || info.id === 'aurora') return 'winter';
   if (info.id === 'prov_maple' || info.id === 'town_maple' || info.id === 'sign_maple' || info.id === 'maple_town') return 'autumn';
   if (info.id === 'prov_coral' || info.id === 'sign_coral' || info.id === 'coral_island' || info.id === 'town_seaside' || selectedTown === 'seaside') return 'rain';
@@ -137,9 +156,9 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
     x: 152,
     y: 162,
     badgeColor: '#0284c7',
-    desc: '连接东东绒谷与蔚蓝海岸的终点站台，点击可乘列车返回【森林车站】！',
+    desc: `连接${VALLEY_DISPLAY_NAME}与蔚蓝海岸的终点站台，点击可乘列车返回【森林车站】！`,
     targetZone: 'station',
-    tag: '↩️ 返程车站',
+    tag: '返程车站',
   },
   {
     id: 'tide_cove',
@@ -434,7 +453,7 @@ export function WorldMapModal({
           ? '绒海市辖区 · 各个小镇'
           : selectedTown === 'seaside'
             ? '潮汐灯塔海滨镇 · 内部全图'
-            : '东东绒谷小镇 · 内部全图';
+            : `${TOWN_DISPLAY_NAME} · 内部全图`;
 
   // Active info bar content calculation
   const activeInfoZone = hoveredZone ?? currentZone;
@@ -469,10 +488,14 @@ export function WorldMapModal({
               id: 'towns_default',
               emoji: '🏘️',
               title: '绒海市辖区 · 八大特色地标',
-              desc: '点击【东东绒谷小镇】或【潮汐灯塔海滨镇】查看内部全图；点击任意铁路地标直达漫游。',
+              desc: `点击【${TOWN_DISPLAY_NAME}】或【潮汐灯塔海滨镇】查看内部全图；点击任意铁路地标直达漫游。`,
               badgeText: '市级小镇图',
               badgeTone: 'open',
-              actionLabel: playerInSeaside ? '看海滨镇内部' : '看东东小镇内部',
+              actionLabel: playerInSeaside
+                ? '看海滨镇内部'
+                : EDITION.isPureGame
+                  ? '看福瑞小镇内部'
+                  : '看东东小镇内部',
               onAction: () => goLevel('town_interior', playerInSeaside ? 'seaside' : 'dongdong'),
             }
           : selectedTown === 'seaside'
@@ -490,13 +513,14 @@ export function WorldMapModal({
                 id: 'dongdong_default',
                 emoji: zoneMeta.emoji,
                 title: zoneMeta.name,
-                desc: zoneMeta.desc,
+                desc: getWorldZoneDesc(zoneMeta),
                 badgeText: zoneMeta.id === currentZone ? '当前所在' : '点击地标瞬移',
                 badgeTone: zoneMeta.id === currentZone ? 'current' : 'open',
               };
 
   const buildHoveredZoneInfo = (zoneId: WorldZone): InspectedNode => {
     const meta = WORLD_ZONES.find((z) => z.id === zoneId) ?? WORLD_ZONES[0];
+    const metaDesc = getWorldZoneDesc(meta);
     if (zoneId === 'train') {
       return {
         id: 'train',
@@ -505,9 +529,9 @@ export function WorldMapModal({
         desc: railwayPurified
           ? 'K404星穹专列已净化！迷雾彻底散去，可随时乘紫金星穹专列畅游全图或重温怪谈车厢！'
           : '午夜高架铁道正被诡异迷雾笼罩，登车探索 6 节守则车厢，净化异象解锁炫酷 K404 星穹专列！',
-        badgeText: railwayPurified ? '✨ 已净化 · K404星穹专列已净化' : '⚠️ 异象笼罩 · 待净化',
+        badgeText: railwayPurified ? '已净化 · K404星穹专列已净化' : '异象笼罩 · 待净化',
         badgeTone: playerInTrain ? 'current' : railwayPurified ? 'purified' : 'mystery',
-        actionLabel: '🚂 立即登车',
+        actionLabel: '立即登车',
         onAction: () => handleGo('train'),
       };
     }
@@ -522,10 +546,10 @@ export function WorldMapModal({
         badgeText: playerInAurora
           ? '当前所在 · 极光雪松镇'
           : snowstormCleared
-            ? '✨ 已净化 · 雪松暖庄已净化'
-            : '⚠️ 异象笼罩 · 待净化',
+            ? '已净化 · 雪松暖庄已净化'
+            : '异象笼罩 · 待净化',
         badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
-        actionLabel: '❄️ 前往雪松镇',
+        actionLabel: '前往雪松镇',
         onAction: () => handleGo('aurora'),
       };
     }
@@ -540,10 +564,10 @@ export function WorldMapModal({
         badgeText: playerInZoo
           ? '当前所在 · 404动物园'
           : midnightZooCleared
-            ? '✨ 已净化 · 404星海动物园已开放'
-            : '⚠️ 异象笼罩 · 待净化',
+            ? '已净化 · 404星海动物园已开放'
+            : '异象笼罩 · 待净化',
         badgeTone: playerInZoo ? 'current' : midnightZooCleared ? 'purified' : 'mystery',
-        actionLabel: midnightZooCleared ? '✨ 逛星海动物园' : '🦁 前往动物园正门',
+        actionLabel: midnightZooCleared ? '逛星海动物园' : '前往动物园正门',
         onAction: () => handleGo('zoo_plaza'),
       };
     }
@@ -557,13 +581,13 @@ export function WorldMapModal({
           : '金色赶海滩与海獭小馆照常营业，唯独海岬悬崖上的雾海灯塔仍被异象笼罩，等待旅人重燃星光！',
         badgeText: playerInSeaside
           ? lighthouseCleared
-            ? '当前所在 · ✨ 星光灯塔重燃'
+            ? '当前所在 · 星光灯塔重燃'
             : '当前所在 · 雾海异象待净化'
           : lighthouseCleared
-            ? '✨ 已净化 · 星光灯塔重燃'
-            : '⚠️ 雾海异象笼罩 · 待净化',
+            ? '已净化 · 星光灯塔重燃'
+            : '雾海异象笼罩 · 待净化',
         badgeTone: playerInSeaside ? 'current' : lighthouseCleared ? 'purified' : 'mystery',
-        actionLabel: '🌊 前往海滨镇',
+        actionLabel: '前往海滨镇',
         onAction: () => handleGo('seaside'),
       };
     }
@@ -578,10 +602,10 @@ export function WorldMapModal({
         badgeText: playerInMaple
           ? '当前所在 · 赤枫古镇'
           : mapleParadeCleared
-            ? '✨ 已净化 · 赤枫鸟居已净化'
-            : '⚠️ 异象笼罩 · 待净化',
+            ? '已净化 · 赤枫鸟居已净化'
+            : '异象笼罩 · 待净化',
         badgeTone: playerInMaple ? 'current' : mapleParadeCleared ? 'purified' : 'mystery',
-        actionLabel: '🍁 前往赤枫古镇',
+        actionLabel: '前往赤枫古镇',
         onAction: () => handleGo('maple_town'),
       };
     }
@@ -596,10 +620,10 @@ export function WorldMapModal({
         badgeText: playerInCoral
           ? '当前所在 · 珊瑚珍珠岛'
           : ghostShipCleared
-            ? '✨ 已净化 · 星潮黄金帆船已复航'
-            : '⚠️ 异象笼罩 · 待净化',
+            ? '已净化 · 星潮黄金帆船已复航'
+            : '异象笼罩 · 待净化',
         badgeTone: playerInCoral ? 'current' : ghostShipCleared ? 'purified' : 'mystery',
-        actionLabel: '🏝️ 登岛珊瑚珍珠岛',
+        actionLabel: '登岛珊瑚珍珠岛',
         onAction: () => handleGo('coral_island'),
       };
     }
@@ -609,9 +633,9 @@ export function WorldMapModal({
         emoji: meta.emoji,
         title: meta.name,
         desc: midnightZooCleared
-          ? `${meta.desc} 东侧门楼已焕新为【✨ 404星海动物园】暖金彩旗正门！`
-          : `${meta.desc} 东侧暗铁门通往异象笼罩的【🦁 404午夜动物园】……`,
-        badgeText: meta.id === currentZone ? '当前所在' : midnightZooCleared ? '✨ 404星海园已开放' : '点击地标瞬移',
+          ? `${metaDesc} 东侧门楼已焕新为【404星海动物园】暖金彩旗正门！`
+          : `${metaDesc} 东侧暗铁门通往异象笼罩的【404午夜动物园】……`,
+        badgeText: meta.id === currentZone ? '当前所在' : midnightZooCleared ? '404星海园已开放' : '点击地标瞬移',
         badgeTone: meta.id === currentZone ? 'current' : midnightZooCleared ? 'purified' : 'open',
       };
     }
@@ -619,7 +643,7 @@ export function WorldMapModal({
       id: meta.id,
       emoji: meta.emoji,
       title: meta.name,
-      desc: meta.desc,
+      desc: metaDesc,
       badgeText: meta.id === currentZone ? '当前所在' : meta.group === 'underground' ? '地下秘境' : '一键瞬移',
       badgeTone: meta.id === currentZone ? 'current' : meta.group === 'underground' ? 'mystery' : 'open',
     };
@@ -870,7 +894,7 @@ export function WorldMapModal({
         desc,
         badgeText: isOpen ? '已开放 · 当前所在' : '敬请期待 · 铁路延伸中',
         badgeTone: isOpen ? 'current' : 'locked',
-        actionLabel: isOpen ? '🔍 缩放进入城市图' : undefined,
+        actionLabel: isOpen ? '缩放进入城市图' : undefined,
         onAction: isOpen ? () => goLevel('city') : undefined,
       });
     };
@@ -989,7 +1013,7 @@ export function WorldMapModal({
               'prov_emerald',
               '🌿',
               '星绒海湾省 · 绒海市所在',
-              '温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与东东绒谷、潮汐海滨镇均位于此！点击进入城市群图。',
+              `温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与${VALLEY_DISPLAY_NAME}、潮汐海滨镇均位于此！点击进入城市群图。`,
               true
             );
           }}
@@ -1246,7 +1270,7 @@ export function WorldMapModal({
         desc,
         badgeText: isOpen ? '已开放 · 当前所在' : '敬请期待 · 铁路规划中',
         badgeTone: isOpen ? 'current' : 'locked',
-        actionLabel: isOpen ? '🔍 进入绒海市小镇群' : undefined,
+        actionLabel: isOpen ? '进入绒海市小镇群' : undefined,
         onAction: isOpen ? () => goLevel('towns') : undefined,
       });
     };
@@ -1312,7 +1336,7 @@ export function WorldMapModal({
               'city_fluffbay',
               '🏙️',
               '绒海市 · 滨海森林都市圈',
-              '背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖东东绒谷、潮汐灯塔海滨镇与 K404 秘境铁道等特色镇区！点击进入小镇群。',
+              `背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖${VALLEY_DISPLAY_NAME}、潮汐灯塔海滨镇与 K404 秘境铁道等特色镇区！点击进入小镇群。`,
               true
             );
           }}
@@ -1741,19 +1765,21 @@ export function WorldMapModal({
         <CompassRoseEmblem x={846} y={118} scale={0.92} />
 
         {/* ================= 7 INTERACTIVE TOWN NODES ================= */}
-        {/* 1. 东东绒谷小镇 */}
+        {/* 1. 东东绒谷小镇 / 福瑞小镇 */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="东东绒谷小镇"
+          aria-label={TOWN_DISPLAY_NAME}
           onClick={() => goLevel('town_interior', 'dongdong')}
           onMouseEnter={() => {
             setHoveredNodeId('town_dongdong');
             inspectTownNode({
               id: 'town_dongdong',
               emoji: '🏡',
-              title: '东东绒谷小镇 · 安全乡',
-              desc: '东东的家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。',
+              title: `${TOWN_DISPLAY_NAME} · 安全乡`,
+              desc: EDITION.isPureGame
+                ? '温馨治愈的福瑞家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。'
+                : '东东的家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。',
               badgeText: playerInDongdong ? '当前所在 · 安全乡' : '安全乡 · 已开放',
               badgeTone: playerInDongdong ? 'current' : 'open',
               actionLabel: '瞬移回小屋庭院',
@@ -1773,7 +1799,7 @@ export function WorldMapModal({
           <MapNodePlaque
             x={262}
             y={272}
-            title="东东绒谷小镇"
+            title={TOWN_DISPLAY_NAME}
             sub={playerInDongdong ? '当前所在 · 点击看内部' : '点击进入小镇内部全图'}
             isCurrent={playerInDongdong}
             isHovered={hoveredNodeId === 'town_dongdong'}
@@ -2536,7 +2562,7 @@ export function WorldMapModal({
         <rect x="9" y="11.5" width="5" height="5" fill={seasonTint.accent} />
         <rect x="222" y="11.5" width="5" height="5" fill={seasonTint.accent} />
         <text x="118" y="18.2" textAnchor="middle" fontSize="11.4" fontWeight="900" fill="#fef3c7">
-          东东绒谷小镇 · {seasonMeta.label}地图
+          {TOWN_DISPLAY_NAME} · {seasonMeta.label}地图
         </text>
       </g>
 
@@ -2626,7 +2652,7 @@ export function WorldMapModal({
         />
         <rect x="366" y="352" width="158" height="18" rx="0" fill="#4f2c14" stroke="#e5b979" strokeWidth="1.2" />
         <text x="445" y="364.5" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#fef3c7">
-          东东的小屋 · 室内四厅
+          {CABIN_DOCK_TITLE}
         </text>
       </g>
 
@@ -2670,7 +2696,7 @@ export function WorldMapModal({
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="东东的小世界探险图集"
+      aria-label={EDITION.isPureGame ? '福瑞小镇探险图集' : '东东的小世界探险图集'}
     >
       <div
         className="px-modal max-h-[96dvh]"
@@ -2772,7 +2798,7 @@ export function WorldMapModal({
               }`}
             >
               <PixelUiIcon name={selectedTown === 'seaside' ? 'rain' : 'door'} size={14} />
-              <span>{selectedTown === 'seaside' ? '潮汐灯塔海滨镇' : '东东绒谷小镇'}</span>
+              <span>{selectedTown === 'seaside' ? '潮汐灯塔海滨镇' : TOWN_DISPLAY_NAME}</span>
             </button>
           </nav>
 
@@ -2853,7 +2879,8 @@ export function WorldMapModal({
               onClick={activeBottomInfo.onAction}
               className="px-btn px-btn-accent shrink-0"
             >
-              {activeBottomInfo.actionLabel}
+              <PixelUiIcon name="compass" size={13} />
+              <span>{activeBottomInfo.actionLabel}</span>
             </button>
           )}
         </div>

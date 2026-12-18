@@ -869,7 +869,7 @@ function createLobbyState(
         id: 1,
         round: 1,
         emoji: '🎲',
-        text: '欢迎来到东东小镇环游记！选择难度开始福瑞大富翁对决吧~',
+        text: `欢迎来到${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记！选择难度开始福瑞大富翁对决吧~`,
         tone: 'gold',
       },
     ],
@@ -1206,7 +1206,7 @@ export function FurryMonopolyModal({
         placement,
         banner: makeBanner(
           placement === 1 ? '🏆' : placement === 2 ? '🥈' : '🥉',
-          placement === 1 ? '恭喜荣登东东小镇首富！' : `环游赛结束 · 第 ${placement} 名`,
+          placement === 1 ? `恭喜荣登${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富！` : `环游赛结束 · 第 ${placement} 名`,
           `${reasonText} · 获得 +${reward} 🍯 蜜罐币`,
           placement === 1 ? 'gold' : 'sky'
         ),
@@ -2224,7 +2224,7 @@ export function FurryMonopolyModal({
             id: logIdRef.current++,
             round: 1,
             emoji: '🎉',
-            text: `开始「${meta.label}」对局（${meta.rounds} 回合），祝你成为东东小镇首富！`,
+            text: `开始「${meta.label}」对局（${meta.rounds} 回合），祝你成为${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富！`,
             tone: 'gold',
           },
         ],
@@ -2324,7 +2324,7 @@ export function FurryMonopolyModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="福瑞大富翁·东东小镇环游记"
+        aria-label={`福瑞大富翁·${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记`}
         className="px-modal relative w-full max-w-5xl max-h-[92vh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />

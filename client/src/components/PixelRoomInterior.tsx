@@ -128,9 +128,24 @@ interface PixelRoomInteriorProps {
 const EXPLORATION_GOALS = [
   { key: 'dressup', emoji: '🪞', title: '魔法换装', desc: '使用穿衣镜换衣服、变身福瑞或图片转像素小人' },
   { key: 'pet', emoji: '🐾', title: '结交萌宠', desc: '摸摸自由散步的小宠物，或给它换种动物/穿新衣' },
-  { key: 'bookshelf', emoji: '📚', title: '翻阅书架', desc: '打开大书架查看或下载东东整理的文档资料' },
-  { key: 'desk', emoji: '🖥️', title: '阅读笔记', desc: '点亮书桌电脑翻看东东的 Markdown 笔记' },
-  { key: 'games', emoji: '🎮', title: '游戏同好', desc: '启动像素游戏机查看东东的游戏名片和好友码' },
+  {
+    key: 'bookshelf',
+    emoji: '📚',
+    title: '翻阅书架',
+    desc: EDITION.hasStudyFeatures ? '打开大书架查看或下载东东整理的文档资料' : '打开大书架翻阅小镇百科指南与冒险手账',
+  },
+  {
+    key: 'desk',
+    emoji: '🖥️',
+    title: EDITION.hasStudyFeatures ? '阅读笔记' : '翻阅手账',
+    desc: EDITION.hasStudyFeatures ? '点亮书桌电脑翻看东东的 Markdown 笔记' : '在书桌前小坐，翻阅小屋冒险手账与探索进度',
+  },
+  {
+    key: 'games',
+    emoji: '🎮',
+    title: '游戏同好',
+    desc: EDITION.hasStudyFeatures ? '启动像素游戏机查看东东的游戏名片和好友码' : '启动二楼像素游戏机，畅游福瑞游艺厅与复古街机',
+  },
   { key: 'chest', emoji: '🏆', title: '小屋密探', desc: '搜集 3 条房间线索，成功解开角落里的神秘木箱' },
   { key: 'dungeon', emoji: '🐾', title: '福瑞地牢征服者', desc: '挑战《福瑞的地牢冒险》随机肉鸽地牢与绒锋试炼，击败深渊守望者' },
   { key: 'dorm', emoji: '🌙', title: '午夜躺平大师', desc: '在《躺平发育·猛鬼宿舍》中坚持到天亮或成功反杀暗影猎梦者' },
@@ -202,9 +217,9 @@ function measureSvgLabelWidth(text: string, fontSize = 5.0): number {
 
 const LIVING_BOXES: HotspotBox[] = [
   { id: 'door', label: '🚪 走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 56, walkX: 56, walkY: 234 },
-  { id: 'bookshelf', label: '📚 书架·资料', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
+  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '📚 书架·资料' : '📚 书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
   { id: 'mirror', label: '🪞 换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 20, walkX: 212, walkY: 226 },
-  { id: 'desk', label: '🖥️ 书桌·笔记', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
+  { id: 'desk', label: EDITION.hasStudyFeatures ? '🖥️ 书桌·笔记' : '🖥️ 书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
   { id: 'window', label: '🪟 切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 26, walkX: 298, walkY: 220 },
   { id: 'board', label: '📋 布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 24, walkX: 384, walkY: 224 },
   { id: 'fireplace', label: '🔥 暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
@@ -1106,7 +1121,13 @@ export function PixelRoomInterior({
         soundEngine.playClick();
         onMarkExplored('games');
         setDialogue(null);
-        setActiveModal('games');
+        if (EDITION.hasStudyFeatures) {
+          setActiveModal('games');
+        } else if (onOpenArcade) {
+          onOpenArcade();
+        } else {
+          setActiveModal('games');
+        }
         break;
       case 'window':
         soundEngine.playClick();
@@ -1216,16 +1237,24 @@ export function PixelRoomInterior({
         setDialogue({
           speaker: '墙上木质布告栏 · 访客留言墙',
           emoji: '📮',
-          text: '便利贴上写着：「欢迎来到东东的小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以给东东钉一张像素明信片留言！',
-          actionLabel: onOpenGuestbook ? '📮 打开像素明信片访客留言板' : '进入屋主后台',
-          onAction: () => {
-            if (onOpenGuestbook) {
-              setDialogue(null);
-              onOpenGuestbook();
-            } else {
-              navigate('/admin');
-            }
-          },
+          text: EDITION.isPureGame
+            ? '便利贴上写着：「欢迎来到福瑞小镇小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以钉一张像素明信片留言！'
+            : '便利贴上写着：「欢迎来到东东的小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以给东东钉一张像素明信片留言！',
+          actionLabel: onOpenGuestbook
+            ? '📮 打开像素明信片访客留言板'
+            : EDITION.hasAdminFeatures
+              ? '进入屋主后台'
+              : undefined,
+          onAction: onOpenGuestbook
+            ? () => {
+                setDialogue(null);
+                onOpenGuestbook();
+              }
+            : EDITION.hasAdminFeatures
+              ? () => {
+                  navigate('/admin');
+                }
+              : undefined,
         });
         break;
       }
@@ -3544,7 +3573,7 @@ export function PixelRoomInterior({
                 <div className="text-4xl">🏆</div>
                 <div className="mt-2 text-sm font-black text-amber-950">恭喜解开小屋的第一个像素谜题！</div>
                 <p className="mt-1.5 text-xs font-semibold text-amber-900/85">
-                  365 代表一年 365 天都欢迎你来东东的小世界串门～
+                  365 代表一年 365 天都欢迎你来{EDITION.isPureGame ? '福瑞小镇' : '东东的小世界'}串门～
                 </p>
               </div>
             ) : (

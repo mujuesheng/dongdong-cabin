@@ -75,7 +75,6 @@ export default defineConfig({
           if (
             norm.includes('/src/lib/dungeonWeapons') ||
             norm.includes('/src/lib/dungeonData') ||
-            norm.includes('/src/lib/dungeonBiomes') ||
             norm.includes('/src/lib/dungeonRelics') ||
             norm.includes('/src/lib/dungeonBindings') ||
             norm.includes('/src/lib/dungeonClearRecords')
@@ -95,6 +94,7 @@ export default defineConfig({
             return 'dungeon-world';
           }
           if (
+            norm.includes('/src/lib/dungeonBiomes') ||
             norm.includes('/src/lib/modularHdSprites') ||
             norm.includes('/src/lib/weaponSignatureVfx') ||
             norm.includes('/src/lib/pixelfxKineticVfx')

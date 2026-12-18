@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, FILE_TYPE_META, formatBytes, formatDate, getNoteDownloadUrl } from '../lib/api';
+import { EDITION } from '../lib/editionConfig';
 import { useApp } from '../context/AppContext';
 import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 import { FileIcon } from './FileIcon';
@@ -276,7 +277,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   const modalHeader = {
     bookshelf: {
       icon: FolderDown,
-      title: '东东的书架 · 资料与文档下载',
+      title: EDITION.isPureGame ? '小屋书架 · 资料与文档下载' : '东东的书架 · 资料与文档下载',
       subtitle: 'PDF / Word / PPT / 图片 / 压缩包均可直接预览或一键下载',
       fullLink: '/resources',
       fullLinkLabel: '打开完整资料库',
@@ -284,7 +285,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     },
     desk: {
       icon: BookOpen,
-      title: '东东的书桌 · 在线学习笔记',
+      title: EDITION.isPureGame ? '小屋书桌 · 在线学习笔记' : '东东的书桌 · 在线学习笔记',
       subtitle: '点击「深度阅读器」直达目录导航、代码一键复制与 Markdown / PDF 导出',
       fullLink: '/notes',
       fullLinkLabel: '打开全部笔记页',
@@ -292,7 +293,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
     },
     games: {
       icon: Gamepad2,
-      title: '东东的游戏机 · 账号名片与截图墙',
+      title: EDITION.isPureGame ? '复古游戏机 · 账号名片与截图墙' : '东东的游戏机 · 账号名片与截图墙',
       subtitle: '欢迎复制 UID / 好友码加我一起开黑！点击截图可放大查看',
       fullLink: '/games',
       fullLinkLabel: '独立游戏墙页面',
@@ -323,7 +324,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {onOpenPomodoro && active !== 'games' && (
+              {EDITION.hasStudyFeatures && onOpenPomodoro && active !== 'games' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -336,7 +337,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   <span>番茄钟</span>
                 </button>
               )}
-              {onOpenCSQuiz && active !== 'games' && (
+              {EDITION.hasStudyFeatures && onOpenCSQuiz && active !== 'games' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -351,14 +352,16 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   <span>刷题擂台 · 100 道计科期末真题</span>
                 </button>
               )}
-              <Link
-                to={modalHeader.fullLink}
-                onClick={onClose}
-                className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-black"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                {modalHeader.fullLinkLabel}
-              </Link>
+              {EDITION.hasStudyFeatures && (
+                <Link
+                  to={modalHeader.fullLink}
+                  onClick={onClose}
+                  className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-black"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {modalHeader.fullLinkLabel}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={onClose}

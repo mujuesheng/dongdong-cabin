@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, RotateCcw, Sparkles, Trophy, Undo2, X } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
@@ -246,7 +247,7 @@ const OPPONENTS: readonly OpponentConfig[] = [
       ],
       playerWon: [
         '……喵！你竟然斩断了星穹棋阵！这 85 枚蜜罐币，你当之无愧！',
-        '不可思议的绝妙手！玄猫棋圣愿称你为东东小镇的五子棋宗师！',
+        `不可思议的绝妙手！玄猫棋圣愿称你为${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的五子棋宗师！`,
       ],
       aiWon: [
         '星线贯通，五子成芒。磨砺棋艺再来挑战星穹吧！',

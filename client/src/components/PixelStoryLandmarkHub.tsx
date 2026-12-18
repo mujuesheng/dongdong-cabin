@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
+import { EDITION } from '../lib/editionConfig';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   computeWalkPath,
@@ -1453,7 +1454,7 @@ export function PixelStoryLandmarkHub({
               soundEngine.playDoorOpen();
               onChangeZone('yard');
             }}
-            title="返回东东的小屋"
+            title={EDITION.isPureGame ? '返回福瑞小镇' : '返回东东的小屋'}
             className="px-btn"
           >
             <PixelUiIcon name="door" size={14} />
@@ -2040,7 +2041,7 @@ export function PixelStoryLandmarkHub({
                 className="px-btn inline-flex w-full items-center justify-center gap-1.5 py-2.5"
               >
                 <PixelUiIcon name="door" size={14} />
-                <span>乘班车回东东的小屋</span>
+                <span>{EDITION.isPureGame ? '乘班车回福瑞小镇' : '乘班车回东东的小屋'}</span>
               </button>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button

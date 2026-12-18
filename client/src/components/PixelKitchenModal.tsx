@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import {
@@ -67,6 +67,63 @@ const BAR_X = 24;
 const BAR_Y = 192;
 const BAR_W = 312;
 const BAR_H = 22;
+
+const RECIPE_ICON_CYCLE: readonly PixelUiIconName[] = [
+  'honey',
+  'spring',
+  'summer',
+  'autumn',
+  'heart',
+  'star',
+];
+
+function getRecipePixelIcon(recipe: CookingRecipeDef): PixelUiIconName {
+  if (recipe.rarity === 'legendary') return 'crown';
+  if (recipe.rarity === 'epic') return 'sparkle';
+  let hash = 0;
+  for (let i = 0; i < recipe.id.length; i++) {
+    hash = (hash * 31 + recipe.id.charCodeAt(i)) >>> 0;
+  }
+  return RECIPE_ICON_CYCLE[hash % RECIPE_ICON_CYCLE.length] ?? 'honey';
+}
+
+function stripKitchenEmojis(raw: string): string {
+  return raw
+    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function drawPixelDishEmblem(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  fillColor: string,
+  highlightColor: string
+) {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  // Ceramic plate rim
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(x - 13, y + 3, 26, 6);
+  ctx.fillRect(x - 10, y + 8, 20, 3);
+  ctx.fillStyle = '#fffbeb';
+  ctx.fillRect(x - 11, y + 4, 22, 4);
+  ctx.fillStyle = '#e7e5e4';
+  ctx.fillRect(x - 8, y + 8, 16, 2);
+  // Simmering dish mound
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(x - 10, y - 5, 20, 9);
+  ctx.fillRect(x - 7, y - 8, 14, 4);
+  ctx.fillStyle = fillColor;
+  ctx.fillRect(x - 8, y - 4, 16, 8);
+  ctx.fillRect(x - 5, y - 6, 10, 3);
+  ctx.fillStyle = highlightColor;
+  ctx.fillRect(x - 5, y - 4, 5, 3);
+  ctx.fillRect(x + 2, y - 2, 3, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - 4, y - 5, 2, 2);
+}
 
 function getGoodZoneWidth(goldZoneWidth: number): number {
   return Math.min(0.62, Math.max(goldZoneWidth * 2.55, goldZoneWidth + 0.14));
@@ -395,10 +452,13 @@ function drawBrickHearthScene(
     ctx.fillRect(fireCx - 16, badgeY - 12, 32, 22);
   }
 
-  ctx.font = '24px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(recipe.emoji, fireCx, badgeY);
+  drawPixelDishEmblem(
+    ctx,
+    fireCx,
+    badgeY,
+    recipe.potFillColor,
+    recipe.potHighlightColor
+  );
 
   // 6. 60fps Temperature Timing Bar on hearth ledge
   // Frame & brass corner rivets
@@ -465,7 +525,9 @@ function drawBrickHearthScene(
   ctx.fillText('普通 1.0×', BAR_X, BAR_Y + BAR_H + 8);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
-  ctx.fillText('✨ 黄金完美火候 1.45×', CANVAS_W / 2, BAR_Y + BAR_H + 8);
+  ctx.fillText('黄金完美火候 1.45×', CANVAS_W / 2, BAR_Y + BAR_H + 8);
+  drawPixelStar(ctx, CANVAS_W / 2 - 58, BAR_Y + BAR_H + 13, '#fde047', 1);
+  drawPixelStar(ctx, CANVAS_W / 2 + 58, BAR_Y + BAR_H + 13, '#fde047', 1);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#fdba74';
   ctx.fillText('美味 1.15×', BAR_X + BAR_W, BAR_Y + BAR_H + 8);
@@ -648,8 +710,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       const needed = recipeRef.current.ingredientCost - result.coinsLeft;
       showToast(
         'warn',
-        '🍯 蜜罐币不足，无法开火',
-        `制作「${recipeRef.current.name}」还差 ${Math.max(1, needed)} 🍯，去种田、钓鱼或先做道实惠小点心吧！`
+        '蜜罐币不足，无法开火',
+        `制作「${recipeRef.current.name}」还差 ${Math.max(1, needed)} 蜜罐币，去种田、钓鱼或先做道实惠小点心吧！`
       );
       return;
     }
@@ -702,7 +764,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setLockedGrade(null);
 
       const titleTag = outcome.chefTitleUpgraded
-        ? ` · 晋升「${outcome.nextChefTitle.emoji} ${outcome.nextChefTitle.title}」！`
+        ? ` · 晋升「${outcome.nextChefTitle.title}」！`
         : '';
 
       if (action === 'sell') {
@@ -715,8 +777,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         const net = outcome.coinsEarned - recipe.ingredientCost;
         showToast(
           grade === 'perfect' ? 'perfect' : 'sell',
-          `💰 摆摊售出「${recipe.emoji} ${recipe.name}」+${outcome.coinsEarned} 🍯`,
-          `${COOK_GRADE_META[grade].shortLabel} · 净赚 +${net} 🍯 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
+          `摆摊售出「${recipe.name}」+${outcome.coinsEarned} 蜜罐币`,
+          `${COOK_GRADE_META[grade].shortLabel} · 净赚 +${net} 蜜罐币 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
         );
       } else {
         if (outcome.petLeveledUp || outcome.chefTitleUpgraded) {
@@ -726,12 +788,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         }
         spawnKitchenBurst('pet', grade);
         const levelUpPart = outcome.petLeveledUp && outcome.petLevelInfo
-          ? ` 🎉 萌宠升至 Lv.${outcome.petLevelInfo.level}「${outcome.petLevelInfo.title}」并赠礼盒 +${outcome.levelUpGiftCoins} 🍯！`
+          ? ` · 萌宠升至 Lv.${outcome.petLevelInfo.level}「${outcome.petLevelInfo.title}」并赠礼盒 +${outcome.levelUpGiftCoins} 蜜罐币！`
           : '';
         showToast(
           'pet',
-          `🐾 萌宠品尝「${recipe.emoji} ${recipe.name}」亲密度 +${outcome.petXpGained} XP！`,
-          `${outcome.petReactionLine ?? ''}（小费 +${outcome.tastingTipCoins} 🍯）${levelUpPart}${titleTag}`
+          `萌宠品尝「${recipe.name}」亲密度 +${outcome.petXpGained} XP！`,
+          `${stripKitchenEmojis(outcome.petReactionLine ?? '')}（小费 +${outcome.tastingTipCoins} 蜜罐币）${levelUpPart}${titleTag}`
         );
       }
     },
@@ -1051,7 +1113,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         {toast && (
           <div
             key={toast.id}
-            className={`px-card mx-4 mt-3 px-3.5 py-2 text-xs ${
+            className={`px-card mx-4 mt-3 flex items-start gap-2 px-3.5 py-2 text-xs ${
               toast.kind === 'perfect'
                 ? '!bg-[#fef3c7] !text-[#451a03]'
                 : toast.kind === 'pet'
@@ -1061,8 +1123,23 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     : '!bg-[#dcfce7] !text-[#14532d]'
             } sm:mx-5`}
           >
-            <div className="font-black">{toast.title}</div>
-            <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
+            <PixelUiIcon
+              name={
+                toast.kind === 'warn'
+                  ? 'warning'
+                  : toast.kind === 'pet'
+                    ? 'paw'
+                    : toast.kind === 'perfect'
+                      ? 'sparkle'
+                      : 'coin'
+              }
+              size={15}
+              className="mt-0.5 shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="font-black">{toast.title}</div>
+              <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
+            </div>
           </div>
         )}
 
@@ -1133,8 +1210,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7] text-xl shadow-[inset_0_2px_0_rgba(255,255,255,0.6)]">
-                          {recipe.emoji}
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7] shadow-[inset_0_2px_0_rgba(255,255,255,0.6)]">
+                          <PixelUiIcon name={getRecipePixelIcon(recipe)} size={20} />
                         </div>
                         <div className="min-w-0">
                           <div className="truncate text-xs font-black text-[#3b210e]">
@@ -1234,7 +1311,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-2.5 shadow-[inset_0_0_0_2px_#e5c687]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xl">{selectedRecipe.emoji}</span>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7]">
+                        <PixelUiIcon name={getRecipePixelIcon(selectedRecipe)} size={18} />
+                      </span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-black text-[#3b210e]">
                           {selectedRecipe.name}
@@ -1327,11 +1406,24 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         color: COOK_GRADE_META[lockedGrade].badgeText,
                       }}
                     >
-                      <div className="text-sm font-black">
-                        {COOK_GRADE_META[lockedGrade].label}
+                      <div className="inline-flex items-center justify-center gap-1.5 text-sm font-black">
+                        <PixelUiIcon
+                          name={
+                            lockedGrade === 'perfect'
+                              ? 'sparkle'
+                              : lockedGrade === 'good'
+                                ? 'star'
+                                : 'check'
+                          }
+                          size={15}
+                        />
+                        <span>
+                          {COOK_GRADE_META[lockedGrade].shortLabel}{' '}
+                          {COOK_GRADE_META[lockedGrade].sellMultiplier}×
+                        </span>
                       </div>
                       <div className="mt-0.5 text-[11px] font-bold">
-                        热腾腾的「{selectedRecipe.emoji} {selectedRecipe.name}」新鲜出锅啦！快决定怎么享用吧～
+                        热腾腾的「{selectedRecipe.name}」新鲜出锅啦！快决定怎么享用吧～
                       </div>
                     </div>
 

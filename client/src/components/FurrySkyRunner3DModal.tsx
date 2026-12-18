@@ -1819,7 +1819,7 @@ export function FurrySkyRunner3DModal({
     let contextLost = false;
 
     const syncViewportSize = (rawW: number, rawH: number) => {
-      if (destroyed || contextLost) return;
+      if (destroyed || contextLost || rawW <= 0 || rawH <= 0) return;
       const w = Math.max(Math.floor(rawW), 240);
       const h = Math.max(Math.floor(rawH), 180);
       camera.aspect = w / h;
@@ -2357,7 +2357,7 @@ export function FurrySkyRunner3DModal({
       aria-modal="true"
       aria-label="Three.js 3D 星穹滑翔跑酷"
     >
-      <div className="px-modal w-full max-w-[920px] text-slate-100">
+      <div className="px-modal max-h-[94vh] lg:h-[min(94vh,700px)] w-full max-w-[920px] text-slate-100">
         {/* Top Header HUD */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
@@ -2472,10 +2472,20 @@ export function FurrySkyRunner3DModal({
         </div>
 
         {/* 3D WebGL Viewport Container */}
-        <div className="relative flex items-center justify-center bg-[#060916] px-2 py-2 sm:px-3">
-          <div className="relative w-full max-w-[880px] aspect-[880/520] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
-            {/* Three.js Canvas Mount */}
-            <div ref={mountRef} className="h-full w-full" />
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-[#060916] px-2 py-2 sm:px-3">
+          <div
+            className="relative flex min-h-[240px] w-full flex-1 items-center justify-center lg:min-h-0"
+            style={{ containerType: 'size' }}
+          >
+            <div
+              className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+              style={{
+                width: `min(100cqw, calc(100cqh * ${VIEWPORT_W} / ${VIEWPORT_H}), ${VIEWPORT_W}px)`,
+                aspectRatio: `${VIEWPORT_W} / ${VIEWPORT_H}`,
+              }}
+            >
+              {/* Three.js Canvas Mount */}
+              <div ref={mountRef} className="h-full w-full" />
 
             {/* WebGL Fallback Error */}
             {webglError && (
@@ -2548,8 +2558,8 @@ export function FurrySkyRunner3DModal({
 
             {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
             {hud.phase === 'ready' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/75 p-4">
-                <div className="px-card w-full max-w-lg bg-[#0e0c1d]/94 px-6 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-3 sm:p-4">
+                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-5 py-4 text-center">
                   <div className="mb-2 flex justify-center">
                     <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
                   </div>
@@ -2618,8 +2628,8 @@ export function FurrySkyRunner3DModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
-                <div className="px-card w-full max-w-xs bg-[#0e0c1d]/95 p-6 text-center">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
+                <div className="px-card my-auto w-full max-w-xs bg-[#0e0c1d]/95 p-5 text-center">
                   <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-6 w-6 text-cyan-200" />
                   </div>
@@ -2653,8 +2663,8 @@ export function FurrySkyRunner3DModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-4">
-                <div className="px-card w-full max-w-md bg-[#0e0c1d]/95 px-6 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3 sm:p-4">
+                <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-5 py-4 text-center">
                   <div className="mb-1 flex items-center justify-center gap-2.5">
                     {hud.isNewBest ? (
                       <span className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -2733,11 +2743,12 @@ export function FurrySkyRunner3DModal({
                 </div>
               </div>
             )}
+            </div>
           </div>
         </div>
 
         {/* Bottom Controls + Mouse / Touch Interactive Buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
           <div className="flex flex-col gap-1 text-[11px] text-[var(--px-muted)]">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">

@@ -16,6 +16,18 @@ import {
 } from '../lib/friendBonding';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { getTownHoneyCoins } from '../lib/townEconomy';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  TOWN_PROSPERITY_PROJECTS,
+  claimMainStoryChapterReward,
+  getActiveFriendPerks,
+  getMainStoryChapters,
+  getProsperityProjectCost,
+  loadGameplayLoopState,
+  purchaseProsperityProject,
+  type ProsperityProjectId,
+} from '../lib/townGameplayLoop';
 import {
   PASSPORT_TITLES,
   computePassportProfile,
@@ -26,6 +38,16 @@ import {
   type PassportTitleDef,
   type PassportTitleId,
 } from '../lib/townPassport';
+
+type PassportTabId = 'archive' | 'story' | 'prosperity';
+
+const PROSPERITY_PROJECT_ICON_MAP: Readonly<Record<ProsperityProjectId, PixelUiIconName>> = {
+  golden_fountain: 'rain',
+  starlight_garland: 'star',
+  sakura_gazebo: 'spring',
+  arcade_neon_arch: 'arcade',
+  furry_golden_monument: 'crown',
+};
 
 const PASSPORT_TITLE_ICON_MAP: Readonly<Record<PassportTitleId, PixelUiIconName>> = {
   newcomer: 'compass',
@@ -326,18 +348,37 @@ export function TownPassportModal({
   const [profile, setProfile] = useState<PassportProfile>(() =>
     computePassportProfile()
   );
+  const [activeTab, setActiveTab] = useState<PassportTabId>('archive');
   const [equipToast, setEquipToast] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<{
+    text: string;
+    tone: 'gold' | 'warn';
+  } | null>(null);
   const [selectedAxisKey, setSelectedAxisKey] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<FriendBondId | null>(null);
   const [bondVersion, setBondVersion] = useState(0);
+  const [loopVersion, setLoopVersion] = useState(0);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const radarCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const actionToastTimerRef = useRef<number | null>(null);
 
   const refreshProfile = useCallback(() => {
     setProfile(computePassportProfile());
+    setLoopVersion((v) => v + 1);
+  }, []);
+
+  const flashActionToast = useCallback((text: string, tone: 'gold' | 'warn' = 'gold') => {
+    setActionToast({ text, tone });
+    if (actionToastTimerRef.current !== null) {
+      window.clearTimeout(actionToastTimerRef.current);
+    }
+    actionToastTimerRef.current = window.setTimeout(() => {
+      setActionToast(null);
+      actionToastTimerRef.current = null;
+    }, 2800);
   }, []);
 
   // Recompute live data whenever the Passport opens or storage updates
@@ -351,14 +392,18 @@ export function TownPassportModal({
     };
     window.addEventListener('storage', handleRefresh);
     window.addEventListener('dongdong:equipped-title-changed', handleRefresh);
+    window.addEventListener('dongdong:coins-changed', handleRefresh);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('storage', handleRefresh);
       window.removeEventListener(
         'dongdong:equipped-title-changed',
         handleRefresh
       );
+      window.removeEventListener('dongdong:coins-changed', handleRefresh);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
     };
   }, [open, refreshProfile]);
 
@@ -382,18 +427,21 @@ export function TownPassportModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  // Cleanup toast timer
+  // Cleanup toast timers
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (actionToastTimerRef.current !== null) {
+        window.clearTimeout(actionToastTimerRef.current);
       }
     };
   }, []);
 
   // Animated Pixel Character + Pet Portrait Canvas
   useEffect(() => {
-    if (!open) return;
+    if (!open || activeTab !== 'archive') return;
     const canvas = portraitCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -421,11 +469,11 @@ export function TownPassportModal({
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [open, character, pet]);
+  }, [open, activeTab, character, pet]);
 
   // Animated 260x230 6-Axis Radar Chart Canvas
   useEffect(() => {
-    if (!open) return;
+    if (!open || activeTab !== 'archive') return;
     const canvas = radarCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -454,7 +502,7 @@ export function TownPassportModal({
 
     rafId = window.requestAnimationFrame(renderRadar);
     return () => window.cancelAnimationFrame(rafId);
-  }, [open, profile.axes]);
+  }, [open, activeTab, profile.axes]);
 
   const titleStates = useMemo(() => {
     return PASSPORT_TITLES.map((def) => ({
@@ -483,6 +531,69 @@ export function TownPassportModal({
     if (!selectedAxisKey) return null;
     return profile.axes.find((a) => a.key === selectedAxisKey) ?? null;
   }, [profile.axes, selectedAxisKey]);
+
+  const gameplaySnapshot = useMemo(() => {
+    void loopVersion;
+    void bondVersion;
+    const chapters = getMainStoryChapters();
+    const loopState = loadGameplayLoopState();
+    const activePerks = getActiveFriendPerks();
+    const honeyCoins = getTownHoneyCoins();
+    const claimableChaptersCount = chapters.filter(
+      (c) => c.completed && !c.claimed
+    ).length;
+    const completedChaptersCount = chapters.filter((c) => c.completed).length;
+    const claimedChaptersCount = chapters.filter((c) => c.claimed).length;
+    return {
+      chapters,
+      loopState,
+      activePerks,
+      honeyCoins,
+      claimableChaptersCount,
+      completedChaptersCount,
+      claimedChaptersCount,
+    };
+  }, [loopVersion, bondVersion, open]);
+
+  const handleClaimChapter = useCallback(
+    (chapterNum: number, chapterTitle: string) => {
+      const res = claimMainStoryChapterReward(chapterNum);
+      if (!res.ok) {
+        soundEngine.playClick();
+        return;
+      }
+      soundEngine.playSecretUnlock();
+      refreshProfile();
+      flashActionToast(
+        `已领取「${chapterTitle}」章节奖励 +${res.rewardCoins} 蜜罐币！`,
+        'gold'
+      );
+    },
+    [refreshProfile, flashActionToast]
+  );
+
+  const handleBuildProject = useCallback(
+    (projectId: ProsperityProjectId, projectName: string) => {
+      const res = purchaseProsperityProject(projectId);
+      if (!res.ok) {
+        soundEngine.playClick();
+        if (res.reason === 'insufficient_coins') {
+          flashActionToast(
+            `蜜罐币不足！建设「${projectName}」需要 ${res.cost} 蜜罐币（当前 ${res.coinsLeft}）`,
+            'warn'
+          );
+        }
+        return;
+      }
+      soundEngine.playLevelUp();
+      refreshProfile();
+      flashActionToast(
+        `投资成功！「${projectName}」已正式落成（消耗 ${res.cost} 蜜罐币）`,
+        'gold'
+      );
+    },
+    [refreshProfile, flashActionToast]
+  );
 
   const handleEquipTitle = useCallback(
     (title: PassportTitleDef, unlocked: boolean) => {
@@ -579,8 +690,102 @@ export function TownPassportModal({
           </div>
         </div>
 
-        {/* ==================== Open Two-Page Passport Spread ==================== */}
+        {/* ==================== Passport Page Switcher Bar ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] bg-[#ebd1a1] px-4 py-2 sm:px-5">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="护照分页">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'archive'}
+              data-active={activeTab === 'archive' ? 'true' : undefined}
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('archive');
+              }}
+              className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
+                activeTab === 'archive' ? 'px-btn-accent' : ''
+              }`}
+            >
+              <PixelUiIcon name="passport" size={13} />
+              <span>护照档案 &amp; 称号</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'story'}
+              data-active={activeTab === 'story' ? 'true' : undefined}
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('story');
+              }}
+              className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
+                activeTab === 'story' ? 'px-btn-accent' : ''
+              }`}
+            >
+              <PixelUiIcon name="book" size={13} />
+              <span>五章主线</span>
+              <span className="font-mono text-[10px] opacity-85">
+                ({gameplaySnapshot.completedChaptersCount}/{gameplaySnapshot.chapters.length})
+              </span>
+              {gameplaySnapshot.claimableChaptersCount > 0 && (
+                <span className="border border-[var(--px-ink)] bg-[#dc2626] px-1 text-[9px] font-black text-white">
+                  +{gameplaySnapshot.claimableChaptersCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'prosperity'}
+              data-active={activeTab === 'prosperity' ? 'true' : undefined}
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('prosperity');
+              }}
+              className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
+                activeTab === 'prosperity' ? 'px-btn-accent' : ''
+              }`}
+            >
+              <PixelUiIcon name="crown" size={13} />
+              <span>城镇繁荣 &amp; 特权</span>
+              <span className="font-mono text-[10px] opacity-85">
+                ({gameplaySnapshot.loopState.builtProjects.length}/{TOWN_PROSPERITY_PROJECTS.length})
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="px-plate inline-flex items-center gap-1 !py-0.5 text-[11px]">
+              <PixelUiIcon name="honey" size={12} />
+              <span className="tabular-nums">
+                {gameplaySnapshot.honeyCoins.toLocaleString()} 蜜罐币
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* ==================== Scrollable Passport Body ==================== */}
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+          {actionToast && (
+            <div
+              className={`mb-3 flex items-center gap-1.5 border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black ${
+                actionToast.tone === 'warn'
+                  ? 'bg-[#fee2e2] text-[#991b1b]'
+                  : 'bg-[#fef08a] text-[#3b210e]'
+              }`}
+            >
+              <PixelUiIcon
+                name={actionToast.tone === 'warn' ? 'warning' : 'sparkle'}
+                size={14}
+              />
+              <span>{actionToast.text}</span>
+            </div>
+          )}
+
+          {activeTab === 'archive' && (
+          <>
           <div className="relative grid grid-cols-1 border-2 border-[var(--px-ink)] bg-[#fdf6e3] lg:grid-cols-2">
             {/* Central Stitched Book Spine (Desktop) */}
             <div
@@ -1073,6 +1278,383 @@ export function TownPassportModal({
               })}
             </div>
           </section>
+          </>
+          )}
+
+          {/* ==================== PAGE 04: 5-Chapter Main Story Tracker ==================== */}
+          {activeTab === 'story' && (
+            <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5">
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+                <div className="flex items-center gap-2">
+                  <PixelUiIcon name="book" size={16} />
+                  <div>
+                    <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                      PAGE 04 · 五章主线手账
+                    </h3>
+                    <p className="text-[11px] font-semibold text-[#754a26]">
+                      推进田园羁绊、外域怪谈、地牢试炼与终局殿堂，领取丰厚蜜罐币赏金
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-plate !py-0.5 font-mono text-[10px]">
+                    已达成 {gameplaySnapshot.completedChaptersCount} / {gameplaySnapshot.chapters.length}
+                  </span>
+                  <span className="px-plate !py-0.5 font-mono text-[10px]">
+                    已领奖 {gameplaySnapshot.claimedChaptersCount} / {gameplaySnapshot.chapters.length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {gameplaySnapshot.chapters.map((ch) => {
+                  const pct = Math.max(
+                    0,
+                    Math.min(100, Math.round((ch.current / Math.max(1, ch.target)) * 100))
+                  );
+                  const canClaim = ch.completed && !ch.claimed;
+
+                  return (
+                    <div
+                      key={ch.chapter}
+                      className={`px-card flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                        ch.claimed
+                          ? 'bg-[#eefce8]/90'
+                          : canClaim
+                            ? 'ring-2 ring-[#f59e0b] ring-inset'
+                            : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-2 py-0.5 font-mono text-[10px] font-black ${
+                              ch.claimed
+                                ? 'bg-[#3bb873] text-[#052e16]'
+                                : canClaim
+                                  ? 'bg-[#fde047] text-[#451a03]'
+                                  : 'bg-[#e7d6b5] text-[#5c3010]'
+                            }`}
+                          >
+                            <PixelUiIcon
+                              name={ch.claimed ? 'check' : canClaim ? 'sparkle' : 'compass'}
+                              size={11}
+                            />
+                            <span>CH.0{ch.chapter}</span>
+                          </span>
+                          <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
+                            {ch.title}
+                          </h4>
+                          <span className="text-[10px] font-bold text-[#92400e]">
+                            · {ch.subtitle}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] font-semibold text-[#5c3518]">
+                          目标：{ch.objective}
+                        </p>
+
+                        {/* 16-Bit Segmented Progress Bar */}
+                        <div className="flex items-center gap-2">
+                          <div className="px-bar h-2.5 flex-1">
+                            <div
+                              className="px-bar-fill transition-all duration-300"
+                              style={{
+                                width: `${Math.max(ch.current > 0 ? 6 : 0, pct)}%`,
+                                backgroundColor: ch.claimed
+                                  ? '#22c55e'
+                                  : ch.completed
+                                    ? '#f59e0b'
+                                    : '#d97706',
+                              }}
+                            />
+                          </div>
+                          <span className="shrink-0 font-mono text-[11px] font-black text-[#78350f] tabular-nums">
+                            {ch.current} / {ch.target}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Reward Badge & Claim Action */}
+                      <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-dashed border-[#c8a26a] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                        <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-xs font-black text-[#78350f]">
+                          <span>+{ch.rewardCoins}</span>
+                          <PixelUiIcon name="honey" size={12} />
+                        </span>
+
+                        {ch.claimed ? (
+                          <span className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-2.5 py-1 text-[11px] font-black text-[#14532d]">
+                            <PixelUiIcon name="check" size={12} />
+                            <span>已领取</span>
+                          </span>
+                        ) : canClaim ? (
+                          <button
+                            type="button"
+                            onClick={() => handleClaimChapter(ch.chapter, ch.title)}
+                            className="px-btn px-btn-accent !min-h-[30px] !px-3 text-xs"
+                          >
+                            <PixelUiIcon name="chest" size={13} />
+                            <span>领取奖励</span>
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 border-2 border-dashed border-[#b88246] bg-[#f4e8ce] px-2.5 py-1 text-[11px] font-bold text-[#754a26]">
+                            <PixelUiIcon name="clock" size={11} />
+                            <span>进行中</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* ==================== PAGE 05: Town Prosperity Coin Sinks & 7 Friend Passive Perks ==================== */}
+          {activeTab === 'prosperity' && (
+            <div className="space-y-4">
+              {/* TOP: 5 Town Prosperity Coin-Sink Projects */}
+              <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+                  <div className="flex items-center gap-2">
+                    <PixelUiIcon name="crown" size={16} />
+                    <div>
+                      <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                        PAGE 05 · 城镇繁荣建设投资
+                      </h3>
+                      <p className="text-[11px] font-semibold text-[#754a26]">
+                        投入蜜罐币点亮小镇永久地标景观与全局冒险收益加成
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {gameplaySnapshot.activePerks.prosperityDiscountMult < 1 && (
+                      <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                        <PixelUiIcon name="sparkle" size={11} />
+                        <span>
+                          崔铭哲贵宾{' '}
+                          {Math.round(gameplaySnapshot.activePerks.prosperityDiscountMult * 10)} 折生效
+                        </span>
+                      </span>
+                    )}
+                    <span className="px-plate !py-0.5 font-mono text-[10px]">
+                      已落成 {gameplaySnapshot.loopState.builtProjects.length} /{' '}
+                      {TOWN_PROSPERITY_PROJECTS.length}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {TOWN_PROSPERITY_PROJECTS.map((proj) => {
+                    const isBuilt = gameplaySnapshot.loopState.builtProjects.includes(proj.id);
+                    const liveCost = getProsperityProjectCost(proj.id);
+                    const hasDiscount = liveCost < proj.baseCost;
+                    const canAfford = gameplaySnapshot.honeyCoins >= liveCost;
+
+                    return (
+                      <div
+                        key={proj.id}
+                        className={`px-card flex flex-col justify-between gap-2.5 p-3 ${
+                          isBuilt
+                            ? 'bg-[#fef9c3]/90 ring-2 ring-[#d97706]/80 ring-inset'
+                            : ''
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                                  isBuilt ? 'bg-[#fde047]' : 'bg-[#fef3c7]'
+                                }`}
+                              >
+                                <PixelUiIcon
+                                  name={PROSPERITY_PROJECT_ICON_MAP[proj.id]}
+                                  size={16}
+                                />
+                              </span>
+                              <div className="min-w-0">
+                                <h4 className="truncate text-xs font-black text-[#2e1809] sm:text-sm">
+                                  {proj.name}
+                                </h4>
+                                <p className="text-[10px] font-semibold text-[#754a26]">
+                                  {proj.visualEffect}
+                                </p>
+                              </div>
+                            </div>
+
+                            {isBuilt && (
+                              <span className="inline-flex shrink-0 rotate-[-3deg] items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f] shadow-[1px_1px_0_#78350f]">
+                                <PixelUiIcon name="check" size={11} />
+                                <span>已落成</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 border border-[#c8a26a] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold text-[#78350f]">
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>{proj.bonusSummary}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                            <PixelUiIcon name="honey" size={13} />
+                            <span className="font-mono tabular-nums">{liveCost}</span>
+                            {hasDiscount && (
+                              <>
+                                <span className="font-mono text-[10px] font-bold text-[#9a7247] line-through tabular-nums">
+                                  {proj.baseCost}
+                                </span>
+                                <span className="border border-[#d97706] bg-[#fef3c7] px-1 py-0.5 text-[9px] font-black text-[#b45309]">
+                                  崔铭哲折扣
+                                </span>
+                              </>
+                            )}
+                          </div>
+
+                          {isBuilt ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#b45309]">
+                              <PixelUiIcon name="crown" size={12} />
+                              <span>永久生效中</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleBuildProject(proj.id, proj.name)}
+                              className={`px-btn !min-h-[28px] !px-3 text-[11px] ${
+                                canAfford ? 'px-btn-accent' : 'opacity-70'
+                              }`}
+                            >
+                              <PixelUiIcon name="coin" size={12} />
+                              <span>投资建设</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* BOTTOM: 7 Core Friend Passive Perks Live Status Table */}
+              <section
+                data-bond-version={bondVersion}
+                className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5"
+              >
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+                  <div className="flex items-center gap-2">
+                    <PixelUiIcon name="heart" size={16} />
+                    <div>
+                      <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                        7 位核心亲友专属被动特权总览
+                      </h3>
+                      <p className="text-[11px] font-semibold text-[#754a26]">
+                        羁绊达 Lv.3 激活初阶特权，达 Lv.5 解锁满级终极特权（赠送自制最爱料理冲级最快）
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-plate !py-0.5 font-mono text-[10px]">
+                    已激活 {gameplaySnapshot.activePerks.unlockedCount} /{' '}
+                    {gameplaySnapshot.activePerks.details.length} · 满级{' '}
+                    {gameplaySnapshot.activePerks.maxedCount}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto border-2 border-[#b88246] bg-[#fffaf0]">
+                  <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b-2 border-[#b88246] bg-[#ebd1a1] text-[11px] font-black text-[#3b210e]">
+                        <th className="px-3 py-2">核心亲友</th>
+                        <th className="px-3 py-2">羁绊等级</th>
+                        <th className="px-3 py-2">专属被动特权</th>
+                        <th className="px-3 py-2">当前生效状态</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {gameplaySnapshot.activePerks.details.map((row) => {
+                        const isMax = row.tier === 2;
+                        const isHalf = row.tier === 1;
+                        return (
+                          <tr
+                            key={row.perk.friendId}
+                            className={`border-b border-dashed border-[#d4b078] last:border-b-0 ${
+                              isMax
+                                ? 'bg-[#fef9c3]/75'
+                                : isHalf
+                                  ? 'bg-[#fffbeb]/80'
+                                  : ''
+                            }`}
+                          >
+                            <td className="px-3 py-2">
+                              <div className="flex items-center gap-2">
+                                <PixelPortrait
+                                  npcId={row.perk.friendId}
+                                  speakerName={row.perk.friendName}
+                                  expression={isMax ? 'happy' : isHalf ? 'happy' : 'neutral'}
+                                  size="sm"
+                                  tone={isMax ? 'amber' : 'wood'}
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-black text-[#2e1809]">
+                                    {row.perk.friendName}
+                                  </div>
+                                  <div className="text-[10px] font-semibold text-[#754a26]">
+                                    最爱：{row.perk.favoriteDishLabel}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2">
+                              <span
+                                className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                                  isMax
+                                    ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
+                                    : isHalf
+                                      ? 'border-[#d97706] bg-[#fef3c7] text-[#92400e]'
+                                      : 'border-[#c8a26a] bg-[#f4e8ce] text-[#754a26]'
+                                }`}
+                              >
+                                <PixelUiIcon name="heart" size={10} />
+                                <span>Lv.{row.level}</span>
+                              </span>
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="font-black text-[#3b210e]">
+                                {row.perk.perkTitle}
+                              </div>
+                              <div className="mt-0.5 text-[10px] font-semibold text-[#754a26]">
+                                Lv.3: {row.perk.lv3Summary} · Lv.5: {row.perk.lv5Summary}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2">
+                              {isMax ? (
+                                <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                                  <PixelUiIcon name="crown" size={11} />
+                                  <span>Lv.5 满级生效 · {row.perk.lv5Summary}</span>
+                                </span>
+                              ) : isHalf ? (
+                                <span className="inline-flex items-center gap-1 border border-[#d97706] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#92400e]">
+                                  <PixelUiIcon name="star" size={11} />
+                                  <span>Lv.3 生效中 · {row.perk.lv3Summary}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 border border-dashed border-[#b88246] bg-[#f4e8ce] px-2 py-0.5 text-[10px] font-bold text-[#754a26]">
+                                  <PixelUiIcon name="lock" size={10} />
+                                  <span>{row.activeLabel}</span>
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
         </div>
 
         {/* ==================== Warm-Oak Footer Strip ==================== */}

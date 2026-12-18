@@ -11,6 +11,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
@@ -229,7 +230,7 @@ function pickLine(lines: readonly string[]): string {
 
 const DEALER_LINES = {
   welcome: [
-    '欢迎光临东东茶馆！选好注码，阿东这就给你切牌～',
+    `欢迎光临${EDITION.isPureGame ? '福瑞茶馆' : '东东茶馆'}！选好注码，阿东这就给你切牌～`,
     '热茶刚沏好，毛茸茸牌桌已就位！要来一局 21 点吗？',
     '不管带没带蜜罐币，都可以选免费练习局找找手感哦！',
   ],

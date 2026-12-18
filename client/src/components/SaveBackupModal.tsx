@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 import {
   applyCompactSyncData,
   exportCompactSyncCode,
@@ -266,7 +267,10 @@ function validateBackupJson(rawText: string): ParsedValidationResult | ParsedVal
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    return { ok: false, error: 'JSON 格式解析失败，请确认粘贴或导入的是完整的东东小镇存档文件。' };
+    return {
+      ok: false,
+      error: `JSON 格式解析失败，请确认粘贴或导入的是完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档文件。`,
+    };
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -277,7 +281,7 @@ function validateBackupJson(rawText: string): ParsedValidationResult | ParsedVal
   if (record.app !== BACKUP_APP_ID) {
     return {
       ok: false,
-      error: `存档校验失败：app 字段必须为 "${BACKUP_APP_ID}"（当前文件不是东东小镇官方备份）。`,
+      error: `存档校验失败：app 字段必须为 "${BACKUP_APP_ID}"（当前文件不是${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}官方备份）。`,
     };
   }
 
@@ -628,7 +632,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       refreshHonorCard();
       downloadHonorCardPng();
       soundEngine.playSecretUnlock();
-      setExportNotice('已下载高清 960×540 纯像素《东东的小屋》荣耀名片 PNG！');
+      setExportNotice(`已下载高清 960×540 纯像素${EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}荣耀名片 PNG！`);
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
       exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
     } catch {
@@ -735,7 +739,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   id="save-backup-vault-title"
                   className="truncate text-base font-black tracking-wide text-[#fef3c7] sm:text-lg"
                 >
-                  东东小镇 · 全站存档备份与云端迁移舱
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 全站存档备份与云端迁移舱
                 </h2>
                 <span className="px-badge hidden sm:inline-flex">
                   <PixelUiIcon name="shield" size={13} />
@@ -818,7 +822,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-black text-emerald-950">
-                      存档安全恢复成功！已写入 {restoreResult.restoredCount} 项东东小镇档案
+                      存档安全恢复成功！已写入 {restoreResult.restoredCount} 项{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}档案
                     </div>
                     <p className="mt-0.5 text-[11px] font-medium text-emerald-900">
                       来源：{restoreResult.sourceName} · 恢复体积 {formatKb(restoreResult.restoredBytes)}
@@ -1070,7 +1074,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       value={pasteText}
                       onChange={(e) => setPasteText(e.target.value)}
                       rows={4}
-                      placeholder='在此粘贴完整的东东小镇存档 JSON（例如 {"version":1,"app":"dongdong-cabin","exportedAt":...,"data":{...}}）'
+                      placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（例如 {"version":1,"app":"dongdong-cabin","exportedAt":...,"data":{...}}）`}
                       className="w-full resize-y border-2 border-[var(--px-ink)] bg-[#fffdf5] p-2 font-mono text-[11px] text-[#3b210e] placeholder:text-[#8c5a2b]/65 focus:outline-none"
                     />
                     <div className="flex items-center justify-between gap-2">
@@ -1314,7 +1318,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 <div className="flex items-center gap-2">
                   <PixelUiIcon name="passport" size={16} />
                   <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                    《东东的小屋》纯像素荣耀名片 PNG（960×540）
+                    {EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}纯像素荣耀名片 PNG（960×540）
                   </h3>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -1331,7 +1335,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 {honorCardUrl ? (
                   <img
                     src={honorCardUrl}
-                    alt="《东东的小屋》深渊与小镇荣耀名片"
+                    alt={EDITION.isPureGame ? '《福瑞小镇》深渊与小镇荣耀名片' : '《东东的小屋》深渊与小镇荣耀名片'}
                     className="block h-auto w-full"
                     style={{ imageRendering: 'pixelated' }}
                   />

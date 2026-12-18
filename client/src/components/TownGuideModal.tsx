@@ -13,6 +13,55 @@ function cleanGuideHighlight(raw: string): string {
     .trim();
 }
 
+const ZONE_PIXEL_ICON: Record<WorldZone, PixelUiIconName> = {
+  pond: 'rain',
+  farm: 'sun',
+  yard: 'door',
+  station: 'compass',
+  seaside: 'rain',
+  hotspring: 'spring',
+  market: 'firework',
+  living: 'decor',
+  loft: 'gamepad',
+  sunroom: 'star',
+  arcade: 'arcade',
+  dungeon: 'dungeon',
+  dorm: 'skull',
+  train: 'compass',
+  school: 'books',
+  zhaosheng: 'hall',
+  fortress: 'shield',
+  barn: 'paw',
+  windmill: 'settings',
+  school_interior: 'book',
+  zhaosheng_interior: 'crown',
+  seaside_cafe: 'honey',
+  lighthouse_interior: 'star',
+  lighthouse_mystery: 'sparkle',
+  aurora: 'winter',
+  snowstorm_manor: 'winter',
+  maple_town: 'autumn',
+  maple_parade: 'firework',
+  zoo_plaza: 'paw',
+  midnight_zoo: 'warning',
+  coral_island: 'summer',
+  ghost_ship: 'compass',
+  fortress_interior: 'shield',
+  ramen_interior: 'honey',
+  magic_shop_interior: 'wand',
+  tavern_interior: 'hall',
+};
+
+function getGuideZoneDesc(zone: (typeof WORLD_ZONES)[number]): string {
+  if (!EDITION.isPureGame) return zone.desc;
+  if (zone.id === 'yard') return '福瑞小镇木屋正门与信箱';
+  if (zone.id === 'living') return '百变家具主题、图鉴书架与神秘宝箱';
+  if (zone.id === 'arcade') {
+    return '可漫步实体像素游艺厅：多台微缩街机、赛车座舱、弹珠台、酒馆牌桌与桌游雅座，点击即玩全部内置游戏！';
+  }
+  return zone.desc;
+}
+
 export type TownGuideModalKey =
   | 'arcade'
   | 'trophy'
@@ -64,8 +113,14 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   yard: {
     badge: '户外景区',
-    tagline: '东东小屋的正门广场、烟花秀、巡游NPC与拍立得取景地',
-    highlights: ['🏡 推门进入温馨木屋', '🎆 互动烟花秀 & 📰 东东小镇日报', '🌸☀️🍁❄️ 四季切换 & 📸 拍立得'],
+    tagline: EDITION.isPureGame
+      ? '福瑞小屋的正门广场、烟花秀、巡游NPC与拍立得取景地'
+      : '东东小屋的正门广场、烟花秀、巡游NPC与拍立得取景地',
+    highlights: [
+      '推门进入温馨木屋',
+      EDITION.isPureGame ? '互动烟花秀 & 福瑞小镇日报' : '互动烟花秀 & 东东小镇日报',
+      '四季切换 & 拍立得',
+    ],
     accentBorder: 'border-amber-700/40',
     accentBg: 'bg-amber-100/80',
     accentText: 'text-amber-900',
@@ -97,7 +152,11 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   market: {
     badge: '户外景区',
     tagline: '灯火通明的福瑞夜市：拉面馆、风语酒馆（含扭蛋机）、RF魔导屋与实体电玩城',
-    highlights: ['🍜 拉面馆 & 海獭奶茶小馆', '🍺 风语酒馆（凌巽委托板 + 16款扭蛋机）', '🕹️ 实体像素电玩城（29款内置游戏）'],
+    highlights: [
+      '拉面馆 & 海獭奶茶小馆',
+      '风语酒馆（凌巽委托板 + 16款扭蛋机）',
+      EDITION.hasStudyFeatures ? '实体像素电玩城（29款内置游戏）' : '实体像素电玩城（25款内置游戏）',
+    ],
     accentBorder: 'border-orange-700/40',
     accentBg: 'bg-orange-100/80',
     accentText: 'text-orange-900',
@@ -105,7 +164,11 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   living: {
     badge: '小屋室内',
     tagline: '6大风格自由混搭的百变客厅、厨房与神秘木箱',
-    highlights: ['🛋️ 6套主题 · 🎲 8槽位随机混搭', '🍳 12道像素料理厨房', '🔐 神秘木箱与笔记书架'],
+    highlights: [
+      '6套主题 · 8槽位随机混搭',
+      '12道像素料理厨房',
+      EDITION.hasStudyFeatures ? '神秘木箱与笔记书架' : '神秘木箱与图鉴书架',
+    ],
     accentBorder: 'border-amber-800/45',
     accentBg: 'bg-amber-100/90',
     accentText: 'text-amber-950',
@@ -113,23 +176,29 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   loft: {
     badge: '小屋室内',
     tagline: '私藏游戏机名片墙、复古街机与天窗观星阁',
-    highlights: ['🎮 主机名片墙 & 游戏档案', '🕹️ 阁楼街机与点唱机', '🔭 阁楼望远镜夜观星空'],
+    highlights: ['主机名片墙 & 游戏档案', '阁楼街机与点唱机', '阁楼望远镜夜观星空'],
     accentBorder: 'border-indigo-700/40',
     accentBg: 'bg-indigo-100/80',
     accentText: 'text-indigo-900',
   },
   sunroom: {
     badge: '安全乡展馆',
-    tagline: '穹顶黄铜天文望远镜与东东全站成就、海洋标本、怪谈档案展厅',
-    highlights: ['🔭 穹顶望远镜观星许愿 & 旋转星象仪', '⚔️ 传奇兵器奖杯与贝壳鱼获玻璃展柜', '🗂️ K404 怪谈档案柜与星夜茶座'],
+    tagline: EDITION.isPureGame
+      ? '穹顶黄铜天文望远镜与全站成就、海洋标本、怪谈档案展厅'
+      : '穹顶黄铜天文望远镜与东东全站成就、海洋标本、怪谈档案展厅',
+    highlights: ['穹顶望远镜观星许愿 & 旋转星象仪', '传奇兵器奖杯与贝壳鱼获玻璃展柜', 'K404 怪谈档案柜与星夜茶座'],
     accentBorder: 'border-indigo-700/45',
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
   },
   arcade: {
     badge: '小屋室内',
-    tagline: '可漫步实体像素游艺厅：16台微缩街机、赛车座舱、牌桌与刷题桌',
-    highlights: ['🕹️ 18台微缩可互动机台直达29款游戏', '🏎️ OutRun赛车舱 / 🔮 弹珠台 / 🌌 3D跑酷舱', '📐 吉米多维奇 / 💻 力扣100 / 🎓 计科抢答台'],
+    tagline: EDITION.hasStudyFeatures
+      ? '可漫步实体像素游艺厅：16台微缩街机、赛车座舱、牌桌与刷题桌'
+      : '可漫步实体像素游艺厅：微缩街机、赛车座舱、弹珠台与桌游牌桌',
+    highlights: EDITION.hasStudyFeatures
+      ? ['18台微缩可互动机台直达29款游戏', 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '吉米多维奇 / 力扣100 / 计科抢答台']
+      : ['多台微缩可互动机台直达25款游戏', 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '棋牌茶馆 / 街机经典 / 节奏音游'],
     accentBorder: 'border-fuchsia-700/45',
     accentBg: 'bg-fuchsia-100/85',
     accentText: 'text-fuchsia-950',
@@ -161,7 +230,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   school: {
     badge: '剧情副本',
     tagline: '绒谷第一学园 · 《重启高三》剧情副本',
-    highlights: ['🦊 化身银耳雪狐「苏晴」，重返高考前十四天追查离奇谜团', '🎭 亲手走位探索 + 角色悬浮气泡演出 + 毒舌副本系统吐槽', '💀 收集13种花式死亡图鉴 · 通关赢 +120 🍯 与专属荣誉匾'],
+    highlights: ['化身银耳雪狐「苏晴」，重返高考前十四天追查离奇谜团', '亲手走位探索 + 角色悬浮气泡演出 + 毒舌副本系统吐槽', '收集13种花式死亡图鉴 · 通关赢 +120 蜜罐币与专属荣誉匾'],
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
     accentText: 'text-sky-950',
@@ -169,7 +238,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   zhaosheng: {
     badge: '剧情副本',
     tagline: '昭盛绒光集团大楼 · 《真假千金》剧情副本',
-    highlights: ['🐆 化身阔别二十年归来的曜石黑豹「沈昭宁」，直面豪门暗流', '🎭 亲手走位搜证 + 步步为营的商战抉择与惊艳反转', '👑 收集14种花式死亡图鉴 · 通关赢 +150 🍯 与专属荣誉金印'],
+    highlights: ['化身阔别二十年归来的曜石黑豹「沈昭宁」，直面豪门暗流', '亲手走位搜证 + 步步为营的商战抉择与惊艳反转', '收集14种花式死亡图鉴 · 通关赢 +150 蜜罐币与专属荣誉金印'],
     accentBorder: 'border-violet-700/50',
     accentBg: 'bg-violet-100/85',
     accentText: 'text-violet-950',
@@ -177,7 +246,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   fortress: {
     badge: '剧情副本',
     tagline: '雾岭三层老宅堡垒 · 《末世重生》剧情副本',
-    highlights: ['🐕 化身重返灾前72小时的德牧「林越」，联手林爷爷守卫家园', '🧟 争分夺秒筹备物资与防线，在丧尸危机中走出绝境', '🛡️ 收集14种花式死亡图鉴 · 通关赢 +150 🍯 与专属钢铁盾'],
+    highlights: ['化身重返灾前72小时的德牧「林越」，联手林爷爷守卫家园', '争分夺秒筹备物资与防线，在丧尸危机中走出绝境', '收集14种花式死亡图鉴 · 通关赢 +150 蜜罐币与专属钢铁盾'],
     accentBorder: 'border-teal-700/50',
     accentBg: 'bg-teal-100/85',
     accentText: 'text-teal-950',
@@ -185,7 +254,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   barn: {
     badge: '可进建筑',
     tagline: '农场红谷仓内部 · 挤鲜奶与草垛小憩',
-    highlights: ['🐄 拜访室内专属 NPC 花牛大婶「奶糖」领每日欢迎赏金', '🥛 挤鲜奶/打奶油互动 + 摸摸奶牛小绵羊', '🌾 坐在软绵绵干草垛上歇脚听谷仓风声'],
+    highlights: ['拜访室内专属 NPC 花牛大婶「奶糖」领每日欢迎赏金', '挤鲜奶/打奶油互动 + 摸摸奶牛小绵羊', '坐在软绵绵干草垛上歇脚听谷仓风声'],
     accentBorder: 'border-rose-700/50',
     accentBg: 'bg-rose-100/85',
     accentText: 'text-rose-950',
@@ -193,7 +262,11 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   windmill: {
     badge: '可进建筑',
     tagline: '农场风车塔内部 · 旋转木齿轮与石磨',
-    highlights: ['🐐 拜访山羊老技师「风伯」了解风车传动机械', '⚙️ 转动石磨磨小麦触发金灿灿麦粉粒子', '🪟 凭窗远眺东东绒谷田野风光'],
+    highlights: [
+      '拜访山羊老技师「风伯」了解风车传动机械',
+      '转动石磨磨小麦触发金灿灿麦粉粒子',
+      EDITION.isPureGame ? '凭窗远眺福瑞绒谷田野风光' : '凭窗远眺东东绒谷田野风光',
+    ],
     accentBorder: 'border-amber-700/50',
     accentBg: 'bg-amber-100/85',
     accentText: 'text-amber-950',
@@ -233,7 +306,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   lighthouse_mystery: {
     badge: '纯剧情推理',
     tagline: '《雾海灯塔 · 守夜人回声》4 层古灯塔探秘',
-    highlights: ['🗼 自由攀登 4 层灯塔搜集 5 件关键航海线索', '💬 悬浮气泡福瑞角色剧场演绎，无死亡惩罚轻松推理', '✨ 通关点亮星穹菲涅尔棱镜并赢得 +160 🍯'],
+    highlights: ['自由攀登 4 层灯塔搜集 5 件关键航海线索', '悬浮气泡福瑞角色剧场演绎，无死亡惩罚轻松推理', '通关点亮星穹菲涅尔棱镜并赢得 +160 蜜罐币'],
     accentBorder: 'border-blue-700/50',
     accentBg: 'bg-blue-100/85',
     accentText: 'text-blue-950',
@@ -241,7 +314,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   aurora: {
     badge: '北方雪镇',
     tagline: '极光雪松镇 · 极光飘带与冬日童话雪镇',
-    highlights: ['🦊 拜访雪狐霜糖、北极熊冰岩与企鹅滑冰教练圆滚滚', '☕ 热可可木屋品热饮、冰湖畔长椅赏极光、敲雪松钟楼', '🏰 踏上雪岭通往经典《暴风雪山庄》古堡密室副本'],
+    highlights: ['拜访雪狐霜糖、北极熊冰岩与企鹅滑冰教练圆滚滚', '热可可木屋品热饮、冰湖畔长椅赏极光、敲雪松钟楼', '踏上雪岭通往经典《暴风雪山庄》古堡密室副本'],
     accentBorder: 'border-cyan-600/50',
     accentBg: 'bg-cyan-50/90',
     accentText: 'text-cyan-950',
@@ -249,7 +322,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   snowstorm_manor: {
     badge: '经典推理',
     tagline: '《暴风雪山庄 · 雪松古堡密室录》6 房搜证剧场',
-    highlights: ['🏰 暴风雪封锁的 6 间古堡密室自由漫步探索与搜证', '🔍 访谈 5 位福瑞宾客记录侦探手账，零惩罚纯剧情推理', '🌅 揭开极光星晶怀表真相，赢雪庄名侦探勋章与 +200 🍯'],
+    highlights: ['暴风雪封锁的 6 间古堡密室自由漫步探索与搜证', '访谈 5 位福瑞宾客记录侦探手账，零惩罚纯剧情推理', '揭开极光星晶怀表真相，赢雪庄名侦探勋章与 +200 蜜罐币'],
     accentBorder: 'border-violet-700/50',
     accentBg: 'bg-violet-100/85',
     accentText: 'text-violet-950',
@@ -257,7 +330,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   maple_town: {
     badge: '东方秋镇',
     tagline: '赤枫古镇 · 红叶锦鲤拱桥与升空天灯',
-    highlights: ['🦊 拜访赤狐巫女绯樱、柴犬团子丸与浣熊油纸君', '🍡 团子丸鲷鱼烧抹茶摊暖心小坐、古社挂祈愿绘马', '🏮 穿过夜行鸟居直通《赤枫百鬼夜行》规则怪谈副本'],
+    highlights: ['拜访赤狐巫女绯樱、柴犬团子丸与浣熊油纸君', '团子丸鲷鱼烧抹茶摊暖心小坐、古社挂祈愿绘马', '穿过夜行鸟居直通《赤枫百鬼夜行》规则怪谈副本'],
     accentBorder: 'border-red-700/50',
     accentBg: 'bg-red-50/90',
     accentText: 'text-red-950',
@@ -265,7 +338,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   maple_parade: {
     badge: '规则怪谈',
     tagline: '《赤枫百鬼夜行 · 红灯笼守则录》5 景民俗探秘',
-    highlights: ['🏮 漫步 5 处灯火秋巷搜集 6 条红灯笼守则线索', '🦊 悬浮气泡福瑞民俗剧场，零死亡惩罚轻松沉浸推理', '🌕 点亮月见主灯护送百灯归队，赢 +180 🍯'],
+    highlights: ['漫步 5 处灯火秋巷搜集 6 条红灯笼守则线索', '悬浮气泡福瑞民俗剧场，零死亡惩罚轻松沉浸推理', '点亮月见主灯护送百灯归队，赢 +180 蜜罐币'],
     accentBorder: 'border-rose-700/50',
     accentBg: 'bg-rose-100/85',
     accentText: 'text-rose-950',
@@ -273,7 +346,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   midnight_zoo: {
     badge: '规则怪谈',
     tagline: '《404 午夜动物园 · 守则怪谈漫游》5 区月夜搜证',
-    highlights: ['🦁 自由探索 5 大月光展区，辨析真假《园区游客守则》', '🐋 探访神秘幽蓝鲸鱼水族馆与白狮广场，访谈 5 位职员', '🌅 揭开午夜试映真相，赢 +200 🍯 蜜罐币'],
+    highlights: ['自由探索 5 大月光展区，辨析真假《园区游客守则》', '探访神秘幽蓝鲸鱼水族馆与白狮广场，访谈 5 位职员', '揭开午夜试映真相，赢 +200 蜜罐币'],
     accentBorder: 'border-indigo-700/50',
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
@@ -281,7 +354,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   coral_island: {
     badge: '热带群岛',
     tagline: '珊瑚珍珠岛 · 荧光蓝海夜潮与热带椰林',
-    highlights: ['🦜 拜访鹦鹉调饮师彩羽、海龟船匠青壳与海豚泡泡', '🥥 彩羽椰汁吧小坐喝冰椰汁、巨型珍珠贝壳祈愿', '⛵ 登上栈桥幽灵帆船开启《星潮幽灵船》航海推理副本'],
+    highlights: ['拜访鹦鹉调饮师彩羽、海龟船匠青壳与海豚泡泡', '彩羽椰汁吧小坐喝冰椰汁、巨型珍珠贝壳祈愿', '登上栈桥幽灵帆船开启《星潮幽灵船》航海推理副本'],
     accentBorder: 'border-teal-600/50',
     accentBg: 'bg-teal-50/90',
     accentText: 'text-teal-950',
@@ -289,7 +362,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   ghost_ship: {
     badge: '航海推理',
     tagline: '《星潮幽灵船 · 珍珠罗盘航海录》5 层古帆船探秘',
-    highlights: ['🏴‍☠️ 自由穿梭 5 层古帆船舱室搜集 6 件星潮航海证物', '🐋 与虎鲸船长墨潮、红狐大副赤帆等 5 位船员互动演绎', '🌅 重聚珍珠星核扬帆起航，赢 +200 🍯'],
+    highlights: ['自由穿梭 5 层古帆船舱室搜集 6 件星潮航海证物', '与虎鲸船长墨潮、红狐大副赤帆等 5 位船员互动演绎', '重聚珍珠星核扬帆起航，赢 +200 蜜罐币'],
     accentBorder: 'border-cyan-700/50',
     accentBg: 'bg-cyan-100/85',
     accentText: 'text-cyan-950',
@@ -362,9 +435,11 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'dailynews',
     icon: 'news',
-    title: '东东小镇日报',
+    title: EDITION.isPureGame ? '福瑞小镇日报' : '东东小镇日报',
     category: '每日精选',
-    desc: '东东小镇日报每日推送今日主打街机、100 道计科期末真题（10 大科目）复习精选、每日打卡清单与小镇彩蛋！',
+    desc: EDITION.hasStudyFeatures
+      ? '东东小镇日报每日推送今日主打街机、100 道计科期末真题（10 大科目）复习精选、每日打卡清单与小镇彩蛋！'
+      : '福瑞小镇日报每日推送今日主打街机、小镇探险速报、每日打卡清单与小镇彩蛋！',
     badgeText: '今日精选',
     zone: 'yard',
     actionHint: '户外右下角日报',
@@ -381,10 +456,12 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'arcade',
     icon: 'arcade',
-    title: '29 款全品类像素电玩城',
+    title: EDITION.hasStudyFeatures ? '29 款全品类像素电玩城' : '25 款全品类像素电玩城',
     category: '街机娱乐',
-    desc: '集结 6 室机关密室解谜、100 道计科期末真题（10 大科目）、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 29 款内置游戏！',
-    badgeText: '29 款内置游戏',
+    desc: EDITION.hasStudyFeatures
+      ? '集结 6 室机关密室解谜、100 道计科期末真题（10 大科目）、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 29 款内置游戏！'
+      : '集结 6 室机关密室解谜、福瑞霓虹像素弹珠台、星光泡泡龙、21点茶馆、OutRun 像素赛车、3D 星穹滑翔跑酷、躺平发育·猛鬼宿舍、福瑞的地牢冒险等 25 款内置游戏！',
+    badgeText: EDITION.hasStudyFeatures ? '29 款内置游戏' : '25 款内置游戏',
     modal: 'arcade',
   },
   {
@@ -467,7 +544,9 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     icon: 'trophy',
     title: '45 项全球成就殿堂',
     category: '荣誉收藏',
-    desc: '横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 53 项全球成就勋章，达成即可领取蜜罐币！',
+    desc: EDITION.hasStudyFeatures
+      ? '横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 53 项全球成就勋章，达成即可领取蜜罐币！'
+      : '横跨漫游、垂钓、种植、25 款街机、地牢、羁绊与互动NPC的 53 项全球成就勋章，达成即可领取蜜罐币！',
     badgeText: '45 项全球成就',
     modal: 'trophy',
   },
@@ -485,7 +564,9 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     icon: 'mail',
     title: '访客明信片留言墙',
     category: '互动留念',
-    desc: '挑选喜欢的明信片邮票样式，写下一段温暖的串门留言，永久贴在东东小屋的留言墙上。',
+    desc: EDITION.isPureGame
+      ? '挑选喜欢的明信片邮票样式，写下一段温暖的串门留言，永久贴在福瑞小屋的留言墙上。'
+      : '挑选喜欢的明信片邮票样式，写下一段温暖的串门留言，永久贴在东东小屋的留言墙上。',
     badgeText: '手绘明信片',
     modal: 'guestbook',
   },
@@ -500,8 +581,10 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   },
 ];
 
+type ControlKeySpec = string | { label: string; icon: PixelUiIconName };
+
 interface ControlRow {
-  keys: readonly string[];
+  keys: readonly ControlKeySpec[];
   action: string;
   tip?: string;
 }
@@ -510,17 +593,20 @@ const OVERWORLD_CONTROLS: readonly ControlRow[] = [
   { keys: ['W', 'A', 'S', 'D'], action: '移动走动', tip: '亦支持方向键或直接点击地面寻路' },
   { keys: ['E'], action: '交互触发', tip: '靠近家具、NPC、招牌或宝箱时按下' },
   {
-    keys: ['1', '–', '5', '或', '😊'],
+    keys: ['1', '–', '5', '或', { label: '表情', icon: 'emote' }],
     action: '角色像素表情动作',
-    tip: '触发角色像素表情动作（👋 打招呼 / 💖 比心 / 🎵 哼歌 / ✨ 闪耀 / 💤 摸鱼），身旁萌宠会同步联动欢呼，拍立得相机可直接定格！',
+    tip: '触发角色像素表情动作（打招呼 / 比心 / 哼歌 / 闪耀 / 摸鱼），身旁萌宠会同步联动欢呼，拍立得相机可直接定格！',
   },
   {
-    keys: ['🎧 点唱机'],
+    keys: [{ label: '点唱机', icon: 'jukebox' }],
     action: '4 档氛围白噪音混音',
     tip: '窗外细雨 / 暖炉噼啪 / 溪风微浪 / 冬夜风铃，独立氛围音量条自由混音！',
   },
   {
-    keys: ['🖌️ 装修工坊', '🎲 随机混搭'],
+    keys: [
+      { label: '装修工坊', icon: 'decor' },
+      { label: '随机混搭', icon: 'sparkle' },
+    ],
     action: '主题一键灵感混搭',
     tip: '6 套家具主题 4 色色卡与 8 槽位一键灵感混搭！',
   },
@@ -558,13 +644,21 @@ const GUIDE_TABS: {
   { id: 'secrets', icon: 'treasure', label: '彩蛋与解谜线索', shortLabel: '彩蛋线索' },
 ];
 
-function KbdChip({ label }: { label: string }) {
-  if (label === '+' || label === '–' || label === '或') {
-    return <span className="px-0.5 text-[11px] font-black text-[#754a26]">{label}</span>;
+function KbdChip({ label }: { label: ControlKeySpec }) {
+  if (typeof label === 'string') {
+    if (label === '+' || label === '–' || label === '或') {
+      return <span className="px-0.5 text-[11px] font-black text-[#754a26]">{label}</span>;
+    }
+    return (
+      <kbd className="inline-flex min-w-[26px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-0.5 font-mono text-[11px] font-black text-[#3b210e] shadow-[0_2px_0_0_var(--px-ink)]">
+        {label}
+      </kbd>
+    );
   }
   return (
-    <kbd className="inline-flex min-w-[26px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-0.5 font-mono text-[11px] font-black text-[#3b210e] shadow-[0_2px_0_0_var(--px-ink)]">
-      {label}
+    <kbd className="inline-flex min-w-[26px] items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-0.5 font-mono text-[11px] font-black text-[#3b210e] shadow-[0_2px_0_0_var(--px-ink)]">
+      <PixelUiIcon name={label.icon} size={12} />
+      <span>{label.label}</span>
     </kbd>
   );
 }
@@ -661,8 +755,8 @@ export function TownGuideModal({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7] text-xl shadow-[2px_2px_0_var(--px-ink)]">
-                      {zone.emoji}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7] shadow-[2px_2px_0_var(--px-ink)]">
+                      <PixelUiIcon name={ZONE_PIXEL_ICON[zone.id]} size={20} />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -692,7 +786,7 @@ export function TownGuideModal({
                 </div>
 
                 <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                  {zone.desc}
+                  {getGuideZoneDesc(zone)}
                 </p>
               </div>
 

@@ -3,13 +3,11 @@ import {
   Download,
   Eraser,
   FlipHorizontal2,
-  Frame,
   Grid3X3,
   PaintBucket,
   Palette,
   Pencil,
   Pipette,
-  Sparkles,
   Trash2,
   Undo2,
   X,
@@ -27,9 +25,10 @@ import {
   saveCustomMural,
   type MuralTemplate,
 } from '../lib/pixelMural';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins } from '../lib/townEconomy';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 type CanvasTool = 'brush' | 'fill' | 'eraser' | 'eyedropper';
 
@@ -157,9 +156,11 @@ export function PixelCanvasStudioModal({
   const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
   const [hasSavedOnWall, setHasSavedOnWall] = useState<boolean>(false);
   const [firstRewardClaimed, setFirstRewardClaimed] = useState<boolean>(false);
-  const [statusToast, setStatusToast] = useState<{ text: string; tone: 'gold' | 'green' | 'info' } | null>(
-    null
-  );
+  const [statusToast, setStatusToast] = useState<{
+    text: string;
+    tone: 'gold' | 'green' | 'info';
+    icon: PixelUiIconName;
+  } | null>(null);
 
   const editorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -174,16 +175,23 @@ export function PixelCanvasStudioModal({
   const strokeMutatedRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((text: string, tone: 'gold' | 'green' | 'info' = 'info') => {
-    setStatusToast({ text, tone });
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      setStatusToast(null);
-      toastTimerRef.current = null;
-    }, 3600);
-  }, []);
+  const showToast = useCallback(
+    (
+      text: string,
+      tone: 'gold' | 'green' | 'info' = 'info',
+      icon: PixelUiIconName = 'sparkle'
+    ) => {
+      setStatusToast({ text, tone, icon });
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        setStatusToast(null);
+        toastTimerRef.current = null;
+      }, 3600);
+    },
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -569,9 +577,9 @@ export function PixelCanvasStudioModal({
           setActiveColor(picked);
           setTool('brush');
           soundEngine.playClick();
-          showToast(`💧 已吸取颜色 ${picked.toUpperCase()}，自动切换回画笔`, 'info');
+          showToast(`已吸取颜色 ${picked.toUpperCase()}，自动切换回画笔`, 'info', 'wand');
         } else {
-          showToast('💧 该格子为透明空白，请点击已涂色像素取色', 'info');
+          showToast('该格子为透明空白，请点击已涂色像素取色', 'info', 'wand');
         }
         return;
       }
@@ -637,7 +645,7 @@ export function PixelCanvasStudioModal({
     gridRef.current = next;
     setGrid(next);
     soundEngine.playClick();
-    showToast(`✨ 已载入模板「${tpl.emoji} ${tpl.name}」，可自由二创修改！`, 'info');
+    showToast(`已载入模板「${tpl.name}」，可自由二创修改！`, 'info', 'sparkle');
   };
 
   const handleClearCanvas = () => {
@@ -647,7 +655,7 @@ export function PixelCanvasStudioModal({
     gridRef.current = empty;
     setGrid(empty);
     soundEngine.playClick();
-    showToast('🧹 已清空画布（按 ↩️ 撤销 可恢复）', 'info');
+    showToast('已清空画布（按「撤销」可恢复）', 'info', 'trash');
   };
 
   const handleSaveToWall = () => {
@@ -656,7 +664,7 @@ export function PixelCanvasStudioModal({
       clearCustomMural();
       setHasSavedOnWall(false);
       soundEngine.playClick();
-      showToast('🖼️ 画布为空，已从客厅墙面取下自定义挂画', 'info');
+      showToast('画布为空，已从客厅墙面取下自定义挂画', 'info', 'decor');
       return;
     }
 
@@ -677,9 +685,9 @@ export function PixelCanvasStudioModal({
     }
 
     if (rewardedNow) {
-      showToast('🎉 挂画已装裱上客厅墙！首次像素艺术家奖励 +15 🍯 蜜罐币！', 'gold');
+      showToast('挂画已装裱上客厅墙！首次像素艺术家奖励 +15 蜜罐币！', 'gold', 'honey');
     } else {
-      showToast('🖼️ 挂画已挂上客厅墙面！回到一楼客厅即可实时欣赏~', 'green');
+      showToast('挂画已挂上客厅墙面！回到一楼客厅即可实时欣赏~', 'green', 'check');
     }
   };
 
@@ -687,7 +695,7 @@ export function PixelCanvasStudioModal({
     clearCustomMural();
     setHasSavedOnWall(false);
     soundEngine.playClick();
-    showToast('🖼️ 已从客厅墙面取下挂画（当前画板内容保留）', 'info');
+    showToast('已从客厅墙面取下挂画（当前画板内容保留）', 'info', 'decor');
   };
 
   const handleExportPng = () => {
@@ -712,12 +720,14 @@ export function PixelCanvasStudioModal({
     const dataUrl = exportCanvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = 'dongdong-pixel-mural-256x256.png';
+    link.download = EDITION.isPureGame
+      ? 'furry-town-pixel-mural-256x256.png'
+      : 'dongdong-pixel-mural-256x256.png';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     soundEngine.playClick();
-    showToast('⬇️ 已导出高清无损 256×256 PNG 图片！', 'green');
+    showToast('已导出高清无损 256×256 PNG 图片！', 'green', 'save');
   };
 
   const paintedPixelCount = useMemo(() => {
@@ -738,7 +748,11 @@ export function PixelCanvasStudioModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小屋·像素画板与客厅挂画工坊"
+      aria-label={
+        EDITION.isPureGame
+          ? '福瑞小屋·像素画板与客厅挂画工坊'
+          : '东东小屋·像素画板与客厅挂画工坊'
+      }
       onClick={onClose}
     >
       <div
@@ -754,11 +768,11 @@ export function PixelCanvasStudioModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                  东东小屋·像素画板与客厅挂画工坊
+                  {EDITION.isPureGame ? '福瑞小屋' : '东东小屋'}·像素画板与客厅挂画工坊
                 </h2>
                 {!firstRewardClaimed && (
                   <span className="px-badge">
-                    <Sparkles className="h-3 w-3 text-[#fde047]" />
+                    <PixelUiIcon name="sparkle" size={12} />
                     <span>首画挂墙 +15</span>
                     <PixelUiIcon name="honey" size={12} />
                   </span>
@@ -782,7 +796,7 @@ export function PixelCanvasStudioModal({
         {/* Status Toast Banner */}
         {statusToast && (
           <div
-            className={`border-b-2 border-[var(--px-ink)] px-5 py-2 text-xs font-black ${
+            className={`flex items-center gap-1.5 border-b-2 border-[var(--px-ink)] px-5 py-2 text-xs font-black ${
               statusToast.tone === 'gold'
                 ? 'bg-[#fef08a] text-[#451a03]'
                 : statusToast.tone === 'green'
@@ -790,7 +804,8 @@ export function PixelCanvasStudioModal({
                 : 'bg-[#fff5d6] text-[#3b210e]'
             }`}
           >
-            {statusToast.text}
+            <PixelUiIcon name={statusToast.icon} size={14} />
+            <span>{statusToast.text}</span>
           </div>
         )}
 
@@ -811,7 +826,7 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'brush' ? 'px-btn-accent' : ''}`}
                 >
                   <Pencil className="h-3.5 w-3.5" />
-                  <span>✏️ 画笔</span>
+                  <span>画笔</span>
                 </button>
 
                 <button
@@ -824,7 +839,7 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'fill' ? 'px-btn-accent' : ''}`}
                 >
                   <PaintBucket className="h-3.5 w-3.5" />
-                  <span>🪣 油漆桶填充</span>
+                  <span>油漆桶填充</span>
                 </button>
 
                 <button
@@ -837,7 +852,7 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'eraser' ? 'px-btn-accent' : ''}`}
                 >
                   <Eraser className="h-3.5 w-3.5" />
-                  <span>🧽 橡皮擦</span>
+                  <span>橡皮擦</span>
                 </button>
 
                 <button
@@ -850,7 +865,7 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'eyedropper' ? 'px-btn-accent' : ''}`}
                 >
                   <Pipette className="h-3.5 w-3.5" />
-                  <span>💧 吸管取色</span>
+                  <span>吸管取色</span>
                 </button>
 
                 <button
@@ -867,7 +882,7 @@ export function PixelCanvasStudioModal({
                   }`}
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
-                  <span>🪞 左右镜像{mirrorMode ? '：开' : ''}</span>
+                  <span>左右镜像{mirrorMode ? '：开' : ''}</span>
                 </button>
 
                 <div className="ml-auto flex items-center gap-1.5">
@@ -892,7 +907,7 @@ export function PixelCanvasStudioModal({
                     className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
-                    <span>↩️ 撤销</span>
+                    <span>撤销</span>
                     {undoStack.length > 0 && (
                       <span className="border border-[var(--px-ink)] bg-[#381e0c]/15 px-1 text-[10px]">
                         {undoStack.length}
@@ -906,7 +921,8 @@ export function PixelCanvasStudioModal({
                     disabled={paintedPixelCount === 0}
                     className="px-btn text-xs !text-[#881337] disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <span>🧹 清空</span>
+                    <PixelUiIcon name="trash" size={13} />
+                    <span>清空</span>
                   </button>
                 </div>
               </div>
@@ -994,8 +1010,8 @@ export function PixelCanvasStudioModal({
               <div className="px-card p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                    <Frame className="h-3.5 w-3.5 text-amber-800" />
-                    <span>🖼️ 客厅墙面挂画实时预览</span>
+                    <PixelUiIcon name="decor" size={14} />
+                    <span>客厅墙面挂画实时预览</span>
                   </div>
                   <span
                     className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-[10px] font-black ${
@@ -1024,8 +1040,9 @@ export function PixelCanvasStudioModal({
               {/* 4 Built-in Starter Templates */}
               <div className="px-card p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-black text-[#3b210e]">
-                    🌟 4 款可爱像素入门模板
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                    <PixelUiIcon name="sparkle" size={14} />
+                    <span>4 款可爱像素入门模板</span>
                   </span>
                   <span className="text-[10px] font-bold text-[#754a26]">点击一键载入</span>
                 </div>
@@ -1040,7 +1057,7 @@ export function PixelCanvasStudioModal({
                       <TemplateThumb template={tpl} />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black text-[#3b210e]">
-                          {tpl.emoji} {tpl.name}
+                          {tpl.name}
                         </div>
                         <div className="text-[10px] font-semibold text-[#754a26]">16×16 像素</div>
                       </div>

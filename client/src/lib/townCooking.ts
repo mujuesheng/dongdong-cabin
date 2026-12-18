@@ -20,6 +20,7 @@ import {
   type PetLevelInfo,
   type PetMood,
 } from './petBonding';
+import { addDishToPantry, getActiveFriendPerks } from './townGameplayLoop';
 
 // ---------------------------------------------------------------------------
 // 1. Types & Constants
@@ -535,7 +536,10 @@ export function computeDishRewards(
   grade: CookGrade
 ): DishRewardPreview {
   const meta = COOK_GRADE_META[grade];
-  const sellCoins = Math.round(recipe.baseSellCoins * meta.sellMultiplier);
+  const cookingSellMult = getActiveFriendPerks().cookingSellMult;
+  const sellCoins = Math.round(
+    recipe.baseSellCoins * meta.sellMultiplier * cookingSellMult
+  );
   const netProfit = sellCoins - recipe.ingredientCost;
   const petXp = Math.round(recipe.petXp * meta.petXpMultiplier);
   const tastingTipCoins =
@@ -657,6 +661,8 @@ export function recordCookOutcome(
     totalCooked: currentState.totalCooked + 1,
     chefXp: currentState.chefXp + rewards.chefXp,
   });
+
+  addDishToPantry(recipe.id, 1);
 
   const nextChefTitle = getChefTitle(nextState.totalCooked);
   const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;

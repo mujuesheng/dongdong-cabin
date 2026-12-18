@@ -117,11 +117,11 @@ type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' 
 type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
 
 const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; icon: PixelUiIconName }> = [
-  { id: 'all', label: '全部 29', icon: 'arcade' },
+  { id: 'all', label: EDITION.hasStudyFeatures ? '全部 29' : '全部 25', icon: 'arcade' },
   { id: 'flagship', label: '大型/3D/竞速', icon: 'cube3d' },
   { id: 'action', label: '动作/射击/音游', icon: 'sword' },
   { id: 'board', label: '棋牌/桌游/大富翁', icon: 'crown' },
-  { id: 'puzzle', label: '益智/刷题/消消', icon: 'book' },
+  { id: 'puzzle', label: EDITION.isPureGame ? '益智/解密/消消' : '益智/刷题/消消', icon: 'book' },
 ];
 
 function renderPixelCopy(text: string) {
@@ -343,7 +343,7 @@ const ARCADE_GAMES: Array<{
     title: '福瑞大富翁·小镇环游',
     tag: '棋盘策略',
     difficulty: '难度：轻松12轮 → 经典16轮 → 大亨20轮',
-    desc: '20格东东小镇环游棋盘！与赤狐/柯基抢购地标升3星收租，触发16种命运机会卡',
+    desc: `20格${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游棋盘！与赤狐/柯基抢购地标升3星收租，触发16种命运机会卡`,
     gradient: 'from-yellow-950/90 to-amber-950/90',
     border: 'border-yellow-300/80',
   },
@@ -733,9 +733,7 @@ export function FurryArcadeHubModal({
                 const displayLabel =
                   cat.id === 'all'
                     ? `全部 ${availableGames.length}`
-                    : cat.id === 'puzzle' && !EDITION.hasStudyFeatures
-                      ? '益智/解谜/消消'
-                      : cat.label;
+                    : cat.label;
                 return (
                   <button
                     key={cat.id}

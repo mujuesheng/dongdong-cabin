@@ -21,8 +21,23 @@ import {
   type DailyQuestBoardState,
 } from '../lib/townQuests';
 import { EDITION } from '../lib/editionConfig';
+import { loadOrCreateCharacter, type CharacterConfig } from '../lib/character';
+import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  getDynamicTownHeadlines,
+} from '../lib/townGameplayLoop';
 import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+function resolveDynamicHeadlineIcon(tag: string): PixelUiIconName {
+  if (tag.includes('众神')) return 'crown';
+  if (tag.includes('地牢')) return 'sword';
+  if (tag.includes('建设')) return 'firework';
+  if (tag.includes('羁绊')) return 'heart';
+  if (tag.includes('美食')) return 'honey';
+  return 'sparkle';
+}
 
 const FEATURED_ARCADE_ICON_IDS: ReadonlySet<string> = new Set<PixelArcadeIconId>([
   'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
@@ -55,6 +70,7 @@ export type TownNewsJumpZone =
 export interface TownDailyNewsModalProps {
   open: boolean;
   onClose: () => void;
+  character?: CharacterConfig;
   stats?: { noteCount: number; resourceCount: number; gameCount?: number };
   onOpenArcade?: () => void;
   onOpenQuests?: () => void;
@@ -453,7 +469,9 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     title: '福瑞大富翁·小镇环游',
     genre: '棋盘策略',
     difficulty: '轻松 12 轮 → 经典 16 轮 → 大亨 20 轮',
-    desc: '20 格东东小镇环游棋盘！与赤狐、柯基抢购地标升 3 星收租，触发 16 种命运机会卡。',
+    desc: EDITION.isPureGame
+      ? '20 格福瑞小镇环游棋盘！与赤狐、柯基抢购地标升 3 星收租，触发 16 种命运机会卡。'
+      : '20 格东东小镇环游棋盘！与赤狐、柯基抢购地标升 3 星收租，触发 16 种命运机会卡。',
     tip: '开局前 3 圈见到空地尽量全收，优先把租金回报率高的夜市与温泉地标升到 3 星！',
     accentBg: 'bg-yellow-100/90',
     accentBorder: 'border-yellow-700/40',
@@ -831,6 +849,7 @@ function GazettePixelEmblem() {
 export function TownDailyNewsModal({
   open,
   onClose,
+  character,
   stats,
   onOpenArcade,
   onOpenQuests,
@@ -843,13 +862,22 @@ export function TownDailyNewsModal({
   const [snapshot, setSnapshot] = useState<LiveNewspaperSnapshot>(() =>
     readLiveNewspaperSnapshot()
   );
+  const [headlineTick, setHeadlineTick] = useState(0);
+
+  const activeFeaturedPool = useMemo(
+    () =>
+      EDITION.isPureGame || !EDITION.hasStudyFeatures
+        ? FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz && g.id !== 'csquiz')
+        : FEATURED_ARCADE_GAMES,
+    []
+  );
 
   // Deterministic daily indices
   const dailyGameIndex = useMemo(
     () =>
       hashString(`dongdong_news_game_${snapshot.todayKey}`) %
-      FEATURED_ARCADE_GAMES.length,
-    [snapshot.todayKey]
+      activeFeaturedPool.length,
+    [snapshot.todayKey, activeFeaturedPool.length]
   );
 
   const dailyStudyIndex = useMemo(
@@ -872,6 +900,7 @@ export function TownDailyNewsModal({
 
   const refreshLive = useCallback(() => {
     setSnapshot(readLiveNewspaperSnapshot());
+    setHeadlineTick((t) => t + 1);
   }, []);
 
   // Sync live progress when modal opens or localStorage/window updates
@@ -885,9 +914,13 @@ export function TownDailyNewsModal({
     const onSync = () => refreshLive();
     window.addEventListener('storage', onSync);
     window.addEventListener('focus', onSync);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     return () => {
       window.removeEventListener('storage', onSync);
       window.removeEventListener('focus', onSync);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     };
   }, [open, refreshLive]);
 
@@ -908,14 +941,12 @@ export function TownDailyNewsModal({
   const formattedDate = useMemo(() => formatChineseDateWithWeekday(now), [now]);
   const issueNumber = useMemo(() => computeIssueNumber(now), [now]);
   const weatherTip = useMemo(() => getTimeOfDayWeatherTip(now), [now]);
-
-  const activeFeaturedPool = useMemo(
-    () =>
-      EDITION.hasStudyFeatures
-        ? FEATURED_ARCADE_GAMES
-        : FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz),
-    []
-  );
+  const liveHeadlines = useMemo(() => {
+    void headlineTick;
+    const playerName =
+      character?.nickname?.trim() || loadOrCreateCharacter().nickname;
+    return getDynamicTownHeadlines(playerName).slice(0, 2);
+  }, [character?.nickname, headlineTick, open]);
 
   const currentGameIndex =
     (dailyGameIndex + gameOffset) % activeFeaturedPool.length;
@@ -973,7 +1004,7 @@ export function TownDailyNewsModal({
 
   const resourceCount = stats?.resourceCount ?? 174;
   const noteCount = stats?.noteCount ?? 39;
-  const gameCount = stats?.gameCount ?? FEATURED_ARCADE_GAMES.length;
+  const gameCount = stats?.gameCount ?? activeFeaturedPool.length;
 
   const { questBoard, achSummary, passport, fortune } = snapshot;
   const allBountiesDone =
@@ -1030,7 +1061,7 @@ export function TownDailyNewsModal({
                 soundEngine.playClick();
                 onClose();
               }}
-              aria-label="关闭东东小镇日报"
+              aria-label={EDITION.isPureGame ? '关闭福瑞小镇日报' : '关闭东东小镇日报'}
               className="px-close text-xs font-black"
             >
               ×
@@ -1115,6 +1146,60 @@ export function TownDailyNewsModal({
 
         {/* ==================== SCROLLABLE NEWSPAPER COLUMNS ==================== */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+          {/* BREAKING NEWS STRIP: Live Dynamic Achievement Headlines (up to 2) */}
+          {liveHeadlines.length > 0 && (
+            <section className="border-2 border-[var(--px-ink)] bg-[#fdf1d4] p-3 shadow-[2px_2px_0_var(--px-ink)]">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#b88246] pb-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#b43d25] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#fffbeb]">
+                    <PixelUiIcon name="firework" size={12} />
+                    <span>小镇实时战报头条</span>
+                  </span>
+                  <span className="text-[11px] font-bold text-[#754a26]">
+                    依据你的地牢战绩、繁荣建设、亲友羁绊与厨房佳肴实时刊印
+                  </span>
+                </div>
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 text-[10px]">
+                  <PixelUiIcon name="sparkle" size={11} />
+                  <span>LIVE 速报</span>
+                </span>
+              </div>
+
+              <div
+                className={`grid grid-cols-1 gap-2.5 ${
+                  liveHeadlines.length > 1 ? 'md:grid-cols-2' : ''
+                }`}
+              >
+                {liveHeadlines.map((item, idx) => (
+                  <article
+                    key={`${item.tag}-${idx}`}
+                    className="flex items-start gap-2.5 border-2 border-[#b88246] bg-[#fffaf0] px-3 py-2"
+                  >
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
+                      <PixelUiIcon
+                        name={resolveDynamicHeadlineIcon(item.tag)}
+                        size={15}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="border border-[#9a3412] bg-[#ffedd5] px-1.5 py-0.5 text-[10px] font-black text-[#9a3412]">
+                          {item.tag}
+                        </span>
+                        <h3 className="text-xs leading-snug font-black text-[#2e1809] sm:text-[13px]">
+                          {item.title}
+                        </h3>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed font-medium text-[#5c3518]">
+                        {item.body}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* TOP ROW: Featured Arcade Game (Left) + Study Column (Right) */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* ---------- 2. TODAY'S FEATURED ARCADE GAME SPOTLIGHT ---------- */}
@@ -1170,13 +1255,14 @@ export function TownDailyNewsModal({
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-[10px] font-black ${
+                        className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-2 py-0.5 text-[10px] font-black ${
                           isTodaysGamePick
                             ? 'bg-[#b43d25] text-[#fffbeb]'
                             : 'bg-[#e7d6b5] text-[#3b210e]'
                         }`}
                       >
-                        {isTodaysGamePick ? '★ 今日头版主打' : '试阅推荐'}
+                        {isTodaysGamePick && <PixelUiIcon name="star" size={10} />}
+                        <span>{isTodaysGamePick ? '今日头版主打' : '试阅推荐'}</span>
                       </span>
                       <span
                         className={`border px-2 py-0.5 text-[10px] font-black ${featuredGame.accentBg} ${featuredGame.accentBorder} ${featuredGame.accentText}`}
@@ -1228,7 +1314,7 @@ export function TownDailyNewsModal({
                     </button>
                   )}
 
-                  {featuredGame.isCSQuiz && onOpenCSQuiz && (
+                  {!EDITION.isPureGame && featuredGame.isCSQuiz && onOpenCSQuiz && (
                     <button
                       type="button"
                       onClick={() => handleActionAndClose(onOpenCSQuiz)}
@@ -1852,7 +1938,7 @@ export function TownDailyNewsModal({
           <span className="inline-flex items-center gap-1.5">
             <PixelUiIcon name="news" size={13} />
             <span>
-              东东小镇报社编印 · 每日零点自动换版 · 按{' '}
+              {EDITION.isPureGame ? '福瑞小镇报社编印' : '东东小镇报社编印'} · 每日零点自动换版 · 按{' '}
               <kbd className="border-2 border-[var(--px-ink)] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-fg)]">
                 ESC
               </kbd>{' '}

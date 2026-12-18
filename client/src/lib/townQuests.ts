@@ -18,6 +18,7 @@ import {
   getTownHoneyCoins,
   loadTownMeta,
 } from './townEconomy';
+import { getActiveFriendPerks } from './townGameplayLoop';
 import type { WorldZone } from './world';
 
 // ---------------------------------------------------------------------------
@@ -602,11 +603,16 @@ function buildBoardState(
   live: DailyQuestBaseline
 ): DailyQuestBoardState {
   const claimedSet = new Set(record.claimedIds);
+  const rewardMult = getActiveFriendPerks().dailyQuestRewardMult;
 
   const quests: DailyQuestStatus[] = record.questIds
     .map((id) => DAILY_QUEST_MAP[id])
     .filter((def): def is DailyQuestDef => Boolean(def))
-    .map((def) => {
+    .map((baseDef) => {
+      const def: DailyQuestDef =
+        rewardMult > 1
+          ? { ...baseDef, rewardCoins: Math.round(baseDef.rewardCoins * rewardMult) }
+          : baseDef;
       const claimed = claimedSet.has(def.id);
       const rawDelta = computeQuestDelta(def, record.baseline, live);
       const progress = claimed
@@ -648,7 +654,7 @@ function buildBoardState(
     claimedCount,
     allQuestsClaimed,
     grandChestClaimable,
-    grandChestReward: DAILY_GRAND_CHEST_REWARD,
+    grandChestReward: Math.round(DAILY_GRAND_CHEST_REWARD * rewardMult),
   };
 }
 
@@ -717,7 +723,10 @@ export function claimDailyQuest(
   };
   saveDailyRecord(nextRecord);
 
-  const coinsEarned = targetQuest.def.rewardCoins;
+  const baseReward = DAILY_QUEST_MAP[targetQuest.id]?.rewardCoins ?? targetQuest.def.rewardCoins;
+  const coinsEarned = Math.round(
+    baseReward * getActiveFriendPerks().dailyQuestRewardMult
+  );
   const coinsTotal = addTownHoneyCoins(coinsEarned);
   const nextBoard = buildBoardState(nextRecord, live);
 
@@ -768,7 +777,9 @@ export function claimDailyGrandChest(
   };
   saveDailyRecord(nextRecord);
 
-  const coinsEarned = DAILY_GRAND_CHEST_REWARD;
+  const coinsEarned = Math.round(
+    DAILY_GRAND_CHEST_REWARD * getActiveFriendPerks().dailyQuestRewardMult
+  );
   const coinsTotal = addTownHoneyCoins(coinsEarned);
   const nextBoard = buildBoardState(nextRecord, live);
 

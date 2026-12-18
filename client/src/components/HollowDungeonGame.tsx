@@ -107,6 +107,7 @@ const HallOfGodsModal = lazy(() =>
   import('./HallOfGodsModal').then((m) => ({ default: m.HallOfGodsModal })),
 );
 import { addTownHoneyCoins } from '../lib/townEconomy';
+import { consumeAndResolveRunBonuses } from '../lib/townGameplayLoop';
 import { earshotAudio } from '../lib/earshotAudio';
 import { resolveBossAIScript } from '../lib/dungeonBossCatalog24';
 import {
@@ -650,6 +651,28 @@ interface PersistedMinionSnapshot {
   speciesSkin?: string;
 }
 
+interface ActiveRunBonuses {
+  mealName: string | null;
+  bonusMaxHp: number;
+  bonusCritChance: number;
+  bonusDamageMult: number;
+  bonusShields: number;
+  bonusGoldMult: number;
+  bonusDashCdMult: number;
+  bonusMoveSpeedMult: number;
+}
+
+const DEFAULT_RUN_BONUSES: ActiveRunBonuses = {
+  mealName: null,
+  bonusMaxHp: 0,
+  bonusCritChance: 0,
+  bonusDamageMult: 1,
+  bonusShields: 0,
+  bonusGoldMult: 1,
+  bonusDashCdMult: 1,
+  bonusMoveSpeedMult: 1,
+};
+
 interface PersistedRoguelikeRunV1 {
   version: 1;
   savedAt: number;
@@ -664,6 +687,8 @@ interface PersistedRoguelikeRunV1 {
   py: number;
   hp: number;
   maxHp: number;
+  shieldCharges?: number;
+  runBonuses?: ActiveRunBonuses;
   soul: number;
   gold: number;
   maxSummonSlots: number;
@@ -1474,6 +1499,7 @@ function createInitialSim() {
     cameraPeekOffsetY: 0,
     hp: 6,
     maxHp: 6,
+    shieldCharges: 0,
     soul: 60,
     gold: 0,
     maxSummonSlots: 2,
@@ -1970,6 +1996,7 @@ export function HollowDungeonGame({
   const [hud, setHud] = useState({
     hp: 6,
     maxHp: 6,
+    shields: 0,
     soul: 60,
     gold: 0,
     bossHp: 0,
@@ -1988,6 +2015,7 @@ export function HollowDungeonGame({
     comboTimerPct: 0,
     comboPopSeq: 0,
   });
+  const runBonusesRef = useRef<ActiveRunBonuses>({ ...DEFAULT_RUN_BONUSES });
   const [banner, setBanner] = useState<{ title: string; sub: string } | null>(null);
   // Boss Delayed Ghost Damage Bar + Shield Shatter Flash + Non-Blocking Intro Curtain + P2/P3 Phase Spectacle
   const [bossGhostPct, setBossGhostPct] = useState<number>(100);
@@ -4004,6 +4032,8 @@ export function HollowDungeonGame({
       py: safePt.y,
       hp: activeHp,
       maxHp: activeMaxHp,
+      shieldCharges: sim.shieldCharges,
+      runBonuses: { ...runBonusesRef.current },
       soul: midRunSnap ? midRunSnap.soul : sim.soul,
       gold: midRunSnap ? midRunSnap.gold : sim.gold,
       maxSummonSlots: midRunSnap ? midRunSnap.maxSummonSlots : sim.maxSummonSlots,
@@ -4232,11 +4262,27 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
-    const hpUpper = restoredBindRules.maxHpCap ?? 12;
+    const restoredBonuses: ActiveRunBonuses = persisted.runBonuses
+      ? {
+          mealName: persisted.runBonuses.mealName ?? null,
+          bonusMaxHp: Number(persisted.runBonuses.bonusMaxHp) || 0,
+          bonusCritChance: Number(persisted.runBonuses.bonusCritChance) || 0,
+          bonusDamageMult: Number(persisted.runBonuses.bonusDamageMult) || 1,
+          bonusShields: Number(persisted.runBonuses.bonusShields) || 0,
+          bonusGoldMult: Number(persisted.runBonuses.bonusGoldMult) || 1,
+          bonusDashCdMult: Number(persisted.runBonuses.bonusDashCdMult) || 1,
+          bonusMoveSpeedMult: Number(persisted.runBonuses.bonusMoveSpeedMult) || 1,
+        }
+      : { ...DEFAULT_RUN_BONUSES };
+    runBonusesRef.current = restoredBonuses;
+    const hpUpper = restoredBindRules.maxHpCap ?? 16;
     const safeMaxHp = restoredBindRules.maxHpCap ?? Math.max(1, Math.min(hpUpper, Math.round(persisted.maxHp || 6)));
     const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
     sim.maxHp = safeMaxHp;
     sim.hp = safeHp;
+    sim.shieldCharges = restoredBindRules.isRadiant
+      ? 0
+      : Math.max(0, Math.min(6, Math.round(Number(persisted.shieldCharges) || 0)));
     sim.soul = Math.max(0, Math.min(restoredBindRules.maxSoulCap, Number(persisted.soul) || 0));
     sim.gold = Math.max(0, Math.round(Number(persisted.gold) || 0));
     sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
@@ -4348,6 +4394,7 @@ export function HollowDungeonGame({
     setHud({
       hp: sim.hp,
       maxHp: sim.maxHp,
+      shields: sim.shieldCharges,
       soul: Math.round(sim.soul),
       gold: sim.gold,
       bossHp: 0,
@@ -4361,7 +4408,7 @@ export function HollowDungeonGame({
       summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: sim.totalChestsOpened,
-      critPct: Math.round(sim.critChance * 100),
+      critPct: Math.min(100, Math.round((sim.critChance + runBonusesRef.current.bonusCritChance) * 100)),
       combo: 0,
       comboTimerPct: 0,
       comboPopSeq: 0,
@@ -4380,8 +4427,11 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
+    const runBonuses = consumeAndResolveRunBonuses(true);
+    runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;
+    const startShields = bRules.isRadiant ? 0 : runBonuses.bonusShields;
     const starterInv: FurryWeaponId[] =
       bRules.lockStarterWeapon && clsId !== 'summoner'
         ? [cls.starterWeaponId]
@@ -4433,6 +4483,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
+    sim.shieldCharges = startShields;
     sim.soul = Math.min(bRules.maxSoulCap, 60);
     sim.gold = 0;
     sim.runElapsedMs = 0;
@@ -4496,6 +4547,7 @@ export function HollowDungeonGame({
     setHud({
       hp: startMaxHp,
       maxHp: startMaxHp,
+      shields: startShields,
       soul: 60,
       gold: 0,
       bossHp: 0,
@@ -4509,11 +4561,24 @@ export function HollowDungeonGame({
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: 2,
       totalChests: 0,
-      critPct: 8,
+      critPct: Math.min(100, Math.round((sim.critChance + runBonuses.bonusCritChance) * 100)),
       combo: 0,
       comboTimerPct: 0,
       comboPopSeq: 0,
     });
+    if (runBonuses.mealName) {
+      const perksParts: string[] = [];
+      if (runBonuses.bonusMaxHp > 0 && bRules.maxHpCap === null) perksParts.push(`+${runBonuses.bonusMaxHp} 生命上限`);
+      if (startShields > 0) perksParts.push(`+${startShields} 星穹护盾`);
+      if (runBonuses.bonusCritChance > 0) perksParts.push(`+${Math.round(runBonuses.bonusCritChance * 100)}% 暴击`);
+      if (runBonuses.bonusDamageMult > 1) perksParts.push(`+${Math.round((runBonuses.bonusDamageMult - 1) * 100)}% 攻击`);
+      if (runBonuses.bonusGoldMult > 1) perksParts.push(`+${Math.round((runBonuses.bonusGoldMult - 1) * 100)}% 金币`);
+      if (runBonuses.bonusDashCdMult < 1) perksParts.push(`-${Math.round((1 - runBonuses.bonusDashCdMult) * 100)}% 冲刺CD`);
+      showLootBanner(
+        `🍱 行前便当生效 · ${runBonuses.mealName}`,
+        perksParts.length > 0 ? perksParts.join(' · ') : '城镇与料理增益已全额加载！'
+      );
+    }
   };
 
   const startParkourChallenge = (clsId: FurryClassId, preserveSavedRun = false) => {
@@ -4582,8 +4647,10 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
     sim.maxHp = 8;
     sim.hp = 8;
+    sim.shieldCharges = 0;
     sim.soul = 100;
     sim.gold = 0;
     sim.maxSummonSlots = 2;
@@ -4611,6 +4678,7 @@ export function HollowDungeonGame({
     setHud({
       hp: 8,
       maxHp: 8,
+      shields: 0,
       soul: 100,
       gold: 0,
       bossHp: 0,
@@ -4826,8 +4894,11 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
+    const runBonuses = consumeAndResolveRunBonuses(true);
+    runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;
+    const startShields = bRules.isRadiant ? 0 : runBonuses.bonusShields;
     const starterInv: FurryWeaponId[] =
       bRules.lockStarterWeapon && clsId !== 'summoner'
         ? [cls.starterWeaponId]
@@ -4938,6 +5009,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
+    sim.shieldCharges = startShields;
     sim.soul = Math.min(bRules.maxSoulCap, 100);
     sim.gold = 0;
     sim.maxSummonSlots = clsId === 'summoner' ? 4 : 2;
@@ -4987,6 +5059,7 @@ export function HollowDungeonGame({
     setHud({
       hp: startMaxHp,
       maxHp: startMaxHp,
+      shields: startShields,
       soul: sim.soul,
       gold: 0,
       bossHp: 0,
@@ -5000,7 +5073,7 @@ export function HollowDungeonGame({
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: 0,
-      critPct: 10,
+      critPct: Math.min(100, Math.round((sim.critChance + runBonuses.bonusCritChance) * 100)),
       combo: 0,
       comboTimerPct: 0,
       comboPopSeq: 0,
@@ -5025,8 +5098,11 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
+    const runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(true);
+    runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;
+    const startShields = bRules.isRadiant ? 0 : runBonuses.bonusShields;
     const starterInv: FurryWeaponId[] =
       bRules.lockStarterWeapon && clsId !== 'summoner'
         ? [cls.starterWeaponId]
@@ -5122,6 +5198,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
+    sim.shieldCharges = startShields;
     sim.soul = Math.min(bRules.maxSoulCap, 100);
     sim.gold = 0;
     sim.maxSummonSlots = clsId === 'summoner' ? 4 : 2;
@@ -5179,6 +5256,7 @@ export function HollowDungeonGame({
     setHud({
       hp: startMaxHp,
       maxHp: startMaxHp,
+      shields: startShields,
       soul: sim.soul,
       gold: 0,
       bossHp: 0,
@@ -5192,7 +5270,7 @@ export function HollowDungeonGame({
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: 0,
-      critPct: 10,
+      critPct: Math.min(100, Math.round((sim.critChance + runBonuses.bonusCritChance) * 100)),
       combo: 0,
       comboTimerPct: 0,
       comboPopSeq: 0,
@@ -5424,8 +5502,11 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
+    const runBonuses = consumeAndResolveRunBonuses(true);
+    runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
-    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0);
+    const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;
+    const startShields = bRules.isRadiant ? 0 : runBonuses.bonusShields;
     const starterInv: FurryWeaponId[] =
       bRules.lockStarterWeapon && clsId !== 'summoner'
         ? [cls.starterWeaponId]
@@ -5487,6 +5568,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
+    sim.shieldCharges = startShields;
     sim.soul = Math.min(bRules.maxSoulCap, 100);
     sim.gold = 0;
     sim.maxSummonSlots = clsId === 'summoner' ? 3 : 2;
@@ -5536,6 +5618,7 @@ export function HollowDungeonGame({
     setHud({
       hp: startMaxHp,
       maxHp: startMaxHp,
+      shields: startShields,
       soul: sim.soul,
       gold: 0,
       bossHp: 0,
@@ -5549,7 +5632,15 @@ export function HollowDungeonGame({
       summonSlotsUsed: clsId === 'summoner' ? 1 : 0,
       maxSummonSlots: sim.maxSummonSlots,
       totalChests: 0,
-      critPct: endlessTowerRef.current.affixId === 'blessed' ? 28 : 8,
+      critPct: Math.min(
+        100,
+        Math.round(
+          (sim.critChance +
+            runBonuses.bonusCritChance +
+            (endlessTowerRef.current.affixId === 'blessed' ? 0.2 : 0)) *
+            100
+        )
+      ),
       combo: 0,
       comboTimerPct: 0,
       comboPopSeq: 0,
@@ -5754,8 +5845,10 @@ export function HollowDungeonGame({
     resetDpsStats();
 
     const sim = simRef.current;
+    runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
     sim.maxHp = 10;
     sim.hp = 10;
+    sim.shieldCharges = 0;
     sim.soul = 100;
     sim.gold = 9999;
     sim.maxSummonSlots = MAX_SUMMON_SLOTS;
@@ -5852,6 +5945,7 @@ export function HollowDungeonGame({
     setHud({
       hp: 10,
       maxHp: 10,
+      shields: 0,
       soul: 100,
       gold: 9999,
       bossHp: 0,
@@ -6505,7 +6599,16 @@ export function HollowDungeonGame({
           ? 1.3
           : 1
         : 1;
-      const scaledGold = Math.max(1, Math.round(totalGold * goldRelic.goldMult * endlessGoldMult * extraMult));
+      const scaledGold = Math.max(
+        1,
+        Math.round(
+          totalGold *
+            goldRelic.goldMult *
+            endlessGoldMult *
+            runBonusesRef.current.bonusGoldMult *
+            extraMult
+        )
+      );
       const pieces = Math.max(2, Math.min(12, Math.ceil(scaledGold / 5)));
       let remaining = scaledGold;
       for (let i = 0; i < pieces; i++) {
@@ -6694,11 +6797,18 @@ export function HollowDungeonGame({
         endlessTowerRef.current.active && endlessTowerRef.current.affixId === 'blessed' ? 0.2 : 0;
       const styleRankForHit = getComboStyleRank(sim.comboCount);
       const styleCritBonus = styleRankForHit ? styleRankForHit.critBonus : 0;
+      const runBonus = runBonusesRef.current;
       const isCrit = options?.rawExact
         ? false
         : Boolean(options?.forceCrit) ||
           isBackstab ||
-          Math.random() < sim.critChance + bonusCrit + rBonus.critBonus + endlessCritBonus + styleCritBonus;
+          Math.random() <
+            sim.critChance +
+              bonusCrit +
+              rBonus.critBonus +
+              endlessCritBonus +
+              styleCritBonus +
+              runBonus.bonusCritChance;
       const critMult =
         1.6 +
         tal.critFocus * 0.15 +
@@ -6735,7 +6845,15 @@ export function HollowDungeonGame({
       }
       let dmg = options?.rawExact
         ? Math.max(0.5, Math.round(rawDmg * 10) / 10)
-        : Math.round(effectiveDmg * talentPowerMult * relicTotalMult * vulnMult * (isCrit ? critMult : 1) * 10) / 10;
+        : Math.round(
+            effectiveDmg *
+              talentPowerMult *
+              relicTotalMult *
+              runBonus.bonusDamageMult *
+              vulnMult *
+              (isCrit ? critMult : 1) *
+              10
+          ) / 10;
 
       // Calamity Boss Phase-Gate Armor & Orbiting Shield Core (55% DR -> Shatter Stun + 1.6x Punish Window!)
       if (en.kind === 'boss' && !options?.rawExact && en.bossRuntime) {
@@ -7364,7 +7482,9 @@ export function HollowDungeonGame({
           });
         }
       } else if (drop.kind === 'gold') {
-        const destrGoldMult = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current).goldMult;
+        const destrGoldMult =
+          computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current).goldMult *
+          runBonusesRef.current.bonusGoldMult;
         const scaledCoins = Math.max(1, Math.round(drop.coins * destrGoldMult));
         spawnRing(d.x, midY, 24, '#facc15', 200);
         for (let i = 0; i < scaledCoins; i++) {
@@ -8390,7 +8510,15 @@ export function HollowDungeonGame({
         sim.dashInvulnMs = 285; // Full dash + graceful exit phase-out i-frames!
         sim.dashSlashWindowMs = 390; // Press Attack during or right after dash for Dash-Slash!
         sim.didDodgeThisDash = false;
-        sim.dashCooldownMs = Math.max(140, Math.round(420 * Math.pow(0.85, agiLv) * moveRelic.dashCdMult));
+        sim.dashCooldownMs = Math.max(
+          140,
+          Math.round(
+            420 *
+              Math.pow(0.85, agiLv) *
+              moveRelic.dashCdMult *
+              runBonusesRef.current.bonusDashCdMult
+          )
+        );
         sim.vy = 0;
         sim.vx = dashDir * 9.4;
         // Emit 1st of 3 crisp fading pixel silhouette dash ghosts immediately at origin
@@ -8467,7 +8595,12 @@ export function HollowDungeonGame({
         (curQuirk.kind === 'skateboardBoost' ? (sim.skateTurboActive ? 1.3 : 1.12) : 1) *
         (sim.musicBoostMs > 0 ? 1.16 : 1) *
         (sim.isUmbrellaGliding ? 1.1 : 1);
-      const maxMoveSp = 3.9 * (1 + agiLv * 0.08) * quirkSpeedMult * moveRelic.speedMult;
+      const maxMoveSp =
+        3.9 *
+        (1 + agiLv * 0.08) *
+        quirkSpeedMult *
+        moveRelic.speedMult *
+        runBonusesRef.current.bonusMoveSpeedMult;
       if (sim.dashTrailCdMs > 0) sim.dashTrailCdMs = Math.max(0, sim.dashTrailCdMs - dt);
       if (sim.dashMs <= 0) {
         if (moveLeft && !moveRight) {
@@ -12812,6 +12945,18 @@ export function HollowDungeonGame({
         if (sim.invulnMs > 0 || (isParkourHazard && sim.pogoGraceMs > 0)) return;
         const bRules = getBindingRules();
         const hurtRelic = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        if (sim.shieldCharges > 0 && !bRules.isRadiant) {
+          sim.shieldCharges -= 1;
+          sim.invulnMs = Math.round(950 * hurtRelic.invulnMult);
+          addShake(sim.cam, 4.2, 160, sim.px < sourceX ? -1 : 1, -0.25);
+          triggerPlayerSquash(1.18, 0.84, 150);
+          triggerHitstop(36);
+          soundEngine.playSecretUnlock();
+          spawnRing(sim.px, sim.py - 18, 42, '#38bdf8', 260);
+          spawnParticles(sim.px, sim.py - 18, '#7dd3fc', 16, 3.2, 0.04, 'spark', '#e0f2fe');
+          spawnText(sim.px, sim.py - 46, `🛡 星穹护盾抵挡! (剩${sim.shieldCharges})`, '#7dd3fc', true);
+          return;
+        }
         sim.hp -= 1;
         sim.invulnMs = Math.round(950 * hurtRelic.invulnMult);
         // Taking damage smoothly halves combo instead of harshly zeroing it!
@@ -14037,6 +14182,7 @@ export function HollowDungeonGame({
         setHud({
           hp: sim.hp,
           maxHp: sim.maxHp,
+          shields: sim.shieldCharges,
           soul: Math.round(sim.soul),
           gold: sim.gold,
           bossHp: boss ? Math.max(0, Math.round(boss.hp * 10) / 10) : 0,
@@ -14056,6 +14202,7 @@ export function HollowDungeonGame({
               (sim.critChance +
                 (sim.whipCritBonusMs > 0 ? sim.whipCritBonus : 0) +
                 hudRelicBonus.critBonus +
+                runBonusesRef.current.bonusCritChance +
                 (endlessTowerRef.current.active && endlessTowerRef.current.affixId === 'blessed' ? 0.2 : 0) +
                 (curStyleRank ? curStyleRank.critBonus : 0)) *
                 100
@@ -15798,6 +15945,16 @@ export function HollowDungeonGame({
                       <span className="text-[7px] leading-none font-black">▪▪</span>
                     </div>
                   ))}
+                  {hud.shields > 0 &&
+                    Array.from({ length: hud.shields }).map((_, i) => (
+                      <div
+                        key={`shield-${i}`}
+                        title="星穹护盾（抵挡 1 次伤害）"
+                        className="flex h-4 w-3.5 items-center justify-center border-2 border-[#09080f] bg-[#38bdf8] text-[#09080f] shadow-[inset_0_2px_0_#e0f2fe,inset_0_-2px_0_#0284c7,0_2px_0_#09080f]"
+                      >
+                        <PixelUiIcon name="shield" size={10} />
+                      </div>
+                    ))}
                 </div>
 
                 {hud.hp <= 1 && hud.maxHp > 1 && (

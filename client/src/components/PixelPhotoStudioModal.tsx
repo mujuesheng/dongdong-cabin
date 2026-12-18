@@ -1,7 +1,7 @@
 import type { PoseBackdrop } from '../lib/photoCapture';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig, CharacterSpecies, PetConfig } from '../lib/character';
 import {
   drawNb3ActionPose,
@@ -37,36 +37,36 @@ export type PhotoStudioPoseId =
 
 interface PhotoPoseOption {
   id: PhotoStudioPoseId;
-  emoji: string;
+  icon?: PixelUiIconName;
   label: string;
 }
 
 const PHOTO_POSE_OPTIONS: readonly PhotoPoseOption[] = [
-  { id: 'none', emoji: '—', label: '纯实景' },
-  { id: 'cheer_joy', emoji: '🎉', label: '欢呼' },
-  { id: 'dance_b', emoji: '💃', label: '跳舞' },
-  { id: 'hold_item', emoji: '🍵', label: '喝茶' },
-  { id: 'sit_a', emoji: '🪑', label: '坐姿' },
-  { id: 'crouch_interact', emoji: '🙇', label: '蹲摸' },
-  { id: 'reach_high', emoji: '👋', label: '招呼' },
-  { id: 'idle', emoji: '🧍', label: '站立' },
+  { id: 'none', label: '纯实景' },
+  { id: 'cheer_joy', icon: 'firework', label: '欢呼' },
+  { id: 'dance_b', icon: 'music', label: '跳舞' },
+  { id: 'hold_item', icon: 'honey', label: '喝茶' },
+  { id: 'sit_a', icon: 'decor', label: '坐姿' },
+  { id: 'crouch_interact', icon: 'paw', label: '蹲摸' },
+  { id: 'reach_high', icon: 'emote', label: '招呼' },
+  { id: 'idle', icon: 'pet', label: '站立' },
 ];
 
 interface PhotoCoStarOption {
   species: CharacterSpecies;
   townSpriteId: string;
   name: string;
-  emoji: string;
+  icon: PixelUiIconName;
 }
 
 const PHOTO_COSTAR_OPTIONS: readonly PhotoCoStarOption[] = [
-  { species: 'dongdong', townSpriteId: 'town_dongdong', name: '东东', emoji: '🦊' },
-  { species: 'cuicuisha', townSpriteId: 'town_cuicuisha', name: '脆脆鲨', emoji: '🦈' },
-  { species: 'mingsu', townSpriteId: 'town_mingsu', name: '溟溯', emoji: '🐺' },
-  { species: 'xiaoyu', townSpriteId: 'town_xiaoyu', name: '萧羽', emoji: '🪽' },
-  { species: 'ramian', townSpriteId: 'town_ramian_bluepanda', name: '拉面', emoji: '🐼' },
-  { species: 'rf_cui', townSpriteId: 'town_rf_cuimingzhe', name: 'RF', emoji: '🔮' },
-  { species: 'lingxun', townSpriteId: 'town_lingxun', name: '凌巽', emoji: '🐉' },
+  { species: 'dongdong', townSpriteId: 'town_dongdong', name: '东东', icon: 'paw' },
+  { species: 'cuicuisha', townSpriteId: 'town_cuicuisha', name: '脆脆鲨', icon: 'rain' },
+  { species: 'mingsu', townSpriteId: 'town_mingsu', name: '溟溯', icon: 'paw' },
+  { species: 'xiaoyu', townSpriteId: 'town_xiaoyu', name: '萧羽', icon: 'sparkle' },
+  { species: 'ramian', townSpriteId: 'town_ramian_bluepanda', name: '拉面', icon: 'pet' },
+  { species: 'rf_cui', townSpriteId: 'town_rf_cuimingzhe', name: 'RF', icon: 'fortune' },
+  { species: 'lingxun', townSpriteId: 'town_lingxun', name: '凌巽', icon: 'crown' },
 ];
 
 export interface SavedPhotoItem {
@@ -105,7 +105,7 @@ interface FrameOption {
   id: PhotoFrameId;
   label: string;
   shortName: string;
-  emoji: string;
+  icon: PixelUiIconName;
   desc: string;
   swatch: [string, string, string];
 }
@@ -113,33 +113,33 @@ interface FrameOption {
 const FRAME_OPTIONS: readonly FrameOption[] = [
   {
     id: 'polaroid',
-    label: '🌿 绒尾手账拍立得',
+    label: '绒尾手账拍立得',
     shortName: '绒尾手账',
-    emoji: '🌿',
+    icon: 'book',
     desc: '暖奶油手账卡纸、纸胶带与爪印水印',
     swatch: ['#faf3e3', '#c89454', '#593318'],
   },
   {
     id: 'sakura',
-    label: '🌸 樱花限定相框',
+    label: '樱花限定相框',
     shortName: '樱花限定',
-    emoji: '🌸',
+    icon: 'spring',
     desc: '柔粉樱色卡边与四角像素樱花落瓣',
     swatch: ['#fff1f6', '#f472b6', '#be185d'],
   },
   {
     id: 'cyber',
-    label: '⚡ 赛博全息相框',
+    label: '赛博全息相框',
     shortName: '赛博全息',
-    emoji: '⚡',
+    icon: 'sparkle',
     desc: '深靛蓝机身、青粉角标与像素 HUD 时间戳',
     swatch: ['#0b1026', '#00f5ff', '#ff2a85'],
   },
   {
     id: 'retro',
-    label: '🎞️ 复古胶片相纸',
+    label: '复古胶片相纸',
     shortName: '复古胶片',
-    emoji: '🎞️',
+    icon: 'camera',
     desc: '35mm 上下胶片齿孔与鎏金复古日期章',
     swatch: ['#1a1715', '#f59e0b', '#fef3c7'],
   },
@@ -148,27 +148,37 @@ const FRAME_OPTIONS: readonly FrameOption[] = [
 interface StampOption {
   id: Exclude<PhotoStampId, 'heart'>;
   label: string;
-  emoji: string;
+  icon?: PixelUiIconName;
   accent: string;
 }
 
 const STAMP_OPTIONS: readonly StampOption[] = [
-  { id: 'none', label: '无', emoji: '—', accent: '#78716c' },
-  { id: 'paw', label: '🐾 肉垫', emoji: '🐾', accent: '#d97706' },
-  { id: 'sakura', label: '🌸 樱花', emoji: '🌸', accent: '#ec4899' },
-  { id: 'star', label: '✨ 星穹', emoji: '✨', accent: '#eab308' },
-  { id: 'honey', label: '🍯 蜜罐', emoji: '🍯', accent: '#f59e0b' },
-  { id: 'fox', label: '🦊 小狐狸', emoji: '🦊', accent: '#ea580c' },
+  { id: 'none', label: '无', accent: '#78716c' },
+  { id: 'paw', label: '肉垫', icon: 'paw', accent: '#d97706' },
+  { id: 'sakura', label: '樱花', icon: 'spring', accent: '#ec4899' },
+  { id: 'star', label: '星穹', icon: 'star', accent: '#eab308' },
+  { id: 'honey', label: '蜜罐', icon: 'honey', accent: '#f59e0b' },
+  { id: 'fox', label: '小狐狸', icon: 'pet', accent: '#ea580c' },
 ];
 
 const STAMP_LABEL_MAP: Record<PhotoStampId, string> = {
   none: '无',
-  paw: '🐾 肉垫',
-  sakura: '🌸 樱花',
-  star: '✨ 星穹',
-  honey: '🍯 蜜罐',
-  fox: '🦊 小狐狸',
-  heart: '❤️ 爱心',
+  paw: '肉垫',
+  sakura: '樱花',
+  star: '星穹',
+  honey: '蜜罐',
+  fox: '小狐狸',
+  heart: '爱心',
+};
+
+const STAMP_ICON_MAP: Record<PhotoStampId, PixelUiIconName | null> = {
+  none: null,
+  paw: 'paw',
+  sakura: 'spring',
+  star: 'star',
+  honey: 'honey',
+  fox: 'pet',
+  heart: 'heart',
 };
 
 const SEASON_BADGE_STYLES: Record<
@@ -202,10 +212,17 @@ const SEASON_BADGE_STYLES: Record<
 };
 
 const FRAME_NAME_MAP: Record<PhotoFrameId, string> = {
-  polaroid: '🌿 绒尾手账',
-  sakura: '🌸 樱花限定',
-  cyber: '⚡ 赛博全息',
-  retro: '🎞️ 复古胶片',
+  polaroid: '绒尾手账',
+  sakura: '樱花限定',
+  cyber: '赛博全息',
+  retro: '复古胶片',
+};
+
+const FRAME_ICON_MAP: Record<PhotoFrameId, PixelUiIconName> = {
+  polaroid: 'book',
+  sakura: 'spring',
+  cyber: 'sparkle',
+  retro: 'camera',
 };
 
 // ============================================================================
@@ -343,16 +360,23 @@ function formatPhotoDates(date: Date) {
   };
 }
 
+function stripEmojiChars(text: string): string {
+  return text
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function resolveZoneDisplay(zoneLabel: string): { cleanName: string; badgeText: string } {
-  const trimmed = (zoneLabel || '东东小镇').trim();
+  const defaultTownName = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
+  const trimmed = stripEmojiChars(zoneLabel || defaultTownName) || defaultTownName;
   const matched = WORLD_ZONES.find(
     (z) => trimmed === z.name || trimmed.includes(z.name)
   );
   if (matched) {
-    const hasEmoji = trimmed.includes(matched.emoji);
     return {
       cleanName: matched.name,
-      badgeText: hasEmoji ? trimmed : `${matched.emoji} ${matched.name}`,
+      badgeText: matched.name,
     };
   }
   return {
@@ -382,7 +406,12 @@ function loadPhotoAlbum(): SavedPhotoItem[] {
       .map((item) => ({
         id: item.id,
         imageDataUrl: item.imageDataUrl,
-        zoneLabel: typeof item.zoneLabel === 'string' ? item.zoneLabel : '东东小镇',
+        zoneLabel:
+          typeof item.zoneLabel === 'string'
+            ? item.zoneLabel
+            : EDITION.isPureGame
+              ? '福瑞小镇'
+              : '东东小镇',
         caption: typeof item.caption === 'string' ? item.caption : '',
         frame: validFrames.includes(item.frame) ? item.frame : 'polaroid',
         stamp: validStamps.includes(item.stamp) ? item.stamp : 'paw',
@@ -540,7 +569,7 @@ function drawSeasonBadgePill(
   height = 20
 ): number {
   const meta = getTownSeasonMeta(season);
-  const label = `${meta.emoji} ${meta.label}`;
+  const label = meta.label;
   const isDark = frame === 'cyber' || frame === 'retro';
   const palette = isDark
     ? SEASON_BADGE_STYLES[season].dark
@@ -664,7 +693,7 @@ function drawCoverPixelImage(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 20px "Microsoft YaHei", "PingFang SC", sans-serif';
-    ctx.fillText(`📷 ${zoneBadge} · 等待快门留念`, dx + dw / 2, dy + dh / 2);
+    ctx.fillText(`${zoneBadge} · 等待快门留念`, dx + dw / 2, dy + dh / 2);
   }
 
   ctx.restore();
@@ -926,7 +955,7 @@ function renderFramedPolaroid({
     }
 
     // Zone & live season stamp tag
-    const polaroidZoneText = `📍 ${zoneBadge}`;
+    const polaroidZoneText = `◆ ${zoneBadge}`;
     ctx.fillStyle = '#7c4a21';
     ctx.font = 'bold 14px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(polaroidZoneText, photoX + 2, 464, 300);
@@ -936,7 +965,7 @@ function renderFramedPolaroid({
     ctx.fillStyle = '#9a6b3e';
     ctx.font = '600 13px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(
-      `📅 ${dates.display}  ·  ${characterName} & ${petName}  ·  ${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}手账`,
+      `${dates.display}  ·  ${characterName} & ${petName}  ·  ${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}手账`,
       photoX + 2,
       488,
       588
@@ -1012,7 +1041,7 @@ function renderFramedPolaroid({
       ctx.fillRect(x, 456, 6, 3);
     }
 
-    const sakuraZoneText = `🌸 ${zoneBadge}`;
+    const sakuraZoneText = `✿ ${zoneBadge}`;
     ctx.fillStyle = '#be185d';
     ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(sakuraZoneText, photoX + 4, 464, 300);
@@ -1061,7 +1090,11 @@ function renderFramedPolaroid({
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.font = 'bold 12px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText(`REC // DONGDONG_CAM-01`, photoX + 14, 13);
+    ctx.fillText(
+      EDITION.isPureGame ? 'REC // FURRYTOWN_CAM-01' : 'REC // DONGDONG_CAM-01',
+      photoX + 14,
+      13
+    );
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#94a3b8';
@@ -1210,7 +1243,7 @@ function renderFramedPolaroid({
     ctx.font = 'bold 11px "JetBrains Mono", Consolas, monospace';
     ctx.fillText('12A', 12, 42);
     ctx.fillText('400', 12, 396);
-    ctx.fillText('DD', CANVAS_W - 30, 42);
+    ctx.fillText(EDITION.isPureGame ? 'FT' : 'DD', CANVAS_W - 30, 42);
     ctx.fillText('35M', CANVAS_W - 34, 396);
 
     // Bottom film caption strip (y: 420..490, safely above bottom sprockets at y=495)
@@ -1234,7 +1267,7 @@ function renderFramedPolaroid({
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 13px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(
-      `📍 ${zoneBadge}  ·  ${dates.display}`,
+      `${zoneBadge}  ·  ${dates.display}`,
       photoX + 2 + retroSeasonW + 10,
       454,
       Math.max(180, 580 - retroSeasonW - 10)
@@ -1243,7 +1276,7 @@ function renderFramedPolaroid({
     ctx.fillStyle = '#f59e0b';
     ctx.font = '600 11px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(
-      `🎞️ DONGDONG FILM 400  ·  ${characterName} & ${petName}`,
+      `${EDITION.isPureGame ? 'FURRYTOWN FILM 400' : 'DONGDONG FILM 400'}  ·  ${characterName} & ${petName}`,
       photoX + 2,
       476,
       580
@@ -1378,16 +1411,19 @@ export function PixelPhotoStudioModal({
   const petName = pet.name?.trim() || '小伙伴';
 
   const defaultCaption = useMemo(
-    () => clampCaption(`在${cleanZoneName}和${petName}散步中 🐾`),
+    () => clampCaption(`在${cleanZoneName}和${petName}散步中`),
     [cleanZoneName, petName]
   );
 
-  const quickCaptions = useMemo(
+  const quickCaptions = useMemo<readonly { text: string; icon: PixelUiIconName }[]>(
     () => [
-      clampCaption(`在${cleanZoneName}和${petName}散步中 🐾`),
-      clampCaption(`今天的${cleanZoneName}超治愈 ✨`),
-      clampCaption(`${charName}与${petName}到此一游 📍`),
-      clampCaption(`东东小镇慢时光留念 🌿`),
+      { text: clampCaption(`在${cleanZoneName}和${petName}散步中`), icon: 'paw' },
+      { text: clampCaption(`今天的${cleanZoneName}超治愈`), icon: 'sparkle' },
+      { text: clampCaption(`${charName}与${petName}到此一游`), icon: 'map' },
+      {
+        text: clampCaption(`${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}慢时光留念`),
+        icon: 'spring',
+      },
     ],
     [cleanZoneName, charName, petName]
   );
@@ -1409,7 +1445,6 @@ export function PixelPhotoStudioModal({
   const [captureDate, setCaptureDate] = useState<Date>(() => new Date());
 
   const seasonMeta = useMemo(() => getTownSeasonMeta(townSeason), [townSeason]);
-  const seasonBadgeText = `${seasonMeta.emoji} ${seasonMeta.label}`;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
@@ -1619,7 +1654,7 @@ export function PixelPhotoStudioModal({
     const newItem: SavedPhotoItem = {
       id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       imageDataUrl: compressedDataUrl,
-      zoneLabel: zoneBadge,
+      zoneLabel: cleanZoneName,
       caption: clampCaption(caption).trim() || `在${cleanZoneName}的像素瞬间`,
       frame,
       stamp,
@@ -1643,7 +1678,7 @@ export function PixelPhotoStudioModal({
       if (trimmedOld > 0) {
         showNotice(`已保存至相册！（存储空间紧凑，已自动清理 ${trimmedOld} 张最早照片）`);
       } else {
-        showNotice(`已保存至小镇相册（${savedList.length}/${MAX_ALBUM_PHOTOS}）✨`);
+        showNotice(`已保存至小镇相册（${savedList.length}/${MAX_ALBUM_PHOTOS}）`);
       }
     } else {
       soundEngine.playHurt();
@@ -1669,9 +1704,9 @@ export function PixelPhotoStudioModal({
     const pngUrl = canvas.toDataURL('image/png');
     triggerPngDownload(
       pngUrl,
-      `dongdong-town-${frame}-${formattedDates.fileStamp}.png`
+      `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${frame}-${formattedDates.fileStamp}.png`
     );
-    showNotice('高清 760×520 PNG 已开始下载 ⬇️');
+    showNotice('高清 760×520 PNG 已开始下载');
   }, [formattedDates.fileStamp, frame, showNotice]);
 
   const handleDeletePhoto = useCallback(
@@ -1694,9 +1729,9 @@ export function PixelPhotoStudioModal({
       const safeDate = (item.dateLabel || 'photo').replace(/[^0-9]/g, '');
       await downloadDataUrlAsPng(
         item.imageDataUrl,
-        `dongdong-town-${item.frame}-${safeDate || item.id.slice(-6)}.png`
+        `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${item.frame}-${safeDate || item.id.slice(-6)}.png`
       );
-      showNotice('相册照片 PNG 已导出 ⬇️');
+      showNotice('相册照片 PNG 已导出');
     },
     [showNotice]
   );
@@ -1720,7 +1755,7 @@ export function PixelPhotoStudioModal({
       aria-label={EDITION.isPureGame ? '福瑞小镇像素拍立得相册与留念相机' : '东东小镇像素拍立得相册与留念相机'}
     >
       <div
-        className="px-modal w-full max-w-4xl max-h-[92vh]"
+        className="px-modal w-full max-w-4xl max-h-[94vh] lg:h-[min(94vh,700px)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* ==================== Cozy Camera Studio Header ==================== */}
@@ -1736,8 +1771,8 @@ export function PixelPhotoStudioModal({
                   {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 像素拍立得相册
                 </h2>
                 <span className="hidden sm:inline-flex px-plate !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="sparkle" size={12} />
-                  <span>{zoneBadge}</span>
+                  <PixelUiIcon name="map" size={12} />
+                  <span>{cleanZoneName}</span>
                 </span>
                 <span
                   className="px-plate !py-0.5 !text-[10px]"
@@ -1817,28 +1852,45 @@ export function PixelPhotoStudioModal({
         )}
 
         {/* ==================== Main Content Area ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
+        <div
+          className={
+            activeTab === 'studio'
+              ? 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-3.5 lg:overflow-hidden'
+              : 'flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4'
+          }
+        >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] gap-3.5 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] gap-3 items-start lg:h-full lg:min-h-0 lg:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
-              <div className="flex flex-col gap-2.5">
-                <div className="relative p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)]">
-                  {/* Crisp 760x520 Output Canvas */}
-                  <div className="relative w-full aspect-[760/520] overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]">
-                    <canvas
-                      ref={canvasRef}
-                      width={CANVAS_W}
-                      height={CANVAS_H}
-                      className="w-full h-full block pixel-art"
-                    />
-                    {/* Crisp Shutter Flash Overlay */}
-                    {shutterFlash && (
-                      <div className="pointer-events-none absolute inset-0 bg-white/85 transition-opacity duration-200" />
-                    )}
+              <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+                <div className="relative flex flex-col p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] lg:flex-1 lg:min-h-0">
+                  {/* Crisp 760x520 Output Canvas (Bidirectional Aspect-Contain) */}
+                  <div
+                    className="relative flex min-h-[210px] w-full flex-1 items-center justify-center lg:min-h-0"
+                    style={{ containerType: 'size' }}
+                  >
+                    <div
+                      className="relative overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
+                      style={{
+                        width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                        aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                      }}
+                    >
+                      <canvas
+                        ref={canvasRef}
+                        width={CANVAS_W}
+                        height={CANVAS_H}
+                        className="w-full h-full block pixel-art"
+                      />
+                      {/* Crisp Shutter Flash Overlay */}
+                      {shutterFlash && (
+                        <div className="pointer-events-none absolute inset-0 bg-white/85 transition-opacity duration-200" />
+                      )}
+                    </div>
                   </div>
 
                   {/* Preview Status Bar */}
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
+                  <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
                     <span className="px-plate !py-0.5 !text-[10px]">
                       <PixelUiIcon name={townSeason} size={12} />
                       <span>
@@ -1854,7 +1906,7 @@ export function PixelPhotoStudioModal({
                 </div>
 
                 {!snapshotDataUrl && (
-                  <div className="px-card px-3 py-2 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2">
+                  <div className="px-card shrink-0 px-3 py-1.5 text-xs font-bold text-[#5e3519] flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5">
                       <PixelUiIcon name="guide" size={14} />
                       <span>当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！</span>
@@ -1875,7 +1927,7 @@ export function PixelPhotoStudioModal({
                 )}
 
                 {/* Primary Export & Save Actions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleSaveToAlbum}
@@ -1906,7 +1958,7 @@ export function PixelPhotoStudioModal({
               </div>
 
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
                 {/* 1. Frame Picker */}
                 <section className="px-card p-2.5">
                   <div className="flex items-center justify-between mb-1.5">
@@ -1938,8 +1990,9 @@ export function PixelPhotoStudioModal({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1 mb-0.5">
-                            <span className="text-xs font-black text-[#3b210e] truncate">
-                              {opt.shortName}
+                            <span className="inline-flex items-center gap-1 text-xs font-black text-[#3b210e] truncate">
+                              <PixelUiIcon name={opt.icon} size={12} />
+                              <span className="truncate">{opt.shortName}</span>
                             </span>
                             <span className="flex items-center gap-0.5 shrink-0">
                               {opt.swatch.map((hex, i) => (
@@ -2001,12 +2054,13 @@ export function PixelPhotoStudioModal({
                         type="button"
                         onClick={() => {
                           soundEngine.playClick();
-                          setCaption(preset);
+                          setCaption(preset.text);
                           setIsSavedCurrent(false);
                         }}
-                        className="px-2 py-0.5 text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fae094] text-[#3b210e] border-2 border-[#ba8447] hover:border-[#2a170b] transition-colors cursor-pointer truncate max-w-full"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fae094] text-[#3b210e] border-2 border-[#ba8447] hover:border-[#2a170b] transition-colors cursor-pointer truncate max-w-full"
                       >
-                        {preset}
+                        <PixelUiIcon name={preset.icon} size={11} />
+                        <span className="truncate">{preset.text}</span>
                       </button>
                     ))}
                   </div>
@@ -2019,8 +2073,12 @@ export function PixelPhotoStudioModal({
                       <PixelUiIcon name="paw" size={14} />
                       <span>右下角像素贴纸印章</span>
                     </h3>
-                    <span className="px-badge !text-[10px]">
-                      当前：{STAMP_LABEL_MAP[stamp]}
+                    <span className="px-badge !text-[10px] inline-flex items-center gap-1">
+                      <span>当前：</span>
+                      {STAMP_ICON_MAP[stamp] && (
+                        <PixelUiIcon name={STAMP_ICON_MAP[stamp]!} size={11} />
+                      )}
+                      <span>{STAMP_LABEL_MAP[stamp]}</span>
                     </span>
                   </div>
 
@@ -2042,6 +2100,7 @@ export function PixelPhotoStudioModal({
                               : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
                           }`}
                         >
+                          {opt.icon && <PixelUiIcon name={opt.icon} size={12} />}
                           <span className="truncate">{opt.label}</span>
                         </button>
                       );
@@ -2085,12 +2144,13 @@ export function PixelPhotoStudioModal({
                             setPoseFrozen(false);
                             setIsSavedCurrent(false);
                           }}
-                          className={`px-1.5 py-1 border-2 text-[11px] font-black flex items-center justify-center gap-0.5 transition-transform cursor-pointer ${
+                          className={`px-1.5 py-1 border-2 text-[11px] font-black flex items-center justify-center gap-1 transition-transform cursor-pointer ${
                             active
                               ? 'bg-[#fae094] text-[#3b210e] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
                               : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b]'
                           }`}
                         >
+                          {opt.icon && <PixelUiIcon name={opt.icon} size={11} />}
                           <span>{opt.label}</span>
                         </button>
                       );
@@ -2135,13 +2195,14 @@ export function PixelPhotoStudioModal({
                               if (studioPose === 'none') setStudioPose('cheer_joy');
                               setIsSavedCurrent(false);
                             }}
-                            className={`px-2 py-0.5 border-2 text-[11px] font-black transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 border-2 text-[11px] font-black transition-colors cursor-pointer ${
                               picked
                                 ? 'bg-[#38bdf8] text-[#082f49] border-[#2a170b]'
                                 : 'bg-[#fffbeb] text-[#3b210e] border-[#ba8447] hover:bg-[#fae094] hover:border-[#2a170b]'
                             }`}
                           >
-                            {friend.emoji} {friend.name}
+                            <PixelUiIcon name={friend.icon} size={12} />
+                            <span>{friend.name}</span>
                           </button>
                         );
                       })}
@@ -2189,7 +2250,7 @@ export function PixelPhotoStudioModal({
                       小镇相册还是空空的呢
                     </p>
                     <p className="text-xs font-bold text-[#754a26] max-w-md">
-                      在东东小镇的任意角落点击拍照快门，挑选喜欢的像素相框与印章后点击「保存至小镇相册」，就会出现在这里啦！
+                      在{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的任意角落点击拍照快门，挑选喜欢的像素相框与印章后点击「保存至小镇相册」，就会出现在这里啦！
                     </p>
                   </div>
                   <button
@@ -2235,18 +2296,23 @@ export function PixelPhotoStudioModal({
                       {/* Metadata */}
                       <div className="px-0.5 flex-1 flex flex-col gap-1">
                         <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold">
-                          <span className="px-1.5 py-0.5 bg-[#f5e3be] text-[#3b210e] border border-[#2a170b] truncate">
-                            {item.zoneLabel}
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#f5e3be] text-[#3b210e] border border-[#2a170b] truncate">
+                            <PixelUiIcon name="map" size={10} />
+                            <span className="truncate">{stripEmojiChars(item.zoneLabel)}</span>
                           </span>
                           <span className="text-[#754a26] tabular-nums shrink-0">
                             {item.dateLabel}
                           </span>
                         </div>
                         <p className="text-xs font-black text-[#3b210e] truncate">
-                          {item.caption || `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}像素留念`}
+                          {stripEmojiChars(item.caption) ||
+                            `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}像素留念`}
                         </p>
                         <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-[#754a26]">
-                          <span className="truncate">{FRAME_NAME_MAP[item.frame]}</span>
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <PixelUiIcon name={FRAME_ICON_MAP[item.frame]} size={11} />
+                            <span className="truncate">{FRAME_NAME_MAP[item.frame]}</span>
+                          </span>
                           {item.season && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#2a170b] bg-[#fef3c7] text-[#3b210e] text-[9px] font-black shrink-0">
                               <PixelUiIcon name={item.season} size={10} />
@@ -2295,11 +2361,12 @@ export function PixelPhotoStudioModal({
               }
             }}
           >
-            <div className="px-modal w-full max-w-2xl max-h-[86vh]">
+            <div className="px-modal w-full max-w-2xl max-h-[88vh] lg:h-[min(88vh,620px)]">
               <div className="px-modal-head">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="px-plate !py-0.5 !text-[11px] shrink-0">
-                    {lightboxPhoto.zoneLabel}
+                    <PixelUiIcon name="map" size={11} />
+                    <span>{stripEmojiChars(lightboxPhoto.zoneLabel)}</span>
                   </span>
                   {lightboxPhoto.season && (
                     <span className="px-plate !py-0.5 !text-[11px] shrink-0">
@@ -2308,7 +2375,7 @@ export function PixelPhotoStudioModal({
                     </span>
                   )}
                   <span className="text-sm font-black truncate text-[#fff3d1]">
-                    {lightboxPhoto.caption}
+                    {stripEmojiChars(lightboxPhoto.caption)}
                   </span>
                 </div>
                 <button
@@ -2324,19 +2391,33 @@ export function PixelPhotoStudioModal({
                 </button>
               </div>
 
-              <div className="p-3 sm:p-4 flex flex-col gap-2.5 overflow-y-auto">
-                <div className="w-full aspect-[760/520] max-h-[60vh] overflow-hidden bg-black border-2 border-[#2a170b]">
-                  <img
-                    src={lightboxPhoto.imageDataUrl}
-                    alt={lightboxPhoto.caption}
-                    className="w-full h-full object-contain pixel-art"
-                  />
+              <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-2.5 overflow-hidden">
+                <div
+                  className="relative flex min-h-[200px] w-full flex-1 items-center justify-center lg:min-h-0"
+                  style={{ containerType: 'size' }}
+                >
+                  <div
+                    className="overflow-hidden bg-black border-2 border-[#2a170b]"
+                    style={{
+                      width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                      aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                    }}
+                  >
+                    <img
+                      src={lightboxPhoto.imageDataUrl}
+                      alt={lightboxPhoto.caption}
+                      className="w-full h-full object-contain pixel-art block"
+                    />
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-[#5e3519] font-bold">
-                    {FRAME_NAME_MAP[lightboxPhoto.frame]} · {lightboxPhoto.dateLabel} ·{' '}
-                    {lightboxPhoto.characterName} &amp; {lightboxPhoto.petName}
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs text-[#5e3519] font-bold">
+                    <PixelUiIcon name={FRAME_ICON_MAP[lightboxPhoto.frame]} size={12} />
+                    <span>
+                      {FRAME_NAME_MAP[lightboxPhoto.frame]} · {lightboxPhoto.dateLabel} ·{' '}
+                      {lightboxPhoto.characterName} &amp; {lightboxPhoto.petName}
+                    </span>
                   </span>
                   <div className="flex items-center gap-2">
                     <button

@@ -14,6 +14,7 @@ import {
   type DailyQuestStatus,
 } from '../lib/townQuests';
 import type { WorldZone } from '../lib/world';
+import { EDITION } from '../lib/editionConfig';
 
 export interface DailyQuestsModalProps {
   open: boolean;
@@ -426,7 +427,7 @@ export function DailyQuestsModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇每日悬赏任务板"
+      aria-label={EDITION.isPureGame ? '福瑞小镇每日悬赏任务板' : '东东小镇每日悬赏任务板'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -446,7 +447,7 @@ export function DailyQuestsModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
-                  东东小镇 · 每日悬赏任务板
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 每日悬赏任务板
                 </h2>
                 {board.readyToClaimCount > 0 && (
                   <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[10px] font-black text-[#381e0c]">

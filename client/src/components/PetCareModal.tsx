@@ -4,6 +4,7 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { type PetConfig } from '../lib/character';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 import {
   TOWN_RARITY_META,
   addTownHoneyCoins,
@@ -1023,7 +1024,7 @@ export function PetCareModal({
                   <PixelUiIcon name="firework" size={18} />
                 </span>
                 <p className="leading-relaxed">
-                  还没有亲手烹饪过料理哦～先去东东小镇的{' '}
+                  还没有亲手烹饪过料理哦～先去{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的{' '}
                   <strong className="font-black text-[#9a3412]">
                     「像素烹饪厨房」
                   </strong>{' '}

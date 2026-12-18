@@ -1,0 +1,855 @@
+/**
+ * Unified Core Gameplay Meta-Loop for 《福瑞小镇》 (Furry Town):
+ *
+ * Connects all town life subsystems into one cohesive commercial RPG loop:
+ *   1. Cooking -> Dungeon Pre-Run Bento Buffs (real HP / Crit / Shield / Gold combat buffs)
+ *   2. 7 Core Friend Passive Perks (Lv.3 half-tier & Lv.5 full-tier real town/combat perks)
+ *   3. Favorite Dish Gifting (give cooked dishes to friends for massive bond XP & custom replies)
+ *   4. 5-Chapter Main Story Progression Tracker (clear goals + claimable chapter rewards)
+ *   5. Town Prosperity Coin Sinks (high-value Honey Coin courtyard upgrades + permanent bonuses)
+ *   6. Dynamic Achievement Headline News & Context-Aware Friend Congratulation Lines
+ */
+
+import { EDITION } from './editionConfig';
+import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta } from './townEconomy';
+import { COOKING_RECIPES, loadCookingState, type CookingRecipeDef } from './townCooking';
+import {
+  FRIEND_BOND_CHANGED_EVENT,
+  FRIEND_BOND_PROFILES,
+  FRIEND_BOND_STORAGE_KEY,
+  loadFriendBondState,
+  type FriendBondId,
+} from './friendBonding';
+import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { getAllAchievementStatuses } from './townAchievements';
+
+const MYSTERY_SAVE_KEYS = [
+  'dongdong_lighthouse_mystery_v1',
+  'dongdong_maple_parade_v1',
+  'dongdong_snowstorm_manor_v1',
+  'dongdong_ghost_ship_v1',
+  'dongdong_midnight_zoo_v1',
+] as const;
+
+function readMysteryClearedByKey(key: string): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { cleared?: unknown } | null;
+    return Boolean(parsed && parsed.cleared === true);
+  } catch {
+    return false;
+  }
+}
+
+function readHallOfGodsAttunedCount(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem('dongdong_hall_of_gods_v1');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, { attuned?: unknown; ascended?: unknown; radiant?: unknown }> | null;
+    if (!parsed || typeof parsed !== 'object') return 0;
+    let count = 0;
+    for (const rec of Object.values(parsed)) {
+      if (rec && (rec.attuned || rec.ascended || rec.radiant)) count++;
+    }
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
+export const GAMEPLAY_LOOP_STORAGE_KEY = 'furry_town_gameplay_loop_v1';
+export const GAMEPLAY_LOOP_CHANGED_EVENT = 'furrytown:gameplay-loop-changed';
+
+// ============================================================================
+// 1. Cooking -> Dungeon Pre-Run Bento Meal Buffs
+// ============================================================================
+
+export type DungeonMealBuffId = 'hp_feast' | 'crit_dessert' | 'shield_seafood' | 'gold_gourmet';
+
+export interface DungeonMealBuffDef {
+  readonly id: DungeonMealBuffId;
+  readonly name: string;
+  readonly shortLabel: string;
+  readonly recipeIds: readonly string[];
+  readonly bonusMaxHp: number;
+  readonly bonusCritChance: number;
+  readonly bonusDamageMult: number;
+  readonly bonusShields: number;
+  readonly bonusGoldMult: number;
+  readonly bonusDashCdMult: number;
+  readonly desc: string;
+  readonly badgeColor: string;
+}
+
+export const DUNGEON_MEAL_BUFFS: readonly DungeonMealBuffDef[] = [
+  {
+    id: 'hp_feast',
+    name: '元气暖汤便当',
+    shortLabel: '+2 生命上限',
+    recipeIds: ['warm_ramen', 'sakura_tea', 'forest_mushroom_stew', 'bamboo_soup'],
+    bonusMaxHp: 2,
+    bonusCritChance: 0,
+    bonusDamageMult: 1,
+    bonusShields: 0,
+    bonusGoldMult: 1,
+    bonusDashCdMult: 1,
+    desc: '本局地牢最大生命 +2（满血出征），容错率拉满。',
+    badgeColor: '#fb7185',
+  },
+  {
+    id: 'crit_dessert',
+    name: '星蜜暴击茶点',
+    shortLabel: '+15% 暴击 / +12% 攻',
+    recipeIds: ['honey_pancake', 'berry_tart', 'aurora_parfait', 'starlight_pudding'],
+    bonusMaxHp: 0,
+    bonusCritChance: 0.15,
+    bonusDamageMult: 1.12,
+    bonusShields: 0,
+    bonusGoldMult: 1,
+    bonusDashCdMult: 1,
+    desc: '本局地牢暴击率 +15%、全武器伤害 +12%，爆发速杀首领。',
+    badgeColor: '#fbbf24',
+  },
+  {
+    id: 'shield_seafood',
+    name: '潮汐御守鱼宴',
+    shortLabel: '开局 +2 星穹护盾',
+    recipeIds: ['grilled_carp', 'seaside_sushi', 'moonlight_sashimi', 'golden_koi_feast'],
+    bonusMaxHp: 0,
+    bonusCritChance: 0,
+    bonusDamageMult: 1,
+    bonusShields: 2,
+    bonusGoldMult: 1,
+    bonusDashCdMult: 1,
+    desc: '开局自带 2 层星穹护盾（抵挡 2 次伤害），无伤试炼神装。',
+    badgeColor: '#38bdf8',
+  },
+  {
+    id: 'gold_gourmet',
+    name: '疾风金罐御膳',
+    shortLabel: '+35% 金币 / -15% 冲刺CD',
+    recipeIds: ['imperial_hotpot', 'dragon_fruit_feast', 'cyber_bento'],
+    bonusMaxHp: 0,
+    bonusCritChance: 0.05,
+    bonusDamageMult: 1.05,
+    bonusShields: 1,
+    bonusGoldMult: 1.35,
+    bonusDashCdMult: 0.85,
+    desc: '本局地牢金币掉落 +35%、冲刺冷却 -15%，附带 1 层护盾！',
+    badgeColor: '#c084fc',
+  },
+] as const;
+
+export function resolveRecipeMealBuffId(recipeId: string): DungeonMealBuffId {
+  for (const buff of DUNGEON_MEAL_BUFFS) {
+    if (buff.recipeIds.includes(recipeId)) return buff.id;
+  }
+  const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return 'hp_feast';
+  if (recipe.rarity === 'legendary') return 'gold_gourmet';
+  if (recipe.rarity === 'epic') return 'shield_seafood';
+  if (recipe.rarity === 'rare') return 'crit_dessert';
+  return 'hp_feast';
+}
+
+// ============================================================================
+// 2. 7 Core Friend Real Passive Perks (Lv.3 Half-Tier -> Lv.5 Full-Tier)
+// ============================================================================
+
+export interface FriendPassivePerkDef {
+  readonly friendId: FriendBondId;
+  readonly friendName: string;
+  readonly perkTitle: string;
+  readonly lv3Summary: string;
+  readonly lv5Summary: string;
+  readonly favoriteRecipeKeywords: readonly string[];
+  readonly favoriteDishLabel: string;
+}
+
+export const FRIEND_PASSIVE_PERKS: readonly FriendPassivePerkDef[] = [
+  {
+    friendId: 'dongdong',
+    friendName: '东东',
+    perkTitle: '音律丰收祝福',
+    lv3Summary: '农场作物收益 +15%',
+    lv5Summary: '农场作物收益 +30%',
+    favoriteRecipeKeywords: ['honey', 'cake', 'pancake', '蜜', '蛋'],
+    favoriteDishLabel: '蜂蜜松饼 / 甜点类',
+  },
+  {
+    friendId: 'cuicuisha',
+    friendName: '脆脆鲨',
+    perkTitle: '星穹街机达人',
+    lv3Summary: '游艺厅结算蜜罐币 +10%',
+    lv5Summary: '游艺厅结算蜜罐币 +20%',
+    favoriteRecipeKeywords: ['fish', 'sushi', 'sashimi', 'carp', 'koi', '鱼', '寿司'],
+    favoriteDishLabel: '海鲜 / 炙烤鱼类',
+  },
+  {
+    friendId: 'mingsu',
+    friendName: '溟溯',
+    perkTitle: '流云疾行身法',
+    lv3Summary: '地牢冲刺冷却 -8% · 移速 +5%',
+    lv5Summary: '地牢冲刺冷却 -15% · 移速 +10%',
+    favoriteRecipeKeywords: ['ramen', 'soup', 'tea', '面', '汤'],
+    favoriteDishLabel: '招牌拉面 / 暖汤类',
+  },
+  {
+    friendId: 'xiaoyu',
+    friendName: '萧羽',
+    perkTitle: '林野悬赏专员',
+    lv3Summary: '每日悬赏任务奖励 +15%',
+    lv5Summary: '每日悬赏任务奖励 +30%',
+    favoriteRecipeKeywords: ['berry', 'mushroom', 'forest', '莓', '菇'],
+    favoriteDishLabel: '森林蘑菇 / 浆果料理',
+  },
+  {
+    friendId: 'ramian',
+    friendName: '拉面',
+    perkTitle: '深夜厨神秘传',
+    lv3Summary: '料理售价 +12%',
+    lv5Summary: '料理售价 +25% · 厨房保底高星',
+    favoriteRecipeKeywords: ['ramen', 'hotpot', 'stew', '面', '锅'],
+    favoriteDishLabel: '拉面 / 热锅类',
+  },
+  {
+    friendId: 'rf_cui',
+    friendName: '崔铭哲',
+    perkTitle: '星象商盟贵宾',
+    lv3Summary: '城镇繁荣建设享 9 折',
+    lv5Summary: '城镇繁荣建设享 8 折',
+    favoriteRecipeKeywords: ['star', 'aurora', 'pudding', '星', '极光'],
+    favoriteDishLabel: '星穹布丁 / 极光甜品',
+  },
+  {
+    friendId: 'lingxun',
+    friendName: '凌巽',
+    perkTitle: '极光垂钓直觉',
+    lv3Summary: '钓鱼稀有度提升 +15%',
+    lv5Summary: '钓鱼稀有度提升 +35%',
+    favoriteRecipeKeywords: ['koi', 'sashimi', 'seaside', '鱼', '海'],
+    favoriteDishLabel: '海滨刺身 / 锦鲤料理',
+  },
+] as const;
+
+export interface ActiveFriendPerksSummary {
+  readonly farmYieldMult: number;
+  readonly arcadeCoinMult: number;
+  readonly dungeonDashCdMult: number;
+  readonly dungeonMoveSpeedMult: number;
+  readonly dailyQuestRewardMult: number;
+  readonly cookingSellMult: number;
+  readonly prosperityDiscountMult: number;
+  readonly fishingRarityBoost: number;
+  readonly unlockedCount: number;
+  readonly maxedCount: number;
+  readonly details: readonly {
+    perk: FriendPassivePerkDef;
+    level: number;
+    tier: 0 | 1 | 2;
+    activeLabel: string;
+  }[];
+}
+
+export function getActiveFriendPerks(): ActiveFriendPerksSummary {
+  const bondState = loadFriendBondState();
+  let farmYieldMult = 1;
+  let arcadeCoinMult = 1;
+  let dungeonDashCdMult = 1;
+  let dungeonMoveSpeedMult = 1;
+  let dailyQuestRewardMult = 1;
+  let cookingSellMult = 1;
+  let prosperityDiscountMult = 1;
+  let fishingRarityBoost = 0;
+  let unlockedCount = 0;
+  let maxedCount = 0;
+
+  const details = FRIEND_PASSIVE_PERKS.map((perk) => {
+    const rec = bondState[perk.friendId];
+    const xp = rec?.xp ?? 0;
+    const level = xp >= 260 ? 5 : xp >= 160 ? 4 : xp >= 80 ? 3 : xp >= 30 ? 2 : 1;
+    const tier: 0 | 1 | 2 = level >= 5 ? 2 : level >= 3 ? 1 : 0;
+    if (tier >= 1) unlockedCount++;
+    if (tier === 2) maxedCount++;
+
+    if (perk.friendId === 'dongdong') farmYieldMult = tier === 2 ? 1.3 : tier === 1 ? 1.15 : 1;
+    if (perk.friendId === 'cuicuisha') arcadeCoinMult = tier === 2 ? 1.2 : tier === 1 ? 1.1 : 1;
+    if (perk.friendId === 'mingsu') {
+      dungeonDashCdMult = tier === 2 ? 0.85 : tier === 1 ? 0.92 : 1;
+      dungeonMoveSpeedMult = tier === 2 ? 1.1 : tier === 1 ? 1.05 : 1;
+    }
+    if (perk.friendId === 'xiaoyu') dailyQuestRewardMult = tier === 2 ? 1.3 : tier === 1 ? 1.15 : 1;
+    if (perk.friendId === 'ramian') cookingSellMult = tier === 2 ? 1.25 : tier === 1 ? 1.12 : 1;
+    if (perk.friendId === 'rf_cui') prosperityDiscountMult = tier === 2 ? 0.8 : tier === 1 ? 0.9 : 1;
+    if (perk.friendId === 'lingxun') fishingRarityBoost = tier === 2 ? 0.35 : tier === 1 ? 0.15 : 0;
+
+    return {
+      perk,
+      level,
+      tier,
+      activeLabel: tier === 2 ? perk.lv5Summary : tier === 1 ? perk.lv3Summary : `Lv.3 解锁：${perk.lv3Summary}`,
+    };
+  });
+
+  return {
+    farmYieldMult,
+    arcadeCoinMult,
+    dungeonDashCdMult,
+    dungeonMoveSpeedMult,
+    dailyQuestRewardMult,
+    cookingSellMult,
+    prosperityDiscountMult,
+    fishingRarityBoost,
+    unlockedCount,
+    maxedCount,
+    details,
+  };
+}
+
+// ============================================================================
+// 3. Town Prosperity Coin-Sink Projects (Persistent Courtyard Upgrades)
+// ============================================================================
+
+export type ProsperityProjectId =
+  | 'golden_fountain'
+  | 'starlight_garland'
+  | 'sakura_gazebo'
+  | 'arcade_neon_arch'
+  | 'furry_golden_monument';
+
+export interface ProsperityProjectDef {
+  readonly id: ProsperityProjectId;
+  readonly name: string;
+  readonly baseCost: number;
+  readonly visualEffect: string;
+  readonly bonusSummary: string;
+  readonly dungeonBonusHp?: number;
+  readonly dungeonBonusGoldMult?: number;
+  readonly friendGiftXpMult?: number;
+}
+
+export const TOWN_PROSPERITY_PROJECTS: readonly ProsperityProjectDef[] = [
+  {
+    id: 'golden_fountain',
+    name: '庭院星辉喷泉',
+    baseCost: 350,
+    visualEffect: '在庭院草坪落成像素级活水喷泉与七彩水花',
+    bonusSummary: '开启庭院活水景观 · 每日生活收益 +10%',
+  },
+  {
+    id: 'starlight_garland',
+    name: '星穹暖灯串',
+    baseCost: 600,
+    visualEffect: '黄昏与夜晚自动点亮贯穿庭院的像素暖黄灯串',
+    bonusSummary: '亲友送礼羁绊值额外 +20%',
+    friendGiftXpMult: 1.2,
+  },
+  {
+    id: 'sakura_gazebo',
+    name: '樱花温泉茶亭',
+    baseCost: 950,
+    visualEffect: '升级樱花温泉步进活水波纹与赏樱风铃特效',
+    bonusSummary: '烹饪料理自动附赠 1 份地牢行前便当配额',
+  },
+  {
+    id: 'arcade_neon_arch',
+    name: '霓虹游艺拱门',
+    baseCost: 1500,
+    visualEffect: '游艺厅入口点亮商业级星穹霓虹迎宾牌坊',
+    bonusSummary: '全游艺厅蜜罐币奖励永久 +15%',
+  },
+  {
+    id: 'furry_golden_monument',
+    name: '福瑞荣耀金像',
+    baseCost: 2500,
+    visualEffect: '庭院中央矗立小镇最高荣誉纯金像素纪念碑',
+    bonusSummary: '所有地牢冒险永久 +1 生命上限 & +10% 金币',
+    dungeonBonusHp: 1,
+    dungeonBonusGoldMult: 1.1,
+  },
+] as const;
+
+// ============================================================================
+// 4. Persistent Gameplay Loop State
+// ============================================================================
+
+export interface GameplayLoopState {
+  /** Pantry stock of cooked dish IDs available for Dungeon Meal Buffs or Friend Gifting. */
+  dishPantry: Record<string, number>;
+  /** Currently equipped Pre-Run Dungeon Meal Buff (consumed when starting a dungeon run). */
+  equippedMealBuffId: DungeonMealBuffId | null;
+  equippedMealRecipeName: string | null;
+  /** Built Town Prosperity Coin-Sink projects. */
+  builtProjects: ProsperityProjectId[];
+  /** Claimed Main Story Chapter IDs (1..5). */
+  claimedChapters: number[];
+  /** Whether legacy cooked recipes have been granted initial pantry rations. */
+  migratedLegacyPantry: boolean;
+}
+
+const DEFAULT_LOOP_STATE: GameplayLoopState = {
+  dishPantry: {},
+  equippedMealBuffId: null,
+  equippedMealRecipeName: null,
+  builtProjects: [],
+  claimedChapters: [],
+  migratedLegacyPantry: false,
+};
+
+function emitLoopChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(GAMEPLAY_LOOP_CHANGED_EVENT));
+  }
+}
+
+export function loadGameplayLoopState(): GameplayLoopState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_LOOP_STATE, dishPantry: {}, builtProjects: [], claimedChapters: [] };
+  }
+  try {
+    const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<GameplayLoopState>) : null;
+    const state: GameplayLoopState = {
+      dishPantry: parsed?.dishPantry && typeof parsed.dishPantry === 'object' ? { ...parsed.dishPantry } : {},
+      equippedMealBuffId: parsed?.equippedMealBuffId ?? null,
+      equippedMealRecipeName: parsed?.equippedMealRecipeName ?? null,
+      builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
+      claimedChapters: Array.isArray(parsed?.claimedChapters) ? [...parsed.claimedChapters] : [],
+      migratedLegacyPantry: Boolean(parsed?.migratedLegacyPantry),
+    };
+
+    // One-time friendly backfill: players who already cooked dishes get 1 pantry bento per recipe
+    if (!state.migratedLegacyPantry) {
+      const cookState = loadCookingState();
+      for (const [rid, count] of Object.entries(cookState.cookedCounts)) {
+        if (count > 0 && !state.dishPantry[rid]) {
+          state.dishPantry[rid] = Math.min(3, count);
+        }
+      }
+      state.migratedLegacyPantry = true;
+      saveGameplayLoopState(state);
+    }
+    return state;
+  } catch {
+    return { ...DEFAULT_LOOP_STATE, dishPantry: {}, builtProjects: [], claimedChapters: [] };
+  }
+}
+
+export function saveGameplayLoopState(state: GameplayLoopState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(GAMEPLAY_LOOP_STORAGE_KEY, JSON.stringify(state));
+    emitLoopChanged();
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/** Called when cooking succeeds to add a shareable bento / gift dish into the pantry. */
+export function addDishToPantry(recipeId: string, qty = 1): GameplayLoopState {
+  const st = loadGameplayLoopState();
+  const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
+  st.dishPantry[recipeId] = (st.dishPantry[recipeId] ?? 0) + Math.max(1, qty) + bonus;
+  saveGameplayLoopState(st);
+  return st;
+}
+
+export function getPantryDishList(): Array<{
+  recipe: CookingRecipeDef;
+  count: number;
+  buff: DungeonMealBuffDef;
+}> {
+  const st = loadGameplayLoopState();
+  const list: Array<{ recipe: CookingRecipeDef; count: number; buff: DungeonMealBuffDef }> = [];
+  for (const recipe of COOKING_RECIPES) {
+    const count = st.dishPantry[recipe.id] ?? 0;
+    if (count > 0) {
+      const buffId = resolveRecipeMealBuffId(recipe.id);
+      const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === buffId) ?? DUNGEON_MEAL_BUFFS[0];
+      list.push({ recipe, count, buff });
+    }
+  }
+  return list;
+}
+
+export function equipDungeonMealFromPantry(recipeId: string): {
+  ok: boolean;
+  buff?: DungeonMealBuffDef;
+  recipeName?: string;
+} {
+  const st = loadGameplayLoopState();
+  const count = st.dishPantry[recipeId] ?? 0;
+  if (count <= 0) return { ok: false };
+  const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return { ok: false };
+  const buffId = resolveRecipeMealBuffId(recipeId);
+  const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === buffId) ?? DUNGEON_MEAL_BUFFS[0];
+  st.dishPantry[recipeId] = count - 1;
+  if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
+  st.equippedMealBuffId = buff.id;
+  st.equippedMealRecipeName = recipe.name;
+  saveGameplayLoopState(st);
+  return { ok: true, buff, recipeName: recipe.name };
+}
+
+export function getEquippedDungeonMealBuff(): {
+  buff: DungeonMealBuffDef;
+  recipeName: string;
+} | null {
+  const st = loadGameplayLoopState();
+  if (!st.equippedMealBuffId) return null;
+  const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === st.equippedMealBuffId);
+  if (!buff) return null;
+  return { buff, recipeName: st.equippedMealRecipeName || buff.name };
+}
+
+/** Consume equipped Pre-Run Dungeon Meal Buff when starting a real Dungeon run, returning combined combat bonuses (Meal + Friend Perks + Prosperity Monument). */
+export function consumeAndResolveRunBonuses(consumeMeal = true): {
+  mealName: string | null;
+  bonusMaxHp: number;
+  bonusCritChance: number;
+  bonusDamageMult: number;
+  bonusShields: number;
+  bonusGoldMult: number;
+  bonusDashCdMult: number;
+  bonusMoveSpeedMult: number;
+} {
+  const st = loadGameplayLoopState();
+  const perks = getActiveFriendPerks();
+  const hasMonument = st.builtProjects.includes('furry_golden_monument');
+
+  let mealName: string | null = null;
+  let bonusMaxHp = hasMonument ? 1 : 0;
+  let bonusCritChance = 0;
+  let bonusDamageMult = 1;
+  let bonusShields = 0;
+  let bonusGoldMult = hasMonument ? 1.1 : 1;
+  let bonusDashCdMult = perks.dungeonDashCdMult;
+  const bonusMoveSpeedMult = perks.dungeonMoveSpeedMult;
+
+  if (st.equippedMealBuffId) {
+    const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === st.equippedMealBuffId);
+    if (buff) {
+      mealName = st.equippedMealRecipeName || buff.name;
+      bonusMaxHp += buff.bonusMaxHp;
+      bonusCritChance += buff.bonusCritChance;
+      bonusDamageMult *= buff.bonusDamageMult;
+      bonusShields += buff.bonusShields;
+      bonusGoldMult *= buff.bonusGoldMult;
+      bonusDashCdMult *= buff.bonusDashCdMult;
+    }
+    if (consumeMeal) {
+      st.equippedMealBuffId = null;
+      st.equippedMealRecipeName = null;
+      saveGameplayLoopState(st);
+    }
+  }
+
+  return {
+    mealName,
+    bonusMaxHp,
+    bonusCritChance,
+    bonusDamageMult,
+    bonusShields,
+    bonusGoldMult,
+    bonusDashCdMult,
+    bonusMoveSpeedMult,
+  };
+}
+
+/** Gift a cooked dish from pantry to a core friend for huge Bond XP (+90 normal, +140 favorite!). */
+export function giftCookedDishToFriend(
+  friendId: FriendBondId,
+  recipeId: string
+): {
+  ok: boolean;
+  isFavorite: boolean;
+  xpGained: number;
+  reply: string;
+  recipeName: string;
+} {
+  const st = loadGameplayLoopState();
+  const count = st.dishPantry[recipeId] ?? 0;
+  const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
+  if (count <= 0 || !recipe) {
+    return { ok: false, isFavorite: false, xpGained: 0, reply: '厨房便当盒里还没有这道料理哦！', recipeName: '' };
+  }
+
+  const perk = FRIEND_PASSIVE_PERKS.find((p) => p.friendId === friendId);
+  const combined = `${recipe.id} ${recipe.name}`.toLowerCase();
+  const isFavorite = Boolean(
+    perk?.favoriteRecipeKeywords.some((kw) => combined.includes(kw.toLowerCase()))
+  );
+  const garlandMult = st.builtProjects.includes('starlight_garland') ? 1.2 : 1;
+  const xpGained = Math.round((isFavorite ? 140 : 90) * garlandMult);
+
+  st.dishPantry[recipeId] = count - 1;
+  if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
+  saveGameplayLoopState(st);
+
+  const bondState = loadFriendBondState();
+  const prevRec = bondState[friendId] ?? { xp: 0, giftsGiven: 0 };
+  bondState[friendId] = {
+    ...prevRec,
+    xp: prevRec.xp + xpGained,
+    giftsGiven: prevRec.giftsGiven + 1,
+    lastGiftAt: Date.now(),
+  };
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(FRIEND_BOND_STORAGE_KEY, JSON.stringify(bondState));
+    } catch {
+      // ignore storage quota errors
+    }
+    window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT));
+  }
+
+  const profile = FRIEND_BOND_PROFILES[friendId];
+  const reply = isFavorite
+    ? `天呐！！你竟然亲手做了我最爱的「${recipe.name}」！！这味道简直绝了，${profile.shortName}的专属被动特权都充满干劲啦！（羁绊 +${xpGained}）`
+    : `哇，是你亲手在像素厨房做的「${recipe.name}」！热乎乎的太用心了，谢谢你！（羁绊 +${xpGained}）`;
+
+  return { ok: true, isFavorite, xpGained, reply, recipeName: recipe.name };
+}
+
+export function getProsperityProjectCost(projectId: ProsperityProjectId): number {
+  const proj = TOWN_PROSPERITY_PROJECTS.find((p) => p.id === projectId);
+  if (!proj) return 0;
+  const perks = getActiveFriendPerks();
+  return Math.max(50, Math.round(proj.baseCost * perks.prosperityDiscountMult));
+}
+
+export function purchaseProsperityProject(projectId: ProsperityProjectId): {
+  ok: boolean;
+  reason?: 'already_built' | 'insufficient_coins';
+  cost: number;
+  coinsLeft: number;
+} {
+  const st = loadGameplayLoopState();
+  if (st.builtProjects.includes(projectId)) {
+    return { ok: false, reason: 'already_built', cost: 0, coinsLeft: getTownHoneyCoins() };
+  }
+  const cost = getProsperityProjectCost(projectId);
+  const currentCoins = getTownHoneyCoins();
+  if (currentCoins < cost) {
+    return { ok: false, reason: 'insufficient_coins', cost, coinsLeft: currentCoins };
+  }
+  const coinsLeft = addTownHoneyCoins(-cost);
+  st.builtProjects = [...st.builtProjects, projectId];
+  saveGameplayLoopState(st);
+  return { ok: true, cost, coinsLeft };
+}
+
+// ============================================================================
+// 5. 5-Chapter Main Story Progression Tracker
+// ============================================================================
+
+export interface MainStoryChapter {
+  readonly chapter: number;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly objective: string;
+  readonly current: number;
+  readonly target: number;
+  readonly completed: boolean;
+  readonly claimed: boolean;
+  readonly rewardCoins: number;
+}
+
+export function getMainStoryChapters(): readonly MainStoryChapter[] {
+  const st = loadGameplayLoopState();
+  const bondState = loadFriendBondState();
+  const cookState = loadCookingState();
+  const dungeonClears = loadDungeonClearRecords().length;
+  const hallAttunedCount = readHallOfGodsAttunedCount();
+  const townMeta = loadTownMeta();
+  const ach = getAllAchievementStatuses();
+  const achUnlocked = ach.filter((a) => a.unlocked).length;
+
+  const friendsLv2 = Object.values(bondState).filter((f) => f.xp >= 30).length;
+  const friendsLv5 = Object.values(bondState).filter((f) => f.xp >= 260).length;
+  const k404Cleared = Boolean(
+    typeof window !== 'undefined' &&
+      window.localStorage?.getItem('dongdong_seaside_unlocked_v1') === 'true'
+  );
+  const unlockedTowns = [
+    k404Cleared,
+    ...MYSTERY_SAVE_KEYS.map((k) => readMysteryClearedByKey(k)),
+  ].filter(Boolean).length;
+
+  const townName = EDITION.isPureGame ? '福瑞小镇' : '东东的小屋';
+
+  const rawChapters = [
+    {
+      chapter: 1,
+      title: `第一章 · 初识${townName}`,
+      subtitle: '与亲友结缘 · 开启田园日常',
+      objective: '与任意 2 位亲友羁绊达到 Lv.2，或亲手烹饪 1 道料理',
+      current: Math.min(2, friendsLv2 + (cookState.totalCooked > 0 ? 1 : 0)),
+      target: 2,
+      rewardCoins: 80,
+    },
+    {
+      chapter: 2,
+      title: '第二章 · 异象怪谈与外域启程',
+      subtitle: '破译规则怪谈 · 点亮世界地图',
+      objective: '通关任意 1 座怪谈副本并解锁对应外域小镇',
+      current: Math.min(1, unlockedTowns),
+      target: 1,
+      rewardCoins: 150,
+    },
+    {
+      chapter: 3,
+      title: '第三章 · 深渊地牢与百战试炼',
+      subtitle: '携带料理便当 · 挑战 24 首领',
+      objective: '完成 1 次地牢通关或解锁 2 项城镇繁荣建设',
+      current: Math.min(1, dungeonClears > 0 || st.builtProjects.length >= 2 ? 1 : 0),
+      target: 1,
+      rewardCoins: 240,
+    },
+    {
+      chapter: 4,
+      title: '第四章 · 四域巡礼与羁绊满格',
+      subtitle: '解锁全部外域 · 激活亲友终极特权',
+      objective: '解锁 3 座外域小镇，或达成 2 位亲友满级羁绊 Lv.5',
+      current: Math.min(3, Math.max(unlockedTowns, friendsLv5 + (townMeta.caughtFish.length >= 5 ? 1 : 0))),
+      target: 3,
+      rewardCoins: 380,
+    },
+    {
+      chapter: 5,
+      title: '第五章 · 众神殿堂与全境荣耀',
+      subtitle: '终局大满贯 · 荣耀金像加冕',
+      objective: '击败众神殿堂任意 5 位首领，或累计解锁 15 项全局成就',
+      current: Math.min(15, Math.max(achUnlocked, hallAttunedCount * 3)),
+      target: 15,
+      rewardCoins: 600,
+    },
+  ];
+
+  return rawChapters.map((c) => ({
+    ...c,
+    completed: c.current >= c.target,
+    claimed: st.claimedChapters.includes(c.chapter),
+  }));
+}
+
+export function claimMainStoryChapterReward(chapter: number): {
+  ok: boolean;
+  rewardCoins: number;
+  coinsTotal: number;
+} {
+  const chapters = getMainStoryChapters();
+  const target = chapters.find((c) => c.chapter === chapter);
+  if (!target || !target.completed || target.claimed) {
+    return { ok: false, rewardCoins: 0, coinsTotal: getTownHoneyCoins() };
+  }
+  const st = loadGameplayLoopState();
+  st.claimedChapters = [...st.claimedChapters, chapter];
+  saveGameplayLoopState(st);
+  const coinsTotal = addTownHoneyCoins(target.rewardCoins);
+  return { ok: true, rewardCoins: target.rewardCoins, coinsTotal };
+}
+
+// ============================================================================
+// 6. Dynamic Achievement Headline News & Context-Aware Friend Lines
+// ============================================================================
+
+export interface DynamicTownHeadline {
+  readonly tag: string;
+  readonly title: string;
+  readonly body: string;
+}
+
+export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly DynamicTownHeadline[] {
+  const name = playerName.trim() || '小镇旅人';
+  const townName = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
+  const st = loadGameplayLoopState();
+  const dungeonClears = loadDungeonClearRecords().length;
+  const hallAttunedCount = readHallOfGodsAttunedCount();
+  const cookState = loadCookingState();
+  const perks = getActiveFriendPerks();
+  const headlines: DynamicTownHeadline[] = [];
+
+  if (hallAttunedCount >= 5) {
+    headlines.push({
+      tag: '众神捷报',
+      title: `号外！${name}在众神殿堂连克 ${hallAttunedCount} 位首领！`,
+      body: `全镇亲友在拉面馆举杯庆祝，${townName}的英雄传说正在各大外域小镇广为流传！`,
+    });
+  } else if (dungeonClears > 0) {
+    headlines.push({
+      tag: '地牢凯旋',
+      title: `深渊捷报：${name}已累计斩获 ${dungeonClears} 次地牢通关认证！`,
+      body: `出发前记得在像素厨房备好行前料理便当，进地牢即可触发强力增益哦。`,
+    });
+  }
+
+  if (st.builtProjects.length > 0) {
+    const latestId = st.builtProjects[st.builtProjects.length - 1];
+    const proj = TOWN_PROSPERITY_PROJECTS.find((p) => p.id === latestId);
+    if (proj) {
+      headlines.push({
+        tag: '小镇建设',
+        title: `新地标落成！「${proj.name}」正式点亮${townName}！`,
+        body: `${proj.visualEffect}——居民们纷纷表示：${proj.bonusSummary}！`,
+      });
+    }
+  }
+
+  if (perks.maxedCount > 0) {
+    headlines.push({
+      tag: '挚友羁绊',
+      title: `暖心羁绊：已有 ${perks.maxedCount} 位核心亲友为你点亮 Lv.5 终极特权！`,
+      body: `在亲友对话时赠送厨房自制料理，还能触发专属最爱点评与超高羁绊加成。`,
+    });
+  }
+
+  if (cookState.totalCooked >= 3) {
+    headlines.push({
+      tag: '美食专栏',
+      title: `像素厨房飘香！${name}已掌勺烹制 ${cookState.totalCooked} 道美味佳肴`,
+      body: `刚出锅的料理不仅能喂萌宠、送亲友，还能带进地牢变身行前战斗便当！`,
+    });
+  }
+
+  if (headlines.length === 0) {
+    headlines.push({
+      tag: '今日头条',
+      title: `欢迎来到${townName}！五章主线手账与亲友特权已全面开启`,
+      body: `去像素厨房做一份行前便当、给亲友递茶送礼、或用蜜罐币点亮庭院星辉喷泉吧！`,
+    });
+  }
+
+  return headlines;
+}
+
+/** Returns a context-aware dynamic congratulatory line from a friend based on live player milestones. */
+export function getDynamicFriendCongratLine(
+  friendId: FriendBondId,
+  playerName = '你'
+): string | null {
+  const st = loadGameplayLoopState();
+  const hallAttunedCount = readHallOfGodsAttunedCount();
+  const dungeonClears = loadDungeonClearRecords().length;
+
+  if (st.builtProjects.includes('furry_golden_monument')) {
+    return `刚才路过庭院中央的「福瑞荣耀金像」，闪闪发亮太有排面了！${playerName}真是小镇最靠谱的传奇～`;
+  }
+  if (hallAttunedCount >= 3 && (friendId === 'cuicuisha' || friendId === 'mingsu')) {
+    return `听说${playerName}在众神殿堂一口气击破了 ${hallAttunedCount} 位首领！不愧是咱小镇最强搭档，下次记得带上厨房便当再冲纪录！`;
+  }
+  if (dungeonClears > 0 && friendId === 'ramian') {
+    return `刚从地牢凯旋回来吧？快坐下尝碗热汤面！厨房刚做好的料理可以直接装进便当盒带下地牢加属性哦～`;
+  }
+  const seasideOpen =
+    typeof window !== 'undefined' &&
+    window.localStorage?.getItem('dongdong_seaside_unlocked_v1') === 'true';
+  if (seasideOpen && friendId === 'dongdong') {
+    return `K404 午夜列车的雾已经散了，潮汐灯塔海滨镇的班车随时可以出发——顺便也看看小镇护照里的五章主线进度吧！`;
+  }
+  return null;
+}

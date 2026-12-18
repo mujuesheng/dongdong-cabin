@@ -9,6 +9,7 @@
  * Coin wallet via `addTownHoneyCoins()`.
  */
 
+import { EDITION } from './editionConfig';
 import { loadExplorationProgress } from './character';
 import { loadDiscoveredRelics } from './dungeonRelics';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
@@ -107,6 +108,7 @@ const WHACK_BEST_STORAGE_KEY = 'dongdong_whack_best_v1';
 const MAHJONG_BEST_STORAGE_KEY = 'dongdong_mahjong_best_v1';
 const RACER_BEST_STORAGE_KEY = 'dongdong_racer_best_v1';
 const CSQUIZ_BEST_STORAGE_KEY = 'dongdong_csquiz_best_v1';
+const CIPHER_VAULT_STORAGE_KEY = 'dongdong_cipher_vault_v1';
 const BUBBLE_BEST_STORAGE_KEY = 'dongdong_bubble_best_v1';
 const HALL_OF_GODS_STORAGE_KEY = 'dongdong_hall_of_gods_v1';
 
@@ -473,6 +475,21 @@ function readCsQuizTotalCorrect(): number {
     const parsed = JSON.parse(raw) as { totalCorrect?: unknown } | null;
     if (parsed && typeof parsed.totalCorrect === 'number' && Number.isFinite(parsed.totalCorrect)) {
       return Math.max(0, Math.floor(parsed.totalCorrect));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readCipherVaultClears(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(CIPHER_VAULT_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { clearedIds?: unknown } | null;
+    if (parsed && Array.isArray(parsed.clearedIds)) {
+      return parsed.clearedIds.length;
     }
     return 0;
   } catch {
@@ -1130,16 +1147,27 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     target: 1,
     getProgress: () => readRacerFinishedTracks(),
   },
-  {
-    id: 'arcade_csquiz_scholar',
-    category: 'arcade',
-    emoji: '🧠',
-    title: '计科期末学霸',
-    desc: '在《东东计科·刷题像素擂台》中累计答对 5 道计科专业考题。',
-    rewardCoins: 35,
-    target: 5,
-    getProgress: () => readCsQuizTotalCorrect(),
-  },
+  EDITION.isPureGame
+    ? {
+        id: 'arcade_cipher_solver',
+        category: 'arcade',
+        emoji: '🔐',
+        title: '星穹密室破译师',
+        desc: '在《福瑞星穹机关密室》中成功破解至少 2 间密码机关密室。',
+        rewardCoins: 35,
+        target: 2,
+        getProgress: () => readCipherVaultClears(),
+      }
+    : {
+        id: 'arcade_csquiz_scholar',
+        category: 'arcade',
+        emoji: '🧠',
+        title: '计科期末学霸',
+        desc: '在《东东计科·刷题像素擂台》中累计答对 5 道计科专业考题。',
+        rewardCoins: 35,
+        target: 5,
+        getProgress: () => readCsQuizTotalCorrect(),
+      },
   {
     id: 'arcade_bubble_popper',
     category: 'arcade',

@@ -20,6 +20,14 @@ import {
   type DungeonBindingId,
 } from '../lib/dungeonBindings';
 import { getHallOfGodsSummary } from '../lib/hallOfGods';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  equipDungeonMealFromPantry,
+  getActiveFriendPerks,
+  getEquippedDungeonMealBuff,
+  getPantryDishList,
+  loadGameplayLoopState,
+} from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
 
 export interface SavedRoguelikeRunSummary {
@@ -179,6 +187,18 @@ function readAbyssCareerStats(): AbyssCareerStats {
   };
 }
 
+function readTownDungeonBonuses() {
+  const loopState = loadGameplayLoopState();
+  const perks = getActiveFriendPerks();
+  return {
+    pantry: getPantryDishList(),
+    equippedMeal: getEquippedDungeonMealBuff(),
+    dashCdPct: Math.round((1 - perks.dungeonDashCdMult) * 100),
+    moveSpeedPct: Math.round((perks.dungeonMoveSpeedMult - 1) * 100),
+    hasMonument: loopState.builtProjects.includes('furry_golden_monument'),
+  };
+}
+
 export function FurryClassSelectModal({
   initialClass = 'summoner',
   savedRunSummary = null,
@@ -202,6 +222,7 @@ export function FurryClassSelectModal({
   );
   const bindingRules = resolveBindingRules(selectedBindings);
   const [careerStats, setCareerStats] = useState<AbyssCareerStats>(() => readAbyssCareerStats());
+  const [townBonuses, setTownBonuses] = useState(() => readTownDungeonBonuses());
 
   const updateBindings = (next: DungeonBindingId[]) => {
     setSelectedBindings(next);
@@ -213,7 +234,10 @@ export function FurryClassSelectModal({
 
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
-    const refreshStats = () => setCareerStats(readAbyssCareerStats());
+    const refreshStats = () => {
+      setCareerStats(readAbyssCareerStats());
+      setTownBonuses(readTownDungeonBonuses());
+    };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
       e.preventDefault();
@@ -224,12 +248,22 @@ export function FurryClassSelectModal({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('storage', refreshStats);
     window.addEventListener('focus', refreshStats);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refreshStats);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('storage', refreshStats);
       window.removeEventListener('focus', refreshStats);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refreshStats);
     };
   }, []);
+
+  const handleEquipMeal = (recipeId: string) => {
+    const res = equipDungeonMealFromPantry(recipeId);
+    if (res.ok) {
+      soundEngine.playSecretUnlock();
+      setTownBonuses(readTownDungeonBonuses());
+    }
+  };
 
   const handleRandomClass = () => {
     const pick = FURRY_CLASSES[Math.floor(Math.random() * FURRY_CLASSES.length)];
@@ -587,6 +621,81 @@ export function FurryClassSelectModal({
                 })}
               </div>
             )}
+          </div>
+
+          {/* 行前料理便当 & 城镇增益 Compact Pre-Run Buff Strip */}
+          <div className="border-t-2 border-[var(--px-ink)] bg-[#171224] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+            <div className="px-card flex flex-col gap-1.5 px-2.5 py-2 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-200 sm:text-xs">
+                  <PixelUiIcon name="honey" size={14} />
+                  <span>行前料理便当 &amp; 城镇增益</span>
+                </span>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(townBonuses.dashCdPct > 0 || townBonuses.moveSpeedPct > 0) && (
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-sky-400/60 bg-sky-950/75 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>
+                        溟溯身法 · 冲刺CD -{townBonuses.dashCdPct}% / 移速 +{townBonuses.moveSpeedPct}%
+                      </span>
+                    </span>
+                  )}
+                  {townBonuses.hasMonument && (
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                      <PixelUiIcon name="crown" size={12} />
+                      <span>福瑞荣耀金像 · +1 生命上限 / +10% 金币</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {townBonuses.equippedMeal ? (
+                <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-[2px] border border-emerald-400/60 bg-emerald-950/60 px-2 py-1 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 font-black text-emerald-200">
+                    <PixelUiIcon name="check" size={13} />
+                    <span>
+                      已装备：{townBonuses.equippedMeal.buff.name} ({townBonuses.equippedMeal.buff.shortLabel})
+                    </span>
+                    {townBonuses.equippedMeal.recipeName !== townBonuses.equippedMeal.buff.name && (
+                      <span className="font-bold text-emerald-300/80">
+                        · {townBonuses.equippedMeal.recipeName}
+                      </span>
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-200/90">
+                    <PixelUiIcon name="star" size={11} />
+                    <span>出征自动生效</span>
+                  </span>
+                </div>
+              ) : townBonuses.pantry.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-[var(--px-muted)]">点击携带便当：</span>
+                  {townBonuses.pantry.map(({ recipe, count, buff }) => (
+                    <button
+                      key={recipe.id}
+                      type="button"
+                      title={`${recipe.name} -> ${buff.name}：${buff.desc}`}
+                      onClick={() => handleEquipMeal(recipe.id)}
+                      style={{ borderColor: buff.badgeColor }}
+                      className="inline-flex items-center gap-1 rounded-[2px] border bg-[#221933] px-2 py-0.5 text-[10px] font-black text-[var(--px-head-fg)] transition-all hover:brightness-125"
+                    >
+                      <PixelUiIcon name="honey" size={11} />
+                      <span>{recipe.name}</span>
+                      <span className="font-mono text-[9px] text-amber-200">×{count}</span>
+                      <span style={{ color: buff.badgeColor }} className="font-bold">
+                        ({buff.shortLabel})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                  <PixelUiIcon name="guide" size={12} />
+                  <span>去像素厨房烹饪料理，即可带进地牢触发强力属性 Buff！</span>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 🏆 深渊荣耀战绩 Compact Live Record Bar */}

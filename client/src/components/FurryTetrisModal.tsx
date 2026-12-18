@@ -1213,14 +1213,14 @@ export function FurryTetrisModal({
         });
 
         const bannerTitle = isB2BTetris
-          ? `🌟 B2B FURRY TETRIS!! +${clearScore}`
-          : `🌟 FURRY TETRIS!! +${clearScore}`;
+          ? `★ B2B FURRY TETRIS!! +${clearScore}`
+          : `★ FURRY TETRIS!! +${clearScore}`;
         const bannerSub =
           st.combo >= 2
-            ? `+${TETRIS_INSTANT_COINS} 🍯 直发 · 🔥 ${st.combo}连消 +${comboBonus}`
-            : `+${TETRIS_INSTANT_COINS} 🍯 蜜罐币立即到账!`;
+            ? `+${TETRIS_INSTANT_COINS} 蜜罐币直发 · ${st.combo}连消 +${comboBonus}`
+            : `+${TETRIS_INSTANT_COINS} 蜜罐币立即到账!`;
         showBanner(bannerTitle, bannerSub, '#fef08a', '#f59e0b', true, 1.85);
-        spawnFloater(centerX, midY - 18, `+${TETRIS_INSTANT_COINS} 🍯`, '#fde047');
+        spawnFloater(centerX, midY - 18, `+${TETRIS_INSTANT_COINS} 蜜罐币`, '#fde047');
         playSfx('tetris');
       } else {
         st.shakeTimer = 0.14;
@@ -1248,7 +1248,7 @@ export function FurryTetrisModal({
         const label = count === 1 ? 'SINGLE' : count === 2 ? 'DOUBLE!' : 'TRIPLE!!';
         if (st.combo >= 2) {
           showBanner(
-            `🔥 ${st.combo}x COMBO · ${label}`,
+            `${st.combo}x COMBO · ${label}`,
             `+${clearScore + comboBonus} 分`,
             '#67e8f9',
             '#a855f7',
@@ -1257,7 +1257,7 @@ export function FurryTetrisModal({
           );
         } else if (count >= 2) {
           showBanner(
-            `✨ ${label} +${clearScore}`,
+            `✦ ${label} +${clearScore}`,
             count === 3 ? '再多一行就是 TETRIS!' : '霓虹连消加速中',
             '#a7f3d0',
             '#10b981',
@@ -1280,7 +1280,7 @@ export function FurryTetrisModal({
           gravity: 90,
           withPaw: true,
         });
-        spawnFloater(centerX, BOARD_PAD + 64, `⚡ LEVEL UP Lv.${st.level}!`, '#fde047');
+        spawnFloater(centerX, BOARD_PAD + 64, `▲ LEVEL UP Lv.${st.level}!`, '#fde047');
         if (!isTetris) playSfx('levelUp');
       }
 
@@ -2183,7 +2183,7 @@ export function FurryTetrisModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100"
+        className="px-modal max-h-[94vh] lg:h-[min(94vh,700px)] w-full max-w-4xl text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
@@ -2252,9 +2252,9 @@ export function FurryTetrisModal({
         </div>
 
         {/* Main 3-Column Arcade Cabinet Body */}
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-3 md:flex-row md:items-stretch md:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-3 md:flex-row md:items-stretch lg:overflow-hidden">
           {/* LEFT PANEL: Hold Piece + Scoreboard + Speed Presets */}
-          <div className="flex w-full shrink-0 flex-col justify-between gap-2 md:w-[228px]">
+          <div className="flex w-full shrink-0 flex-col gap-2 md:w-[228px] lg:min-h-0 lg:overflow-y-auto">
             {/* Hold Slot */}
             <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">
@@ -2397,18 +2397,30 @@ export function FurryTetrisModal({
           </div>
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
-          <div className="relative flex min-h-0 flex-1 items-center justify-center">
-            <div className="relative flex h-full max-h-[544px] items-center justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]">
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                className="block h-full max-h-[544px] w-auto aspect-[284/544] select-none"
-              />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center">
+            <div
+              className="relative flex min-h-[340px] w-full flex-1 items-center justify-center lg:min-h-0"
+              style={{ containerType: 'size' }}
+            >
+              <div
+                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
+                style={{
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                }}
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  className="block h-full w-full select-none"
+                  style={{ imageRendering: 'pixelated' }}
+                />
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <PixelArcadeCartridgeIcon id="tetris" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] text-cyan-200">
                     <Sparkles className="h-3 w-3" />
@@ -2455,17 +2467,19 @@ export function FurryTetrisModal({
                   <button
                     type="button"
                     onClick={() => startGame()}
-                    className="px-btn px-btn-accent mt-4 px-5 py-2 text-sm"
+                    className="px-btn px-btn-accent mt-3 px-4 py-2 text-xs sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>开始叠方块 (Space)</span>
                   </button>
+                  </div>
                 </div>
               )}
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#271342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-6 w-6 text-cyan-200" />
                   </div>
@@ -2489,12 +2503,14 @@ export function FurryTetrisModal({
                       重开
                     </button>
                   </div>
+                  </div>
                 </div>
               )}
 
               {/* Game Over Settlement Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/94 px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/94 px-3 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="trophy" size={28} />
                   </div>
@@ -2542,18 +2558,20 @@ export function FurryTetrisModal({
                   <button
                     type="button"
                     onClick={() => startGame()}
-                    className="px-btn px-btn-accent mt-4 px-5 py-2 text-xs"
+                    className="px-btn px-btn-accent mt-3 px-4 py-2 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     再来一局 (Space)
                   </button>
+                  </div>
                 </div>
               )}
+              </div>
             </div>
           </div>
 
           {/* RIGHT PANEL: Next 3 Pieces + Rewards + Touch/Click Controls */}
-          <div className="flex w-full shrink-0 flex-col justify-between gap-2 md:w-[238px]">
+          <div className="flex w-full shrink-0 flex-col gap-2 md:w-[238px] lg:min-h-0 lg:overflow-y-auto">
             {/* Next 3 Preview */}
             <div className="px-card p-2.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">

@@ -126,7 +126,9 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   arcade: {
     badge: '室内',
-    keywords: 'arcade hall cabinet pinball racer leetcode demidovich 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 力扣 室内',
+    keywords: EDITION.hasStudyFeatures
+      ? 'arcade hall cabinet pinball racer leetcode demidovich 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 力扣 室内'
+      : 'arcade hall cabinet pinball racer 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 室内',
   },
   seaside: {
     badge: '海滨',
@@ -332,8 +334,9 @@ const ACTION_ENTRIES: CommandEntry[] = [
       : '25 款内置街机：6 室机关密室解谜、物理弹珠台、泡泡龙、21点、像素赛车、大富翁、斗地主、3D跑酷等',
     category: '特色玩法',
     badge: EDITION.hasStudyFeatures ? '29 款' : '25 款',
-    keywords:
-      'arcade game hub cipher vault pinball bubble blackjack csquiz racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner 电玩 电玩厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌',
+    keywords: EDITION.hasStudyFeatures
+      ? 'arcade game hub cipher vault pinball bubble blackjack csquiz racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner 电玩 电玩厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌'
+      : 'arcade game hub cipher vault pinball bubble blackjack racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner 电玩 电玩厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌',
   },
   {
     id: 'action:3dview',
@@ -452,7 +455,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     kind: 'action',
     actionId: 'passport',
     emoji: '🛂',
-    title: '东东小镇居民护照',
+    title: EDITION.isPureGame ? '福瑞小镇居民护照' : '东东小镇居民护照',
     subtitle: '佩戴专属居民称号、收藏区域印章与冒险履历档案卡',
     category: '特色玩法',
     keywords: 'passport profile title stamp card 护照 居民 称号 印章 名片 档案 履历 身份',
@@ -584,7 +587,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     actionId: 'backup',
     emoji: '💾',
     title: '全站存档备份与迁移舱',
-    subtitle: '一键导出 / 恢复全站角色、53 项成就、蜜罐币、挂画与 29 款游戏存档 JSON',
+    subtitle: `一键导出 / 恢复全站角色、53 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
     category: '系统工具',
     keywords: 'save backup export import json restore 备份 存档 导出 导入 恢复 迁移 数据',
   },
@@ -603,7 +606,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     kind: 'action',
     actionId: 'guide',
     emoji: '📖',
-    title: '东东小镇百科指南',
+    title: EDITION.isPureGame ? '福瑞小镇百科指南' : '东东小镇百科指南',
     subtitle: '全镇区域导览、快捷键操作说明与隐藏彩蛋速查手册',
     category: '系统工具',
     keywords: 'guide help manual wiki tutorial shortcut 指南 攻略 帮助 百科 教程 说明书 操作 快捷键',
