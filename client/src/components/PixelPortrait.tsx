@@ -100,7 +100,32 @@ export type CastPortraitId =
   | 'hupo'
   | 'baiyu_owl'
   | 'baitu'
-  | 'laoshu';
+  | 'laoshu'
+  // Wave 14: 24 remaining Town Villagers, Interior Residents & Regional Shopkeepers (88 total HD portraits)
+  | 'laomu'
+  | 'tuanzi'
+  | 'maidou'
+  | 'maisui'
+  | 'xueqiu'
+  | 'daxiong'
+  | 'hongye'
+  | 'dingdang'
+  | 'lingdu'
+  | 'wangcai_guard'
+  | 'naitang'
+  | 'fengbo'
+  | 'zhouming'
+  | 'mili'
+  | 'linxi'
+  | 'chenrui'
+  | 'zhuzhu'
+  | 'tiedun'
+  | 'alang'
+  | 'caiyu'
+  | 'paopao'
+  | 'tuanziwan'
+  | 'youzhijun'
+  | 'shuangtang';
 
 /** Resolve recurring Town, Mystery Instance & Regional Town cast NPCs to their bespoke 160x160 HD pixel bust. */
 export function resolveCastPortraitId(
@@ -109,6 +134,39 @@ export function resolveCastPortraitId(
 ): CastPortraitId | null {
   const combined = `${npcId ?? ''} ${speakerName ?? ''}`.toLowerCase();
   if (combined.includes('adong') || combined.includes('阿东')) return 'adong';
+  // Wave 14: Specific Town Villagers, Interior Residents & Regional Shopkeepers (matched before broad keywords)
+  if (combined.includes('corgi_farmer') || combined.includes('maidou') || combined.includes('麦兜')) return 'maidou';
+  if (
+    combined.includes('wangcai_guard') ||
+    combined.includes('corgi_instructor') ||
+    combined.includes('站台警卫') ||
+    combined.includes('柴犬站台') ||
+    (combined.includes('旺财') && !combined.includes('教官'))
+  ) {
+    return 'wangcai_guard';
+  }
+  if (combined.includes('collie_herder') || combined.includes('maisui') || combined.includes('麦穗') || combined.includes('牧羊犬')) return 'maisui';
+  if (combined.includes('beaver_angler') || combined.includes('laomu') || combined.includes('老木') || combined.includes('河狸')) return 'laomu';
+  if (combined.includes('shiba_chef') || combined.includes('tuanziwan') || combined.includes('团子丸')) return 'tuanziwan';
+  if (combined.includes('otter_painter') || combined.includes('tuanzi') || combined.includes('团子')) return 'tuanzi';
+  if (combined.includes('bunny_newsie') || combined.includes('xueqiu') || combined.includes('雪球') || combined.includes('垂耳兔')) return 'xueqiu';
+  if (combined.includes('bear_scrub_master') || combined.includes('daxiong') || combined.includes('大熊师傅') || combined.includes('搓澡师')) return 'daxiong';
+  if (combined.includes('redfox_okami') || combined.includes('hongye') || combined.includes('红叶') || combined.includes('温泉女将')) return 'hongye';
+  if (combined.includes('raccoon_gacha') || combined.includes('dingdang') || combined.includes('叮当') || combined.includes('扭蛋店长')) return 'dingdang';
+  if (combined.includes('snowleopard_gamer') || combined.includes('lingdu') || combined.includes('零度') || combined.includes('电玩少年')) return 'lingdu';
+  if (combined.includes('naitang') || combined.includes('奶糖') || combined.includes('花牛')) return 'naitang';
+  if (combined.includes('fengbo') || combined.includes('风伯') || combined.includes('山羊老技师')) return 'fengbo';
+  if (combined.includes('zhouming') || combined.includes('周明') || combined.includes('学委柴犬')) return 'zhouming';
+  if (combined.includes('mili') || combined.includes('米粒') || combined.includes('仓鼠')) return 'mili';
+  if (combined.includes('linxi') || combined.includes('林汐') || combined.includes('礼仪白猫')) return 'linxi';
+  if (combined.includes('chenrui') || combined.includes('陈锐') || combined.includes('杜宾')) return 'chenrui';
+  if (combined.includes('zhuzhu') || combined.includes('珠珠') || combined.includes('海豹学徒')) return 'zhuzhu';
+  if (combined.includes('tiedun') || combined.includes('铁盾') || combined.includes('德牧')) return 'tiedun';
+  if (combined.includes('alang') || combined.includes('阿浪') || combined.includes('海獭大厨') || combined.includes('海獭店长')) return 'alang';
+  if (combined.includes('parrot_bartender') || combined.includes('caiyu') || combined.includes('彩羽') || combined.includes('鹦鹉')) return 'caiyu';
+  if (combined.includes('dolphin_guide') || combined.includes('paopao') || combined.includes('泡泡')) return 'paopao';
+  if (combined.includes('raccoon_artisan') || combined.includes('youzhijun') || combined.includes('油纸君')) return 'youzhijun';
+  if (combined.includes('frost_fox') || combined.includes('shuangtang') || combined.includes('霜糖')) return 'shuangtang';
   if (
     combined.includes('wangcai') ||
     combined.includes('旺财') ||
@@ -313,9 +371,14 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
   if (!friendId) {
     return (
       <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#593318] bg-[#fff5d6] text-xl shadow-[2px_2px_0_0_rgba(36,19,8,0.45)] ${className}`}
+        aria-label={speakerName ?? '小镇居民'}
+        className={`relative flex shrink-0 items-center justify-center border-[3px] border-[#593318] bg-[#fff5d6] shadow-[2px_2px_0_0_rgba(36,19,8,0.45)] ${SIZE_CLASSES[size]} ${className}`}
       >
-        {fallbackEmoji}
+        <PixelUiIcon name="paw" size={size === 'lg' ? 28 : size === 'md' ? 24 : 20} />
+        <span className="pointer-events-none absolute top-0.5 left-0.5 h-1 w-1 bg-[#d97706]" />
+        <span className="pointer-events-none absolute top-0.5 right-0.5 h-1 w-1 bg-[#d97706]" />
+        <span className="pointer-events-none absolute bottom-0.5 left-0.5 h-1 w-1 bg-[#d97706]" />
+        <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1 w-1 bg-[#d97706]" />
       </div>
     );
   }

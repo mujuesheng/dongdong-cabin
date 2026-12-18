@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
-import { PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
+import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -1781,9 +1781,12 @@ export function PixelAuroraTown({
             </div>
 
             <div className="space-y-3 p-4 text-[var(--px-fg)]">
-              <p className="px-card px-3 py-2 text-xs leading-relaxed font-bold">
-                霜糖：{AURORA_NPCS.frost_fox.intro}
-              </p>
+              <div className="px-card flex items-start gap-2.5 px-3 py-2.5">
+                <PixelPortrait npcId="frost_fox" speakerName="霜糖" size="sm" tone="sky" />
+                <p className="text-xs leading-relaxed font-bold">
+                  霜糖：{AURORA_NPCS.frost_fox.intro}
+                </p>
+              </div>
 
               <div className="space-y-2">
                 {AURORA_COCOA_MENU.map((treat) => {

@@ -1,6 +1,7 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
@@ -2987,11 +2988,11 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🦦</span>
+                <PixelUiIcon name="honey" size={18} />
                 <div>
                   <div className="text-sm font-black">浪花海鲜小馆 · 海獭店长阿浪</div>
                   <div className="text-[11px] font-bold opacity-85">
-                    今日迎客赠币剩余 {cafeRewardsLeft} / {SEASIDE_CAFE_MAX_REWARDED_PER_DAY} 次（每次 +10 🍯 · 之后免费品尝）
+                    今日迎客赠币剩余 {cafeRewardsLeft} / {SEASIDE_CAFE_MAX_REWARDED_PER_DAY} 次（每次 +10 蜜罐币 · 之后免费品尝）
                   </div>
                 </div>
               </div>
@@ -3012,17 +3013,20 @@ export function PixelSeasideTown({
               {/* Sea-Otter Chef 阿浪 Speech Box */}
               <div className="px-card p-3">
                 <div className="flex items-start gap-2.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame)] bg-[var(--px-head-bg)] text-2xl">
-                    🦦
-                  </div>
+                  <PixelPortrait
+                    npcId="alang"
+                    speakerName="海獭大厨·阿浪"
+                    size="md"
+                    tone="wood"
+                  />
                   <div className="text-xs font-bold leading-relaxed text-[var(--px-fg)]">
                     <div className="mb-0.5 text-xs font-black text-[var(--px-frame)]">海獭大厨 · 阿浪</div>
                     {selectedDish ? (
                       <>
                         <p>{selectedDish.dish.otterQuote}</p>
                         <p className="mt-1 text-[11px] font-semibold text-amber-800">
-                          {selectedDish.dish.emoji} {selectedDish.dish.name}：{selectedDish.dish.tasteNote}
-                          {selectedDish.rewarded ? '（🎉 获得阿浪迎客赠礼 +10 🍯！）' : '（😋 美味满满，欢迎常来！）'}
+                          {selectedDish.dish.name}：{selectedDish.dish.tasteNote}
+                          {selectedDish.rewarded ? '（获得阿浪迎客赠礼 +10 蜜罐币！）' : '（美味满满，欢迎常来！）'}
                         </p>
                       </>
                     ) : (

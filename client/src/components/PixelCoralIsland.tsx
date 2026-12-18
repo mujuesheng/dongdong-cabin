@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
-import { PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
+import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
 import {
@@ -1667,9 +1667,12 @@ export function PixelCoralIsland({
             </div>
 
             <div className="space-y-3 p-4 text-[var(--px-fg)]">
-              <p className="px-card px-3 py-2 text-xs leading-relaxed font-bold">
-                彩羽：{CORAL_NPCS.parrot_bartender.intro}
-              </p>
+              <div className="px-card flex items-start gap-2.5 px-3 py-2.5">
+                <PixelPortrait npcId="parrot_bartender" speakerName="彩羽" size="sm" tone="wood" />
+                <p className="text-xs leading-relaxed font-bold">
+                  彩羽：{CORAL_NPCS.parrot_bartender.intro}
+                </p>
+              </div>
 
               <div className="space-y-2">
                 {CORAL_COCONUT_MENU.map((drink) => {
