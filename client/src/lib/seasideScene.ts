@@ -925,6 +925,159 @@ function getLighthouseBeaconFactor(t: number, lighthouseCleared: boolean): numbe
   return Math.max(0.18, Math.min(1.0, jitter));
 }
 
+/**
+ * Shared Sea-Surface Searchlight Sweep Renderer (Option B):
+ * Sweeps horizontally back and forth across the open ocean surface (x: 92..468, y: 176..204),
+ * never pitching upward into the sky, with smooth linear-gradient falloff (zero hard cutoff)
+ * and a synchronized sea-surface grazing reflection & pixel wave glint band.
+ */
+function drawSeasideLighthouseBeam(
+  ctx: CanvasRenderingContext2D,
+  originX: number,
+  originY: number,
+  t: number,
+  skyMode: SkyMode,
+  lighthouseCleared: boolean
+) {
+  const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared);
+  const baseAlpha =
+    (lighthouseCleared
+      ? skyMode === 'night'
+        ? 0.30
+        : skyMode === 'sunset'
+          ? 0.20
+          : 0.095
+      : skyMode === 'night'
+        ? 0.28
+        : skyMode === 'sunset'
+          ? 0.19
+          : 0.13) * beaconFactor;
+
+  if (baseAlpha <= 0.01) return;
+
+  // Smooth continuous left-right sweep strictly along the open ocean surface band
+  // u = 0 -> far-left open ocean (x=92, y=176); u = 1 -> near-right harbor water (x=468, y=202)
+  const u = 0.5 + 0.5 * Math.sin(t * 0.58);
+  const targetX = 92 + u * 376;
+  const targetY = 176 + u * 26 + Math.sin(u * Math.PI) * 5;
+
+  const dx = targetX - originX;
+  const dy = targetY - originY;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return;
+
+  // Unit direction & perpendicular vector along the beam axis
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const px = -uy;
+  const py = ux;
+
+  // Extend slightly past target so the gradient dissolves seamlessly across the water
+  const farDist = dist + 28;
+  const farX = originX + ux * farDist;
+  const farY = originY + uy * farDist;
+
+  const coreRgb = lighthouseCleared ? '255, 252, 224' : '204, 251, 241';
+  const outerRgb = lighthouseCleared ? '255, 226, 132' : '94, 224, 212';
+
+  ctx.save();
+
+  // 1. Two nested volumetric light cones with smooth axial linear-gradient falloff (zero hard edge!)
+  const coneLayers = [
+    { startHalfW: 4.5, endHalfW: 30, alphaScale: 0.56, rgb: outerRgb },
+    { startHalfW: 2.2, endHalfW: 14.5, alphaScale: 0.88, rgb: coreRgb },
+  ] as const;
+
+  for (const layer of coneLayers) {
+    const grad = ctx.createLinearGradient(originX, originY, farX, farY);
+    const a0 = baseAlpha * layer.alphaScale;
+    grad.addColorStop(0.0, `rgba(${layer.rgb}, ${(a0 * 1.15).toFixed(3)})`);
+    grad.addColorStop(0.24, `rgba(${layer.rgb}, ${(a0 * 0.92).toFixed(3)})`);
+    grad.addColorStop(0.72, `rgba(${layer.rgb}, ${(a0 * 0.42).toFixed(3)})`);
+    grad.addColorStop(0.92, `rgba(${layer.rgb}, ${(a0 * 0.12).toFixed(3)})`);
+    grad.addColorStop(1.0, `rgba(${layer.rgb}, 0)`);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(originX + px * layer.startHalfW, originY + py * layer.startHalfW);
+    ctx.lineTo(farX + px * layer.endHalfW, farY + py * layer.endHalfW);
+    ctx.lineTo(farX - px * layer.endHalfW, farY - py * layer.endHalfW);
+    ctx.lineTo(originX - px * layer.startHalfW, originY - py * layer.startHalfW);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Synchronized sea-surface illuminated pool & dancing pixel wave glints (strictly clipped to ocean band)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 162, SEASIDE_W, 64);
+  ctx.clip();
+
+  const poolRx = 46 + (1 - u) * 16;
+  const poolRy = 9 + u * 3.5;
+  ctx.save();
+  ctx.translate(targetX, targetY);
+  ctx.scale(1, poolRy / poolRx);
+  const poolGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, poolRx);
+  poolGrad.addColorStop(0, `rgba(${coreRgb}, ${(baseAlpha * 1.25).toFixed(3)})`);
+  poolGrad.addColorStop(0.42, `rgba(${outerRgb}, ${(baseAlpha * 0.68).toFixed(3)})`);
+  poolGrad.addColorStop(1, `rgba(${outerRgb}, 0)`);
+  ctx.fillStyle = poolGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, poolRx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp pixel water specular shimmer bars gliding along the illuminated ocean patch
+  const glintRows = 5;
+  for (let row = 0; row < glintRows; row++) {
+    const gy = Math.round(targetY - 5 + row * 3.2);
+    if (gy < 164 || gy > 222) continue;
+    const waveShift = Math.sin(t * 3.6 + row * 1.7) * 5;
+    const rowScale = 1 - Math.abs(row - 2) * 0.24;
+    const gw = Math.max(8, Math.round((28 + (1 - u) * 10) * rowScale + Math.sin(t * 4.8 + row) * 4));
+    const ga = baseAlpha * (1.25 - Math.abs(row - 2) * 0.28);
+    fillR(
+      ctx,
+      Math.round(targetX + waveShift - gw / 2),
+      gy,
+      gw,
+      row === 2 ? 2 : 1,
+      `rgba(${row === 2 ? coreRgb : outerRgb}, ${Math.min(0.85, ga).toFixed(3)})`
+    );
+  }
+  ctx.restore();
+
+  // 3. Soft Fresnel lantern glass core bloom right at the lamp room
+  const lampGrad = ctx.createRadialGradient(originX, originY, 1, originX, originY, 18);
+  lampGrad.addColorStop(0, `rgba(${coreRgb}, ${Math.min(0.85, baseAlpha * 2.2).toFixed(3)})`);
+  lampGrad.addColorStop(0.45, `rgba(${outerRgb}, ${(baseAlpha * 0.72).toFixed(3)})`);
+  lampGrad.addColorStop(1, `rgba(${outerRgb}, 0)`);
+  ctx.fillStyle = lampGrad;
+  ctx.beginPath();
+  ctx.arc(originX, originY, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 4. Subtle drifting sea-mist sparkles strictly inside the downward beam cone
+  if (skyMode !== 'day' || !lighthouseCleared) {
+    const moteCount = skyMode === 'night' ? 14 : 9;
+    for (let m = 0; m < moteCount; m++) {
+      const frac = 0.09 + ((hash2d(m, 331) + t * (0.032 + (m % 3) * 0.012)) % 0.84);
+      const halfSpan = 3 + frac * 18;
+      const lat = (hash2d(m, 337) - 0.5) * 2 * halfSpan + Math.sin(t * 1.4 + m * 1.9) * 1.6;
+      const mx = originX + ux * (dist * frac) + px * lat;
+      const my = originY + uy * (dist * frac) + py * lat;
+      if (mx < 4 || mx > SEASIDE_W - 4 || my < 40 || my > 218) continue;
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.4 + m * 2.3));
+      const fade = (1 - frac * 0.62) * (skyMode === 'night' ? 0.82 : 0.58) * twinkle * beaconFactor;
+      const col = `rgba(${m % 3 === 0 ? coreRgb : outerRgb}, ${fade.toFixed(2)})`;
+      fillR(ctx, Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1, col);
+    }
+  }
+
+  ctx.restore();
+}
+
 function getSkyPalette(skyMode: SkyMode, season: TownSeason) {
   if (skyMode === 'night') {
     return {
@@ -2375,100 +2528,8 @@ function drawLighthouseAndCafe(
     }
   }
 
-  // 1. ROTATING LAYERED TRANSLUCENT PIXEL LIGHT BEAM
-  const beamSweep = Math.sin(t * 0.78);
-  const beamAngle = Math.PI + beamSweep * 0.56; // sweeps gracefully left across ocean & sky
-  const beamLen = lighthouseCleared
-    ? skyMode === 'night'
-      ? 425
-      : skyMode === 'sunset'
-        ? 330
-        : 205
-    : skyMode === 'night'
-      ? 380
-      : skyMode === 'sunset'
-        ? 295
-        : 215;
-  const baseAlpha =
-    (lighthouseCleared
-      ? skyMode === 'night'
-        ? 0.26
-        : skyMode === 'sunset'
-          ? 0.18
-          : 0.095
-      : skyMode === 'night'
-        ? 0.24
-        : skyMode === 'sunset'
-          ? 0.18
-          : 0.13) * beaconFactor;
-  const originX = lx;
-  const originY = 72;
-
-  ctx.save();
-  if (baseAlpha > 0.012) {
-    // 3 nested translucent light wedges for crisp layered luminance
-    for (let layer = 0; layer < 3; layer++) {
-      const spread = 0.19 - layer * 0.052;
-      const len = beamLen * (1 - layer * 0.12);
-      const alpha = baseAlpha * (0.55 + layer * 0.45);
-      if (lighthouseCleared) {
-        ctx.fillStyle =
-          layer === 2
-            ? `rgba(255, 253, 224, ${alpha.toFixed(3)})`
-            : `rgba(255, 228, 132, ${alpha.toFixed(3)})`;
-      } else {
-        ctx.fillStyle =
-          layer === 2
-            ? `rgba(204, 251, 241, ${alpha.toFixed(3)})`
-            : `rgba(110, 210, 200, ${alpha.toFixed(3)})`;
-      }
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      ctx.lineTo(originX + Math.cos(beamAngle - spread) * len, originY + Math.sin(beamAngle - spread) * len);
-      ctx.lineTo(originX + Math.cos(beamAngle + spread) * len, originY + Math.sin(beamAngle + spread) * len);
-      ctx.closePath();
-      ctx.fill();
-    }
-    // Subtle opposite counter-beam on right side
-    const revAngle = beamAngle + Math.PI;
-    ctx.fillStyle = lighthouseCleared
-      ? `rgba(255, 228, 132, ${(baseAlpha * 0.48).toFixed(3)})`
-      : `rgba(110, 210, 200, ${(baseAlpha * 0.44).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(originX, originY);
-    ctx.lineTo(originX + Math.cos(revAngle - 0.11) * 110, originY + Math.sin(revAngle - 0.11) * 110);
-    ctx.lineTo(originX + Math.cos(revAngle + 0.11) * 110, originY + Math.sin(revAngle + 0.11) * 110);
-    ctx.closePath();
-    ctx.fill();
-
-    // Beam dust motes (warm golden sparkles when purified vs eerie pale-teal mist specks when cursed)
-    if (skyMode !== 'day' || !lighthouseCleared) {
-      const moteCount = skyMode === 'night' ? 20 : 14;
-      for (let m = 0; m < moteCount; m++) {
-        const distFrac = 0.08 + ((hash2d(m, 331) + t * (0.04 + (m % 3) * 0.015)) % 0.8);
-        const dist = distFrac * beamLen * 0.88;
-        const angOff = (hash2d(m, 337) - 0.5) * 0.28 + Math.sin(t * 1.4 + m * 1.9) * 0.025;
-        const mx = originX + Math.cos(beamAngle + angOff) * dist;
-        const my = originY + Math.sin(beamAngle + angOff) * dist;
-        if (mx < 0 || mx > SEASIDE_W || my < 0 || my > 240) continue;
-        const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.8 + m * 2.4));
-        const fade = (1 - distFrac * 0.65) * (skyMode === 'night' ? 0.88 : 0.68) * twinkle * beaconFactor;
-        const col = lighthouseCleared
-          ? m % 3 === 0
-            ? `rgba(255, 253, 224, ${fade.toFixed(2)})`
-            : `rgba(254, 240, 138, ${fade.toFixed(2)})`
-          : m % 3 === 0
-            ? `rgba(204, 251, 241, ${fade.toFixed(2)})`
-            : `rgba(110, 210, 200, ${fade.toFixed(2)})`;
-        fillR(ctx, mx, my, m % 4 === 0 ? 2 : 1.5, m % 4 === 0 ? 2 : 1.5, col);
-        if (m % 5 === 0 && twinkle > 0.78) {
-          fillR(ctx, mx - 1.5, my, 4.5, 0.8, col);
-          fillR(ctx, mx + 0.3, my - 1.5, 0.8, 4.5, col);
-        }
-      }
-    }
-  }
-  ctx.restore();
+  // 1. SEA-SURFACE SEARCHLIGHT SWEEP BEAM (unified horizontal ocean sweep, zero sky nodding)
+  drawSeasideLighthouseBeam(ctx, lx, 72, t, skyMode, lighthouseCleared);
 
   // 2. Lighthouse stone plinth + Modular HD Cursed/Purified Lighthouse Tower (keeps live rotating searchlight beam & fog!)
   const hdLighthouseDrawn = drawModularSpriteBottom(
@@ -3897,29 +3958,8 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       178
     );
 
-    const sweep = Math.sin(t * 0.72);
-    const beamLen = 210 + Math.abs(sweep) * 55;
-    const beamEndX = 584 - beamLen;
-    const beamEndY = 64 + sweep * 42;
-    const beamAlpha = !lighthouseCleared
-      ? 0.24
-      : state.skyMode === 'night'
-        ? 0.26
-        : state.skyMode === 'sunset'
-          ? 0.16
-          : 0.09;
-    ctx.save();
-    ctx.fillStyle = !lighthouseCleared
-      ? `rgba(103, 232, 249, ${beamAlpha})`
-      : `rgba(254, 243, 199, ${beamAlpha})`;
-    ctx.beginPath();
-    ctx.moveTo(584, 56);
-    ctx.lineTo(beamEndX, beamEndY - 22);
-    ctx.lineTo(beamEndX, beamEndY + 26);
-    ctx.lineTo(584, 62);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // Unified horizontal sea-surface searchlight sweep (zero sky nodding, zero hard cutoff)
+    drawSeasideLighthouseBeam(ctx, 584, 58, t, state.skyMode, lighthouseCleared);
 
     // L2c: Independent Sea-Breeze Café + Otter Barista 阿浪 centered squarely inside the right arched café window!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_cafe', 517, 268, 105, 90);
@@ -4022,15 +4062,14 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   drawSeagullsAndSeasonParticles(ctx, t, state.skyMode, state.season);
   drawForegroundCoastalProps(ctx, t, state.season);
 
-  // 10. Pixelcore 2D Coastal Lighting: Lighthouse volumetric beacon, Otter Café warm window pools & ocean/tide-pool specular shimmer
+  // 10. Pixelcore 2D Coastal Lighting: Lantern/Café warm pools & ocean/tide-pool specular shimmer
+  // (Lighthouse searchlight cone + sea sweep reflection are rendered directly by drawSeasideLighthouseBeam above)
   const isDay = state.skyMode === 'day';
   const isSunset = state.skyMode === 'sunset';
   const poolScale = isDay ? 0.26 : isSunset ? 0.74 : 1.0;
-  const beaconSwingX = Math.round(-165 + Math.sin(t * 0.78) * 68);
   const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared);
   const oceanSpecRgb = isDay ? '224, 248, 255' : isSunset ? '255, 198, 128' : '164, 222, 255';
 
-  const beaconShaftRgb = lighthouseCleared ? '255, 228, 132' : '110, 210, 200';
   const seasideShafts: NonNullable<PixelcoreLightingPreset['shafts']> = isDay
     ? [
         {
@@ -4045,37 +4084,8 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
           motes: 5,
           seed: 301,
         },
-        ...(!lighthouseCleared
-          ? [
-              {
-                x: 566,
-                y: 72,
-                width: 26,
-                slantX: beaconSwingX,
-                height: 140,
-                rgb: beaconShaftRgb,
-                alpha: 0.075 * beaconFactor,
-                floorLanding: false,
-                motes: 5,
-                seed: 302,
-              },
-            ]
-          : []),
       ]
-    : [
-        {
-          x: 566,
-          y: 72,
-          width: 28,
-          slantX: beaconSwingX,
-          height: 146,
-          rgb: beaconShaftRgb,
-          alpha: (isSunset ? 0.12 : 0.16) * beaconFactor,
-          floorLanding: false,
-          motes: 7,
-          seed: 302,
-        },
-      ];
+    : [];
 
   const seasideLighting: PixelcoreLightingPreset = {
     ambientRgb: isSunset ? '42, 18, 48' : '10, 16, 42',
