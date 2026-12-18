@@ -1257,7 +1257,9 @@ export type DailyCozyActivityId =
   | 'hotspring_soak'
   | 'sunroom_tea'
   | 'campfire_marshmallow'
-  | 'onsen_scrub';
+  | 'onsen_scrub'
+  | 'landmark_fountain_wish'
+  | 'landmark_gazebo_tea';
 
 export interface DailyActivityRewardResult {
   granted: boolean;

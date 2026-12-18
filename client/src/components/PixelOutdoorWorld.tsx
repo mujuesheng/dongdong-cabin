@@ -42,7 +42,7 @@ import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldPet } from '../lib/pixelRenderer';
-import { drawKoiWishingFountain, drawKoiWoodBench } from '../lib/hiResOutdoorProps';
+import { drawKoiWoodBench } from '../lib/hiResOutdoorProps';
 import {
   buildEmotePhysicalAction,
   drawInteractiveWorldCharacter,
@@ -73,6 +73,7 @@ import {
   type WalkPoint,
 } from '../lib/collision';
 import { preloadPlayerOutfit, preloadNb3Pose } from '../lib/nb3SpriteEngine';
+import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 import {
   STAR_CONSTELLATIONS,
   addTownHoneyCoins,
@@ -928,9 +929,63 @@ function drawOnsenSakuraLanterns(
 }
 
 /**
- * Compact stone-and-gold Courtyard Starlight Fountain (unlocked by `'golden_fountain'`).
- * Positioned in the lower-left lawn (not obstructing cabin door or walking path).
- * Stepped 7-FPS pixel water arcs & splashes; strictly zero ctx.shadowBlur.
+ * Japanese Sakura Onsen Tea Gazebo (unlocked by `'sakura_gazebo'`).
+ * Uses handcrafted HD pixel-art prop `prop_landmark_sakura_gazebo.webp` with
+ * live warm lantern breathing halos, shoji twilight radiance & drifting sakura petals.
+ */
+function drawOnsenSakuraGazebo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  skyMode: SkyMode,
+  timeSec: number
+): void {
+  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.82 : 0.42;
+  const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.6);
+
+  ctx.save();
+  // Grounded grassy shadow beneath the raised wooden tea deck
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY - 2, 54, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const drawn = drawModularSpriteBottom(
+    ctx,
+    'props',
+    'prop_landmark_sakura_gazebo',
+    cx,
+    baseY,
+    114,
+    102
+  );
+  if (!drawn) {
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(cx - 42, baseY - 60, 84, 58);
+  }
+
+  // Warm breathing glows over the two hanging paper lanterns & inner shoji screen
+  drawLayeredHalo(ctx, cx - 44, baseY - 47, 15, 13, '#fde047', 0.34 * glowMult * pulse);
+  drawLayeredHalo(ctx, cx + 44, baseY - 47, 15, 13, '#f9a8d4', 0.34 * glowMult * pulse);
+  if (skyMode !== 'day') {
+    drawLayeredHalo(ctx, cx, baseY - 34, 34, 18, '#fef08a', 0.16 * glowMult * pulse);
+  }
+
+  // Gentle drifting sakura petals floating down from the right roof cherry branch
+  for (let i = 0; i < 5; i++) {
+    const p = (timeSec * 0.28 + i * 0.21) % 1;
+    const px = Math.round(cx + 8 + i * 9 - p * 18 + Math.sin(timeSec * 2.4 + i * 1.7) * 4);
+    const py = Math.round(baseY - 82 + p * 74);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 207, 232, 0.88)' : 'rgba(244, 114, 182, 0.82)';
+    ctx.fillRect(px, py, 2, 1);
+  }
+  ctx.restore();
+}
+
+/**
+ * Courtyard Starlight Fountain (unlocked by `'golden_fountain'`).
+ * Uses handcrafted HD pixel-art prop `prop_landmark_golden_fountain.webp` layered with
+ * stepped 7-FPS cascading pixel water arcs, bouncing splashes & starlight top halo.
  */
 function drawCourtyardGoldenFountain(
   ctx: CanvasRenderingContext2D,
@@ -944,82 +999,51 @@ function drawCourtyardGoldenFountain(
   const glowMult = skyMode === 'night' ? 0.95 : skyMode === 'sunset' ? 0.72 : 0.4;
 
   ctx.save();
-  // Ground contact shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+  // Soft lawn contact shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 2, 24, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY - 1, 29, 7.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Outer carved stone & gold-trimmed octagonal basin
-  ctx.fillStyle = '#292524';
-  ctx.fillRect(cx - 21, baseY - 10, 42, 11);
-  ctx.fillRect(cx - 23, baseY - 8, 46, 7);
-  ctx.fillStyle = '#a8a29e';
-  ctx.fillRect(cx - 20, baseY - 9, 40, 9);
-  ctx.fillRect(cx - 22, baseY - 7, 44, 5);
-  // Highlight stone rim lip & burnished gold corner bands
-  ctx.fillStyle = '#e7e5e4';
-  ctx.fillRect(cx - 20, baseY - 9, 40, 2);
-  ctx.fillStyle = '#78716c';
-  ctx.fillRect(cx - 20, baseY - 2, 40, 2);
-  ctx.fillStyle = '#d97706';
-  ctx.fillRect(cx - 14, baseY - 6, 4, 4);
-  ctx.fillRect(cx - 2, baseY - 6, 4, 4);
-  ctx.fillRect(cx + 10, baseY - 6, 4, 4);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(cx - 13, baseY - 5, 2, 2);
-  ctx.fillRect(cx - 1, baseY - 5, 2, 2);
-  ctx.fillRect(cx + 11, baseY - 5, 2, 2);
+  // Warm celestial halo behind the golden star finial
+  drawLayeredHalo(ctx, cx, baseY - 60, 14, 12, '#fde047', 0.28 * glowMult);
 
-  // Turquoise pool interior + stepped 7-FPS water shimmer
-  ctx.fillStyle = '#0e7490';
-  ctx.fillRect(cx - 18, baseY - 12, 36, 5);
-  ctx.fillStyle = '#22d3ee';
-  ctx.fillRect(cx - 16, baseY - 11, 32, 3);
+  const drawn = drawModularSpriteBottom(
+    ctx,
+    'props',
+    'prop_landmark_golden_fountain',
+    cx,
+    baseY,
+    60,
+    68
+  );
+  if (!drawn) {
+    ctx.fillStyle = '#d6d3d1';
+    ctx.fillRect(cx - 20, baseY - 16, 40, 16);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(cx - 6, baseY - 46, 12, 30);
+  }
+
+  // Stepped 7-FPS shimmering water glints inside the lower octagonal basin
   const ripShift = frame % 3;
-  ctx.fillStyle = '#cffafe';
-  ctx.fillRect(cx - 14 + ripShift * 2, baseY - 10, 5, 1);
-  ctx.fillRect(cx + 7 - ripShift * 2, baseY - 10, 5, 1);
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
+  ctx.fillRect(cx - 18 + ripShift * 2, baseY - 19, 6, 1);
+  ctx.fillRect(cx + 10 - ripShift * 2, baseY - 18, 6, 1);
 
-  // Central stone-and-gold tiered column + upper dish
-  ctx.fillStyle = '#292524';
-  ctx.fillRect(cx - 5, baseY - 24, 10, 14);
-  ctx.fillStyle = '#d6d3d1';
-  ctx.fillRect(cx - 4, baseY - 23, 8, 13);
-  ctx.fillStyle = '#f5f5f4';
-  ctx.fillRect(cx - 3, baseY - 23, 2, 13);
-  ctx.fillStyle = '#d97706';
-  ctx.fillRect(cx - 9, baseY - 23, 18, 4);
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(cx - 8, baseY - 22, 16, 2);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(cx - 6, baseY - 22, 12, 1);
-
-  // Top golden star finial + subtle shimmer halo
-  drawLayeredHalo(ctx, cx, baseY - 28, 12, 10, '#fde047', 0.24 * glowMult);
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(cx - 3, baseY - 31, 6, 7);
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(cx - 2, baseY - 30, 4, 5);
-  ctx.fillRect(cx - 4, baseY - 28, 8, 2);
-  ctx.fillStyle = '#fef9c3';
-  ctx.fillRect(cx - 1, baseY - 30, 2, 2);
-
-  // Stepped 7-FPS symmetrical animated pixel water arcs cascading into the basin!
+  // Stepped 7-FPS symmetrical animated pixel water arcs cascading from upper bowl into lower basin
   for (const dir of [-1, 1] as const) {
     for (let step = 0; step < 6; step++) {
-      const phase = ((tStep * 1.9 + step / 6) % 1);
-      const ax = Math.round(cx + dir * (2 + phase * 14));
-      const ay = Math.round(baseY - 25 - Math.sin(phase * Math.PI) * 7 + phase * phase * 15);
+      const phase = (tStep * 1.9 + step / 6) % 1;
+      const ax = Math.round(cx + dir * (9 + phase * 12));
+      const ay = Math.round(baseY - 46 - Math.sin(phase * Math.PI) * 5 + phase * phase * 27);
       ctx.fillStyle = step % 2 === 0 ? '#e0f2fe' : '#38bdf8';
       ctx.fillRect(ax, ay, 2, 2);
       if (phase > 0.78) {
-        // Bouncing stepped splash pixels at landing spot
-        const spY = baseY - 12 - ((frame + step) % 2);
+        const spY = baseY - 20 - ((frame + step) % 2);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(cx + dir * 13, spY, 2, 1);
+        ctx.fillRect(cx + dir * 20, spY, 2, 1);
         ctx.fillStyle = '#a5f3fc';
-        ctx.fillRect(cx + dir * 15, spY + 1, 2, 1);
+        ctx.fillRect(cx + dir * 22, spY + 1, 2, 1);
       }
     }
   }
@@ -1028,42 +1052,35 @@ function drawCourtyardGoldenFountain(
 
 /**
  * Warm golden Courtyard Festoon String Lights (unlocked by `'starlight_garland'`).
- * Draped cleanly across the left & right top yard timber posts framing the cabin.
- * Glows richly at dusk/night and softly by day. Strictly zero ctx.shadowBlur.
+ * Anchored on handcrafted HD carved oak lantern posts (`prop_landmark_garland_post.webp`)
+ * with draped catenary cords and warm pearl-glowing festoon bulbs.
  */
 function drawCourtyardStarlightGarland(
   ctx: CanvasRenderingContext2D,
   skyMode: SkyMode,
-  timeSec: number
+  timeSec: number,
+  garlandMode: 0 | 1 | 2 = 0
 ): void {
   const isNight = skyMode === 'night';
   const isSunset = skyMode === 'sunset';
-  const glowAlpha = isNight ? 0.44 : isSunset ? 0.34 : 0.14;
-  const spans: ReadonlyArray<readonly [number, number, number]> = [
-    [54, 202, 190],
-    [438, 586, 190],
+  const glowAlpha = isNight ? 0.46 : isSunset ? 0.34 : 0.14;
+  const spans: ReadonlyArray<readonly [number, number]> = [
+    [52, 198],
+    [442, 588],
   ];
+  const baseY = 240;
+  const topY = baseY - 46;
+  const partyColors = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#c084fc'] as const;
 
   ctx.save();
   for (let si = 0; si < spans.length; si++) {
-    const [x0, x1, topY] = spans[si];
-    const baseY = 236;
+    const [x0, x1] = spans[si];
 
-    // Slender dark-wood garden garland posts anchored neatly at yard top edge
-    for (const px of [x0, x1]) {
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(px - 2, topY - 2, 4, baseY - topY + 2);
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(px - 1, topY - 1, 2, baseY - topY);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(px - 2, topY - 3, 4, 2);
-    }
-
-    // Stepped catenary festoon wire cord
-    for (let gx = x0; gx <= x1; gx += 2) {
+    // Draped catenary festoon wire cord drawn between lantern hooks
+    for (let gx = x0 + 4; gx <= x1 - 4; gx += 2) {
       const u = (gx - x0) / Math.max(1, x1 - x0);
       const sag = Math.round(Math.sin(u * Math.PI) * 14);
-      ctx.fillStyle = '#292524';
+      ctx.fillStyle = '#2a170b';
       ctx.fillRect(gx, topY + sag, 2, 1);
     }
 
@@ -1073,8 +1090,22 @@ function drawCourtyardStarlightGarland(
       const u = (bi + 0.5) / bulbCount;
       const bx = Math.round(x0 + u * (x1 - x0));
       const by = topY + Math.round(Math.sin(u * Math.PI) * 14) + 2;
-      const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.8 + bi * 1.1 + si * 2.3);
-      const haloColor = bi % 2 === 0 ? '#fde047' : '#fbbf24';
+      const pulse =
+        garlandMode === 1
+          ? 0.52 + 0.48 * Math.sin(timeSec * 3.6 + bi * 0.9 + si * 2.1)
+          : garlandMode === 2
+            ? 0.72 + 0.28 * Math.sin(timeSec * 5.2 + bi * 1.4 + si * 1.8)
+            : 0.88 + 0.12 * Math.sin(timeSec * 2.8 + bi * 1.1 + si * 2.3);
+      const haloColor =
+        garlandMode === 2
+          ? partyColors[(bi + si * 2 + Math.floor(timeSec * 2)) % partyColors.length]
+          : garlandMode === 1
+            ? bi % 2 === 0
+              ? '#7dd3fc'
+              : '#fde047'
+            : bi % 2 === 0
+              ? '#fde047'
+              : '#fbbf24';
 
       drawLayeredHalo(
         ctx,
@@ -1086,26 +1117,68 @@ function drawCourtyardStarlightGarland(
         glowAlpha * pulse
       );
 
-      // Tiny brass socket + pixel bulb
+      // Tiny brass socket + warm pearl bulb
       ctx.fillStyle = '#451a03';
       ctx.fillRect(bx - 1, by - 2, 2, 2);
-      ctx.fillStyle = isNight || isSunset ? '#f59e0b' : '#eab308';
+      ctx.fillStyle =
+        garlandMode === 2
+          ? haloColor
+          : isNight || isSunset
+            ? '#f59e0b'
+            : '#eab308';
       ctx.fillRect(bx - 2, by, 4, 3);
-      ctx.fillStyle = isNight || isSunset ? '#fef08a' : '#fef9c3';
+      ctx.fillStyle =
+        garlandMode === 1 && bi % 2 === 0
+          ? '#e0f2fe'
+          : isNight || isSunset
+            ? '#fef08a'
+            : '#fef9c3';
       ctx.fillRect(bx - 1, by, 2, 2);
-      if (isNight || isSunset) {
+      if (isNight || isSunset || garlandMode === 2) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(bx, by, 1, 1);
       }
+    }
+
+    // Carved HD wooden garden lantern posts at both ends
+    for (const px of [x0, x1]) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(px, baseY - 1, 8, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const postDrawn = drawModularSpriteBottom(
+        ctx,
+        'props',
+        'prop_landmark_garland_post',
+        px,
+        baseY,
+        16,
+        56
+      );
+      if (!postDrawn) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(px - 1, topY, 3, baseY - topY);
+      }
+      const lPulse = 0.9 + 0.1 * Math.sin(timeSec * 2.4 + px * 0.05);
+      drawLayeredHalo(
+        ctx,
+        px,
+        baseY - 46,
+        isNight ? 16 : isSunset ? 13 : 8,
+        isNight ? 16 : isSunset ? 13 : 8,
+        '#fde047',
+        (isNight ? 0.42 : isSunset ? 0.3 : 0.14) * lPulse
+      );
     }
   }
   ctx.restore();
 }
 
 /**
- * Compact Golden Pixel Star Monument Pedestal (unlocked by `'furry_golden_monument'`).
- * Placed beside the right yard flowerbed with twinkling pixel sparkles.
- * Strictly zero ctx.shadowBlur.
+ * Furry Glory Golden Fox Statue Monument (unlocked by `'furry_golden_monument'`).
+ * Uses handcrafted HD pixel-art prop `prop_landmark_golden_monument.webp` layered with
+ * warm golden scepter aura & twinkling pixel cross-sparkles.
  */
 function drawCourtyardGoldenMonument(
   ctx: CanvasRenderingContext2D,
@@ -1118,79 +1191,38 @@ function drawCourtyardGoldenMonument(
   const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.78 : 0.5;
 
   ctx.save();
-  // Ground contact shadow + tiny flowerbed border tufts
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+  // Ground contact shadow beneath the flower-bordered marble plinth
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 2, 16, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY - 1, 20, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Warm ambient golden radiance behind star sculpture
-  drawLayeredHalo(ctx, cx, baseY - 30, 18, 16, '#fde047', 0.28 * glowMult);
-  drawLayeredHalo(ctx, cx, baseY - 30, 10, 10, '#fef9c3', 0.24 * glowMult);
+  // Warm ambient golden radiance behind the star-scepter & statue
+  drawLayeredHalo(ctx, cx, baseY - 52, 22, 20, '#fde047', 0.24 * glowMult);
+  drawLayeredHalo(ctx, cx + 10, baseY - 68, 13, 13, '#fef9c3', 0.32 * glowMult);
 
-  // Stepped cream-marble & gold-trimmed pedestal plinth
-  ctx.fillStyle = '#291508';
-  ctx.fillRect(cx - 13, baseY - 6, 26, 7);
-  ctx.fillRect(cx - 10, baseY - 21, 20, 16);
-  ctx.fillRect(cx - 12, baseY - 23, 24, 4);
-  // Plinth stone body + crisp left bevel highlight
-  ctx.fillStyle = '#e7dfd3';
-  ctx.fillRect(cx - 12, baseY - 5, 24, 5);
-  ctx.fillRect(cx - 9, baseY - 20, 18, 15);
-  ctx.fillRect(cx - 11, baseY - 22, 22, 2);
-  ctx.fillStyle = '#fffbeb';
-  ctx.fillRect(cx - 9, baseY - 20, 3, 15);
-  ctx.fillRect(cx - 11, baseY - 22, 22, 1);
-  ctx.fillStyle = '#c4b59d';
-  ctx.fillRect(cx + 6, baseY - 20, 3, 15);
+  const drawn = drawModularSpriteBottom(
+    ctx,
+    'props',
+    'prop_landmark_golden_monument',
+    cx,
+    baseY,
+    40,
+    78
+  );
+  if (!drawn) {
+    ctx.fillStyle = '#e7dfd3';
+    ctx.fillRect(cx - 10, baseY - 24, 20, 24);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(cx - 7, baseY - 56, 14, 32);
+  }
 
-  // Engraved golden honor plaque on pedestal front
-  ctx.fillStyle = '#b45309';
-  ctx.fillRect(cx - 6, baseY - 17, 12, 8);
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(cx - 5, baseY - 16, 10, 6);
-  ctx.fillStyle = '#fef9c3';
-  ctx.fillRect(cx - 3, baseY - 14, 6, 2);
-
-  // Gleaming 4-shade Golden Pixel Star Monument atop pedestal
-  const sy = baseY - 31;
-  // Dark bronze outline silhouette
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(cx - 2, sy - 9, 4, 18);
-  ctx.fillRect(cx - 9, sy - 2, 18, 4);
-  ctx.fillRect(cx - 5, sy - 5, 10, 10);
-  ctx.fillRect(cx - 7, sy + 2, 4, 5);
-  ctx.fillRect(cx + 3, sy + 2, 4, 5);
-  // Rich gold fill
-  ctx.fillStyle = '#eab308';
-  ctx.fillRect(cx - 1, sy - 8, 2, 16);
-  ctx.fillRect(cx - 8, sy - 1, 16, 2);
-  ctx.fillRect(cx - 4, sy - 4, 8, 8);
-  ctx.fillRect(cx - 6, sy + 3, 3, 3);
-  ctx.fillRect(cx + 3, sy + 3, 3, 3);
-  // Bright sunlit gold inner facets & white glint
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(cx - 3, sy - 3, 5, 5);
-  ctx.fillRect(cx - 1, sy - 7, 2, 4);
-  ctx.fillRect(cx - 6, sy - 1, 4, 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(cx - 2, sy - 3, 2, 2);
-
-  // Tiny flowerbed pixel blossoms hugging the base corners
-  ctx.fillStyle = '#15803d';
-  ctx.fillRect(cx - 15, baseY - 2, 4, 3);
-  ctx.fillRect(cx + 11, baseY - 2, 4, 3);
-  ctx.fillStyle = '#f472b6';
-  ctx.fillRect(cx - 14, baseY - 3, 2, 2);
-  ctx.fillStyle = '#fbbf24';
-  ctx.fillRect(cx + 12, baseY - 3, 2, 2);
-
-  // Twinkling stepped pixel cross-sparkles orbiting the golden monument
+  // Twinkling stepped pixel cross-sparkles orbiting the golden fox statue
   const sparks: ReadonlyArray<readonly [number, number, number]> = [
-    [-12, -37, 0.0],
-    [13, -34, 1.5],
-    [-9, -22, 3.1],
-    [11, -24, 4.6],
+    [-16, -64, 0.0],
+    [16, -70, 1.5],
+    [-14, -38, 3.1],
+    [15, -44, 4.6],
   ];
   for (let i = 0; i < sparks.length; i++) {
     const [ox, oy, ph] = sparks[i];
@@ -1210,11 +1242,10 @@ function drawCourtyardGoldenMonument(
 }
 
 /**
- * 5th Town Prosperity Visual Landmark: Night Market Arcade Neon Archway
+ * 5th Town Prosperity Visual Landmark: Night Market Retro Arcade Neon Archway
  * (unlocked by `'arcade_neon_arch'`).
- * Drawn in 640×360 logical world coords framing the right promenade arcade entrance,
- * with animated chasing cyan/magenta/gold pixel bulbs & crisp pixel-font marquee.
- * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ * Uses handcrafted HD pixel-art archway `prop_landmark_arcade_neon_arch.webp`
+ * layered with chasing neon pulses, marquee radiance & pavement reflections.
  */
 function drawMarketArcadeNeonArch(
   ctx: CanvasRenderingContext2D,
@@ -1225,162 +1256,68 @@ function drawMarketArcadeNeonArch(
 ): void {
   const frame = Math.floor(timeSec * 7);
   const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.84 : 0.48;
-  const lx = cx - 34; // left pillar x (w=8)
-  const rx = cx + 26; // right pillar x (w=8)
-  const topY = baseY - 46; // marquee bottom / lintel y
+  const archW = 104;
+  const archH = 91;
 
   ctx.save();
 
-  // Subtle neon pavement reflection streaks beneath the archway
-  ctx.fillStyle = `rgba(34, 211, 238, ${(0.2 * glowMult).toFixed(3)})`;
-  ctx.fillRect(lx - 4, baseY + 1, 28, 2);
-  ctx.fillStyle = `rgba(244, 114, 182, ${(0.2 * glowMult).toFixed(3)})`;
-  ctx.fillRect(cx + 6, baseY + 1, 28, 2);
-  ctx.fillStyle = `rgba(253, 224, 71, ${(0.16 * glowMult).toFixed(3)})`;
-  ctx.fillRect(cx - 10, baseY + 3, 20, 1);
+  // Neon pavement reflection streaks beneath both archway pedestals
+  ctx.fillStyle = `rgba(34, 211, 238, ${(0.24 * glowMult).toFixed(3)})`;
+  ctx.fillRect(cx - 48, baseY, 34, 2);
+  ctx.fillStyle = `rgba(251, 113, 133, ${(0.24 * glowMult).toFixed(3)})`;
+  ctx.fillRect(cx + 14, baseY, 34, 2);
+  ctx.fillStyle = `rgba(253, 224, 71, ${(0.18 * glowMult).toFixed(3)})`;
+  ctx.fillRect(cx - 14, baseY + 2, 28, 1);
 
-  // Ambient layered neon halos behind marquee crown & pillar capitals
-  drawLayeredHalo(ctx, cx - 18, topY - 8, 24, 12, '#22d3ee', 0.24 * glowMult);
-  drawLayeredHalo(ctx, cx + 18, topY - 8, 24, 12, '#f472b6', 0.24 * glowMult);
-  drawLayeredHalo(ctx, cx, topY - 14, 16, 10, '#fde047', 0.22 * glowMult);
+  // Ambient layered neon halos behind marquee crown & pillars
+  drawLayeredHalo(ctx, cx - 28, baseY - 76, 26, 14, '#22d3ee', 0.24 * glowMult);
+  drawLayeredHalo(ctx, cx + 28, baseY - 76, 26, 14, '#fb7185', 0.24 * glowMult);
+  drawLayeredHalo(ctx, cx, baseY - 82, 22, 12, '#fde047', 0.26 * glowMult);
 
-  // Twin steel-indigo archway pillars with stepped golden plinths & vertical neon tubes
-  for (let pi = 0; pi < 2; pi++) {
-    const px = pi === 0 ? lx : rx;
-    const tubeColor = pi === 0 ? '#22d3ee' : '#f472b6';
-    const tubeHi = pi === 0 ? '#cffafe' : '#fce7f3';
+  // Ground contact shadows under left & right pillar pedestals
+  ctx.fillStyle = 'rgba(9, 9, 11, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 41, baseY - 1, 13, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 41, baseY - 1, 13, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-    // Ground contact shadow
-    ctx.fillStyle = 'rgba(9, 9, 11, 0.34)';
-    ctx.fillRect(px - 3, baseY, 14, 3);
-
-    // Stepped plinth base
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(px - 2, baseY - 6, 12, 7);
-    ctx.fillStyle = '#312e81';
-    ctx.fillRect(px - 1, baseY - 5, 10, 5);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(px - 1, baseY - 6, 10, 2);
-
-    // Vertical dark-indigo pillar shaft
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(px, topY, 8, baseY - topY - 5);
+  const drawn = drawModularSpriteBottom(
+    ctx,
+    'props',
+    'prop_landmark_arcade_neon_arch',
+    cx,
+    baseY,
+    archW,
+    archH
+  );
+  if (!drawn) {
     ctx.fillStyle = '#1e1b4b';
-    ctx.fillRect(px + 1, topY + 1, 6, baseY - topY - 7);
-    ctx.fillStyle = '#4338ca';
-    ctx.fillRect(px + 1, topY + 1, 2, baseY - topY - 7);
-
-    // Vertical glowing neon side strip along each pillar
-    const stripX = pi === 0 ? px + 5 : px + 1;
-    ctx.fillStyle = tubeColor;
-    ctx.fillRect(stripX, topY + 3, 2, baseY - topY - 11);
-    ctx.fillStyle = tubeHi;
-    const pulseY = topY + 4 + ((frame * 3 + pi * 9) % Math.max(4, baseY - topY - 15));
-    ctx.fillRect(stripX, pulseY, 1, 4);
-
-    // Brass capital collar at pillar top
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(px - 2, topY - 2, 12, 4);
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(px - 1, topY - 1, 10, 2);
+    ctx.fillRect(cx - 46, baseY - 64, 12, 64);
+    ctx.fillRect(cx + 34, baseY - 64, 12, 64);
+    ctx.fillRect(cx - 48, baseY - 82, 96, 18);
   }
 
-  // Arched stepped marquee lintel beam + upper signboard box
-  ctx.fillStyle = '#09090b';
-  ctx.fillRect(lx - 4, topY - 17, 76, 17);
-  ctx.fillRect(cx - 24, topY - 21, 48, 5);
-  ctx.fillStyle = '#1e1b4b';
-  ctx.fillRect(lx - 3, topY - 16, 74, 15);
-  ctx.fillRect(cx - 23, topY - 20, 46, 4);
+  // Animated chasing sparkles along the marquee top bulbs & vertical neon tube pulses
+  const pulseY = baseY - 62 + ((frame * 3) % 44);
+  ctx.fillStyle = '#cffafe';
+  ctx.fillRect(cx - 41, pulseY, 2, 5);
+  ctx.fillStyle = '#ffe4e6';
+  ctx.fillRect(cx + 39, baseY - 62 + ((frame * 3 + 22) % 44), 2, 5);
 
-  // Inner golden trim border (built from filled rects, zero strokeRect)
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(lx - 1, topY - 14, 70, 1);
-  ctx.fillRect(lx - 1, topY - 3, 70, 1);
-  ctx.fillRect(lx - 1, topY - 14, 1, 12);
-  ctx.fillRect(lx + 68, topY - 14, 1, 12);
-
-  // Dark marquee screen backing
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(lx + 1, topY - 12, 66, 8);
-
-  // Crisp 3x5 pixel-font "ARCADE" lettering centered inside marquee
-  const letters: ReadonlyArray<readonly string[]> = [
-    ['010', '101', '111', '101', '101'], // A
-    ['110', '101', '110', '101', '101'], // R
-    ['011', '100', '100', '100', '011'], // C
-    ['010', '101', '111', '101', '101'], // A
-    ['110', '101', '101', '101', '110'], // D
-    ['111', '100', '110', '100', '111'], // E
+  const chaseStops: ReadonlyArray<readonly [number, number]> = [
+    [-46, -80],
+    [-30, -82],
+    [-14, -86],
+    [0, -88],
+    [14, -86],
+    [30, -82],
+    [46, -80],
   ];
-  const letterPalette = ['#22d3ee', '#f472b6', '#fde047'] as const;
-  const textStartX = cx - 12;
-  const textStartY = topY - 11;
-  for (let li = 0; li < letters.length; li++) {
-    const glyph = letters[li];
-    const isLit = (frame + li) % 6 === 0;
-    ctx.fillStyle = isLit ? '#ffffff' : letterPalette[(li + Math.floor(frame / 4)) % 3];
-    for (let row = 0; row < glyph.length; row++) {
-      for (let col = 0; col < glyph[row].length; col++) {
-        if (glyph[row][col] === '1') {
-          ctx.fillRect(textStartX + li * 4 + col, textStartY + row, 1, 1);
-        }
-      }
-    }
-  }
-
-  // Twin flanking mini pixel stars inside marquee
-  for (const sx of [lx + 7, rx + 1]) {
-    const starBright = (frame + (sx > cx ? 2 : 0)) % 4 < 2;
-    ctx.fillStyle = starBright ? '#fef08a' : '#f59e0b';
-    ctx.fillRect(sx, topY - 10, 3, 1);
-    ctx.fillRect(sx + 1, topY - 11, 1, 3);
-  }
-
-  // Top starlight crown finial
-  ctx.fillStyle = '#09090b';
-  ctx.fillRect(cx - 5, topY - 25, 10, 5);
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(cx - 4, topY - 24, 8, 3);
-  ctx.fillRect(cx - 1, topY - 27, 2, 7);
+  const chaseIdx = frame % chaseStops.length;
+  const [sx, sy] = chaseStops[chaseIdx];
+  drawLayeredHalo(ctx, cx + sx, baseY + sy, 7, 7, '#fef08a', 0.42 * glowMult);
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(cx - 1, topY - 24, 2, 2);
-
-  // Animated chasing cyan / magenta / gold pixel bulbs around the archway perimeter
-  const bulbs: ReadonlyArray<readonly [number, number]> = [
-    [lx - 2, topY - 4],
-    [lx - 2, topY - 10],
-    [lx - 2, topY - 16],
-    [lx + 8, topY - 17],
-    [lx + 18, topY - 17],
-    [cx - 12, topY - 20],
-    [cx, topY - 20],
-    [cx + 12, topY - 20],
-    [rx - 8, topY - 17],
-    [rx + 2, topY - 17],
-    [rx + 9, topY - 16],
-    [rx + 9, topY - 10],
-    [rx + 9, topY - 4],
-  ];
-  const bulbColors = ['#22d3ee', '#f472b6', '#fde047'] as const;
-  for (let i = 0; i < bulbs.length; i++) {
-    const [bx, by] = bulbs[i];
-    const col = bulbColors[i % 3];
-    const dist = (i - (frame % bulbs.length) + bulbs.length) % bulbs.length;
-    const isChasePeak = dist === 0 || dist === 1 || dist === Math.floor(bulbs.length / 2);
-
-    if (isChasePeak) {
-      drawLayeredHalo(ctx, bx + 1, by + 1, 6, 6, col, 0.36 * glowMult);
-    }
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(bx - 1, by - 1, 4, 4);
-    ctx.fillStyle = isChasePeak ? '#ffffff' : col;
-    ctx.fillRect(bx, by, 2, 2);
-    if (!isChasePeak && skyMode !== 'night') {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-      ctx.fillRect(bx + 1, by + 1, 1, 1);
-    }
-  }
+  ctx.fillRect(cx + sx, baseY + sy, 2, 2);
 
   ctx.restore();
 }
@@ -1550,6 +1487,9 @@ export function PixelOutdoorWorld({
   const [builtProjects, setBuiltProjects] = useState<ProsperityProjectId[]>(
     () => loadGameplayLoopState().builtProjects
   );
+  const [garlandMode, setGarlandMode] = useState<0 | 1 | 2>(0);
+  const garlandModeRef = useRef<0 | 1 | 2>(0);
+  garlandModeRef.current = garlandMode;
   const friendCongratCountRef = useRef<Record<string, number>>({});
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
@@ -2533,19 +2473,19 @@ export function PixelOutdoorWorld({
           if (s.builtProjects.includes('starlight_garland')) {
             entities.push({
               y: 234,
-              draw: () => drawCourtyardStarlightGarland(ctx, s.skyMode, tSec),
+              draw: () => drawCourtyardStarlightGarland(ctx, s.skyMode, tSec, garlandModeRef.current),
             });
           }
           if (s.builtProjects.includes('golden_fountain')) {
             entities.push({
-              y: 310,
-              draw: () => drawCourtyardGoldenFountain(ctx, 122, 312, s.skyMode, tSec),
+              y: 276,
+              draw: () => drawCourtyardGoldenFountain(ctx, 122, 278, s.skyMode, tSec),
             });
           }
           if (s.builtProjects.includes('furry_golden_monument')) {
             entities.push({
-              y: 308,
-              draw: () => drawCourtyardGoldenMonument(ctx, 568, 310, s.skyMode, tSec),
+              y: 276,
+              draw: () => drawCourtyardGoldenMonument(ctx, 562, 278, s.skyMode, tSec),
             });
           }
         } else if (s.zone === 'farm') {
@@ -2564,6 +2504,12 @@ export function PixelOutdoorWorld({
             draw: () => drawKoiWoodBench(ctx, 226, 242, 'station'),
           });
         } else if (s.zone === 'hotspring') {
+          if (s.builtProjects.includes('sakura_gazebo')) {
+            entities.push({
+              y: 270,
+              draw: () => drawOnsenSakuraGazebo(ctx, 550, 272, s.skyMode, tSec),
+            });
+          }
           entities.push({
             y: 264,
             draw: () => drawKoiWoodBench(ctx, 444, 272, 'onsen'),
@@ -2571,13 +2517,13 @@ export function PixelOutdoorWorld({
         } else if (s.zone === 'market') {
           if (s.builtProjects.includes('arcade_neon_arch')) {
             entities.push({
-              y: 248,
-              draw: () => drawMarketArcadeNeonArch(ctx, 500, 252, s.skyMode, tSec),
+              y: 244,
+              draw: () => drawMarketArcadeNeonArch(ctx, 516, 286, s.skyMode, tSec),
             });
           }
           entities.push({
             y: 296,
-            draw: () => drawKoiWishingFountain(ctx, 378, 300, tSec),
+            draw: () => drawCourtyardGoldenFountain(ctx, 378, 300, s.skyMode, tSec),
           });
           entities.push({
             y: 298,
@@ -3150,6 +3096,174 @@ export function PixelOutdoorWorld({
         interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
       }
     });
+  };
+
+  const handleInteractYardFountain = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      158,
+      288,
+      () => {
+        soundEngine.playSecretUnlock();
+        startPhysicalAction({
+          kind: 'coin_toss',
+          x: 158,
+          y: 288,
+          facing: 'left',
+          startedAt: performance.now(),
+          durationMs: 1100,
+          label: '向庭院星辉喷泉许愿',
+          propId: 'yardFountain',
+        });
+        interactionVfxRef.current.spawnCoinToss(158, 288, 122, 258);
+        window.setTimeout(() => {
+          const reward = claimDailyActivityReward('landmark_fountain_wish', 8, 1);
+          soundEngine.playHeal();
+          if (reward.granted) {
+            setHoneyCoins(reward.coinsTotal);
+            interactionVfxRef.current.spawnSparkBurst(
+              122,
+              242,
+              '#38bdf8',
+              18,
+              `星辉喷泉泛起七彩水花！每日许愿 +${reward.coinsEarned} 蜜罐币`
+            );
+          } else {
+            interactionVfxRef.current.spawnSparkBurst(
+              122,
+              242,
+              '#7dd3fc',
+              14,
+              '星辉水花映出温柔祝福，每日生活收益 +10% 持续生效中！'
+            );
+          }
+        }, 680);
+      },
+      32
+    );
+  };
+
+  const handleInteractYardMonument = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      526,
+      288,
+      () => {
+        soundEngine.playSecretUnlock();
+        triggerPlayerEmote('sparkle');
+        const builtCount = builtProjects.length;
+        interactionVfxRef.current.spawnSparkBurst(
+          562,
+          224,
+          '#fde047',
+          22,
+          `福瑞荣耀金像熠熠生辉！（已竣工 ${builtCount}/5 座小镇地标）`
+        );
+        setDialogue({
+          speaker: '福瑞荣耀金像',
+          emoji: '✨',
+          text: `镀金底座镌刻着小镇建设者的荣誉徽章（已落成 ${builtCount}/5 座繁荣地标）。当前已永久激活【全地牢冒险 +1 生命上限 & +10% 金币掉落】祝福！`,
+          actionLabel: onOpenPassport ? '查看城镇繁荣手账' : undefined,
+          onAction: onOpenPassport
+            ? () => {
+                setDialogue(null);
+                onOpenPassport();
+              }
+            : undefined,
+        });
+      },
+      34
+    );
+  };
+
+  const handleCycleGarlandMode = () => {
+    setDialogue(null);
+    const nextMode = ((garlandModeRef.current + 1) % 3) as 0 | 1 | 2;
+    setGarlandMode(nextMode);
+    garlandModeRef.current = nextMode;
+    soundEngine.playClick();
+    const modeNames: Record<0 | 1 | 2, string> = {
+      0: '暖金常亮模式',
+      1: '星河呼吸模式',
+      2: '夜市派对彩灯模式',
+    };
+    const sparkCols: Record<0 | 1 | 2, string> = {
+      0: '#fde047',
+      1: '#7dd3fc',
+      2: '#f472b6',
+    };
+    interactionVfxRef.current.spawnSparkBurst(
+      198,
+      200,
+      sparkCols[nextMode],
+      14,
+      `星穹暖灯串已切换为【${modeNames[nextMode]}】`
+    );
+    interactionVfxRef.current.spawnSparkBurst(442, 200, sparkCols[nextMode], 10);
+  };
+
+  const handleInteractSakuraGazebo = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      548,
+      288,
+      () => {
+        soundEngine.playHeal();
+        const reward = claimDailyActivityReward('landmark_gazebo_tea', 8, 1);
+        startPhysicalAction({
+          kind: 'sip_tea',
+          x: 548,
+          y: 286,
+          facing: 'left',
+          startedAt: performance.now(),
+          durationMs: 2600,
+          label: '在樱花温泉茶亭品饮热抹茶',
+          propId: 'sakuraGazebo',
+          cupColor: '#4ade80',
+        });
+        if (reward.granted) {
+          setHoneyCoins(reward.coinsTotal);
+          interactionVfxRef.current.spawnSparkBurst(
+            550,
+            228,
+            '#f9a8d4',
+            18,
+            `樱花树下慢品热抹茶！每日品茶 +${reward.coinsEarned} 蜜罐币（烹饪自动 +1 地牢便当）`
+          );
+        } else {
+          interactionVfxRef.current.spawnSparkBurst(
+            550,
+            228,
+            '#fbcfe8',
+            14,
+            '樱瓣随风落入茶盏，暖意绵长（烹饪自动 +1 份地牢行前便当生效中）'
+          );
+        }
+      },
+      36
+    );
+  };
+
+  const handleInteractMarketNeonArch = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      516,
+      292,
+      () => {
+        soundEngine.playSecretUnlock();
+        interactionVfxRef.current.spawnSparkBurst(
+          516,
+          224,
+          '#22d3ee',
+          20,
+          '穿过星穹霓虹游艺拱门！全游艺厅蜜罐币 +15% 加成生效中'
+        );
+        if (onOpenArcade) {
+          onOpenArcade();
+        }
+      },
+      36
+    );
   };
 
   const handleSitYardBench = () => {
@@ -3816,7 +3930,23 @@ export function PixelOutdoorWorld({
       return;
     }
 
+    // Prioritize nearby built Prosperity Landmarks (within 68px) before zone default
     if (zone === 'yard') {
+      if (builtProjects.includes('golden_fountain') && Math.hypot(av.x - 122, av.y - 278) <= 68) {
+        handleInteractYardFountain();
+        return;
+      }
+      if (builtProjects.includes('furry_golden_monument') && Math.hypot(av.x - 562, av.y - 278) <= 68) {
+        handleInteractYardMonument();
+        return;
+      }
+      if (
+        builtProjects.includes('starlight_garland') &&
+        (Math.hypot(av.x - 198, av.y - 240) <= 52 || Math.hypot(av.x - 442, av.y - 240) <= 52)
+      ) {
+        handleCycleGarlandMode();
+        return;
+      }
       handleEnterCabin();
     } else if (zone === 'pond') {
       handleCastFishing();
@@ -3829,8 +3959,16 @@ export function PixelOutdoorWorld({
     } else if (zone === 'station') {
       handleRingStationBell();
     } else if (zone === 'hotspring') {
+      if (builtProjects.includes('sakura_gazebo') && Math.hypot(av.x - 550, av.y - 272) <= 74) {
+        handleInteractSakuraGazebo();
+        return;
+      }
       handleToggleSoak();
     } else if (zone === 'market') {
+      if (builtProjects.includes('arcade_neon_arch') && Math.hypot(av.x - 516, av.y - 286) <= 64) {
+        handleInteractMarketNeonArch();
+        return;
+      }
       handleTossFountainCoin();
     }
   };
@@ -4128,6 +4266,93 @@ export function PixelOutdoorWorld({
                 textColor: '#451a03',
                 onClick: handleSitYardBench,
               })}
+              {/* Built Prosperity Landmarks in Courtyard (placed cleanly on lawn above dirt path, full click & E-key interaction!) */}
+              {builtProjects.includes('golden_fountain') && (
+                <>
+                  <rect
+                    x="92"
+                    y="210"
+                    width="60"
+                    height="70"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('yardFountain')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={handleInteractYardFountain}
+                  />
+                  {renderOutdoorTag({
+                    id: 'yardFountain',
+                    cx: 122,
+                    y: 202,
+                    text: '星辉喷泉 · 许愿',
+                    fill: '#e0f2fe',
+                    stroke: '#0369a1',
+                    textColor: '#0c4a6e',
+                    onClick: handleInteractYardFountain,
+                  })}
+                </>
+              )}
+              {builtProjects.includes('furry_golden_monument') && (
+                <>
+                  <rect
+                    x="542"
+                    y="200"
+                    width="40"
+                    height="80"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('yardMonument')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={handleInteractYardMonument}
+                  />
+                  {renderOutdoorTag({
+                    id: 'yardMonument',
+                    cx: 562,
+                    y: 192,
+                    text: '荣耀金像 · 瞻仰',
+                    fill: '#fef3c7',
+                    stroke: '#b45309',
+                    textColor: '#78350f',
+                    onClick: handleInteractYardMonument,
+                  })}
+                </>
+              )}
+              {builtProjects.includes('starlight_garland') && (
+                <>
+                  <rect
+                    x="188"
+                    y="182"
+                    width="20"
+                    height="60"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('yardGarland')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={handleCycleGarlandMode}
+                  />
+                  <rect
+                    x="432"
+                    y="182"
+                    width="20"
+                    height="60"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('yardGarland')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={handleCycleGarlandMode}
+                  />
+                  {renderOutdoorTag({
+                    id: 'yardGarland',
+                    cx: 198,
+                    y: 174,
+                    text: '星穹灯串 · 切换光韵',
+                    fill: '#fef9c3',
+                    stroke: '#a16207',
+                    textColor: '#713f12',
+                    onClick: handleCycleGarlandMode,
+                  })}
+                </>
+              )}
             </>
           )}
 
@@ -4637,6 +4862,32 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleSitSpringBench}
               />
+              {/* Built Sakura Onsen Tea Gazebo (placed cleanly on right grassy bank above walkway) */}
+              {builtProjects.includes('sakura_gazebo') && (
+                <>
+                  <rect
+                    x="494"
+                    y="170"
+                    width="112"
+                    height="104"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('sakuraGazebo')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={handleInteractSakuraGazebo}
+                  />
+                  {renderOutdoorTag({
+                    id: 'sakuraGazebo',
+                    cx: 550,
+                    y: 162,
+                    text: '樱花茶亭 · 品抹茶',
+                    fill: '#fce7f3',
+                    stroke: '#be185d',
+                    textColor: '#831843',
+                    onClick: handleInteractSakuraGazebo,
+                  })}
+                </>
+              )}
               {renderOutdoorTag({
                 id: 'springBench',
                 cx: 444,
@@ -4811,6 +5062,32 @@ export function PixelOutdoorWorld({
                 textColor: '#831843',
                 onClick: handleMarketLanternDance,
               })}
+              {/* Built Night Market Retro Arcade Neon Archway (upper marquee clickable so walk-through & shop door stay 100% clear) */}
+              {builtProjects.includes('arcade_neon_arch') && (
+                <>
+                  <rect
+                    x="466"
+                    y="194"
+                    width="100"
+                    height="40"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('marketNeonArch')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={handleInteractMarketNeonArch}
+                  />
+                  {renderOutdoorTag({
+                    id: 'marketNeonArch',
+                    cx: 516,
+                    y: 186,
+                    text: '霓虹牌坊 · 进游艺厅',
+                    fill: '#1e1b4b',
+                    stroke: '#22d3ee',
+                    textColor: '#cffafe',
+                    onClick: handleInteractMarketNeonArch,
+                  })}
+                </>
+              )}
               {/* Midnight 404 Zoo Grand Plaza Portal Archway on far-right of Night Market */}
               <rect
                 x="578"
