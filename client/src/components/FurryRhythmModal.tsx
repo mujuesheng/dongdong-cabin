@@ -2919,7 +2919,7 @@ export function FurryRhythmModal({
       aria-modal="true"
       aria-label="福瑞像素节奏大师"
     >
-      <div className="px-modal w-full max-w-[820px] max-h-[96vh] text-slate-100">
+      <div className="px-modal h-[min(94vh,720px)] max-h-[94vh] w-full max-w-[820px] text-slate-100">
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
@@ -2996,21 +2996,31 @@ export function FurryRhythmModal({
         </div>
 
         {/* Main 720x520 Canvas Stage */}
-        <div className="relative flex flex-1 flex-col items-center justify-center bg-[#060814] p-2 sm:p-3 overflow-y-auto">
-          <div className="relative w-full max-w-[720px] aspect-[720/520] overflow-hidden border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]">
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_W}
-              height={CANVAS_H}
-              onPointerDown={handleCanvasPointerDown}
-              className="h-full w-full block select-none"
-              style={{ imageRendering: 'pixelated' }}
-            />
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2 sm:p-3">
+          <div
+            className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+            style={{ containerType: 'size' }}
+          >
+            <div
+              className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]"
+              style={{
+                width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+              }}
+            >
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_W}
+                height={CANVAS_H}
+                onPointerDown={handleCanvasPointerDown}
+                className="block h-full w-full select-none"
+                style={{ imageRendering: 'pixelated' }}
+              />
 
-            {/* Song Selection Overlay */}
-            {hud.phase === 'select' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-3 sm:p-5 overflow-y-auto">
-                <div className="px-card w-full max-w-[650px] bg-[#0e0c1d]/95 p-4 sm:p-5">
+              {/* Song Selection Overlay */}
+              {hud.phase === 'select' && (
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3 sm:p-5">
+                  <div className="px-card my-auto w-full max-w-[650px] bg-[#0e0c1d]/95 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <div>
                       <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-fuchsia-200">
@@ -3154,8 +3164,8 @@ export function FurryRhythmModal({
 
             {/* Results Overlay */}
             {hud.phase === 'results' && results && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-3 sm:p-5 overflow-y-auto">
-                <div className="px-card w-full max-w-[540px] bg-[#0e0c1d]/95 p-4 sm:p-5">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3 sm:p-5">
+                <div className="px-card my-auto w-full max-w-[540px] bg-[#0e0c1d]/95 p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -3290,10 +3300,11 @@ export function FurryRhythmModal({
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas */}
-          <div className="mt-2.5 grid w-full max-w-[720px] grid-cols-4 gap-2 select-none">
+          <div className="grid w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none">
             {LANES.map((lane) => {
               const isDown = activePadVisual[lane.lane];
               return (

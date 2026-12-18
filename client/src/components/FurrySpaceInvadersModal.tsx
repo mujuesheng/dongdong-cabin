@@ -2781,7 +2781,7 @@ export function FurrySpaceInvadersModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100"
+        className="px-modal max-h-[94vh] w-full max-w-4xl text-slate-100 lg:h-[min(94vh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -2861,37 +2861,47 @@ export function FurrySpaceInvadersModal({
         </div>
 
         {/* Main Body: Vertical Arcade Canvas + Right HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
           {/* Playfield Canvas */}
-          <div className="relative flex flex-1 items-center justify-center">
-            <div className="relative w-full max-w-[560px] overflow-hidden border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]">
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                onMouseMove={(e) => handleCanvasPointerMove(e.clientX, e.clientY)}
-                onMouseDown={(e) => {
-                  if (e.button === 0) {
-                    stateRef.current.mouseDown = true;
-                  }
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
+            <div
+              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+              style={{ containerType: 'size' }}
+            >
+              <div
+                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
+                style={{
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
                 }}
-                onMouseUp={() => {
-                  stateRef.current.mouseDown = false;
-                }}
-                onMouseLeave={() => {
-                  stateRef.current.mouseDown = false;
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  triggerSmartBomb();
-                }}
-                onTouchMove={(e) => {
-                  if (e.touches[0]) {
-                    handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
-                  }
-                }}
-                className="block aspect-[560/520] max-h-[68vh] w-full cursor-crosshair select-none"
-              />
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  onMouseMove={(e) => handleCanvasPointerMove(e.clientX, e.clientY)}
+                  onMouseDown={(e) => {
+                    if (e.button === 0) {
+                      stateRef.current.mouseDown = true;
+                    }
+                  }}
+                  onMouseUp={() => {
+                    stateRef.current.mouseDown = false;
+                  }}
+                  onMouseLeave={() => {
+                    stateRef.current.mouseDown = false;
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    triggerSmartBomb();
+                  }}
+                  onTouchMove={(e) => {
+                    if (e.touches[0]) {
+                      handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                  }}
+                  className="block h-full w-full cursor-crosshair select-none"
+                />
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
@@ -3099,11 +3109,12 @@ export function FurrySpaceInvadersModal({
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:w-[264px]">
+          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:min-h-0 lg:w-[264px] lg:overflow-y-auto lg:pr-0.5">
             {/* Score, Lives & Smart Bombs Card */}
             <div className="px-card p-3">
               <div className="flex items-center justify-between">

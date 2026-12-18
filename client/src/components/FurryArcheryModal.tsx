@@ -2552,7 +2552,7 @@ export function FurryArcheryModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100"
+        className="px-modal max-h-[94vh] w-full max-w-4xl text-slate-100 lg:h-[min(94vh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -2612,20 +2612,30 @@ export function FurryArcheryModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
           {/* Left Canvas Stage */}
-          <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-[680px] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                onPointerMove={handleCanvasPointerMove}
-                onPointerDown={handleCanvasPointerDown}
-                onContextMenu={(e) => e.preventDefault()}
-                className="block aspect-[680/440] w-full cursor-crosshair select-none touch-none"
-                style={{ imageRendering: 'pixelated' }}
-              />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
+            <div
+              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+              style={{ containerType: 'size' }}
+            >
+              <div
+                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                style={{
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                }}
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerDown={handleCanvasPointerDown}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="block h-full w-full cursor-crosshair select-none touch-none"
+                  style={{ imageRendering: 'pixelated' }}
+                />
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
@@ -2780,10 +2790,11 @@ export function FurryArcheryModal({
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="mt-2 flex w-full max-w-[680px] items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
+            <div className="flex w-full max-w-[680px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
                 <PixelUiIcon name="bow" size={13} className="shrink-0" />
                 <span className="truncate">{hud.lastCallout}</span>
@@ -2795,7 +2806,7 @@ export function FurryArcheryModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:w-[224px]">
+          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:min-h-0 lg:w-[224px] lg:overflow-y-auto lg:pr-0.5">
             {/* Score & Best Record */}
             <div className="px-card p-3">
               <div className="flex items-center justify-between">

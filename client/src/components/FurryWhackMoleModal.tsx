@@ -2206,7 +2206,7 @@ export function FurryWhackMoleModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100">
+      <div className="px-modal max-h-[94vh] w-full max-w-4xl text-slate-100 lg:h-[min(94vh,720px)]">
         {/* Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
@@ -2294,21 +2294,31 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
           {/* Left Canvas Stage */}
-          <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-[580px] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                onPointerMove={handleCanvasPointerMove}
-                onPointerLeave={handleCanvasPointerLeave}
-                onPointerDown={handleCanvasPointerDown}
-                onContextMenu={(e) => e.preventDefault()}
-                className="block aspect-[580/390] w-full cursor-pointer select-none touch-none"
-                style={{ imageRendering: 'pixelated' }}
-              />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
+            <div
+              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+              style={{ containerType: 'size' }}
+            >
+              <div
+                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                style={{
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                }}
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerLeave={handleCanvasPointerLeave}
+                  onPointerDown={handleCanvasPointerDown}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="block h-full w-full cursor-pointer select-none touch-none"
+                  style={{ imageRendering: 'pixelated' }}
+                />
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
@@ -2430,10 +2440,11 @@ export function FurryWhackMoleModal({
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="mt-2 flex w-full max-w-[580px] items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
+            <div className="flex w-full max-w-[580px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
                 <PixelUiIcon name={currentModeCfg.icon} size={13} className="shrink-0" />
                 <span className="truncate">{hud.lastCallout}</span>
@@ -2445,7 +2456,7 @@ export function FurryWhackMoleModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[244px]">
+          <div className="flex w-full shrink-0 flex-col gap-2 lg:min-h-0 lg:w-[244px] lg:overflow-y-auto lg:pr-0.5">
             {/* Score & Personal Best */}
             <div className="px-card p-2.5">
               <div className="flex items-center justify-between">

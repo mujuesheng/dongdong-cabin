@@ -1400,7 +1400,7 @@ function drawPlayerFurryKart(
 
   const cx = CANVAS_W / 2 + Math.round(steerVisual * 14);
   const rumbleBounce = speedRatio > 0.08 ? Math.round(Math.sin(nowSec * (26 + speedRatio * 22)) * (nitroActive ? 2.2 : 1.3)) : 0;
-  const by = CANVAS_H - 18 + rumbleBounce;
+  const by = CANVAS_H - 28 + rumbleBounce;
   const leanX = Math.round(steerVisual * 7);
 
   const hull = character.outfitColor || '#3b82f6';
@@ -2001,9 +2001,9 @@ export function FurryPixelRacerModal({
           if (!eng.nitroActive) {
             eng.nitroActive = true;
             eng.lastCallout = '氮气冲刺启动！超音速突破！';
-            spawnVfx('dashCone', CANVAS_W / 2, CANVAS_H - 40, '#38bdf8', '#fde047', 1.25, -Math.PI / 2);
+            spawnVfx('dashCone', CANVAS_W / 2, CANVAS_H - 48, '#38bdf8', '#fde047', 1.25, -Math.PI / 2);
             const kartCx = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
-            emitKoiBurst(eng.koiParticles, kartCx, CANVAS_H - 22, '#22d3ee', {
+            emitKoiBurst(eng.koiParticles, kartCx, CANVAS_H - 32, '#22d3ee', {
               count: 14,
               speed: 170,
               coreColor: '#fef08a',
@@ -2078,7 +2078,7 @@ export function FurryPixelRacerModal({
         // Koi-density rear-wheel exhaust ribbons & drift sparks!
         eng.exhaustAccum += dt;
         const kartCx = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
-        const wheelY = CANVAS_H - 18;
+        const wheelY = CANVAS_H - 28;
         if (eng.nitroActive && eng.exhaustAccum >= 0.022) {
           eng.exhaustAccum = 0;
           for (const side of [-1, 1]) {
@@ -2709,7 +2709,7 @@ export function FurryPixelRacerModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="px-modal max-h-[92vh] w-full max-w-4xl text-slate-100">
+      <div className="px-modal max-h-[94vh] w-full max-w-4xl text-slate-100 lg:h-[min(94vh,690px)]">
         {/* Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2">
           <div className="flex items-center gap-2.5">
@@ -2837,17 +2837,27 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
-          <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-            <div className="relative w-full max-w-[610px] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]">
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                className="block aspect-[640/420] w-full select-none touch-none"
-                style={{ imageRendering: 'pixelated' }}
-              />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
+            <div
+              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+              style={{ containerType: 'size' }}
+            >
+              <div
+                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                style={{
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), 640px)`,
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                }}
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  className="block h-full w-full select-none touch-none"
+                  style={{ imageRendering: 'pixelated' }}
+                />
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
@@ -2995,10 +3005,11 @@ export function FurryPixelRacerModal({
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
-            <div className="mt-2 flex w-full max-w-[610px] flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1.5">
+            <div className="flex w-full max-w-[640px] shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1">
               <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
                 {hud.lastCallout}
               </span>
@@ -3039,7 +3050,7 @@ export function FurryPixelRacerModal({
           </div>
 
           {/* Right Compact Telemetry & Track Info Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[236px]">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 lg:min-h-0 lg:w-[236px] lg:overflow-y-auto lg:pr-0.5">
             {/* Speed & Time Telemetry */}
             <div className="px-card p-2.5">
               <div className="flex items-center justify-between">
