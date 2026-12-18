@@ -19,6 +19,11 @@ import {
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
+import {
+  drawCanvasQuestBeacon,
+  matchActiveMainStoryNpc,
+  openMainStoryNode,
+} from '../lib/mainStoryScript';
 import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 
@@ -1537,6 +1542,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             hoveredRef.current,
             zooClearedRef.current
           );
+          const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
+          if (gateQuest) {
+            drawCanvasQuestBeacon(ctx, 320, 158, now / 1000, gateQuest.gateSatisfied);
+          }
           ctx.restore();
         }
       }
@@ -1554,6 +1563,12 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
     // Grand 404 Zoo Archway Gate (HD archway x=196..444, y=40..274)
     if (x >= 196 && x <= 444 && y >= 40 && y <= 274) {
+      const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
+      if (gateQuest && gateQuest.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(gateQuest.node.id);
+        return;
+      }
       if (Math.hypot(s.playerX - 320, s.playerY - 266) <= 95) {
         soundEngine.playDoorOpen();
         onChangeZone('midnight_zoo');

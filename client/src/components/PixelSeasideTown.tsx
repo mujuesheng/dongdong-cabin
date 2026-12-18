@@ -88,6 +88,11 @@ import {
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  drawCanvasQuestBeacon,
+  matchActiveMainStoryNpc,
+  openMainStoryNode,
+} from '../lib/mainStoryScript';
 
 export interface PixelSeasideTownProps {
   skyMode: SkyMode;
@@ -604,6 +609,12 @@ export function PixelSeasideTown({
   const triggerSeasideCameo = useCallback((cameo: SeasideCameoSpot) => {
     setMoreMenuOpen(false);
     setEmoteBarOpen(false);
+    const storyHit = matchActiveMainStoryNpc('seaside', cameo.species);
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     const secretConditionMet =
       cameo.id === 'seaside_lingxun_windchime' &&
       (skyModeRef.current === 'sunset' || skyModeRef.current === 'night');
@@ -745,6 +756,13 @@ export function PixelSeasideTown({
       setEmoteBarOpen(false);
       clearPendingPanelTimer();
       const now = performance.now();
+
+      const storyHit = matchActiveMainStoryNpc('seaside', spot.id);
+      if (storyHit && storyHit.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(storyHit.node.id);
+        return;
+      }
 
       if (spot.action === 'station') {
         soundEngine.playClick();
@@ -1263,11 +1281,20 @@ export function PixelSeasideTown({
             },
             {
               y: 264,
-              draw: () =>
+              draw: () => {
                 drawBoardwalkCafeChair(
                   ctx,
                   hoveredIdRef.current === 'cafe' || activeAction?.propId === 'otter_cafe'
-                ),
+                );
+                const cafeQuest = matchActiveMainStoryNpc('seaside', 'cafe');
+                if (cafeQuest) {
+                  drawCanvasQuestBeacon(ctx, 512, 184, now / 1000, cafeQuest.gateSatisfied);
+                }
+                const lhQuest = matchActiveMainStoryNpc('seaside', 'lighthouse');
+                if (lhQuest) {
+                  drawCanvasQuestBeacon(ctx, 578, 128, now / 1000, lhQuest.gateSatisfied);
+                }
+              },
             },
             {
               y: pt.y,
@@ -1319,6 +1346,16 @@ export function PixelSeasideTown({
                   shadowHalfW: 11,
                   isHovered: isHover,
                 });
+                const cameoQuest = matchActiveMainStoryNpc('seaside', cameo.species);
+                if (cameoQuest) {
+                  drawCanvasQuestBeacon(
+                    ctx,
+                    cameo.x,
+                    cameo.y - 52,
+                    now / 1000,
+                    cameoQuest.gateSatisfied,
+                  );
+                }
                 if (!activeAction) {
                   drawCameoNamePill(
                     ctx,

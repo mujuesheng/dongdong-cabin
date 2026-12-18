@@ -21,6 +21,7 @@ import {
 import { loadCookingState } from './townCooking';
 import { getTownHoneyCoins, loadTownMeta } from './townEconomy';
 import { loadTreasureHuntState } from './townTreasureHunt';
+import { loadMainStoryState } from './mainStoryScript';
 
 // ---------------------------------------------------------------------------
 // 1. Storage Constants & Public Types
@@ -43,7 +44,8 @@ export type PassportTitleId =
   | 'dorm_guardian'
   | 'dungeon_hero'
   | 'arcade_star'
-  | 'town_legend';
+  | 'town_legend'
+  | 'starlight_watcher';
 
 export interface PassportTitleDef {
   readonly id: PassportTitleId;
@@ -289,6 +291,15 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
     bg: '#fde68a',
     unlockHint: '累计解锁至少 16 项全站小镇成就',
     isUnlocked: () => getAchievementSummary().unlocked >= 16,
+  },
+  {
+    id: 'starlight_watcher',
+    name: '星穹归航守望者',
+    emoji: '⭐',
+    color: '#451a03',
+    bg: '#fef08a',
+    unlockHint: '观看六幕主线终章《星穹归航大祭典》并立下归航誓约',
+    isUnlocked: () => loadMainStoryState().finaleTitleUnlocked,
   },
 ] as const;
 

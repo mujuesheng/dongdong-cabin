@@ -55,6 +55,11 @@ import {
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  drawCanvasQuestBeacon,
+  matchActiveMainStoryNpc,
+  openMainStoryNode,
+} from '../lib/mainStoryScript';
 
 export interface PixelAuroraTownProps {
   character: CharacterConfig;
@@ -511,6 +516,12 @@ export function PixelAuroraTown({
 
       if (spot.id === 'frozenLake') {
         // ⛸️ 星光冰湖 · 企鹅滑冰教练「圆滚滚」
+        const storyHit = matchActiveMainStoryNpc('aurora', 'npc_penguin');
+        if (storyHit && storyHit.gateSatisfied) {
+          soundEngine.playPageTurn();
+          openMainStoryNode(storyHit.node.id);
+          return;
+        }
         soundEngine.playClick();
         vfxRef.current.spawnSparkBurst(356, 246, '#2dd4bf', 14, '🐧 圆滚滚：哔——冰面状态超棒！');
         koiRef.current?.burst(0.55, 0.68, '#2dd4bf', { count: 18 });
@@ -601,6 +612,12 @@ export function PixelAuroraTown({
   activateHotspotRef.current = activateHotspot;
 
   const openRangerDialog = useCallback(() => {
+    const storyHit = matchActiveMainStoryNpc('aurora', 'npc_ranger');
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.polar_ranger.quotes.length);
     vfxRef.current.spawnSparkBurst(492, 240, '#fde047', 10, '🐻‍❄️ 冰岩：雪夜路滑，提灯照亮！');
@@ -653,6 +670,12 @@ export function PixelAuroraTown({
   const interactWithXiaoYu = useCallback(() => {
     const xy = xiaoyuRef.current;
     if (!xy.active) return;
+    const storyHit = matchActiveMainStoryNpc('aurora', 'npc_xiaoyu');
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     const av = avatarRef.current;
     xy.facing = av.x < xy.x ? 'left' : 'right';
     xy.moving = false;
@@ -673,6 +696,20 @@ export function PixelAuroraTown({
 
   const handleHotspotClick = (spot: AuroraHotspotDef, immediate = false) => {
     if (cameoResult) return;
+    const aliasId =
+      spot.id === 'cocoaStall'
+        ? 'cocoa'
+        : spot.id === 'frozenLake'
+          ? 'npc_penguin'
+          : spot.id.toLowerCase().includes('manor')
+            ? 'manor'
+            : spot.id;
+    const storyHit = matchActiveMainStoryNpc('aurora', aliasId);
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -1115,12 +1152,32 @@ export function PixelAuroraTown({
             // Exclusive NPC #3: 企鹅滑冰教练「圆滚滚」 gliding on Starlight Frozen Lake
             {
               y: 252,
-              draw: () => drawNPC_PenguinCoach(ctx, 356, 250, tSec),
+              draw: () => {
+                drawNPC_PenguinCoach(ctx, 356, 250, tSec);
+                const pengQ = matchActiveMainStoryNpc('aurora', 'npc_penguin');
+                if (pengQ) {
+                  drawCanvasQuestBeacon(ctx, 356, 204, tSec, pengQ.gateSatisfied);
+                }
+                const cocoaQ = matchActiveMainStoryNpc('aurora', 'cocoa');
+                if (cocoaQ && !pengQ) {
+                  drawCanvasQuestBeacon(ctx, 134, 188, tSec, cocoaQ.gateSatisfied);
+                }
+              },
             },
             // Exclusive NPC #2: 北极熊守望「冰岩」 guarding Alpine Bell Tower with warm brass lantern
             {
               y: 264,
-              draw: () => drawNPC_PolarRanger(ctx, 488, 264, tSec, skyModeRef.current),
+              draw: () => {
+                drawNPC_PolarRanger(ctx, 488, 264, tSec, skyModeRef.current);
+                const rangerQ = matchActiveMainStoryNpc('aurora', 'npc_ranger');
+                if (rangerQ) {
+                  drawCanvasQuestBeacon(ctx, 488, 212, tSec, rangerQ.gateSatisfied);
+                }
+                const manorQ = matchActiveMainStoryNpc('aurora', 'manor');
+                if (manorQ && !rangerQ) {
+                  drawCanvasQuestBeacon(ctx, 552, 132, tSec, manorQ.gateSatisfied);
+                }
+              },
             },
             // Cocoa timber stall wooden snow-stool
             {

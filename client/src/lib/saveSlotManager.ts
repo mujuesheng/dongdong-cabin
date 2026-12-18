@@ -54,6 +54,9 @@ export const SLOT_EXTRA_KEYS = [
   'furry_town_welcome_seen_v1',
   'furry_town_cameo_eggs_v1',
   'furry_town_friend_memories_v1',
+  'furry_town_main_story_v1',
+  'furry_town_side_quests_v1',
+  'furry_town_world_lore_v1',
 ] as const;
 
 const SLOT_EXTRA_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_EXTRA_KEYS);

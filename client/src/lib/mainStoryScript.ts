@@ -1,0 +1,742 @@
+/**
+ * 《福瑞小镇》六大地区 × 24 阶段原神式魔神任务引擎
+ * 主线总标题：《星穹归航纪事 · 失落的第四百零四拍》
+ *
+ * 严格遵循策略 A（逐区解锁 + 老存档无痛兼容）：
+ *   序章·福瑞绒谷 → 第一章·潮汐灯塔海滨镇 → 第二章·珊瑚珍珠岛
+ *   → 第三章·赤枫古镇 → 第四章·极光雪松镇 → 第五章/终章·404 星海动物园与归航大祭典
+ */
+
+import { isRailwayUnlocked } from './anomalyTrainData';
+import { loadExplorationProgress } from './character';
+import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { loadFarmSave } from './farmState';
+import { loadFriendBondState } from './friendBonding';
+import { isGhostShipCleared } from './ghostShipScript';
+import { isLighthouseMysteryCleared } from './lighthouseStoryScript';
+import { isMapleParadeCleared } from './mapleParadeScript';
+import { isMidnightZooCleared } from './midnightZooScript';
+import { isSnowstormManorCleared } from './snowstormManorScript';
+import { ARC_01_VALLEY } from './storyArcs/arc01Valley';
+import { ARC_02_SEASIDE } from './storyArcs/arc02Seaside';
+import { ARC_03_CORAL } from './storyArcs/arc03Coral';
+import { ARC_04_MAPLE } from './storyArcs/arc04Maple';
+import { ARC_05_AURORA } from './storyArcs/arc05Aurora';
+import { ARC_06_FINALE } from './storyArcs/arc06Finale';
+import { STORY_CAST_COMPENDIUM, STORY_CAST_MAP } from './storyArcs/loreCast';
+import type {
+  StoryBeat,
+  StoryCastEntry,
+  StoryChoice,
+  StoryGateRequirement,
+  StoryMood,
+  StoryQuestNode,
+  StoryQuestNodeId,
+  StoryRegionArcDef,
+  StoryRegionId,
+} from './storyArcs/types';
+import { loadCookingState } from './townCooking';
+import { addTownHoneyCoins, loadTownMeta } from './townEconomy';
+import { loadGameplayLoopState } from './townGameplayLoop';
+import type { WorldZone } from './world';
+
+export type {
+  StoryBeat,
+  StoryCastEntry,
+  StoryChoice,
+  StoryGateRequirement,
+  StoryMood,
+  StoryQuestNode,
+  StoryQuestNodeId,
+  StoryRegionArcDef,
+  StoryRegionId,
+};
+export { STORY_CAST_COMPENDIUM, STORY_CAST_MAP };
+
+export const STORY_REGION_ARCS: readonly StoryRegionArcDef[] = [
+  ARC_01_VALLEY,
+  ARC_02_SEASIDE,
+  ARC_03_CORAL,
+  ARC_04_MAPLE,
+  ARC_05_AURORA,
+  ARC_06_FINALE,
+] as const;
+
+export const ALL_STORY_NODES: readonly StoryQuestNode[] = STORY_REGION_ARCS.flatMap(
+  (arc) => arc.nodes,
+);
+
+const STORY_NODE_MAP: Readonly<Record<string, StoryQuestNode>> = Object.fromEntries(
+  ALL_STORY_NODES.map((n) => [n.id, n]),
+);
+
+const STORY_REGION_MAP: Readonly<Record<StoryRegionId, StoryRegionArcDef>> = {
+  valley: ARC_01_VALLEY,
+  seaside: ARC_02_SEASIDE,
+  coral: ARC_03_CORAL,
+  maple: ARC_04_MAPLE,
+  aurora: ARC_05_AURORA,
+  zoo_finale: ARC_06_FINALE,
+};
+
+export interface MainStorySaveState {
+  version: 2;
+  completedNodeIds: StoryQuestNodeId[];
+  rewardedNodeIds: StoryQuestNodeId[];
+  choices: Record<string, string>;
+  metCharacterIds: string[];
+  finaleTitleUnlocked: boolean;
+  lastUpdatedAt: number;
+}
+
+export const MAIN_STORY_STORAGE_KEY = 'furry_town_main_story_v1';
+export const MAIN_STORY_CHANGED_EVENT = 'furrytown:main-story-changed';
+export const OPEN_MAIN_STORY_NODE_EVENT = 'furrytown:open-story-node';
+export const MAIN_STORY_WAYFIND_EVENT = 'furrytown:story-wayfind';
+
+const VALID_NODE_ID_SET: ReadonlySet<string> = new Set(ALL_STORY_NODES.map((n) => n.id));
+
+function createDefaultState(): MainStorySaveState {
+  return {
+    version: 2,
+    completedNodeIds: [],
+    rewardedNodeIds: [],
+    choices: {},
+    metCharacterIds: [],
+    finaleTitleUnlocked: false,
+    lastUpdatedAt: 0,
+  };
+}
+
+export function loadMainStoryState(): MainStorySaveState {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return createDefaultState();
+    }
+    const raw = window.localStorage.getItem(MAIN_STORY_STORAGE_KEY);
+    if (!raw) return createDefaultState();
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object') return createDefaultState();
+
+    // Graceful migration from legacy v1 schema if present
+    if (parsed.version === 1) {
+      const watchedActs = Array.isArray(parsed.watchedActs) ? parsed.watchedActs : [];
+      const finaleUnlocked = Boolean(parsed.finaleTitleUnlocked) || watchedActs.includes(5);
+      return {
+        version: 2,
+        completedNodeIds: watchedActs.includes(0) ? ['q01_1'] : [],
+        rewardedNodeIds: [],
+        choices: {},
+        metCharacterIds: watchedActs.includes(0) ? ['dongdong', 'cuicuisha'] : [],
+        finaleTitleUnlocked: finaleUnlocked,
+        lastUpdatedAt:
+          typeof parsed.lastWatchedAt === 'number' ? parsed.lastWatchedAt : 0,
+      };
+    }
+
+    const completedNodeIds = Array.isArray(parsed.completedNodeIds)
+      ? Array.from(
+          new Set(
+            parsed.completedNodeIds.filter(
+              (id): id is StoryQuestNodeId => typeof id === 'string' && VALID_NODE_ID_SET.has(id),
+            ),
+          ),
+        )
+      : [];
+
+    const rewardedNodeIds = Array.isArray(parsed.rewardedNodeIds)
+      ? Array.from(
+          new Set(
+            parsed.rewardedNodeIds.filter(
+              (id): id is StoryQuestNodeId => typeof id === 'string' && VALID_NODE_ID_SET.has(id),
+            ),
+          ),
+        )
+      : [];
+
+    const choices: Record<string, string> = {};
+    if (parsed.choices && typeof parsed.choices === 'object') {
+      for (const [k, v] of Object.entries(parsed.choices as Record<string, unknown>)) {
+        if (typeof v === 'string' && v.trim()) {
+          choices[k] = v.trim();
+        }
+      }
+    }
+
+    const metCharacterIds = Array.isArray(parsed.metCharacterIds)
+      ? Array.from(
+          new Set(
+            parsed.metCharacterIds.filter(
+              (id): id is string => typeof id === 'string' && Boolean(STORY_CAST_MAP[id]),
+            ),
+          ),
+        )
+      : [];
+
+    // Also ensure any completed node's introduced cast are reflected
+    const metSet = new Set(metCharacterIds);
+    for (const nid of completedNodeIds) {
+      const node = STORY_NODE_MAP[nid];
+      if (!node) continue;
+      for (const cid of node.introducesCastIds) {
+        if (STORY_CAST_MAP[cid]) metSet.add(cid);
+      }
+    }
+
+    const finaleTitleUnlocked =
+      Boolean(parsed.finaleTitleUnlocked) || completedNodeIds.includes('q06_6');
+
+    return {
+      version: 2,
+      completedNodeIds,
+      rewardedNodeIds,
+      choices,
+      metCharacterIds: Array.from(metSet),
+      finaleTitleUnlocked,
+      lastUpdatedAt:
+        typeof parsed.lastUpdatedAt === 'number' && Number.isFinite(parsed.lastUpdatedAt)
+          ? parsed.lastUpdatedAt
+          : 0,
+    };
+  } catch {
+    return createDefaultState();
+  }
+}
+
+function saveMainStoryState(next: MainStorySaveState): MainStorySaveState {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(MAIN_STORY_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
+    }
+  } catch {
+    // Ignore storage quota or restricted-mode errors gracefully.
+  }
+  return next;
+}
+
+export function getStoryNodeById(nodeId: StoryQuestNodeId): StoryQuestNode {
+  return STORY_NODE_MAP[nodeId] ?? ALL_STORY_NODES[0];
+}
+
+export function getStoryRegionArc(regionId: StoryRegionId): StoryRegionArcDef {
+  return STORY_REGION_MAP[regionId];
+}
+
+export function formatStoryLine(raw: string, playerName?: string | null): string {
+  const safeName = (playerName ?? '').trim() || '新旅人';
+  return raw.replace(/\{player\}/g, safeName);
+}
+
+// ---------------------------------------------------------------------------
+// Instance Gate Evaluation & Strategy-A Region Unlock (with Legacy Save Support)
+// ---------------------------------------------------------------------------
+
+function hasLocalKeyData(key: string): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(key);
+    return Boolean(raw && raw.length > 2);
+  } catch {
+    return false;
+  }
+}
+
+export function isStoryNodeGateSatisfied(node: StoryQuestNode): boolean {
+  if (node.gate.type === 'none') return true;
+  if (node.gate.type === 'gameplay_milestone') {
+    switch (node.gate.milestoneId) {
+      case 'valley_hearth': {
+        const cooked = loadCookingState().totalCooked >= 1;
+        const harvested = loadFarmSave().totalHarvested >= 1;
+        const fished = Object.keys(loadTownMeta().caughtFish).length >= 1;
+        return cooked || harvested || fished || isRailwayUnlocked();
+      }
+      case 'valley_bond': {
+        const hasBond = Object.values(loadFriendBondState()).some((b) => b.xp > 0);
+        const explored = loadExplorationProgress().length >= 3;
+        return hasBond || explored || isRailwayUnlocked();
+      }
+      case 'seaside_explore':
+        return (
+          isLighthouseMysteryCleared() ||
+          loadExplorationProgress().includes('seaside') ||
+          hasLocalKeyData('dongdong_seaside_save_v1')
+        );
+      case 'coral_explore':
+        return (
+          isGhostShipCleared() ||
+          loadExplorationProgress().includes('coral_island') ||
+          hasLocalKeyData('dongdong_coral_island_v1')
+        );
+      case 'maple_explore':
+        return (
+          isMapleParadeCleared() ||
+          loadExplorationProgress().includes('maple_town') ||
+          hasLocalKeyData('dongdong_maple_town_v1')
+        );
+      case 'aurora_explore':
+        return (
+          isSnowstormManorCleared() ||
+          loadExplorationProgress().includes('aurora') ||
+          hasLocalKeyData('dongdong_aurora_town_v1')
+        );
+      case 'finale_ready':
+        return (
+          loadDungeonClearRecords().length >= 1 ||
+          loadGameplayLoopState().builtProjects.length >= 2
+        );
+      default:
+        return true;
+    }
+  }
+  switch (node.gate.instanceId) {
+    case 'k404_train':
+      return isRailwayUnlocked();
+    case 'lighthouse':
+      return isLighthouseMysteryCleared();
+    case 'ghost_ship':
+      return isGhostShipCleared();
+    case 'maple_parade':
+      return isMapleParadeCleared();
+    case 'snowstorm_manor':
+      return isSnowstormManorCleared();
+    case 'midnight_zoo':
+      return isMidnightZooCleared();
+    case 'dungeon_or_prosperity':
+      return (
+        loadDungeonClearRecords().length >= 1 ||
+        loadGameplayLoopState().builtProjects.length >= 2
+      );
+    default:
+      return true;
+  }
+}
+
+/**
+ * Strategy A: Strict region-by-region Archon Quest progression on new saves,
+ * while seamlessly grandfathering veteran saves that already cleared a region's
+ * prerequisite mystery instance so old players are never soft-locked!
+ */
+export function isStoryRegionUnlocked(
+  regionId: StoryRegionId,
+  state?: MainStorySaveState,
+): boolean {
+  if (regionId === 'valley') return true;
+  const st = state ?? loadMainStoryState();
+  const done = new Set<string>(st.completedNodeIds);
+
+  if (regionId === 'seaside') {
+    return (
+      done.has('q01_6') ||
+      isRailwayUnlocked() ||
+      isLighthouseMysteryCleared()
+    );
+  }
+  if (regionId === 'coral') {
+    return (
+      done.has('q02_6') ||
+      isLighthouseMysteryCleared() ||
+      isGhostShipCleared()
+    );
+  }
+  if (regionId === 'maple') {
+    return (
+      done.has('q03_6') ||
+      isGhostShipCleared() ||
+      isMapleParadeCleared()
+    );
+  }
+  if (regionId === 'aurora') {
+    return (
+      done.has('q04_6') ||
+      isMapleParadeCleared() ||
+      isSnowstormManorCleared()
+    );
+  }
+  if (regionId === 'zoo_finale') {
+    return (
+      done.has('q05_6') ||
+      isSnowstormManorCleared() ||
+      isMidnightZooCleared()
+    );
+  }
+  return true;
+}
+
+export function getZoneRegionId(zone: WorldZone): StoryRegionId | null {
+  switch (zone) {
+    case 'yard':
+    case 'pond':
+    case 'farm':
+    case 'station':
+    case 'hotspring':
+    case 'market':
+    case 'living':
+    case 'loft':
+    case 'sunroom':
+    case 'arcade':
+    case 'train':
+    case 'dungeon':
+    case 'dorm':
+    case 'barn':
+    case 'windmill':
+    case 'ramen_interior':
+    case 'magic_shop_interior':
+    case 'tavern_interior':
+      return 'valley';
+    case 'seaside':
+    case 'seaside_cafe':
+    case 'lighthouse_interior':
+    case 'lighthouse_mystery':
+      return 'seaside';
+    case 'coral_island':
+    case 'ghost_ship':
+      return 'coral';
+    case 'maple_town':
+    case 'maple_parade':
+      return 'maple';
+    case 'aurora':
+    case 'snowstorm_manor':
+      return 'aurora';
+    case 'zoo_plaza':
+    case 'midnight_zoo':
+      return 'zoo_finale';
+    default:
+      return null;
+  }
+}
+
+export function getWorldZoneLockInfo(
+  zone: WorldZone,
+  state?: MainStorySaveState,
+): { unlocked: boolean; regionId: StoryRegionId | null; lockReason: string } {
+  const regionId = getZoneRegionId(zone);
+  if (!regionId || regionId === 'valley') {
+    return { unlocked: true, regionId, lockReason: '' };
+  }
+  const unlocked = isStoryRegionUnlocked(regionId, state);
+  if (unlocked) {
+    return { unlocked: true, regionId, lockReason: '' };
+  }
+  const arc = STORY_REGION_MAP[regionId];
+  return {
+    unlocked: false,
+    regionId,
+    lockReason: arc.unlockHint,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sequential 24-Stage Quest Progression API
+// ---------------------------------------------------------------------------
+
+export type StoryNodeStatus = 'completed' | 'active_ready' | 'active_gated' | 'locked';
+
+export function getCurrentActiveStoryNode(
+  state?: MainStorySaveState,
+): StoryQuestNode | null {
+  const st = state ?? loadMainStoryState();
+  const done = new Set<string>(st.completedNodeIds);
+  for (const node of ALL_STORY_NODES) {
+    if (!done.has(node.id)) {
+      return node;
+    }
+  }
+  return null;
+}
+
+export function getStoryNodeStatus(
+  nodeId: StoryQuestNodeId,
+  state?: MainStorySaveState,
+): StoryNodeStatus {
+  const st = state ?? loadMainStoryState();
+  if (st.completedNodeIds.includes(nodeId)) return 'completed';
+  const active = getCurrentActiveStoryNode(st);
+  if (!active || active.id !== nodeId) return 'locked';
+  return isStoryNodeGateSatisfied(active) ? 'active_ready' : 'active_gated';
+}
+
+export interface CompleteStoryNodeResult {
+  state: MainStorySaveState;
+  firstClear: boolean;
+  rewardCoinsGranted: number;
+  newlyMetCast: StoryCastEntry[];
+  unlockedRegion: StoryRegionArcDef | null;
+  nextNode: StoryQuestNode | null;
+}
+
+export function completeStoryNode(
+  nodeId: StoryQuestNodeId,
+  choiceId?: string,
+): CompleteStoryNodeResult {
+  const node = getStoryNodeById(nodeId);
+  const prev = loadMainStoryState();
+  const completedSet = new Set<StoryQuestNodeId>(prev.completedNodeIds);
+  const rewardedSet = new Set<StoryQuestNodeId>(prev.rewardedNodeIds);
+  const metSet = new Set<string>(prev.metCharacterIds);
+
+  const firstClear = !completedSet.has(node.id);
+  completedSet.add(node.id);
+
+  let rewardCoinsGranted = 0;
+  if (!rewardedSet.has(node.id) && node.rewardCoins > 0) {
+    rewardedSet.add(node.id);
+    addTownHoneyCoins(node.rewardCoins);
+    rewardCoinsGranted = node.rewardCoins;
+  }
+
+  const newlyMetCast: StoryCastEntry[] = [];
+  for (const cid of node.introducesCastIds) {
+    const entry = STORY_CAST_MAP[cid];
+    if (entry && !metSet.has(cid)) {
+      metSet.add(cid);
+      newlyMetCast.push(entry);
+    }
+  }
+  // Also record any registered cast speaker who spoke during the act
+  for (const beat of node.beats) {
+    if (beat.speakerId && STORY_CAST_MAP[beat.speakerId] && !metSet.has(beat.speakerId)) {
+      metSet.add(beat.speakerId);
+      newlyMetCast.push(STORY_CAST_MAP[beat.speakerId]);
+    }
+  }
+
+  const nextChoices: Record<string, string> = { ...prev.choices };
+  if (choiceId) {
+    nextChoices[node.id] = choiceId;
+  }
+
+  // Keep completedNodeIds in canonical chronological order
+  const orderedCompleted = ALL_STORY_NODES.map((n) => n.id).filter((id) =>
+    completedSet.has(id),
+  );
+  const orderedRewarded = ALL_STORY_NODES.map((n) => n.id).filter((id) =>
+    rewardedSet.has(id),
+  );
+
+  const nextState = saveMainStoryState({
+    version: 2,
+    completedNodeIds: orderedCompleted,
+    rewardedNodeIds: orderedRewarded,
+    choices: nextChoices,
+    metCharacterIds: Array.from(metSet),
+    finaleTitleUnlocked: prev.finaleTitleUnlocked || node.id === 'q06_6',
+    lastUpdatedAt: Date.now(),
+  });
+
+  const unlockedRegion =
+    firstClear && node.unlocksRegionId ? STORY_REGION_MAP[node.unlocksRegionId] : null;
+  const nextNode = getCurrentActiveStoryNode(nextState);
+
+  return {
+    state: nextState,
+    firstClear,
+    rewardCoinsGranted,
+    newlyMetCast,
+    unlockedRegion,
+    nextNode,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Event Dispatchers & In-World Golden [!] Quest Beacon Helpers
+// ---------------------------------------------------------------------------
+
+export function openMainStoryNode(nodeId: StoryQuestNodeId): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent(OPEN_MAIN_STORY_NODE_EVENT, { detail: { nodeId } }),
+  );
+}
+
+export function triggerMainStoryWayfindZone(targetZone: WorldZone): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent(MAIN_STORY_WAYFIND_EVENT, { detail: { targetZone } }),
+  );
+}
+
+export interface ActiveZoneQuestMarker {
+  readonly node: StoryQuestNode;
+  readonly gateSatisfied: boolean;
+  readonly targetNpcIds: readonly string[];
+  readonly label: string;
+}
+
+/**
+ * Returns the active main-story quest marker if the player is currently in
+ * the target zone of the active Archon Quest node.
+ */
+export function getActiveQuestMarkerForZone(
+  zone: WorldZone,
+  state?: MainStorySaveState,
+): ActiveZoneQuestMarker | null {
+  const active = getCurrentActiveStoryNode(state);
+  if (!active) return null;
+  if (active.targetZone !== zone) return null;
+  const gateSatisfied = isStoryNodeGateSatisfied(active);
+  return {
+    node: active,
+    gateSatisfied,
+    targetNpcIds: active.targetNpcIds,
+    label: gateSatisfied
+      ? `主线 · ${active.title}`
+      : active.gate.type !== 'none'
+        ? active.gate.actionLabel
+        : active.title,
+  };
+}
+
+/**
+ * Checks whether a specific NPC or hotspot in `zone` currently holds the active
+ * main-story golden [!] beacon (and can directly launch the story cutscene or gated instance).
+ */
+export function matchActiveMainStoryNpc(
+  zone: WorldZone,
+  npcOrHotspotId: string,
+  state?: MainStorySaveState,
+): ActiveZoneQuestMarker | null {
+  const marker = getActiveQuestMarkerForZone(zone, state);
+  if (!marker) return null;
+  const normalized = npcOrHotspotId.toLowerCase();
+  const hit = marker.targetNpcIds.some((id) => id.toLowerCase() === normalized);
+  return hit ? marker : null;
+}
+
+/**
+ * Draws a crisp 16-bit Genshin-style bobbing golden [!] diamond quest beacon
+ * above an NPC or hotspot on any pixel-art 2D Canvas.
+ */
+export function drawCanvasQuestBeacon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  tSec: number,
+  gateReady = true,
+): void {
+  const bob = Math.round(Math.sin(tSec * 4.2) * 2.4);
+  const x = Math.round(cx);
+  const y = Math.round(topY + bob);
+
+  ctx.save();
+  // Soft golden aura halo
+  ctx.fillStyle = gateReady ? 'rgba(250, 204, 21, 0.30)' : 'rgba(56, 189, 248, 0.28)';
+  ctx.fillRect(x - 8, y - 8, 16, 16);
+
+  // Dark pixel diamond border
+  const borderColor = '#2a170b';
+  const fillColor = gateReady ? '#facc15' : '#38bdf8';
+  const hiColor = gateReady ? '#fef9c3' : '#e0f2fe';
+
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(x - 6, y - 6, 12, 12);
+  ctx.fillRect(x - 4, y - 8, 8, 16);
+  ctx.fillRect(x - 8, y - 4, 16, 8);
+
+  // Inner golden jewel fill
+  ctx.fillStyle = fillColor;
+  ctx.fillRect(x - 5, y - 5, 10, 10);
+  ctx.fillRect(x - 3, y - 7, 6, 14);
+  ctx.fillRect(x - 7, y - 3, 14, 6);
+
+  // Top pixel specular highlight
+  ctx.fillStyle = hiColor;
+  ctx.fillRect(x - 3, y - 6, 6, 2);
+
+  // Crisp pixel exclamation mark `!`
+  ctx.fillStyle = '#2a170b';
+  ctx.fillRect(x - 1, y - 4, 2, 5);
+  ctx.fillRect(x - 1, y + 2, 2, 2);
+
+  // Downward pointer notch
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(x - 2, y + 8, 4, 2);
+  ctx.fillRect(x - 1, y + 10, 2, 1);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Dynamic Chapter-Aware Ambient Dialogue Lines for All 7 Core Friends
+// ---------------------------------------------------------------------------
+
+export function getMainStoryFriendLine(
+  friendId: string,
+  playerName?: string | null,
+): string | null {
+  const safeName = (playerName ?? '').trim() || '朋友';
+  const state = loadMainStoryState();
+  const active = getCurrentActiveStoryNode(state);
+
+  // Grand Finale Completed
+  if (!active || state.finaleTitleUnlocked) {
+    const finaleLines: Record<string, string> = {
+      dongdong: `${safeName}，我刚才终于把脚迈出森林车站的铁栏杆外了——风吹在耳朵上一点也不刺痛！下次咱们一起坐 K404 去海滨看日出吧！`,
+      cuicuisha: `星穹归航守望者 ${safeName}！404 现在意味着「四海零距离」啦，再也不用担心东东一个人偷偷躲在小屋里扛事了！`,
+      mingsu: `七年来第一次，五座外域的风同时吹进了福瑞绒谷。谢谢你，${safeName}，让所有人的名字都被留在了星图上。`,
+      xiaoyu: `五枚星穹锚点现在正稳稳替小镇分担共鸣，${safeName}。随时可以去手账里重温我们走过的二十四幕归航纪事。`,
+      lingxun: `七年的誓约终于卸下了。${safeName}，如果以后再有新的异象敢靠近福瑞小镇，我的刀依然第一个出鞘。`,
+      ramian: `从海滨、珊瑚岛、赤枫镇到极光雪镇，大家全都坐着星轨专列来吃面啦！${safeName}，你和东东的专属双人座永远留着。`,
+      rf_cui: `示波器上的 104.2MHz 和 404 节拍已经彻底合弦。${safeName}，这趟旅程本身，就是给小镇最好的奇迹。`,
+    };
+    return finaleLines[friendId] ?? null;
+  }
+
+  switch (active.regionId) {
+    case 'valley': {
+      const lines: Record<string, string> = {
+        dongdong: `${safeName}，外面的白雾还有点凉，先在绒谷转转、去鱼塘找老木或者去夜市吃碗热拉面吧——我会一直在小屋门口等你。`,
+        cuicuisha: `${safeName}！你口袋里那张 404 车票一直在发烫，快顺着左上角主线提示去查查森林车站到底停摆了什么吧！`,
+        mingsu: `七年没吹过外域的风了……${safeName}，这座小镇的温暖背后藏着代价，去鱼塘和车站把线索拼起来吧。`,
+        ramian: `拉面高汤已经熬滚了，${safeName}。要是准备坐森林车站的 K404 午夜列车，记得先吃饱再出发。`,
+        rf_cui: `魔导屋的示波器刚才又跳了一下——你的共鸣频率已经惊动了 K404 午夜列车，快到森林车站看看吧。`,
+      };
+      return lines[friendId] ?? null;
+    }
+    case 'seaside': {
+      const lines: Record<string, string> = {
+        dongdong: `海滨镇的班车通了呀……${safeName}，替我多看两眼大海吧。如果在栈桥上遇见红眼睛的凌巽，帮我带句话，就说我很好。`,
+        cuicuisha: `第一座外域「潮汐灯塔海滨镇」解锁啦！快去浪花小馆找阿浪，再把悬崖上熄了二十八年的雾海灯塔重新点亮！`,
+        lingxun: `别在海雾里走神，${safeName}。1998 年灯塔海难和 404° 逆潮盘背后，藏着比黑潮帮更深的东西。`,
+      };
+      return lines[friendId] ?? null;
+    }
+    case 'coral': {
+      const lines: Record<string, string> = {
+        cuicuisha: `海滨灯塔亮起来后，远海露出了「珊瑚珍珠岛」！快登岛找海豚泡泡和老船匠青壳，看看星潮幽灵船藏着什么秘密！`,
+        mingsu: `海滨和珊瑚岛的罗盘指针居然全朝内陆偏转……${safeName}，我怀疑全境的异象都在往福瑞小镇底下汇流。`,
+        dongdong: `听说珊瑚岛的夜潮会发蓝光呢，真漂亮呀……${safeName}，回来时记得给我带一颗海螺壳讲讲那里的故事！`,
+      };
+      return lines[friendId] ?? null;
+    }
+    case 'maple': {
+      const lines: Record<string, string> = {
+        mingsu: `「第一百盏灯下，必见双影」……${safeName}，赤枫古镇的巫女绯樱一定知道些什么，走，我们去红枫神社问清楚。`,
+        cuicuisha: `溟溯从珊瑚岛回来以后脸色一直好严肃……不管赤枫古镇有什么百鬼夜行，我都会跟 ${safeName} 一起把真相查到底！`,
+        rf_cui: `赤枫古镇的九十九盏镇魂灯和我手里的星轨共振图完全吻合——小心那第一百盏没有影子的灯。`,
+      };
+      return lines[friendId] ?? null;
+    }
+    case 'aurora': {
+      const lines: Record<string, string> = {
+        xiaoyu: `${safeName}，别急着回去质问东东——来极光雪松镇吧。104.2MHz 短波和暴风雪山庄的银镜里，藏着唯一不用牺牲任何人的解法。`,
+        cuicuisha: `东东这七年真的从来没走出过绒谷半步吗……？${safeName}，咱们快去极光雪松镇找萧羽，我一定要把解法带回来！`,
+        lingxun: `如果萧羽已经把霜羽寄给你了……那说明我也瞒不住了。去极光雪松镇拿回校准频率，我会守好小镇边界。`,
+        mingsu: `七年前到底发生了什么，东东又一个人扛了多久……去极光雪松镇的暴风雪山庄，把 104.2MHz 的完整记录带回来。`,
+      };
+      return lines[friendId] ?? null;
+    }
+    case 'zoo_finale': {
+      const lines: Record<string, string> = {
+        ramian: `${safeName}，快去夜市东侧的 404 动物园！东东把告别信压在拉面碗底就一个人进去了，绝对不能让他自己扛！`,
+        cuicuisha: `东东那个大笨蛋！！${safeName}，带上 104.2MHz 校准核心跟我冲进 404 动物园，哪怕硬拽也要把他拉回阳光底下！`,
+        lingxun: `七年前我没拦住他，今晚绝不会放手第二次。${safeName}，全员都已经就位了，一起终结 404 静默潮汐！`,
+        xiaoyu: `五大地区的星穹锚点已经全部就绪，只差最后一步把东东从 404 动物园与地底深渊里带回来。我们并肩上吧，${safeName}！`,
+        rf_cui: `全境频段已经锁定，只要打破 404 午夜动物园的矛盾守则并净炼深渊回响，就能彻底解开东东脚上的活体锚钉！`,
+      };
+      return lines[friendId] ?? null;
+    }
+    default:
+      return null;
+  }
+}

@@ -91,7 +91,6 @@ import {
   triggerFriendCameo,
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
-import { MainStoryTrackerHud } from './MainStoryTrackerHud';
 import { resolveFriendBondId } from '../lib/friendBonding';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import {
@@ -100,6 +99,12 @@ import {
   loadGameplayLoopState,
   type ProsperityProjectId,
 } from '../lib/townGameplayLoop';
+import {
+  drawCanvasQuestBeacon,
+  getMainStoryFriendLine,
+  matchActiveMainStoryNpc,
+  openMainStoryNode,
+} from '../lib/mainStoryScript';
 import {
   PixelPortrait,
   PixelTypewriterText,
@@ -2455,7 +2460,19 @@ export function PixelOutdoorWorld({
           entities.push({
             y: npc.y,
             actor: NAMED_8F_NPC_SPECIES[npc.id],
-            draw: () => drawTownNpc(ctx, npc, timeMs, hoveredNpcIdRef.current === npc.id),
+            draw: () => {
+              drawTownNpc(ctx, npc, timeMs, hoveredNpcIdRef.current === npc.id);
+              const questMarker = matchActiveMainStoryNpc(zone, npc.id);
+              if (questMarker) {
+                drawCanvasQuestBeacon(
+                  ctx,
+                  npc.x,
+                  npc.y - 46,
+                  timeMs / 1000,
+                  questMarker.gateSatisfied,
+                );
+              }
+            },
           });
         }
         entities.sort((a, b) => a.y - b.y);
@@ -2743,11 +2760,21 @@ export function PixelOutdoorWorld({
           );
         }
 
+        // Intercept active Main Story quest NPC to launch Genshin-style Archon Quest cutscene!
+        const activeStoryMarker = matchActiveMainStoryNpc(zone, hitNpc.id);
+        if (activeStoryMarker && activeStoryMarker.gateSatisfied) {
+          soundEngine.playPageTurn();
+          openMainStoryNode(activeStoryMarker.node.id);
+          return;
+        }
+
         const dlg = getNpcDialogue(hitNpc, skyMode);
         const friendId = resolveFriendBondId(hitNpc.id);
         let finalDialogueText = dlg.text;
         if (friendId) {
-          const congratLine = getDynamicFriendCongratLine(friendId, character.nickname);
+          const congratLine =
+            getDynamicFriendCongratLine(friendId, character.nickname) ??
+            getMainStoryFriendLine(friendId, character.nickname);
           if (congratLine) {
             const greetCount = friendCongratCountRef.current[friendId] ?? 0;
             friendCongratCountRef.current[friendId] = greetCount + 1;
@@ -5811,8 +5838,7 @@ export function PixelOutdoorWorld({
         </button>
       </div>
 
-      {/* Collapsible Main Story Tracker HUD + 1-Time New-Player Welcome Card */}
-      <MainStoryTrackerHud onOpenPassport={onOpenPassport} hidden={Boolean(dialogue)} />
+      {/* Global MainStoryTrackerHud is now mounted in CabinPage across all 6 regions */}
 
       {/* Subtle Dismissible 1-Line Courtyard Keyboard Control Hint Pill */}
       {zone === 'yard' && !controlHintDismissed && !dialogue && !activeAction && (

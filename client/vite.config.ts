@@ -56,6 +56,12 @@ export default defineConfig({
             return undefined;
           }
           if (
+            norm.includes('/src/lib/storyArcs/arc0') ||
+            norm.includes('/src/lib/storyArcs/loreCast')
+          ) {
+            return 'story-arcs-data';
+          }
+          if (
             norm.includes('/src/lib/dungeonBgm') ||
             norm.includes('/src/lib/weaponSfx')
           ) {

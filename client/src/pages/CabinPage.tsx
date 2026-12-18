@@ -53,6 +53,17 @@ import type { CommandActionId } from '../components/CommandPaletteModal';
 import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
 import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
+import {
+  MAIN_STORY_WAYFIND_EVENT,
+  OPEN_MAIN_STORY_NODE_EVENT,
+  getWorldZoneLockInfo,
+  type StoryQuestNodeId,
+} from '../lib/mainStoryScript';
+import {
+  OPEN_SIDE_QUEST_EVENT,
+  type SideQuestId,
+} from '../lib/storyArcs/sideQuests';
+import { MainStoryTrackerHud } from '../components/MainStoryTrackerHud';
 import { tickAutoFarm } from '../lib/farmState';
 import { worldBgmEngine, type WorldBgmZone } from '../lib/worldBgm';
 import {
@@ -207,6 +218,12 @@ const GameSettingsModal = lazyWithRetry(() =>
 );
 const TownDailyNewsModal = lazyWithRetry(() =>
   import('../components/TownDailyNewsModal').then((m) => ({ default: m.TownDailyNewsModal })),
+);
+const MainStoryTheaterModal = lazyWithRetry(() =>
+  import('../components/MainStoryTheaterModal').then((m) => ({ default: m.MainStoryTheaterModal })),
+);
+const SideQuestTheaterModal = lazyWithRetry(() =>
+  import('../components/SideQuestTheaterModal').then((m) => ({ default: m.SideQuestTheaterModal })),
 );
 
 const DAILY_FORTUNE_STORAGE_KEY = 'dongdong_daily_fortune_v1';
@@ -566,6 +583,8 @@ export function CabinPage() {
   const [muralOpen, setMuralOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [dailyNewsOpen, setDailyNewsOpen] = useState(false);
+  const [storyTheaterNode, setStoryTheaterNode] = useState<StoryQuestNodeId | null>(null);
+  const [sideQuestId, setSideQuestId] = useState<SideQuestId | null>(null);
   const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string; backdrop?: PoseBackdrop }>({
     open: false,
     dataUrl: null,
@@ -585,6 +604,43 @@ export function CabinPage() {
       );
     }
   }, [showTitleScreen]);
+
+  // Listen for Main Story Theater launch & 1-click Story Wayfinding events
+  useEffect(() => {
+    const onOpenStoryNode = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ nodeId?: StoryQuestNodeId }> | undefined)?.detail;
+      if (detail?.nodeId) {
+        setStoryTheaterNode(detail.nodeId);
+      }
+    };
+    const onWayfind = (ev: Event) => {
+      const targetZone = (ev as CustomEvent<{ targetZone?: WorldZone }> | undefined)?.detail
+        ?.targetZone;
+      if (!targetZone) return;
+      const lockInfo = getWorldZoneLockInfo(targetZone);
+      if (!lockInfo.unlocked) {
+        setMapOpen(true);
+        return;
+      }
+      setPassportOpen(false);
+      setGuideOpen(false);
+      navigateToZone(targetZone);
+    };
+    const onOpenSideQuest = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ questId?: SideQuestId }> | undefined)?.detail;
+      if (detail?.questId) {
+        setSideQuestId(detail.questId);
+      }
+    };
+    window.addEventListener(OPEN_MAIN_STORY_NODE_EVENT, onOpenStoryNode);
+    window.addEventListener(OPEN_SIDE_QUEST_EVENT, onOpenSideQuest);
+    window.addEventListener(MAIN_STORY_WAYFIND_EVENT, onWayfind);
+    return () => {
+      window.removeEventListener(OPEN_MAIN_STORY_NODE_EVENT, onOpenStoryNode);
+      window.removeEventListener(OPEN_SIDE_QUEST_EVENT, onOpenSideQuest);
+      window.removeEventListener(MAIN_STORY_WAYFIND_EVENT, onWayfind);
+    };
+  }, []);
 
   // Start native Gamepad keyboard-synthesis engine on mount & surface 2.8s connect/disconnect toast
   useEffect(() => {
@@ -1945,6 +2001,78 @@ export function CabinPage() {
               }}
               onClose={() => {
                 setPassportOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {/* Global Genshin-Style 6-Region Main Story Tracker HUD across all outdoor regions */}
+      <MainStoryTrackerHud
+        currentZone={zone}
+        onOpenPassport={() => setPassportOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
+        suppressed={showTitleScreen}
+        hidden={
+          storyTheaterNode !== null ||
+          sideQuestId !== null ||
+          passportOpen ||
+          mapOpen ||
+          arcadeOpen ||
+          studioOpen ||
+          decoratorOpen ||
+          kitchenOpen ||
+          pauseOpen ||
+          showGameSettings ||
+          zone === 'dungeon' ||
+          zone === 'dorm' ||
+          zone === 'train' ||
+          zone === 'lighthouse_mystery' ||
+          zone === 'ghost_ship' ||
+          zone === 'maple_parade' ||
+          zone === 'snowstorm_manor' ||
+          zone === 'midnight_zoo'
+        }
+      />
+
+      {storyTheaterNode !== null && (
+        <ErrorBoundary
+          label="主线剧情剧场"
+          overlay
+          resetKey={storyTheaterNode}
+          onClose={() => setStoryTheaterNode(null)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载主线剧情剧场中..." />}>
+            <MainStoryTheaterModal
+              open={storyTheaterNode !== null}
+              nodeId={storyTheaterNode}
+              playerName={character.nickname}
+              onClose={() => setStoryTheaterNode(null)}
+              onOpenNextNode={(nextId) => setStoryTheaterNode(nextId)}
+              onNodeCompleted={() => {
+                setEquippedTitle(getEquippedTitle());
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {sideQuestId !== null && (
+        <ErrorBoundary
+          label="支线传说剧场"
+          overlay
+          resetKey={sideQuestId}
+          onClose={() => setSideQuestId(null)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载支线传说剧场中..." />}>
+            <SideQuestTheaterModal
+              open={sideQuestId !== null}
+              questId={sideQuestId}
+              playerName={character.nickname}
+              onClose={() => setSideQuestId(null)}
+              onCompleted={() => {
                 refreshAchievements();
               }}
             />

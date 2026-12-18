@@ -12,6 +12,13 @@ import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
+  getCurrentActiveStoryNode,
+  getWorldZoneLockInfo,
+  isStoryRegionUnlocked,
+  loadMainStoryState,
+  MAIN_STORY_CHANGED_EVENT,
+} from '../lib/mainStoryScript';
+import {
   getTownSeasonMeta,
   loadTownSeason,
   type TownSeason,
@@ -307,6 +314,8 @@ export function WorldMapModal({
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [storyVersion, setStoryVersion] = useState(0);
+  const [lockNotice, setLockNotice] = useState<string | null>(null);
 
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
@@ -338,9 +347,15 @@ export function WorldMapModal({
     setHoveredZone(null);
     setHoveredNodeId(null);
     setSeason(loadTownSeason());
+    setLockNotice(null);
     const sync = () => setSeason(loadTownSeason());
+    const syncStory = () => setStoryVersion((v) => v + 1);
     window.addEventListener('dongdong:season-changed', sync);
-    return () => window.removeEventListener('dongdong:season-changed', sync);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
+    return () => {
+      window.removeEventListener('dongdong:season-changed', sync);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
+    };
   }, [open, currentZone]);
 
   const railwayPurified = useMemo(() => {
@@ -361,6 +376,15 @@ export function WorldMapModal({
   const midnightZooCleared = open ? isMidnightZooCleared() : false;
   const ghostShipCleared = open ? isGhostShipCleared() : false;
   const lighthouseCleared = open ? isLighthouseMysteryCleared() : false;
+  const mainStoryState = useMemo(() => {
+    void storyVersion;
+    return loadMainStoryState();
+  }, [open, storyVersion]);
+  const seasideRegionOpen = isStoryRegionUnlocked('seaside', mainStoryState);
+  const coralRegionOpen = isStoryRegionUnlocked('coral', mainStoryState);
+  const mapleRegionOpen = isStoryRegionUnlocked('maple', mainStoryState);
+  const auroraRegionOpen = isStoryRegionUnlocked('aurora', mainStoryState);
+  const zooRegionOpen = isStoryRegionUnlocked('zoo_finale', mainStoryState);
 
   // ESC key dismissal
   useEffect(() => {
@@ -405,6 +429,30 @@ export function WorldMapModal({
     !playerInCoral;
 
   const handleGo = (zone: WorldZone) => {
+    const lockInfo = getWorldZoneLockInfo(zone, mainStoryState);
+    if (!lockInfo.unlocked) {
+      soundEngine.playClick();
+      const activeQuest = getCurrentActiveStoryNode(mainStoryState);
+      setLockNotice(lockInfo.lockReason);
+      setInspectedNode({
+        id: zone,
+        emoji: '🔒',
+        title: '迷雾封锁 · 尚未解锁该地区',
+        desc: lockInfo.lockReason,
+        badgeText: '推进前章主线解锁',
+        badgeTone: 'locked',
+        actionLabel: activeQuest ? '前往当前主线' : undefined,
+        onAction: activeQuest
+          ? () => {
+              soundEngine.playDoorOpen();
+              onSelectZone(activeQuest.targetZone);
+              onClose();
+            }
+          : undefined,
+      });
+      return;
+    }
+    setLockNotice(null);
     soundEngine.playDoorOpen();
     onSelectZone(zone);
     onClose();
@@ -536,6 +584,17 @@ export function WorldMapModal({
       };
     }
     if (zoneId === 'aurora' || zoneId === 'snowstorm_manor') {
+      if (!auroraRegionOpen) {
+        const lockInfo = getWorldZoneLockInfo('aurora', mainStoryState);
+        return {
+          id: 'aurora',
+          emoji: '🔒',
+          title: '极光雪松镇 · 迷雾封锁',
+          desc: lockInfo.lockReason,
+          badgeText: '迷雾封锁 · 完成前章主线解锁',
+          badgeTone: 'locked',
+        };
+      }
       return {
         id: 'aurora',
         emoji: '❄️',
@@ -554,6 +613,17 @@ export function WorldMapModal({
       };
     }
     if (zoneId === 'zoo_plaza' || zoneId === 'midnight_zoo') {
+      if (!zooRegionOpen) {
+        const lockInfo = getWorldZoneLockInfo('zoo_plaza', mainStoryState);
+        return {
+          id: 'zoo_plaza',
+          emoji: '🔒',
+          title: '404 星海动物园 · 迷雾封锁',
+          desc: lockInfo.lockReason,
+          badgeText: '迷雾封锁 · 完成前章主线解锁',
+          badgeTone: 'locked',
+        };
+      }
       return {
         id: 'zoo_plaza',
         emoji: midnightZooCleared ? '✨' : '🦁',
@@ -572,6 +642,17 @@ export function WorldMapModal({
       };
     }
     if (zoneId === 'seaside' || zoneId === 'lighthouse_mystery') {
+      if (!seasideRegionOpen) {
+        const lockInfo = getWorldZoneLockInfo('seaside', mainStoryState);
+        return {
+          id: 'seaside',
+          emoji: '🔒',
+          title: '潮汐灯塔海滨镇 · 迷雾封锁',
+          desc: lockInfo.lockReason,
+          badgeText: '迷雾封锁 · 完成序章主线解锁',
+          badgeTone: 'locked',
+        };
+      }
       return {
         id: 'seaside',
         emoji: lighthouseCleared ? '✨' : '🗼',
@@ -592,6 +673,17 @@ export function WorldMapModal({
       };
     }
     if (zoneId === 'maple_town' || zoneId === 'maple_parade') {
+      if (!mapleRegionOpen) {
+        const lockInfo = getWorldZoneLockInfo('maple_town', mainStoryState);
+        return {
+          id: 'maple_town',
+          emoji: '🔒',
+          title: '赤枫古镇 · 迷雾封锁',
+          desc: lockInfo.lockReason,
+          badgeText: '迷雾封锁 · 完成前章主线解锁',
+          badgeTone: 'locked',
+        };
+      }
       return {
         id: 'maple_town',
         emoji: '🍁',
@@ -610,6 +702,17 @@ export function WorldMapModal({
       };
     }
     if (zoneId === 'coral_island' || zoneId === 'ghost_ship') {
+      if (!coralRegionOpen) {
+        const lockInfo = getWorldZoneLockInfo('coral_island', mainStoryState);
+        return {
+          id: 'coral_island',
+          emoji: '🔒',
+          title: '珊瑚珍珠岛 · 迷雾封锁',
+          desc: lockInfo.lockReason,
+          badgeText: '迷雾封锁 · 完成前章主线解锁',
+          badgeTone: 'locked',
+        };
+      }
       return {
         id: 'coral_island',
         emoji: '🏝️',
@@ -2832,7 +2935,13 @@ export function WorldMapModal({
         </div>
 
         {/* ================= MAIN ILLUSTRATED ATLAS CANVAS (EDGE-TO-EDGE EXACT ASPECT FIT, ZERO GAPS & ZERO SCROLL!) ================= */}
-        <div className="min-h-0 w-full overflow-hidden bg-[#1a1009]">
+        <div className="relative min-h-0 w-full overflow-hidden bg-[#1a1009]">
+          {lockNotice && (
+            <div className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]">
+              <PixelUiIcon name="lock" size={12} />
+              <span>{lockNotice}</span>
+            </div>
+          )}
           {mapLevel === 'country' && renderCountryMap()}
           {mapLevel === 'city' && renderCityMap()}
           {mapLevel === 'towns' && renderTownsMap()}

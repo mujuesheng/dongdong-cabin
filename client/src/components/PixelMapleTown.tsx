@@ -60,6 +60,11 @@ import {
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  drawCanvasQuestBeacon,
+  matchActiveMainStoryNpc,
+  openMainStoryNode,
+} from '../lib/mainStoryScript';
 
 export interface PixelMapleTownProps {
   character: CharacterConfig;
@@ -522,6 +527,12 @@ export function PixelMapleTown({
 
       if (spot.id === 'umbrellaStall') {
         // ☂️ 油纸伞小摊 · 浣熊纸伞匠「油纸君」
+        const storyHit = matchActiveMainStoryNpc('maple_town', 'npc_raccoon');
+        if (storyHit && storyHit.gateSatisfied) {
+          soundEngine.playPageTurn();
+          openMainStoryNode(storyHit.node.id);
+          return;
+        }
         soundEngine.playClick();
         spawnMapleLeafShower(402, 240, 14);
         vfxRef.current.spawnPetalShower(402, 248, 12, '☂️ 油纸君：红枫油纸伞刚上完桐油！');
@@ -592,6 +603,12 @@ export function PixelMapleTown({
   activateHotspotRef.current = activateHotspot;
 
   const openFoxMikoDialog = useCallback(() => {
+    const storyHit = matchActiveMainStoryNpc('maple_town', 'npc_fox_miko');
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.fox_miko.quotes.length);
     vfxRef.current.spawnSparkBurst(520, 240, '#fde047', 12, '🦊 绯樱：神乐金铃轻响，愿秋安～');
@@ -603,6 +620,20 @@ export function PixelMapleTown({
 
   const handleHotspotClick = (spot: MapleHotspotDef, immediate = false) => {
     if (cameoResult) return;
+    const aliasId =
+      spot.id === 'taiyakiStall'
+        ? 'taiyaki'
+        : spot.id === 'umbrellaStall'
+          ? 'npc_raccoon'
+          : spot.id.toLowerCase().includes('torii') || spot.id.toLowerCase().includes('parade')
+            ? 'torii'
+            : spot.id;
+    const storyHit = matchActiveMainStoryNpc('maple_town', aliasId);
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -1027,12 +1058,28 @@ export function PixelMapleTown({
             // Exclusive NPC #3: 浣熊纸伞匠「油纸君」 painting crimson wagasa near the bridge
             {
               y: 260,
-              draw: () => drawNPC_RaccoonArtisan(ctx, 418, 260, tSec),
+              draw: () => {
+                drawNPC_RaccoonArtisan(ctx, 418, 260, tSec);
+                const racQ = matchActiveMainStoryNpc('maple_town', 'npc_raccoon');
+                if (racQ) {
+                  drawCanvasQuestBeacon(ctx, 418, 210, tSec, racQ.gateSatisfied);
+                }
+              },
             },
             // Exclusive NPC #1: 赤狐巫女「绯樱」 standing beside the Grand Vermilion Torii
             {
               y: 266,
-              draw: () => drawNPC_FoxMiko(ctx, 520, 266, tSec, skyModeRef.current),
+              draw: () => {
+                drawNPC_FoxMiko(ctx, 520, 266, tSec, skyModeRef.current);
+                const mikoQ = matchActiveMainStoryNpc('maple_town', 'npc_fox_miko');
+                if (mikoQ) {
+                  drawCanvasQuestBeacon(ctx, 520, 214, tSec, mikoQ.gateSatisfied);
+                }
+                const toriiQ = matchActiveMainStoryNpc('maple_town', 'torii');
+                if (toriiQ && !mikoQ) {
+                  drawCanvasQuestBeacon(ctx, 540, 146, tSec, toriiQ.gateSatisfied);
+                }
+              },
             },
             // Wooden stool beside Taiyaki & Matcha Stall
             {

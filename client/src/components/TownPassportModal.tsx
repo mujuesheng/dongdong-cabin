@@ -44,6 +44,31 @@ import {
   type ProsperityProjectId,
 } from '../lib/townGameplayLoop';
 import {
+  ALL_STORY_NODES,
+  MAIN_STORY_CHANGED_EVENT,
+  STORY_CAST_COMPENDIUM,
+  STORY_REGION_ARCS,
+  getCurrentActiveStoryNode,
+  getStoryNodeStatus,
+  isStoryRegionUnlocked,
+  loadMainStoryState,
+  openMainStoryNode,
+  triggerMainStoryWayfindZone,
+  type StoryRegionId,
+} from '../lib/mainStoryScript';
+import {
+  SIDE_QUESTS,
+  SIDE_QUESTS_CHANGED_EVENT,
+  loadSideQuestState,
+  openSideQuest,
+} from '../lib/storyArcs/sideQuests';
+import {
+  WORLD_LORE_CHANGED_EVENT,
+  WORLD_LORE_EGGS,
+  collectWorldLoreEgg,
+  loadWorldLoreState,
+} from '../lib/storyArcs/worldLoreEggs';
+import {
   PASSPORT_TITLES,
   computePassportProfile,
   saveEquippedTitleId,
@@ -77,6 +102,7 @@ const PASSPORT_TITLE_ICON_MAP: Readonly<Record<PassportTitleId, PixelUiIconName>
   dungeon_hero: 'sword',
   arcade_star: 'arcade',
   town_legend: 'crown',
+  starlight_watcher: 'star',
 };
 
 const PASSPORT_AXIS_ICON_MAP: Readonly<Record<PassportRadarAxisKey, PixelUiIconName>> = {
@@ -364,6 +390,14 @@ export function TownPassportModal({
     computePassportProfile()
   );
   const [activeTab, setActiveTab] = useState<PassportTabId>('archive');
+  const [storySubTab, setStorySubTab] = useState<
+    'arcs' | 'sidequests' | 'lore' | 'cast' | 'milestones'
+  >('arcs');
+  const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
+  const [selectedStoryRegion, setSelectedStoryRegion] = useState<StoryRegionId>(() => {
+    const active = getCurrentActiveStoryNode();
+    return active?.regionId ?? 'valley';
+  });
   const [equipToast, setEquipToast] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<{
     text: string;
@@ -421,6 +455,9 @@ export function TownPassportModal({
     window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(SIDE_QUESTS_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(WORLD_LORE_CHANGED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('storage', handleRefresh);
       window.removeEventListener(
@@ -432,6 +469,9 @@ export function TownPassportModal({
       window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(SIDE_QUESTS_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(WORLD_LORE_CHANGED_EVENT, handleRefresh);
     };
   }, [open, refreshProfile]);
 
@@ -576,6 +616,9 @@ export function TownPassportModal({
     void bondVersion;
     const chapters = getMainStoryChapters();
     const loopState = loadGameplayLoopState();
+    const storyState = loadMainStoryState();
+    const sideQuestState = loadSideQuestState();
+    const worldLoreState = loadWorldLoreState();
     const activePerks = getActiveFriendPerks();
     const honeyCoins = getTownHoneyCoins();
     const claimableChaptersCount = chapters.filter(
@@ -586,6 +629,9 @@ export function TownPassportModal({
     return {
       chapters,
       loopState,
+      storyState,
+      sideQuestState,
+      worldLoreState,
       activePerks,
       honeyCoins,
       claimableChaptersCount,
@@ -604,7 +650,7 @@ export function TownPassportModal({
       soundEngine.playSecretUnlock();
       refreshProfile();
       flashActionToast(
-        `已领取「${chapterTitle}」章节奖励 +${res.rewardCoins} 蜜罐币！`,
+        `已领取「${chapterTitle}」里程碑赏金 +${res.rewardCoins} 蜜罐币！`,
         'gold'
       );
     },
@@ -784,9 +830,9 @@ export function TownPassportModal({
               }`}
             >
               <PixelUiIcon name="book" size={13} />
-              <span>五章主线</span>
+              <span>星穹主线 &amp; 奇闻</span>
               <span className="font-mono text-[10px] opacity-85">
-                ({gameplaySnapshot.completedChaptersCount}/{gameplaySnapshot.chapters.length})
+                ({gameplaySnapshot.storyState.completedNodeIds.length}/{ALL_STORY_NODES.length})
               </span>
               {gameplaySnapshot.claimableChaptersCount > 0 && (
                 <span className="border border-[var(--px-ink)] bg-[#dc2626] px-1 text-[9px] font-black text-white">
@@ -1508,132 +1554,739 @@ export function TownPassportModal({
           </>
           )}
 
-          {/* ==================== PAGE 04: 5-Chapter Main Story Tracker ==================== */}
+          {/* ==================== PAGE 04: 6-Region × 24-Stage Archon Quest Journal & Cast Archive ==================== */}
           {activeTab === 'story' && (
             <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5">
-              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
                 <div className="flex items-center gap-2">
                   <PixelUiIcon name="book" size={16} />
                   <div>
                     <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
-                      PAGE 04 · 五章主线手账
+                      PAGE 04 · 《星穹归航纪事》六大地区 36 幕主线、支线与奇闻录
                     </h3>
                     <p className="text-[11px] font-semibold text-[#754a26]">
-                      推进田园羁绊、外域怪谈、地牢试炼与终局殿堂，领取丰厚蜜罐币赏金
+                      逐区破雾解谜、逐步结识 23 位伙伴，体验 12 条亲友/地区支线与 12 枚隐藏奇闻彩蛋
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="px-plate !py-0.5 font-mono text-[10px]">
-                    已达成 {gameplaySnapshot.completedChaptersCount} / {gameplaySnapshot.chapters.length}
+                    主线 {gameplaySnapshot.storyState.completedNodeIds.length}/{ALL_STORY_NODES.length}
                   </span>
                   <span className="px-plate !py-0.5 font-mono text-[10px]">
-                    已领奖 {gameplaySnapshot.claimedChaptersCount} / {gameplaySnapshot.chapters.length}
+                    支线 {gameplaySnapshot.sideQuestState.completedIds.length}/{SIDE_QUESTS.length}
+                  </span>
+                  <span className="px-plate !py-0.5 font-mono text-[10px]">
+                    奇闻 {gameplaySnapshot.worldLoreState.collectedIds.length}/{WORLD_LORE_EGGS.length}
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-3">
-                {gameplaySnapshot.chapters.map((ch) => {
-                  const pct = Math.max(
-                    0,
-                    Math.min(100, Math.round((ch.current / Math.max(1, ch.target)) * 100))
-                  );
-                  const canClaim = ch.completed && !ch.claimed;
-
+              {/* Sub-Navigation Pills */}
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    {
+                      id: 'arcs',
+                      label: `六大地区主线 (${gameplaySnapshot.storyState.completedNodeIds.length}/${ALL_STORY_NODES.length})`,
+                      icon: 'star',
+                    },
+                    {
+                      id: 'sidequests',
+                      label: `支线传说 (${gameplaySnapshot.sideQuestState.completedIds.length}/${SIDE_QUESTS.length})`,
+                      icon: 'sparkle',
+                    },
+                    {
+                      id: 'lore',
+                      label: `奇闻彩蛋 (${gameplaySnapshot.worldLoreState.collectedIds.length}/${WORLD_LORE_EGGS.length})`,
+                      icon: 'book',
+                    },
+                    {
+                      id: 'cast',
+                      label: `人物志 (${gameplaySnapshot.storyState.metCharacterIds.length}/${STORY_CAST_COMPENDIUM.length})`,
+                      icon: 'paw',
+                    },
+                    {
+                      id: 'milestones',
+                      label: `赏金里程碑 (${gameplaySnapshot.claimedChaptersCount}/${gameplaySnapshot.chapters.length})`,
+                      icon: 'chest',
+                    },
+                  ] as const
+                ).map((sub) => {
+                  const active = storySubTab === sub.id;
                   return (
-                    <div
-                      key={ch.chapter}
-                      className={`px-card flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between ${
-                        ch.claimed
-                          ? 'bg-[#eefce8]/90'
-                          : canClaim
-                            ? 'ring-2 ring-[#f59e0b] ring-inset'
-                            : ''
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setStorySubTab(sub.id);
+                      }}
+                      className={`px-btn !min-h-[28px] !px-2.5 text-[11px] font-black ${
+                        active ? 'px-btn-accent' : ''
                       }`}
                     >
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-2 py-0.5 font-mono text-[10px] font-black ${
-                              ch.claimed
-                                ? 'bg-[#3bb873] text-[#052e16]'
-                                : canClaim
-                                  ? 'bg-[#fde047] text-[#451a03]'
-                                  : 'bg-[#e7d6b5] text-[#5c3010]'
-                            }`}
-                          >
-                            <PixelUiIcon
-                              name={ch.claimed ? 'check' : canClaim ? 'sparkle' : 'compass'}
-                              size={11}
-                            />
-                            <span>CH.0{ch.chapter}</span>
-                          </span>
-                          <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
-                            {ch.title}
-                          </h4>
-                          <span className="text-[10px] font-bold text-[#92400e]">
-                            · {ch.subtitle}
-                          </span>
-                        </div>
-
-                        <p className="text-[11px] font-semibold text-[#5c3518]">
-                          目标：{ch.objective}
-                        </p>
-
-                        {/* 16-Bit Segmented Progress Bar */}
-                        <div className="flex items-center gap-2">
-                          <div className="px-bar h-2.5 flex-1">
-                            <div
-                              className="px-bar-fill transition-all duration-300"
-                              style={{
-                                width: `${Math.max(ch.current > 0 ? 6 : 0, pct)}%`,
-                                backgroundColor: ch.claimed
-                                  ? '#22c55e'
-                                  : ch.completed
-                                    ? '#f59e0b'
-                                    : '#d97706',
-                              }}
-                            />
-                          </div>
-                          <span className="shrink-0 font-mono text-[11px] font-black text-[#78350f] tabular-nums">
-                            {ch.current} / {ch.target}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Reward Badge & Claim Action */}
-                      <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-dashed border-[#c8a26a] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-                        <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-xs font-black text-[#78350f]">
-                          <span>+{ch.rewardCoins}</span>
-                          <PixelUiIcon name="honey" size={12} />
-                        </span>
-
-                        {ch.claimed ? (
-                          <span className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-2.5 py-1 text-[11px] font-black text-[#14532d]">
-                            <PixelUiIcon name="check" size={12} />
-                            <span>已领取</span>
-                          </span>
-                        ) : canClaim ? (
-                          <button
-                            type="button"
-                            onClick={() => handleClaimChapter(ch.chapter, ch.title)}
-                            className="px-btn px-btn-accent !min-h-[30px] !px-3 text-xs"
-                          >
-                            <PixelUiIcon name="chest" size={13} />
-                            <span>领取奖励</span>
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 border-2 border-dashed border-[#b88246] bg-[#f4e8ce] px-2.5 py-1 text-[11px] font-bold text-[#754a26]">
-                            <PixelUiIcon name="clock" size={11} />
-                            <span>进行中</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                      <PixelUiIcon name={sub.icon} size={11} />
+                      <span>{sub.label}</span>
+                    </button>
                   );
                 })}
               </div>
+
+              {/* SUB-TAB 1: 6-Region × 24-Stage Archon Quest Tree */}
+              {storySubTab === 'arcs' && (
+                <div className="space-y-3">
+                  {/* Region Selector Strip */}
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+                    {STORY_REGION_ARCS.map((arc) => {
+                      const unlocked = isStoryRegionUnlocked(
+                        arc.regionId,
+                        gameplaySnapshot.storyState
+                      );
+                      const doneInArc = arc.nodes.filter((n) =>
+                        gameplaySnapshot.storyState.completedNodeIds.includes(n.id)
+                      ).length;
+                      const selected = selectedStoryRegion === arc.regionId;
+                      return (
+                        <button
+                          key={arc.regionId}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setSelectedStoryRegion(arc.regionId);
+                          }}
+                          className={`flex cursor-pointer flex-col items-start gap-0.5 border-2 px-2 py-1.5 text-left transition ${
+                            selected
+                              ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
+                              : unlocked
+                                ? 'border-[#b88246] bg-[#fff8e7] text-[#4a2810] hover:bg-[#fef3c7]'
+                                : 'border-[#b88246]/60 bg-[#efe2c4] text-[#7c5a38]'
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-1 text-[9.5px] font-black">
+                            <span className="truncate">{arc.chapterCode}</span>
+                            <PixelUiIcon
+                              name={
+                                doneInArc === arc.nodes.length
+                                  ? 'check'
+                                  : unlocked
+                                    ? 'star'
+                                    : 'lock'
+                              }
+                              size={10}
+                            />
+                          </div>
+                          <span className="w-full truncate text-[11px] font-black">
+                            {arc.regionName}
+                          </span>
+                          <span className="font-mono text-[9.5px] font-bold opacity-80">
+                            {unlocked ? `${doneInArc} / ${arc.nodes.length} 幕` : '迷雾封锁'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Active Selected Region Detail & Its 4 Acts */}
+                  {(() => {
+                    const arc =
+                      STORY_REGION_ARCS.find((a) => a.regionId === selectedStoryRegion) ??
+                      STORY_REGION_ARCS[0];
+                    const regionUnlocked = isStoryRegionUnlocked(
+                      arc.regionId,
+                      gameplaySnapshot.storyState
+                    );
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fff8e7] px-3 py-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className="inline-flex items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
+                                style={{ backgroundColor: arc.themeAccent }}
+                              >
+                                {arc.chapterCode}
+                              </span>
+                              <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
+                                {arc.regionName} · 《{arc.arcTitle}》
+                              </h4>
+                              <span className="text-[10px] font-bold text-[#92400e]">
+                                星穹锚点：{arc.anchorName}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#6b3d1e]">
+                              {regionUnlocked ? arc.arcSubtitle : arc.unlockHint}
+                            </p>
+                          </div>
+                          {regionUnlocked && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                onClose();
+                                triggerMainStoryWayfindZone(arc.entryZone);
+                              }}
+                              className="px-btn !min-h-[26px] !px-2.5 text-[10.5px]"
+                            >
+                              <PixelUiIcon name="compass" size={11} />
+                              <span>传送至该地区</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {arc.nodes.map((node) => {
+                          const status = getStoryNodeStatus(
+                            node.id,
+                            gameplaySnapshot.storyState
+                          );
+                          return (
+                            <div
+                              key={node.id}
+                              className={`px-card flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between ${
+                                status === 'completed'
+                                  ? 'bg-[#eefce8]/90'
+                                  : status === 'active_ready' || status === 'active_gated'
+                                    ? 'ring-2 ring-[#f59e0b] ring-inset'
+                                    : 'opacity-80'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black ${
+                                      status === 'completed'
+                                        ? 'bg-[#3bb873] text-[#052e16]'
+                                        : status === 'active_ready'
+                                          ? 'bg-[#fde047] text-[#451a03]'
+                                          : status === 'active_gated'
+                                            ? 'bg-[#dbeafe] text-[#1e3a8a]'
+                                            : 'bg-[#e7d6b5] text-[#5c3010]'
+                                    }`}
+                                  >
+                                    <PixelUiIcon
+                                      name={
+                                        status === 'completed'
+                                          ? 'check'
+                                          : status === 'active_ready'
+                                            ? 'star'
+                                            : status === 'active_gated'
+                                              ? 'sword'
+                                              : 'lock'
+                                      }
+                                      size={10}
+                                    />
+                                    <span>{node.code}</span>
+                                  </span>
+                                  <h5 className="text-xs font-black text-[#2e1809]">
+                                    {node.title}
+                                  </h5>
+                                  {node.puzzle && (
+                                    <span className="border border-[#7c370f] bg-[#fef3c7] px-1 py-[1px] text-[9px] font-black text-[#7c370f]">
+                                      含机关解谜
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] font-bold text-[#92400e]">
+                                    · {node.targetNpcLabel}
+                                  </span>
+                                </div>
+
+                                <p className="text-[11px] leading-snug font-medium text-[#5c3518]">
+                                  {status === 'locked'
+                                    ? '完成前置主线幕次后展开本段剧情……'
+                                    : node.synopsis}
+                                </p>
+
+                                {status === 'active_gated' && node.gate.type !== 'none' && (
+                                  <p className="text-[10.5px] font-black text-[#1d4ed8]">
+                                    解锁条件：{node.gate.hintText}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                                <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-1.5 py-0.5 font-mono text-[10.5px] font-black text-[#78350f]">
+                                  <span>+{node.rewardCoins}</span>
+                                  <PixelUiIcon name="honey" size={11} />
+                                </span>
+
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {status === 'completed' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundEngine.playPageTurn();
+                                        openMainStoryNode(node.id);
+                                      }}
+                                      className="px-btn !min-h-[26px] !px-2.5 text-[10.5px]"
+                                    >
+                                      <PixelUiIcon name="play" size={10} />
+                                      <span>重温剧场</span>
+                                    </button>
+                                  )}
+
+                                  {status === 'active_ready' && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          soundEngine.playPageTurn();
+                                          openMainStoryNode(node.id);
+                                        }}
+                                        className="px-btn px-btn-accent !min-h-[26px] !px-2.5 text-[10.5px]"
+                                      >
+                                        <PixelUiIcon name="play" size={10} />
+                                        <span>播放本幕</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          soundEngine.playClick();
+                                          onClose();
+                                          triggerMainStoryWayfindZone(node.targetZone);
+                                        }}
+                                        className="px-btn !min-h-[26px] !px-2 text-[10.5px]"
+                                      >
+                                        <PixelUiIcon name="compass" size={10} />
+                                        <span>寻路</span>
+                                      </button>
+                                    </>
+                                  )}
+
+                                  {status === 'active_gated' && node.gate.type !== 'none' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundEngine.playClick();
+                                        onClose();
+                                        triggerMainStoryWayfindZone(
+                                          node.gate.type !== 'none'
+                                            ? node.gate.targetZone
+                                            : node.targetZone
+                                        );
+                                      }}
+                                      className="px-btn px-btn-accent !min-h-[26px] !px-2.5 text-[10.5px]"
+                                    >
+                                      <PixelUiIcon
+                                        name={
+                                          node.gate.type === 'instance_cleared'
+                                            ? 'sword'
+                                            : 'compass'
+                                        }
+                                        size={10}
+                                      />
+                                      <span>{node.gate.actionLabel}</span>
+                                    </button>
+                                  )}
+
+                                  {status === 'locked' && (
+                                    <span className="inline-flex items-center gap-1 border border-dashed border-[#b88246] bg-[#f4e8ce] px-2 py-0.5 text-[10px] font-bold text-[#754a26]">
+                                      <PixelUiIcon name="lock" size={10} />
+                                      <span>待解锁</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* SUB-TAB 2: 12 Regional & Friend Side Quests */}
+              {storySubTab === 'sidequests' && (
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {SIDE_QUESTS.map((sq) => {
+                    const completed = gameplaySnapshot.sideQuestState.completedIds.includes(
+                      sq.id
+                    );
+                    const regionUnlocked = isStoryRegionUnlocked(
+                      sq.regionId,
+                      gameplaySnapshot.storyState
+                    );
+                    const canPlay =
+                      regionUnlocked &&
+                      (!sq.requiresFinale ||
+                        gameplaySnapshot.storyState.finaleTitleUnlocked);
+
+                    return (
+                      <div
+                        key={sq.id}
+                        className={`px-card flex flex-col justify-between gap-2 p-3 ${
+                          completed
+                            ? 'bg-[#eefce8]/90'
+                            : canPlay
+                              ? 'bg-[#fffbeb]/95'
+                              : 'bg-[#f2e6cc]/75 opacity-80'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <PixelPortrait
+                            npcId={sq.leadSpeakerId}
+                            speakerName={sq.leadSpeakerName}
+                            size="sm"
+                            tone={sq.category === 'friend' ? 'amber' : 'wood'}
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="border border-[#7e22ce] bg-[#f3e8ff] px-1.5 py-[1px] text-[9px] font-black text-[#581c87]">
+                                {sq.regionName}
+                              </span>
+                              {sq.puzzle && (
+                                <span className="border border-[#b45309] bg-[#fef3c7] px-1 py-[1px] text-[9px] font-black text-[#78350f]">
+                                  含机关
+                                </span>
+                              )}
+                              {completed && (
+                                <span className="border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] font-black text-[#14532d]">
+                                  已完成
+                                </span>
+                              )}
+                            </div>
+                            <h5 className="text-xs font-black text-[#2e1809]">
+                              {sq.title}
+                            </h5>
+                            <p className="text-[10.5px] leading-snug font-medium text-[#5c3518]">
+                              {canPlay
+                                ? sq.synopsis
+                                : sq.requiresFinale
+                                  ? '完成六大地区主线终章《星穹归航大祭典》后解锁后日谈。'
+                                  : `解锁【${sq.regionName}】地区后可开启此支线。`}
+                            </p>
+                            {completed && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-black text-[#6b21a8]">
+                                <PixelUiIcon name="star" size={10} />
+                                <span>纪念信物：{sq.keepsakeName}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2">
+                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[#78350f]">
+                            <PixelUiIcon name="honey" size={11} />
+                            <span>+{sq.rewardCoins}</span>
+                          </span>
+                          {canPlay ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playPageTurn();
+                                openSideQuest(sq.id);
+                              }}
+                              className={`px-btn !min-h-[26px] !px-2.5 text-[10.5px] ${
+                                completed ? '' : 'px-btn-accent'
+                              }`}
+                            >
+                              <PixelUiIcon name="play" size={10} />
+                              <span>{completed ? '重温支线' : '开启支线'}</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                              <PixelUiIcon name="lock" size={10} />
+                              <span>待解锁</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* SUB-TAB 3: 12 Collectible World Lore Tablets & Easter Eggs */}
+              {storySubTab === 'lore' && (
+                <div className="space-y-3">
+                  {selectedLoreId &&
+                    (() => {
+                      const egg = WORLD_LORE_EGGS.find((e) => e.id === selectedLoreId);
+                      if (!egg) return null;
+                      return (
+                        <div className="border-2 border-[#7c370f] bg-[#fffbeb] p-3.5 shadow-[0_3px_0_rgba(42,23,11,0.3)]">
+                          <div className="mb-2 flex items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1.5">
+                            <div>
+                              <div className="text-xs font-black text-[#2e1809] sm:text-sm">
+                                {egg.title}
+                              </div>
+                              <div className="text-[10px] font-bold text-[#92400e]">
+                                {egg.regionName} · {egg.locationHint}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setSelectedLoreId(null);
+                              }}
+                              className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                            >
+                              收起卷宗
+                            </button>
+                          </div>
+                          <div className="space-y-2 text-[11.5px] leading-relaxed font-medium text-[#3b210e]">
+                            {egg.fullText.map((para, idx) => (
+                              <p key={idx}>{para}</p>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {WORLD_LORE_EGGS.map((egg) => {
+                      const collected =
+                        gameplaySnapshot.worldLoreState.collectedIds.includes(egg.id);
+                      const regionUnlocked = isStoryRegionUnlocked(
+                        egg.regionId,
+                        gameplaySnapshot.storyState
+                      );
+                      const catLabel =
+                        egg.category === 'easter_egg'
+                          ? '趣味彩蛋'
+                          : egg.category === 'diary'
+                            ? '人物手记'
+                            : egg.category === 'folklore'
+                              ? '古卷民俗'
+                              : '星轨档案';
+
+                      return (
+                        <div
+                          key={egg.id}
+                          className={`px-card flex flex-col justify-between gap-2 p-2.5 ${
+                            collected
+                              ? 'bg-[#eefce8]/85'
+                              : regionUnlocked
+                                ? 'bg-[#fff8e7]'
+                                : 'bg-[#f2e6cc]/75 opacity-80'
+                          }`}
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="border border-[#b45309] bg-[#fef3c7] px-1.5 py-[1px] text-[9px] font-black text-[#78350f]">
+                                {egg.regionName}
+                              </span>
+                              <span className="border border-[#7c370f] bg-[#fffbeb] px-1 py-[1px] text-[9px] font-black text-[#5c3016]">
+                                {catLabel}
+                              </span>
+                              {collected && (
+                                <span className="border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] font-black text-[#14532d]">
+                                  已收录
+                                </span>
+                              )}
+                            </div>
+                            <h5 className="text-xs font-black text-[#2e1809]">
+                              {regionUnlocked ? egg.title : '？？？ · 未解封残卷'}
+                            </h5>
+                            <p className="text-[10.5px] leading-snug font-medium text-[#5c3518]">
+                              {regionUnlocked
+                                ? egg.excerpt
+                                : `解锁【${egg.regionName}】后可查阅此条奇闻残卷。`}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-1.5">
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black text-[#78350f]">
+                              <PixelUiIcon name="honey" size={10} />
+                              <span>+{egg.rewardCoins}</span>
+                            </span>
+                            {regionUnlocked ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const res = collectWorldLoreEgg(egg.id);
+                                  if (res.firstCollect) {
+                                    soundEngine.playSecretUnlock();
+                                    flashActionToast(
+                                      `收录奇闻「${egg.title}」+${res.rewardCoinsGranted} 蜜罐币！`,
+                                      'gold'
+                                    );
+                                  } else {
+                                    soundEngine.playPageTurn();
+                                  }
+                                  setSelectedLoreId(egg.id);
+                                  refreshProfile();
+                                }}
+                                className={`px-btn !min-h-[24px] !px-2 text-[10px] ${
+                                  collected ? '' : 'px-btn-accent'
+                                }`}
+                              >
+                                <PixelUiIcon name="book" size={10} />
+                                <span>{collected ? '重读卷宗' : '破译收录'}</span>
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                                <PixelUiIcon name="lock" size={10} />
+                                <span>待解锁</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 4: 23-Character Progressive Cast Compendium */}
+              {storySubTab === 'cast' && (
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {STORY_CAST_COMPENDIUM.map((entry) => {
+                    const met = gameplaySnapshot.storyState.metCharacterIds.includes(entry.id);
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`px-card flex items-start gap-2.5 p-3 ${
+                          met ? 'bg-[#fffbeb]/95' : 'bg-[#f2e6cc]/75 opacity-80'
+                        }`}
+                      >
+                        {met ? (
+                          <PixelPortrait
+                            npcId={entry.id}
+                            speakerName={entry.name}
+                            size="sm"
+                            tone={entry.group === 'core' ? 'amber' : 'wood'}
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#7c4a1d] bg-[#3b210e] text-[#fde68a]">
+                            <PixelUiIcon name="lock" size={16} />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-black text-[#2e1809]">
+                              {met ? entry.name : '？？？'}
+                            </span>
+                            <span className="border border-[#b88246] bg-[#fef3c7] px-1.5 py-[1px] text-[9.5px] font-black text-[#7c370f]">
+                              {entry.regionName}
+                            </span>
+                            {met && entry.group === 'core' && (
+                              <span className="border border-[#d97706] bg-[#fde68a] px-1 py-[1px] text-[9px] font-black text-[#451a03]">
+                                核心亲友
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-bold text-[#754a26]">
+                            {met ? entry.title : `推进【${entry.regionName}】主线后结识`}
+                          </div>
+                          <p className="text-[10.5px] leading-snug font-medium text-[#4a2810]">
+                            {met
+                              ? gameplaySnapshot.storyState.finaleTitleUnlocked
+                                ? entry.bondNote
+                                : entry.teaser
+                              : '尚未在主线旅途中正式相识……'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* SUB-TAB 3: Classic 5-Chapter Coin Milestones (Preserved 100%) */}
+              {storySubTab === 'milestones' && (
+                <div className="space-y-3">
+                  {gameplaySnapshot.chapters.map((ch) => {
+                    const pct = Math.max(
+                      0,
+                      Math.min(100, Math.round((ch.current / Math.max(1, ch.target)) * 100))
+                    );
+                    const canClaim = ch.completed && !ch.claimed;
+
+                    return (
+                      <div
+                        key={ch.chapter}
+                        className={`px-card flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                          ch.claimed
+                            ? 'bg-[#eefce8]/90'
+                            : canClaim
+                              ? 'ring-2 ring-[#f59e0b] ring-inset'
+                              : ''
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-2 py-0.5 font-mono text-[10px] font-black ${
+                                ch.claimed
+                                  ? 'bg-[#3bb873] text-[#052e16]'
+                                  : canClaim
+                                    ? 'bg-[#fde047] text-[#451a03]'
+                                    : 'bg-[#e7d6b5] text-[#5c3010]'
+                              }`}
+                            >
+                              <PixelUiIcon
+                                name={ch.claimed ? 'check' : canClaim ? 'sparkle' : 'compass'}
+                                size={11}
+                              />
+                              <span>MILE.0{ch.chapter}</span>
+                            </span>
+                            <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
+                              {ch.title}
+                            </h4>
+                            <span className="text-[10px] font-bold text-[#92400e]">
+                              · {ch.subtitle}
+                            </span>
+                          </div>
+
+                          <p className="text-[11px] font-bold text-[#4a2810]">
+                            里程碑目标：{ch.objective}
+                          </p>
+
+                          <div className="flex items-center gap-2">
+                            <div className="px-bar h-2.5 flex-1">
+                              <div
+                                className="px-bar-fill transition-all duration-300"
+                                style={{
+                                  width: `${Math.max(ch.current > 0 ? 6 : 0, pct)}%`,
+                                  backgroundColor: ch.claimed
+                                    ? '#22c55e'
+                                    : ch.completed
+                                      ? '#f59e0b'
+                                      : '#d97706',
+                                }}
+                              />
+                            </div>
+                            <span className="shrink-0 font-mono text-[11px] font-black text-[#78350f] tabular-nums">
+                              {ch.current} / {ch.target}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                          <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-xs font-black text-[#78350f]">
+                            <span>+{ch.rewardCoins}</span>
+                            <PixelUiIcon name="honey" size={12} />
+                          </span>
+
+                          {ch.claimed ? (
+                            <span className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-2 py-1 text-[11px] font-black text-[#14532d]">
+                              <PixelUiIcon name="check" size={11} />
+                              <span>已领奖</span>
+                            </span>
+                          ) : canClaim ? (
+                            <button
+                              type="button"
+                              onClick={() => handleClaimChapter(ch.chapter, ch.title)}
+                              className="px-btn px-btn-accent !min-h-[28px] !px-2.5 text-[11px]"
+                            >
+                              <PixelUiIcon name="chest" size={12} />
+                              <span>领奖</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 border border-dashed border-[#b88246] bg-[#f4e8ce] px-2 py-0.5 text-[10.5px] font-bold text-[#754a26]">
+                              <PixelUiIcon name="clock" size={10} />
+                              <span>进行中</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           )}
 

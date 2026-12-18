@@ -58,6 +58,11 @@ import {
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
+import {
+  drawCanvasQuestBeacon,
+  matchActiveMainStoryNpc,
+  openMainStoryNode,
+} from '../lib/mainStoryScript';
 
 export interface PixelCoralIslandProps {
   character: CharacterConfig;
@@ -575,6 +580,12 @@ export function PixelCoralIsland({
   activateHotspotRef.current = activateHotspot;
 
   const openTurtleDialog = useCallback(() => {
+    const storyHit = matchActiveMainStoryNpc('coral_island', 'npc_turtle');
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % CORAL_NPCS.turtle_shipwright.quotes.length);
     vfxRef.current.spawnSparkBurst(472, 238, '#34d399', 12, '🐢 青壳：慢工出细活，海潮正佳～');
@@ -582,6 +593,12 @@ export function PixelCoralIsland({
   }, []);
 
   const openDolphinDialog = useCallback(() => {
+    const storyHit = matchActiveMainStoryNpc('coral_island', 'npc_dolphin');
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     soundEngine.playSecretUnlock();
     setNpcQuoteIdx((n) => (n + 1) % CORAL_NPCS.dolphin_guide.quotes.length);
     vfxRef.current.spawnTideSplash(318, 224, '🐬 泡泡跃起溅起晶莹浪花！');
@@ -596,6 +613,18 @@ export function PixelCoralIsland({
 
   const handleHotspotClick = (spot: CoralHotspotDef, immediate = false) => {
     if (cameoResult) return;
+    const aliasId =
+      spot.id === 'coconutBar'
+        ? 'bar'
+        : spot.id.toLowerCase().includes('ship')
+          ? 'ship'
+          : spot.id;
+    const storyHit = matchActiveMainStoryNpc('coral_island', aliasId);
+    if (storyHit && storyHit.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(storyHit.node.id);
+      return;
+    }
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -1027,7 +1056,21 @@ export function PixelCoralIsland({
             // Exclusive NPC #2: 海龟老船匠「青壳」 inspecting the docked clipper pier!
             {
               y: 266,
-              draw: () => drawNPC_TurtleShipwright(ctx, 472, 266, tSec, skyModeRef.current),
+              draw: () => {
+                drawNPC_TurtleShipwright(ctx, 472, 266, tSec, skyModeRef.current);
+                const turtleQ = matchActiveMainStoryNpc('coral_island', 'npc_turtle');
+                if (turtleQ) {
+                  drawCanvasQuestBeacon(ctx, 472, 214, tSec, turtleQ.gateSatisfied);
+                }
+                const dolphinQ = matchActiveMainStoryNpc('coral_island', 'npc_dolphin');
+                if (dolphinQ) {
+                  drawCanvasQuestBeacon(ctx, 318, 198, tSec, dolphinQ.gateSatisfied);
+                }
+                const shipQ = matchActiveMainStoryNpc('coral_island', 'ship');
+                if (shipQ && !turtleQ) {
+                  drawCanvasQuestBeacon(ctx, 548, 148, tSec, shipQ.gateSatisfied);
+                }
+              },
             },
             // Bamboo barstool beside 「彩羽椰汁吧」
             {

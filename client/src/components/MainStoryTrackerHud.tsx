@@ -8,27 +8,36 @@ import { loadDungeonClearRecords } from '../lib/dungeonClearRecords';
 import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
 import {
   addDishToPantry,
-  claimMainStoryChapterReward,
   GAMEPLAY_LOOP_CHANGED_EVENT,
-  getMainStoryChapters,
   loadGameplayLoopState,
-  type MainStoryChapter,
 } from '../lib/townGameplayLoop';
+import {
+  ALL_STORY_NODES,
+  getCurrentActiveStoryNode,
+  getStoryRegionArc,
+  isStoryNodeGateSatisfied,
+  loadMainStoryState,
+  MAIN_STORY_CHANGED_EVENT,
+  openMainStoryNode,
+  triggerMainStoryWayfindZone,
+  type MainStorySaveState,
+} from '../lib/mainStoryScript';
+import type { WorldZone } from '../lib/world';
 import { PixelUiIcon } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
 
 const TRACKER_COLLAPSED_STORAGE_KEY = 'furry_town_tracker_collapsed_v1';
 const WELCOME_SEEN_STORAGE_KEY = 'furry_town_welcome_seen_v1';
 const WELCOME_GIFT_COINS = 50;
-/** Valid recipe ID from COOKING_RECIPES (`狐狸秘制豚骨拉面`) so the starter bento is usable in pantry/dungeon/gifting. */
 const WELCOME_GIFT_RECIPE_ID = 'fox_tonkotsu_ramen';
 
 export interface MainStoryTrackerHudProps {
+  currentZone?: WorldZone;
   onOpenPassport?: () => void;
   onOpenGuide?: () => void;
-  /** Hide the floating tracker bar while an interactive dialogue card is displayed on screen. */
+  /** Hide the floating tracker bar while an interactive dialogue card or fullscreen modal is active. */
   hidden?: boolean;
-  /** Suppress both tracker HUD and Welcome Card while a blocking overlay such as the Title Screen is open. */
+  /** Suppress both tracker HUD and Welcome Card while Title Screen is open. */
   suppressed?: boolean;
 }
 
@@ -61,7 +70,8 @@ function shouldShowNewPlayerWelcome(): boolean {
     const isFreshSave =
       loadCookingState().totalCooked === 0 &&
       loadGameplayLoopState().builtProjects.length === 0 &&
-      loadDungeonClearRecords().length === 0;
+      loadDungeonClearRecords().length === 0 &&
+      loadMainStoryState().completedNodeIds.length === 0;
     return isFreshSave;
   } catch {
     return false;
@@ -78,32 +88,34 @@ function persistWelcomeSeen(): void {
 }
 
 /**
- * Compact 16-bit Warm Oak Main Story Tracker HUD + 1-time New-Player Welcome Card.
- * Zero OS emojis: exclusively uses handcrafted `<PixelUiIcon />` glyphs and HD `<StorySpeakerPortrait />`.
+ * Global Genshin-Style 6-Region × 24-Stage Main Story Tracker HUD + 1-Time Welcome Card.
+ * Tracks the active Archon Quest node across all 6 outdoor regions with 1-click wayfinding
+ * and direct story launch. Zero OS emojis.
  */
 export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
+  currentZone,
   onOpenPassport,
   onOpenGuide,
   hidden = false,
   suppressed = false,
 }) => {
-  const [chapters, setChapters] = useState<readonly MainStoryChapter[]>(() =>
-    getMainStoryChapters()
+  const [storyState, setStoryState] = useState<MainStorySaveState>(() =>
+    loadMainStoryState(),
   );
+  const [, setSyncTick] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed());
   const [titleScreenActive, setTitleScreenActive] = useState<boolean>(() =>
-    detectTitleScreenOpen()
+    detectTitleScreenOpen(),
   );
   const isSuppressed = suppressed || titleScreenActive;
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(
-    () => !isSuppressed && shouldShowNewPlayerWelcome()
+    () => !isSuppressed && shouldShowNewPlayerWelcome(),
   );
-  const [justClaimedCoins, setJustClaimedCoins] = useState<number | null>(null);
   const welcomeClaimedRef = useRef(false);
-  const claimToastTimerRef = useRef<number | null>(null);
 
-  const refreshChapters = useCallback(() => {
-    setChapters(getMainStoryChapters());
+  const refreshState = useCallback(() => {
+    setStoryState(loadMainStoryState());
+    setSyncTick((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -131,29 +143,23 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, [isSuppressed]);
 
   useEffect(() => {
-    refreshChapters();
-    const onSync = () => refreshChapters();
+    refreshState();
+    const onSync = () => refreshState();
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     window.addEventListener('dongdong:coins-changed', onSync);
     window.addEventListener('storage', onSync);
     window.addEventListener('focus', onSync);
     return () => {
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
       window.removeEventListener('dongdong:coins-changed', onSync);
       window.removeEventListener('storage', onSync);
       window.removeEventListener('focus', onSync);
     };
-  }, [refreshChapters]);
-
-  useEffect(() => {
-    return () => {
-      if (claimToastTimerRef.current !== null) {
-        window.clearTimeout(claimToastTimerRef.current);
-      }
-    };
-  }, []);
+  }, [refreshState]);
 
   const handleToggleCollapsed = () => {
     soundEngine.playClick();
@@ -168,21 +174,6 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     });
   };
 
-  const handleClaimChapter = (chapterNum: number) => {
-    const res = claimMainStoryChapterReward(chapterNum);
-    if (!res.ok) return;
-    soundEngine.playSecretUnlock();
-    refreshChapters();
-    setJustClaimedCoins(res.rewardCoins);
-    if (claimToastTimerRef.current !== null) {
-      window.clearTimeout(claimToastTimerRef.current);
-    }
-    claimToastTimerRef.current = window.setTimeout(() => {
-      setJustClaimedCoins(null);
-      claimToastTimerRef.current = null;
-    }, 2400);
-  };
-
   const handleAcceptWelcomeGift = useCallback(() => {
     if (welcomeClaimedRef.current) return;
     welcomeClaimedRef.current = true;
@@ -191,8 +182,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     persistWelcomeSeen();
     soundEngine.playSecretUnlock();
     setWelcomeOpen(false);
-    refreshChapters();
-  }, [refreshChapters]);
+    refreshState();
+    if (!loadMainStoryState().completedNodeIds.includes('q01_1')) {
+      openMainStoryNode('q01_1');
+    }
+  }, [refreshState]);
 
   const handleSkipWelcome = useCallback(() => {
     soundEngine.playClick();
@@ -225,33 +219,56 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     return () => window.removeEventListener('keydown', onWelcomeKeyDown, true);
   }, [isSuppressed, welcomeOpen, handleAcceptWelcomeGift, handleSkipWelcome]);
 
-  const handleOpenTrackerCard = useCallback(() => {
-    const targetHandler = onOpenGuide ?? onOpenPassport;
-    if (!targetHandler) return;
-    soundEngine.playClick();
-    targetHandler();
-  }, [onOpenGuide, onOpenPassport]);
-
-  const hasTrackerTarget = Boolean(onOpenGuide || onOpenPassport);
-
-  const activeChapter = chapters.find((c) => !c.claimed) ?? null;
-  const allClaimed = chapters.length > 0 && activeChapter === null;
+  const activeNode = getCurrentActiveStoryNode(storyState);
+  const allDone = activeNode === null;
+  const regionArc = activeNode ? getStoryRegionArc(activeNode.regionId) : null;
+  const gateSatisfied = activeNode ? isStoryNodeGateSatisfied(activeNode) : true;
+  const inTargetZone = Boolean(
+    activeNode && currentZone && activeNode.targetZone === currentZone,
+  );
+  const completedCount = storyState.completedNodeIds.length;
+  const totalCount = ALL_STORY_NODES.length;
   const townDisplayName = EDITION.isPureGame ? '福瑞小镇' : '东东的小屋';
 
-  // Segmented pixel bar computation (up to 10 crisp integer cells)
-  const segCount = activeChapter
-    ? Math.min(Math.max(activeChapter.target, 1), 10)
-    : 5;
-  const filledSegs = activeChapter
-    ? Math.min(
-        segCount,
-        Math.floor((activeChapter.current / Math.max(1, activeChapter.target)) * segCount)
-      )
-    : segCount;
+  const handleOpenPassportCard = useCallback(() => {
+    const handler = onOpenPassport ?? onOpenGuide;
+    if (!handler) return;
+    soundEngine.playClick();
+    handler();
+  }, [onOpenPassport, onOpenGuide]);
+
+  const handlePrimaryAction = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!activeNode) {
+        soundEngine.playClick();
+        openMainStoryNode('q06_6');
+        return;
+      }
+      if (!gateSatisfied && activeNode.gate.type !== 'none') {
+        soundEngine.playClick();
+        triggerMainStoryWayfindZone(activeNode.gate.targetZone);
+        return;
+      }
+      if (inTargetZone) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(activeNode.id);
+      } else {
+        soundEngine.playClick();
+        triggerMainStoryWayfindZone(activeNode.targetZone);
+      }
+    },
+    [activeNode, gateSatisfied, inTargetZone],
+  );
+
+  // Region 6-stage progress cells
+  const regionCompletedInArc = regionArc
+    ? regionArc.nodes.filter((n) => storyState.completedNodeIds.includes(n.id)).length
+    : 6;
 
   return (
     <>
-      {/* ========== FLOATING TOP-LEFT COLLAPSIBLE MAIN STORY TRACKER ========== */}
+      {/* ========== FLOATING TOP-LEFT COLLAPSIBLE ARCHON QUEST TRACKER ========== */}
       {!hidden && !isSuppressed && (
         <div
           data-px-theme="cabin"
@@ -263,22 +280,21 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               onClick={handleToggleCollapsed}
               aria-expanded={false}
               title={
-                allClaimed
-                  ? '展开五章主线荣耀面板'
-                  : `展开主线追踪：${activeChapter?.title ?? ''}`
+                allDone
+                  ? '展开星穹归航终章荣耀面板'
+                  : `展开主线追踪：${activeNode?.title ?? ''}`
               }
               className="px-hud-bar cursor-pointer !gap-1.5 !px-2 !py-1 text-[11px] font-black text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0"
             >
-              <PixelUiIcon name={allClaimed ? 'crown' : 'book'} size={12} />
+              <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
               <span>
-                {allClaimed
-                  ? '主线 · 全境荣耀'
-                  : `主线 · 第${activeChapter?.chapter ?? 1}章`}
+                {allDone
+                  ? '主线 · 全境归航'
+                  : `主线 · ${regionArc?.regionName ?? '福瑞绒谷'}`}
               </span>
-              {activeChapter?.completed && !activeChapter.claimed && (
-                <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#f59e0b] px-1 py-[1px] text-[9.5px] leading-none font-black text-[#2a170b] animate-pulse">
-                  <PixelUiIcon name="honey" size={9} />
-                  <span>+{activeChapter.rewardCoins}</span>
+              {!allDone && (
+                <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b]">
+                  {completedCount}/{totalCount}
                 </span>
               )}
               <span className="text-[10px] opacity-70" aria-hidden="true">
@@ -287,44 +303,34 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             </button>
           ) : (
             <div
-              onClick={hasTrackerTarget ? handleOpenTrackerCard : undefined}
+              onClick={onOpenPassport || onOpenGuide ? handleOpenPassportCard : undefined}
+              role={onOpenPassport || onOpenGuide ? 'button' : undefined}
+              tabIndex={onOpenPassport || onOpenGuide ? 0 : undefined}
               onKeyDown={
-                hasTrackerTarget
+                onOpenPassport || onOpenGuide
                   ? (e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        handleOpenTrackerCard();
+                        handleOpenPassportCard();
                       }
                     }
                   : undefined
               }
-              role={hasTrackerTarget ? 'button' : undefined}
-              tabIndex={hasTrackerTarget ? 0 : undefined}
-              title={
-                hasTrackerTarget
-                  ? onOpenGuide
-                    ? '点击打开小镇漫游指南'
-                    : '点击查看小镇居民手账'
-                  : undefined
-              }
-              className={`w-[228px] max-w-[calc(100vw-20px)] border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] ${
-                hasTrackerTarget
-                  ? 'cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0'
-                  : ''
-              }`}
+              title="点击查看《星穹归航纪事》六大地区 24 幕手账"
+              className="w-[248px] max-w-[calc(100vw-20px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0"
               style={{
                 boxShadow:
                   'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 4px 0 0 rgba(10, 6, 4, 0.65)',
               }}
             >
-              {/* Compact Warm Oak Header */}
+              {/* Warm Oak Header */}
               <div className="flex items-center justify-between gap-1.5 border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2 py-1 text-[#fff3d1]">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <PixelUiIcon name={allClaimed ? 'crown' : 'book'} size={12} />
+                  <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
                   <span className="truncate text-[10.5px] font-black tracking-wide">
-                    {allClaimed
-                      ? '主线 · 终章荣耀'
-                      : `主线 · 第${activeChapter?.chapter ?? 1}章`}
+                    {allDone
+                      ? '主线 · 星穹归航'
+                      : `${regionArc?.regionName ?? '主线'} · ${activeNode?.order}/${totalCount}`}
                   </span>
                 </div>
                 <button
@@ -342,9 +348,9 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 </button>
               </div>
 
-              {/* Compact Body */}
+              {/* Body */}
               <div className="px-2.5 py-2">
-                {allClaimed ? (
+                {allDone ? (
                   <div className="space-y-1.5">
                     <div
                       className="flex items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] px-2 py-1 text-[11px] font-black text-[#3b1b06]"
@@ -354,11 +360,19 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                       }}
                     >
                       <PixelUiIcon name="crown" size={12} />
-                      <span>五章主线 · 全境荣耀</span>
+                      <span>36 幕主线 · 四海零距离</span>
                       <PixelUiIcon name="sparkle" size={11} />
                     </div>
-                    {onOpenPassport && (
-                      <div className="flex items-center justify-end">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handlePrimaryAction}
+                        className="inline-flex cursor-pointer items-center gap-1 border border-[#2a170b] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#451a03] transition hover:bg-[#fde68a]"
+                      >
+                        <PixelUiIcon name="play" size={10} />
+                        <span>重温大祭典</span>
+                      </button>
+                      {onOpenPassport && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -369,114 +383,136 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                           className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-black text-[#7c370f] underline decoration-[#b88246] underline-offset-2 transition hover:text-[#451a03]"
                         >
                           <PixelUiIcon name="passport" size={11} />
-                          <span>查看手账</span>
+                          <span>剧情手账</span>
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
-                ) : activeChapter ? (
+                ) : activeNode && regionArc ? (
                   <div className="space-y-1.5">
-                    {/* Chapter Title */}
+                    {/* Stage Title */}
                     <div className="flex items-center justify-between gap-1">
                       <span className="truncate text-[11px] leading-tight font-black text-[#3b210e]">
-                        {activeChapter.title}
+                        {activeNode.title}
                       </span>
+                      {activeNode.puzzle && (
+                        <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-1 py-[0.5px] text-[8.5px] font-black text-[#7c370f]">
+                          含机关
+                        </span>
+                      )}
                     </div>
 
-                    {/* 1-line Objective */}
+                    {/* Objective 1-line */}
                     <p
-                      title={activeChapter.objective}
-                      className="truncate text-[10px] leading-tight font-bold text-[#754a26]"
+                      title={
+                        !gateSatisfied && activeNode.gate.type !== 'none'
+                          ? activeNode.gate.hintText
+                          : activeNode.objectiveLine
+                      }
+                      className="line-clamp-2 text-[10px] leading-snug font-bold text-[#754a26]"
                     >
-                      {activeChapter.objective}
+                      {!gateSatisfied && activeNode.gate.type !== 'none'
+                        ? activeNode.gate.hintText
+                        : activeNode.objectiveLine}
                     </p>
 
-                    {/* Segmented Pixel Progress Bar */}
+                    {/* 6-Stage Regional Progress Bar */}
                     <div className="flex items-center gap-1.5">
                       <div
-                        className="flex h-[10px] flex-1 items-stretch gap-[2px] border-2 border-[#2a170b] bg-[#3e210e] p-[1px]"
+                        className="flex h-[9px] flex-1 items-stretch gap-[2px] border-2 border-[#2a170b] bg-[#3e210e] p-[1px]"
                         role="progressbar"
-                        aria-valuenow={activeChapter.current}
+                        aria-valuenow={regionCompletedInArc}
                         aria-valuemin={0}
-                        aria-valuemax={activeChapter.target}
+                        aria-valuemax={6}
                       >
-                        {Array.from({ length: segCount }).map((_, idx) => {
-                          const isFilled = idx < filledSegs;
+                        {[0, 1, 2, 3, 4, 5].map((idx) => {
+                          const filled = idx < regionCompletedInArc;
+                          const current = idx === regionCompletedInArc;
                           return (
                             <span
                               key={idx}
                               className="flex-1"
                               style={{
-                                backgroundColor: isFilled
-                                  ? activeChapter.completed
-                                    ? '#22c55e'
-                                    : '#f59e0b'
-                                  : '#593318',
-                                boxShadow: isFilled
-                                  ? activeChapter.completed
-                                    ? 'inset 0 2px 0 #86efac'
-                                    : 'inset 0 2px 0 #fef08a'
-                                  : 'none',
+                                backgroundColor: filled
+                                  ? '#22c55e'
+                                  : current
+                                    ? '#facc15'
+                                    : '#593318',
                               }}
                             />
                           );
                         })}
                       </div>
-                      <span className="shrink-0 text-[10px] font-black text-[#5c3016] tabular-nums">
-                        {activeChapter.current}/{activeChapter.target}
+                      <span className="shrink-0 font-mono text-[9.5px] font-black text-[#5c3016] tabular-nums">
+                        本区 {activeNode.stageIndex}/6
                       </span>
                     </div>
 
-                    {/* Action Row: Claim Reward OR View Passport */}
-                    <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                      {activeChapter.completed && !activeChapter.claimed ? (
+                    {/* Action Row */}
+                    <div className="flex items-center justify-between gap-1 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handlePrimaryAction}
+                        className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black transition active:translate-y-[1px] ${
+                          gateSatisfied && inTargetZone
+                            ? 'bg-gradient-to-b from-[#fde047] to-[#f59e0b] text-[#381e0c] hover:brightness-105'
+                            : 'bg-[#fff4d4] text-[#451a03] hover:bg-[#fde68a]'
+                        }`}
+                      >
+                        <PixelUiIcon
+                          name={
+                            !gateSatisfied
+                              ? activeNode.gate.type === 'instance_cleared'
+                                ? 'sword'
+                                : 'compass'
+                              : inTargetZone
+                                ? 'play'
+                                : 'compass'
+                          }
+                          size={10}
+                        />
+                        <span className="truncate">
+                          {!gateSatisfied && activeNode.gate.type !== 'none'
+                            ? activeNode.gate.actionLabel
+                            : inTargetZone
+                              ? '触发本幕剧情'
+                              : `前往·${activeNode.targetNpcLabel.split('·')[0].trim()}`}
+                        </span>
+                      </button>
+
+                      {gateSatisfied && !inTargetZone && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleClaimChapter(activeChapter.chapter);
+                            soundEngine.playPageTurn();
+                            openMainStoryNode(activeNode.id);
                           }}
-                          className="flex w-full cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#eab308] px-2 py-1 text-[11px] font-black text-[#381e0c] transition hover:brightness-105 active:translate-y-[1px]"
-                          style={{
-                            boxShadow:
-                              'inset 0 2px 0 #fef9c3, inset 0 -2px 0 #b45309, 0 2px 0 #2a170b',
-                          }}
+                          title="直接播放本幕剧情"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06] transition hover:brightness-105"
                         >
-                          <PixelUiIcon name="honey" size={11} />
-                          <span>领取 +{activeChapter.rewardCoins}</span>
+                          <PixelUiIcon name="play" size={9} />
+                          <span>剧情</span>
                         </button>
-                      ) : (
-                        <>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#754a26] tabular-nums">
-                            <PixelUiIcon name="honey" size={10} />
-                            <span>+{activeChapter.rewardCoins}</span>
-                          </span>
-                          {onOpenPassport ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                soundEngine.playClick();
-                                onOpenPassport();
-                              }}
-                              className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-black text-[#7c370f] underline decoration-[#b88246] underline-offset-2 transition hover:text-[#451a03]"
-                            >
-                              <PixelUiIcon name="passport" size={11} />
-                              <span>查看手账</span>
-                            </button>
-                          ) : null}
-                        </>
+                      )}
+
+                      {onOpenPassport && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            soundEngine.playClick();
+                            onOpenPassport();
+                          }}
+                          title="查看 24 幕主线手账与人物志"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#7c370f] bg-[#f4e3bd] px-1.5 py-0.5 text-[10px] font-black text-[#5c3016] transition hover:bg-[#fde68a]"
+                        >
+                          <PixelUiIcon name="passport" size={10} />
+                        </button>
                       )}
                     </div>
                   </div>
                 ) : null}
-
-                {justClaimedCoins !== null && (
-                  <div className="mt-1.5 flex items-center justify-center gap-1 border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] font-black text-[#14532d]">
-                    <PixelUiIcon name="check" size={10} />
-                    <span>已入账 +{justClaimedCoins} 蜜罐币</span>
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -493,13 +529,12 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           aria-label={`欢迎来到${townDisplayName}`}
         >
           <div
-            className="pointer-events-auto w-full max-w-[364px] border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
+            className="pointer-events-auto w-full max-w-[376px] border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
             style={{
               boxShadow:
                 'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 8px 0 0 rgba(10, 6, 4, 0.72)',
             }}
           >
-            {/* Cozy Warm Oak Title Bar */}
             <div className="flex items-center justify-between gap-2 border-b-2 border-[#2a170b] bg-[#6b3d1e] px-3 py-2 text-[#fff3d1]">
               <div className="flex items-center gap-1.5 text-xs font-black tracking-wide">
                 <PixelUiIcon name="sparkle" size={13} />
@@ -516,9 +551,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               </button>
             </div>
 
-            {/* Body */}
             <div className="space-y-3 p-3.5">
-              {/* Dual Friend Portraits */}
               <div className="flex items-center gap-2.5">
                 <div className="flex shrink-0 items-center gap-1.5">
                   <StorySpeakerPortrait
@@ -542,12 +575,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                     <span>东东 &amp; 脆脆鲨</span>
                   </div>
                   <p className="text-[11px] leading-relaxed font-bold text-[#4a2810]">
-                    初来{townDisplayName}，先收下我们准备的启程行囊吧！种田、做料理、交亲友、闯地牢全都由你自由探索。
+                    拿着这张发烫的 404 号旧车票，收下启程行囊吧！一段横跨六大地区、二十四幕的长篇星穹物语正等你亲自揭开。
                   </p>
                 </div>
               </div>
 
-              {/* Starter Gift Preview Box */}
               <div className="border-2 border-[#b88246] bg-[#fff6e0] px-2.5 py-2">
                 <div className="mb-1.5 flex items-center gap-1 text-[10px] font-black tracking-wide text-[#754a26]">
                   <PixelUiIcon name="chest" size={11} />
@@ -565,20 +597,17 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 </div>
               </div>
 
-              {/* Primary 1-click CTA */}
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleAcceptWelcomeGift}
-                    className="px-btn flex-1 justify-center !py-2 text-xs font-black"
-                  >
-                    <PixelUiIcon name="sparkle" size={13} />
-                    <span>收下新手礼 · 开始冒险</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleAcceptWelcomeGift}
+                  className="px-btn flex w-full justify-center !py-2 text-xs font-black"
+                >
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span>收下启程礼 · 开启序章《篱笆外的 404 号车票》</span>
+                </button>
                 <div className="text-center text-[10px] font-bold text-[#754a26]">
-                  Enter / Space 领取 · Esc 跳过
+                  Enter / Space 领取并启程 · Esc 跳过
                 </div>
               </div>
             </div>
