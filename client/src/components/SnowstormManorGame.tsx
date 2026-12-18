@@ -109,6 +109,11 @@ import {
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
 import { PixelUiIcon } from './PixelUiIcons';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 
 export interface SnowstormManorGameProps {
   character: CharacterConfig;
@@ -352,8 +357,11 @@ export function SnowstormManorGame({
     () => loadSnowstormManorSave().discoveredClues.includes('clue_hollow_cask')
   );
 
-  // Case File Notebook modal, Mobile Fullscreen Menu, 16+ Taboo Death Traps & toasts
+  // Case File Notebook modal, Story Backlog, Mobile Fullscreen Menu, 16+ Taboo Death Traps & toasts
   const [showNotebook, setShowNotebook] = useState(false);
+  const [showBacklog, setShowBacklog] = useState(false);
+  const backlog = useStoryBacklog(240);
+  const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'testimonies'>('clues');
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -421,6 +429,7 @@ export function SnowstormManorGame({
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
     showNotebook ||
+    showBacklog ||
     mobileMenuOpen ||
     activeMinigame !== null ||
     activeDeathId !== null ||
@@ -556,8 +565,14 @@ export function SnowstormManorGame({
     if (!muted) {
       horrorAudio.playTabooWarning();
     }
+    pushBacklogEntry({
+      speaker: '禁忌记录',
+      text: '触犯禁忌死局：未先扳动书房铜狮烛台机关，便探手查验冷风烟道暗刃。',
+      chapter: '雪松书房',
+      tag: 'system',
+    });
     setActiveDeathId('manor_chimney_blade');
-  }, [muted]);
+  }, [muted, pushBacklogEntry]);
 
   // ---- Audio Player Lifecycle (Local BGM with offline fallback) ----
   useEffect(() => {
@@ -726,7 +741,13 @@ export function SnowstormManorGame({
       shotKey: 'manor_bookshelf',
     });
     pushToast('🕯️ 铜狮烛台机关已扳动！红木书架后露出烟道滑轮与 1896 密格！', 'unlock', 3800);
-  }, [muted, pushToast]);
+    pushBacklogEntry({
+      speaker: '机关记录',
+      text: '铜狮烛台机关已扳动，红木书架滑开，露出烟道滑轮与 1896 密格。',
+      chapter: '雪松书房',
+      tag: 'system',
+    });
+  }, [muted, pushBacklogEntry, pushToast]);
 
   const triggerCellarHatchReveal = useCallback(() => {
     const s = liveRef.current;
@@ -892,6 +913,10 @@ export function SnowstormManorGame({
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
+      setShowBacklog(false);
+      if (resetSession) {
+        clearBacklogEntries();
+      }
       setMobileMenuOpen(false);
       setShowWineTrapPrompt(false);
       setActiveDeathId(null);
@@ -907,7 +932,7 @@ export function SnowstormManorGame({
         pushToast(`📖 继续调查：${MANOR_ACTS[resumeAct].badge}`, 'info', 3000);
       }
     },
-    [applyBeatChoreography, clearTimers, launchCutscene, pushToast]
+    [applyBeatChoreography, clearBacklogEntries, clearTimers, launchCutscene, pushToast]
   );
 
   // ---- Launch Act 5 Ultimate Counter-Trap Finale ----
@@ -984,6 +1009,15 @@ export function SnowstormManorGame({
           setSessionClues(nextClues);
           sessionCluesRef.current = nextClues;
           setSave(recordSnowstormManorClue('clue_snipped_wire'));
+          const wireMeta = MANOR_CLUES.find((c) => c.id === 'clue_snipped_wire');
+          if (wireMeta) {
+            pushBacklogEntry({
+              speaker: '案卷物证',
+              text: `104.2 MHz 短波密电破译成功，收录物证 #${wireMeta.index}「${wireMeta.title}」：${wireMeta.summary}`,
+              chapter: wireMeta.roomLabel,
+              tag: 'clue',
+            });
+          }
         }
         koiRef.current?.burst(0.45, 0.42, '#38bdf8', { count: 26, speed: 125 });
         pushToast('📻 104.2 MHz 短波密电破译成功！高能反转触发！', 'unlock', 3800);
@@ -1009,6 +1043,12 @@ export function SnowstormManorGame({
           'unlock',
           5600
         );
+        pushBacklogEntry({
+          speaker: '支线密匣',
+          text: '童谣铜牌暗锁解开，获泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」',
+          chapter: MANOR_ROOMS[liveRef.current.roomId].name,
+          tag: 'clue',
+        });
         return;
       }
 
@@ -1018,6 +1058,15 @@ export function SnowstormManorGame({
           setSessionClues(nextClues);
           sessionCluesRef.current = nextClues;
           setSave(recordSnowstormManorClue('clue_frozen_clock'));
+          const clockMeta = MANOR_CLUES.find((c) => c.id === 'clue_frozen_clock');
+          if (clockMeta) {
+            pushBacklogEntry({
+              speaker: '案卷物证',
+              text: `23:17 时间诡计已撕穿，收录物证 #${clockMeta.index}「${clockMeta.title}」：${clockMeta.summary}`,
+              chapter: clockMeta.roomLabel,
+              tag: 'clue',
+            });
+          }
         }
         const alreadyOpenedHatch =
           cellarHatchRevealedRef.current || cellarHatchOpenRef.current >= 0.92;
@@ -1031,7 +1080,7 @@ export function SnowstormManorGame({
         launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', null);
       }
     },
-    [launchCutscene, muted, pushToast]
+    [launchCutscene, muted, pushBacklogEntry, pushToast]
   );
 
   // ---- Progressive Puzzle Hint Button Handler (5s Strong Wayfinder Pulse + Contextual Toast) ----
@@ -1351,6 +1400,12 @@ export function SnowstormManorGame({
         const clueMeta = MANOR_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
           pushToast(`🔍 案卷收录：${clueMeta.emoji} ${clueMeta.title}`, 'clue', 3200);
+          pushBacklogEntry({
+            speaker: '案卷物证',
+            text: `案卷收录物证 #${clueMeta.index}「${clueMeta.title}」：${clueMeta.summary}`,
+            chapter: clueMeta.roomLabel,
+            tag: 'clue',
+          });
         }
       }
 
@@ -1365,6 +1420,12 @@ export function SnowstormManorGame({
         const tMeta = MANOR_TESTIMONIES.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
           pushToast(`💬 已录供词：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          pushBacklogEntry({
+            speaker: tMeta.name,
+            text: `供词收录（${tMeta.role}）：${tMeta.testimony}`,
+            chapter: tMeta.roomLabel,
+            tag: 'clue',
+          });
         }
       }
 
@@ -1395,10 +1456,46 @@ export function SnowstormManorGame({
     finalizeVictoryEnding,
     fullBeatText.length,
     isTypewriterDone,
+    pushBacklogEntry,
     pushToast,
     startDawnFinale,
     triggerCaskMechanism,
   ]);
+
+  // ---- Auto-record every active dialogue beat into Story Backlog ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    const speaker =
+      currentBeat.speakerId === 'player'
+        ? playerDisplayName
+        : currentBeat.speakerName || '旁白';
+    const speakerId =
+      currentBeat.speakerId === 'player' || currentBeat.speakerId === 'narrator'
+        ? undefined
+        : currentBeat.speakerId;
+    pushBacklogEntry({
+      speaker,
+      speakerId,
+      text: currentBeat.text,
+      chapter: `${currentActMeta.badge} · ${currentRoom.name}`,
+      tag: 'dialogue',
+    });
+  }, [
+    currentActMeta.badge,
+    currentBeat,
+    currentRoom.name,
+    phase,
+    playerDisplayName,
+    pushBacklogEntry,
+    stageMode,
+  ]);
+
+  // Pause held walk keys when opening Story Backlog
+  useEffect(() => {
+    if (!showBacklog) return;
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, [showBacklog]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1410,10 +1507,22 @@ export function SnowstormManorGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      const inInput = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+      );
+      if (e.key === 'Escape' && showBacklog) {
+        e.preventDefault();
+        setShowBacklog(false);
+        return;
+      }
       if (activeMinigame !== null || activeDeathId !== null) return;
 
       if (e.key === 'Escape') {
@@ -1438,7 +1547,20 @@ export function SnowstormManorGame({
 
       if (phaseRef.current !== 'playing') return;
 
+      if (
+        !inInput &&
+        (e.key === 'l' || e.key === 'L') &&
+        !showNotebook &&
+        !mobileMenuOpen &&
+        !showWineTrapPrompt
+      ) {
+        e.preventDefault();
+        setShowBacklog((v) => !v);
+        return;
+      }
+
       if (e.key === 'Tab') {
+        if (showBacklog || showWineTrapPrompt) return;
         e.preventDefault();
         setShowNotebook((v) => {
           if (!v && !muted) horrorAudio.playPaperRustle();
@@ -1516,6 +1638,7 @@ export function SnowstormManorGame({
     handleExitManor,
     mobileMenuOpen,
     muted,
+    showBacklog,
     showNotebook,
     showWineTrapPrompt,
     startHotspotCutscene,
@@ -2209,6 +2332,12 @@ export function SnowstormManorGame({
           bannerText: '🩸 血眼诡异从壁炉爬出！快逃向左右房门离开当前场景！',
         });
         pushToast('🩸 壁炉火焰骤灭！一个眼睛流血的诡异正嘶吼着向你扑来——快逃出房间！', 'info', 3400);
+        pushBacklogEntry({
+          speaker: '异象记录',
+          text: '壁炉火焰骤灭，血眼诡异从壁炉爬出并在暖厅展开追逐。',
+          chapter: '壁炉暖厅',
+          tag: 'system',
+        });
         return;
       }
 
@@ -2805,6 +2934,12 @@ export function SnowstormManorGame({
             <span className="hidden sm:inline">手账</span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="mystery"
+          />
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -2826,6 +2961,7 @@ export function SnowstormManorGame({
               cancelCinematicShot(liveRef.current.cinematicCam);
               resetHorrorChase(liveRef.current.chase, false);
               setActiveMinigame(null);
+              setShowBacklog(false);
               setPhase('lobby');
             }}
             className="px-btn"
@@ -2962,9 +3098,9 @@ export function SnowstormManorGame({
                       tone={isNarratorBeat ? 'sky' : 'wood'}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="mb-0.5 flex items-center justify-between gap-2">
+                      <div className="mb-0.5 flex items-center justify-between gap-1.5">
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                          className={`truncate rounded px-1.5 py-0.5 text-[0.86em] font-black ${
                             isNarratorBeat
                               ? 'bg-sky-500/20 text-sky-200'
                               : 'bg-[#3d2210] text-[#fef08a]'
@@ -2972,9 +3108,17 @@ export function SnowstormManorGame({
                         >
                           {resolvedSpeakerName}
                         </span>
-                        <span className="text-[0.8em] opacity-65">
-                          {isTypewriterDone ? '▼' : '…'}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <StoryBacklogTriggerButton
+                            count={backlog.count}
+                            onClick={() => setShowBacklog(true)}
+                            variant="compact"
+                            className="!px-1.5 !py-0.5 !text-[10px]"
+                          />
+                          <span className="text-[0.8em] opacity-65">
+                            {isTypewriterDone ? '▼' : '…'}
+                          </span>
+                        </div>
                       </div>
                       <p className="font-bold break-words">{typedText}</p>
                     </div>
@@ -3003,11 +3147,19 @@ export function SnowstormManorGame({
                     tone="amber"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between text-xs font-black text-amber-300">
-                      <span>{resolvedSpeakerName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                      </span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-300">
+                      <span className="truncate">{resolvedSpeakerName}</span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <StoryBacklogTriggerButton
+                          count={backlog.count}
+                          onClick={() => setShowBacklog(true)}
+                          variant="compact"
+                          className="!px-1.5 !py-0.5 !text-[10px]"
+                        />
+                        <span className="text-[10px] text-slate-400">
+                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                        </span>
+                      </div>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
                       {typedText}
@@ -3031,6 +3183,11 @@ export function SnowstormManorGame({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              <StoryBacklogTriggerButton
+                count={backlog.count}
+                onClick={() => setShowBacklog(true)}
+                variant="mystery"
+              />
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
@@ -3368,6 +3525,15 @@ export function SnowstormManorGame({
                       <span>手账（{sessionClues.length}/{MANOR_CLUES.length}）</span>
                     </span>
                   </button>
+                  <StoryBacklogTriggerButton
+                    count={backlog.count}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBacklog(true);
+                    }}
+                    variant="mystery"
+                    className="w-full justify-start"
+                  />
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
@@ -3396,6 +3562,7 @@ export function SnowstormManorGame({
                       cancelCinematicShot(liveRef.current.cinematicCam);
                       resetHorrorChase(liveRef.current.chase, false);
                       setActiveMinigame(null);
+                      setShowBacklog(false);
                       setPhase('lobby');
                     }}
                     className="px-btn !justify-start"
@@ -3588,6 +3755,14 @@ export function SnowstormManorGame({
 
       {renderNotebookModal()}
 
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        title="暴风雪山庄 · 雪松孤堡"
+        entries={backlog.entries}
+        theme="mystery"
+      />
+
       {/* 1-Step High-Risk Taboo Prompt for Dining Hall Poisoned Blackberry Wine Chalice */}
       {showWineTrapPrompt && (
         <div
@@ -3619,6 +3794,12 @@ export function SnowstormManorGame({
                     cancelCinematicShot(liveRef.current.cinematicCam);
                     resetHorrorChase(liveRef.current.chase, false);
                     setShowWineTrapPrompt(false);
+                    pushBacklogEntry({
+                      speaker: playerDisplayName,
+                      text: '抉择：未验毒便直接举杯尝了一口黑莓酒（触发禁忌死局）。',
+                      chapter: currentRoom.name,
+                      tag: 'choice',
+                    });
                     if (!muted) horrorAudio.playGlassChime();
                     setActiveDeathId('manor_poison_wine');
                   }}
@@ -3631,6 +3812,12 @@ export function SnowstormManorGame({
                   type="button"
                   onClick={() => {
                     setShowWineTrapPrompt(false);
+                    pushBacklogEntry({
+                      speaker: playerDisplayName,
+                      text: '抉择：冷静收手，拒绝饮用未验毒的黑莓酒杯。',
+                      chapter: currentRoom.name,
+                      tag: 'choice',
+                    });
                     pushToast('冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
                   }}
                   className="px-btn inline-flex !min-h-[34px] items-center justify-center gap-1.5"

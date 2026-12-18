@@ -103,6 +103,11 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 import { MysteryMinigameModal, type MysteryMinigameId } from './MysteryInteractiveMinigames';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import { PixelUiIcon } from './PixelUiIcons';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 
 export { loadGhostShipSave, isGhostShipCleared };
 
@@ -577,6 +582,8 @@ export function GhostShipMysteryGame({
 
   // Pearl Nautical Notebook modal, mobile menu & toasts
   const [showNotebook, setShowNotebook] = useState(false);
+  const [showBacklog, setShowBacklog] = useState(false);
+  const backlog = useStoryBacklog(240);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'crew'>('clues');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -623,6 +630,8 @@ export function GhostShipMysteryGame({
   activeDeathIdRef.current = activeDeathId;
   const showNotebookRef = useRef<boolean>(showNotebook);
   showNotebookRef.current = showNotebook;
+  const showBacklogRef = useRef<boolean>(showBacklog);
+  showBacklogRef.current = showBacklog;
   const sessionCluesRef = useRef<string[]>(sessionClues);
   sessionCluesRef.current = sessionClues;
   const sessionTestimoniesRef = useRef<string[]>(sessionTestimonies);
@@ -644,7 +653,11 @@ export function GhostShipMysteryGame({
   const vaultHatchRevealPlayedRef = useRef<boolean>(false);
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
-    showNotebook || activeMinigame !== null || activeDeathId !== null || mobileMenuOpen;
+    showNotebook ||
+    showBacklog ||
+    activeMinigame !== null ||
+    activeDeathId !== null ||
+    mobileMenuOpen;
 
   const shipDeathCount = useMemo(
     () =>
@@ -1219,12 +1232,15 @@ export function GhostShipMysteryGame({
       );
       activeHotspotRef.current = null;
       showNotebookRef.current = false;
+      showBacklogRef.current = false;
       modalOpenRef.current = false;
       phaseRef.current = 'playing';
       setDeckId('quarterdeck');
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
+      setShowBacklog(false);
+      backlog.clearEntries();
       setPhase('playing');
 
       if (resetSession || (initialClues.length === 0 && !initialHelm && !initialAstrolabe)) {
@@ -1251,7 +1267,7 @@ export function GhostShipMysteryGame({
         pushToast(`📖 继续航程 · ${resumedChapter.pill}`, 'info', 3000);
       }
     },
-    [applyBeatChoreography, clearTimers, launchCutscene, pushToast]
+    [applyBeatChoreography, backlog.clearEntries, clearTimers, launchCutscene, pushToast]
   );
 
   // ---- Launch Act 5 Sunrise Star-Tide Departure Finale ----
@@ -1282,6 +1298,12 @@ export function GhostShipMysteryGame({
   const finalizeVictoryEnding = useCallback(() => {
     const { save: updated, isFirstClear } = recordGhostShipClear();
     setSave(updated);
+    backlog.pushEntry({
+      speaker: '终章解锁',
+      text: `达成结局「${GHOST_SHIP_ENDING_META.title}」：${GHOST_SHIP_ENDING_META.subtitle}`,
+      chapter: GHOST_SHIP_DECKS.compass_vault.name,
+      tag: 'system',
+    });
     if (isFirstClear) {
       addTownHoneyCoins(GHOST_SHIP_LOBBY_META.firstClearReward);
       setEarnedFirstClearCoins(GHOST_SHIP_LOBBY_META.firstClearReward);
@@ -1297,7 +1319,7 @@ export function GhostShipMysteryGame({
       finaleTimerRef.current = null;
       setPhase('ending');
     }, 950);
-  }, [onCleared]);
+  }, [backlog.pushEntry, onCleared]);
 
   // ---- Trigger Hotspot (Narrative Clue, Crew Testimony, or Interactive Minigame) ----
   const startHotspotCutscene = useCallback(
@@ -1394,7 +1416,8 @@ export function GhostShipMysteryGame({
   const handleMinigameComplete = useCallback(
     (gameId: MysteryMinigameId) => {
       activeMinigameRef.current = null;
-      modalOpenRef.current = showNotebookRef.current || activeDeathIdRef.current !== null;
+      modalOpenRef.current =
+        showNotebookRef.current || showBacklogRef.current || activeDeathIdRef.current !== null;
       setActiveMinigame(null);
 
       if (gameId === 'ship_morse_lamp') {
@@ -1422,6 +1445,12 @@ export function GhostShipMysteryGame({
           'unlock',
           4600
         );
+        backlog.pushEntry({
+          speaker: '船首信号灯',
+          text: '船首摩斯信号应答成功，暗海深处幽灵战舰齐闪回电：「冥海已认主，星潮静候破晓！」',
+          chapter: GHOST_SHIP_DECKS.quarterdeck.name,
+          tag: 'clue',
+        });
         return;
       }
 
@@ -1438,6 +1467,15 @@ export function GhostShipMysteryGame({
           setSessionClues(nextClues);
           sessionCluesRef.current = nextClues;
           setSave(recordGhostShipClue('wheel_notch_clue'));
+          const helmClue = GHOST_SHIP_CLUES.find((c) => c.id === 'wheel_notch_clue');
+          if (helmClue) {
+            backlog.pushEntry({
+              speaker: '航海铁证',
+              text: `收录铁证【${helmClue.title}】：${helmClue.summary}`,
+              chapter: helmClue.deckLabel,
+              tag: 'clue',
+            });
+          }
         }
 
         const s = liveRef.current;
@@ -1470,6 +1508,15 @@ export function GhostShipMysteryGame({
           setSessionClues(nextClues);
           sessionCluesRef.current = nextClues;
           setSave(recordGhostShipClue('star_chart_pin'));
+          const starClue = GHOST_SHIP_CLUES.find((c) => c.id === 'star_chart_pin');
+          if (starClue) {
+            backlog.pushEntry({
+              speaker: '航海铁证',
+              text: `收录铁证【${starClue.title}】：${starClue.summary}`,
+              chapter: starClue.deckLabel,
+              tag: 'clue',
+            });
+          }
         }
 
         const s = liveRef.current;
@@ -1492,12 +1539,13 @@ export function GhostShipMysteryGame({
         launchCutscene('astrolabe_postgame', ASTROLABE_ALIGNED_BEATS, null);
       }
     },
-    [launchCutscene, pushToast]
+    [backlog.pushEntry, launchCutscene, pushToast]
   );
 
   const handleMinigameClose = useCallback(() => {
     activeMinigameRef.current = null;
-    modalOpenRef.current = showNotebookRef.current || activeDeathIdRef.current !== null;
+    modalOpenRef.current =
+      showNotebookRef.current || showBacklogRef.current || activeDeathIdRef.current !== null;
     stageModeRef.current = 'explore';
     setActiveMinigame(null);
     setStageMode('explore');
@@ -1513,7 +1561,8 @@ export function GhostShipMysteryGame({
     if (
       activeMinigameRef.current !== null ||
       activeDeathIdRef.current !== null ||
-      showNotebookRef.current
+      showNotebookRef.current ||
+      showBacklogRef.current
     ) {
       return;
     }
@@ -1697,6 +1746,12 @@ export function GhostShipMysteryGame({
         const clueMeta = GHOST_SHIP_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
           pushToast(`🧭 铁证收录 · ${clueMeta.title}`, 'clue', 3400);
+          backlog.pushEntry({
+            speaker: '航海铁证',
+            text: `收录铁证【${clueMeta.title}】：${clueMeta.summary}`,
+            chapter: clueMeta.deckLabel,
+            tag: 'clue',
+          });
         }
       }
 
@@ -1708,6 +1763,12 @@ export function GhostShipMysteryGame({
         const tMeta = GHOST_SHIP_CREW_RECORDS.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
           pushToast(`💬 证言已归档：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          backlog.pushEntry({
+            speaker: '船员证言归档',
+            text: `已归档 ${tMeta.name}（${tMeta.role}）的关键证言。`,
+            chapter: tMeta.deckLabel,
+            tag: 'clue',
+          });
         }
       }
 
@@ -1789,6 +1850,7 @@ export function GhostShipMysteryGame({
     setStageMode('explore');
   }, [
     applyBeatChoreography,
+    backlog.pushEntry,
     finalizeVictoryEnding,
     launchCutscene,
     pushToast,
@@ -1813,12 +1875,31 @@ export function GhostShipMysteryGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / Esc) ----
+  // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    const isPlayer = currentBeat.speakerId === 'player';
+    const isNarrator = currentBeat.speakerId === 'narrator';
+    backlog.pushEntry({
+      speaker: isPlayer ? playerDisplayName : (currentBeat.speakerName || '旁白'),
+      speakerId: isPlayer || isNarrator ? undefined : currentBeat.speakerId,
+      text: currentBeat.text,
+      chapter: currentDeck.name,
+      tag: 'dialogue',
+    });
+  }, [phase, stageMode, currentBeat, currentDeck, playerDisplayName, backlog.pushEntry]);
+
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
         if (activeDeathId !== null) {
+          return;
+        }
+        if (showBacklog) {
+          e.preventDefault();
+          setShowBacklog(false);
           return;
         }
         if (activeMinigame !== null) {
@@ -1842,7 +1923,26 @@ export function GhostShipMysteryGame({
 
       if (phaseRef.current !== 'playing') return;
 
-      if (e.key === 'Tab' && activeMinigame === null && activeDeathId === null) {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if (!inInput && (e.key === 'l' || e.key === 'L')) {
+        if (
+          activeMinigame !== null ||
+          activeDeathId !== null ||
+          showNotebook ||
+          mobileMenuOpen
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setShowBacklog((v) => !v);
+        return;
+      }
+
+      if (e.key === 'Tab' && activeMinigame === null && activeDeathId === null && !showBacklog) {
         e.preventDefault();
         if (!mutedRef.current) horrorAudio.playPaperRustle();
         setShowNotebook((v) => !v);
@@ -1917,6 +2017,7 @@ export function GhostShipMysteryGame({
     handleExitShip,
     handleMinigameClose,
     mobileMenuOpen,
+    showBacklog,
     showNotebook,
     startHotspotCutscene,
   ]);
@@ -2400,6 +2501,12 @@ export function GhostShipMysteryGame({
           if (!helmCalibratedRef.current) {
             cancelCinematicShot(s.cinematicCam);
             if (!mutedRef.current) horrorAudio.playTabooWarning();
+            backlog.pushEntry({
+              speaker: '禁忌记录',
+              text: '触发 16+ 禁忌死局：误触特使血封木箱，沉船怨念反噬，时光回溯。',
+              chapter: GHOST_SHIP_DECKS[s.deckId].name,
+              tag: 'system',
+            });
             setActiveDeathId('ship_cursed_chest');
           } else {
             if (!mutedRef.current) horrorAudio.playMetalClank();
@@ -2409,6 +2516,12 @@ export function GhostShipMysteryGame({
           if (!astrolabeAlignedRef.current) {
             cancelCinematicShot(s.cinematicCam);
             if (!mutedRef.current) horrorAudio.playTabooWarning();
+            backlog.pushEntry({
+              speaker: '禁忌记录',
+              text: '触发 16+ 禁忌死局：底舱暗阀失控，深渊铁链拖入暗海，时光回溯。',
+              chapter: GHOST_SHIP_DECKS[s.deckId].name,
+              tag: 'system',
+            });
             setActiveDeathId('ship_abyssal_chains');
           } else {
             if (!mutedRef.current) horrorAudio.playMetalClank();
@@ -3024,6 +3137,12 @@ export function GhostShipMysteryGame({
             <span className="hidden sm:inline">手账</span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="mystery"
+          />
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -3198,9 +3317,16 @@ export function GhostShipMysteryGame({
                         >
                           {resolvedSpeakerName}
                         </span>
-                        <span className="text-[0.8em] opacity-65">
-                          {isTypewriterDone ? '▼' : '…'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <StoryBacklogTriggerButton
+                            count={backlog.count}
+                            onClick={() => setShowBacklog(true)}
+                            variant="compact"
+                          />
+                          <span className="text-[0.8em] opacity-65">
+                            {isTypewriterDone ? '▼' : '…'}
+                          </span>
+                        </div>
                       </div>
                       <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
                     </div>
@@ -3235,11 +3361,18 @@ export function GhostShipMysteryGame({
                     tone="sky"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between text-xs font-black text-cyan-300">
+                    <div className="flex items-center justify-between gap-2 text-xs font-black text-cyan-300">
                       <span>{resolvedSpeakerName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <StoryBacklogTriggerButton
+                          count={backlog.count}
+                          onClick={() => setShowBacklog(true)}
+                          variant="compact"
+                        />
+                        <span className="text-[10px] text-slate-400">
+                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                        </span>
+                      </div>
                     </div>
                     <p
                       className="mt-1 font-bold break-words whitespace-pre-wrap text-slate-50"
@@ -3449,6 +3582,16 @@ export function GhostShipMysteryGame({
                     {sessionClues.length}/{GHOST_SHIP_CLUES.length}
                   </span>
                 </button>
+
+                <StoryBacklogTriggerButton
+                  count={backlog.count}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowBacklog(true);
+                  }}
+                  variant="mystery"
+                  className="w-full justify-center py-1.5"
+                />
 
                 {stageMode === 'explore' && deckId === 'quarterdeck' && (
                   <button
@@ -3906,6 +4049,14 @@ export function GhostShipMysteryGame({
 
       {renderNotebookModal()}
 
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        title="幽灵帆船 · 珍珠星潮号"
+        entries={backlog.entries}
+        theme="mystery"
+      />
+
       <MysteryMinigameModal
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
@@ -3917,7 +4068,8 @@ export function GhostShipMysteryGame({
         character={character}
         onRetry={() => {
           activeDeathIdRef.current = null;
-          modalOpenRef.current = showNotebookRef.current || activeMinigameRef.current !== null;
+          modalOpenRef.current =
+            showNotebookRef.current || showBacklogRef.current || activeMinigameRef.current !== null;
           setActiveDeathId(null);
           setRecordedDeaths(loadHorrorDeaths());
         }}

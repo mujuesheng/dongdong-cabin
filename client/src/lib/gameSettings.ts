@@ -9,12 +9,15 @@ export const GAME_SETTINGS_STORAGE_KEY = 'furry_town_settings_v1';
 export const GAME_SETTINGS_CHANGED_EVENT = 'furrytown:settings-changed';
 
 export type TypewriterSpeedMode = 'normal' | 'fast' | 'instant';
+export type InputPromptMode = 'auto' | 'keyboard' | 'xbox' | 'playstation';
 
 export interface GameSettings {
   weatherParticlesEnabled: boolean;
   screenShakeEnabled: boolean;
   showFpsCounter: boolean;
   typewriterSpeed: TypewriterSpeedMode;
+  inputPromptMode: InputPromptMode;
+  autoRealTimeSky: boolean;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
@@ -22,6 +25,8 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   screenShakeEnabled: true,
   showFpsCounter: false,
   typewriterSpeed: 'normal',
+  inputPromptMode: 'auto',
+  autoRealTimeSky: false,
 };
 
 let cachedSettings: GameSettings | null = null;
@@ -42,6 +47,13 @@ export function loadGameSettings(): GameSettings {
       parsed?.typewriterSpeed === 'fast' || parsed?.typewriterSpeed === 'instant'
         ? parsed.typewriterSpeed
         : 'normal';
+    const inputPromptMode: InputPromptMode =
+      parsed?.inputPromptMode === 'keyboard' ||
+      parsed?.inputPromptMode === 'xbox' ||
+      parsed?.inputPromptMode === 'playstation' ||
+      parsed?.inputPromptMode === 'auto'
+        ? parsed.inputPromptMode
+        : 'auto';
     cachedSettings = {
       weatherParticlesEnabled:
         typeof parsed?.weatherParticlesEnabled === 'boolean'
@@ -56,6 +68,11 @@ export function loadGameSettings(): GameSettings {
           ? parsed.showFpsCounter
           : false,
       typewriterSpeed: speed,
+      inputPromptMode,
+      autoRealTimeSky:
+        typeof parsed?.autoRealTimeSky === 'boolean'
+          ? parsed.autoRealTimeSky
+          : false,
     };
     return cachedSettings;
   } catch {

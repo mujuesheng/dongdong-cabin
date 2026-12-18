@@ -96,6 +96,11 @@ import {
   type MysteryMinigameId,
 } from './MysteryInteractiveMinigames';
 import { PixelUiIcon } from './PixelUiIcons';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 
 export interface MidnightTrainGameProps {
   character: CharacterConfig;
@@ -327,6 +332,8 @@ export function MidnightTrainGame({
   const [manualTab, setManualTab] = useState<'rules' | 'notes'>('rules');
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
+  const [showBacklog, setShowBacklog] = useState(false);
+  const backlog = useStoryBacklog(240);
   const [showHints, setShowHints] = useState(false);
   const [showWayfinder, setShowWayfinder] = useState(true);
   const [otherworldUnlocked, setOtherworldUnlocked] = useState(false);
@@ -392,6 +399,7 @@ export function MidnightTrainGame({
   modalOpenRef.current =
     showManual ||
     showArchive ||
+    showBacklog ||
     loungeOpen ||
     activeMinigame !== null ||
     activeDeathId !== null ||
@@ -793,10 +801,12 @@ export function MidnightTrainGame({
       setActiveDeathId(null);
       setShowManual(false);
       setShowArchive(false);
+      setShowBacklog(false);
+      backlog.clearEntries();
       setPhase('playing');
       enterCarriage(startIdx, false);
     },
-    [clearTimers, enterCarriage]
+    [backlog.clearEntries, clearTimers, enterCarriage]
   );
 
   // ---- Physical Animated Mechanisms & Cinematic Close-Up Camera ----
@@ -902,9 +912,16 @@ export function MidnightTrainGame({
       s.keyRight = false;
       s.playerWalking = false;
       if (!muted) horrorAudio.playTabooWarning();
+      const ch = getK404Chapter(s.carriageIndex);
+      backlog.pushEntry({
+        speaker: '禁忌记录',
+        text: `触发 16+ 禁忌死局（${deathId}），时光倒流回溯。`,
+        chapter: `${ch.code} · ${ch.name}`,
+        tag: 'system',
+      });
       setActiveDeathId(deathId);
     },
-    [muted]
+    [backlog.pushEntry, muted]
   );
 
   const handleDeathRetry = useCallback(() => {
@@ -945,6 +962,13 @@ export function MidnightTrainGame({
 
     const updated = recordTrainEnding('dawn', 100);
     setSave(updated);
+    const ch = getK404Chapter(s.carriageIndex);
+    backlog.pushEntry({
+      speaker: '终章解锁',
+      text: `达成结局「${endingCfg.title}」：${endingCfg.subtitle}`,
+      chapter: `${ch.code} · ${ch.name}`,
+      tag: 'system',
+    });
     if (reward > 0) {
       addTownHoneyCoins(reward);
     }
@@ -958,7 +982,7 @@ export function MidnightTrainGame({
       dawnTimerRef.current = null;
       setPhase('ending');
     }, 1500);
-  }, [exitTrainOtherworld, muted, onRailwayUnlocked]);
+  }, [backlog.pushEntry, exitTrainOtherworld, muted, onRailwayUnlocked]);
 
   // ---- Helper: Finalize an inspected clue and check carriage clear ----
   const finalizeInspectedClue = useCallback(
@@ -1077,11 +1101,19 @@ export function MidnightTrainGame({
       }
 
       // Unlock linked truth note & anomaly entry organically
+      const clueChapter = getK404Chapter(s.carriageIndex);
+      const clueChapterLabel = `${clueChapter.code} · ${clueChapter.name}`;
       if (clue.noteId) {
         setCollectedNotes((prev) => (prev.includes(clue.noteId!) ? prev : [...prev, clue.noteId!]));
         const note = TRUTH_NOTES.find((n) => n.id === clue.noteId);
         if (note) {
           pushToast(`✏️ 已收录批注：${note.title}`, 'good', 3200);
+          backlog.pushEntry({
+            speaker: '真相批注',
+            text: `收录批注【${note.title}】：${note.text}`,
+            chapter: clueChapterLabel,
+            tag: 'clue',
+          });
         }
       }
       if (clue.anomalyId) {
@@ -1092,6 +1124,12 @@ export function MidnightTrainGame({
           const entry = TRAIN_ANOMALIES.find((a) => a.id === clue.anomalyId);
           if (entry) {
             pushToast(`📖 录入档案 ${entry.code}：${entry.title}`, 'anomaly', 3200);
+            backlog.pushEntry({
+              speaker: '怪谈异常档案',
+              text: `录入异常档案 ${entry.code} · ${entry.title}`,
+              chapter: clueChapterLabel,
+              tag: 'clue',
+            });
           }
         }
       }
@@ -1109,7 +1147,7 @@ export function MidnightTrainGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography, enterTrainOtherworld, muted, pushToast]
+    [applyBeatChoreography, backlog.pushEntry, enterTrainOtherworld, muted, pushToast]
   );
 
   // ---- Bespoke Tactile Minigame Completion Handlers ----
@@ -1385,12 +1423,31 @@ export function MidnightTrainGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
+  // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    const isPlayer = currentBeat.speakerId === 'player';
+    const isNarrator = currentBeat.speakerId === 'narrator';
+    backlog.pushEntry({
+      speaker: isPlayer ? playerDisplayName : (currentBeat.speakerName || '旁白'),
+      speakerId: isPlayer || isNarrator ? undefined : currentBeat.speakerId,
+      text: currentBeat.text,
+      chapter: `${currentChapter.code} · ${currentChapter.name}`,
+      tag: 'dialogue',
+    });
+  }, [phase, stageMode, currentBeat, currentChapter, playerDisplayName, backlog.pushEntry]);
+
   // ---- Keyboard Controls ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
         if (activeDeathId !== null) return;
+        if (showBacklog) {
+          e.preventDefault();
+          setShowBacklog(false);
+          return;
+        }
         if (activeMinigame !== null) {
           e.preventDefault();
           handleMinigameClose();
@@ -1426,8 +1483,29 @@ export function MidnightTrainGame({
 
       if (phaseRef.current !== 'playing') return;
 
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if (!inInput && (e.key === 'l' || e.key === 'L')) {
+        if (
+          activeMinigame !== null ||
+          activeDeathId !== null ||
+          loungeOpen ||
+          showManual ||
+          showArchive ||
+          mobileMenuOpen
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setShowBacklog((v) => !v);
+        return;
+      }
+
       if (e.key === 'Tab') {
-        if (activeMinigame !== null || activeDeathId !== null) return;
+        if (activeMinigame !== null || activeDeathId !== null || showBacklog) return;
         e.preventDefault();
         setShowManual((v) => {
           if (!v && !muted) horrorAudio.playPaperRustle();
@@ -1518,6 +1596,7 @@ export function MidnightTrainGame({
     muted,
     returnZone,
     showArchive,
+    showBacklog,
     showManual,
     startClueCutscene,
   ]);
@@ -2712,6 +2791,12 @@ export function MidnightTrainGame({
             <span className="hidden sm:inline">档案</span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="mystery"
+          />
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -2923,9 +3008,16 @@ export function MidnightTrainGame({
                         >
                           {resolvedSpeakerName}
                         </span>
-                        <span className="text-[0.8em] opacity-65">
-                          {isTypewriterDone ? '▼' : '…'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <StoryBacklogTriggerButton
+                            count={backlog.count}
+                            onClick={() => setShowBacklog(true)}
+                            variant="compact"
+                          />
+                          <span className="text-[0.8em] opacity-65">
+                            {isTypewriterDone ? '▼' : '…'}
+                          </span>
+                        </div>
                       </div>
                       <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
                     </div>
@@ -2957,11 +3049,18 @@ export function MidnightTrainGame({
                     tone="amber"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                    <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-300">
                       <span>{resolvedSpeakerName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <StoryBacklogTriggerButton
+                          count={backlog.count}
+                          onClick={() => setShowBacklog(true)}
+                          variant="compact"
+                        />
+                        <span className="text-[10px] text-slate-400">
+                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                        </span>
+                      </div>
                     </div>
                     <p
                       className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
@@ -3219,6 +3318,16 @@ export function MidnightTrainGame({
                     {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}
                   </span>
                 </button>
+
+                <StoryBacklogTriggerButton
+                  count={backlog.count}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowBacklog(true);
+                  }}
+                  variant="mystery"
+                  className="w-full justify-center py-1.5"
+                />
 
                 <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                   <button
@@ -3544,6 +3653,14 @@ export function MidnightTrainGame({
 
       {renderManualModal()}
       {renderArchiveModal()}
+
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        title="K404 午夜诡异列车"
+        entries={backlog.entries}
+        theme="mystery"
+      />
 
       <MysteryMinigameModal
         gameId={activeMinigame}

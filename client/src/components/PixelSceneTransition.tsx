@@ -18,7 +18,15 @@ export interface PixelSceneTransitionProps {
   revealMs?: number;
 }
 
-const IRIS_ZONES: ReadonlySet<string> = new Set(['dungeon', 'dorm']);
+const IRIS_ZONES: ReadonlySet<string> = new Set([
+  'dungeon',
+  'dorm',
+  'seaside',
+  'aurora',
+  'maple_town',
+  'coral_island',
+  'zoo_plaza',
+]);
 
 const FLASH_WIPE_ZONES: ReadonlySet<string> = new Set([
   'train',
@@ -33,10 +41,24 @@ const FLASH_WIPE_ZONES: ReadonlySet<string> = new Set([
   'story_theater',
 ]);
 
+const SHUTTER_ZONES: ReadonlySet<string> = new Set([
+  'courtyard',
+  'living',
+  'loft',
+  'sunroom',
+  'ramen_interior',
+  'tavern_interior',
+  'seaside_cafe',
+  'lighthouse_interior',
+  'arcade_hall',
+  'story_hub',
+]);
+
 /** Pick the appropriate 16-bit transition style based on destination zone id. */
 export function getPixelTransitionKind(zoneId: string): PixelTransitionKind {
   if (IRIS_ZONES.has(zoneId)) return 'iris';
   if (FLASH_WIPE_ZONES.has(zoneId)) return 'flash_wipe';
+  if (SHUTTER_ZONES.has(zoneId)) return 'shutter';
   return 'shutter';
 }
 
@@ -58,12 +80,12 @@ export function getPixelTransitionTiming(
   }
   switch (kind) {
     case 'iris':
-      return { coverMs: 125, revealMs: 175 };
+      return { coverMs: 120, revealMs: 165 };
     case 'flash_wipe':
-      return { coverMs: 120, revealMs: 160 };
+      return { coverMs: 115, revealMs: 155 };
     case 'shutter':
     default:
-      return { coverMs: 115, revealMs: 150 };
+      return { coverMs: 110, revealMs: 145 };
   }
 }
 
@@ -107,12 +129,14 @@ const TRANSITION_STYLES = `
 .px-shutter-slat-cover {
   transform-origin: top center;
   transform: scaleY(0);
-  animation: px-shutter-cover var(--px-slat-dur, 82ms) steps(5, end) var(--px-slat-delay, 0ms) forwards;
+  backface-visibility: hidden;
+  animation: px-shutter-cover var(--px-slat-dur, 78ms) steps(5, end) var(--px-slat-delay, 0ms) forwards;
 }
 .px-shutter-slat-reveal {
   transform-origin: bottom center;
   transform: scaleY(1);
-  animation: px-shutter-reveal var(--px-slat-dur, 114ms) steps(6, end) var(--px-slat-delay, 0ms) forwards;
+  backface-visibility: hidden;
+  animation: px-shutter-reveal var(--px-slat-dur, 108ms) steps(6, end) var(--px-slat-delay, 0ms) forwards;
 }
 
 /* ── 2. IRIS: Stepped Concentric Pixel Diamond + Square Frame ───────────── */
@@ -182,14 +206,14 @@ const TRANSITION_STYLES = `
   100% { opacity: 0; transform: scale(1.12); }
 }
 
-.px-iris-ink-cover    { animation: px-iris-ink-cover    var(--px-cover-dur, 118ms) steps(1, end) forwards; }
-.px-iris-ink-reveal   { animation: px-iris-ink-reveal   var(--px-reveal-dur, 175ms) steps(1, end) forwards; }
-.px-iris-violet-cover { animation: px-iris-violet-cover var(--px-cover-dur, 118ms) steps(1, end) forwards; }
-.px-iris-violet-reveal{ animation: px-iris-violet-reveal var(--px-reveal-dur, 175ms) steps(1, end) forwards; }
-.px-iris-gold-cover   { animation: px-iris-gold-cover   var(--px-cover-dur, 118ms) steps(1, end) forwards; }
-.px-iris-gold-reveal  { animation: px-iris-gold-reveal  var(--px-reveal-dur, 175ms) steps(1, end) forwards; }
-.px-iris-frame-cover  { animation: px-iris-frame-cover  var(--px-cover-dur, 118ms) steps(4, end) forwards; }
-.px-iris-frame-reveal { animation: px-iris-frame-reveal var(--px-reveal-dur, 175ms) steps(4, end) forwards; }
+.px-iris-ink-cover    { will-change: clip-path; animation: px-iris-ink-cover    var(--px-cover-dur, 114ms) steps(1, end) forwards; }
+.px-iris-ink-reveal   { will-change: clip-path; animation: px-iris-ink-reveal   var(--px-reveal-dur, 165ms) steps(1, end) forwards; }
+.px-iris-violet-cover { will-change: clip-path; animation: px-iris-violet-cover var(--px-cover-dur, 114ms) steps(1, end) forwards; }
+.px-iris-violet-reveal{ will-change: clip-path; animation: px-iris-violet-reveal var(--px-reveal-dur, 165ms) steps(1, end) forwards; }
+.px-iris-gold-cover   { will-change: clip-path; animation: px-iris-gold-cover   var(--px-cover-dur, 114ms) steps(1, end) forwards; }
+.px-iris-gold-reveal  { will-change: clip-path; animation: px-iris-gold-reveal  var(--px-reveal-dur, 165ms) steps(1, end) forwards; }
+.px-iris-frame-cover  { animation: px-iris-frame-cover  var(--px-cover-dur, 114ms) steps(4, end) forwards; }
+.px-iris-frame-reveal { animation: px-iris-frame-reveal var(--px-reveal-dur, 165ms) steps(4, end) forwards; }
 
 /* ── 3. FLASH WIPE: Stepped Ink-Dither Curtain + Amber-Crimson Lantern Edge ─ */
 @keyframes px-wipe-cover {
@@ -312,6 +336,7 @@ export function PixelSceneTransition({
   const rootVars = {
     '--px-cover-dur': `${effectiveCoverDur}ms`,
     '--px-reveal-dur': `${resolvedRevealMs}ms`,
+    contain: 'strict',
   } as CSSProperties;
 
   return (
@@ -320,7 +345,7 @@ export function PixelSceneTransition({
       <div
         aria-hidden="true"
         style={rootVars}
-        className="pointer-events-none fixed inset-0 z-[9990] overflow-hidden select-none"
+        className="pointer-events-none fixed inset-0 z-[9990] isolate overflow-hidden select-none"
       >
         {reducedMotion ? (
           <div
@@ -536,7 +561,7 @@ export function PixelSceneTransition({
             }`}
           >
             <div
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold tracking-wider whitespace-nowrap sm:text-xs"
+              className="inline-flex items-center gap-2 px-2.5 py-1 text-[11px] font-bold tracking-wider whitespace-nowrap sm:text-xs"
               style={{
                 backgroundColor: '#120c18',
                 color: accent.text,
@@ -546,10 +571,32 @@ export function PixelSceneTransition({
                   '"JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace',
               }}
             >
-              <span style={{ color: accent.arrow }} aria-hidden="true">
-                ▶
+              {/* Crisp 16-bit stepped pixel diamond emblem (zero OS emojis) */}
+              <span
+                aria-hidden="true"
+                className="relative inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center"
+              >
+                <span
+                  className="block h-2 w-2 rotate-45"
+                  style={{
+                    backgroundColor: accent.arrow,
+                    boxShadow: `0 0 0 1px ${accent.inner}`,
+                  }}
+                />
+                <span
+                  className="absolute h-[3px] w-[3px]"
+                  style={{ backgroundColor: '#120c18' }}
+                />
               </span>
               <span>前往 · {label}</span>
+              <span
+                aria-hidden="true"
+                className="inline-block h-1.5 w-1.5 shrink-0"
+                style={{
+                  backgroundColor: accent.border,
+                  boxShadow: `inset 1px 1px 0 ${accent.arrow}`,
+                }}
+              />
             </div>
           </div>
         ) : null}

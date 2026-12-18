@@ -1,8 +1,26 @@
 /**
  * Native W3C Gamepad API Engine for 《福瑞小镇》 (Furry Town)
- * Supports Xbox / PlayStation / Nintendo Switch / Steam Deck standard controllers
+ * Supports Xbox / DualSense / PlayStation / Nintendo Switch / Steam Deck standard controllers,
+ * edge-triggered synthetic KeyboardEvent translation bound to user keybinds,
  * plus a deterministic `window.__FURRY_VIRTUAL_GAMEPAD__` test override hook.
  */
+
+import {
+  loadKeybinds,
+  type InputCode,
+  type KeybindMap,
+  type KeybindSlots,
+} from './keybinds';
+
+export const GAMEPAD_CONNECTION_EVENT = 'furrytown:gamepad-connection';
+
+export type GamepadLayout = 'xbox' | 'playstation' | 'switch' | 'generic';
+
+export interface ConnectedGamepadInfo {
+  connected: boolean;
+  name: string;
+  layout: GamepadLayout;
+}
 
 export type GamepadButtonAction =
   | 'confirm'   // A / Cross (button 0)
@@ -36,8 +54,7 @@ export interface GamepadSnapshot {
   navRight: boolean;
 }
 
-export interface GamepadConnectionInfo {
-  connected: boolean;
+export interface GamepadConnectionInfo extends ConnectedGamepadInfo {
   padName: string;
 }
 
@@ -58,11 +75,119 @@ declare global {
 }
 
 export const STICK_DEADZONE = 0.22;
+export const SYNTH_STICK_DEADZONE = 0.28;
 export const TRIGGER_THRESHOLD = 0.35;
 const NAV_AXIS_THRESHOLD = 0.5;
 const NAV_INITIAL_DELAY_MS = 320;
 const NAV_REPEAT_INTERVAL_MS = 120;
 const CONNECTION_WATCH_INTERVAL_MS = 250;
+const KEYBIND_REFRESH_INTERVAL_MS = 600;
+
+interface KeyDescriptor {
+  key: string;
+  code: string;
+}
+
+export function detectGamepadLayout(id: string): GamepadLayout {
+  const lower = (id || '').toLowerCase();
+  if (/dualsense|dualshock|sony|054c|playstation/.test(lower)) {
+    return 'playstation';
+  }
+  if (/nintendo|pro controller|joy-con|057e/.test(lower)) {
+    return 'switch';
+  }
+  if (/xbox|xinput|microsoft|045e/.test(lower)) {
+    return 'xbox';
+  }
+  return 'generic';
+}
+
+function inputCodeToKeyDescriptor(
+  input: InputCode | null,
+  fallback: KeyDescriptor,
+): KeyDescriptor {
+  if (!input || input.startsWith('mouse')) return fallback;
+  switch (input) {
+    case ' ':
+      return { key: ' ', code: 'Space' };
+    case 'shift':
+      return { key: 'Shift', code: 'ShiftLeft' };
+    case 'control':
+      return { key: 'Control', code: 'ControlLeft' };
+    case 'alt':
+      return { key: 'Alt', code: 'AltLeft' };
+    case 'escape':
+      return { key: 'Escape', code: 'Escape' };
+    case 'enter':
+      return { key: 'Enter', code: 'Enter' };
+    case 'tab':
+      return { key: 'Tab', code: 'Tab' };
+    case 'backspace':
+      return { key: 'Backspace', code: 'Backspace' };
+    case 'arrowup':
+      return { key: 'ArrowUp', code: 'ArrowUp' };
+    case 'arrowdown':
+      return { key: 'ArrowDown', code: 'ArrowDown' };
+    case 'arrowleft':
+      return { key: 'ArrowLeft', code: 'ArrowLeft' };
+    case 'arrowright':
+      return { key: 'ArrowRight', code: 'ArrowRight' };
+    default: {
+      if (input.length === 1) {
+        if (input >= 'a' && input <= 'z') {
+          return { key: input, code: `Key${input.toUpperCase()}` };
+        }
+        if (input >= '0' && input <= '9') {
+          return { key: input, code: `Digit${input}` };
+        }
+      }
+      return fallback;
+    }
+  }
+}
+
+function resolveActionKey(
+  slots: KeybindSlots | undefined,
+  fallback: KeyDescriptor,
+): KeyDescriptor {
+  if (!slots) return fallback;
+  for (const slot of slots) {
+    if (slot && !slot.startsWith('mouse')) {
+      return inputCodeToKeyDescriptor(slot, fallback);
+    }
+  }
+  return fallback;
+}
+
+function isEditableElementFocused(): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement as HTMLElement | null;
+  if (!active) return false;
+  const tag = active.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    active.isContentEditable
+  );
+}
+
+function hasOpenDialog(): boolean {
+  if (typeof document === 'undefined') return false;
+  return Boolean(document.querySelector('[role="dialog"]'));
+}
+
+function isRawButtonDown(pad: Gamepad, index: number, analogThreshold = 0.5): boolean {
+  const btn = pad.buttons?.[index];
+  if (!btn) return false;
+  if (index === 6 || index === 7) {
+    if (typeof btn.value === 'number' && btn.value > 0) {
+      return btn.value >= TRIGGER_THRESHOLD;
+    }
+    return Boolean(btn.pressed);
+  }
+  return Boolean(btn.pressed || (typeof btn.value === 'number' && btn.value >= analogThreshold));
+}
 
 const ALL_BUTTON_ACTIONS: readonly GamepadButtonAction[] = [
   'confirm',
@@ -202,6 +327,14 @@ class GamepadEngine {
   private connWatchTimer: number | null = null;
   private nativeEventsBound = false;
 
+  // Edge-triggered synthetic keyboard bridge (strictly 0 idle RAF when no gamepad connected)
+  private synthStarted = false;
+  private synthRafId: number | null = null;
+  private synthSafetyBound = false;
+  private heldSynthKeys = new Map<string, KeyDescriptor>();
+  private cachedKeybinds: KeybindMap | null = null;
+  private keybindsLoadedAt = 0;
+
   private lastConnected = false;
   private lastConnectedPadName = '';
 
@@ -217,21 +350,29 @@ class GamepadEngine {
     const virtual = readVirtualGamepad();
     if (virtual !== undefined) {
       if (virtual.connected === false) {
-        return { connected: false, padName: '' };
+        return { connected: false, padName: '', name: '', layout: 'generic' };
       }
       const name = typeof virtual.name === 'string' && virtual.name.trim()
         ? virtual.name.trim()
         : 'Virtual Gamepad';
-      return { connected: true, padName: name };
+      return {
+        connected: true,
+        padName: name,
+        name,
+        layout: detectGamepadLayout(name),
+      };
     }
     const nativePad = readNativeGamepad();
     if (nativePad) {
+      const name = nativePad.id?.trim() || 'Standard Gamepad';
       return {
         connected: true,
-        padName: nativePad.id?.trim() || 'Standard Gamepad',
+        padName: name,
+        name,
+        layout: detectGamepadLayout(name),
       };
     }
-    return { connected: false, padName: '' };
+    return { connected: false, padName: '', name: '', layout: 'generic' };
   }
 
   private emitConnectionChange(info: GamepadConnectionInfo): void {
@@ -245,6 +386,17 @@ class GamepadEngine {
         }
       }
     }
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent<GamepadConnectionInfo>(GAMEPAD_CONNECTION_EVENT, {
+            detail: info,
+          }),
+        );
+      } catch {
+        // ignore event dispatch errors in restricted environments
+      }
+    }
   }
 
   private checkConnectionTransition(connected: boolean, padName: string): void {
@@ -253,17 +405,32 @@ class GamepadEngine {
       this.lastConnected = connected;
       if (connected) {
         this.lastConnectedPadName = padName;
-        this.emitConnectionChange({ connected: true, padName });
+        this.emitConnectionChange({
+          connected: true,
+          padName,
+          name: padName,
+          layout: detectGamepadLayout(padName),
+        });
       } else {
         const departedName = prevName || padName || 'Standard Gamepad';
         this.lastConnectedPadName = '';
-        this.emitConnectionChange({ connected: false, padName: departedName });
+        this.emitConnectionChange({
+          connected: false,
+          padName: departedName,
+          name: departedName,
+          layout: detectGamepadLayout(departedName),
+        });
       }
       return;
     }
     if (connected && padName && padName !== this.lastConnectedPadName) {
       this.lastConnectedPadName = padName;
-      this.emitConnectionChange({ connected: true, padName });
+      this.emitConnectionChange({
+        connected: true,
+        padName,
+        name: padName,
+        layout: detectGamepadLayout(padName),
+      });
     }
   }
 
@@ -300,6 +467,242 @@ class GamepadEngine {
   public getConnectedGamepadName(): string | null {
     const info = this.resolveCurrentConnection();
     return info.connected ? info.padName : null;
+  }
+
+  public getConnectedGamepadInfo(): ConnectedGamepadInfo {
+    const info = this.resolveCurrentConnection();
+    return {
+      connected: info.connected,
+      name: info.name,
+      layout: info.layout,
+    };
+  }
+
+  private getActiveKeybinds(now: number): KeybindMap {
+    if (!this.cachedKeybinds || now - this.keybindsLoadedAt >= KEYBIND_REFRESH_INTERVAL_MS) {
+      this.cachedKeybinds = loadKeybinds();
+      this.keybindsLoadedAt = now;
+    }
+    return this.cachedKeybinds;
+  }
+
+  private dispatchSyntheticKey(type: 'keydown' | 'keyup', desc: KeyDescriptor): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.dispatchEvent(
+        new KeyboardEvent(type, {
+          key: desc.key,
+          code: desc.code,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    } catch {
+      // ignore synthetic event dispatch errors
+    }
+  }
+
+  private releaseAllSynthKeys = (): void => {
+    if (this.heldSynthKeys.size === 0) return;
+    const entries = Array.from(this.heldSynthKeys.entries());
+    this.heldSynthKeys.clear();
+    for (const [, desc] of entries) {
+      this.dispatchSyntheticKey('keyup', desc);
+    }
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      this.releaseAllSynthKeys();
+    }
+  };
+
+  private handleStorageChange = (): void => {
+    this.cachedKeybinds = null;
+  };
+
+  private stopSynthLoop(): void {
+    if (this.synthRafId !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(this.synthRafId);
+    }
+    this.synthRafId = null;
+  }
+
+  private startSynthLoopIfNeeded(): void {
+    if (!this.synthStarted || this.synthRafId !== null || typeof window === 'undefined') {
+      return;
+    }
+    if (!readNativeGamepad()) return;
+    this.synthRafId = window.requestAnimationFrame(this.synthTick);
+  }
+
+  private synthTick = (now: number): void => {
+    if (!this.synthStarted) {
+      this.synthRafId = null;
+      this.releaseAllSynthKeys();
+      return;
+    }
+
+    const pad = readNativeGamepad();
+    if (!pad) {
+      this.synthRafId = null;
+      this.releaseAllSynthKeys();
+      const info = this.resolveCurrentConnection();
+      if (!info.connected) {
+        this.checkConnectionTransition(false, this.lastConnectedPadName);
+      }
+      return;
+    }
+
+    if (
+      (typeof document !== 'undefined' && document.visibilityState !== 'visible') ||
+      isEditableElementFocused()
+    ) {
+      this.releaseAllSynthKeys();
+      this.synthRafId = window.requestAnimationFrame(this.synthTick);
+      return;
+    }
+
+    const kb = this.getActiveKeybinds(now);
+    const desired = new Map<string, KeyDescriptor>();
+    const addKey = (desc: KeyDescriptor) => {
+      if (!desired.has(desc.code)) {
+        desired.set(desc.code, desc);
+      }
+    };
+
+    const axisX = Number.isFinite(pad.axes?.[0]) ? pad.axes[0] : 0;
+    const axisY = Number.isFinite(pad.axes?.[1]) ? pad.axes[1] : 0;
+
+    // Left Stick / D-Pad (12=Up, 13=Down, 14=Left, 15=Right)
+    if (axisX <= -SYNTH_STICK_DEADZONE || isRawButtonDown(pad, 14)) {
+      addKey(resolveActionKey(kb.moveLeft, { key: 'a', code: 'KeyA' }));
+    }
+    if (axisX >= SYNTH_STICK_DEADZONE || isRawButtonDown(pad, 15)) {
+      addKey(resolveActionKey(kb.moveRight, { key: 'd', code: 'KeyD' }));
+    }
+    if (axisY <= -SYNTH_STICK_DEADZONE || isRawButtonDown(pad, 12)) {
+      addKey(resolveActionKey(kb.up, { key: 'w', code: 'KeyW' }));
+    }
+    if (axisY >= SYNTH_STICK_DEADZONE || isRawButtonDown(pad, 13)) {
+      addKey(resolveActionKey(kb.down, { key: 's', code: 'KeyS' }));
+    }
+
+    // Button 0 (A / Cross) -> Space (jump / confirm / dialogue advance)
+    if (isRawButtonDown(pad, 0)) {
+      addKey(resolveActionKey(kb.jump, { key: ' ', code: 'Space' }));
+    }
+    // Button 1 (B / Circle) -> Escape when dialog open, else Dash
+    if (isRawButtonDown(pad, 1)) {
+      if (hasOpenDialog()) {
+        addKey({ key: 'Escape', code: 'Escape' });
+      } else {
+        addKey(resolveActionKey(kb.dash, { key: 'Shift', code: 'ShiftLeft' }));
+      }
+    }
+    // Button 2 (X / Square) -> Attack
+    if (isRawButtonDown(pad, 2)) {
+      addKey(resolveActionKey(kb.attack, { key: 'j', code: 'KeyJ' }));
+    }
+    // Button 3 (Y / Triangle) -> Interact / Skill
+    if (isRawButtonDown(pad, 3)) {
+      addKey(resolveActionKey(kb.interact, { key: 'e', code: 'KeyE' }));
+    }
+    // Button 4 (LB / L1) -> Previous Weapon / Backlog (KeyQ)
+    if (isRawButtonDown(pad, 4)) {
+      addKey({ key: 'q', code: 'KeyQ' });
+    }
+    // Button 5 (RB / R1) -> Next Weapon (KeyE)
+    if (isRawButtonDown(pad, 5)) {
+      addKey({ key: 'e', code: 'KeyE' });
+    }
+    // Button 6 (LT / L2) -> Skill / Secondary (KeyK)
+    if (isRawButtonDown(pad, 6)) {
+      addKey({ key: 'k', code: 'KeyK' });
+    }
+    // Button 7 (RT / R2) -> Dash (ShiftLeft / configured dash key)
+    if (isRawButtonDown(pad, 7)) {
+      addKey(resolveActionKey(kb.dash, { key: 'Shift', code: 'ShiftLeft' }));
+    }
+    // Button 8 (Select / Share) -> World Map (KeyM)
+    if (isRawButtonDown(pad, 8)) {
+      addKey({ key: 'm', code: 'KeyM' });
+    }
+    // Button 9 (Start / Options) -> Pause / Menu (Escape)
+    if (isRawButtonDown(pad, 9)) {
+      addKey({ key: 'Escape', code: 'Escape' });
+    }
+
+    // Edge-triggered keyup for released keys
+    for (const [code, desc] of Array.from(this.heldSynthKeys.entries())) {
+      if (!desired.has(code)) {
+        this.heldSynthKeys.delete(code);
+        this.dispatchSyntheticKey('keyup', desc);
+      }
+    }
+
+    // Edge-triggered keydown for newly pressed keys
+    for (const [code, desc] of desired.entries()) {
+      if (!this.heldSynthKeys.has(code)) {
+        this.heldSynthKeys.set(code, desc);
+        this.dispatchSyntheticKey('keydown', desc);
+      }
+    }
+
+    if (this.synthStarted) {
+      this.synthRafId = window.requestAnimationFrame(this.synthTick);
+    } else {
+      this.synthRafId = null;
+    }
+  };
+
+  public startGamepadEngine(): void {
+    if (typeof window === 'undefined') return;
+    if (this.synthStarted) {
+      this.startSynthLoopIfNeeded();
+      return;
+    }
+    this.synthStarted = true;
+    this.cachedKeybinds = loadKeybinds();
+    this.keybindsLoadedAt = this.getNow();
+
+    if (!this.synthSafetyBound) {
+      window.addEventListener('blur', this.releaseAllSynthKeys);
+      window.addEventListener('storage', this.handleStorageChange);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      }
+      this.synthSafetyBound = true;
+    }
+
+    this.syncWatchers();
+
+    // Start polling ONLY if a native gamepad is already present (0 idle CPU otherwise)
+    const nativePad = readNativeGamepad();
+    if (nativePad) {
+      const name = nativePad.id?.trim() || 'Standard Gamepad';
+      this.lastConnected = true;
+      this.lastConnectedPadName = name;
+      this.startSynthLoopIfNeeded();
+    }
+  }
+
+  public stopGamepadEngine(): void {
+    if (!this.synthStarted) return;
+    this.synthStarted = false;
+    this.stopSynthLoop();
+    this.releaseAllSynthKeys();
+
+    if (typeof window !== 'undefined' && this.synthSafetyBound) {
+      window.removeEventListener('blur', this.releaseAllSynthKeys);
+      window.removeEventListener('storage', this.handleStorageChange);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      }
+      this.synthSafetyBound = false;
+    }
+
+    this.syncWatchers();
   }
 
   public getLatestSnapshot(): GamepadSnapshot {
@@ -445,10 +848,17 @@ class GamepadEngine {
         gpEv.gamepad.id?.trim() || 'Standard Gamepad',
       );
     }
+    if (this.synthStarted) {
+      this.startSynthLoopIfNeeded();
+    }
   };
 
   private handleNativeDisconnected = (ev: Event) => {
     const gpEv = ev as GamepadEvent;
+    if (!readNativeGamepad()) {
+      this.stopSynthLoop();
+      this.releaseAllSynthKeys();
+    }
     const info = this.resolveCurrentConnection();
     if (info.connected) {
       this.checkConnectionTransition(true, info.padName);
@@ -464,6 +874,7 @@ class GamepadEngine {
 
     const hasFrame = this.frameListeners.size > 0;
     const hasConn = this.connectionListeners.size > 0;
+    const needsNativeEvents = hasConn || this.synthStarted;
 
     // Manage shared RAF loop (0 listeners -> stopped, zero idle CPU cost)
     if (hasFrame && this.rafId === null) {
@@ -474,11 +885,11 @@ class GamepadEngine {
     }
 
     // Manage native connection event listeners
-    if (hasConn && !this.nativeEventsBound) {
+    if (needsNativeEvents && !this.nativeEventsBound) {
       window.addEventListener('gamepadconnected', this.handleNativeConnected);
       window.addEventListener('gamepaddisconnected', this.handleNativeDisconnected);
       this.nativeEventsBound = true;
-    } else if (!hasConn && this.nativeEventsBound) {
+    } else if (!needsNativeEvents && this.nativeEventsBound) {
       window.removeEventListener('gamepadconnected', this.handleNativeConnected);
       window.removeEventListener('gamepaddisconnected', this.handleNativeDisconnected);
       this.nativeEventsBound = false;
@@ -537,4 +948,16 @@ export function subscribeGamepadConnection(
 
 export function getConnectedGamepadName(): string | null {
   return gamepadEngine.getConnectedGamepadName();
+}
+
+export function getConnectedGamepadInfo(): ConnectedGamepadInfo {
+  return gamepadEngine.getConnectedGamepadInfo();
+}
+
+export function startGamepadEngine(): void {
+  gamepadEngine.startGamepadEngine();
+}
+
+export function stopGamepadEngine(): void {
+  gamepadEngine.stopGamepadEngine();
 }

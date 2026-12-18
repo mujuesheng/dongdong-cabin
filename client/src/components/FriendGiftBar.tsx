@@ -19,6 +19,11 @@ import {
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import {
+  FRIEND_MEMORY_CHANGED_EVENT,
+  FriendBondMemoryModal,
+  isFriendMemoryUnlocked,
+} from './FriendBondMemoryModal';
 
 export interface FriendGiftBarProps {
   npcId: string;
@@ -51,28 +56,46 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
     icon?: PixelUiIconName;
   } | null>(null);
   const [showMaxQuote, setShowMaxQuote] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryUnlocked, setMemoryUnlocked] = useState<boolean>(() => {
+    const fid = getFriendBondInfo(npcId).friendId;
+    return fid ? isFriendMemoryUnlocked(fid) : false;
+  });
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setInfo(getFriendBondInfo(npcId));
+    const nextInfo = getFriendBondInfo(npcId);
+    setInfo(nextInfo);
     setCoins(getTownHoneyCoins());
     setPantryDishes(getPantryDishList());
     setNotice(null);
     setShowMaxQuote(false);
+    setMemoryOpen(false);
+    setMemoryUnlocked(nextInfo.friendId ? isFriendMemoryUnlocked(nextInfo.friendId) : false);
   }, [npcId]);
 
   useEffect(() => {
     if (!bondable) return;
-    const syncBond = () => setInfo(getFriendBondInfo(npcId));
+    const syncBond = () => {
+      const nextInfo = getFriendBondInfo(npcId);
+      setInfo(nextInfo);
+      setMemoryUnlocked(nextInfo.friendId ? isFriendMemoryUnlocked(nextInfo.friendId) : false);
+    };
     const syncCoins = () => setCoins(getTownHoneyCoins());
     const syncLoop = () => setPantryDishes(getPantryDishList());
+    const syncMemory = () => {
+      const fid = getFriendBondInfo(npcId).friendId;
+      setMemoryUnlocked(fid ? isFriendMemoryUnlocked(fid) : false);
+    };
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncLoop);
+    window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, syncMemory);
     return () => {
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncLoop);
+      window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, syncMemory);
     };
   }, [bondable, npcId]);
 
@@ -246,19 +269,55 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
           </span>
 
           {info.isMax ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                soundEngine.playClick();
-                setShowMaxQuote((prev) => !prev);
-              }}
-              title={info.maxBondQuote}
-              className="inline-flex items-center gap-1 border border-[#d97706] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f] hover:brightness-105"
-            >
-              <PixelUiIcon name="crown" size={11} />
-              <span>{info.maxBondTitle}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  setShowMaxQuote((prev) => !prev);
+                }}
+                title={info.maxBondQuote}
+                className="inline-flex items-center gap-1 border border-[#d97706] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f] hover:brightness-105"
+              >
+                <PixelUiIcon name="crown" size={11} />
+                <span>{info.maxBondTitle}</span>
+              </button>
+
+              {info.friendId && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundEngine.playDoorOpen();
+                    setMemoryOpen(true);
+                  }}
+                  title={
+                    memoryUnlocked
+                      ? '重温 Lv.5 专属羁绊回忆小剧场'
+                      : '触发 Lv.5 专属羁绊回忆小剧场，首次观看可获赠纪念品与 100 蜜罐币'
+                  }
+                  className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black transition active:translate-y-[1px] ${
+                    memoryUnlocked
+                      ? 'border-[#b45309] bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a]'
+                      : 'border-[#b45309] bg-[#facc15] text-[#451a03] shadow-[0_0_8px_rgba(245,158,11,0.55)] hover:brightness-105'
+                  }`}
+                >
+                  <PixelUiIcon name="book" size={11} />
+                  <span>回忆小剧场</span>
+                  {memoryUnlocked ? (
+                    <span className="inline-flex items-center gap-0.5 border border-[#15803d]/60 bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
+                      <PixelUiIcon name="check" size={9} />
+                      <span>已珍藏</span>
+                    </span>
+                  ) : (
+                    <span className="border border-[#7c2d12] bg-[#dc2626] px-1 text-[9px] font-black text-white">
+                      新
+                    </span>
+                  )}
+                </button>
+              )}
+            </>
           ) : (
             <span className="hidden text-[10px] font-bold text-[#9a5b25] sm:inline">
               · {info.title}
@@ -301,13 +360,19 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
           }`}
         >
           <PixelUiIcon name={perkActiveTier >= 1 ? 'crown' : 'star'} size={11} />
-          <span className="truncate">
+          <span className="min-w-0 flex-1 truncate">
             {perkActiveTier === 2
               ? `Lv.5 特权生效：${friendPerk.perkTitle}（${friendPerk.lv5Summary}）`
               : perkActiveTier === 1
                 ? `Lv.3 特权生效：${friendPerk.perkTitle}（${friendPerk.lv3Summary}）`
                 : `Lv.3/Lv.5 特权：${friendPerk.lv3Summary} / ${friendPerk.lv5Summary}`}
           </span>
+          {!info.isMax && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#c8a26a] bg-[#fff8e4] px-1 text-[9px] font-black text-[#92400e]">
+              <PixelUiIcon name="book" size={9} />
+              <span>Lv.5 解锁专属回忆剧场</span>
+            </span>
+          )}
         </div>
       )}
 
@@ -389,6 +454,13 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
           </button>
         )}
       </div>
+      {info.isMax && info.friendId && (
+        <FriendBondMemoryModal
+          open={memoryOpen}
+          friendId={info.friendId}
+          onClose={() => setMemoryOpen(false)}
+        />
+      )}
     </div>
   );
 };

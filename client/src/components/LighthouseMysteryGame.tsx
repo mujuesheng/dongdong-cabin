@@ -98,6 +98,11 @@ import {
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
 import { PixelUiIcon } from './PixelUiIcons';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 
 const LIGHTHOUSE_DEATH_IDS: readonly HorrorDeathId[] = [
   'lighthouse_sea_hatch',
@@ -371,6 +376,8 @@ export function LighthouseMysteryGame({
 
   // Modals, mobile menu, wayfinder & toast
   const [showNotebook, setShowNotebook] = useState(false);
+  const [showBacklog, setShowBacklog] = useState(false);
+  const backlog = useStoryBacklog(240);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [showWayfinder, setShowWayfinder] = useState(true);
@@ -425,7 +432,11 @@ export function LighthouseMysteryGame({
   activeDeathIdRef.current = activeDeathId;
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
-    showNotebook || mobileMenuOpen || activeMinigame !== null || activeDeathId !== null;
+    showNotebook ||
+    showBacklog ||
+    mobileMenuOpen ||
+    activeMinigame !== null ||
+    activeDeathId !== null;
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
   const showWayfinderRef = useRef(showWayfinder);
@@ -829,10 +840,12 @@ export function LighthouseMysteryGame({
         gearClutchEngagedRef.current = hasPin;
       }
       setShowNotebook(false);
+      setShowBacklog(false);
+      backlog.clearEntries();
       setPhase('playing');
       enterFloor('watchroom', 'left', true);
     },
-    [clearTimers, enterFloor]
+    [backlog.clearEntries, clearTimers, enterFloor]
   );
 
   // ---- Complete the Act 5 Vindication Finale ----
@@ -846,6 +859,12 @@ export function LighthouseMysteryGame({
 
     const { save: nextSave, firstClear } = recordLighthouseMysteryClear();
     setSave(nextSave);
+    backlog.pushEntry({
+      speaker: '终章解锁',
+      text: `达成结局「${LIGHTHOUSE_ENDING_META.title}」：${LIGHTHOUSE_ENDING_META.subtitle}`,
+      chapter: '4F · 星穹灯台',
+      tag: 'system',
+    });
     const coins = firstClear ? LIGHTHOUSE_FIRST_CLEAR_COINS : 0;
     if (firstClear) {
       addTownHoneyCoins(LIGHTHOUSE_FIRST_CLEAR_COINS);
@@ -858,7 +877,7 @@ export function LighthouseMysteryGame({
       finaleTimerRef.current = null;
       setPhase('ending');
     }, 1500);
-  }, [muted, onCleared]);
+  }, [backlog.pushEntry, muted, onCleared]);
 
   // ---- Clue, Mini-Game, NPC & Prism Cutscene Triggers ----
   const startClueCutscene = useCallback(
@@ -1176,6 +1195,12 @@ export function LighthouseMysteryGame({
             LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
           );
           cancelCinematicShot(s.cinematicCam);
+          backlog.pushEntry({
+            speaker: '禁忌记录',
+            text: '触发 16+ 禁忌死局：迎海泄水铁门渗雾吞噬，时光回溯。',
+            chapter: '1F · 起居室',
+            tag: 'system',
+          });
           setActiveDeathId('lighthouse_sea_hatch');
         } else {
           if (!muted) horrorAudio.playMetalClank();
@@ -1199,6 +1224,12 @@ export function LighthouseMysteryGame({
             LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
           );
           cancelCinematicShot(s.cinematicCam);
+          backlog.pushEntry({
+            speaker: '禁忌记录',
+            text: '触发 16+ 禁忌死局：机械层暗齿槽失控绞杀，时光回溯。',
+            chapter: '3F · 机械层',
+            tag: 'system',
+          });
           setActiveDeathId('lighthouse_gear_crush');
         } else {
           if (!muted) horrorAudio.playMetalClank();
@@ -1210,7 +1241,7 @@ export function LighthouseMysteryGame({
         }
       }
     },
-    [muted, pushToast]
+    [backlog.pushEntry, muted, pushToast]
   );
 
   // ---- Interactive Mini-Game Completion & Close Handlers ----
@@ -1225,6 +1256,15 @@ export function LighthouseMysteryGame({
           foundCluesRef.current = nextFound;
           setFoundClues(nextFound);
           setSave(recordLighthouseClueFound('counterweight_pin'));
+          const pinDef = LIGHTHOUSE_CLUES.find((c) => c.id === 'counterweight_pin');
+          if (pinDef) {
+            backlog.pushEntry({
+              speaker: '海难案卷证物',
+              text: `收录证物【${pinDef.notebookTitle}】：${pinDef.notebookSummary}`,
+              chapter: '3F · 机械层',
+              tag: 'clue',
+            });
+          }
         }
 
         if (!muted) {
@@ -1283,6 +1323,12 @@ export function LighthouseMysteryGame({
           'starlight',
           4500
         );
+        backlog.pushEntry({
+          speaker: '星穹灯台聚光',
+          text: '404° 菲涅尔三棱镜聚光成功，阴阳双界「短·短·长」归航雾笛齐鸣！',
+          chapter: '4F · 星穹灯台',
+          tag: 'system',
+        });
 
         const launchFinaleCutscene = () => {
           setCutsceneOrigin('finale');
@@ -1311,6 +1357,7 @@ export function LighthouseMysteryGame({
     },
     [
       applyBeatChoreography,
+      backlog.pushEntry,
       muted,
       pushToast,
       triggerClockworkClutchCinematic,
@@ -1400,6 +1447,14 @@ export function LighthouseMysteryGame({
         setFoundClues(nextFound);
         setSave(recordLighthouseClueFound(activeClueId));
 
+        if (clueDef) {
+          backlog.pushEntry({
+            speaker: '海难案卷证物',
+            text: `收录证物【${clueDef.notebookTitle}】：${clueDef.notebookSummary}`,
+            chapter: `${currentFloor.floorNumber}F · ${currentFloor.name}`,
+            tag: 'clue',
+          });
+        }
         if (nextFound.length >= LIGHTHOUSE_CLUES.length) {
           pushToast(
             '🌟 第 4/5 幕开启！速登四楼「星穹菲涅尔灯台」启动三棱镜聚光与归航雾笛！',
@@ -1431,8 +1486,10 @@ export function LighthouseMysteryGame({
     activeBeats,
     activeClueId,
     applyBeatChoreography,
+    backlog.pushEntry,
     beatIndex,
     currentBeat,
+    currentFloor,
     cutsceneOrigin,
     finalizeStarlightEnding,
     fullBeatText.length,
@@ -1451,12 +1508,31 @@ export function LighthouseMysteryGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / Esc) ----
+  // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    const isPlayer = currentBeat.speakerId === 'player';
+    const isNarrator = currentBeat.speakerId === 'narrator';
+    backlog.pushEntry({
+      speaker: isPlayer ? playerDisplayName : (currentBeat.speakerName || '旁白'),
+      speakerId: isPlayer || isNarrator ? undefined : currentBeat.speakerId,
+      text: currentBeat.text,
+      chapter: `${currentFloor.floorNumber}F · ${currentFloor.name}`,
+      tag: 'dialogue',
+    });
+  }, [phase, stageMode, currentBeat, currentFloor, playerDisplayName, backlog.pushEntry]);
+
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
         if (activeDeathIdRef.current || liveRef.current.symphonyAnimating) return;
+        if (showBacklog) {
+          e.preventDefault();
+          setShowBacklog(false);
+          return;
+        }
         if (activeMinigameRef.current) {
           e.preventDefault();
           handleMinigameClose();
@@ -1491,8 +1567,20 @@ export function LighthouseMysteryGame({
         return;
       }
 
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if (!inInput && (e.key === 'l' || e.key === 'L')) {
+        if (showNotebook || mobileMenuOpen) return;
+        e.preventDefault();
+        setShowBacklog((v) => !v);
+        return;
+      }
+
       if (e.key === 'Tab') {
-        if (mobileMenuOpen) return;
+        if (mobileMenuOpen || showBacklog) return;
         e.preventDefault();
         setShowNotebook((v) => !v);
         return;
@@ -1597,6 +1685,7 @@ export function LighthouseMysteryGame({
     handleExitLighthouse,
     handleMinigameClose,
     mobileMenuOpen,
+    showBacklog,
     showNotebook,
     startClueCutscene,
     startPrismInteraction,
@@ -2935,6 +3024,12 @@ export function LighthouseMysteryGame({
             </span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="mystery"
+          />
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -3127,9 +3222,16 @@ export function LighthouseMysteryGame({
                       >
                         {resolvedSpeakerName}
                       </span>
-                      <span className="text-[0.8em] opacity-65">
-                        {isTypewriterDone ? '▼' : '…'}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <StoryBacklogTriggerButton
+                          count={backlog.count}
+                          onClick={() => setShowBacklog(true)}
+                          variant="compact"
+                        />
+                        <span className="text-[0.8em] opacity-65">
+                          {isTypewriterDone ? '▼' : '…'}
+                        </span>
+                      </div>
                     </div>
                     <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
                   </div>
@@ -3158,11 +3260,18 @@ export function LighthouseMysteryGame({
                   tone="amber"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                  <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-300">
                     <span>{resolvedSpeakerName}</span>
-                    <span className="text-[10px] text-slate-400">
-                      {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <StoryBacklogTriggerButton
+                        count={backlog.count}
+                        onClick={() => setShowBacklog(true)}
+                        variant="compact"
+                      />
+                      <span className="text-[10px] text-slate-400">
+                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                      </span>
+                    </div>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
                     {typedText}
@@ -3587,6 +3696,15 @@ export function LighthouseMysteryGame({
                       <span>手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})</span>
                     </span>
                   </button>
+                  <StoryBacklogTriggerButton
+                    count={backlog.count}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBacklog(true);
+                    }}
+                    variant="mystery"
+                    className="col-span-2 w-full justify-center py-1.5"
+                  />
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
@@ -3643,7 +3761,7 @@ export function LighthouseMysteryGame({
         )}
 
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
-        {!activeMinigame && !showNotebook && !activeDeathId && (
+        {!activeMinigame && !showNotebook && !showBacklog && !activeDeathId && (
           stageMode === 'cutscene' ? (
             <button
               type="button"
@@ -3808,6 +3926,14 @@ export function LighthouseMysteryGame({
       </div>
 
       {renderNotebookModal()}
+
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        title="潮汐灯塔海难谜案"
+        entries={backlog.entries}
+        theme="mystery"
+      />
 
       {/* BESPOKE TACTILE INTERACTIVE MINI-GAMES MODAL (`lighthouse_clockwork` & `lighthouse_fresnel`) */}
       <MysteryMinigameModal

@@ -106,6 +106,11 @@ import {
   type WayfinderPropTarget,
 } from '../lib/mysteryWayfinder';
 import { PixelUiIcon } from './PixelUiIcons';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 
 export { loadMidnightZooSave, isMidnightZooCleared };
 
@@ -432,8 +437,11 @@ export function MidnightZooGame({
   const [showWayfinder, setShowWayfinder] = useState(true);
   const [mirrorMazeSolved, setMirrorMazeSolved] = useState(false);
 
-  // Rule Notebook modal, Mobile Fullscreen Menu, Interactive Minigame modal, Taboo Death Sequence & toasts
+  // Rule Notebook modal, Story Backlog, Mobile Fullscreen Menu, Interactive Minigame modal, Taboo Death Sequence & toasts
   const [showNotebook, setShowNotebook] = useState(false);
+  const [showBacklog, setShowBacklog] = useState(false);
+  const backlog = useStoryBacklog(240);
+  const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'rules' | 'staff'>('rules');
   const [activeMinigameId, setActiveMinigameId] = useState<MysteryMinigameId | null>(null);
@@ -474,7 +482,11 @@ export function MidnightZooGame({
   sessionTestimoniesRef.current = sessionTestimonies;
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
-    showNotebook || mobileMenuOpen || activeMinigameId !== null || activeDeathId !== null;
+    showNotebook ||
+    showBacklog ||
+    mobileMenuOpen ||
+    activeMinigameId !== null ||
+    activeDeathId !== null;
 
   // Keep 💀 死局 X/2 HUD counter synced whenever a fatal taboo death triggers or closes
   useEffect(() => {
@@ -815,6 +827,10 @@ export function MidnightZooGame({
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
+      setShowBacklog(false);
+      if (resetSession) {
+        clearBacklogEntries();
+      }
       setMobileMenuOpen(false);
       setPhase('playing');
 
@@ -833,7 +849,7 @@ export function MidnightZooGame({
         pushToast(`📖 继续调查 · ${resumedChapter.badge}`, 'info', 3200);
       }
     },
-    [applyBeatChoreography, clearTimers, pushToast]
+    [applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
   );
 
   // ----表里世界实时蜕变切换 Helper (Normal World <-> Blood-Algae Abyss Otherworld) ----
@@ -867,10 +883,16 @@ export function MidnightZooGame({
       });
       if (toOtherworld) {
         setOtherworldUnlocked(true);
+        pushBacklogEntry({
+          speaker: '异象记录',
+          text: '血藻深渊里世界降临：玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒。',
+          chapter: ZOO_ZONES[liveRef.current.zoneId].name,
+          tag: 'system',
+        });
       }
       setOtherworldActive(ow.active);
     },
-    [muted]
+    [muted, pushBacklogEntry]
   );
 
   const handleToggleOtherworldView = useCallback(() => {
@@ -1195,6 +1217,12 @@ export function MidnightZooGame({
           'unlock',
           4600
         );
+        pushBacklogEntry({
+          speaker: '隐藏密档',
+          text: '检票镜廊紫外光路贯通：解锁隐藏《老园长密档 · 04号封存备忘》。',
+          chapter: '一区 · 午夜检票大厅',
+          tag: 'clue',
+        });
         setStageMode('explore');
         return;
       }
@@ -1213,6 +1241,15 @@ export function MidnightZooGame({
         setSessionClues(nextClues);
         sessionCluesRef.current = nextClues;
         setSave(recordMidnightZooClue(clueIdToRecord));
+        const clueMeta = ZOO_CLUES.find((c) => c.id === clueIdToRecord);
+        if (clueMeta) {
+          pushBacklogEntry({
+            speaker: '铁证归档',
+            text: `已归档铁证 #${clueMeta.index}「${clueMeta.title}」：${clueMeta.summary}`,
+            chapter: clueMeta.zoneLabel,
+            tag: 'clue',
+          });
+        }
       }
 
       const revealBeats = hs?.postMinigameBeats;
@@ -1299,7 +1336,7 @@ export function MidnightZooGame({
         setStageMode('explore');
       }
     },
-    [applyBeatChoreography, muted, pushToast, shiftZooOtherworld]
+    [applyBeatChoreography, muted, pushBacklogEntry, pushToast, shiftZooOtherworld]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -1373,6 +1410,12 @@ export function MidnightZooGame({
             'clue',
             3400
           );
+          pushBacklogEntry({
+            speaker: '铁证归档',
+            text: `已归档铁证 #${clueMeta.index}「${clueMeta.title}」：${clueMeta.summary}`,
+            chapter: clueMeta.zoneLabel,
+            tag: 'clue',
+          });
         }
       }
 
@@ -1384,6 +1427,12 @@ export function MidnightZooGame({
         const tMeta = ZOO_STAFF_RECORDS.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
           pushToast(`💬 已记录证词：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          pushBacklogEntry({
+            speaker: tMeta.name,
+            text: `证言收录（${tMeta.role}）：${tMeta.testimony}`,
+            chapter: tMeta.zoneLabel,
+            tag: 'clue',
+          });
         }
       }
 
@@ -1463,11 +1512,47 @@ export function MidnightZooGame({
     fullBeatText.length,
     isTypewriterDone,
     muted,
+    pushBacklogEntry,
     pushToast,
     shiftZooOtherworld,
     staffUnlockPlayed,
     startSunriseFinale,
   ]);
+
+  // ---- Auto-record every active dialogue beat into Story Backlog ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    const speaker =
+      currentBeat.speakerId === 'player'
+        ? playerDisplayName
+        : currentBeat.speakerName || '旁白';
+    const speakerId =
+      currentBeat.speakerId === 'player' || currentBeat.speakerId === 'narrator'
+        ? undefined
+        : currentBeat.speakerId;
+    pushBacklogEntry({
+      speaker,
+      speakerId,
+      text: currentBeat.text,
+      chapter: `${activeChapter.badge} · ${currentZone.name}`,
+      tag: 'dialogue',
+    });
+  }, [
+    activeChapter.badge,
+    currentBeat,
+    currentZone.name,
+    phase,
+    playerDisplayName,
+    pushBacklogEntry,
+    stageMode,
+  ]);
+
+  // Pause held walk keys when opening Story Backlog
+  useEffect(() => {
+    if (!showBacklog) return;
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, [showBacklog]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1479,10 +1564,22 @@ export function MidnightZooGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      const inInput = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+      );
+      if (e.key === 'Escape' && showBacklog) {
+        e.preventDefault();
+        setShowBacklog(false);
+        return;
+      }
       if (activeDeathId !== null) return;
       if (e.key === 'Escape') {
         if (activeMinigameId !== null) {
@@ -1506,8 +1603,20 @@ export function MidnightZooGame({
 
       if (phaseRef.current !== 'playing') return;
 
+      if (
+        !inInput &&
+        (e.key === 'l' || e.key === 'L') &&
+        !showNotebook &&
+        !mobileMenuOpen &&
+        activeMinigameId === null
+      ) {
+        e.preventDefault();
+        setShowBacklog((v) => !v);
+        return;
+      }
+
       if (e.key === 'Tab') {
-        if (activeMinigameId !== null) return;
+        if (showBacklog || activeMinigameId !== null) return;
         e.preventDefault();
         setShowNotebook((v) => !v);
         return;
@@ -1580,6 +1689,7 @@ export function MidnightZooGame({
     handleExitZoo,
     handleMinigameClose,
     mobileMenuOpen,
+    showBacklog,
     showNotebook,
     startHotspotCutscene,
   ]);
@@ -2078,6 +2188,12 @@ export function MidnightZooGame({
           if (!sessionCluesRef.current.includes('aquarium_log')) {
             cancelCinematicShot(s.cinematicCam);
             if (!muted) horrorAudio.playTabooWarning();
+            pushBacklogEntry({
+              speaker: '禁忌记录',
+              text: '触犯禁忌死局：擅动蓝鲸水族馆紧急泄压阀，深渊鲸影撞碎幕墙。',
+              chapter: zone.name,
+              tag: 'system',
+            });
             setActiveDeathId('zoo_whale_abyss');
           } else {
             if (!muted) horrorAudio.playMetalClank();
@@ -2087,6 +2203,12 @@ export function MidnightZooGame({
           if (!staffRoomUnlockedRef.current && !sessionCluesRef.current.includes('lion_pedestal_note')) {
             cancelCinematicShot(s.cinematicCam);
             if (!muted) horrorAudio.playTabooWarning();
+            pushBacklogEntry({
+              speaker: '禁忌记录',
+              text: '触犯禁忌死局：未拆穿伪守则便强推禁闭铁门，遭遇黑衣诡影。',
+              chapter: zone.name,
+              tag: 'system',
+            });
             setActiveDeathId('zoo_black_cloak');
           } else {
             if (!muted) horrorAudio.playMetalClank();
@@ -2704,6 +2826,12 @@ export function MidnightZooGame({
             <span className="hidden sm:inline">手账</span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="mystery"
+          />
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -2721,6 +2849,7 @@ export function MidnightZooGame({
               cancelCinematicShot(liveRef.current.cinematicCam);
               setActiveMinigameId(null);
               pendingMinigameHotspotRef.current = null;
+              setShowBacklog(false);
               setPhase('lobby');
             }}
             className="px-btn shrink-0"
@@ -2878,9 +3007,9 @@ export function MidnightZooGame({
                       tone="sky"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="mb-0.5 flex items-center justify-between gap-2">
+                      <div className="mb-0.5 flex items-center justify-between gap-1.5">
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                          className={`truncate rounded px-1.5 py-0.5 text-[0.86em] font-black ${
                             isNarratorBeat
                               ? 'bg-sky-500/20 text-sky-200'
                               : 'bg-[#1e3a5f] text-[#bae6fd]'
@@ -2888,9 +3017,17 @@ export function MidnightZooGame({
                         >
                           {resolvedSpeakerName}
                         </span>
-                        <span className="text-[0.8em] opacity-65">
-                          {isTypewriterDone ? '▼' : '…'}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <StoryBacklogTriggerButton
+                            count={backlog.count}
+                            onClick={() => setShowBacklog(true)}
+                            variant="compact"
+                            className="!px-1.5 !py-0.5 !text-[10px]"
+                          />
+                          <span className="text-[0.8em] opacity-65">
+                            {isTypewriterDone ? '▼' : '…'}
+                          </span>
+                        </div>
                       </div>
                       <p className="font-bold break-words">{typedText}</p>
                     </div>
@@ -2919,11 +3056,19 @@ export function MidnightZooGame({
                     tone="sky"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between text-xs font-black text-sky-300">
-                      <span>{resolvedSpeakerName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                      </span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-black text-sky-300">
+                      <span className="truncate">{resolvedSpeakerName}</span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <StoryBacklogTriggerButton
+                          count={backlog.count}
+                          onClick={() => setShowBacklog(true)}
+                          variant="compact"
+                          className="!px-1.5 !py-0.5 !text-[10px]"
+                        />
+                        <span className="text-[10px] text-slate-400">
+                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                        </span>
+                      </div>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed font-bold text-slate-50 sm:text-sm">
                       {typedText}
@@ -2947,6 +3092,11 @@ export function MidnightZooGame({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              <StoryBacklogTriggerButton
+                count={backlog.count}
+                onClick={() => setShowBacklog(true)}
+                variant="mystery"
+              />
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
@@ -3309,6 +3459,15 @@ export function MidnightZooGame({
                       <span>手账（{sessionClues.length}/{ZOO_CLUES.length}）</span>
                     </span>
                   </button>
+                  <StoryBacklogTriggerButton
+                    count={backlog.count}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowBacklog(true);
+                    }}
+                    variant="mystery"
+                    className="w-full justify-start"
+                  />
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
@@ -3337,6 +3496,7 @@ export function MidnightZooGame({
                       cancelCinematicShot(liveRef.current.cinematicCam);
                       setActiveMinigameId(null);
                       pendingMinigameHotspotRef.current = null;
+                      setShowBacklog(false);
                       setPhase('lobby');
                     }}
                     className="px-btn !justify-start"
@@ -3544,6 +3704,14 @@ export function MidnightZooGame({
       </div>
 
       {renderNotebookModal()}
+
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        title="404 午夜动物园 · 怪谈守则"
+        entries={backlog.entries}
+        theme="mystery"
+      />
 
       <MysteryMinigameModal
         gameId={activeMinigameId}

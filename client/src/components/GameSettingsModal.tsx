@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { EDITION } from '../lib/editionConfig';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
   loadGameSettings,
   updateGameSettings,
   type GameSettings,
+  type InputPromptMode,
   type TypewriterSpeedMode,
 } from '../lib/gameSettings';
+import {
+  getConnectedGamepadInfo,
+  subscribeGamepadConnection,
+  type ConnectedGamepadInfo,
+  type GamepadLayout,
+} from '../lib/gamepadEngine';
 import { soundEngine } from '../lib/sound';
 import { isAppFullscreen, toggleAppFullscreen } from '../lib/steamBridge';
 import {
@@ -23,6 +31,8 @@ export interface GameSettingsModalProps {
   onOpenKeybinds?: () => void;
   onOpenSaveBackup?: () => void;
 }
+
+type SettingsModalTab = 'settings' | 'guide';
 
 const AMBIENCE_CHIP_META: Record<
   TownAmbienceId,
@@ -45,13 +55,134 @@ const TYPEWRITER_OPTIONS: ReadonlyArray<{
   { id: 'instant', label: '瞬间', hint: '整句立即显现' },
 ];
 
-const GAMEPAD_QUICK_MAP: ReadonlyArray<{ btn: string; action: string }> = [
-  { btn: 'A', action: '确认/交互' },
-  { btn: 'B', action: '返回/取消' },
-  { btn: 'X', action: '攻击' },
-  { btn: 'Y', action: '冲刺' },
-  { btn: 'RB/LB', action: '切武器' },
-  { btn: 'Start', action: '菜单' },
+const INPUT_PROMPT_OPTIONS: ReadonlyArray<{
+  id: InputPromptMode;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'auto', label: '自动', hint: '随已连接手柄自动切换键位提示' },
+  { id: 'keyboard', label: '键鼠', hint: '固定显示键盘与鼠标按键提示' },
+  { id: 'xbox', label: 'Xbox', hint: '固定显示 Xbox (A/B/X/Y) 图标' },
+  { id: 'playstation', label: 'PlayStation', hint: '固定显示 DualSense (×/○/□/△)' },
+];
+
+const LAYOUT_DISPLAY_LABELS: Record<GamepadLayout, string> = {
+  xbox: 'Xbox 布局',
+  playstation: 'PlayStation 布局',
+  switch: 'Switch 布局',
+  generic: '标准手柄',
+};
+
+function formatGamepadName(raw: string): string {
+  const cleaned = raw
+    .replace(/\s*\([^)]*Vendor:[^)]*\)/gi, '')
+    .replace(/\s*\([^)]*STANDARD GAMEPAD[^)]*\)/gi, '')
+    .trim();
+  const label = cleaned || raw.trim() || '标准手柄';
+  return label.length > 26 ? `${label.slice(0, 25)}…` : label;
+}
+
+const GUIDE_PILLARS: ReadonlyArray<{
+  step: string;
+  title: string;
+  icon: PixelUiIconName;
+  accentBg: string;
+  summary: string;
+}> = [
+  {
+    step: '01',
+    title: '小镇探索与交互',
+    icon: 'compass',
+    accentBg: 'bg-[#fef3c7]',
+    summary:
+      '自由漫步庭院、牧场、荷塘、海滨镇、极光雪镇、赤枫古镇与珊瑚秘岛。靠近居民或景物按 E / 空格 对话交互，按 M 打开世界地图，Ctrl+K 呼出快捷面板，F1 / F2 随时开关系统设置。',
+  },
+  {
+    step: '02',
+    title: '地牢肉鸽与众神殿堂',
+    icon: 'sword',
+    accentBg: 'bg-[#fde68a]',
+    summary:
+      '步入空洞肉鸽地牢迎战多阶段 Boss、构筑随机遗物与武器流派；击败强敌并点亮神徽后可挑战众神殿堂高难试炼，支持自定义键位与 Xbox / DualSense 原生手柄直连。',
+  },
+  {
+    step: '03',
+    title: '副本怪谈与剧情回放 (L)',
+    icon: 'book',
+    accentBg: 'bg-[#e0e7ff]',
+    summary:
+      '深入 K404 午夜列车、暴风雪山庄、雾海灯塔、赤枫百鬼夜行、404 午夜动物园与星潮幽灵船等规则怪谈副本。阅读剧情时按 L 可随时翻看对话回放日志，并在设置中调节打字机语速。',
+  },
+  {
+    step: '04',
+    title: '小镇核心经营循环',
+    icon: 'crown',
+    accentBg: 'bg-[#dcfce7]',
+    summary:
+      '阳光牧场种植收获 -> 暖暖厨房烹制便当 -> 携带便当进地牢获取强力增益 -> 赠礼提升亲友羁绊至 Lv.5 解锁专属回忆剧场 -> 积累蜜币建设小镇繁荣地标！',
+  },
+];
+
+const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
+  action: string;
+  keyboard: string;
+  xbox: string;
+  playstation: string;
+}> = [
+  {
+    action: '移动 / 菜单导航',
+    keyboard: 'W A S D / 方向键',
+    xbox: '左摇杆 / 十字键',
+    playstation: '左摇杆 / 十字键',
+  },
+  {
+    action: '跳跃 / 确认 / 推进对话',
+    keyboard: 'Space',
+    xbox: 'A',
+    playstation: '× (Cross)',
+  },
+  {
+    action: '冲刺 / 关闭弹窗返回',
+    keyboard: 'Shift / Esc',
+    xbox: 'B / RT',
+    playstation: '○ / R2',
+  },
+  {
+    action: '武器攻击 / 连射',
+    keyboard: '鼠标左键 / J',
+    xbox: 'X',
+    playstation: '□ (Square)',
+  },
+  {
+    action: '场景交互 / 居民对话',
+    keyboard: 'E / F',
+    xbox: 'Y',
+    playstation: '△ (Triangle)',
+  },
+  {
+    action: '法术技能 / 副技能',
+    keyboard: '鼠标右键 / K / U',
+    xbox: 'LT',
+    playstation: 'L2',
+  },
+  {
+    action: '切换武器 / 剧情回看',
+    keyboard: 'Q / E / 1-6',
+    xbox: 'LB / RB',
+    playstation: 'L1 / R1',
+  },
+  {
+    action: '世界地图 / 剧情日志',
+    keyboard: 'M / L',
+    xbox: 'Select (View)',
+    playstation: 'Share / Create',
+  },
+  {
+    action: '暂停菜单 / 设置中心',
+    keyboard: 'Esc / F1 / F2',
+    xbox: 'Start (Menu)',
+    playstation: 'Options',
+  },
 ];
 
 interface ComfortToggleRowProps {
@@ -112,6 +243,7 @@ export function GameSettingsModal({
   onOpenKeybinds,
   onOpenSaveBackup,
 }: GameSettingsModalProps) {
+  const [activeTab, setActiveTab] = useState<SettingsModalTab>('settings');
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() =>
     worldBgmEngine.getStatus(),
   );
@@ -127,12 +259,15 @@ export function GameSettingsModal({
   const [gameSettings, setGameSettings] = useState<GameSettings>(() =>
     loadGameSettings(),
   );
+  const [gamepadInfo, setGamepadInfo] = useState<ConnectedGamepadInfo>(() =>
+    getConnectedGamepadInfo(),
+  );
   const [fullscreen, setFullscreen] = useState<boolean>(() =>
     isAppFullscreen(),
   );
   const [sfxTestPulse, setSfxTestPulse] = useState(false);
 
-  // Sync live audio, settings, and fullscreen state while open
+  // Sync live audio, settings, gamepad, and fullscreen state while open
   useEffect(() => {
     if (!open) return;
 
@@ -142,12 +277,21 @@ export function GameSettingsModal({
     setAmbienceVolume(latestBgm.ambienceVolume);
     setSfxVolume(soundEngine.getSfxVolume());
     setGameSettings(loadGameSettings());
+    setGamepadInfo(getConnectedGamepadInfo());
     setFullscreen(isAppFullscreen());
 
     const unsubBgm = worldBgmEngine.subscribe((next) => {
       setBgmStatus(next);
       setBgmVolume(next.volume);
       setAmbienceVolume(next.ambienceVolume);
+    });
+
+    const unsubGamepad = subscribeGamepadConnection((info) => {
+      setGamepadInfo({
+        connected: info.connected,
+        name: info.connected ? info.name : '',
+        layout: info.connected ? info.layout : 'generic',
+      });
     });
 
     const onSfxChange = (ev: Event) => {
@@ -172,6 +316,7 @@ export function GameSettingsModal({
 
     return () => {
       unsubBgm();
+      unsubGamepad();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
@@ -273,6 +418,33 @@ export function GameSettingsModal({
   const sfxPercent = Math.round(sfxVolume * 100);
   const ambiencePercent = Math.round(ambienceVolume * 100);
 
+  const effectivePadStyle: 'xbox' | 'playstation' =
+    gameSettings.inputPromptMode === 'playstation' ||
+    (gameSettings.inputPromptMode === 'auto' &&
+      gamepadInfo.connected &&
+      gamepadInfo.layout === 'playstation')
+      ? 'playstation'
+      : 'xbox';
+
+  const quickStripItems =
+    effectivePadStyle === 'playstation'
+      ? [
+          { btn: '×', action: '跳跃/确认' },
+          { btn: '○', action: '返回/冲刺' },
+          { btn: '□', action: '攻击' },
+          { btn: '△', action: '交互' },
+          { btn: 'L1/R1', action: '切武器' },
+          { btn: 'Options', action: '菜单' },
+        ]
+      : [
+          { btn: 'A', action: '跳跃/确认' },
+          { btn: 'B', action: '返回/冲刺' },
+          { btn: 'X', action: '攻击' },
+          { btn: 'Y', action: '交互' },
+          { btn: 'LB/RB', action: '切武器' },
+          { btn: 'Start', action: '菜单' },
+        ];
+
   return (
     <div
       data-px-theme="farm"
@@ -292,7 +464,7 @@ export function GameSettingsModal({
         <div className="px-modal-head gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)] shadow-[inset_0_2px_0_var(--px-btn-hi),inset_0_-3px_0_var(--px-btn-lo)]">
-              <PixelUiIcon name="settings" size={20} />
+              <PixelUiIcon name={activeTab === 'settings' ? 'settings' : 'guide'} size={20} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -308,7 +480,7 @@ export function GameSettingsModal({
                 </span>
               </div>
               <p className="truncate text-[11px] font-bold text-[#f6deb4]">
-                三轨音频混音 · 画面舒适度 · 无边框全屏与键位存档快捷入口
+                三轨音频混音 · 动态昼夜与手柄直连 · 3 分钟新手玩法与操控速查
               </p>
             </div>
           </div>
@@ -326,8 +498,49 @@ export function GameSettingsModal({
           </button>
         </div>
 
+        {/* ==================== Top-Level Modal Tabs ==================== */}
+        <div
+          role="tablist"
+          aria-label="设置中心分页"
+          className="flex shrink-0 items-center gap-2 border-b-[3px] border-[var(--px-ink)] bg-[#5a3419] px-3.5 py-2 sm:px-4"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="settings-tab-settings"
+            aria-selected={activeTab === 'settings'}
+            data-active={activeTab === 'settings' ? 'true' : 'false'}
+            onClick={() => {
+              soundEngine.playClick();
+              setActiveTab('settings');
+            }}
+            className="px-tab !min-h-[32px] flex-1 justify-center !px-3 text-xs font-black"
+          >
+            <PixelUiIcon name="settings" size={14} />
+            <span>音频与画面设置</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="settings-tab-guide"
+            aria-selected={activeTab === 'guide'}
+            data-active={activeTab === 'guide' ? 'true' : 'false'}
+            onClick={() => {
+              soundEngine.playClick();
+              setActiveTab('guide');
+            }}
+            className="px-tab !min-h-[32px] flex-1 justify-center !px-3 text-xs font-black"
+          >
+            <PixelUiIcon name="guide" size={14} />
+            <span>玩法指南与操控速查</span>
+          </button>
+        </div>
+
         {/* ==================== Scrollable Body ==================== */}
         <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3.5 sm:p-4">
+          {activeTab === 'settings' ? (
+            <>
           {/* SECTION 1: 3-Track Real-Time Audio Mixer */}
           <section className="px-card space-y-3 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
@@ -529,6 +742,18 @@ export function GameSettingsModal({
                   })
                 }
               />
+
+              <ComfortToggleRow
+                icon="sunset"
+                title="现实时间动态昼夜"
+                desc="按本地时钟自动同步晴昼 (6-16 点)、黄昏 (17-19 点) 与星空夜色"
+                checked={gameSettings.autoRealTimeSky}
+                onToggle={() =>
+                  handlePatchSettings({
+                    autoRealTimeSky: !gameSettings.autoRealTimeSky,
+                  })
+                }
+              />
             </div>
 
             {/* 3-Way Typewriter Speed Segmented Selector */}
@@ -577,14 +802,79 @@ export function GameSettingsModal({
 
           {/* SECTION 3: Window, Controls & Cloud */}
           <section className="px-card space-y-3 p-3.5">
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
               <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
                 <PixelUiIcon name="compass" size={16} />
                 <span>窗口、操作与存档</span>
               </div>
-              <span className="px-plate !py-0.5 text-[10px]">
-                {fullscreen ? '当前：全屏模式' : '当前：窗口模式'}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  data-gamepad-status={gamepadInfo.connected ? 'connected' : 'idle'}
+                  className={`inline-flex items-center gap-1.5 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black ${
+                    gamepadInfo.connected
+                      ? 'bg-[#dcfce7] text-[#14532d]'
+                      : 'bg-[#f3e2bf] text-[#6b4423]'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 shrink-0 border border-[#2a170b] ${
+                      gamepadInfo.connected ? 'bg-[#22c55e]' : 'bg-[#a8a29e]'
+                    }`}
+                  />
+                  <PixelUiIcon name="gamepad" size={12} />
+                  <span className="max-w-[180px] truncate">
+                    {gamepadInfo.connected
+                      ? `${formatGamepadName(gamepadInfo.name)} · ${LAYOUT_DISPLAY_LABELS[gamepadInfo.layout]}`
+                      : '未检测到手柄'}
+                  </span>
+                </span>
+                <span className="px-plate !py-0.5 text-[10px]">
+                  {fullscreen ? '当前：全屏模式' : '当前：窗口模式'}
+                </span>
+              </div>
+            </div>
+
+            {/* 4-Way Input Prompt Style Selector */}
+            <div className="flex flex-col gap-2 border-b border-[#e2c28b] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5">
+                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                  <PixelUiIcon name="gamepad" size={15} />
+                </div>
+                <div>
+                  <div className="text-xs font-black text-[#2a170b]">
+                    按键提示风格
+                  </div>
+                  <div className="text-[11px] font-bold text-[#754a26]">
+                    自动识别 Xbox / DualSense，或手动锁定键鼠与手柄图标样式
+                  </div>
+                </div>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="按键提示风格"
+                className="grid shrink-0 grid-cols-4 gap-1"
+              >
+                {INPUT_PROMPT_OPTIONS.map((opt) => {
+                  const active = gameSettings.inputPromptMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-active={active ? 'true' : 'false'}
+                      title={opt.hint}
+                      onClick={() =>
+                        handlePatchSettings({ inputPromptMode: opt.id })
+                      }
+                      className="px-tab !min-h-[30px] justify-center !px-2 text-[11px]"
+                    >
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -630,12 +920,28 @@ export function GameSettingsModal({
 
             {/* Compact Gamepad Button Reference Strip */}
             <div className="border-2 border-[#b88246] bg-[#f7e7c5] px-3 py-2">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black text-[#4a260f]">
-                <PixelUiIcon name="gamepad" size={14} />
-                <span>手柄按键映射速查</span>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black text-[#4a260f]">
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="gamepad" size={14} />
+                  <span>
+                    手柄按键映射速查（
+                    {effectivePadStyle === 'playstation' ? 'PlayStation' : 'Xbox'}
+                    ）
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveTab('guide');
+                  }}
+                  className="text-[10px] font-black text-[#8f4c16] underline decoration-2 underline-offset-2 hover:text-[#5c2d09]"
+                >
+                  查看完整速查表
+                </button>
               </div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] font-bold text-[#3b210e]">
-                {GAMEPAD_QUICK_MAP.map((item) => (
+                {quickStripItems.map((item) => (
                   <span
                     key={item.btn}
                     className="inline-flex items-center gap-1"
@@ -649,12 +955,151 @@ export function GameSettingsModal({
               </div>
             </div>
           </section>
+            </>
+          ) : (
+            <>
+              {/* TAB 2 SECTION 1: 3-Minute Cozy Player Guide */}
+              <section className="px-card space-y-3 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
+                  <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+                    <PixelUiIcon name="guide" size={16} />
+                    <span>3 分钟上手指南 · 福瑞小镇核心玩法</span>
+                  </div>
+                  <span className="px-plate !py-0.5 text-[10px]">
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>休闲探索 + 肉鸽战斗</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {GUIDE_PILLARS.map((card) => (
+                    <div
+                      key={card.step}
+                      className="flex flex-col gap-1.5 border-2 border-[#b88246] bg-[#fff9ea] p-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] ${card.accentBg}`}
+                        >
+                          <PixelUiIcon name={card.icon} size={15} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-[#9a5b25]">
+                            STEP {card.step}
+                          </div>
+                          <div className="truncate text-xs font-black text-[#2a170b]">
+                            {card.title}
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[11px] font-bold leading-relaxed text-[#5c3718]">
+                        {card.summary}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Highlighted Town Core Loop Flow Strip */}
+                <div className="border-2 border-[#b88246] bg-[#f7e7c5] px-3 py-2">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black text-[#4a260f]">
+                    <PixelUiIcon name="star" size={13} />
+                    <span>推荐日常成长循环</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black text-[#2a170b]">
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-2 py-0.5">
+                      <PixelUiIcon name="sun" size={11} />
+                      牧场种植收获
+                    </span>
+                    <span className="text-[#8f5c30]">→</span>
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-2 py-0.5">
+                      <PixelUiIcon name="honey" size={11} />
+                      厨房烹制便当
+                    </span>
+                    <span className="text-[#8f5c30]">→</span>
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fde68a] px-2 py-0.5">
+                      <PixelUiIcon name="sword" size={11} />
+                      地牢增益实战
+                    </span>
+                    <span className="text-[#8f5c30]">→</span>
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#ffe4e6] px-2 py-0.5">
+                      <PixelUiIcon name="heart" size={11} />
+                      亲友 Lv.5 回忆剧场
+                    </span>
+                    <span className="text-[#8f5c30]">→</span>
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dcfce7] px-2 py-0.5">
+                      <PixelUiIcon name="crown" size={11} />
+                      小镇繁荣地标
+                    </span>
+                  </div>
+                </div>
+
+                {!EDITION.isPureGame && (
+                  <div className="flex items-center gap-2 border-2 border-[#c79557] bg-[#fef9eb] px-3 py-2 text-[11px] font-bold text-[#6b3d1e]">
+                    <PixelUiIcon name="book" size={14} />
+                    <span>
+                      学习版扩展提示：可通过星光快捷面板 (Ctrl+K) 随时进入番茄自习室、CS 知识问答与学习笔记库。
+                    </span>
+                  </div>
+                )}
+              </section>
+
+              {/* TAB 2 SECTION 2: Unified Keyboard + Xbox + PlayStation Table */}
+              <section className="px-card space-y-2.5 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
+                  <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+                    <PixelUiIcon name="gamepad" size={16} />
+                    <span>键鼠 / Xbox / PlayStation 统一操控速查表</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#754a26]">
+                    <PixelUiIcon name="keyboard" size={12} />
+                    <span>插上手柄即可无缝切换</span>
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto border-2 border-[#2a170b] bg-[#fff9ea]">
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b-2 border-[#2a170b] bg-[#e7c98f] text-[#2a170b]">
+                        <th className="px-2.5 py-1.5 font-black">操作功能</th>
+                        <th className="px-2.5 py-1.5 font-black">键鼠操作</th>
+                        <th className="px-2.5 py-1.5 font-black">Xbox 手柄</th>
+                        <th className="px-2.5 py-1.5 font-black">PlayStation</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {UNIFIED_CONTROLS_TABLE.map((row, idx) => (
+                        <tr
+                          key={row.action}
+                          className={`border-b border-[#e2c28b] last:border-b-0 ${
+                            idx % 2 === 1 ? 'bg-[#fbf1d9]' : 'bg-[#fff9ea]'
+                          }`}
+                        >
+                          <td className="px-2.5 py-1.5 font-black text-[#2a170b]">
+                            {row.action}
+                          </td>
+                          <td className="px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#4a260f]">
+                            {row.keyboard}
+                          </td>
+                          <td className="px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#14532d]">
+                            {row.xbox}
+                          </td>
+                          <td className="px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#1d4ed8]">
+                            {row.playstation}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
         </div>
 
         {/* ==================== Footer ==================== */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-4 py-2.5">
           <span className="text-[11px] font-bold text-[#f6deb4]">
-            所有音画设置均实时保存 · 按 Esc 快速返回
+            所有音画设置均实时保存 · 按 F1 / F2 或 Esc 快速开关
           </span>
           <button
             type="button"

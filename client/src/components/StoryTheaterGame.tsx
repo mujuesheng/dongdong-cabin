@@ -58,6 +58,11 @@ import {
   MysteryMinigameModal,
   type MysteryMinigameId,
 } from './MysteryInteractiveMinigames';
+import {
+  StoryBacklogModal,
+  StoryBacklogTriggerButton,
+  useStoryBacklog,
+} from './StoryBacklogModal';
 
 export interface StoryTheaterGameProps {
   book: StoryBookDef;
@@ -285,6 +290,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [showHints, setShowHints] = useState<boolean>(false);
   const [showDeathGallery, setShowDeathGallery] = useState<boolean>(false);
   const [showActDrawer, setShowActDrawer] = useState<boolean>(false);
+  const [showBacklog, setShowBacklog] = useState<boolean>(false);
+  const backlog = useStoryBacklog(240);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [dialogueMode, setDialogueMode] = useState<'bubble' | 'footer'>('bubble');
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
@@ -303,10 +310,17 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const pendingPostWalkRef = useRef<boolean>(false);
   const showHintsRef = useRef<boolean>(false);
   const climaxSolvedRef = useRef<boolean>(false);
+  const modalOpenRef = useRef<boolean>(false);
   const rewardToastTimerRef = useRef<number | null>(null);
 
   showHintsRef.current = showHints;
   climaxSolvedRef.current = climaxSolvedThisRun;
+  modalOpenRef.current =
+    showBacklog ||
+    showDeathGallery ||
+    showActDrawer ||
+    mobileMenuOpen ||
+    activeMinigame !== null;
 
   const climaxSpec = CLIMAX_MINIGAME_MAP[book.id];
 
@@ -316,8 +330,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     climaxSolvedRef.current = false;
     setActiveMinigame(null);
     setMinigameRewardToast(null);
+    setShowBacklog(false);
+    backlog.clearEntries();
     pendingPostWalkRef.current = false;
-  }, [book.id]);
+  }, [book.id, backlog.clearEntries]);
 
   useEffect(() => {
     return () => {
@@ -714,6 +730,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         setClimaxSolvedThisRun(true);
         addTownHoneyCoins(25);
         setMinigameRewardToast(climaxSpec.rewardToast);
+        backlog.pushEntry({
+          speaker: '高潮机关破解',
+          text: stripStoryUiEmoji(climaxSpec.rewardToast),
+          chapter: currentAct ? `第 ${actIndex + 1} 幕 · ${currentAct.title}` : book.title,
+          tag: 'clue',
+        });
         if (rewardToastTimerRef.current !== null) {
           window.clearTimeout(rewardToastTimerRef.current);
         }
@@ -727,7 +749,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         proceedAfterWalk();
       }
     },
-    [climaxSpec, proceedAfterWalk]
+    [actIndex, backlog.pushEntry, book.title, climaxSpec, currentAct, proceedAfterWalk]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -740,7 +762,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // ---- Advance Dialogue Beat ----
   const advanceBeat = useCallback(() => {
-    if (phase !== 'playing' || !currentAct || activeMinigame) return;
+    if (phase !== 'playing' || !currentAct || activeMinigame || modalOpenRef.current) return;
     if (actStep !== 'intro' && actStep !== 'post_walk' && actStep !== 'success') return;
 
     if (!isTypewriterDone) {
@@ -778,6 +800,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         const { save: nextSave, firstClear } = recordStoryClear(book);
         setSave(nextSave);
         setFirstClearBonus(firstClear);
+        backlog.pushEntry({
+          speaker: '终章达成',
+          text: `全剧通关「${book.title}」：${book.endingTitle}`,
+          chapter: `第 ${actIndex + 1} 幕 · ${currentAct.title}`,
+          tag: 'system',
+        });
         if (firstClear && book.clearRewardCoins > 0) {
           addTownHoneyCoins(book.clearRewardCoins);
         }
@@ -797,6 +825,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     beatIndex,
     activeBeats.length,
     actIndex,
+    backlog.pushEntry,
     book,
     startAct,
   ]);
@@ -804,7 +833,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ---- Handle Dramatic Choice Selection ----
   const handleSelectOption = useCallback(
     (opt: StoryChoiceOption) => {
-      if (phase !== 'playing' || actStep !== 'choice' || !currentAct) return;
+      if (phase !== 'playing' || actStep !== 'choice' || !currentAct || modalOpenRef.current) return;
+
+      const chapterLabel = `第 ${actIndex + 1} 幕 · ${currentAct.title}`;
+      backlog.pushEntry({
+        speaker: '你的抉择',
+        text: opt.sublabel ? `${opt.text}（${opt.sublabel}）` : opt.text,
+        chapter: chapterLabel,
+        tag: 'choice',
+      });
 
       if (opt.correct) {
         soundEngine.playHeal();
@@ -819,6 +856,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           const { save: nextSave, firstClear } = recordStoryClear(book);
           setSave(nextSave);
           setFirstClearBonus(firstClear);
+          backlog.pushEntry({
+            speaker: '终章达成',
+            text: `全剧通关「${book.title}」：${book.endingTitle}`,
+            chapter: chapterLabel,
+            tag: 'system',
+          });
           if (firstClear && book.clearRewardCoins > 0) {
             addTownHoneyCoins(book.clearRewardCoins);
           }
@@ -832,6 +875,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         const deathId = opt.deathId ?? `act_${currentAct.id}_${opt.id}`;
         const { save: nextSave, isNew } = recordStoryDeath(book.id, deathId);
         setSave(nextSave);
+        backlog.pushEntry({
+          speaker: '翻车死局',
+          text: `${opt.deathTitle || '离谱剧本翻车'}：${opt.deathDesc || '你做出了一个让副本系统当场宕机的神奇选择。'}`,
+          chapter: chapterLabel,
+          tag: 'system',
+        });
 
         const player = liveRef.current.actors.find((a) => a.isPlayer) ?? liveRef.current.actors[0];
         const tx = player ? player.x : STAGE_W / 2;
@@ -888,8 +937,28 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         setPhase('death_gag');
       }
     },
-    [phase, actStep, currentAct, actIndex, book, startAct]
+    [phase, actStep, currentAct, actIndex, backlog.pushEntry, book, startAct]
   );
+
+  // ---- Auto-Record Active Dialogue Beats into Story Backlog ----
+  useEffect(() => {
+    if (phase !== 'playing' || !currentBeat || !currentAct) return;
+    const isNarrator = !currentBeat.speakerId || currentBeat.speakerId === 'narrator';
+    backlog.pushEntry({
+      speaker: currentBeat.speakerName || '旁白',
+      speakerId: isNarrator ? undefined : currentBeat.speakerId,
+      text: currentBeat.text,
+      chapter: `第 ${actIndex + 1} 幕 · ${currentAct.title}`,
+      tag: 'dialogue',
+    });
+  }, [phase, currentBeat, currentAct, actIndex, backlog.pushEntry]);
+
+  // Clear stuck movement keys when backlog modal opens
+  useEffect(() => {
+    if (!showBacklog) return;
+    liveRef.current.keys = { up: false, down: false, left: false, right: false };
+    liveRef.current.walkTarget = null;
+  }, [showBacklog]);
 
   // Reveal Death Card smoothly after 1.15s of watching the pixel gag animate
   useEffect(() => {
@@ -952,7 +1021,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ---- Canvas Pointer Click (Walk-to-Click OR Dialogue Advance) ----
   const handleStagePointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
-      if (phase !== 'playing' || !currentAct) return;
+      if (phase !== 'playing' || !currentAct || modalOpenRef.current) return;
 
       if (actStep === 'intro' || actStep === 'post_walk' || actStep === 'success') {
         advanceBeat();
@@ -1011,11 +1080,27 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         return;
       }
 
-      if (showDeathGallery || showActDrawer) {
+      if (showBacklog) {
         if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowBacklog(false);
+        }
+        return;
+      }
+
+      if (showDeathGallery || showActDrawer || mobileMenuOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
           setShowDeathGallery(false);
           setShowActDrawer(false);
+          setMobileMenuOpen(false);
         }
+        return;
+      }
+
+      if (phase === 'playing' && !e.repeat && (e.key === 'l' || e.key === 'L')) {
+        e.preventDefault();
+        setShowBacklog((v) => !v);
         return;
       }
 
@@ -1082,8 +1167,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     };
   }, [
     activeMinigame,
+    showBacklog,
     showDeathGallery,
     showActDrawer,
+    mobileMenuOpen,
     phase,
     deathCardReady,
     currentAct,
@@ -1223,7 +1310,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         }
 
         // 2. Player movement during playable walkObjective phase (smooth accel + ease-out arrival)
-        if (activeWalkPlayer) {
+        if (activeWalkPlayer && !modalOpenRef.current) {
           const player = activeWalkPlayer;
           let inX = 0;
           let inY = 0;
@@ -1732,6 +1819,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       onClick={() => {
                         setClimaxSolvedThisRun(false);
                         climaxSolvedRef.current = false;
+                        setShowBacklog(false);
+                        backlog.clearEntries();
                         startAct(0);
                       }}
                       className="px-btn px-btn-accent !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
@@ -2015,6 +2104,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </span>
           </button>
 
+          <StoryBacklogTriggerButton
+            count={backlog.count}
+            onClick={() => setShowBacklog(true)}
+            variant="warm"
+          />
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -2159,11 +2254,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                             <span className="inline-flex max-w-full items-center gap-1 rounded bg-[#22132e] px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
                               <span className="truncate">{currentBeat.speakerName}</span>
                             </span>
-                            {isTypewriterDone && (
-                              <span className="shrink-0 animate-bounce text-[0.8em] font-black text-amber-600">
-                                ▼
-                              </span>
-                            )}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <StoryBacklogTriggerButton
+                                count={backlog.count}
+                                onClick={() => setShowBacklog(true)}
+                                variant="compact"
+                              />
+                              {isTypewriterDone && (
+                                <span className="shrink-0 animate-bounce text-[0.8em] font-black text-amber-600">
+                                  ▼
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           {/* Full Readable Typewriter Speech Copy (Zero Truncation!) */}
@@ -2231,11 +2333,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
                             <span>{currentBeat.speakerName}</span>
                           </span>
-                          {isTypewriterDone && (
-                            <span className="animate-bounce text-[0.8em] font-black text-amber-300">
-                              ▼
-                            </span>
-                          )}
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <StoryBacklogTriggerButton
+                              count={backlog.count}
+                              onClick={() => setShowBacklog(true)}
+                              variant="compact"
+                            />
+                            {isTypewriterDone && (
+                              <span className="animate-bounce text-[0.8em] font-black text-amber-300">
+                                ▼
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="font-semibold break-words whitespace-pre-wrap text-amber-50">
                           {fullBeatText.slice(0, typedChars)}
@@ -2281,9 +2390,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       <span className="inline-flex items-center gap-1">
                         <span>{currentBeat.speakerName}</span>
                       </span>
-                      <span className="text-[10px] text-slate-400">
-                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <StoryBacklogTriggerButton
+                          count={backlog.count}
+                          onClick={() => setShowBacklog(true)}
+                          variant="compact"
+                        />
+                        <span className="text-[10px] text-slate-400">
+                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                        </span>
+                      </div>
                     </div>
                     <p
                       className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
@@ -2703,6 +2819,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   </span>
                 </button>
 
+                <StoryBacklogTriggerButton
+                  count={backlog.count}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowBacklog(true);
+                  }}
+                  variant="warm"
+                  className="w-full justify-center py-1.5"
+                />
+
                 <div className={`grid gap-1.5 pt-0.5 ${onOpenMap ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   {onOpenMap && (
                     <button
@@ -2837,6 +2963,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <span className="text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
                   第 {beatIndex + 1}/{activeBeats.length} 句
                 </span>
+                <StoryBacklogTriggerButton
+                  count={backlog.count}
+                  onClick={() => setShowBacklog(true)}
+                  variant="warm"
+                />
                 <button
                   type="button"
                   onClick={(e) => {
@@ -2884,6 +3015,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
       {renderDeathGalleryModal()}
       {renderActDrawerModal()}
+
+      <StoryBacklogModal
+        open={showBacklog}
+        onClose={() => setShowBacklog(false)}
+        title={book.title}
+        entries={backlog.entries}
+        theme="warm"
+      />
 
       {activeMinigame && (
         <div className="fixed inset-0 z-[80]">

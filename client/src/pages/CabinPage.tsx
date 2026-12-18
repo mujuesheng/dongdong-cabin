@@ -2,7 +2,6 @@ import type { PoseBackdrop } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
 import { FurryTownTitleScreen } from '../components/FurryTownTitleScreen';
 import { GamePauseModal } from '../components/GamePauseModal';
-import { GamepadToast } from '../components/GamepadToast';
 import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
 import { PixelUiIcon } from '../components/PixelUiIcons';
 import { TownAtmosphereOverlay } from '../components/TownAtmosphereOverlay';
@@ -22,7 +21,13 @@ import {
 } from '../components/PixelSceneTransition';
 import { ensureSlotsInitialized, saveActiveSlotSnapshot } from '../lib/saveSlotManager';
 import { syncAchievementsToSteam, updateSteamRichPresence } from '../lib/steamBridge';
-import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import {
+  startGamepadEngine,
+  stopGamepadEngine,
+  subscribeGamepadConnection,
+  subscribeGamepadFrame,
+  type GamepadLayout,
+} from '../lib/gamepadEngine';
 import { loadKeybinds, saveKeybinds, type KeybindMap } from '../lib/keybinds';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
@@ -314,6 +319,30 @@ function FpsCounterBadge() {
 }
 
 const SKY_ORDER: SkyMode[] = ['day', 'sunset', 'night'];
+const GAMEPAD_TOAST_DURATION_MS = 2800;
+
+const GAMEPAD_LAYOUT_BADGES: Record<GamepadLayout, string> = {
+  xbox: 'Xbox',
+  playstation: 'DualSense / PS',
+  switch: 'Switch',
+  generic: '标准手柄',
+};
+
+function resolveRealTimeSkyMode(date = new Date()): SkyMode {
+  const hour = date.getHours();
+  if (hour >= 6 && hour <= 16) return 'day';
+  if (hour >= 17 && hour <= 19) return 'sunset';
+  return 'night';
+}
+
+function formatGamepadToastLabel(raw: string): string {
+  const cleaned = raw
+    .replace(/\s*\([^)]*Vendor:[^)]*\)/gi, '')
+    .replace(/\s*\([^)]*STANDARD GAMEPAD[^)]*\)/gi, '')
+    .trim();
+  const label = cleaned || raw.trim() || '标准手柄';
+  return label.length > 28 ? `${label.slice(0, 27)}…` : label;
+}
 const OUTDOOR_SET = new Set<WorldZone>(['pond', 'farm', 'yard', 'station', 'hotspring', 'market']);
 const FULLSCREEN_MINIGAME_ZONES = new Set<WorldZone>([
   'dungeon',
@@ -395,7 +424,20 @@ export function CabinPage() {
   const pendingZoneRef = useRef<WorldZone | null>(null);
   const previousZoneRef = useRef<WorldZone>('yard');
   const lastZoneRef = useRef<WorldZone>('yard');
-  const [skyMode, setSkyMode] = useState<SkyMode>('day');
+  const [autoRealTimeSky, setAutoRealTimeSky] = useState<boolean>(
+    () => loadGameSettings().autoRealTimeSky,
+  );
+  const [skyMode, setSkyMode] = useState<SkyMode>(() =>
+    loadGameSettings().autoRealTimeSky ? resolveRealTimeSkyMode() : 'day',
+  );
+  const [gamepadToast, setGamepadToast] = useState<{
+    connected: boolean;
+    name: string;
+    layout: GamepadLayout;
+    id: number;
+  } | null>(null);
+  const gamepadToastTimerRef = useRef<number | null>(null);
+  const gamepadToastSeqRef = useRef(0);
   const [sceneTransition, setSceneTransition] = useState<{
     phase: PixelTransitionPhase;
     kind: PixelTransitionKind;
@@ -526,6 +568,61 @@ export function CabinPage() {
   const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => EDITION.showTitleScreen);
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
 
+  // Start native Gamepad keyboard-synthesis engine on mount & surface 2.8s connect/disconnect toast
+  useEffect(() => {
+    startGamepadEngine();
+
+    const unsubConnection = subscribeGamepadConnection((info) => {
+      gamepadToastSeqRef.current += 1;
+      setGamepadToast({
+        connected: info.connected,
+        name: info.name || info.padName,
+        layout: info.layout,
+        id: gamepadToastSeqRef.current,
+      });
+
+      if (gamepadToastTimerRef.current !== null) {
+        window.clearTimeout(gamepadToastTimerRef.current);
+      }
+      gamepadToastTimerRef.current = window.setTimeout(() => {
+        setGamepadToast(null);
+        gamepadToastTimerRef.current = null;
+      }, GAMEPAD_TOAST_DURATION_MS);
+    });
+
+    return () => {
+      unsubConnection();
+      if (gamepadToastTimerRef.current !== null) {
+        window.clearTimeout(gamepadToastTimerRef.current);
+        gamepadToastTimerRef.current = null;
+      }
+      stopGamepadEngine();
+    };
+  }, []);
+
+  // Sync autoRealTimeSky setting live and align skyMode to local clock every 60s when enabled
+  useEffect(() => {
+    const onSettingsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings> | undefined)?.detail;
+      setAutoRealTimeSky(
+        typeof detail?.autoRealTimeSky === 'boolean'
+          ? detail.autoRealTimeSky
+          : loadGameSettings().autoRealTimeSky,
+      );
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    return () => window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+  }, []);
+
+  useEffect(() => {
+    if (!autoRealTimeSky) return;
+    setSkyMode(resolveRealTimeSkyMode());
+    const timer = window.setInterval(() => {
+      setSkyMode(resolveRealTimeSkyMode());
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [autoRealTimeSky]);
+
   // Global background Auto-Farm Manager idle earnings ticker (earns coins even indoors or in mini-games!)
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -651,6 +748,12 @@ export function CabinPage() {
         return;
       }
       if (showTitleScreen) return;
+      if (e.key === 'F1' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(zone)) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setShowGameSettings((v) => !v);
+        return;
+      }
       if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
         e.preventDefault();
         setPauseOpen(true);
@@ -901,7 +1004,7 @@ export function CabinPage() {
       zone === 'ghost_ship' ||
       arcadeOpen
     ) {
-      worldBgmEngine.stop(0.35);
+      worldBgmEngine.stop(0.65);
     } else if (zone === 'school' || zone === 'school_interior') {
       worldBgmEngine.playZone('yard', skyMode);
     } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior' || zone === 'ramen_interior' || zone === 'zoo_plaza') {
@@ -1073,7 +1176,7 @@ export function CabinPage() {
               onReturnSeaside={() => navigateToZone('seaside')}
               onOpenGhostShip={() => navigateToZone('ghost_ship')}
               onOpenArcade={openArcadeHub}
-              onOpenPhoto={() => openPhotoStudio(null, '🏝️ 珊瑚珍珠岛')}
+              onOpenPhoto={() => openPhotoStudio(null, '珊瑚珍珠岛')}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1143,7 +1246,7 @@ export function CabinPage() {
               onReturnStation={() => navigateToZone('station')}
               onOpenMapleParade={() => navigateToZone('maple_parade')}
               onOpenArcade={openArcadeHub}
-              onOpenPhoto={() => openPhotoStudio(null, '🍁 赤枫古镇')}
+              onOpenPhoto={() => openPhotoStudio(null, '赤枫古镇')}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1197,7 +1300,7 @@ export function CabinPage() {
               onReturnStation={() => navigateToZone('station')}
               onOpenSnowstormManor={() => navigateToZone('snowstorm_manor')}
               onOpenArcade={openArcadeHub}
-              onOpenPhoto={() => openPhotoStudio(null, '❄️ 极光雪松镇')}
+              onOpenPhoto={() => openPhotoStudio(null, '极光雪松镇')}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1826,7 +1929,7 @@ export function CabinPage() {
                 soundEngine.playClick();
                 setShowGameSettings(true);
               }}
-              title="打开游戏系统设置中心 (F2)"
+              title="打开游戏系统设置中心 (F1 / F2)"
               aria-label="打开游戏系统设置中心"
               className="px-btn"
             >
@@ -1846,7 +1949,34 @@ export function CabinPage() {
         </div>
       )}
       <FpsCounterBadge />
-      <GamepadToast />
+      {gamepadToast && (
+        <div
+          key={gamepadToast.id}
+          role="status"
+          aria-live="polite"
+          data-gamepad-toast={gamepadToast.connected ? 'connected' : 'disconnected'}
+          className="pointer-events-none fixed bottom-4 left-1/2 z-[120] -translate-x-1/2 select-none"
+        >
+          <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
+            <PixelUiIcon name="gamepad" size={16} />
+            <span
+              className={`h-2 w-2 shrink-0 border border-[#1a0d05] ${
+                gamepadToast.connected ? 'bg-[#4ade80]' : 'bg-[#f87171]'
+              }`}
+            />
+            <span className="whitespace-nowrap text-xs font-black tracking-wide">
+              {gamepadToast.connected ? '手柄已连接' : '手柄已断开'}
+            </span>
+            <span className="text-[#c9a477]">·</span>
+            <span className="max-w-[180px] truncate text-xs font-bold text-[#fde68a]">
+              {formatGamepadToastLabel(gamepadToast.name)}
+            </span>
+            <span className="border border-[#1a0d05] bg-[#5c351a] px-1.5 py-0.5 text-[10px] font-black text-[#fef3c7]">
+              {GAMEPAD_LAYOUT_BADGES[gamepadToast.layout]}
+            </span>
+          </div>
+        </div>
+      )}
       <PixelSceneTransition
         phase={sceneTransition.phase}
         kind={sceneTransition.kind}

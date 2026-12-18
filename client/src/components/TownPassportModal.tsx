@@ -16,6 +16,12 @@ import {
 } from '../lib/friendBonding';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import {
+  FRIEND_MEMORY_CHANGED_EVENT,
+  FriendBondMemoryModal,
+  getFriendMemoryKeepsake,
+  loadUnlockedFriendMemories,
+} from './FriendBondMemoryModal';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -356,6 +362,7 @@ export function TownPassportModal({
   } | null>(null);
   const [selectedAxisKey, setSelectedAxisKey] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<FriendBondId | null>(null);
+  const [memoryFriendId, setMemoryFriendId] = useState<FriendBondId | null>(null);
   const [bondVersion, setBondVersion] = useState(0);
   const [loopVersion, setLoopVersion] = useState(0);
 
@@ -394,6 +401,7 @@ export function TownPassportModal({
     window.addEventListener('dongdong:equipped-title-changed', handleRefresh);
     window.addEventListener('dongdong:coins-changed', handleRefresh);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
     return () => {
       window.removeEventListener('storage', handleRefresh);
@@ -403,6 +411,7 @@ export function TownPassportModal({
       );
       window.removeEventListener('dongdong:coins-changed', handleRefresh);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
     };
   }, [open, refreshProfile]);
@@ -531,6 +540,17 @@ export function TownPassportModal({
     if (!selectedAxisKey) return null;
     return profile.axes.find((a) => a.key === selectedAxisKey) ?? null;
   }, [profile.axes, selectedAxisKey]);
+
+  const unlockedMemories = useMemo(() => {
+    void bondVersion;
+    void open;
+    return loadUnlockedFriendMemories();
+  }, [bondVersion, open]);
+
+  const unlockedMemoryCount = useMemo(
+    () => FRIEND_BOND_IDS.filter((id) => Boolean(unlockedMemories[id])).length,
+    [unlockedMemories]
+  );
 
   const gameplaySnapshot = useMemo(() => {
     void loopVersion;
@@ -1171,17 +1191,24 @@ export function TownPassportModal({
                   PAGE 03 · 7 位核心亲友羁绊手札
                 </span>
               </div>
-              <span className="px-plate !py-0.5 font-mono text-[10px]">
-                满级挚友{' '}
-                {FRIEND_BOND_IDS.filter((id) => getFriendBondInfo(id).isMax).length} /{' '}
-                {FRIEND_BOND_IDS.length}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                  满级挚友{' '}
+                  {FRIEND_BOND_IDS.filter((id) => getFriendBondInfo(id).isMax).length} /{' '}
+                  {FRIEND_BOND_IDS.length}
+                </span>
+                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                  回忆珍藏 {unlockedMemoryCount} / {FRIEND_BOND_IDS.length}
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {FRIEND_BOND_IDS.map((fid) => {
                 const bond = getFriendBondInfo(fid);
                 const meta = FRIEND_BOND_PROFILES[fid];
+                const memoryRecord = unlockedMemories[fid];
+                const keepsake = getFriendMemoryKeepsake(fid);
                 const isSelected = selectedFriendId === fid;
                 const span =
                   bond.nextLevelXp !== null
@@ -1196,84 +1223,147 @@ export function TownPassportModal({
                     : 100;
 
                 return (
-                  <button
+                  <div
                     key={fid}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setSelectedFriendId(isSelected ? null : fid);
-                    }}
-                    className={`px-card flex flex-col gap-2 p-2.5 text-left transition hover:brightness-105 ${
+                    className={`px-card flex flex-col gap-2 p-2.5 text-left transition ${
                       bond.isMax ? 'ring-2 ring-[#f59e0b]/70 ring-inset' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <PixelPortrait
-                        npcId={fid}
-                        speakerName={meta.name}
-                        expression={bond.isMax ? 'happy' : bond.level >= 3 ? 'happy' : 'neutral'}
-                        size="sm"
-                        tone={bond.isMax ? 'amber' : 'wood'}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-xs font-black text-[#3b210e]">
-                            {meta.shortName}
-                          </span>
-                          <span
-                            className={`shrink-0 border px-1 py-0.5 font-mono text-[9px] font-black ${
-                              bond.isMax
-                                ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
-                                : 'border-[#b88246] bg-[#fef3c7] text-[#754a26]'
-                            }`}
-                          >
-                            {bond.isMax ? 'MAX' : `Lv.${bond.level}`}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex items-center gap-0.5" aria-label={`羁绊等级 ${bond.level} / 5`}>
-                          {[1, 2, 3, 4, 5].map((lv) => (
-                            <span
-                              key={lv}
-                              className={lv <= bond.level ? 'opacity-100' : 'opacity-25 grayscale'}
-                            >
-                              <PixelUiIcon name="heart" size={11} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSelectedFriendId(isSelected ? null : fid);
+                      }}
+                      className="flex w-full flex-col gap-2 text-left hover:brightness-105"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <PixelPortrait
+                          npcId={fid}
+                          speakerName={meta.name}
+                          expression={bond.isMax ? 'happy' : bond.level >= 3 ? 'happy' : 'neutral'}
+                          size="sm"
+                          tone={bond.isMax ? 'amber' : 'wood'}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="truncate text-xs font-black text-[#3b210e]">
+                              {meta.shortName}
                             </span>
-                          ))}
-                        </div>
-                        <div className="mt-1 flex items-center gap-1.5">
-                          <div className="px-bar h-2 flex-1">
-                            <div
-                              className={`px-bar-fill ${bond.isMax ? 'bg-[#f59e0b]' : 'bg-[#f43f5e]'}`}
-                              style={{ width: `${pct}%` }}
-                            />
+                            <span
+                              className={`shrink-0 border px-1 py-0.5 font-mono text-[9px] font-black ${
+                                bond.isMax
+                                  ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
+                                  : 'border-[#b88246] bg-[#fef3c7] text-[#754a26]'
+                              }`}
+                            >
+                              {bond.isMax ? 'MAX' : `Lv.${bond.level}`}
+                            </span>
                           </div>
-                          <span className="font-mono text-[9px] font-bold text-[#754a26]">
-                            {bond.isMax ? `${bond.xp}` : `${bond.xp}/${bond.nextLevelXp}`}
-                          </span>
+                          <div className="mt-1 flex items-center gap-0.5" aria-label={`羁绊等级 ${bond.level} / 5`}>
+                            {[1, 2, 3, 4, 5].map((lv) => (
+                              <span
+                                key={lv}
+                                className={lv <= bond.level ? 'opacity-100' : 'opacity-25 grayscale'}
+                              >
+                                <PixelUiIcon name="heart" size={11} />
+                              </span>
+                            ))}
+                          </div>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <div className="px-bar h-2 flex-1">
+                              <div
+                                className={`px-bar-fill ${bond.isMax ? 'bg-[#f59e0b]' : 'bg-[#f43f5e]'}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-[9px] font-bold text-[#754a26]">
+                              {bond.isMax ? `${bond.xp}` : `${bond.xp}/${bond.nextLevelXp}`}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center justify-between border-t border-dashed border-[#d4b078] pt-1 text-[10px] font-bold text-[#754a26]">
-                      <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                        <PixelUiIcon name={bond.isMax ? 'crown' : 'sparkle'} size={11} />
+                      <div className="flex items-center justify-between border-t border-dashed border-[#d4b078] pt-1 text-[10px] font-bold text-[#754a26]">
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                          <PixelUiIcon name={bond.isMax ? 'crown' : 'sparkle'} size={11} />
+                          <span className="truncate">
+                            {bond.isMax ? meta.maxBondTitle : bond.title}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[9px] opacity-75">
+                          {isSelected ? '收起' : '手札'}
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Lv.5 Memory Keepsake Status & Direct Theater Launch */}
+                    <div
+                      className={`flex items-center justify-between gap-1.5 border px-1.5 py-1 text-[10px] font-black ${
+                        bond.isMax
+                          ? memoryRecord
+                            ? 'border-[#d97706] bg-[#fef9c3] text-[#78350f]'
+                            : 'border-[#b45309] bg-[#fef3c7] text-[#92400e]'
+                          : 'border-dashed border-[#c8a26a] bg-[#f4e8ce]/85 text-[#8c5a2b]'
+                      }`}
+                    >
+                      <span
+                        className="inline-flex min-w-0 items-center gap-1 truncate"
+                        title={
+                          bond.isMax
+                            ? memoryRecord
+                              ? `已珍藏纪念品：${memoryRecord.keepsakeTitle}（${keepsake.subtitle}）`
+                              : `满级可触发回忆剧场：${keepsake.sceneTitle}`
+                            : `羁绊达到 Lv.5 后解锁专属回忆剧场与纪念品「${keepsake.title}」`
+                        }
+                      >
+                        <PixelUiIcon
+                          name={
+                            bond.isMax
+                              ? memoryRecord
+                                ? keepsake.icon
+                                : 'book'
+                              : 'lock'
+                          }
+                          size={11}
+                        />
                         <span className="truncate">
-                          {bond.isMax ? meta.maxBondTitle : bond.title}
+                          {bond.isMax
+                            ? memoryRecord
+                              ? `已珍藏：${memoryRecord.keepsakeTitle}`
+                              : '待触发回忆'
+                            : 'Lv.5 解锁回忆'}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[9px] opacity-75">
-                        {isSelected ? '收起' : '手札'}
-                      </span>
+
+                      {bond.isMax && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            soundEngine.playDoorOpen();
+                            setMemoryFriendId(fid);
+                          }}
+                          className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[9px] font-black transition active:translate-y-[1px] ${
+                            memoryRecord
+                              ? 'border-[#b45309] bg-[#fffbeb] text-[#78350f] hover:bg-[#fde68a]'
+                              : 'border-[#9a3412] bg-[#facc15] text-[#451a03] hover:brightness-105'
+                          }`}
+                        >
+                          <PixelUiIcon name="book" size={10} />
+                          <span>回忆剧场</span>
+                        </button>
+                      )}
                     </div>
 
                     {isSelected && (
                       <div className="border border-[#c8a26a] bg-[#fffaf0] px-2 py-1.5 text-[10px] leading-relaxed font-semibold text-[#451a03]">
                         {bond.isMax
                           ? meta.maxBondQuote
-                          : `前往小镇找到「${meta.shortName}」赠送暖茶、拉面或蜂蜜蛋糕，满级解锁专属称号「${meta.maxBondTitle}」！`}
+                          : `前往小镇找到「${meta.shortName}」赠送暖茶、拉面或蜂蜜蛋糕，满级解锁专属称号「${meta.maxBondTitle}」与回忆小剧场！`}
                       </div>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -1677,6 +1767,12 @@ export function TownPassportModal({
           </span>
         </div>
       </div>
+
+      <FriendBondMemoryModal
+        open={memoryFriendId !== null}
+        friendId={memoryFriendId}
+        onClose={() => setMemoryFriendId(null)}
+      />
     </div>
   );
 }
