@@ -166,6 +166,13 @@ const CARRIAGE_SHORT_NAMES = [
   '06车头',
 ] as const;
 
+function stripTrainUiEmoji(text: string): string {
+  return text
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function getCleanClueTitle(clue: K404CluePoint): string {
   const trimmed = clue.label.trim();
   if (clue.emoji && trimmed.startsWith(clue.emoji)) {
@@ -2006,9 +2013,9 @@ export function MidnightTrainGame({
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-[var(--px-accent)]" />
+              <PixelUiIcon name="book" size={15} />
               <span className="text-sm font-black tracking-wide">
-                📜 《K404 列车守则与线索手账》
+                《K404 列车守则与线索手账》
               </span>
             </div>
             <button
@@ -2063,7 +2070,8 @@ export function MidnightTrainGame({
                           }}
                           className="px-btn px-btn-accent !min-h-[22px] !px-2 !py-0.5 !text-[10px]"
                         >
-                          ✏️ 已找到铅笔批注 · 点击查看真相
+                          <PixelUiIcon name="notes" size={11} />
+                          <span>已找到铅笔批注 · 点击查看真相</span>
                         </button>
                       )}
                     </div>
@@ -2107,8 +2115,9 @@ export function MidnightTrainGame({
                         <>
                           <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{note.text}</p>
                           {note.contradictsRuleNo && (
-                            <div className="mt-1 text-[10px] font-bold text-[var(--px-accent)]">
-                              ⚡ 戳穿官方守则第 {note.contradictsRuleNo} 条伪造条款
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-accent)]">
+                              <PixelUiIcon name="sparkle" size={11} />
+                              <span>戳穿官方守则第 {note.contradictsRuleNo} 条伪造条款</span>
                             </div>
                           )}
                         </>
@@ -2148,9 +2157,9 @@ export function MidnightTrainGame({
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
+              <PixelUiIcon name="books" size={15} />
               <span className="text-sm font-black">
-                📖 《K404 怪谈异常档案》（已收录 {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}）
+                《K404 怪谈异常档案》（已收录 {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}）
               </span>
             </div>
             <button
@@ -2171,8 +2180,9 @@ export function MidnightTrainGame({
                   className={`px-card p-2.5 text-xs ${found ? '' : 'opacity-60'}`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-bold text-[var(--px-badge-fg)]">
-                      {found ? `${entry.emoji} ${entry.code} · ${entry.title}` : `🔒 ${entry.code} · 未知异常`}
+                    <span className="inline-flex items-center gap-1 font-bold text-[var(--px-badge-fg)]">
+                      <PixelUiIcon name={found ? 'warning' : 'lock'} size={12} />
+                      <span>{found ? `${entry.code} · ${entry.title}` : `${entry.code} · 未知异常`}</span>
                     </span>
                     <span className={`rounded border px-1.5 py-0.5 text-[10px] ${dangerStyle[entry.danger]}`}>
                       {entry.danger}
@@ -2182,8 +2192,9 @@ export function MidnightTrainGame({
                   {found ? (
                     <>
                       <p className="mt-1 text-[var(--px-fg)]">{entry.summary}</p>
-                      <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                        💡 调查记录：{entry.truth}
+                      <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                        <PixelUiIcon name="guide" size={11} className="mt-0.5 shrink-0" />
+                        <span>调查记录：{entry.truth}</span>
                       </p>
                     </>
                   ) : (
@@ -2433,14 +2444,15 @@ export function MidnightTrainGame({
         <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
-                {ending.emoji}
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="sunset" size={20} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-black sm:text-lg">{ending.title}</h2>
-                  <span className="px-plate !py-0.5 !text-[10px]">
-                    🏅 {ending.badge}
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                    <PixelUiIcon name="trophy" size={11} />
+                    <span>{ending.badge}</span>
                   </span>
                 </div>
                 <p className="text-xs text-[var(--px-muted)]">{ending.subtitle}</p>
@@ -2478,14 +2490,17 @@ export function MidnightTrainGame({
               </div>
               <div className="px-card p-2 text-center">
                 <div className="text-[10px] text-[var(--px-muted)]">蜜罐币奖励</div>
-                <div className="text-sm font-black text-amber-300">+{endingCoinsEarned} 🍯</div>
+                <div className="inline-flex items-center justify-center gap-1 text-sm font-black text-amber-300">
+                  <span>+{endingCoinsEarned}</span>
+                  <PixelUiIcon name="honey" size={13} />
+                </div>
               </div>
             </div>
 
             <div className="px-card mt-3 p-3">
               <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">
-                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
-                <span>✨ 已永久解锁【K404 炫酷星穹专列皮肤】与【🌊 潮汐灯塔海滨镇】！</span>
+                <PixelUiIcon name="sparkle" size={14} />
+                <span>已永久解锁【K404 炫酷星穹专列皮肤】与【潮汐灯塔海滨镇】！</span>
                 {endingNewlyUnlocked && (
                   <span className="px-plate !py-0.5 !text-[10px]">首次通关</span>
                 )}
@@ -2499,14 +2514,16 @@ export function MidnightTrainGame({
                   }}
                   className="px-btn px-btn-accent !min-h-[38px] w-full !py-2 !text-sm"
                 >
-                  ✨ 进入星穹豪华观景车厢
+                  <PixelUiIcon name="sparkle" size={14} />
+                  <span>进入星穹豪华观景车厢</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleExitTrain('seaside')}
                   className="px-btn !min-h-[38px] w-full !py-2 !text-sm"
                 >
-                  🌊 搭乘专列去海滨镇 →
+                  <PixelUiIcon name="compass" size={14} />
+                  <span>搭乘专列去海滨镇 →</span>
                 </button>
               </div>
             </div>
@@ -2525,7 +2542,8 @@ export function MidnightTrainGame({
                 onClick={() => handleExitTrain('station')}
                 className="px-btn !min-h-[34px]"
               >
-                🚉 返回森林车站
+                <PixelUiIcon name="map" size={13} />
+                <span>返回森林车站</span>
               </button>
               <button
                 type="button"
@@ -2831,7 +2849,7 @@ export function MidnightTrainGame({
             {/* Toast Pill (Top-Center inside Stage) */}
             {toast && (
               <div
-                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:top-9 [@media(max-height:540px)]:top-9 ${
+                className={`pointer-events-none absolute top-2 left-1/2 z-30 inline-flex max-w-[90cqw] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:top-9 [@media(max-height:540px)]:top-9 ${
                   toast.tone === 'good'
                     ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
                     : toast.tone === 'anomaly'
@@ -2839,7 +2857,11 @@ export function MidnightTrainGame({
                       : 'border-amber-400/60 bg-slate-950/90 text-amber-100'
                 }`}
               >
-                {toast.text}
+                <PixelUiIcon
+                  name={toast.tone === 'good' ? 'check' : toast.tone === 'anomaly' ? 'warning' : 'guide'}
+                  size={13}
+                />
+                <span>{stripTrainUiEmoji(toast.text)}</span>
               </div>
             )}
 
@@ -2970,8 +2992,12 @@ export function MidnightTrainGame({
             <span className="truncate">
               {currentChapter.code} · {currentChapter.name}
             </span>
-            <span className="shrink-0 opacity-85">
-              {doorUnlocked ? '✓' : `${inspectedRequiredCount}/${requiredClues.length}`}
+            <span className="inline-flex shrink-0 items-center opacity-85">
+              {doorUnlocked ? (
+                <PixelUiIcon name="check" size={11} />
+              ) : (
+                `${inspectedRequiredCount}/${requiredClues.length}`
+              )}
             </span>
           </span>
         </div>
@@ -3249,7 +3275,14 @@ export function MidnightTrainGame({
             onClick={advanceBeat}
             className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
           >
-            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+            {isTypewriterDone ? (
+              <span className="inline-flex items-center gap-1">
+                <span>继续</span>
+                <PixelUiIcon name="play" size={10} />
+              </span>
+            ) : (
+              <span>显示全文</span>
+            )}
           </button>
         ) : (
           <>
@@ -3385,7 +3418,14 @@ export function MidnightTrainGame({
                 onClick={advanceBeat}
                 className="px-btn px-btn-accent"
               >
-                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                {isTypewriterDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>继续</span>
+                    <PixelUiIcon name="play" size={10} />
+                  </span>
+                ) : (
+                  <span>显示全文</span>
+                )}
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
               </button>
             </div>

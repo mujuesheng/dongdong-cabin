@@ -266,18 +266,18 @@ export function RoomDecoratorModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-decorator-title"
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl"
+        className="px-modal max-h-[94vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head">
+        <div className="px-modal-head shrink-0 flex-wrap gap-2 py-2 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="decor" size={18} />
             <h2
@@ -310,7 +310,7 @@ export function RoomDecoratorModal({
         </div>
 
         {/* Scrollable Studio Body */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#f6e6c4] p-4 text-[#3b210e] sm:space-y-5 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-3.5 text-[#3b210e] sm:space-y-4 sm:p-4">
           {/* Live Room Composition Strip */}
           <div className="px-card space-y-2.5 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -572,7 +572,7 @@ export function RoomDecoratorModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-2.5 sm:px-5 sm:py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-2 sm:px-5 sm:py-2.5">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#593318]">
             <PixelUiIcon name="guide" size={14} />
             <span>

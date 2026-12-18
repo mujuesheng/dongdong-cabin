@@ -1,7 +1,7 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import { EDITION } from '../lib/editionConfig';
@@ -99,7 +99,7 @@ const ZHAOSHENG_FORTUNES = [
   '「星光喷泉映出长红K线：今日洞察力拉满，任何伪造账本都逃不过你的双眼！」',
   '「紫金微光跃上水面：沉住气、握紧筹码，真正的赢家总在股东大会压轴登场！」',
   '「绒海金融港海风和煦：愿你手握 51% 人生控股权，永远从容体面！」',
-  '「星穹好运降临：今日签下的每一份约定，都会变成翻倍的惊喜回报✨」',
+  '「星穹好运降临：今日签下的每一份约定，都会变成翻倍的惊喜回报」',
 ];
 
 const FORTRESS_SUPPLY_REPORTS = [
@@ -108,6 +108,48 @@ const FORTRESS_SUPPLY_REPORTS = [
   '清点完成：爷爷刚补焊完三根防盗工字钢，壁炉松木干柴堆得像小山一样高！',
   '清点完成：发现一箱林越偷偷藏起来的黄桃罐头与蜂蜜小饼干，全员士气 +50%！',
 ];
+
+function stripLandmarkUiEmoji(text: string): string {
+  return text
+    .replace(/🍯/g, '蜜罐币')
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function getLandmarkHotspotIcon(id: string, landmark: StoryLandmarkZone): PixelUiIconName {
+  switch (id) {
+    case 'back_map':
+      return 'map';
+    case 'countdown_board':
+      return 'clock';
+    case 'honor_roll':
+      return 'trophy';
+    case 'campusBell':
+      return 'musicbox';
+    case 'story_npc':
+      return landmark === 'school' ? 'book' : landmark === 'zhaosheng' ? 'crown' : 'shield';
+    case 'campusBench':
+    case 'plazaBench':
+      return 'decor';
+    case 'tower_lobby':
+      return 'hall';
+    case 'fountain':
+      return 'sparkle';
+    case 'luxury_car':
+      return 'star';
+    case 'gate_barricade':
+      return 'door';
+    case 'supply_crates':
+      return 'chest';
+    case 'solar_garden':
+      return 'sun';
+    case 'fortressCampfire':
+      return 'firework';
+    default:
+      return 'compass';
+  }
+}
 
 function measureCompactTagWidth(text: string, fontSize: number): number {
   let units = 0;
@@ -1219,21 +1261,23 @@ export function PixelStoryLandmarkHub({
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
               const useDetail = isFocused && !showAllTags;
-              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
-              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+              const titleText = stripLandmarkUiEmoji(useDetail ? sp.label : sp.shortLabel);
+              const hintText = isNear ? '按 E / 点击互动' : stripLandmarkUiEmoji(sp.subLabel);
 
               const titleFs = useDetail ? 6.2 : 5.4;
               const hintFs = 4.6;
               const boxW = Math.min(
-                useDetail ? 112 : 66,
+                useDetail ? 116 : 70,
                 Math.max(
-                  measureCompactTagWidth(titleText, titleFs),
+                  measureCompactTagWidth(titleText, titleFs) + 6,
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
                 )
               );
               const boxH = useDetail ? 17.5 : 11.2;
               const cx = Math.max(boxW / 2 + 5, Math.min(LANDMARK_W - boxW / 2 - 5, sp.tagX));
               const ty = Math.max(6, Math.min(LANDMARK_H - boxH - 6, sp.tagY));
+              const dX = cx - boxW / 2 + 5.2;
+              const dY = ty + (useDetail ? 5.6 : 5.6);
 
               return (
                 <g
@@ -1270,8 +1314,12 @@ export function PixelStoryLandmarkHub({
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
                     fill={isFocused ? sp.accent : meta.accentHex}
                   />
+                  <polygon
+                    points={`${dX},${dY - 2} ${dX + 2},${dY} ${dX},${dY + 2} ${dX - 2},${dY}`}
+                    fill={isFocused ? sp.accent : meta.accentHex}
+                  />
                   <text
-                    x={cx}
+                    x={cx + 2.8}
                     y={ty + (useDetail ? 7.6 : 7.5)}
                     textAnchor="middle"
                     fontSize={titleFs}
@@ -1312,8 +1360,9 @@ export function PixelStoryLandmarkHub({
                 {showAllTags && (
                   <>
                     <rect x="286" y="150" width="68" height="11.5" rx="3" fill="#1e3a8a" fillOpacity="0.93" stroke="#93c5fd" strokeWidth="0.8" />
-                    <text x="320" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
-                      🚪 进教学楼教室
+                    <polygon points="293,153.8 295,155.8 293,157.8 291,155.8" fill="#93c5fd" />
+                    <text x="323" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
+                      进教学楼教室
                     </text>
                   </>
                 )}
@@ -1332,8 +1381,9 @@ export function PixelStoryLandmarkHub({
                 {showAllTags && (
                   <>
                     <rect x="284" y="186" width="72" height="11.5" rx="3" fill="#312e81" fillOpacity="0.94" stroke="#fbbf24" strokeWidth="0.8" />
-                    <text x="320" y="193.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
-                      🏢 步入晶辉大堂
+                    <polygon points="291,189.8 293,191.8 291,193.8 289,191.8" fill="#fbbf24" />
+                    <text x="323" y="193.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
+                      步入晶辉大堂
                     </text>
                   </>
                 )}
@@ -1352,8 +1402,9 @@ export function PixelStoryLandmarkHub({
                 {showAllTags && (
                   <>
                     <rect x="256" y="172" width="68" height="11.5" rx="3" fill="#064e3b" fillOpacity="0.94" stroke="#34d399" strokeWidth="0.8" />
-                    <text x="290" y="179.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
-                      🛡️ 进安全屋内部
+                    <polygon points="263,175.8 265,177.8 263,179.8 261,177.8" fill="#34d399" />
+                    <text x="293" y="179.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
+                      进安全屋内部
                     </text>
                   </>
                 )}
@@ -1370,16 +1421,18 @@ export function PixelStoryLandmarkHub({
       {!theaterOpen && !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt)) && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
-              {playerAction ? playerAction.label : '⛲ 昭盛星晶喷泉许愿涌动中'}
+            <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>{playerAction ? stripLandmarkUiEmoji(playerAction.label) : '昭盛星晶喷泉许愿涌动中'}</span>
             </span>
             {playerAction?.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="px-btn px-btn-accent"
+                className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
-                {playerAction.secondaryLabel}
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>{stripLandmarkUiEmoji(playerAction.secondaryLabel)}</span>
               </button>
             )}
             {!playerAction && landmark === 'zhaosheng' && fountainWishPrompt && (
@@ -1426,8 +1479,9 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && !playerAction && !(landmark === 'zhaosheng' && fountainWishPrompt) && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
-          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
-            {toastMsg}
+          <div className="px-hud-bar w-full justify-center gap-1.5 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
+            <PixelUiIcon name="sparkle" size={13} />
+            <span>{stripLandmarkUiEmoji(toastMsg)}</span>
           </div>
         </div>
       )}
@@ -1626,8 +1680,8 @@ export function PixelStoryLandmarkHub({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
-                  <span className="text-base">{sp.emoji}</span>
-                  <span className="max-w-full truncate">{sp.shortLabel}</span>
+                  <PixelUiIcon name={getLandmarkHotspotIcon(sp.id, landmark)} size={16} />
+                  <span className="max-w-full truncate">{stripLandmarkUiEmoji(sp.shortLabel)}</span>
                 </button>
               ))}
 
@@ -1637,7 +1691,7 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playClick();
                   const next = cycleTownSeason();
                   setSeason(next);
-                  showToast(`已切换广场季节：${getTownSeasonMeta(next).emoji} ${getTownSeasonMeta(next).label}`);
+                  showToast(`已切换广场季节：${getTownSeasonMeta(next).label}`);
                 }}
                 className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
@@ -1761,7 +1815,7 @@ export function PixelStoryLandmarkHub({
           INTERACTIVE HOTSPOT MODALS
          ===================================================================== */}
 
-      {/* ---------- SCHOOL: 🦊 苏晴 · 《重启高三》入口对话 ---------- */}
+      {/* ---------- SCHOOL: 苏晴 · 《重启高三》入口对话 ---------- */}
       {landmark === 'school' && activeModal === 'story_npc' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -1773,16 +1827,17 @@ export function PixelStoryLandmarkHub({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/25 text-xl">
-                  🦊
+                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/25">
+                  <PixelUiIcon name="paw" size={20} />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5 text-sm font-black">
                     <span>苏晴 · 银耳雪狐</span>
                     <span className="px-plate text-[10px]">可游玩 11 幕</span>
                   </div>
-                  <div className="text-[11px] font-bold opacity-85">
-                    📘 《重启高三 · 绒毛状元反杀录》
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold opacity-85">
+                    <PixelUiIcon name="book" size={11} />
+                    <span>《重启高三 · 绒毛状元反杀录》</span>
                   </div>
                 </div>
               </div>
@@ -1802,22 +1857,32 @@ export function PixelStoryLandmarkHub({
               </div>
 
               <div>
-                <div className="mb-1.5 text-[11px] font-black text-[var(--px-muted)]">
-                  🎭 主要出场角色（血缘同族设定）
+                <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>主要出场角色（血缘同族设定）</span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                   <div className="px-card p-2">
-                    <div className="font-black text-[var(--px-fg)]">🦊 苏晴（主角）</div>
+                    <div className="inline-flex items-center gap-1 font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={12} />
+                      <span>苏晴（主角）</span>
+                    </div>
                     <div className="text-[10px] font-bold text-[var(--px-accent)]">银耳雪狐 · 年级第一</div>
                     <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">冷静细腻的学霸少女，带着前世疑惑重返高三</div>
                   </div>
                   <div className="px-card p-2">
-                    <div className="font-black text-[var(--px-fg)]">🦊 苏母（亲生母亲）</div>
+                    <div className="inline-flex items-center gap-1 font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={12} />
+                      <span>苏母（亲生母亲）</span>
+                    </div>
                     <div className="text-[10px] font-bold text-[var(--px-accent)]">银霜狐夫人 · 同为狐族母女</div>
                     <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">操劳顾家的优雅母亲，似乎对身边人存有偏见</div>
                   </div>
                   <div className="px-card p-2">
-                    <div className="font-black text-[var(--px-fg)]">🐱 唐心（继妹 · 非亲生）</div>
+                    <div className="inline-flex items-center gap-1 font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={12} />
+                      <span>唐心（继妹 · 非亲生）</span>
+                    </div>
                     <div className="text-[10px] font-bold text-[var(--px-accent)]">折耳猫</div>
                     <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">人前乖巧柔弱的继妹，深夜走廊里却藏着秘密</div>
                   </div>
@@ -1864,7 +1929,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- SCHOOL: 📋 高考倒计时牌 ---------- */}
+      {/* ---------- SCHOOL: 高考倒计时牌 ---------- */}
       {landmark === 'school' && activeModal === 'countdown_board' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -1898,10 +1963,20 @@ export function PixelStoryLandmarkHub({
               {checkinBanner && (
                 <div className="px-card border-[var(--px-accent)] p-3 text-center">
                   <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
-                  <div className="mt-1 text-[11px] font-black text-emerald-300">
-                    {checkinBanner.rewarded
-                      ? `🎉 每日学园励志打卡成功！获得 +${checkinBanner.coinsEarned} 🍯 蜜罐币！`
-                      : '✨ 今日励志打卡奖励已领取，干劲再次充满！'}
+                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300">
+                    {checkinBanner.rewarded ? (
+                      <>
+                        <PixelUiIcon name="firework" size={12} />
+                        <span>每日学园励志打卡成功！获得 +{checkinBanner.coinsEarned}</span>
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>蜜罐币！</span>
+                      </>
+                    ) : (
+                      <>
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>今日励志打卡奖励已领取，干劲再次充满！</span>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -1928,7 +2003,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- SCHOOL: 🏆 学园光荣榜 ---------- */}
+      {/* ---------- SCHOOL: 学园光荣榜 ---------- */}
       {landmark === 'school' && activeModal === 'honor_roll' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -1994,7 +2069,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- SCHOOL: 🚏 校门公交站牌 ---------- */}
+      {/* ---------- SCHOOL: 校门公交站牌 ---------- */}
       {landmark === 'school' && activeModal === 'back_map' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2074,7 +2149,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- ZHAOSHENG: 🐆 沈昭宁 · 《真假千金》剧情副本档案 ---------- */}
+      {/* ---------- ZHAOSHENG: 沈昭宁 · 《真假千金》剧情副本档案 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'story_npc' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -2086,8 +2161,8 @@ export function PixelStoryLandmarkHub({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/30 text-xl">
-                  🐆
+                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/30">
+                  <PixelUiIcon name="crown" size={20} />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5 text-sm font-black">
@@ -2124,26 +2199,36 @@ export function PixelStoryLandmarkHub({
               </div>
 
               <div>
-                <div className="mb-1.5 text-[11px] font-black text-[var(--px-muted)]">
-                  🎭 核心角色设定（严格血缘同族）
+                <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>核心角色设定（严格血缘同族）</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="px-card p-2.5">
-                    <div className="text-sm font-black text-[var(--px-fg)]">🐆 沈昭宁</div>
+                    <div className="inline-flex items-center gap-1 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>沈昭宁</span>
+                    </div>
                     <div className="text-[10px] font-black text-[var(--px-accent)]">曜石黑豹 · 归来真千金</div>
                     <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       阔别二十年重返沈家的黑豹少女，沉着寡言，眉眼间藏着不为人知的底气。
                     </p>
                   </div>
                   <div className="px-card p-2.5">
-                    <div className="text-sm font-black text-[var(--px-fg)]">🐆 沈建国</div>
+                    <div className="inline-flex items-center gap-1 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>沈建国</span>
+                    </div>
                     <div className="text-[10px] font-black text-[var(--px-accent)]">威严云豹 · 亲生父亲</div>
                     <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       同为豹族父女！昭盛集团掌门人，商海沉浮多年，外表严厉而难以捉摸。
                     </p>
                   </div>
                   <div className="px-card p-2.5">
-                    <div className="text-sm font-black text-[var(--px-fg)]">🐰 沈蔓</div>
+                    <div className="inline-flex items-center gap-1 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>沈蔓</span>
+                    </div>
                     <div className="text-[10px] font-black text-[var(--px-accent)]">安哥拉白兔 · 沈家千金</div>
                     <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       在沈家众星捧月长大的柔弱白兔，面对归来的姐姐总带着恰到好处的泪光。
@@ -2153,11 +2238,18 @@ export function PixelStoryLandmarkHub({
               </div>
 
               <div className="px-card p-3">
-                <div className="mb-1 text-[11px] font-black text-[var(--px-accent)]">🎬 副本序幕导览</div>
+                <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-accent)]">
+                  <PixelUiIcon name="book" size={12} />
+                  <span>副本序幕导览</span>
+                </div>
                 <ul className="space-y-1 text-[11px] font-bold text-[var(--px-muted)]">
                   <li>• 步入冷清与华丽交织的沈家豪宅，亲历归家第一夜的暗流涌动；</li>
                   <li>• 在关键时刻自由走位探索并作出抉择，一步步揭开豪门与资本的真相；</li>
-                  <li>• 11 幕高能像素小剧场 + 14 种沙雕死法图鉴，通关赢专属荣誉金印与 +150 🍯！</li>
+                  <li className="flex flex-wrap items-center gap-1">
+                    <span>• 11 幕高能像素小剧场 + 14 种沙雕死法图鉴，通关赢专属荣誉金印与 +150</span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>！</span>
+                  </li>
                 </ul>
               </div>
 
@@ -2182,7 +2274,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- ZHAOSHENG: ⛲ 星光许愿喷泉 ---------- */}
+      {/* ---------- ZHAOSHENG: 星光许愿喷泉 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'fountain' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2213,10 +2305,20 @@ export function PixelStoryLandmarkHub({
               {checkinBanner && (
                 <div className="px-card border-[var(--px-accent)] p-3 text-center">
                   <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
-                  <div className="mt-1 text-[11px] font-black text-emerald-300">
-                    {checkinBanner.rewarded
-                      ? `🎉 金融港每日打卡成功！获得 +${checkinBanner.coinsEarned} 🍯 蜜罐币！`
-                      : '✨ 今日星光打卡奖励已领取，水花依旧为你闪耀！'}
+                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300">
+                    {checkinBanner.rewarded ? (
+                      <>
+                        <PixelUiIcon name="firework" size={12} />
+                        <span>金融港每日打卡成功！获得 +{checkinBanner.coinsEarned}</span>
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>蜜罐币！</span>
+                      </>
+                    ) : (
+                      <>
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>今日星光打卡奖励已领取，水花依旧为你闪耀！</span>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -2244,7 +2346,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- ZHAOSHENG: 🚗 星穹总裁专车 ---------- */}
+      {/* ---------- ZHAOSHENG: 星穹总裁专车 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'luxury_car' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2255,7 +2357,10 @@ export function PixelStoryLandmarkHub({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
-              <div className="text-sm font-black">🚗 星穹紫金总裁专车 · Z-404</div>
+              <div className="inline-flex items-center gap-1.5 text-sm font-black">
+                <PixelUiIcon name="star" size={15} />
+                <span>星穹紫金总裁专车 · Z-404</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
@@ -2276,8 +2381,9 @@ export function PixelStoryLandmarkHub({
                 </p>
               </div>
               {carHornCount > 0 && (
-                <div className="px-card border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
-                  🎶 滴嘟——星穹和弦礼宾灯闪烁！（已测试 {carHornCount} 次，保安大叔敬了个礼🫡）
+                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
+                  <PixelUiIcon name="music" size={13} />
+                  <span>滴嘟——星穹和弦礼宾灯闪烁！（已测试 {carHornCount} 次，保安大叔敬了个礼）</span>
                 </div>
               )}
               <button
@@ -2297,7 +2403,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- ZHAOSHENG: 📊 昭盛大厅股权公示屏 ---------- */}
+      {/* ---------- ZHAOSHENG: 昭盛大厅股权公示屏 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'tower_lobby' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2308,7 +2414,10 @@ export function PixelStoryLandmarkHub({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
-              <div className="text-sm font-black">📊 昭盛大厅 · 实时股权与商战线索</div>
+              <div className="inline-flex items-center gap-1.5 text-sm font-black">
+                <PixelUiIcon name="news" size={15} />
+                <span>昭盛大厅 · 实时股权与商战线索</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
@@ -2325,20 +2434,30 @@ export function PixelStoryLandmarkHub({
               </div>
               <div className="px-card space-y-1.5 p-3 text-[11px] font-bold">
                 <div className="flex justify-between">
-                  <span className="text-[var(--px-muted)]">🏢 集团总部</span>
+                  <span className="inline-flex items-center gap-1 text-[var(--px-muted)]">
+                    <PixelUiIcon name="hall" size={12} />
+                    <span>集团总部</span>
+                  </span>
                   <span className="font-black text-[var(--px-fg)]">绒海市金融港核心区</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--px-muted)]">🐆 现任掌门</span>
+                  <span className="inline-flex items-center gap-1 text-[var(--px-muted)]">
+                    <PixelUiIcon name="crown" size={12} />
+                    <span>现任掌门</span>
+                  </span>
                   <span className="font-black text-[var(--px-accent)]">沈建国（云豹董事长）</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--px-muted)]">🔒 机密档案室</span>
+                  <span className="inline-flex items-center gap-1 text-[var(--px-muted)]">
+                    <PixelUiIcon name="lock" size={12} />
+                    <span>机密档案室</span>
+                  </span>
                   <span className="font-black text-[var(--px-fg)]">仅限剧情副本内亲自探索</span>
                 </div>
               </div>
-              <p className="text-[11px] font-bold text-[var(--px-muted)]">
-                💡 提示：前往广场右侧与黑豹少女「沈昭宁」对话，亲身走进《真假千金》11 幕商战迷局吧！
+              <p className="flex items-start gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                <PixelUiIcon name="guide" size={12} className="mt-0.5 shrink-0" />
+                <span>提示：前往广场右侧与黑豹少女「沈昭宁」对话，亲身走进《真假千金》11 幕商战迷局吧！</span>
               </p>
               <button
                 type="button"
@@ -2357,7 +2476,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- FORTRESS: 🐕 林越与爷爷 · 《末世重生》剧情副本档案 ---------- */}
+      {/* ---------- FORTRESS: 林越与爷爷 · 《末世重生》剧情副本档案 ---------- */}
       {landmark === 'fortress' && activeModal === 'story_npc' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -2369,8 +2488,8 @@ export function PixelStoryLandmarkHub({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/30 text-xl">
-                  🐕
+                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/30">
+                  <PixelUiIcon name="shield" size={20} />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5 text-sm font-black">
@@ -2407,19 +2526,26 @@ export function PixelStoryLandmarkHub({
               </div>
 
               <div>
-                <div className="mb-1.5 text-[11px] font-black text-[var(--px-muted)]">
-                  🎭 核心角色设定（严格血缘同族）
+                <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>核心角色设定（严格血缘同族）</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="px-card p-2.5">
-                    <div className="text-sm font-black text-[var(--px-fg)]">🐕 林越（主角）</div>
+                    <div className="inline-flex items-center gap-1 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>林越（主角）</span>
+                    </div>
                     <div className="text-[10px] font-black text-[var(--px-accent)]">热血柴犬 · 重返灾前72小时</div>
                     <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       带着前世残酷记忆醒来的柴犬青年，行动力拉满，一心只想护住相依为命的爷爷。
                     </p>
                   </div>
                   <div className="px-card p-2.5">
-                    <div className="text-sm font-black text-[var(--px-fg)]">🐕 林爷爷（亲生祖父）</div>
+                    <div className="inline-flex items-center gap-1 text-sm font-black text-[var(--px-fg)]">
+                      <PixelUiIcon name="paw" size={13} />
+                      <span>林爷爷（亲生祖父）</span>
+                    </div>
                     <div className="text-[10px] font-black text-[var(--px-accent)]">白眉老柴犬 · 同为柴犬爷孙</div>
                     <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       退伍老工兵，守着雾岭三层老宅半辈子，手艺精湛、硬朗又疼爱孙子。
@@ -2429,11 +2555,20 @@ export function PixelStoryLandmarkHub({
               </div>
 
               <div className="px-card p-3">
-                <div className="mb-1 text-[11px] font-black text-[var(--px-accent)]">📦 副本序幕导览</div>
+                <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-accent)]">
+                  <PixelUiIcon name="chest" size={12} />
+                  <span>副本序幕导览</span>
+                </div>
                 <ul className="space-y-1 text-[11px] font-bold text-[var(--px-muted)]">
                   <li>• 灾前 72 小时争分夺秒：从零规划物资筹备与老宅防线；</li>
                   <li>• 当丧尸灾变与危机接踵而至，每一次取舍都将改写爷孙俩的命运；</li>
-                  <li>• 11 幕像素求生演出 + 14 种沙雕死法图鉴，通关赢 🛡️ 曙光钢铁盾 & +150 🍯！</li>
+                  <li className="flex flex-wrap items-center gap-1">
+                    <span>• 11 幕像素求生演出 + 14 种沙雕死法图鉴，通关赢</span>
+                    <PixelUiIcon name="shield" size={11} />
+                    <span>曙光钢铁盾 &amp; +150</span>
+                    <PixelUiIcon name="honey" size={11} />
+                    <span>！</span>
+                  </li>
                 </ul>
               </div>
 
@@ -2458,7 +2593,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- FORTRESS: 📦 72小时物资囤积箱 ---------- */}
+      {/* ---------- FORTRESS: 72小时物资囤积箱 ---------- */}
       {landmark === 'fortress' && activeModal === 'supply_crates' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2489,10 +2624,20 @@ export function PixelStoryLandmarkHub({
               {checkinBanner && (
                 <div className="px-card border-[var(--px-accent)] p-3 text-center">
                   <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
-                  <div className="mt-1 text-[11px] font-black text-emerald-300">
-                    {checkinBanner.rewarded
-                      ? `🎉 每日清点物资完成！获得 +${checkinBanner.coinsEarned} 🍯 蜜罐币！`
-                      : '✨ 今日清点奖励已领取，所有物资完好无损！'}
+                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300">
+                    {checkinBanner.rewarded ? (
+                      <>
+                        <PixelUiIcon name="firework" size={12} />
+                        <span>每日清点物资完成！获得 +{checkinBanner.coinsEarned}</span>
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>蜜罐币！</span>
+                      </>
+                    ) : (
+                      <>
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>今日清点奖励已领取，所有物资完好无损！</span>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -2518,7 +2663,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- FORTRESS: 🌱 屋顶太阳能菜园 ---------- */}
+      {/* ---------- FORTRESS: 屋顶太阳能菜园 ---------- */}
       {landmark === 'fortress' && activeModal === 'solar_garden' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2546,19 +2691,24 @@ export function PixelStoryLandmarkHub({
               <div className="px-card grid grid-cols-2 gap-2 p-3">
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">光伏储能电量</div>
-                  <div className="font-mono text-base font-black text-[var(--px-accent)]">⚡ {solarPowerPct}%</div>
+                  <div className="inline-flex items-center gap-1 font-mono text-base font-black text-[var(--px-accent)]">
+                    <PixelUiIcon name="sparkle" size={14} />
+                    <span>{solarPowerPct}%</span>
+                  </div>
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">温室恒温状态</div>
                   <div className="text-xs font-black text-emerald-300">{solarTempC}</div>
                 </div>
               </div>
-              <div className="px-card p-3 text-[11px] font-bold">
-                🍅 在培作物：雾岭小番茄（即将挂果）、水培奶油白菜（鲜嫩可摘）、清香薄荷草。
+              <div className="px-card flex items-start gap-1.5 p-3 text-[11px] font-bold">
+                <PixelUiIcon name="spring" size={12} className="mt-0.5 shrink-0" />
+                <span>在培作物：雾岭小番茄（即将挂果）、水培奶油白菜（鲜嫩可摘）、清香薄荷草。</span>
               </div>
               {solarChecked && (
-                <div className="px-card border-emerald-400 px-3 py-2 text-center font-black text-emerald-300">
-                  ☀️ 已帮爷爷拂去光伏板上的灰尘与落叶，发电效率瞬间拉满！
+                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-emerald-400 px-3 py-2 text-center font-black text-emerald-300">
+                  <PixelUiIcon name="sun" size={13} />
+                  <span>已帮爷爷拂去光伏板上的灰尘与落叶，发电效率瞬间拉满！</span>
                 </div>
               )}
               <button
@@ -2566,7 +2716,7 @@ export function PixelStoryLandmarkHub({
                 onClick={() => {
                   soundEngine.playHeal();
                   setSolarChecked(true);
-                  vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '⚡ 光伏电控箱效率 100%！');
+                  vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '光伏电控箱效率 100%！');
                   koiRef.current?.burst(0.45, 0.25, '#4ade80', { count: 22 });
                 }}
                 className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1.5 py-2.5 text-xs"
@@ -2579,7 +2729,7 @@ export function PixelStoryLandmarkHub({
         </div>
       )}
 
-      {/* ---------- FORTRESS: 🚪 焊死钢铁大门 ---------- */}
+      {/* ---------- FORTRESS: 焊死钢铁大门 ---------- */}
       {landmark === 'fortress' && activeModal === 'gate_barricade' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -2619,8 +2769,9 @@ export function PixelStoryLandmarkHub({
                 </div>
               </div>
               {gateKnockCount > 0 && (
-                <div className="px-card border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
-                  🔨 咚！咚！纹丝不动！（已敲击测试 {gateKnockCount} 次，手稍微有点震麻哈哈）
+                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
+                  <PixelUiIcon name="shield" size={13} />
+                  <span>咚！咚！纹丝不动！（已敲击测试 {gateKnockCount} 次，手稍微有点震麻哈哈）</span>
                 </div>
               )}
               <button

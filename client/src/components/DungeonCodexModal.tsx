@@ -16,8 +16,32 @@ import {
   DUNGEON_BIOMES,
   type BiomeBackdropStyle,
   type BiomeDef,
+  type BossVisualArchetype,
   type DungeonStage,
 } from '../lib/dungeonBiomes';
+import {
+  type BiomeBossAIScript,
+  type BossDashStyle,
+  type BossFloorZoneTheme,
+  type BossMoveKind,
+  type BossMoveSpec,
+  type BossMovementMode,
+} from '../lib/dungeonBossCatalog24';
+import {
+  BOSS_COUNTERPLAY_TIPS,
+  getHallOfGodsBossScript,
+  getHallOfGodsSummary,
+  getHighestMedal,
+  loadHallOfGodsRecords,
+  type HallOfGodsBossRecord,
+  type HallOfGodsMedal,
+  type HallOfGodsSummary,
+} from '../lib/hallOfGods';
+import {
+  formatRunDuration,
+  loadDungeonClearRecords,
+  type DungeonClearRecord,
+} from '../lib/dungeonClearRecords';
 import {
   ALL_BIOME_ENEMIES,
   BIOME_ENEMY_CATALOG,
@@ -36,10 +60,264 @@ import {
   type RelicRarity,
 } from '../lib/dungeonRelics';
 
-type CodexTab = 'weapons' | 'enemies' | 'relics';
+type CodexTab = 'bosses' | 'weapons' | 'enemies' | 'relics';
+type BossFilterMode = 'all' | 'defeated' | 'undefeated' | 'radiant';
 type EnemyArchetype = Exclude<EnemyKind, 'boss'>;
 
 const WEAPONS_PAGE_SIZE = 60;
+const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
+const ENDLESS_BEST_FLOOR_KEY = 'dongdong_endless_tower_best_v1';
+const HOLLOW_SAVE_KEY = 'dongdong_hollow_save_v1';
+
+const OS_EMOJI_RE = /[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu;
+
+function stripOsEmojis(text: string): string {
+  return text.replace(OS_EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim();
+}
+
+function readEndlessBestFloor(): number {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    const raw = window.localStorage.getItem(ENDLESS_BEST_FLOOR_KEY);
+    if (!raw) return 0;
+    const asNum = parseInt(raw, 10);
+    if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === raw.trim()) {
+      return asNum;
+    }
+    const parsed = JSON.parse(raw) as { bestFloor?: unknown; floor?: unknown } | number | null;
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0) {
+      return Math.floor(parsed);
+    }
+    if (parsed && typeof parsed === 'object') {
+      const candidate = typeof parsed.bestFloor === 'number' ? parsed.bestFloor : parsed.floor;
+      if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0) {
+        return Math.floor(candidate);
+      }
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readBossRushClears(): number {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    const raw = window.localStorage.getItem(BOSS_RUSH_CLEARS_KEY);
+    if (raw) {
+      const asNum = parseInt(raw, 10);
+      if (Number.isFinite(asNum) && asNum >= 0 && String(asNum) === raw.trim()) {
+        return asNum;
+      }
+      const parsed = JSON.parse(raw) as { clears?: unknown } | null;
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        typeof parsed.clears === 'number' &&
+        Number.isFinite(parsed.clears)
+      ) {
+        return Math.max(0, Math.floor(parsed.clears));
+      }
+    }
+    const hollowRaw = window.localStorage.getItem(HOLLOW_SAVE_KEY);
+    if (hollowRaw) {
+      const hollow = JSON.parse(hollowRaw) as { bossRushClears?: unknown } | null;
+      if (
+        hollow &&
+        typeof hollow === 'object' &&
+        typeof hollow.bossRushClears === 'number' &&
+        Number.isFinite(hollow.bossRushClears)
+      ) {
+        return Math.max(0, Math.floor(hollow.bossRushClears));
+      }
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function formatBossTimeMs(ms: number): string {
+  const safeMs = Math.max(0, Math.round(ms));
+  if (safeMs < 60_000) {
+    return `${(safeMs / 1000).toFixed(1)}s`;
+  }
+  const totalSec = Math.floor(safeMs / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  const tenths = Math.floor((safeMs % 1000) / 100);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
+const BOSS_ARCHETYPE_META: Record<
+  BossVisualArchetype,
+  { label: string; icon: PixelUiIconName; badgeClass: string }
+> = {
+  rabbit: {
+    label: '诡捷兽王',
+    icon: 'paw',
+    badgeClass: 'bg-pink-900/75 text-pink-200 border-pink-400/50',
+  },
+  treant: {
+    label: '古树巨魔',
+    icon: 'spring',
+    badgeClass: 'bg-emerald-900/75 text-emerald-200 border-emerald-400/50',
+  },
+  golem: {
+    label: '重装魔像',
+    icon: 'shield',
+    badgeClass: 'bg-amber-900/75 text-amber-200 border-amber-400/50',
+  },
+  priest: {
+    label: '秘法祭司',
+    icon: 'wand',
+    badgeClass: 'bg-indigo-900/75 text-indigo-200 border-indigo-400/50',
+  },
+  beast: {
+    label: '狂暴猛兽',
+    icon: 'warning',
+    badgeClass: 'bg-rose-900/75 text-rose-200 border-rose-400/50',
+  },
+  queen: {
+    label: '弹幕女皇',
+    icon: 'sparkle',
+    badgeClass: 'bg-fuchsia-900/75 text-fuchsia-200 border-fuchsia-400/50',
+  },
+  ufo: {
+    label: '浮游母舰',
+    icon: 'cube3d',
+    badgeClass: 'bg-cyan-900/75 text-cyan-200 border-cyan-400/50',
+  },
+  overlord: {
+    label: '终焉统领',
+    icon: 'crown',
+    badgeClass: 'bg-purple-900/75 text-purple-200 border-purple-400/50',
+  },
+};
+
+const BOSS_MOVEMENT_META: Record<BossMovementMode, { label: string; icon: PixelUiIconName }> = {
+  grounded_hunter: { label: '地面猎手', icon: 'sword' },
+  hover_weaver: { label: '浮空织幕', icon: 'sparkle' },
+  blink_assassin: { label: '瞬步刺客', icon: 'dungeon' },
+  juggernaut_tank: { label: '重装霸体', icon: 'shield' },
+};
+
+const BOSS_DASH_LABELS: Record<BossDashStyle, string> = {
+  straight: '直线突刺',
+  swoop_arc: 'U型俯冲',
+  zigzag_blitz: 'Z字折斩',
+  boomerang_dive: '回旋俯扑',
+  pinball_ricochet: '弹珠连撞',
+  figure8_ram: '8字星轨冲',
+};
+
+const BOSS_ZONE_LABELS: Record<BossFloorZoneTheme, string> = {
+  magma: '岩浆封地',
+  acid: '毒沼封地',
+  frost: '极寒封地',
+  void: '虚空封地',
+};
+
+const BOSS_MOVE_LABELS: Record<BossMoveKind, string> = {
+  chain_dash: '连环突进',
+  laser_grid: '交叉激光网',
+  sweep_beam: '旋转死光',
+  pillar_barrage: '冲天柱阵',
+  curtain_wave: '灾厄幕墙',
+  ring_burst: '双旋星环',
+  teleport_ambush: '裂隙瞬斩',
+  meteor_rain: '分裂陨雨',
+  boomerang_storm: '回旋刃风暴',
+  orbit_shield: '护盾星核',
+  slam_quake: '震地重砸',
+  homing_swarm: '追踪蜂群',
+  bouncing_chaos: '弹跳乱球',
+  summon_escorts: '召唤护卫',
+  spear_array: '锁线圣矛阵',
+  vortex_spiral: '阿基米德星璇',
+  glitch_turn_volley: '90°折转弹',
+  minefield_burst: '急刹爆裂雷区',
+  bloom_petals: '花瓣绽放',
+  gravity_vortex: '引力黑洞涡',
+  time_stop_barrage: '时停几何笼',
+  floor_hazard_zone: '元素封地',
+  phantom_pincer: '幻影双侧夹击',
+  arena_sweeper: '全屏滚轮(可下劈)',
+};
+
+function formatBossMoveLabel(move: BossMoveSpec): string {
+  if (move.kind === 'chain_dash' && move.dashStyle) {
+    const base = BOSS_DASH_LABELS[move.dashStyle];
+    return move.count && move.count > 1 ? `${base}×${move.count}` : base;
+  }
+  if (move.kind === 'floor_hazard_zone' && move.zoneTheme) {
+    return BOSS_ZONE_LABELS[move.zoneTheme];
+  }
+  if (move.kind === 'orbit_shield' && move.count) {
+    return `护盾星核×${move.count}`;
+  }
+  return BOSS_MOVE_LABELS[move.kind];
+}
+
+function summarizeBossPhase(cycle: readonly BossMoveSpec[]): string[] {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  for (const move of cycle) {
+    const label = formatBossMoveLabel(move);
+    if (!seen.has(label)) {
+      seen.add(label);
+      labels.push(label);
+    }
+  }
+  return labels;
+}
+
+const MEDAL_META: Record<
+  HallOfGodsMedal,
+  {
+    label: string;
+    shortLabel: string;
+    icon: PixelUiIconName;
+    badgeClass: string;
+    borderHex: string;
+  }
+> = {
+  none: {
+    label: '无勋章',
+    shortLabel: '无',
+    icon: 'lock',
+    badgeClass: 'bg-slate-800/90 text-slate-300 border-slate-500/60',
+    borderHex: '#475569',
+  },
+  attuned: {
+    label: '调谐',
+    shortLabel: '调谐',
+    icon: 'trophy',
+    badgeClass: 'bg-amber-900/85 text-amber-200 border-amber-400/75',
+    borderHex: '#f59e0b',
+  },
+  ascended: {
+    label: '升华',
+    shortLabel: '升华',
+    icon: 'star',
+    badgeClass: 'bg-sky-900/85 text-sky-100 border-sky-400/80',
+    borderHex: '#38bdf8',
+  },
+  radiant: {
+    label: '辉光',
+    shortLabel: '辉光',
+    icon: 'crown',
+    badgeClass: 'bg-yellow-700/95 text-yellow-100 border-yellow-300',
+    borderHex: '#fde047',
+  },
+};
+
+const BOSS_FILTER_OPTIONS: { id: BossFilterMode; label: string; icon: PixelUiIconName }[] = [
+  { id: 'all', label: '全部 24', icon: 'hall' },
+  { id: 'defeated', label: '已击败', icon: 'trophy' },
+  { id: 'undefeated', label: '未击败', icon: 'lock' },
+  { id: 'radiant', label: '辉光全清', icon: 'crown' },
+];
 
 const CLASS_FILTER_OPTIONS: { id: 'all' | FurryClassId; label: string; icon: PixelUiIconName }[] = [
   { id: 'all', label: '全部', icon: 'books' },
@@ -525,7 +803,12 @@ export function DungeonCodexModal({
   onClose,
   ownedRelics = [],
 }: DungeonCodexModalProps) {
-  const [activeTab, setActiveTab] = useState<CodexTab>('weapons');
+  const [activeTab, setActiveTab] = useState<CodexTab>('bosses');
+
+  // --- Bosses tab state ---
+  const [bossFilter, setBossFilter] = useState<BossFilterMode>('all');
+  const [bossStageFilter, setBossStageFilter] = useState<'all' | DungeonStage>('all');
+  const [bossQuery, setBossQuery] = useState('');
 
   // --- Weapons tab state ---
   const [weaponClass, setWeaponClass] = useState<'all' | FurryClassId>('all');
@@ -537,14 +820,29 @@ export function DungeonCodexModal({
   const [selectedBiomeStyle, setSelectedBiomeStyle] = useState<BiomeBackdropStyle>('forest');
   const [enemyQuery, setEnemyQuery] = useState('');
 
-  // --- Relics tab state ---
+  // --- Relics & live career stats state ---
   const [relicRarityFilter, setRelicRarityFilter] = useState<'all' | RelicRarity>('all');
   const [discoveredRelics, setDiscoveredRelics] = useState<DungeonRelicId[]>([]);
+  const [hallRecords, setHallRecords] = useState<Record<string, HallOfGodsBossRecord>>({});
+  const [hallSummary, setHallSummary] = useState<HallOfGodsSummary>({
+    total: DUNGEON_BIOMES.length,
+    attunedCount: 0,
+    ascendedCount: 0,
+    radiantCount: 0,
+  });
+  const [clearRecords, setClearRecords] = useState<DungeonClearRecord[]>([]);
+  const [bossRushClears, setBossRushClears] = useState(0);
+  const [endlessBestFloor, setEndlessBestFloor] = useState(0);
 
-  // Refresh discovered relics whenever the modal opens
+  // Refresh live persistent stats whenever the modal opens
   useEffect(() => {
     if (!open) return;
     setDiscoveredRelics(loadDiscoveredRelics());
+    setHallRecords(loadHallOfGodsRecords());
+    setHallSummary(getHallOfGodsSummary());
+    setClearRecords(loadDungeonClearRecords());
+    setBossRushClears(readBossRushClears());
+    setEndlessBestFloor(readEndlessBestFloor());
   }, [open]);
 
   // Close on Escape
@@ -586,6 +884,102 @@ export function DungeonCodexModal({
   }, []);
 
   const selectedBiome = biomeByStyle[selectedBiomeStyle] ?? DUNGEON_BIOMES[0];
+
+  // Weapon mastery counts derived from saved dungeon clear records
+  const weaponMasteryMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const rec of clearRecords) {
+      const seenInRun = new Set<string>();
+      for (const w of rec.weapons ?? []) {
+        if (!w?.id || seenInRun.has(w.id)) continue;
+        seenInRun.add(w.id);
+        counts.set(w.id, (counts.get(w.id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [clearRecords]);
+
+  // Fastest clear duration from saved dungeon clear records
+  const fastestClearMs = useMemo(() => {
+    let best: number | null = null;
+    for (const rec of clearRecords) {
+      if (typeof rec.elapsedMs === 'number' && Number.isFinite(rec.elapsedMs) && rec.elapsedMs > 0) {
+        best = best === null ? rec.elapsedMs : Math.min(best, rec.elapsedMs);
+      }
+    }
+    return best;
+  }, [clearRecords]);
+
+  // Precomputed 24 Boss encyclopedia entries joined with AI script, tips, and live records
+  const bossEntries = useMemo(() => {
+    return DUNGEON_BIOMES.map((biome, index) => {
+      const script = getHallOfGodsBossScript(biome.id);
+      const record = hallRecords[biome.id] ?? hallRecords[biome.backdropStyle];
+      const medal = getHighestMedal(record);
+      const tip =
+        BOSS_COUNTERPLAY_TIPS[biome.id] ??
+        BOSS_COUNTERPLAY_TIPS[biome.backdropStyle] ??
+        '观察前摇预警线与弹幕间隙，巧用冲刺无敌帧与空中下劈创造输出窗口。';
+      const p1Moves = summarizeBossPhase(script.p1Cycle);
+      const p2Moves = summarizeBossPhase(script.p2Cycle);
+      const p3Moves = summarizeBossPhase(script.p3DesperationCycle);
+      const cleanBosses = biome.bossPool.map((b) => ({
+        ...b,
+        cleanName: stripOsEmojis(b.name),
+      }));
+      return {
+        index: index + 1,
+        biome,
+        script,
+        record,
+        medal,
+        tip,
+        p1Moves,
+        p2Moves,
+        p3Moves,
+        cleanBosses,
+      };
+    });
+  }, [hallRecords]);
+
+  const bossFilterCounts = useMemo(() => {
+    let defeated = 0;
+    let radiant = 0;
+    for (const entry of bossEntries) {
+      if (entry.medal !== 'none') defeated += 1;
+      if (entry.medal === 'radiant') radiant += 1;
+    }
+    return {
+      all: bossEntries.length,
+      defeated,
+      undefeated: bossEntries.length - defeated,
+      radiant,
+    };
+  }, [bossEntries]);
+
+  const filteredBossEntries = useMemo(() => {
+    const q = bossQuery.trim().toLowerCase();
+    return bossEntries.filter((entry) => {
+      if (bossFilter === 'defeated' && entry.medal === 'none') return false;
+      if (bossFilter === 'undefeated' && entry.medal !== 'none') return false;
+      if (bossFilter === 'radiant' && entry.medal !== 'radiant') return false;
+      if (bossStageFilter !== 'all' && entry.biome.stage !== bossStageFilter) return false;
+      if (!q) return true;
+      const moveText = [...entry.p1Moves, ...entry.p2Moves, ...entry.p3Moves].join(' ').toLowerCase();
+      const bossNames = entry.cleanBosses
+        .map((b) => `${b.cleanName} ${b.subtitle} ${BOSS_ARCHETYPE_META[b.archetype].label}`)
+        .join(' ')
+        .toLowerCase();
+      return (
+        entry.biome.name.toLowerCase().includes(q) ||
+        entry.biome.enName.toLowerCase().includes(q) ||
+        entry.script.combatBadge.toLowerCase().includes(q) ||
+        entry.tip.toLowerCase().includes(q) ||
+        moveText.includes(q) ||
+        bossNames.includes(q)
+      );
+    });
+  }, [bossEntries, bossFilter, bossStageFilter, bossQuery]);
 
   // Filtered weapons sorted by rarity desc then class order
   const filteredWeapons = useMemo(() => {
@@ -650,24 +1044,24 @@ export function DungeonCodexModal({
   return (
     <div
       data-px-theme="dungeon"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2.5 sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="px-modal h-[90vh] w-full max-w-6xl">
+      <div className="px-modal flex h-[94vh] max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden">
         {/* ======================== Header ======================== */}
-        <div className="px-modal-head flex-wrap px-4 py-3 sm:px-5">
+        <div className="px-modal-head shrink-0 flex-wrap px-3.5 py-2 sm:px-5 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)]">
-              <PixelUiIcon name="book" size={20} />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)] sm:h-9 sm:w-9">
+              <PixelUiIcon name="book" size={19} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                福瑞地牢图鉴
+              <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+                福瑞地牢图鉴 · 首领百科与生涯档案
               </h2>
               <span className="px-plate text-[10px] sm:text-[11px]">
-                {TOTAL_WEAPON_COUNT} 武器 · {TOTAL_BIOME_ENEMY_COUNT} 怪物 · {DUNGEON_RELICS.length} 遗物
+                {DUNGEON_BIOMES.length} 首领 · {TOTAL_WEAPON_COUNT} 武器 · {TOTAL_BIOME_ENEMY_COUNT} 怪物 · {DUNGEON_RELICS.length} 圣物
               </span>
             </div>
           </div>
@@ -682,8 +1076,83 @@ export function DungeonCodexModal({
           </button>
         </div>
 
-        {/* ======================== 3-Tab Switcher ======================== */}
-        <div className="flex flex-wrap items-center gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 sm:px-5">
+        {/* ======================== Career Telemetry Ribbon ======================== */}
+        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#100b1e]/95 px-3.5 py-1.5 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 font-black tracking-wide text-amber-300">
+              <PixelUiIcon name="passport" size={13} />
+              <span>地牢战斗生涯统计</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
+              <PixelUiIcon name="trophy" size={12} />
+              <span className="text-[var(--px-muted)]">通关</span>
+              <span className="font-mono font-black text-amber-300">{clearRecords.length}</span>
+              {fastestClearMs !== null && (
+                <span className="hidden font-mono text-[10px] text-emerald-300 md:inline">
+                  (最快 {formatRunDuration(fastestClearMs)})
+                </span>
+              )}
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
+              <PixelUiIcon name="crown" size={12} />
+              <span className="text-[var(--px-muted)]">众神殿堂</span>
+              <span className="font-mono font-black text-amber-300">
+                调谐 {hallSummary.attunedCount}
+              </span>
+              <span className="opacity-40">/</span>
+              <span className="font-mono font-black text-sky-300">
+                升华 {hallSummary.ascendedCount}
+              </span>
+              <span className="opacity-40">/</span>
+              <span className="font-mono font-black text-yellow-200">
+                辉光 {hallSummary.radiantCount}
+              </span>
+              <span className="font-mono text-[10px] text-[var(--px-muted)]">
+                ({hallSummary.total})
+              </span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
+              <PixelUiIcon name="sparkle" size={12} />
+              <span className="text-[var(--px-muted)]">圣物收录</span>
+              <span className="font-mono font-black text-fuchsia-300">
+                {discoveredSet.size}/{DUNGEON_RELICS.length}
+              </span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
+              <PixelUiIcon name="sword" size={12} />
+              <span className="text-[var(--px-muted)]">Boss 车轮战</span>
+              <span className="font-mono font-black text-rose-300">{bossRushClears} 胜</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
+              <PixelUiIcon name="dungeon" size={12} />
+              <span className="text-[var(--px-muted)]">无尽试炼塔</span>
+              <span className="font-mono font-black text-cyan-300">
+                {endlessBestFloor > 0 ? `第 ${endlessBestFloor} 层` : '未登塔'}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* ======================== 4-Tab Switcher ======================== */}
+        <div className="shrink-0 flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 sm:gap-2 sm:px-5">
+          <button
+            type="button"
+            data-active={activeTab === 'bosses' ? 'true' : undefined}
+            onClick={() => setActiveTab('bosses')}
+            className={`px-btn text-xs sm:text-sm ${activeTab === 'bosses' ? 'px-btn-accent' : ''}`}
+          >
+            <PixelUiIcon name="crown" size={14} />
+            <span>24 首领图鉴 &amp; 破解攻略</span>
+            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
+              {hallSummary.attunedCount}/{DUNGEON_BIOMES.length}
+            </span>
+          </button>
+
           <button
             type="button"
             data-active={activeTab === 'weapons' ? 'true' : undefined}
@@ -721,13 +1190,140 @@ export function DungeonCodexModal({
             <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
               {ownedRelics.length > 0
                 ? `${ownedRelics.length}/${DUNGEON_RELICS.length}`
-                : DUNGEON_RELICS.length}
+                : `${discoveredSet.size}/${DUNGEON_RELICS.length}`}
             </span>
           </button>
         </div>
 
         {/* ======================== Tab Body ======================== */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 sm:px-5 sm:py-4">
+          {/* ---------------- TAB 0: 24 BOSSES ENCYCLOPEDIA ---------------- */}
+          {activeTab === 'bosses' && (
+            <div className="space-y-3.5">
+              {/* Filter & Search Bar */}
+              <div className="px-card space-y-2.5 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Status Filter Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {BOSS_FILTER_OPTIONS.map((opt) => {
+                      const active = bossFilter === opt.id;
+                      const count = bossFilterCounts[opt.id];
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-active={active ? 'true' : undefined}
+                          onClick={() => setBossFilter(opt.id)}
+                          className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
+                        >
+                          <PixelUiIcon name={opt.icon} size={13} />
+                          <span>{opt.label}</span>
+                          <span className="font-mono text-[10px] opacity-80">({count})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Search Input */}
+                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
+                    <input
+                      type="text"
+                      value={bossQuery}
+                      onChange={(e) => setBossQuery(e.target.value)}
+                      placeholder="搜索生态 / 首领名 / 招式 / 破解攻略..."
+                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
+                    />
+                    {bossQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setBossQuery('')}
+                        aria-label="清空首领搜索"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Stage filter + Hall of Gods Legend */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-active={bossStageFilter === 'all' ? 'true' : undefined}
+                      onClick={() => setBossStageFilter('all')}
+                      className={`px-btn text-[11px] ${bossStageFilter === 'all' ? 'px-btn-accent' : ''}`}
+                    >
+                      全部大层
+                    </button>
+                    {([1, 2, 3] as DungeonStage[]).map((stage) => (
+                      <button
+                        key={stage}
+                        type="button"
+                        data-active={bossStageFilter === stage ? 'true' : undefined}
+                        onClick={() => setBossStageFilter(stage)}
+                        className={`px-btn text-[11px] ${bossStageFilter === stage ? 'px-btn-accent' : ''}`}
+                      >
+                        第 {stage} 大层
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--px-muted)]">
+                    <span className="inline-flex items-center gap-1 text-amber-200">
+                      <PixelUiIcon name="trophy" size={11} />
+                      <span>调谐: 击败</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-sky-200">
+                      <PixelUiIcon name="star" size={11} />
+                      <span>升华: ≥2束缚</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-yellow-200">
+                      <PixelUiIcon name="crown" size={11} />
+                      <span>辉光: 4束缚无伤</span>
+                    </span>
+                    <span>
+                      · 显示 <span className="font-mono font-black text-amber-300">{filteredBossEntries.length}</span> /{' '}
+                      {DUNGEON_BIOMES.length}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 24 Boss Cards Grid */}
+              {filteredBossEntries.length === 0 ? (
+                <div className="px-card flex flex-col items-center justify-center border-dashed py-14 text-center">
+                  <div className="mb-2 opacity-80">
+                    <PixelUiIcon name="crown" size={28} />
+                  </div>
+                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到符合条件的首领档案</p>
+                  <p className="mt-1 text-xs text-[var(--px-muted)]">
+                    试试切换状态筛选或清空搜索关键词
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {filteredBossEntries.map((entry) => (
+                    <BossCodexCard
+                      key={entry.biome.id}
+                      index={entry.index}
+                      biome={entry.biome}
+                      script={entry.script}
+                      record={entry.record}
+                      medal={entry.medal}
+                      tip={entry.tip}
+                      p1Moves={entry.p1Moves}
+                      p2Moves={entry.p2Moves}
+                      p3Moves={entry.p3Moves}
+                      cleanBosses={entry.cleanBosses}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {/* ---------------- TAB 1: WEAPONS ---------------- */}
           {activeTab === 'weapons' && (
             <div className="space-y-4">
@@ -832,7 +1428,11 @@ export function DungeonCodexModal({
                 <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {visibleWeapons.map((weapon) => (
-                      <WeaponCodexCard key={weapon.id} weapon={weapon} />
+                      <WeaponCodexCard
+                        key={weapon.id}
+                        weapon={weapon}
+                        clearUses={weaponMasteryMap.get(weapon.id) ?? 0}
+                      />
                     ))}
                   </div>
 
@@ -957,8 +1557,14 @@ export function DungeonCodexModal({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs font-bold text-white/85">
-                        守关 Boss：{selectedBiome.bossPool.map((b) => `${b.name}（${b.subtitle}）`).join(' / ')}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-bold text-white/85">
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>
+                          守关 Boss：
+                          {selectedBiome.bossPool
+                            .map((b) => `${stripOsEmojis(b.name)}（${b.subtitle}）`)
+                            .join(' / ')}
+                        </span>
                       </p>
                     </div>
                     <div className="px-plate text-xs text-emerald-200">
@@ -1177,7 +1783,7 @@ export function DungeonCodexModal({
         </div>
 
         {/* ======================== Footer Hint ======================== */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <span>全职业：</span>
             {FURRY_CLASSES.map((c, idx) => (
@@ -1199,7 +1805,267 @@ export function DungeonCodexModal({
 // Sub-Components
 // ============================================================================
 
-function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
+interface BossCodexCardProps {
+  index: number;
+  biome: BiomeDef;
+  script: BiomeBossAIScript;
+  record?: HallOfGodsBossRecord;
+  medal: HallOfGodsMedal;
+  tip: string;
+  p1Moves: string[];
+  p2Moves: string[];
+  p3Moves: string[];
+  cleanBosses: Array<BiomeDef['bossPool'][number] & { cleanName: string }>;
+}
+
+function BossCodexCard({
+  index,
+  biome,
+  script,
+  record,
+  medal,
+  tip,
+  p1Moves,
+  p2Moves,
+  p3Moves,
+  cleanBosses,
+}: BossCodexCardProps) {
+  const medalMeta = MEDAL_META[medal];
+  const moveMeta = BOSS_MOVEMENT_META[script.movementMode];
+  const clears = record?.clears ?? 0;
+  const attempts = record?.attempts ?? 0;
+  const bestTimeMs = record?.bestTimeMs ?? null;
+  const bestBindings = record?.bestBindingsCount ?? 0;
+
+  return (
+    <div
+      className="px-card flex flex-col justify-between overflow-hidden p-0 transition hover:brightness-106"
+      style={{
+        borderColor: medal === 'none' ? biome.palette.rockTrim : medalMeta.borderHex,
+      }}
+    >
+      <div>
+        {/* Biome Header Strip */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-3 py-2"
+          style={{
+            backgroundColor: biome.palette.skyTop,
+            backgroundImage: `linear-gradient(180deg, ${biome.palette.skyTop} 0%, ${biome.palette.skyMid} 100%)`,
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center border-2 bg-[#140e22]/85 shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.18)]"
+              style={{ borderColor: biome.palette.rockTrim }}
+            >
+              <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[10px] font-black text-white/70">
+                  #{String(index).padStart(2, '0')}
+                </span>
+                <h4 className="truncate text-sm font-black text-white">{biome.name}</h4>
+                <span className="border border-white/25 bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                  第 {biome.stage} 大层
+                </span>
+                {biome.isSecret && (
+                  <span className="inline-flex items-center gap-0.5 border border-amber-300/75 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                    <PixelUiIcon name="star" size={10} />
+                    <span>隐藏</span>
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-amber-200/95">
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>{script.combatBadge}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Hall of Gods Highest Medal Badge + 3-tier pips */}
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span
+              className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-black ${medalMeta.badgeClass}`}
+            >
+              <PixelUiIcon name={medalMeta.icon} size={12} />
+              <span>{medalMeta.shortLabel}</span>
+            </span>
+            <div className="flex items-center gap-1 text-[9px] font-black">
+              <span
+                className={`border px-1 ${
+                  record?.attuned
+                    ? 'border-amber-400/80 bg-amber-900/80 text-amber-200'
+                    : 'border-slate-600/60 bg-black/45 text-slate-500'
+                }`}
+              >
+                调
+              </span>
+              <span
+                className={`border px-1 ${
+                  record?.ascended
+                    ? 'border-sky-400/80 bg-sky-900/80 text-sky-200'
+                    : 'border-slate-600/60 bg-black/45 text-slate-500'
+                }`}
+              >
+                升
+              </span>
+              <span
+                className={`border px-1 ${
+                  record?.radiant
+                    ? 'border-yellow-300 bg-yellow-700/90 text-yellow-100'
+                    : 'border-slate-600/60 bg-black/45 text-slate-500'
+                }`}
+              >
+                辉
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="space-y-2.5 p-3">
+          {/* Boss Pool Roster */}
+          <div className="space-y-1">
+            {cleanBosses.map((boss) => {
+              const archMeta = BOSS_ARCHETYPE_META[boss.archetype];
+              return (
+                <div
+                  key={boss.id}
+                  className="flex flex-wrap items-center justify-between gap-1.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 border border-white/50"
+                      style={{ backgroundColor: boss.primaryColor }}
+                    />
+                    <span className="truncate text-xs font-black text-[var(--px-head-fg)]">
+                      {boss.cleanName}
+                    </span>
+                    <span className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
+                      {boss.subtitle}
+                    </span>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${archMeta.badgeClass}`}
+                  >
+                    <PixelUiIcon name={archMeta.icon} size={10} />
+                    <span>{archMeta.label}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Combat Spec Strip */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-slate-200">
+              <PixelUiIcon name={moveMeta.icon} size={11} />
+              <span>{moveMeta.label}</span>
+            </span>
+            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-emerald-300">
+              血量 ×{script.hpMult.toFixed(2)}
+            </span>
+            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-sky-300">
+              节奏 ×{script.tempoMult.toFixed(2)}
+            </span>
+            {script.shieldCoreCount > 0 && (
+              <span className="inline-flex items-center gap-1 border border-fuchsia-400/50 bg-fuchsia-950/60 px-1.5 py-0.5 text-fuchsia-200">
+                <PixelUiIcon name="shield" size={11} />
+                <span>护盾星核 ×{script.shieldCoreCount}</span>
+              </span>
+            )}
+          </div>
+
+          {/* P1 / P2 / P3 Signature Skill Cycles */}
+          <div className="space-y-1 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2 text-[11px]">
+            <BossPhaseRow phase="P1" labelClass="bg-emerald-900/80 text-emerald-200 border-emerald-500/50" moves={p1Moves} />
+            <BossPhaseRow phase="P2" labelClass="bg-amber-900/80 text-amber-200 border-amber-500/50" moves={p2Moves} />
+            <BossPhaseRow phase="P3" labelClass="bg-rose-900/80 text-rose-200 border-rose-500/50" moves={p3Moves} />
+          </div>
+
+          {/* Counterplay Tactical Tip */}
+          <div className="border-2 border-amber-500/45 bg-amber-950/35 px-2.5 py-2">
+            <div className="flex items-center gap-1 text-[11px] font-black text-amber-300">
+              <PixelUiIcon name="guide" size={12} />
+              <span>破解攻略</span>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/90">{tip}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Personal Record Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#120d21]/90 px-3 py-1.5 text-[10px] font-bold text-[var(--px-muted)]">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name="sword" size={11} />
+            <span>
+              击败 <span className="font-mono font-black text-emerald-300">{clears}</span> / 挑战{' '}
+              <span className="font-mono font-black text-slate-200">{attempts}</span>
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name="clock" size={11} />
+            <span>
+              最快{' '}
+              <span className="font-mono font-black text-sky-300">
+                {bestTimeMs !== null ? formatBossTimeMs(bestTimeMs) : '--'}
+              </span>
+            </span>
+          </span>
+        </div>
+
+        {bestBindings > 0 ? (
+          <span className="inline-flex items-center gap-1 border border-rose-400/50 bg-rose-950/60 px-1.5 py-0.5 text-rose-200">
+            <PixelUiIcon name="warning" size={10} />
+            <span>最高 {bestBindings} 束缚</span>
+          </span>
+        ) : (
+          <span className="text-[10px] opacity-75">众神殿堂可随时单挑练招</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function BossPhaseRow({
+  phase,
+  labelClass,
+  moves,
+}: {
+  phase: 'P1' | 'P2' | 'P3';
+  labelClass: string;
+  moves: string[];
+}) {
+  return (
+    <div className="flex items-start gap-1.5">
+      <span
+        className={`mt-0.5 shrink-0 border px-1 py-0.2 font-mono text-[9px] font-black ${labelClass}`}
+      >
+        {phase}
+      </span>
+      <div className="flex flex-wrap gap-1">
+        {moves.map((move) => (
+          <span
+            key={move}
+            className="border border-white/10 bg-black/35 px-1.5 py-0.5 text-[10px] font-bold text-[var(--px-fg)]"
+          >
+            {move}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WeaponCodexCard({
+  weapon,
+  clearUses = 0,
+}: {
+  weapon: FurryWeaponDef;
+  clearUses?: number;
+}) {
   const rarityMeta = RARITY_META[weapon.rarity];
   const classMeta = CLASS_NAME_MAP[weapon.classId];
   const effectiveRange =
@@ -1271,6 +2137,12 @@ function WeaponCodexCard({ weapon }: { weapon: FurryWeaponDef }) {
 
       {/* Special tags */}
       <div className="mt-2.5 flex flex-wrap gap-1">
+        {clearUses > 0 && (
+          <span className="inline-flex items-center gap-1 border border-amber-300/75 bg-amber-900/70 px-1.5 py-0.5 text-[10px] font-black text-amber-100">
+            <PixelUiIcon name="trophy" size={10} />
+            <span>通关使用 ×{clearUses}</span>
+          </span>
+        )}
         {weapon.isStarter && (
           <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
             初始武器

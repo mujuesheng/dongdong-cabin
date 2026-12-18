@@ -53,7 +53,7 @@ import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPla
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { StorySpeakerPortrait } from './PixelPortrait';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   MysteryMinigameModal,
   type MysteryMinigameId,
@@ -95,19 +95,35 @@ const BGM_TRACKS: Record<StoryActDef['bgmMood'], StudioTrackSource> = {
   triumph: { id: 'story_triumph', primaryUrl: './music/dungeon_reward.mp3' },
 };
 
-const GAG_EMOJI: Record<StoryDeathGagAnim, string> = {
-  truck: '🚚',
-  zap: '⚡',
-  security: '🚨',
-  collapse: '💫',
-  freeze: '🧊',
+const GAG_ICON: Record<StoryDeathGagAnim, PixelUiIconName> = {
+  truck: 'warning',
+  zap: 'sparkle',
+  security: 'shield',
+  collapse: 'skull',
+  freeze: 'winter',
 };
+
+function stripStoryUiEmoji(text: string): string {
+  return text
+    .replace(/🍯/g, '蜜罐币')
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function getStoryBookIcon(bookId?: string): PixelUiIconName {
+  if (bookId === 'gaokao') return 'books';
+  if (bookId === 'zhenjiaqianjin' || bookId === 'zhenjia') return 'crown';
+  if (bookId === 'moshi') return 'shield';
+  return 'book';
+}
 
 interface ClimaxMinigameSpec {
   actId: number;
   gameId: MysteryMinigameId;
   propX: number;
   propY: number;
+  propIcon: PixelUiIconName;
   propEmoji: string;
   propLabel: string;
   shortBtnLabel: string;
@@ -121,17 +137,18 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
     gameId: 'gaokao_omr_decrypt',
     propX: 320,
     propY: 312,
-    propEmoji: '🔦',
+    propIcon: 'sparkle',
+    propEmoji: '◆',
     propLabel: '紫外核对723分原卷',
     shortBtnLabel: '紫外验卷',
-    rewardToast: '🔦 紫外核对完成 · 换分伪符已碎裂！额外奖励 🍯 +25 蜜罐币！',
+    rewardToast: '紫外核对完成 · 换分伪符已碎裂！额外奖励 +25 蜜罐币！',
     shot: {
       focusX: 320,
       focusY: 162,
       zoom: 1.64,
       durationSec: 2.7,
       shakeAmp: 3.6,
-      caption: '⚡ 紫外核对完成 · 换分伪符轰然碎裂！',
+      caption: '紫外核对完成 · 换分伪符轰然碎裂！',
       accentHex: '#c084fc',
       rimTint: '#2e1065',
     },
@@ -141,17 +158,18 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
     gameId: 'zhenjia_vault_equity',
     propX: 462,
     propY: 308,
-    propEmoji: '🔐',
+    propIcon: 'lock',
+    propEmoji: '◆',
     propLabel: '昭盛51%股权密匣',
     shortBtnLabel: '股权密匣',
-    rewardToast: '🔐 昭盛 51% 股权密匣弹开并同步直播推闸！额外奖励 🍯 +25 蜜罐币！',
+    rewardToast: '昭盛 51% 股权密匣弹开并同步直播推闸！额外奖励 +25 蜜罐币！',
     shot: {
       focusX: 462,
       focusY: 184,
       zoom: 1.62,
       durationSec: 2.7,
       shakeAmp: 3.5,
-      caption: '🔐 51% 股权密匣弹开 · 全城大屏直连推闸！',
+      caption: '51% 股权密匣弹开 · 全城大屏直连推闸！',
       accentHex: '#fbbf24',
       rimTint: '#451a03',
     },
@@ -161,17 +179,18 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
     gameId: 'moshi_bunker_seal',
     propX: 424,
     propY: 312,
-    propEmoji: '🛡️',
+    propIcon: 'shield',
+    propEmoji: '◆',
     propLabel: '防爆铁门三栓焊封',
     shortBtnLabel: '防爆焊封',
-    rewardToast: '🛡️ 雾岭防爆铁门三栓焊封＋太阳能电网配平完成！额外奖励 🍯 +25 蜜罐币！',
+    rewardToast: '雾岭防爆铁门三栓焊封＋太阳能电网配平完成！额外奖励 +25 蜜罐币！',
     shot: {
       focusX: 424,
       focusY: 184,
       zoom: 1.66,
       durationSec: 2.8,
       shakeAmp: 4.0,
-      caption: '🛡️ 防爆铁门三栓液压焊封 · 太阳能电网满载锁定！',
+      caption: '防爆铁门三栓液压焊封 · 太阳能电网满载锁定！',
       accentHex: '#34d399',
       rimTint: '#064e3b',
     },
@@ -1455,6 +1474,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ============================================================================
 
   const pxTheme = resolveStoryPxTheme(book?.id);
+  const bookIcon = getStoryBookIcon(book?.id);
 
   const renderDeathGalleryModal = () => {
     if (!showDeathGallery) return null;
@@ -1465,8 +1485,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         <div className="px-modal max-h-[88dvh] w-full max-w-2xl">
           <div className="px-modal-head">
             <div className="flex items-center gap-2.5">
-              <span className="px-plate !h-8 !w-8 justify-center !p-0 text-base">
-                💀
+              <span className="px-plate !h-8 !w-8 justify-center !p-0">
+                <PixelUiIcon name="skull" size={16} />
               </span>
               <div>
                 <h3 className="text-sm font-black sm:text-base">
@@ -1508,14 +1528,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     <span className="px-plate !py-0.5 !text-[10px]">
                       #{idx + 1} · 第 {entry.actNumber} 幕
                     </span>
-                    <span className="text-sm">{unlocked ? GAG_EMOJI[entry.gag] : '🔒'}</span>
+                    <PixelUiIcon name={unlocked ? GAG_ICON[entry.gag] : 'lock'} size={14} />
                   </div>
                   {unlocked ? (
                     <>
                       <div className="text-sm font-black text-[var(--px-badge-fg)]">{entry.title}</div>
                       <p className="mt-1 text-xs leading-relaxed text-[var(--px-fg)]">{entry.desc}</p>
-                      <div className="mt-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
-                        🤖 {entry.comment}
+                      <div className="mt-2 flex items-start gap-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
+                        <PixelUiIcon name="sparkle" size={12} className="mt-0.5 shrink-0" />
+                        <span>{entry.comment}</span>
                       </div>
                     </>
                   ) : (
@@ -1607,11 +1628,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         {/* Top Bar */}
         <header className="px-stage-header safe-pl safe-pr flex h-11 shrink-0 items-center justify-between px-3 sm:px-5 [@media(max-height:460px)]:h-9">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-lg [@media(max-height:460px)]:text-base">{book.emoji}</span>
+            <PixelUiIcon name={bookIcon} size={16} />
             <span className="truncate text-xs font-black sm:text-sm">{book.landmarkName}</span>
             {bookCleared && (
-              <span className="px-plate shrink-0 !py-0.5 !text-[10px] !text-emerald-300">
-                ✓ 已通关
+              <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
+                <PixelUiIcon name="check" size={11} />
+                <span>已通关</span>
               </span>
             )}
           </div>
@@ -1676,15 +1698,19 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <div>
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 [@media(max-height:460px)]:mb-1">
                       <span
-                        className="px-plate !py-0.5 !text-[10px]"
+                        className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
                       >
-                        {book.emoji} 剧情演绎副本 · 全 {book.acts.length} 幕
+                        <PixelUiIcon name={bookIcon} size={11} />
+                        <span>剧情演绎副本 · 全 {book.acts.length} 幕</span>
                       </span>
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        首通奖励 🍯 +{book.clearRewardCoins}
+                      <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                        <span>首通奖励</span>
+                        <PixelUiIcon name="honey" size={11} />
+                        <span>+{book.clearRewardCoins}</span>
                       </span>
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        {book.trophyEmoji} {book.trophyTitle}
+                      <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                        <PixelUiIcon name="trophy" size={11} />
+                        <span>{book.trophyTitle}</span>
                       </span>
                     </div>
                     <h1 className="text-xl font-black tracking-wide text-[var(--px-fg)] sm:text-2xl [@media(max-height:460px)]:text-lg">
@@ -1723,7 +1749,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         }}
                         className="px-btn !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
                       >
-                        🔖 从第 {checkpointAct + 1} 幕继续
+                        <PixelUiIcon name="play" size={13} />
+                        <span>从第 {checkpointAct + 1} 幕继续</span>
                       </button>
                     )}
 
@@ -1807,7 +1834,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <div className="px-modal-head justify-center">
               <div className="inline-flex items-center gap-2 text-xs font-black">
                 <Award className="h-4 w-4 text-[var(--px-accent)]" />
-                <span>{book.trophyEmoji} 解锁荣誉匾额：{book.trophyTitle}</span>
+                <PixelUiIcon name="trophy" size={14} />
+                <span>解锁荣誉匾额：{book.trophyTitle}</span>
               </div>
             </div>
             <div className="p-4 sm:p-6 [@media(max-height:460px)]:p-3">
@@ -1820,8 +1848,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 </p>
 
                 {firstClearBonus && book.clearRewardCoins > 0 && (
-                  <div className="px-plate mt-2.5 !py-1 !text-xs !text-emerald-300">
-                    🎉 首通大礼：已发放 🍯 +{book.clearRewardCoins} 蜜罐币！
+                  <div className="px-plate mt-2.5 inline-flex items-center gap-1 !py-1 !text-xs !text-emerald-300">
+                    <PixelUiIcon name="firework" size={13} />
+                    <span>首通大礼：已发放</span>
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>+{book.clearRewardCoins} 蜜罐币！</span>
                   </div>
                 )}
               </div>
@@ -1833,7 +1864,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               </div>
 
               <div className="px-card mt-3 px-3.5 py-2.5 text-xs">
-                <span className="font-extrabold text-[var(--px-accent)]">🤖 副本系统终幕吐槽：</span>
+                <span className="inline-flex items-center gap-1 font-extrabold text-[var(--px-accent)]">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>副本系统终幕吐槽：</span>
+                </span>
                 {book.endingSystemRoast}
               </div>
 
@@ -1882,19 +1916,26 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ============================================================================
 
   const cleanWalkLabel = currentAct?.walkObjective
-    ? currentAct.walkObjective.label.startsWith(currentAct.walkObjective.emoji)
-      ? currentAct.walkObjective.label
-      : `${currentAct.walkObjective.emoji} ${currentAct.walkObjective.label}`
+    ? stripStoryUiEmoji(currentAct.walkObjective.label)
     : '';
+
+  const statusIcon: PixelUiIconName =
+    phase === 'death_gag'
+      ? 'skull'
+      : actStep === 'walk' && currentAct?.walkObjective
+        ? 'compass'
+        : actStep === 'choice'
+          ? 'sparkle'
+          : 'play';
 
   const statusText =
     phase === 'death_gag'
-      ? '💀 触发离谱结局'
+      ? '触发离谱结局'
       : actStep === 'walk' && currentAct?.walkObjective
       ? cleanWalkLabel
       : actStep === 'choice'
-      ? '⚡ 关键抉择时刻'
-      : '🎬 剧情演出中';
+      ? '关键抉择时刻'
+      : '剧情演出中';
 
   return (
     <div
@@ -1910,8 +1951,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <span className="truncate text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
             {currentAct?.title}
           </span>
-          <span className="px-plate hidden truncate !text-[10px] md:inline-flex">
-            {statusText}
+          <span className="px-plate hidden items-center gap-1 truncate !text-[10px] md:inline-flex">
+            <PixelUiIcon name={statusIcon} size={11} />
+            <span className="truncate">{statusText}</span>
           </span>
         </div>
 
@@ -1926,9 +1968,19 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               className={`px-btn ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
               title={`触发高潮实感机关：${climaxSpec.propLabel}`}
             >
-              <span>{climaxSpec.propEmoji}</span>
-              <span className="hidden md:inline">
-                {climaxSolvedThisRun ? `${climaxSpec.shortBtnLabel} ✓` : `${climaxSpec.shortBtnLabel} +25🍯`}
+              <PixelUiIcon name={climaxSpec.propIcon} size={14} />
+              <span className="hidden items-center gap-1 md:inline-flex">
+                {climaxSolvedThisRun ? (
+                  <>
+                    <span>{climaxSpec.shortBtnLabel}</span>
+                    <PixelUiIcon name="check" size={11} />
+                  </>
+                ) : (
+                  <>
+                    <span>{climaxSpec.shortBtnLabel} +25</span>
+                    <PixelUiIcon name="honey" size={11} />
+                  </>
+                )}
               </span>
             </button>
           )}
@@ -1943,7 +1995,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             className="px-btn"
             title={showHints ? '隐藏场景互动提示框' : '显示场景互动提示框'}
           >
-            <span>🔍</span>
+            <PixelUiIcon name="guide" size={14} />
             <span className="hidden sm:inline">线索</span>
           </button>
 
@@ -1956,7 +2008,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             className="px-btn"
             title="死亡图鉴"
           >
-            <span>💀</span>
+            <PixelUiIcon name="skull" size={14} />
             <span className="hidden sm:inline">图鉴</span>
             <span className="opacity-85">
               {discoveredDeathIds.length}/{allDeaths.length}
@@ -2016,7 +2068,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 sm:py-1.5 max-md:hidden [@media(max-height:540px)]:hidden">
           {currentBeat?.systemNote ? (
             <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:460px)]:text-[10px]">
-              <span className="shrink-0 text-sm [@media(max-height:460px)]:text-xs">🤖</span>
+              <PixelUiIcon name="sparkle" size={13} />
               <span className="line-clamp-2 leading-snug sm:line-clamp-1">{currentBeat.systemNote}</span>
             </div>
           ) : (
@@ -2250,17 +2302,19 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             {/* Death Gag In-Progress Pill (stays over the pixel gag animation) */}
             {phase === 'death_gag' && activeDeath && !deathCardReady && (
               <div className="pointer-events-none absolute top-3 left-1/2 z-30 -translate-x-1/2">
-                <div className="rounded-full border-2 border-rose-400 bg-rose-950/90 px-4 py-1 text-xs font-black whitespace-nowrap text-rose-100 shadow-lg sm:text-sm">
-                  {GAG_EMOJI[activeDeath.gag]} 剧本翻车中...
+                <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-rose-400 bg-rose-950/90 px-4 py-1 text-xs font-black whitespace-nowrap text-rose-100 shadow-lg sm:text-sm">
+                  <PixelUiIcon name={GAG_ICON[activeDeath.gag]} size={14} />
+                  <span>剧本翻车中...</span>
                 </div>
               </div>
             )}
 
-            {/* +25 🍯 Climax Minigame Reward Toast */}
+            {/* Climax Minigame Reward Toast */}
             {minigameRewardToast && (
               <div className="pointer-events-none absolute top-3 left-1/2 z-30 max-w-[92%] -translate-x-1/2">
-                <div className="border-2 border-amber-300/85 bg-[#150d28]/96 px-3.5 py-1.5 text-center text-[11px] font-extrabold text-amber-100 shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] sm:text-xs">
-                  {minigameRewardToast}
+                <div className="inline-flex items-center justify-center gap-1.5 border-2 border-amber-300/85 bg-[#150d28]/96 px-3.5 py-1.5 text-center text-[11px] font-extrabold text-amber-100 shadow-[3px_3px_0_0_rgba(6,5,12,0.85)] sm:text-xs">
+                  <PixelUiIcon name={climaxSpec.propIcon} size={13} />
+                  <span>{stripStoryUiEmoji(minigameRewardToast)}</span>
                 </div>
               </div>
             )}
@@ -2469,7 +2523,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >
-          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={mobileMenuOpen ? 'quit' : 'menu'} size={13} />
+            <span>{mobileMenuOpen ? '收起' : '更多'}</span>
+          </span>
         </button>
 
         {/* Scrollable Dropdown Menu + Backdrop */}
@@ -2486,16 +2543,21 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <span className="font-black text-[var(--px-badge-fg)]">
                     第 {actIndex + 1}/{book.acts.length} 幕 · {currentAct?.title}
                   </span>
-                  <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
-                    {statusText}
+                  <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px]">
+                    <PixelUiIcon name={statusIcon} size={10} />
+                    <span>{statusText}</span>
                   </span>
                 </div>
                 {currentBeat?.systemNote && (
-                  <p className="mt-1 text-[10px] text-[var(--px-accent)]">🤖 {currentBeat.systemNote}</p>
+                  <p className="mt-1 flex items-start gap-1 text-[10px] text-[var(--px-accent)]">
+                    <PixelUiIcon name="sparkle" size={11} className="mt-0.5 shrink-0" />
+                    <span>{currentBeat.systemNote}</span>
+                  </p>
                 )}
                 {!currentBeat?.systemNote && actStep === 'walk' && currentAct?.walkObjective?.hint && (
-                  <p className="mt-1 text-[10px] text-[var(--px-fg)]">
-                    🧭 {currentAct.walkObjective.hint}
+                  <p className="mt-1 flex items-start gap-1 text-[10px] text-[var(--px-fg)]">
+                    <PixelUiIcon name="compass" size={11} className="mt-0.5 shrink-0" />
+                    <span>{currentAct.walkObjective.hint}</span>
                   </p>
                 )}
               </div>
@@ -2503,8 +2565,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               {/* Act Quick-Jump Switcher */}
               <div className="mb-2.5">
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-[10px] font-black tracking-wide text-[var(--px-muted)]">
-                    📖 选幕跳转
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
+                    <PixelUiIcon name="book" size={11} />
+                    <span>选幕跳转</span>
                   </span>
                   <button
                     type="button"
@@ -2537,7 +2600,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           active ? 'px-btn-accent' : unlocked ? '' : 'opacity-50'
                         }`}
                       >
-                        {unlocked ? `第 ${idx + 1} 幕` : `🔒 ${idx + 1}`}
+                        {unlocked ? (
+                          `第 ${idx + 1} 幕`
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5">
+                            <PixelUiIcon name="lock" size={10} />
+                            <span>{idx + 1}</span>
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -2546,8 +2616,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
               {/* Climax Minigame & Display Toggles */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
-                  ⚙️ 剧场辅助与显示
+                <div className="mb-1 inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
+                  <PixelUiIcon name="settings" size={11} />
+                  <span>剧场辅助与显示</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {phase === 'playing' && currentAct?.id === climaxSpec.actId && (
@@ -2560,10 +2631,19 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       }}
                       className={`px-btn col-span-2 !justify-start ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
                     >
-                      {climaxSpec.propEmoji}{' '}
-                      {climaxSolvedThisRun
-                        ? `${climaxSpec.shortBtnLabel} ✓（重玩）`
-                        : `${climaxSpec.shortBtnLabel} +25🍯`}
+                      <PixelUiIcon name={climaxSpec.propIcon} size={13} />
+                      {climaxSolvedThisRun ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span>{climaxSpec.shortBtnLabel}</span>
+                          <PixelUiIcon name="check" size={11} />
+                          <span>（重玩）</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <span>{climaxSpec.shortBtnLabel} +25</span>
+                          <PixelUiIcon name="honey" size={11} />
+                        </span>
+                      )}
                     </button>
                   )}
 
@@ -2576,7 +2656,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     data-active={showHints}
                     className="px-btn !justify-start"
                   >
-                    🔍 线索框：{showHints ? '开' : '关'}
+                    <PixelUiIcon name="guide" size={13} />
+                    <span>线索框：{showHints ? '开' : '关'}</span>
                   </button>
 
                   <button
@@ -2587,7 +2668,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     }}
                     className="px-btn !justify-start"
                   >
-                    {dialogueMode === 'bubble' ? '💬 气泡模式' : '📜 字幕模式'}
+                    <PixelUiIcon name={dialogueMode === 'bubble' ? 'emote' : 'notes'} size={13} />
+                    <span>{dialogueMode === 'bubble' ? '气泡模式' : '字幕模式'}</span>
                   </button>
 
                   <button
@@ -2595,7 +2677,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     onClick={() => setMuted((m) => !m)}
                     className="px-btn col-span-2 !justify-start"
                   >
-                    {muted ? '🔇 背景配乐：已静音（点击开启）' : '🎵 背景配乐：开启中（点击静音）'}
+                    <PixelUiIcon name={muted ? 'mute' : 'music'} size={13} />
+                    <span>{muted ? '背景配乐：已静音（点击开启）' : '背景配乐：开启中（点击静音）'}</span>
                   </button>
                 </div>
               </div>
@@ -2611,7 +2694,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   }}
                   className="px-btn w-full !justify-between"
                 >
-                  <span>💀 死亡图鉴</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <PixelUiIcon name="skull" size={13} />
+                    <span>死亡图鉴</span>
+                  </span>
                   <span className="text-[10px] opacity-85">
                     {discoveredDeathIds.length}/{allDeaths.length}
                   </span>
@@ -2627,7 +2713,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       }}
                       className="px-btn"
                     >
-                      🗺️ 地图
+                      <PixelUiIcon name="map" size={13} />
+                      <span>地图</span>
                     </button>
                   )}
                   <button
@@ -2639,7 +2726,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     }}
                     className="px-btn"
                   >
-                    📑 目录
+                    <PixelUiIcon name="books" size={13} />
+                    <span>目录</span>
                   </button>
                   <button
                     type="button"
@@ -2668,7 +2756,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             }}
             className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
           >
-            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+            {isTypewriterDone ? (
+              <span className="inline-flex items-center gap-1">
+                <span>继续</span>
+                <PixelUiIcon name="play" size={10} />
+              </span>
+            ) : (
+              <span>显示全文</span>
+            )}
           </button>
         )}
       </div>
@@ -2680,8 +2775,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           className="px-stage-header safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 sm:h-10 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden"
         >
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <span className="px-plate min-w-0">
-              <span className="shrink-0">{currentBeat.speakerEmoji}</span>
+            <span className="px-plate inline-flex min-w-0 items-center gap-1">
+              <PixelUiIcon name="paw" size={12} />
               <span className="truncate">{currentBeat.speakerName}</span>
             </span>
             <span className="shrink-0 text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
@@ -2700,7 +2795,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               title="切换为经典底栏对话模式"
               className="px-btn"
             >
-              <span>💬</span>
+              <PixelUiIcon name="emote" size={13} />
               <span className="hidden sm:inline">气泡模式</span>
               <span className="sm:hidden">气泡</span>
             </button>
@@ -2713,7 +2808,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               }}
               className="px-btn px-btn-accent"
             >
-              <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+              {isTypewriterDone ? (
+                <span className="inline-flex items-center gap-1">
+                  <span>继续</span>
+                  <PixelUiIcon name="play" size={10} />
+                </span>
+              ) : (
+                <span>显示全文</span>
+              )}
               <span className="hidden text-[10px] opacity-75 sm:inline">[Space]</span>
             </button>
           </div>
@@ -2727,8 +2829,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         >
           <div className="mx-auto max-w-4xl">
             <div className="mb-1 flex items-center justify-between gap-2 [@media(max-height:460px)]:mb-0.5">
-              <div className="px-plate">
-                <span>{currentBeat.speakerEmoji}</span>
+              <div className="px-plate inline-flex items-center gap-1">
+                <PixelUiIcon name="paw" size={12} />
                 <span>{currentBeat.speakerName}</span>
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -2745,7 +2847,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   title="切换为角色悬浮气泡模式"
                   className="px-btn"
                 >
-                  <span>📜</span>
+                  <PixelUiIcon name="notes" size={13} />
                   <span className="hidden sm:inline">底栏模式</span>
                   <span className="sm:hidden">底栏</span>
                 </button>
@@ -2757,7 +2859,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   }}
                   className="px-btn px-btn-accent"
                 >
-                  <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                  {isTypewriterDone ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>继续</span>
+                      <PixelUiIcon name="play" size={10} />
+                    </span>
+                  ) : (
+                    <span>显示全文</span>
+                  )}
                   <span className="hidden text-[10px] opacity-75 sm:inline">[Space]</span>
                 </button>
               </div>

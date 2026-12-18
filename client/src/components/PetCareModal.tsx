@@ -636,18 +636,18 @@ export function PetCareModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="萌宠亲密度养成与羁绊小屋"
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-2xl"
+        className="px-modal max-h-[94vh] w-full max-w-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-wrap gap-2.5">
+        <div className="px-modal-head shrink-0 flex-wrap gap-2 py-2 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="pet" size={20} />
@@ -683,7 +683,7 @@ export function PetCareModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-[#f6e6c4] px-4 py-3.5 text-[#3b210e] sm:px-5">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3.5 py-3 text-[#3b210e] sm:space-y-3 sm:px-4">
           {/* Feedback Toast */}
           {toast && (
             <div
@@ -715,7 +715,7 @@ export function PetCareModal({
           )}
 
           {/* Top Section: Animated Pet Preview Canvas + Affection Status */}
-          <div className="px-card grid grid-cols-1 gap-4 p-3.5 sm:grid-cols-[224px_1fr]">
+          <div className="px-card grid grid-cols-1 gap-3 p-3 sm:grid-cols-[204px_1fr]">
             {/* Interactive Canvas Column */}
             <div className="flex flex-col items-center">
               <div className="relative">
@@ -725,7 +725,7 @@ export function PetCareModal({
                   height={160}
                   onClick={handleCanvasPat}
                   title="点击摸摸萌宠互动"
-                  className="pixel-art block h-[160px] w-[220px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98]"
+                  className="pixel-art block h-[144px] w-[198px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] sm:h-[152px] sm:w-[209px]"
                 />
                 <span className="px-plate pointer-events-none absolute top-2 left-2 px-1.5 py-0.5 text-[10px]">
                   Lv.{levelInfo.level}
@@ -1073,7 +1073,7 @@ export function PetCareModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-2 sm:px-5 sm:py-2.5">
           {onOpenPetStudio ? (
             <button
               type="button"

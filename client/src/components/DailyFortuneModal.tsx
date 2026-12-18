@@ -155,11 +155,17 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     number: '第一签',
     tier: 'supreme',
     tierLabel: '欧皇上上签',
-    title: '一次编译零报错',
-    yi: '宜刷一道动态规划、宜去樱花温泉泡汤',
-    ji: '忌通宵改Bug不备份、忌在骗子酒馆硬刚',
+    title: EDITION.isPureGame ? '地牢一发爆神装' : '一次编译零报错',
+    yi: EDITION.isPureGame
+      ? '宜去空洞地牢刷宝箱、宜去樱花温泉泡汤'
+      : '宜刷一道动态规划、宜去樱花温泉泡汤',
+    ji: EDITION.isPureGame
+      ? '忌忘带药水硬闯深层、忌在骗子酒馆硬刚'
+      : '忌通宵改Bug不备份、忌在骗子酒馆硬刚',
     luckyColor: { name: '蜜糖琥珀金', hex: '#f59e0b' },
-    message: '今天你的灵感像满级绒谷灵泉一样涌出，写代码与复习都会顺到像开了加速Buff！',
+    message: EDITION.isPureGame
+      ? '今天你的手感像满级绒谷灵泉一样在线，下地牢与钓传说鱼都会顺到像开了加速Buff！'
+      : '今天你的灵感像满级绒谷灵泉一样涌出，写代码与复习都会顺到像开了加速Buff！',
   },
   {
     id: 'supreme_02',
@@ -168,7 +174,9 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tierLabel: '欧皇上上签',
     title: '锦鲤跃出像素湖',
     yi: '宜去湖边甩两竿、宜去风语酒馆转扭蛋试手气',
-    ji: '忌自我内耗、忌把未保存的文档随手关掉',
+    ji: EDITION.isPureGame
+      ? '忌自我内耗、忌钓到大鱼前松手断线'
+      : '忌自我内耗、忌把未保存的文档随手关掉',
     luckyColor: { name: '星穹灿金色', hex: '#eab308' },
     message: '隐藏款与传说鱼都在悄悄向你招手，今天敢于迈出的那一步会有意外惊喜哦！',
   },
@@ -177,11 +185,17 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     number: '第三签',
     tier: 'supreme',
     tierLabel: '欧皇上上签',
-    title: '福狐衔来满分卷',
-    yi: '宜攻克最难的实验/大作业、宜奖励自己一杯热奶茶',
-    ji: '忌拖延到死线前十分钟、忌空腹熬夜肝代码',
+    title: EDITION.isPureGame ? '福狐衔来金星徽' : '福狐衔来满分卷',
+    yi: EDITION.isPureGame
+      ? '宜挑战最难的秘境委托、宜奖励自己一杯热奶茶'
+      : '宜攻克最难的实验/大作业、宜奖励自己一杯热奶茶',
+    ji: EDITION.isPureGame
+      ? '忌饿着肚子出门探险、忌错过夜市限定美食'
+      : '忌拖延到死线前十分钟、忌空腹熬夜肝代码',
     luckyColor: { name: '晚霞绯红', hex: '#ef4444' },
-    message: `${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'}的福瑞小狐狸为你盖上欧皇印章：难题终会迎刃而解，安心往前冲吧！`,
+    message: EDITION.isPureGame
+      ? '福瑞小镇的福瑞小狐狸为你盖上欧皇印章：再棘手的冒险都会迎刃而解，安心往前冲吧！'
+      : '东东小屋的福瑞小狐狸为你盖上欧皇印章：难题终会迎刃而解，安心往前冲吧！',
   },
   {
     id: 'supreme_04',
@@ -189,10 +203,16 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'supreme',
     tierLabel: '欧皇上上签',
     title: '双倍幸运星降临',
-    yi: '宜分享一个酷炫作品、宜给农场金南瓜浇浇水',
-    ji: '忌在生产环境盲改配置、忌忘记伸懒腰喝温水',
+    yi: EDITION.isPureGame
+      ? '宜在厨房烤一盘金焦糖派、宜给农场金南瓜浇浇水'
+      : '宜分享一个酷炫作品、宜给农场金南瓜浇浇水',
+    ji: EDITION.isPureGame
+      ? '忌在烘焙火候最旺时走神、忌忘记伸懒腰喝温水'
+      : '忌在生产环境盲改配置、忌忘记伸懒腰喝温水',
     luckyColor: { name: '极光紫晶', hex: '#8b5cf6' },
-    message: '你积累的每一次认真思考都在今天连成星河，保持松弛感就是最好的好运催化剂！',
+    message: EDITION.isPureGame
+      ? '你积累的每一次用心探索都在今天连成星河，保持松弛感就是最好的好运催化剂！'
+      : '你积累的每一次认真思考都在今天连成星河，保持松弛感就是最好的好运催化剂！',
   },
 
   // 福瑞大吉 (6)
@@ -202,10 +222,16 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'great',
     tierLabel: '福瑞大吉',
     title: '柴犬叼来好消息',
-    yi: '宜整理笔记做复盘、宜和朋友来局像素五子棋',
-    ji: '忌边吃泡面边敲键盘、忌对一道题死磕两小时不歇',
+    yi: EDITION.isPureGame
+      ? '宜给萌宠梳毛喂零食、宜和朋友来局像素五子棋'
+      : '宜整理笔记做复盘、宜和朋友来局像素五子棋',
+    ji: EDITION.isPureGame
+      ? '忌顾着钓鱼忘了吃午饭、忌在同一关硬磕两小时不歇'
+      : '忌边吃泡面边敲键盘、忌对一道题死磕两小时不歇',
     luckyColor: { name: '柴柴烤吐司', hex: '#d97706' },
-    message: '摇着卷尾巴的小柴犬告诉你：先完成再完美，今天每走一小步都很值得鼓掌！',
+    message: EDITION.isPureGame
+      ? '摇着卷尾巴的小柴犬告诉你：放轻松去享受旅途，今天每走一小步都很值得鼓掌！'
+      : '摇着卷尾巴的小柴犬告诉你：先完成再完美，今天每走一小步都很值得鼓掌！',
   },
   {
     id: 'great_02',
@@ -213,8 +239,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'great',
     tierLabel: '福瑞大吉',
     title: '樱花汤泉暖意浓',
-    yi: '宜听轻音乐写文档、宜去露天温泉看一场星云',
-    ji: '忌熬夜刷短视频到两点、忌给变量乱起名字 a1/a2',
+    yi: EDITION.isPureGame
+      ? '宜听八音盒慢逛小镇、宜去露天温泉看一场星云'
+      : '宜听轻音乐写文档、宜去露天温泉看一场星云',
+    ji: EDITION.isPureGame
+      ? '忌深夜贪玩忘记早睡、忌把宝贝战利品塞错背包'
+      : '忌熬夜刷短视频到两点、忌给变量乱起名字 a1/a2',
     luckyColor: { name: '汤泉樱花粉', hex: '#f472b6' },
     message: '疲惫时记得把自己泡进温柔的时光里，慢下来不是落后，是在偷偷蓄满大招能量！',
   },
@@ -224,8 +254,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'great',
     tierLabel: '福瑞大吉',
     title: '柯基踏雪寻新芽',
-    yi: '宜拆解大任务成小清单、宜去空洞地牢刷两把金币',
-    ji: '忌一口气同时开十个分支、忌在没写注释前就重构',
+    yi: EDITION.isPureGame
+      ? '宜先清一轮小镇日常委托、宜去空洞地牢刷两把金币'
+      : '宜拆解大任务成小清单、宜去空洞地牢刷两把金币',
+    ji: EDITION.isPureGame
+      ? '忌一口气同时接十个悬赏、忌没检查背包就冲进深层'
+      : '忌一口气同时开十个分支、忌在没写注释前就重构',
     luckyColor: { name: '春芽嫩绿', hex: '#22c55e' },
     message: '短腿小柯基也能翻过整座山坡，只要按自己的节奏踏踏实实往前跑就好啦！',
   },
@@ -235,8 +269,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'great',
     tierLabel: '福瑞大吉',
     title: '夜宵拉面加溏心',
-    yi: '宜和同好交流新想法、宜早早提交一份清爽的Commit',
-    ji: '忌忘了 git pull 就强推、忌在群里立太夸张的Flag',
+    yi: EDITION.isPureGame
+      ? '宜去拉面摊点碗招牌叉烧面、宜早早收获农场熟透的作物'
+      : '宜和同好交流新想法、宜早早提交一份清爽的Commit',
+    ji: EDITION.isPureGame
+      ? '忌还没看清风向就盲目出竿、忌在酒馆立太夸张的Flag'
+      : '忌忘了 git pull 就强推、忌在群里立太夸张的Flag',
     luckyColor: { name: '暖灯橘红', hex: '#f97316' },
     message: '生活就像夜市那碗热气腾腾的豚骨拉面，认真对待当下，就会尝到满满的幸福感！',
   },
@@ -246,10 +284,16 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'great',
     tierLabel: '福瑞大吉',
     title: '猫咪踩奶出奇迹',
-    yi: '宜优化一段旧代码、宜在小屋听黑胶唱片发会儿呆',
-    ji: '忌盲目照搬看不懂的脚本、忌把咖啡当水喝一整天',
+    yi: EDITION.isPureGame
+      ? '宜重新布置小屋家具混搭、宜在小屋听黑胶唱片发会儿呆'
+      : '宜优化一段旧代码、宜在小屋听黑胶唱片发会儿呆',
+    ji: EDITION.isPureGame
+      ? '忌看都不看就乱喝神秘药水、忌把蜂蜜汽水当水喝一整天'
+      : '忌盲目照搬看不懂的脚本、忌把咖啡当水喝一整天',
     luckyColor: { name: '奶油杏色', hex: '#fbbf24' },
-    message: '呼噜呼噜的小猫正趴在你的键盘旁守护你，今天卡壳的地方很快就会灵光乍现！',
+    message: EDITION.isPureGame
+      ? '呼噜呼噜的小猫正趴在你的毛毯旁守护你，今天卡关的地方很快就会灵光乍现！'
+      : '呼噜呼噜的小猫正趴在你的键盘旁守护你，今天卡壳的地方很快就会灵光乍现！',
   },
   {
     id: 'great_06',
@@ -257,10 +301,16 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'great',
     tierLabel: '福瑞大吉',
     title: '银狼踏月见星光',
-    yi: '宜静心学一个新框架、宜把桌面与书桌收拾得干干净净',
-    ji: '忌被旁人进度带乱节奏、忌跳过边界条件测试用例',
+    yi: EDITION.isPureGame
+      ? '宜静心钻研一道三星新菜谱、宜把小屋家具与花园收拾整齐'
+      : '宜静心学一个新框架、宜把桌面与书桌收拾得干干净净',
+    ji: EDITION.isPureGame
+      ? '忌被旁人节奏带乱心神、忌地牢探险漏开角落隐藏宝箱'
+      : '忌被旁人进度带乱节奏、忌跳过边界条件测试用例',
     luckyColor: { name: '霜月湛蓝', hex: '#38bdf8' },
-    message: '静水深流，独行亦从容。你默默打磨的真本事，终会在关键时刻闪耀全场！',
+    message: EDITION.isPureGame
+      ? '静水深流，独行亦从容。你默默积攒的冒险经验，终会在关键时刻闪耀全场！'
+      : '静水深流，独行亦从容。你默默打磨的真本事，终会在关键时刻闪耀全场！',
   },
 
   // 顺心小吉 (5)
@@ -281,8 +331,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'good',
     tierLabel: '顺心小吉',
     title: '像素火车准点发',
-    yi: '宜按计划推进课业/项目、宜傍晚出门散步吹吹晚风',
-    ji: '忌临时推翻已经跑通的方案、忌在困意来袭时硬撑',
+    yi: EDITION.isPureGame
+      ? '宜乘森林小火车漫游海岸、宜傍晚出门散步吹吹晚风'
+      : '宜按计划推进课业/项目、宜傍晚出门散步吹吹晚风',
+    ji: EDITION.isPureGame
+      ? '忌临出发前才临时改路线、忌在困意来袭时硬撑'
+      : '忌临时推翻已经跑通的方案、忌在困意来袭时硬撑',
     luckyColor: { name: '青瓷薄荷', hex: '#14b8a6' },
     message: `呜呜——${EDITION.isPureGame ? '福瑞森林号' : '东东森林号'}准时发车！按部就班的每一天，都在稳稳把你载向理想的下一站。`,
   },
@@ -292,10 +346,16 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'good',
     tierLabel: '顺心小吉',
     title: '清茶半盏解千愁',
-    yi: '宜读十页好书或技术博客、宜去像素电玩厅放松五分钟',
-    ji: '忌在心情烦躁时冲动删代码、忌久坐超过两小时不动',
+    yi: EDITION.isPureGame
+      ? '宜在茶馆慢品半盏花茶、宜去像素电玩厅放松五分钟'
+      : '宜读十页好书或技术博客、宜去像素电玩厅放松五分钟',
+    ji: EDITION.isPureGame
+      ? '忌心情烦躁时乱花蜜罐币、忌久坐超过两小时不动'
+      : '忌在心情烦躁时冲动删代码、忌久坐超过两小时不动',
     luckyColor: { name: '竹影青翠', hex: '#65a30d' },
-    message: '遇到小报错别着急上火，先喝口水深呼吸，回头再看一眼说不定只是少了个分号！',
+    message: EDITION.isPureGame
+      ? '遇到卡关别着急上火，先喝口热茶深呼吸，回头再试一次说不定就丝滑通关啦！'
+      : '遇到小报错别着急上火，先喝口水深呼吸，回头再看一眼说不定只是少了个分号！',
   },
   {
     id: 'good_04',
@@ -303,8 +363,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'good',
     tierLabel: '顺心小吉',
     title: '向日葵面向暖阳',
-    yi: '宜主动请教不懂的问题、宜夸夸认真努力的自己',
-    ji: '忌把所有压力自己扛、忌把简单逻辑写得过度复杂',
+    yi: EDITION.isPureGame
+      ? '宜和镇上伙伴聊聊近况、宜夸夸认真生活的自己'
+      : '宜主动请教不懂的问题、宜夸夸认真努力的自己',
+    ji: EDITION.isPureGame
+      ? '忌把所有烦恼自己扛、忌把轻松小事想得过度复杂'
+      : '忌把所有压力自己扛、忌把简单逻辑写得过度复杂',
     luckyColor: { name: '向日葵明黄', hex: '#facc15' },
     message: '像农场里的向日葵一样面向阳光吧，善意与好运总会向乐观的小家伙悄悄靠近！',
   },
@@ -327,8 +391,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'cozy',
     tierLabel: '萌爪中吉',
     title: '毛绒软垫护膝暖',
-    yi: '宜给电脑清理一下缓存、宜来一局躺平发育守住铁门',
-    ji: '忌不看报错日志就乱改代码、忌忘记添衣着凉',
+    yi: EDITION.isPureGame
+      ? '宜给探险背包整理分类、宜来一局躺平发育守住铁门'
+      : '宜给电脑清理一下缓存、宜来一局躺平发育守住铁门',
+    ji: EDITION.isPureGame
+      ? '忌没看清Boss招式就硬冲、忌忘记添衣着凉'
+      : '忌不看报错日志就乱改代码、忌忘记添衣着凉',
     luckyColor: { name: '云朵天蓝', hex: '#60a5fa' },
     message: '软乎乎的小肉垫为你挡住今日小烦恼，稳扎稳打就是最可靠的通关秘籍！',
   },
@@ -338,10 +406,16 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'cozy',
     tierLabel: '萌爪中吉',
     title: '团子小兔藏糖果',
-    yi: '宜把复杂任务拆成三个迷你目标、宜吃颗甜滋滋的糖',
-    ji: '忌盲目跟风内卷、忌在低电量时忘记插充电器',
+    yi: EDITION.isPureGame
+      ? '宜去厨房做份草莓糖霜点心、宜吃颗甜滋滋的糖'
+      : '宜把复杂任务拆成三个迷你目标、宜吃颗甜滋滋的糖',
+    ji: EDITION.isPureGame
+      ? '忌盲目和别人比进度、忌出门探险前忘记给火把续油'
+      : '忌盲目跟风内卷、忌在低电量时忘记插充电器',
     luckyColor: { name: '紫藤淡韵', hex: '#a78bfa' },
-    message: '小兔子偷偷在口袋里给你塞了一颗能量糖：偶尔摸鱼充会儿电，也是努力的一部分呀！',
+    message: EDITION.isPureGame
+      ? '小兔子偷偷在口袋里给你塞了一颗能量糖：偶尔放空发会儿呆，也是冒险的一部分呀！'
+      : '小兔子偷偷在口袋里给你塞了一颗能量糖：偶尔摸鱼充会儿电，也是努力的一部分呀！',
   },
   {
     id: 'cozy_03',
@@ -349,8 +423,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'cozy',
     tierLabel: '萌爪中吉',
     title: '蜜罐熊熊慢摇扇',
-    yi: `宜备份重要学习资料、宜逛逛${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'}的各个角落`,
-    ji: '忌三心二意频繁切窗口、忌饿着肚子写算法题',
+    yi: EDITION.isPureGame
+      ? '宜顺手备份小镇存档、宜逛逛福瑞小镇的各个角落'
+      : '宜备份重要学习资料、宜逛逛东东小屋的各个角落',
+    ji: EDITION.isPureGame
+      ? '忌钓鱼时三心二意走神、忌饿着肚子下地牢探险'
+      : '忌三心二意频繁切窗口、忌饿着肚子写算法题',
     luckyColor: { name: '焦糖奶茶', hex: '#b45309' },
     message: '别催自己跑得太急，熊熊说慢慢熬出来的蜂蜜才最香甜，你已经做得很棒啦！',
   },
@@ -360,8 +438,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'cozy',
     tierLabel: '萌爪中吉',
     title: '雨打屋檐听白噪',
-    yi: '宜戴上耳机专注番茄钟、宜把灵感草图先随手记下来',
-    ji: '忌对完美主义过度执着、忌忽略身体发出的困倦信号',
+    yi: EDITION.isPureGame
+      ? '宜戴上耳机听雨声配乐、宜在湖畔小屋里煮壶暖手花茶'
+      : '宜戴上耳机专注番茄钟、宜把灵感草图先随手记下来',
+    ji: EDITION.isPureGame
+      ? '忌对完美通关过度执着、忌忽略身体发出的困倦信号'
+      : '忌对完美主义过度执着、忌忽略身体发出的困倦信号',
     luckyColor: { name: '雨雾靛蓝', hex: '#6366f1' },
     message: '窗外不论晴雨，小屋里的暖黄台灯永远为你亮着，安心做你喜欢的事就很好！',
   },
@@ -371,8 +453,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     tier: 'cozy',
     tierLabel: '萌爪中吉',
     title: '小鸭浮水悠然行',
-    yi: '宜回顾本周完成的小成就、宜给好友发个可爱表情包',
-    ji: '忌深夜胡思乱想、忌把未测试的改动留在最后一天',
+    yi: EDITION.isPureGame
+      ? '宜回顾本周收集的图鉴徽章、宜去广场和伙伴打个招呼'
+      : '宜回顾本周完成的小成就、宜给好友发个可爱表情包',
+    ji: EDITION.isPureGame
+      ? '忌深夜胡思乱想、忌把想做的冒险一直留到最后一天'
+      : '忌深夜胡思乱想、忌把未测试的改动留在最后一天',
     luckyColor: { name: '湖水蔚蓝', hex: '#0ea5e9' },
     message: '水面看似悠闲自在，水下小脚蹼正稳稳划动——你的每一份默默坚持终有回响！',
   },
@@ -1643,7 +1729,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={`${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘`}
@@ -1671,7 +1757,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       `}</style>
 
       {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window */}
-      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
+      <div className="px-modal max-h-[94vh] w-full max-w-4xl">
         {/* ==================== Header ==================== */}
         <div className="px-modal-head flex-wrap gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -1723,8 +1809,8 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         </div>
 
         {/* ==================== Two-Column Cozy Content ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-3.5 text-[#3b210e] sm:p-4">
-          <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 sm:gap-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-3 text-[#3b210e] sm:p-3.5">
+          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 sm:gap-3.5">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
             <section className="px-card flex min-w-0 flex-col justify-between gap-3 p-3.5 sm:p-4">
               <div>
@@ -1788,7 +1874,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                         : '轻摇像素竹签筒，抽取今日专属福瑞灵签'}
                     </p>
                     <p className="mt-1 text-center text-[11px] font-bold text-[#754a26]">
-                      含 20 支定制程序员 / 学生 / 福瑞暖心签，抽签即领蜜罐币！
+                      {EDITION.isPureGame
+                        ? '含 20 支定制冒险家 / 旅人 / 福瑞暖心签，抽签即领蜜罐币！'
+                        : '含 20 支定制程序员 / 学生 / 福瑞暖心签，抽签即领蜜罐币！'}
                     </p>
                   </div>
                 ) : (
@@ -1971,7 +2059,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       ref={canvasRef}
                       width={WHEEL_SIZE}
                       height={WHEEL_SIZE}
-                      className="pixel-art block aspect-square h-[240px] w-[240px] max-w-full sm:h-[256px] sm:w-[256px] lg:h-[280px] lg:w-[280px]"
+                      className="pixel-art block aspect-square h-[220px] w-[220px] max-w-full sm:h-[236px] sm:w-[236px] lg:h-[248px] lg:w-[248px] xl:h-[268px] xl:w-[268px]"
                     />
                   </div>
                 </div>

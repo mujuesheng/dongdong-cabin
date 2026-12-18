@@ -14,6 +14,7 @@ import {
 } from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 type CharPreviewMode =
   | 'idle'
@@ -26,16 +27,16 @@ type CharPreviewMode =
   | 'dance'
   | 'sleep';
 
-const CHAR_PREVIEW_TABS: readonly { id: CharPreviewMode; label: string }[] = [
-  { id: 'idle', label: '🧍 站立' },
-  { id: 'walk', label: '🚶 走路' },
-  { id: 'sit', label: '🪑 坐姿' },
-  { id: 'greet', label: '👋 打招呼' },
-  { id: 'hold', label: '🍵 喝茶' },
-  { id: 'crouch', label: '🙇 蹲身' },
-  { id: 'cheer', label: '🎉 欢呼' },
-  { id: 'dance', label: '💃 跳舞' },
-  { id: 'sleep', label: '😴 睡觉' },
+const CHAR_PREVIEW_TABS: readonly { id: CharPreviewMode; label: string; icon: PixelUiIconName }[] = [
+  { id: 'idle', label: '站立', icon: 'paw' },
+  { id: 'walk', label: '走路', icon: 'compass' },
+  { id: 'sit', label: '坐姿', icon: 'decor' },
+  { id: 'greet', label: '打招呼', icon: 'emote' },
+  { id: 'hold', label: '喝茶', icon: 'honey' },
+  { id: 'crouch', label: '蹲身', icon: 'star' },
+  { id: 'cheer', label: '欢呼', icon: 'sparkle' },
+  { id: 'dance', label: '跳舞', icon: 'music' },
+  { id: 'sleep', label: '睡觉', icon: 'sunset' },
 ];
 
 const SINGLE_ACTION_POSE_MAP: Partial<Record<CharPreviewMode, Nb3ActionPose>> = {
@@ -242,13 +243,14 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             key={tab.id}
             type="button"
             onClick={() => setPreviewMode(tab.id)}
-            className={`px-1.5 py-0.5 text-[10px] font-black transition-colors ${
+            className={`inline-flex items-center justify-center gap-1 px-1.5 py-0.5 text-[10px] font-black transition-colors ${
               previewMode === tab.id
                 ? 'bg-[#fde08d] text-[#3d2210]'
                 : 'text-[#754822] hover:bg-[#f7ebd2]'
             }`}
           >
-            {tab.label}
+            <PixelUiIcon name={tab.icon} size={11} />
+            <span>{tab.label}</span>
           </button>
         ))}
       </div>
@@ -322,24 +324,26 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         <button
           type="button"
           onClick={() => setPreviewMode('idle')}
-          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
+          className={`inline-flex items-center gap-1 rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
             previewMode === 'idle'
               ? 'bg-[#fde08d] text-[#3d2210]'
               : 'text-[#754822] hover:bg-[#f7ebd2]'
           }`}
         >
-          🐾 乖巧待机
+          <PixelUiIcon name="paw" size={11} />
+          <span>乖巧待机</span>
         </button>
         <button
           type="button"
           onClick={() => setPreviewMode('walk')}
-          className={`rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
+          className={`inline-flex items-center gap-1 rounded-[1px] px-2 py-0.5 text-[10px] font-black transition-colors ${
             previewMode === 'walk'
               ? 'bg-[#fde08d] text-[#3d2210]'
               : 'text-[#754822] hover:bg-[#f7ebd2]'
           }`}
         >
-          🚶 撒欢小跑
+          <PixelUiIcon name="sparkle" size={11} />
+          <span>撒欢小跑</span>
         </button>
       </div>
     </div>

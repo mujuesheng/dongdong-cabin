@@ -327,6 +327,13 @@ function createFloorLiveState(
   };
 }
 
+function stripLighthouseUiEmoji(text: string): string {
+  return text
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function LighthouseMysteryGame({
   character,
   onExit,
@@ -2364,9 +2371,9 @@ export function LighthouseMysteryGame({
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-[var(--px-accent)]" />
+              <PixelUiIcon name="book" size={15} />
               <span className="text-sm font-black tracking-wide">
-                📖 《1998 星光灯塔海难案卷》· {chapterProgress.currentChapter.fullLabel}
+                《1998 星光灯塔海难案卷》· {chapterProgress.currentChapter.fullLabel}
               </span>
             </div>
             <button
@@ -2397,9 +2404,13 @@ export function LighthouseMysteryGame({
                           : 'opacity-65'
                     }`}
                   >
-                    <div>
-                      {done ? '✓ ' : !unlocked ? '🔒 ' : ''}
-                      {unlocked ? ch.badge : `第 ${ch.act} 幕`}
+                    <div className="inline-flex items-center justify-center gap-0.5">
+                      {done ? (
+                        <PixelUiIcon name="check" size={10} />
+                      ) : !unlocked ? (
+                        <PixelUiIcon name="lock" size={10} />
+                      ) : null}
+                      <span>{unlocked ? ch.badge : `第 ${ch.act} 幕`}</span>
                     </div>
                     <div className="max-w-full truncate">
                       {unlocked ? ch.title : '？？？'}
@@ -2417,11 +2428,14 @@ export function LighthouseMysteryGame({
                   className={`px-card p-2.5 transition ${found ? '' : 'opacity-70'}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-black text-[var(--px-badge-fg)]">
-                      第 {clue.act} 幕 ·{' '}
-                      {found
-                        ? `${clue.emoji} ${clue.notebookTitle}`
-                        : `🔒 ${clue.floorShortLabel} · 未勘验线索`}
+                    <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                      <span>第 {clue.act} 幕 ·</span>
+                      <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                      <span>
+                        {found
+                          ? clue.notebookTitle
+                          : `${clue.floorShortLabel} · 未勘验线索`}
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -2460,10 +2474,16 @@ export function LighthouseMysteryGame({
             })}
 
             <div className="px-card p-2.5">
-              <div className="font-black text-[var(--px-accent)]">
-                {save.cleared || chapterProgress.currentAct >= 4
-                  ? '🌟 第 4/5 幕 · 四楼菲涅尔三棱镜聚光与归航雾笛 → 终幕昭雪'
-                  : '🔒 第 4/5 幕 · ？？？'}
+              <div className="inline-flex items-center gap-1 font-black text-[var(--px-accent)]">
+                <PixelUiIcon
+                  name={save.cleared || chapterProgress.currentAct >= 4 ? 'star' : 'lock'}
+                  size={12}
+                />
+                <span>
+                  {save.cleared || chapterProgress.currentAct >= 4
+                    ? '第 4/5 幕 · 四楼菲涅尔三棱镜聚光与归航雾笛 → 终幕昭雪'
+                    : '第 4/5 幕 · ？？？'}
+                </span>
               </div>
               <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
                 {allCluesCollected
@@ -2679,15 +2699,16 @@ export function LighthouseMysteryGame({
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>返回</span>
             </button>
-            <span className="px-plate !py-0.5 !text-[11px]">
-              🏅 {LIGHTHOUSE_ENDING_META.badge}
+            <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[11px]">
+              <PixelUiIcon name="trophy" size={12} />
+              <span>{LIGHTHOUSE_ENDING_META.badge}</span>
             </span>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             <div className="flex items-center gap-3">
-              <div className="px-plate !h-11 !w-11 shrink-0 justify-center !p-0 text-2xl">
-                {LIGHTHOUSE_ENDING_META.emoji}
+              <div className="px-plate !h-11 !w-11 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="star" size={22} />
               </div>
               <div>
                 <h2 className="text-lg font-black text-[var(--px-badge-fg)] sm:text-xl">
@@ -2720,8 +2741,18 @@ export function LighthouseMysteryGame({
                 <div className="text-[10px] text-[var(--px-muted)]">
                   {endingFirstClear ? '首次通关奖励' : '已领取首通奖励'}
                 </div>
-                <div className="text-sm font-black text-amber-300">
-                  {endingCoinsEarned > 0 ? `+${endingCoinsEarned} 🍯` : '✨ 已珍藏'}
+                <div className="inline-flex items-center justify-center gap-1 text-sm font-black text-amber-300">
+                  {endingCoinsEarned > 0 ? (
+                    <>
+                      <span>+{endingCoinsEarned}</span>
+                      <PixelUiIcon name="honey" size={13} />
+                    </>
+                  ) : (
+                    <>
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>已珍藏</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -2933,7 +2964,7 @@ export function LighthouseMysteryGame({
         </div>
       </header>
 
-      {/* 📖 5-ACT CHAPTER PROGRESS BAR + GOLDEN NARRATIVE OBJECTIVE BANNER */}
+      {/* 5-ACT CHAPTER PROGRESS BAR + GOLDEN NARRATIVE OBJECTIVE BANNER */}
       <div className="z-10 shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Compact 5-Act Chapter Progress Strip (100% fits inside 1280×800 with zero right-edge clipping) */}
         <div className="no-scrollbar flex min-w-0 w-full items-center justify-start gap-1 overflow-x-auto pb-1 md:justify-center [@media(max-height:460px)]:hidden">
@@ -2998,7 +3029,7 @@ export function LighthouseMysteryGame({
           ) : (
             <span className="inline-flex items-center gap-1 truncate text-[var(--px-fg)]">
               <PixelUiIcon name="sparkle" size={12} />
-              <span>{chapterProgress.objectiveText}</span>
+              <span>{stripLighthouseUiEmoji(chapterProgress.objectiveText)}</span>
             </span>
           )}
         </div>
@@ -3029,7 +3060,7 @@ export function LighthouseMysteryGame({
           {/* Stage Toast Pill */}
           {toast && (
             <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[calc(100%-16px)] -translate-x-1/2 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
+              className={`pointer-events-none absolute top-2 left-1/2 z-30 inline-flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
                 toast.tone === 'starlight'
                   ? 'border-amber-300/85 bg-amber-950/92 text-amber-100'
                   : toast.tone === 'good'
@@ -3037,7 +3068,11 @@ export function LighthouseMysteryGame({
                     : 'border-sky-400/60 bg-slate-950/90 text-sky-100'
               }`}
             >
-              {toast.text}
+              <PixelUiIcon
+                name={toast.tone === 'starlight' ? 'star' : toast.tone === 'good' ? 'check' : 'guide'}
+                size={13}
+              />
+              <span>{stripLighthouseUiEmoji(toast.text)}</span>
             </div>
           )}
 
@@ -3165,7 +3200,14 @@ export function LighthouseMysteryGame({
                 onClick={advanceBeat}
                 className="px-btn px-btn-accent"
               >
-                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                {isTypewriterDone ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>继续</span>
+                    <PixelUiIcon name="play" size={10} />
+                  </span>
+                ) : (
+                  <span>显示全文</span>
+                )}
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">
                   [Space]
                 </span>
@@ -3432,7 +3474,7 @@ export function LighthouseMysteryGame({
                   <span>
                     {stageMode === 'cutscene'
                       ? '剧场演出中 · 点击画面或右下角继续剧情'
-                      : chapterProgress.objectiveText}
+                      : stripLighthouseUiEmoji(chapterProgress.objectiveText)}
                   </span>
                 </p>
               </div>
@@ -3608,7 +3650,14 @@ export function LighthouseMysteryGame({
               onClick={advanceBeat}
               className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
             >
-              <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+              {isTypewriterDone ? (
+                <span className="inline-flex items-center gap-1">
+                  <span>继续</span>
+                  <PixelUiIcon name="play" size={10} />
+                </span>
+              ) : (
+                <span>显示全文</span>
+              )}
               <span className="text-[10px] opacity-75">
                 {beatIndex + 1}/{Math.max(1, activeBeats.length)}
               </span>
