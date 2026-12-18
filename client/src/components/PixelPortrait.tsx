@@ -58,6 +58,45 @@ export function inferDialogueExpression(text: string): PortraitExpression {
   return 'neutral';
 }
 
+export type CastPortraitId =
+  | 'adong'
+  | 'wangcai'
+  | 'ayan'
+  | 'aju'
+  | 'boen'
+  | 'linling'
+  | 'fubo'
+  | 'luchen'
+  | 'yuangungun'
+  | 'bingyan'
+  | 'feiying'
+  | 'qingke';
+
+/** Resolve recurring Town, K404 Train & Regional Town cast NPCs to their bespoke 160x160 HD pixel bust. */
+export function resolveCastPortraitId(
+  npcId?: string | null,
+  speakerName?: string | null
+): CastPortraitId | null {
+  const combined = `${npcId ?? ''} ${speakerName ?? ''}`.toLowerCase();
+  if (combined.includes('adong') || combined.includes('阿东')) return 'adong';
+  if (combined.includes('wangcai') || combined.includes('旺财') || combined.includes('柯基教官')) return 'wangcai';
+  if (combined.includes('ayan') || combined.includes('阿焰') || combined.includes('拉面老板')) return 'ayan';
+  if (combined.includes('aju') || combined.includes('阿橘')) return 'aju';
+  if (combined.includes('boen') || combined.includes('伯恩')) return 'boen';
+  if (combined.includes('linling') || combined.includes('林铃')) return 'linling';
+  if (combined.includes('fubo') || combined.includes('福伯')) return 'fubo';
+  if (combined.includes('luchen') || combined.includes('陆沉')) return 'luchen';
+  if (combined.includes('penguin_coach') || combined.includes('yuangungun') || combined.includes('圆滚滚')) return 'yuangungun';
+  if (combined.includes('polar_ranger') || combined.includes('bingyan') || combined.includes('冰岩')) return 'bingyan';
+  if (combined.includes('fox_miko') || combined.includes('feiying') || combined.includes('绯樱')) return 'feiying';
+  if (combined.includes('turtle_shipwright') || combined.includes('qingke') || combined.includes('青壳')) return 'qingke';
+  return null;
+}
+
+export function getCastPortraitSrc(castId: CastPortraitId): string {
+  return `./portraits/hd/cast_${castId}.webp`;
+}
+
 export function getPortraitSrc(friendId: PortraitFriendId, expression: PortraitExpression): string {
   return `./portraits/hd/${friendId}_${expression}.webp`;
 }
@@ -123,6 +162,7 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
   className = '',
 }) => {
   const friendId = resolvePortraitId(npcId, speakerName);
+  const castId = friendId ? null : resolveCastPortraitId(npcId, speakerName);
   const resolvedExpr = expression ?? inferDialogueExpression(dialogueText);
   const [pulseKey, setPulseKey] = useState(0);
 
@@ -134,6 +174,26 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
       setPulseKey((k) => k + 1);
     }
   }, [friendId, resolvedExpr, dialogueText]);
+
+  if (!friendId && castId) {
+    return (
+      <div
+        className={`relative shrink-0 overflow-hidden border-[3px] p-[2px] ${SIZE_CLASSES[size]} ${FRAME_TONES[tone]} ${className}`}
+      >
+        <img
+          src={getCastPortraitSrc(castId)}
+          alt={speakerName ?? castId}
+          className="block h-full w-full object-cover"
+          style={{ imageRendering: 'pixelated' }}
+          draggable={false}
+        />
+        <span className="pointer-events-none absolute top-0.5 left-0.5 h-1 w-1 bg-[#facc15]" />
+        <span className="pointer-events-none absolute top-0.5 right-0.5 h-1 w-1 bg-[#facc15]" />
+        <span className="pointer-events-none absolute bottom-0.5 left-0.5 h-1 w-1 bg-[#facc15]" />
+        <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1 w-1 bg-[#facc15]" />
+      </div>
+    );
+  }
 
   if (!friendId) {
     return (
@@ -310,6 +370,7 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
     typeof typedLength === 'number' && typedLength > 0
   );
   const friendId = isNarrator ? null : resolvePortraitId(speakerId, speakerName);
+  const castId = isNarrator || friendId ? null : resolveCastPortraitId(speakerId, speakerName);
   const dims = STORY_SIZE_CLASSES[size];
 
   if (friendId) {
@@ -321,6 +382,24 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
         <img
           src={getPortraitSrc(friendId, expr)}
           alt={speakerName ?? friendId}
+          className="block h-full w-full object-cover"
+          style={{ imageRendering: 'pixelated' }}
+          draggable={false}
+        />
+        <span className="pointer-events-none absolute top-0.5 left-0.5 h-[3px] w-[3px] bg-[#facc15]" />
+        <span className="pointer-events-none absolute top-0.5 right-0.5 h-[3px] w-[3px] bg-[#facc15]" />
+      </div>
+    );
+  }
+
+  if (castId) {
+    return (
+      <div
+        className={`relative shrink-0 overflow-hidden border-2 p-[1px] ${dims.box} ${FRAME_TONES[tone]} ${className}`}
+      >
+        <img
+          src={getCastPortraitSrc(castId)}
+          alt={speakerName ?? castId}
           className="block h-full w-full object-cover"
           style={{ imageRendering: 'pixelated' }}
           draggable={false}

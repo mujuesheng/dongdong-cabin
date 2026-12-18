@@ -3,6 +3,8 @@ import { Lightbulb, RotateCcw, Sparkles, Trophy, Undo2, X } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
+import { PixelUiIcon } from './PixelUiIcons';
+import { StorySpeakerPortrait } from './PixelPortrait';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -1768,8 +1770,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="px-plate text-xs sm:text-sm text-amber-200">
-              <span>🍯</span>
+            <div className="px-plate inline-flex items-center gap-1 text-xs sm:text-sm text-amber-200">
+              <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
             </div>
             <div className="px-plate hidden md:inline-flex text-xs text-violet-200">
@@ -1844,11 +1846,15 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                     </>
                   )
                 ) : status === 'player_won' ? (
-                  <span className="text-amber-300">✨ 五子连珠！大获全胜 +{lastRewardEarned} 🍯</span>
+                  <span className="inline-flex items-center gap-1 text-amber-300">
+                    <PixelUiIcon name="trophy" size={12} />
+                    <span>五子连珠！大获全胜 +{lastRewardEarned}</span>
+                    <PixelUiIcon name="honey" size={11} />
+                  </span>
                 ) : status === 'ai_won' ? (
-                  <span className="text-rose-300">{opponent.emoji} {opponent.shortName} 五子连珠胜出</span>
+                  <span className="text-rose-300">{opponent.shortName} 五子连珠胜出</span>
                 ) : (
-                  <span className="text-sky-200">🤝 满盘和棋 · 势均力敌</span>
+                  <span className="text-sky-200">满盘和棋 · 势均力敌</span>
                 )}
               </div>
             </div>
@@ -1881,12 +1887,24 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                           : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/80 hover:border-amber-400/70 hover:bg-[#331e11]'
                       }`}
                     >
-                      <span className="text-xl leading-none">{opp.emoji}</span>
+                      <StorySpeakerPortrait
+                        speakerId={
+                          opp.id === 'puppy'
+                            ? 'wangcai'
+                            : opp.id === 'fox'
+                              ? 'adong'
+                              : 'aju'
+                        }
+                        speakerName={opp.name}
+                        size="xs"
+                        tone="amber"
+                      />
                       <span className="mt-1 text-xs font-extrabold leading-tight truncate w-full">
                         {opp.shortName}
                       </span>
-                      <span className="text-[10px] opacity-85 leading-tight mt-0.5">
-                        {opp.tierLabel} · +{opp.reward}🍯
+                      <span className="inline-flex items-center gap-0.5 text-[10px] opacity-85 leading-tight mt-0.5">
+                        <span>{opp.tierLabel} · +{opp.reward}</span>
+                        <PixelUiIcon name="honey" size={10} />
                       </span>
                       {wins > 0 && (
                         <span className="mt-1 bg-emerald-950 border border-emerald-400/60 px-1.5 py-px text-[10px] font-bold text-emerald-200">
@@ -1902,11 +1920,19 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             {/* 2. Active Opponent Profile & Chinese Speech Bubble */}
             <div className={`px-card border-2 ${opponent.accentRing} p-3`}>
               <div className="flex items-center gap-2.5">
-                <div
-                  className={`flex h-11 w-11 items-center justify-center border-2 bg-gradient-to-br ${opponent.avatarBg} text-2xl shrink-0`}
-                >
-                  {opponent.emoji}
-                </div>
+                <StorySpeakerPortrait
+                  speakerId={
+                    opponent.id === 'puppy'
+                      ? 'wangcai'
+                      : opponent.id === 'fox'
+                        ? 'adong'
+                        : 'aju'
+                  }
+                  speakerName={opponent.name}
+                  dialogueText={speech}
+                  size="sm"
+                  tone="amber"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-sm font-extrabold text-amber-100 truncate">
@@ -1937,8 +1963,13 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   <span className="font-bold text-amber-100 truncate max-w-[110px]">
                     {character.nickname}
                   </span>
-                  <span className="px-badge text-[10px] shrink-0">
-                    {playerStone === 1 ? '⚫ 执黑' : '⚪ 执白'}
+                  <span className="px-badge inline-flex items-center gap-1 text-[10px] shrink-0">
+                    <span
+                      className={`inline-block h-2 w-2 border ${
+                        playerStone === 1 ? 'border-amber-200 bg-zinc-950' : 'border-zinc-500 bg-white'
+                      }`}
+                    />
+                    <span>{playerStone === 1 ? '执黑' : '执白'}</span>
                   </span>
                 </div>
                 <span className="text-[11px] text-amber-200/70 shrink-0">
@@ -1959,7 +1990,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
                   }`}
                 >
-                  <span>⚫</span>
+                  <span className="inline-block h-2.5 w-2.5 border border-amber-200 bg-zinc-950" />
                   <span>执黑先手</span>
                 </button>
                 <button
@@ -1973,7 +2004,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
                   }`}
                 >
-                  <span>⚪</span>
+                  <span className="inline-block h-2.5 w-2.5 border border-zinc-500 bg-white" />
                   <span>执白后手</span>
                 </button>
               </div>

@@ -5329,8 +5329,15 @@ export function LyingFlatGame({
                         <span className="text-base leading-none">{emoji}</span>
                         <span className="mt-0.5 truncate text-[10px] font-black text-white">{name}</span>
                         <span className="text-[8px] text-[var(--px-muted)]">{desc}</span>
-                        <span className="mt-0.5 font-mono text-[9px] font-black text-amber-300">
-                          {cGold}🪙{cPower > 0 ? ` ${cPower}⚡` : ''}
+                        <span className="mt-0.5 inline-flex items-center gap-0.5 font-mono text-[9px] font-black text-amber-300">
+                          <span>{cGold}</span>
+                          <PixelUiIcon name="coin" size={9} />
+                          {cPower > 0 && (
+                            <>
+                              <span className="ml-0.5">{cPower}</span>
+                              <PixelUiIcon name="sparkle" size={9} />
+                            </>
+                          )}
                         </span>
                       </button>
                     );
@@ -5380,7 +5387,18 @@ export function LyingFlatGame({
                           onClick={handleUpgradeSelectedBuilding}
                           className={`px-btn ${canUp ? 'px-btn-accent' : 'opacity-65'}`}
                         >
-                          ⬆ 升级 {nextCost.label} ({nextCost.gold}🪙{nextCost.power > 0 ? ` + ${nextCost.power}⚡` : ''})
+                          <span className="inline-flex items-center gap-1">
+                            <PixelUiIcon name="star" size={12} />
+                            <span>升级 {nextCost.label} ({nextCost.gold}</span>
+                            <PixelUiIcon name="coin" size={11} />
+                            {nextCost.power > 0 && (
+                              <>
+                                <span>+{nextCost.power}</span>
+                                <PixelUiIcon name="sparkle" size={11} />
+                              </>
+                            )}
+                            <span>)</span>
+                          </span>
                         </button>
                       ) : (
                         <span className="px-plate text-[11px] text-amber-200">
@@ -5471,14 +5489,21 @@ export function LyingFlatGame({
                         </span>
                         {nextBed ? (
                           <span
-                            className={
+                            className={`inline-flex items-center gap-0.5 ${
                               canUpgradeBed
                                 ? 'text-slate-950/90'
                                 : 'text-amber-300'
-                            }
+                            }`}
                           >
-                            {nextBed.costGold}🪙
-                            {nextBed.costPower > 0 ? `+${nextBed.costPower}⚡` : ''} · +{nextBed.goldPerSec}/s
+                            <span>{nextBed.costGold}</span>
+                            <PixelUiIcon name="coin" size={10} />
+                            {nextBed.costPower > 0 && (
+                              <>
+                                <span>+{nextBed.costPower}</span>
+                                <PixelUiIcon name="sparkle" size={10} />
+                              </>
+                            )}
+                            <span>· +{nextBed.goldPerSec}/s</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-amber-300">
@@ -5546,16 +5571,23 @@ export function LyingFlatGame({
                         </span>
                         {nextDoor ? (
                           <span
-                            className={
+                            className={`inline-flex items-center gap-0.5 ${
                               canUpgradeDoor
                                 ? 'text-slate-950/90'
                                 : doorLowHp
                                   ? 'text-amber-200'
                                   : 'text-sky-300'
-                            }
+                            }`}
                           >
-                            {nextDoor.costGold}🪙
-                            {nextDoor.costPower > 0 ? `+${nextDoor.costPower}⚡` : ''} · 满血
+                            <span>{nextDoor.costGold}</span>
+                            <PixelUiIcon name="coin" size={10} />
+                            {nextDoor.costPower > 0 && (
+                              <>
+                                <span>+{nextDoor.costPower}</span>
+                                <PixelUiIcon name="sparkle" size={10} />
+                              </>
+                            )}
+                            <span>· 满血</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-sky-300">

@@ -1825,7 +1825,22 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 }`}
               >
                 <div className="flex items-center gap-1 text-xs font-bold">
-                  <span>{ch.emoji}</span>
+                  <PixelUiIcon
+                    name={
+                      ch.id === 1
+                        ? 'spring'
+                        : ch.id === 2
+                          ? 'paw'
+                          : ch.id === 3
+                            ? 'star'
+                            : ch.id === 4
+                              ? 'rain'
+                              : ch.id === 5
+                                ? 'settings'
+                                : 'sparkle'
+                    }
+                    size={12}
+                  />
                   <span>第{ch.id}室</span>
                   {cleared ? (
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -1850,7 +1865,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         {allSixCleared && (
           <div className="flex shrink-0 items-center justify-center gap-2 border-b-2 border-[var(--px-ink)] bg-[#3a250a] px-4 py-1.5 text-xs font-extrabold text-amber-100">
             <Crown className="h-4 w-4 text-amber-300" />
-            <span>👑 星穹密室破解大师 · 全 6 室终极通关荣耀达成！（总星级 {totalStarsEarned}/18 ★）</span>
+            <span>星穹密室破解大师 · 全 6 室终极通关荣耀达成！（总星级 {totalStarsEarned}/18 ★）</span>
             <Sparkles className="h-4 w-4 text-amber-300" />
           </div>
         )}
@@ -2309,13 +2324,17 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                     <span className="text-slate-600">{'★'.repeat(3 - clearBanner.stars)}</span>
                   </div>
                   {clearBanner.firstClearCoins > 0 && (
-                    <div className="mt-1 text-xs font-bold text-amber-200">
-                      首通奖励 +{clearBanner.firstClearCoins} 🍯 蜜罐币！
+                    <div className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-amber-200">
+                      <span>首通奖励 +{clearBanner.firstClearCoins}</span>
+                      <PixelUiIcon name="honey" size={11} />
+                      <span>蜜罐币！</span>
                     </div>
                   )}
                   {clearBanner.grandMasterTriggered && (
-                    <div className="mt-1.5 border border-amber-300 bg-[#362208] px-2 py-1 text-xs font-extrabold text-amber-100">
-                      👑 荣膺【星穹密室破解大师】额外 +{GRAND_MASTER_BONUS} 🍯！
+                    <div className="mt-1.5 inline-flex items-center gap-1 border border-amber-300 bg-[#362208] px-2 py-1 text-xs font-extrabold text-amber-100">
+                      <PixelUiIcon name="crown" size={12} />
+                      <span>荣膺【星穹密室破解大师】额外 +{GRAND_MASTER_BONUS}</span>
+                      <PixelUiIcon name="honey" size={11} />
                     </div>
                   )}
                   {activeChamber < 6 && (
@@ -2340,7 +2359,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 className="px-btn px-btn-accent w-full py-2 text-xs"
               >
                 <Lightbulb className="h-4 w-4" />
-                <span>💡 机关提示 {hintsUsed > 0 ? `(已用 ${hintsUsed})` : ''}</span>
+                <span>机关提示 {hintsUsed > 0 ? `(已用 ${hintsUsed})` : ''}</span>
               </button>
               <button
                 type="button"
@@ -2348,7 +2367,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 className="px-btn w-full py-2 text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>🔄 重置本室</span>
+                <span>重置本室</span>
               </button>
             </div>
           </div>
