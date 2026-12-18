@@ -43,6 +43,7 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
+import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
@@ -297,8 +298,8 @@ export function PixelCoralIsland({
           facing: 'left',
           startedAt: now,
           cupColor: '#38bdf8',
-          label: '🥥 品尝冰镇海风椰汁中',
-          secondaryLabel: '🦜 和彩羽聊聊',
+          label: '品尝冰镇海风椰汁中',
+          secondaryLabel: '和彩羽聊聊',
           propId: 'coconutBar',
         });
 
@@ -327,8 +328,8 @@ export function PixelCoralIsland({
           y: 314,
           facing: 'right',
           startedAt: now,
-          label: '🪑 椰林听涛小憩',
-          secondaryLabel: '🥥 轻摇椰子树',
+          label: '椰林听涛小憩',
+          secondaryLabel: '轻摇椰子树',
           propId: 'beachBench',
         });
         vfxRef.current.spawnFeedbackPill(266, 272, '🌴 棕榈树荫下听涛吹风～', '#fde047');
@@ -346,7 +347,7 @@ export function PixelCoralIsland({
           facing: 'right',
           startedAt: now,
           durationMs: 920,
-          label: '🦪 聆听珍珠贝壳星海回音',
+          label: '聆听珍珠贝壳星海回音',
           propId: 'pearlArch',
         });
         vfxRef.current.spawnBellWave(384, 208, '🦪 珍珠贝壳洒下星海微光！✨');
@@ -752,8 +753,35 @@ export function PixelCoralIsland({
             ghostShipCleared: ghostShipClearedRef.current,
           });
 
-          // 2. Y-sorted foreground props, Sea-Turtle Shipwright 「青壳」, pet & player!
+          // 1b. 7-FPS stepped pixel coral lagoon surf & caustics (strictly clipped to open water; 0px dry-bleed!)
           const tSec = now / 1000;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.78 : 0.92;
+          ctx.beginPath();
+          ctx.rect(114, 148, 376, 78);
+          // Disjoint cutouts for dry Coconut Tiki Bar, leaping Dolphin, and Pearl Clam Arch
+          ctx.rect(116, 154, 122, 72);
+          ctx.rect(302, 192, 30, 34);
+          ctx.rect(336, 152, 96, 74);
+          ctx.clip('evenodd');
+          drawSteppedPixelWaterSurface(
+            ctx,
+            {
+              x: 114,
+              y: 148,
+              w: 376,
+              h: 78,
+              archetype: 'coral',
+              swashHeight: 8,
+              pxSize: 2,
+              flowDir: 1,
+            },
+            tSec
+          );
+          ctx.restore();
+
+          // 2. Y-sorted foreground props, Sea-Turtle Shipwright 「青壳」, pet & player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
           const drawables: Array<{ y: number; draw: () => void }> = [
             // Exclusive NPC #2: 海龟老船匠「青壳」 inspecting the docked clipper pier!
@@ -930,9 +958,9 @@ export function PixelCoralIsland({
               const tooltipText =
                 sp.id === 'ghostShipPier'
                   ? ghostShipCleared
-                    ? '✨ 星潮黄金帆船（已净化）'
-                    : '⛵ 星潮幽灵船（迷雾幽影）'
-                  : `${sp.emoji} ${sp.label}`;
+                    ? '星潮黄金帆船（已净化）'
+                    : '星潮幽灵船（迷雾幽影）'
+                  : sp.label;
               return (
                 <rect
                   key={sp.id}
@@ -973,7 +1001,7 @@ export function PixelCoralIsland({
                 handleNpcClick('turtle');
               }}
             >
-              <title>🐢 海龟老船匠 · 青壳</title>
+              <title>海龟老船匠 · 青壳</title>
             </rect>
 
             {hoveredId === 'npc_turtle' && !playerAction && (
@@ -1000,7 +1028,7 @@ export function PixelCoralIsland({
                   fill="#f0fdfa"
                   style={{ userSelect: 'none' }}
                 >
-                  🐢 青壳 · 对话
+                  青壳 · 对话
                 </text>
               </g>
             )}
@@ -1023,7 +1051,7 @@ export function PixelCoralIsland({
                 handleNpcClick('dolphin');
               }}
             >
-              <title>🐬 珊瑚小海豚 · 泡泡</title>
+              <title>珊瑚小海豚 · 泡泡</title>
             </rect>
 
             {hoveredId === 'npc_dolphin' && !playerAction && (
@@ -1050,7 +1078,7 @@ export function PixelCoralIsland({
                   fill="#f0fdfa"
                   style={{ userSelect: 'none' }}
                 >
-                  🐬 泡泡 · 互动
+                  泡泡 · 互动
                 </text>
               </g>
             )}
@@ -1062,7 +1090,6 @@ export function PixelCoralIsland({
               const isFocused = isHover || (!hoveredId && isNear);
               const isShip = sp.id === 'ghostShipPier';
               const useDetail = isHover || (isFocused && !showAllTags);
-              const resolvedEmoji = isShip ? (ghostShipCleared ? '✨' : '⛵') : sp.emoji;
               const resolvedLabel = isShip
                 ? ghostShipCleared
                   ? '星潮黄金帆船（已净化）'
@@ -1083,11 +1110,7 @@ export function PixelCoralIsland({
                   ? '#fbbf24'
                   : '#38e8d2'
                 : sp.accent;
-              const titleText = useDetail
-                ? `${resolvedEmoji} ${resolvedLabel}`
-                : isShip
-                  ? `${resolvedEmoji} ${resolvedShortLabel}`
-                  : `${resolvedEmoji}${resolvedShortLabel}`;
+              const titleText = useDetail ? resolvedLabel : resolvedShortLabel;
               const hintText = isNear ? '按 E / 点击互动' : resolvedSubLabel;
 
               const titleFs = useDetail ? 6.0 : isShip ? 5.0 : 5.4;
@@ -1114,7 +1137,7 @@ export function PixelCoralIsland({
                     handleHotspotClick(sp, true);
                   }}
                 >
-                  <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
+                  <title>{resolvedLabel}</title>
                   <rect
                     x={cx - boxW / 2 + 1.1}
                     y={ty + 1.2}
@@ -1185,16 +1208,18 @@ export function PixelCoralIsland({
       {playerAction && !activePanel && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
-              {playerAction.label}
+            <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+              <PixelUiIcon name="summer" size={13} />
+              <span>{playerAction.label}</span>
             </span>
             {playerAction.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="px-btn px-btn-accent"
+                className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
-                {playerAction.secondaryLabel}
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>{playerAction.secondaryLabel}</span>
               </button>
             )}
             {playerAction.durationMs === undefined && (
@@ -1328,7 +1353,7 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🦜</span>
+                <PixelUiIcon name="summer" size={15} />
                 <span>彩羽椰汁吧 · 调饮师「彩羽」</span>
               </div>
               <button
@@ -1343,7 +1368,7 @@ export function PixelCoralIsland({
 
             <div className="space-y-3 p-4 text-[var(--px-fg)]">
               <p className="px-card px-3 py-2 text-xs leading-relaxed font-bold">
-                🦜 彩羽：{CORAL_NPCS.parrot_bartender.intro}
+                彩羽：{CORAL_NPCS.parrot_bartender.intro}
               </p>
 
               <div className="space-y-2">
@@ -1363,7 +1388,7 @@ export function PixelCoralIsland({
                         picked ? 'ring-2 ring-[var(--px-accent)]' : ''
                       }`}
                     >
-                      <span className="mt-0.5 text-xl">{drink.emoji}</span>
+                      <PixelUiIcon name="summer" size={16} className="mt-0.5" />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-black text-[var(--px-fg)]">{drink.name}</div>
                         <div className="mt-0.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">
@@ -1620,7 +1645,7 @@ export function PixelCoralIsland({
                             picked ? 'ring-2 ring-[var(--px-accent)]' : ''
                           }`}
                         >
-                          <span className="text-lg">{craft.emoji}</span>
+                          <PixelUiIcon name="compass" size={16} className="mt-0.5" />
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-black text-[var(--px-fg)]">{craft.name}</div>
                             <div className="text-[11px] leading-snug font-semibold text-[var(--px-muted)]">

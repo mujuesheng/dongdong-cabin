@@ -2152,9 +2152,9 @@ export function MidnightZooGame({
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-[var(--px-accent)]" />
+              <PixelUiIcon name="notes" size={16} />
               <span className="text-sm font-black tracking-wide">
-                📁 00:04 迷案调查档案袋
+                00:04 迷案调查档案袋
               </span>
             </div>
             <button
@@ -2172,17 +2172,19 @@ export function MidnightZooGame({
               type="button"
               onClick={() => setNotebookTab('rules')}
               data-active={notebookTab === 'rules'}
-              className={`px-btn ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
             >
-              📜 守则铁证档案（{sessionClues.length}/{ZOO_CLUES.length}）
+              <PixelUiIcon name="notes" size={13} />
+              <span>守则铁证档案（{sessionClues.length}/{ZOO_CLUES.length}）</span>
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('staff')}
               data-active={notebookTab === 'staff'}
-              className={`px-btn ${notebookTab === 'staff' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'staff' ? 'px-btn-accent' : ''}`}
             >
-              🐾 园区证人笔录（{sessionTestimonies.length}/{ZOO_STAFF_RECORDS.length}）
+              <PixelUiIcon name="paw" size={13} />
+              <span>园区证人笔录（{sessionTestimonies.length}/{ZOO_STAFF_RECORDS.length}）</span>
             </button>
           </div>
 
@@ -2197,10 +2199,13 @@ export function MidnightZooGame({
                       className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          {found
-                            ? `${clue.emoji} 守则线索 #${clue.index} · ${clue.title}`
-                            : `🔒 守则线索 #${clue.index} · 待探索`}
+                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                          <span>
+                            {found
+                              ? `守则线索 #${clue.index} · ${clue.title}`
+                              : `守则线索 #${clue.index} · 待探索`}
+                          </span>
                         </span>
                         <div className="flex items-center gap-1">
                           {found && (
@@ -2221,8 +2226,9 @@ export function MidnightZooGame({
                             {clue.ruleQuote}
                           </p>
                           <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
-                          <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                            💡 真假辨析：{clue.deductionNote}
+                          <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                            <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
+                            <span>真假辨析：{clue.deductionNote}</span>
                           </p>
                         </>
                       ) : (
@@ -2236,11 +2242,14 @@ export function MidnightZooGame({
                 {mirrorMazeSolved && (
                   <div className="px-card p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="font-black text-fuchsia-200">
-                        🔮 隐藏馆长密档 · 检票镜廊紫外备忘（04 号封存）
+                      <span className="inline-flex items-center gap-1 font-black text-fuchsia-200">
+                        <PixelUiIcon name="wand" size={12} />
+                        <span>隐藏馆长密档 · 检票镜廊紫外备忘（04 号封存）</span>
                       </span>
-                      <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
-                        ✓ 已获 +30 🍯
+                      <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
+                        <PixelUiIcon name="check" size={11} />
+                        <span>已获 +30</span>
+                        <PixelUiIcon name="honey" size={11} />
                       </span>
                     </div>
                     <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-fuchsia-100">
@@ -2258,8 +2267,11 @@ export function MidnightZooGame({
                       className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          🐾 {t.name} · {t.role}
+                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="paw" size={12} />
+                          <span>
+                            {t.name} · {t.role}
+                          </span>
                         </span>
                         <span className="px-plate !py-0.5 !text-[10px]">
                           {t.zoneLabel}
@@ -2267,8 +2279,9 @@ export function MidnightZooGame({
                       </div>
                       <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                          💬 午夜证言：{t.testimony}
+                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="emote" size={12} className="mt-0.5" />
+                          <span>午夜证言：{t.testimony}</span>
                         </p>
                       ) : (
                         <p className="mt-1 text-[11px] text-[var(--px-muted)]">
@@ -2318,8 +2331,9 @@ export function MidnightZooGame({
                     《{ZOO_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
-                      ✓ 已解谜通关
+                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
+                      <PixelUiIcon name="check" size={11} />
+                      <span>已解谜通关</span>
                     </span>
                   )}
                 </div>
@@ -2464,16 +2478,17 @@ export function MidnightZooGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
-                {ZOO_ENDING_META.emoji}
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={20} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-black sm:text-lg">
                     {ZOO_ENDING_META.title}
                   </h2>
-                  <span className="px-plate !py-0.5 !text-[10px]">
-                    🏅 {ZOO_ENDING_META.badge}
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                    <PixelUiIcon name="crown" size={11} />
+                    <span>{ZOO_ENDING_META.badge}</span>
                   </span>
                 </div>
                 <p className="text-xs text-[var(--px-muted)]">{ZOO_ENDING_META.subtitle}</p>
@@ -2505,8 +2520,16 @@ export function MidnightZooGame({
                 <div className="text-[10px] text-[var(--px-muted)]">
                   {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
                 </div>
-                <div className="text-sm font-black text-amber-300">
-                  {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+                <div className="inline-flex items-center justify-center gap-1 text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0 ? (
+                    <span>+{earnedFirstClearCoins}</span>
+                  ) : (
+                    <>
+                      <PixelUiIcon name="check" size={12} />
+                      <span>200</span>
+                    </>
+                  )}
+                  <PixelUiIcon name="honey" size={13} />
                 </div>
               </div>
             </div>
@@ -2735,19 +2758,19 @@ export function MidnightZooGame({
                       ? 'animate-pulse'
                       : ''
               } disabled:opacity-60`}
-              title={
-                locked
-                  ? '完成四区紫外验真与青铜密码锁即可解锁园长档案室'
-                  : isTargetZone
-                    ? `★ 当前主线目标园区：前往 ${z.fullTitle}`
-                    : `自由前往 ${z.fullTitle}`
-              }
-            >
-              {locked ? (
-                <Lock className="h-2.5 w-2.5 shrink-0" />
-              ) : isTargetZone ? (
-                <span className="animate-pulse text-[11px] leading-none text-amber-300">★</span>
-              ) : allZoneCluesFound ? (
+                title={
+                  locked
+                    ? '完成四区紫外验真与青铜密码锁即可解锁园长档案室'
+                    : isTargetZone
+                      ? `当前主线目标园区：前往 ${z.fullTitle}`
+                      : `自由前往 ${z.fullTitle}`
+                }
+              >
+                {locked ? (
+                  <Lock className="h-2.5 w-2.5 shrink-0" />
+                ) : isTargetZone ? (
+                  <PixelUiIcon name="star" size={11} className="animate-pulse" />
+                ) : allZoneCluesFound ? (
                 <CheckCircle2 className="h-2.5 w-2.5 shrink-0 text-emerald-400" />
               ) : (
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400/70" />
@@ -3032,7 +3055,7 @@ export function MidnightZooGame({
                     setActiveMinigameId('zoo_mirror_maze');
                   }}
                   className={`px-btn ${mirrorMazeSolved ? '' : 'px-btn-accent'}`}
-                  title="彩蛋机关：检票镜廊 · 紫外光路折射（解开奖励 +30 🍯 与隐藏馆长密档）"
+                  title="彩蛋机关：检票镜廊 · 紫外光路折射（解开奖励 +30 蜜罐币 与隐藏馆长密档）"
                 >
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name={mirrorMazeSolved ? 'check' : 'wand'} size={13} />
@@ -3218,7 +3241,7 @@ export function MidnightZooGame({
                         {locked ? (
                           <Lock className="h-3 w-3 shrink-0" />
                         ) : isTargetZone ? (
-                          <span className="shrink-0 text-amber-300">★</span>
+                          <PixelUiIcon name="star" size={12} />
                         ) : allZoneCluesFound ? (
                           <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
                         ) : (

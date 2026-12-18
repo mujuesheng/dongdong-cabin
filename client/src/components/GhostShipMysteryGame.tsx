@@ -2451,9 +2451,9 @@ export function GhostShipMysteryGame({
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-[var(--px-accent)]" />
+              <PixelUiIcon name="compass" size={16} />
               <span className="text-sm font-black tracking-wide">
-                🧭 珍珠航海手账 · 案情卷宗
+                珍珠航海手账 · 案情卷宗
               </span>
             </div>
             <button
@@ -2471,17 +2471,19 @@ export function GhostShipMysteryGame({
               type="button"
               onClick={() => setNotebookTab('clues')}
               data-active={notebookTab === 'clues'}
-              className={`px-btn ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
             >
-              📜 沉船物证（{sessionClues.length}/{GHOST_SHIP_CLUES.length}）
+              <PixelUiIcon name="notes" size={13} />
+              <span>沉船物证（{sessionClues.length}/{GHOST_SHIP_CLUES.length}）</span>
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('crew')}
               data-active={notebookTab === 'crew'}
-              className={`px-btn ${notebookTab === 'crew' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'crew' ? 'px-btn-accent' : ''}`}
             >
-              ⚓ 船员证言（{sessionTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）
+              <PixelUiIcon name="compass" size={13} />
+              <span>船员证言（{sessionTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）</span>
             </button>
           </div>
 
@@ -2495,10 +2497,13 @@ export function GhostShipMysteryGame({
                       className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          {found
-                            ? `${clue.emoji} 物证 #${clue.index} · ${clue.title}`
-                            : `🔒 物证 #${clue.index} · 待勘验`}
+                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                          <span>
+                            {found
+                              ? `物证 #${clue.index} · ${clue.title}`
+                              : `物证 #${clue.index} · 待勘验`}
+                          </span>
                         </span>
                         <div className="flex items-center gap-1">
                           {found && (
@@ -2519,8 +2524,9 @@ export function GhostShipMysteryGame({
                             {clue.inscription}
                           </p>
                           <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
-                          <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                            💡 推理结论：{clue.voyageNote}
+                          <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                            <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
+                            <span>推理结论：{clue.voyageNote}</span>
                           </p>
                         </>
                       ) : (
@@ -2539,8 +2545,11 @@ export function GhostShipMysteryGame({
                       className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          ⚓ {m.name} · {m.role}
+                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="compass" size={12} />
+                          <span>
+                            {m.name} · {m.role}
+                          </span>
                         </span>
                         <span className="px-plate !py-0.5 !text-[10px]">
                           {m.deckLabel}
@@ -2548,8 +2557,9 @@ export function GhostShipMysteryGame({
                       </div>
                       <p className="mt-1 text-[var(--px-fg)]">{m.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                          💬 关键证言：{m.testimony}
+                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="emote" size={12} className="mt-0.5" />
+                          <span>关键证言：{m.testimony}</span>
                         </p>
                       ) : (
                         <p className="mt-1 text-[11px] text-[var(--px-muted)]">
@@ -2603,8 +2613,9 @@ export function GhostShipMysteryGame({
                     《{GHOST_SHIP_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
-                      ✓ 已破晓通关
+                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
+                      <PixelUiIcon name="check" size={11} />
+                      <span>已破晓通关</span>
                     </span>
                   )}
                 </div>
@@ -2750,16 +2761,17 @@ export function GhostShipMysteryGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
-                {GHOST_SHIP_ENDING_META.emoji}
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={20} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-black sm:text-lg">
                     {GHOST_SHIP_ENDING_META.title}
                   </h2>
-                  <span className="px-plate !py-0.5 !text-[10px]">
-                    🏅 {GHOST_SHIP_ENDING_META.badge}
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                    <PixelUiIcon name="crown" size={11} />
+                    <span>{GHOST_SHIP_ENDING_META.badge}</span>
                   </span>
                 </div>
                 <p className="text-xs text-[var(--px-muted)]">{GHOST_SHIP_ENDING_META.subtitle}</p>
@@ -2791,8 +2803,16 @@ export function GhostShipMysteryGame({
                 <div className="text-[10px] text-[var(--px-muted)]">
                   {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
                 </div>
-                <div className="text-sm font-black text-amber-300">
-                  {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+                <div className="inline-flex items-center justify-center gap-1 text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0 ? (
+                    <span>+{earnedFirstClearCoins}</span>
+                  ) : (
+                    <>
+                      <PixelUiIcon name="check" size={12} />
+                      <span>200</span>
+                    </>
+                  )}
+                  <PixelUiIcon name="honey" size={13} />
                 </div>
               </div>
             </div>
@@ -3038,7 +3058,10 @@ export function GhostShipMysteryGame({
             <span>{chapterInfo.pill} · 剧情演绎中（点击画面或按 Space 继续）</span>
           </span>
         ) : (
-          <span>{chapterInfo.hint}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name="sparkle" size={12} />
+            <span>{chapterInfo.hint.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '')}</span>
+          </span>
         )}
       </div>
 
@@ -3282,11 +3305,11 @@ export function GhostShipMysteryGame({
                   </span>
                 </div>
                 <p className="inline-flex items-center gap-1 text-[10px] text-[var(--px-fg)]">
-                  {stageMode === 'cutscene' && <PixelUiIcon name="play" size={12} />}
+                  <PixelUiIcon name={stageMode === 'cutscene' ? 'play' : 'sparkle'} size={12} />
                   <span>
                     {stageMode === 'cutscene'
                       ? '剧情演绎中（点击画面或右下角继续）'
-                      : chapterInfo.hint}
+                      : chapterInfo.hint.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '')}
                   </span>
                 </p>
               </div>
@@ -3792,7 +3815,7 @@ export function GhostShipMysteryGame({
                     modalOpenRef.current = true;
                     setActiveMinigame('ship_morse_lamp');
                   }}
-                  title="船首信号灯 · 冥海摩斯应答（额外隐藏机关 · 首破奖励 +30 🍯）"
+                  title="船首信号灯 · 冥海摩斯应答（额外隐藏机关 · 首破奖励 +30 蜜罐币）"
                   className={`px-btn ${morseLampSolved ? '' : 'px-btn-accent'}`}
                 >
                   <span className="inline-flex items-center gap-1">

@@ -1,6 +1,6 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -10,7 +10,7 @@ import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { HIRES_H, HIRES_W, renderIndoorHiResOverlay } from '../lib/sceneHiResDetails';
 import { RoomModals, type ActiveRoomModal } from './RoomModals';
 import { FriendGiftBar } from './FriendGiftBar';
-import { PixelPortrait, PixelTypewriterText } from './PixelPortrait';
+import { PixelPortrait, PixelTypewriterText, stripLeadingEmoji } from './PixelPortrait';
 import type { SkyMode } from './PixelCabinExterior';
 import {
   PET_SPECIES_OPTIONS,
@@ -125,30 +125,35 @@ interface PixelRoomInteriorProps {
   onDismissMenuBadge?: () => void;
 }
 
-const EXPLORATION_GOALS = [
-  { key: 'dressup', emoji: '🪞', title: '魔法换装', desc: '使用穿衣镜换衣服、变身福瑞或图片转像素小人' },
-  { key: 'pet', emoji: '🐾', title: '结交萌宠', desc: '摸摸自由散步的小宠物，或给它换种动物/穿新衣' },
+const EXPLORATION_GOALS: readonly {
+  key: string;
+  icon: PixelUiIconName;
+  title: string;
+  desc: string;
+}[] = [
+  { key: 'dressup', icon: 'dressup', title: '魔法换装', desc: '使用穿衣镜换衣服、变身福瑞或图片转像素小人' },
+  { key: 'pet', icon: 'pet', title: '结交萌宠', desc: '摸摸自由散步的小宠物，或给它换种动物/穿新衣' },
   {
     key: 'bookshelf',
-    emoji: '📚',
+    icon: 'books',
     title: '翻阅书架',
     desc: EDITION.hasStudyFeatures ? '打开大书架查看或下载东东整理的文档资料' : '打开大书架翻阅小镇百科指南与冒险手账',
   },
   {
     key: 'desk',
-    emoji: '🖥️',
+    icon: 'notes',
     title: EDITION.hasStudyFeatures ? '阅读笔记' : '翻阅手账',
     desc: EDITION.hasStudyFeatures ? '点亮书桌电脑翻看东东的 Markdown 笔记' : '在书桌前小坐，翻阅小屋冒险手账与探索进度',
   },
   {
     key: 'games',
-    emoji: '🎮',
+    icon: 'gamepad',
     title: '游戏同好',
     desc: EDITION.hasStudyFeatures ? '启动像素游戏机查看东东的游戏名片和好友码' : '启动二楼像素游戏机，畅游福瑞游艺厅与复古街机',
   },
-  { key: 'chest', emoji: '🏆', title: '小屋密探', desc: '搜集 3 条房间线索，成功解开角落里的神秘木箱' },
-  { key: 'dungeon', emoji: '🐾', title: '福瑞地牢征服者', desc: '挑战《福瑞的地牢冒险》随机肉鸽地牢与绒锋试炼，击败深渊守望者' },
-  { key: 'dorm', emoji: '🌙', title: '午夜躺平大师', desc: '在《躺平发育·猛鬼宿舍》中坚持到天亮或成功反杀暗影猎梦者' },
+  { key: 'chest', icon: 'trophy', title: '小屋密探', desc: '搜集 3 条房间线索，成功解开角落里的神秘木箱' },
+  { key: 'dungeon', icon: 'dungeon', title: '福瑞地牢征服者', desc: '挑战《福瑞的地牢冒险》随机肉鸽地牢与绒锋试炼，击败深渊守望者' },
+  { key: 'dorm', icon: 'skull', title: '午夜躺平大师', desc: '在《躺平发育·猛鬼宿舍》中坚持到天亮或成功反杀暗影猎梦者' },
 ];
 
 interface DialogueBox {
@@ -2568,7 +2573,8 @@ export function PixelRoomInterior({
   };
 
   const weatherName = skyMode === 'day' ? '晴朗午后' : skyMode === 'sunset' ? '温柔黄昏' : '星空雨夜';
-  const roomTitle = room === 'living' ? '🛋️ 一楼客厅' : room === 'loft' ? '🎮 二楼阁楼' : '🔭 星穹观星展馆';
+  const roomTitle = room === 'living' ? '一楼客厅' : room === 'loft' ? '二楼阁楼' : '星穹观星展馆';
+  const roomIcon: PixelUiIconName = room === 'living' ? 'door' : room === 'loft' ? 'gamepad' : 'star';
   const visibleTags = currentBoxes.filter(
     (b) => showAllTags || hoveredId === b.id || nearbyId === b.id
   );
@@ -2624,18 +2630,21 @@ export function PixelRoomInterior({
               const isNear = nearbyId === tag.id;
               const isHovered = hoveredId === tag.id;
               const isFocused = isHovered || isNear;
-              const baseLabel =
+              const rawBaseLabel =
                 tag.id === 'fireplace'
                   ? fireOn
-                    ? '🔥 暖心壁炉'
-                    : '🪵 点燃壁炉'
+                    ? '暖心壁炉'
+                    : '点燃壁炉'
                   : tag.label;
+              const baseLabel = stripLeadingEmoji(rawBaseLabel);
               const text = isNear ? `${baseLabel} [E]` : baseLabel;
               const fs = isFocused ? 4.4 : 4.0;
               const boxH = isFocused ? 9.2 : 8.4;
-              const boxW = measureSvgLabelWidth(text, fs);
+              const boxW = measureSvgLabelWidth(text, fs) + 5.5;
               const clampedX = Math.max(boxW / 2 + 10, Math.min(630 - boxW / 2, tag.tx));
               const pillY = Math.max(4, Math.min(344, tag.ty + 6));
+              const dotX = clampedX - boxW / 2 + 4.4;
+              const dotY = pillY + boxH / 2;
               const isDorm = tag.id === 'toDorm';
               const isArcadeDoor = tag.id === 'toArcade';
 
@@ -2687,11 +2696,24 @@ export function PixelRoomInterior({
                       opacity="0.28"
                     />
                     <polygon
+                      points={`${dotX},${dotY - 2} ${dotX + 2},${dotY} ${dotX},${dotY + 2} ${dotX - 2},${dotY}`}
+                      fill={borderCol}
+                      shapeRendering="crispEdges"
+                    />
+                    <rect
+                      x={dotX - 0.65}
+                      y={dotY - 0.65}
+                      width={1.3}
+                      height={1.3}
+                      fill="#fef08a"
+                      shapeRendering="crispEdges"
+                    />
+                    <polygon
                       points={`${clampedX - 2.2},${pillY + boxH} ${clampedX + 2.2},${pillY + boxH} ${clampedX},${pillY + boxH + 2.6}`}
                       fill={borderCol}
                     />
                     <text
-                      x={clampedX}
+                      x={clampedX + 2.2}
                       y={pillY + boxH * 0.69}
                       textAnchor="middle"
                       fontSize={fs}
@@ -2705,6 +2727,7 @@ export function PixelRoomInterior({
                 );
               }
 
+              const strokeCol = isFocused ? '#b45309' : '#78350f';
               return (
                 <g
                   key={tag.id}
@@ -2733,7 +2756,7 @@ export function PixelRoomInterior({
                     rx="0"
                     fill="#fef3c7"
                     fillOpacity={isFocused ? '0.98' : '0.92'}
-                    stroke={isFocused ? '#b45309' : '#78350f'}
+                    stroke={strokeCol}
                     strokeWidth={isFocused ? '1.1' : '0.85'}
                   />
                   <rect
@@ -2745,11 +2768,24 @@ export function PixelRoomInterior({
                     opacity="0.5"
                   />
                   <polygon
+                    points={`${dotX},${dotY - 2} ${dotX + 2},${dotY} ${dotX},${dotY + 2} ${dotX - 2},${dotY}`}
+                    fill={strokeCol}
+                    shapeRendering="crispEdges"
+                  />
+                  <rect
+                    x={dotX - 0.65}
+                    y={dotY - 0.65}
+                    width={1.3}
+                    height={1.3}
+                    fill="#fde047"
+                    shapeRendering="crispEdges"
+                  />
+                  <polygon
                     points={`${clampedX - 2.2},${pillY + boxH} ${clampedX + 2.2},${pillY + boxH} ${clampedX},${pillY + boxH + 2.6}`}
-                    fill={isFocused ? '#b45309' : '#78350f'}
+                    fill={strokeCol}
                   />
                   <text
-                    x={clampedX}
+                    x={clampedX + 2.2}
                     y={pillY + boxH * 0.69}
                     textAnchor="middle"
                     fontSize={fs}
@@ -2777,18 +2813,22 @@ export function PixelRoomInterior({
                   triggerHotspot('mural');
                 }}
               >
-                <rect x="548" y="86" width="42" height="10" rx="2.4" fill="#fffbeb" stroke="#78350f" strokeWidth="0.65" />
-                <text x="569" y="92.8" textAnchor="middle" fontSize="4.8" fontWeight="800" fill="#78350f">
-                  🎨 像素挂画
+                <rect x="548" y="86" width="42" height="10" rx="0" fill="#fffbeb" stroke="#78350f" strokeWidth="0.65" />
+                <polygon points="553,89 555,91 553,93 551,91" fill="#78350f" shapeRendering="crispEdges" />
+                <rect x="552.35" y="90.35" width="1.3" height="1.3" fill="#fde047" shapeRendering="crispEdges" />
+                <text x="571" y="92.8" textAnchor="middle" fontSize="4.8" fontWeight="800" fill="#78350f">
+                  像素挂画
                 </text>
               </g>
             )}
 
           {resting && (
             <g className="anim-bob cursor-pointer" onClick={() => triggerHotspot('bed', false)}>
-              <rect x="546" y="106" width="54" height="12" rx="2.6" fill="#fde047" stroke="#593318" strokeWidth="0.9" />
-              <text x="573" y="114" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#451a03">
-                ☀️ 点击起床
+              <rect x="546" y="106" width="54" height="12" rx="0" fill="#fde047" stroke="#593318" strokeWidth="0.9" />
+              <polygon points="552,110 554,112 552,114 550,112" fill="#593318" shapeRendering="crispEdges" />
+              <rect x="551.35" y="111.35" width="1.3" height="1.3" fill="#fff7dc" shapeRendering="crispEdges" />
+              <text x="575" y="114" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#451a03">
+                点击起床
               </text>
             </g>
           )}
@@ -2819,7 +2859,10 @@ export function PixelRoomInterior({
               <PixelUiIcon name="door" size={14} />
               <span>出门</span>
             </button>
-            <span className="px-plate min-w-0 truncate">{roomTitle}</span>
+            <span className="px-plate inline-flex min-w-0 items-center gap-1 truncate">
+              <PixelUiIcon name={roomIcon} size={13} />
+              <span className="truncate">{roomTitle}</span>
+            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -2874,7 +2917,10 @@ export function PixelRoomInterior({
                   <PixelUiIcon name="door" size={16} />
                   <span>小屋行囊</span>
                 </span>
-                <span className="px-plate">{roomTitle}</span>
+                <span className="px-plate inline-flex items-center gap-1">
+                  <PixelUiIcon name={roomIcon} size={13} />
+                  <span>{roomTitle}</span>
+                </span>
               </div>
               <button
                 type="button"
@@ -2929,9 +2975,10 @@ export function PixelRoomInterior({
                         soundEngine.playClick();
                         onDismissMenuBadge();
                       }}
-                      className="shrink-0 rounded-md border border-[#b98344]/70 bg-[#fff7dc] px-2 py-0.5 text-[10px] font-black text-[#6b3e1f] hover:bg-[#fde68a]"
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#b98344]/70 bg-[#fff7dc] px-2 py-0.5 text-[10px] font-black text-[#6b3e1f] hover:bg-[#fde68a]"
                     >
-                      ✕ 消红点
+                      <X className="h-3 w-3" />
+                      <span>消红点</span>
                     </button>
                   )}
                 </div>
@@ -3249,9 +3296,10 @@ export function PixelRoomInterior({
 
         <span
           title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
-          className="px-plate"
+          className="px-plate inline-flex items-center gap-1"
         >
-          {roomTitle}
+          <PixelUiIcon name={roomIcon} size={13} />
+          <span>{roomTitle}</span>
         </span>
       </div>
 
@@ -3466,14 +3514,17 @@ export function PixelRoomInterior({
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
         <div className="stardew-wood fixed bottom-14 left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-4">
-          <span className="truncate text-xs font-black text-[#3d2210]">{activeAction.label}</span>
+          <PixelUiIcon name="sparkle" size={12} />
+          <span className="truncate text-xs font-black text-[#3d2210]">
+            {stripLeadingEmoji(activeAction.label)}
+          </span>
           {activeAction.secondaryLabel && (
             <button
               type="button"
               onClick={handleActionSecondary}
               className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
             >
-              {activeAction.secondaryLabel}
+              {stripLeadingEmoji(activeAction.secondaryLabel)}
             </button>
           )}
           <button
@@ -3507,7 +3558,7 @@ export function PixelRoomInterior({
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-[11px] font-black text-[#8c4a18]">
-                  {dialogue.speaker}
+                  {stripLeadingEmoji(dialogue.speaker)}
                 </span>
                 <span className="anim-bob shrink-0 text-[10px] font-black text-[#8c4a18]">
                   ▼ 关闭
@@ -3527,7 +3578,8 @@ export function PixelRoomInterior({
                       }}
                       className="stardew-btn inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
                     >
-                      {dialogue.actionLabel}
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>{stripLeadingEmoji(dialogue.actionLabel)}</span>
                     </button>
                   )}
                   {dialogue.secondaryActionLabel && dialogue.onSecondaryAction && (
@@ -3539,7 +3591,8 @@ export function PixelRoomInterior({
                       }}
                       className="stardew-btn inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
                     >
-                      {dialogue.secondaryActionLabel}
+                      <PixelUiIcon name="compass" size={12} />
+                      <span>{stripLeadingEmoji(dialogue.secondaryActionLabel)}</span>
                     </button>
                   )}
                 </div>
@@ -3570,7 +3623,9 @@ export function PixelRoomInterior({
             </div>
             {chestUnlocked ? (
               <div className="px-card mt-4 p-4 text-center">
-                <div className="text-4xl">🏆</div>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center border-2 border-[#593318] bg-[#fae094]">
+                  <PixelUiIcon name="trophy" size={28} />
+                </div>
                 <div className="mt-2 text-sm font-black text-amber-950">恭喜解开小屋的第一个像素谜题！</div>
                 <p className="mt-1.5 text-xs font-semibold text-amber-900/85">
                   365 代表一年 365 天都欢迎你来{EDITION.isPureGame ? '福瑞小镇' : '东东的小世界'}串门～
@@ -3645,7 +3700,13 @@ export function PixelRoomInterior({
                       done ? '!border-emerald-700 !bg-emerald-50' : ''
                     }`}
                   >
-                    <span className={`text-2xl ${done ? '' : 'grayscale opacity-60'}`}>{g.emoji}</span>
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#593318] bg-[#fff5d6] ${
+                        done ? '' : 'grayscale opacity-60'
+                      }`}
+                    >
+                      <PixelUiIcon name={g.icon} size={20} />
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 text-xs font-black text-[#3d2210]">
                         <span>{g.title}</span>
@@ -3676,7 +3737,7 @@ export function PixelRoomInterior({
           if (res.isNew && res.constellation) {
             soundEngine.playSecretUnlock();
             setWishMessage(
-              `✨ 首次观测并收录「${res.constellation.emoji} ${res.constellation.name}」！获得观测赏金 +${res.coinsEarned} 🍯（当前 ${res.coinsTotal} 🍯）`
+              `首次观测并收录「${res.constellation.name}」！获得观测赏金 +${res.coinsEarned} 蜜罐币（当前 ${res.coinsTotal} 蜜罐币）`
             );
           }
         };
@@ -3687,18 +3748,18 @@ export function PixelRoomInterior({
             soundEngine.playSecretUnlock();
             setWishClaimedToday(true);
             setWishMessage(
-              `🌠 璀璨流星划过穹顶！许愿成真，每日观星许愿赏金 +${res.coinsEarned} 🍯 已入账（当前 ${res.coinsTotal} 🍯）！`
+              `璀璨流星划过穹顶！许愿成真，每日观星许愿赏金 +${res.coinsEarned} 蜜罐币已入账（当前 ${res.coinsTotal} 蜜罐币）！`
             );
           } else {
             soundEngine.playHeal();
             setWishClaimedToday(true);
             const blessings = [
-              '🌠 又一颗金色流星掠过星海——愿你今天的每一行代码与每一次冒险都顺风顺水！',
-              '✨ 银河风铃轻轻作响，星辰已将你的新愿望温柔收藏～',
-              '🌙 穹顶星象仪指针缓缓转动，今日份的温柔与好运已续满！',
+              '又一颗金色流星掠过星海——愿你今天的每一行代码与每一次冒险都顺风顺水！',
+              '银河风铃轻轻作响，星辰已将你的新愿望温柔收藏～',
+              '穹顶星象仪指针缓缓转动，今日份的温柔与好运已续满！',
             ];
             setWishMessage(
-              `${blessings[Math.floor(Math.random() * blessings.length)]}（今日 +10 🍯 许愿赏金已领取，当前钱包 ${getTownHoneyCoins()} 🍯）`
+              `${blessings[Math.floor(Math.random() * blessings.length)]}（今日 +10 蜜罐币许愿赏金已领取，当前钱包 ${getTownHoneyCoins()} 蜜罐币）`
             );
           }
         };
@@ -3718,7 +3779,9 @@ export function PixelRoomInterior({
               {/* Header */}
               <div className="flex items-center justify-between border-b border-amber-400/30 bg-[#171f4d]/85 px-4 py-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="text-2xl">🔭</span>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-400/70 bg-indigo-950">
+                    <PixelUiIcon name="star" size={20} />
+                  </div>
                   <div>
                     <h3 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
                       穹顶观星与流星许愿台
@@ -3797,7 +3860,7 @@ export function PixelRoomInterior({
                   {activeStar && (
                     <div className="mt-3 w-full border-2 border-indigo-400/60 bg-[#121a45] p-3 text-center shadow-[3px_3px_0_0_rgba(5,7,20,0.75)]">
                       <div className="flex items-center justify-center gap-2">
-                        <span className="text-xl">{activeStar.emoji}</span>
+                        <PixelUiIcon name="star" size={16} />
                         <span className="text-sm font-black text-amber-200">{activeStar.name}</span>
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px] font-black"
@@ -3813,8 +3876,11 @@ export function PixelRoomInterior({
                       <p className="mt-1.5 text-xs leading-relaxed text-indigo-100/85">
                         {activeStar.desc}
                       </p>
-                      <div className="mt-1.5 text-[10px] font-bold text-amber-300/90">
-                        {isDiscovered ? '✅ 已点亮并收录至星穹图鉴' : '✨ 点击下方星座即可校准望远镜并收录'}
+                      <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-amber-300/90">
+                        <PixelUiIcon name={isDiscovered ? 'check' : 'sparkle'} size={12} />
+                        <span>
+                          {isDiscovered ? '已点亮并收录至星穹图鉴' : '点击下方星座即可校准望远镜并收录'}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -3824,8 +3890,14 @@ export function PixelRoomInterior({
                 <div className="flex flex-col justify-between gap-3 sm:col-span-7">
                   <div>
                     <div className="mb-2 flex items-center justify-between text-xs font-black text-amber-200/90">
-                      <span>✨ 穹顶精选六大星座（点击瞄准观测）</span>
-                      <span className="font-mono text-[11px] text-amber-300">🍯 {getTownHoneyCoins()}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>穹顶精选六大星座（点击瞄准观测）</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-amber-300">
+                        <PixelUiIcon name="honey" size={12} />
+                        <span>{getTownHoneyCoins()}</span>
+                      </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {OBSERVATORY_CONSTELLATIONS.map((c) => {
@@ -3843,14 +3915,27 @@ export function PixelRoomInterior({
                                 : 'border-indigo-500/35 bg-indigo-950/60 hover:border-amber-400/60 hover:bg-indigo-900/60'
                             }`}
                           >
-                            <span className="text-xl">{c.emoji}</span>
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-indigo-400/50 bg-[#0b102c]">
+                              <PixelUiIcon name={found ? 'star' : 'sparkle'} size={16} />
+                            </span>
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-xs font-black text-amber-100">{c.name}</div>
                               <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold">
                                 <span style={{ color: rm.color }}>{rm.label}</span>
                                 <span className="text-indigo-300/70">·</span>
-                                <span className={found ? 'text-emerald-300' : 'text-amber-300'}>
-                                  {found ? '已观测' : `+${c.rewardCoins}🍯`}
+                                <span
+                                  className={`inline-flex items-center gap-0.5 ${
+                                    found ? 'text-emerald-300' : 'text-amber-300'
+                                  }`}
+                                >
+                                  {found ? (
+                                    '已观测'
+                                  ) : (
+                                    <>
+                                      <span>+{c.rewardCoins}</span>
+                                      <PixelUiIcon name="honey" size={10} />
+                                    </>
+                                  )}
                                 </span>
                               </div>
                             </div>
@@ -3874,18 +3959,24 @@ export function PixelRoomInterior({
                         soundEngine.playClick();
                         onCycleSky();
                       }}
-                      className="flex-1 border-2 border-sky-400/80 bg-[#0c2642] px-3 py-2.5 text-xs font-black text-sky-100 shadow-[3px_3px_0_0_rgba(5,7,20,0.8)] transition hover:bg-sky-900"
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 border-2 border-sky-400/80 bg-[#0c2642] px-3 py-2.5 text-xs font-black text-sky-100 shadow-[3px_3px_0_0_rgba(5,7,20,0.8)] transition hover:bg-sky-900"
                     >
-                      {skyMode === 'night'
-                        ? '🌌 当前已是星夜天象 · 切换昼夜'
-                        : `🌙 切换星夜观测天象（当前：${weatherName}）`}
+                      <PixelUiIcon name={skyMode === 'night' ? 'sun' : 'sunset'} size={13} />
+                      <span>
+                        {skyMode === 'night'
+                          ? '当前已是星夜天象 · 切换昼夜'
+                          : `切换星夜观测天象（当前：${weatherName}）`}
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={handleObservatoryWish}
                       className="px-btn px-btn-accent flex-1 !py-2.5 !text-xs"
                     >
-                      {wishClaimedToday ? '🌠 再次对流星许愿' : '🌠 对流星许愿 (+10 🍯 每日)'}
+                      <PixelUiIcon name="star" size={13} />
+                      <span>
+                        {wishClaimedToday ? '再次对流星许愿' : '对流星许愿 (+10 蜜罐币 每日)'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -3975,26 +4066,28 @@ export function PixelRoomInterior({
                   soundEngine.playClick();
                   setCsLineIdx((prev) => prev + 1);
                 }}
-                className="flex-1 rounded-lg border border-sky-400/60 bg-sky-900/70 px-3 py-2 text-xs font-black text-sky-100 hover:bg-sky-800"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-sky-400/60 bg-sky-900/70 px-3 py-2 text-xs font-black text-sky-100 hover:bg-sky-800"
               >
-                💬 再聊聊
+                <PixelUiIcon name="emote" size={13} />
+                <span>再聊聊</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   const cs = cuicuishaRef.current;
                   soundEngine.playHeal();
-                  interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 22, 10, '💙 贴贴抱抱！');
+                  interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 22, 10, '贴贴抱抱！');
                   const reward = claimDailyActivityReward('cuicuisha_cuddle' as DailyCozyActivityId, 15, 1);
                   setCsCuddleNote(
                     reward.granted
-                      ? `❤️ 脆脆鲨开心地摇着浪花大尾巴抱住了东东！（每日贴贴奖励 +${reward.coinsEarned} 🍯）`
-                      : '❤️ 脆脆鲨眯起星空蓝眼睛蹭了蹭东东的脸颊，右耳的小蓝铃铛叮当作响～'
+                      ? `脆脆鲨开心地摇着浪花大尾巴抱住了东东！（每日贴贴奖励 +${reward.coinsEarned} 蜜罐币）`
+                      : '脆脆鲨眯起星空蓝眼睛蹭了蹭东东的脸颊，右耳的小蓝铃铛叮当作响～'
                   );
                 }}
-                className="flex-1 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
               >
-                💙 贴贴抱抱
+                <PixelUiIcon name="heart" size={13} />
+                <span>贴贴抱抱</span>
               </button>
             </div>
           </div>
@@ -4081,26 +4174,28 @@ export function PixelRoomInterior({
                   soundEngine.playClick();
                   setDdLineIdx((prev) => prev + 1);
                 }}
-                className="flex-1 rounded-lg border border-amber-400/60 bg-amber-900/70 px-3 py-2 text-xs font-black text-amber-100 hover:bg-amber-800"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-900/70 px-3 py-2 text-xs font-black text-amber-100 hover:bg-amber-800"
               >
-                💬 再聊聊
+                <PixelUiIcon name="emote" size={13} />
+                <span>再聊聊</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   const dd = dongdongRef.current;
                   soundEngine.playHeal();
-                  interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 22, 10, '🧡 音符贴贴！');
+                  interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 22, 10, '音符贴贴！');
                   const reward = claimDailyActivityReward('dongdong_cuddle' as DailyCozyActivityId, 15, 1);
                   setDdCuddleNote(
                     reward.granted
-                      ? `🎵 东东晃了晃蓬松橙色大尾巴，耳边蓝色音符闪闪发光！（每日贴贴奖励 +${reward.coinsEarned} 🍯）`
-                      : '🎵 东东眯起翠绿大眼睛开心地蹭了蹭你，和身边的脆脆鲨一起比了个耶～'
+                      ? `东东晃了晃蓬松橙色大尾巴，耳边蓝色音符闪闪发光！（每日贴贴奖励 +${reward.coinsEarned} 蜜罐币）`
+                      : '东东眯起翠绿大眼睛开心地蹭了蹭你，和身边的脆脆鲨一起比了个耶～'
                   );
                 }}
-                className="flex-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
               >
-                🧡 贴贴东东
+                <PixelUiIcon name="heart" size={13} />
+                <span>贴贴东东</span>
               </button>
             </div>
           </div>

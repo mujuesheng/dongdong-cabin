@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
@@ -148,12 +149,12 @@ const TIER_STYLES: Readonly<
 // ---------------------------------------------------------------------------
 
 const FORTUNE_SLIPS: readonly FortuneSlip[] = [
-  // 🌟 欧皇上上签 (4)
+  // 欧皇上上签 (4)
   {
     id: 'supreme_01',
     number: '第一签',
     tier: 'supreme',
-    tierLabel: '🌟 欧皇上上签',
+    tierLabel: '欧皇上上签',
     title: '一次编译零报错',
     yi: '宜刷一道动态规划、宜去樱花温泉泡汤',
     ji: '忌通宵改Bug不备份、忌在骗子酒馆硬刚',
@@ -164,7 +165,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'supreme_02',
     number: '第二签',
     tier: 'supreme',
-    tierLabel: '🌟 欧皇上上签',
+    tierLabel: '欧皇上上签',
     title: '锦鲤跃出像素湖',
     yi: '宜去湖边甩两竿、宜去风语酒馆转扭蛋试手气',
     ji: '忌自我内耗、忌把未保存的文档随手关掉',
@@ -175,18 +176,18 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'supreme_03',
     number: '第三签',
     tier: 'supreme',
-    tierLabel: '🌟 欧皇上上签',
+    tierLabel: '欧皇上上签',
     title: '福狐衔来满分卷',
     yi: '宜攻克最难的实验/大作业、宜奖励自己一杯热奶茶',
     ji: '忌拖延到死线前十分钟、忌空腹熬夜肝代码',
     luckyColor: { name: '晚霞绯红', hex: '#ef4444' },
-    message: '东东小屋的福瑞小狐狸为你盖上欧皇印章：难题终会迎刃而解，安心往前冲吧！',
+    message: `${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'}的福瑞小狐狸为你盖上欧皇印章：难题终会迎刃而解，安心往前冲吧！`,
   },
   {
     id: 'supreme_04',
     number: '第四签',
     tier: 'supreme',
-    tierLabel: '🌟 欧皇上上签',
+    tierLabel: '欧皇上上签',
     title: '双倍幸运星降临',
     yi: '宜分享一个酷炫作品、宜给农场金南瓜浇浇水',
     ji: '忌在生产环境盲改配置、忌忘记伸懒腰喝温水',
@@ -194,12 +195,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     message: '你积累的每一次认真思考都在今天连成星河，保持松弛感就是最好的好运催化剂！',
   },
 
-  // ✨ 福瑞大吉 (6)
+  // 福瑞大吉 (6)
   {
     id: 'great_01',
     number: '第五签',
     tier: 'great',
-    tierLabel: '✨ 福瑞大吉',
+    tierLabel: '福瑞大吉',
     title: '柴犬叼来好消息',
     yi: '宜整理笔记做复盘、宜和朋友来局像素五子棋',
     ji: '忌边吃泡面边敲键盘、忌对一道题死磕两小时不歇',
@@ -210,7 +211,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'great_02',
     number: '第六签',
     tier: 'great',
-    tierLabel: '✨ 福瑞大吉',
+    tierLabel: '福瑞大吉',
     title: '樱花汤泉暖意浓',
     yi: '宜听轻音乐写文档、宜去露天温泉看一场星云',
     ji: '忌熬夜刷短视频到两点、忌给变量乱起名字 a1/a2',
@@ -221,7 +222,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'great_03',
     number: '第七签',
     tier: 'great',
-    tierLabel: '✨ 福瑞大吉',
+    tierLabel: '福瑞大吉',
     title: '柯基踏雪寻新芽',
     yi: '宜拆解大任务成小清单、宜去空洞地牢刷两把金币',
     ji: '忌一口气同时开十个分支、忌在没写注释前就重构',
@@ -232,7 +233,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'great_04',
     number: '第八签',
     tier: 'great',
-    tierLabel: '✨ 福瑞大吉',
+    tierLabel: '福瑞大吉',
     title: '夜宵拉面加溏心',
     yi: '宜和同好交流新想法、宜早早提交一份清爽的Commit',
     ji: '忌忘了 git pull 就强推、忌在群里立太夸张的Flag',
@@ -243,7 +244,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'great_05',
     number: '第九签',
     tier: 'great',
-    tierLabel: '✨ 福瑞大吉',
+    tierLabel: '福瑞大吉',
     title: '猫咪踩奶出奇迹',
     yi: '宜优化一段旧代码、宜在小屋听黑胶唱片发会儿呆',
     ji: '忌盲目照搬看不懂的脚本、忌把咖啡当水喝一整天',
@@ -254,7 +255,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'great_06',
     number: '第十签',
     tier: 'great',
-    tierLabel: '✨ 福瑞大吉',
+    tierLabel: '福瑞大吉',
     title: '银狼踏月见星光',
     yi: '宜静心学一个新框架、宜把桌面与书桌收拾得干干净净',
     ji: '忌被旁人进度带乱节奏、忌跳过边界条件测试用例',
@@ -262,12 +263,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     message: '静水深流，独行亦从容。你默默打磨的真本事，终会在关键时刻闪耀全场！',
   },
 
-  // 🍀 顺心小吉 (5)
+  // 顺心小吉 (5)
   {
     id: 'good_01',
     number: '第十一签',
     tier: 'good',
-    tierLabel: '🍀 顺心小吉',
+    tierLabel: '顺心小吉',
     title: '微风拂过草莓田',
     yi: '宜收割成熟作物种新苗、宜给未来的自己写条便签',
     ji: '忌急于求成一口吃成胖子、忌忘记保存游戏存档',
@@ -278,18 +279,18 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'good_02',
     number: '第十二签',
     tier: 'good',
-    tierLabel: '🍀 顺心小吉',
+    tierLabel: '顺心小吉',
     title: '像素火车准点发',
     yi: '宜按计划推进课业/项目、宜傍晚出门散步吹吹晚风',
     ji: '忌临时推翻已经跑通的方案、忌在困意来袭时硬撑',
     luckyColor: { name: '青瓷薄荷', hex: '#14b8a6' },
-    message: '呜呜——东东森林号准时发车！按部就班的每一天，都在稳稳把你载向理想的下一站。',
+    message: `呜呜——${EDITION.isPureGame ? '福瑞森林号' : '东东森林号'}准时发车！按部就班的每一天，都在稳稳把你载向理想的下一站。`,
   },
   {
     id: 'good_03',
     number: '第十三签',
     tier: 'good',
-    tierLabel: '🍀 顺心小吉',
+    tierLabel: '顺心小吉',
     title: '清茶半盏解千愁',
     yi: '宜读十页好书或技术博客、宜去像素电玩厅放松五分钟',
     ji: '忌在心情烦躁时冲动删代码、忌久坐超过两小时不动',
@@ -300,7 +301,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'good_04',
     number: '第十四签',
     tier: 'good',
-    tierLabel: '🍀 顺心小吉',
+    tierLabel: '顺心小吉',
     title: '向日葵面向暖阳',
     yi: '宜主动请教不懂的问题、宜夸夸认真努力的自己',
     ji: '忌把所有压力自己扛、忌把简单逻辑写得过度复杂',
@@ -311,7 +312,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'good_05',
     number: '第十五签',
     tier: 'good',
-    tierLabel: '🍀 顺心小吉',
+    tierLabel: '顺心小吉',
     title: '萤火点亮石板路',
     yi: '宜睡前翻看成就殿堂进度、宜提前准备明天的日程',
     ji: '忌反复纠结已经过去的小失误、忌睡前喝冰美式',
@@ -319,12 +320,12 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     message: '微小的光汇聚起来也能照亮整条归途，今晚也请好好休息，明天继续元气满满！',
   },
 
-  // 🐾 萌爪中吉 (5)
+  // 萌爪中吉 (5)
   {
     id: 'cozy_01',
     number: '第十六签',
     tier: 'cozy',
-    tierLabel: '🐾 萌爪中吉',
+    tierLabel: '萌爪中吉',
     title: '毛绒软垫护膝暖',
     yi: '宜给电脑清理一下缓存、宜来一局躺平发育守住铁门',
     ji: '忌不看报错日志就乱改代码、忌忘记添衣着凉',
@@ -335,7 +336,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'cozy_02',
     number: '第十七签',
     tier: 'cozy',
-    tierLabel: '🐾 萌爪中吉',
+    tierLabel: '萌爪中吉',
     title: '团子小兔藏糖果',
     yi: '宜把复杂任务拆成三个迷你目标、宜吃颗甜滋滋的糖',
     ji: '忌盲目跟风内卷、忌在低电量时忘记插充电器',
@@ -346,9 +347,9 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'cozy_03',
     number: '第十八签',
     tier: 'cozy',
-    tierLabel: '🐾 萌爪中吉',
+    tierLabel: '萌爪中吉',
     title: '蜜罐熊熊慢摇扇',
-    yi: '宜备份重要学习资料、宜逛逛东东小屋的各个角落',
+    yi: `宜备份重要学习资料、宜逛逛${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'}的各个角落`,
     ji: '忌三心二意频繁切窗口、忌饿着肚子写算法题',
     luckyColor: { name: '焦糖奶茶', hex: '#b45309' },
     message: '别催自己跑得太急，熊熊说慢慢熬出来的蜂蜜才最香甜，你已经做得很棒啦！',
@@ -357,7 +358,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'cozy_04',
     number: '第十九签',
     tier: 'cozy',
-    tierLabel: '🐾 萌爪中吉',
+    tierLabel: '萌爪中吉',
     title: '雨打屋檐听白噪',
     yi: '宜戴上耳机专注番茄钟、宜把灵感草图先随手记下来',
     ji: '忌对完美主义过度执着、忌忽略身体发出的困倦信号',
@@ -368,7 +369,7 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
     id: 'cozy_05',
     number: '第二十签',
     tier: 'cozy',
-    tierLabel: '🐾 萌爪中吉',
+    tierLabel: '萌爪中吉',
     title: '小鸭浮水悠然行',
     yi: '宜回顾本周完成的小成就、宜给好友发个可爱表情包',
     ji: '忌深夜胡思乱想、忌把未测试的改动留在最后一天',
@@ -378,14 +379,14 @@ const FORTUNE_SLIPS: readonly FortuneSlip[] = [
 ] as const;
 
 // ---------------------------------------------------------------------------
-// 3. 8 Stardew-Wood / Gem Lucky Wheel Wedges (Expected Value ≈ 21.6 🍯)
+// 3. 8 Stardew-Wood / Gem Lucky Wheel Wedges (Expected Value ≈ 21.6 coins)
 // ---------------------------------------------------------------------------
 
 const WHEEL_WEDGES: readonly WheelWedge[] = [
   {
     id: 'w_15',
-    shortLabel: '+15🍯',
-    fullLabel: '+15 🍯 蜜罐币',
+    shortLabel: '+15',
+    fullLabel: '+15 蜜罐币',
     coins: 15,
     weight: 19,
     bgColor: '#f59e0b',
@@ -394,8 +395,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_25',
-    shortLabel: '+25🍯',
-    fullLabel: '+25 🍯 翡翠赏金',
+    shortLabel: '+25',
+    fullLabel: '+25 翡翠赏金',
     coins: 25,
     weight: 12,
     bgColor: '#10b981',
@@ -404,8 +405,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_10',
-    shortLabel: '+10🍯',
-    fullLabel: '+10 🍯 暖木小奖',
+    shortLabel: '+10',
+    fullLabel: '+10 暖木小奖',
     coins: 10,
     weight: 19,
     bgColor: '#c27849',
@@ -414,8 +415,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_40',
-    shortLabel: '+40🍯',
-    fullLabel: '+40 🍯 蓝宝石礼',
+    shortLabel: '+40',
+    fullLabel: '+40 蓝宝石礼',
     coins: 40,
     weight: 7,
     bgColor: '#2563eb',
@@ -424,8 +425,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_20',
-    shortLabel: '+20🍯',
-    fullLabel: '+20 🍯 樱花蜜糖',
+    shortLabel: '+20',
+    fullLabel: '+20 樱花蜜糖',
     coins: 20,
     weight: 15,
     bgColor: '#e11d48',
@@ -434,8 +435,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_60',
-    shortLabel: '+60🍯',
-    fullLabel: '+60 🍯 紫晶大礼!',
+    shortLabel: '+60',
+    fullLabel: '+60 紫晶大礼!',
     coins: 60,
     weight: 5,
     bgColor: '#7c3aed',
@@ -444,8 +445,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_12',
-    shortLabel: '+12🍯',
-    fullLabel: '+12 🍯 青苔幸运',
+    shortLabel: '+12',
+    fullLabel: '+12 青苔幸运',
     coins: 12,
     weight: 20,
     bgColor: '#65a30d',
@@ -454,8 +455,8 @@ const WHEEL_WEDGES: readonly WheelWedge[] = [
   },
   {
     id: 'w_88',
-    shortLabel: '👑+88',
-    fullLabel: '👑 +88🍯 大奖!',
+    shortLabel: '+88',
+    fullLabel: '+88 皇冠大奖!',
     coins: 88,
     weight: 3,
     bgColor: '#b91c1c',
@@ -1006,10 +1007,33 @@ function renderLuckyWheelCanvas(
 
     // Crisp 1px dark outline behind text for high readability
     ctx.fillStyle = wedge.isJackpot ? '#450a0a' : 'rgba(255,255,255,0.28)';
-    ctx.fillText(wedge.shortLabel, WHEEL_INNER_RADIUS - 14 + 1, 1);
+    ctx.fillText(wedge.shortLabel, WHEEL_INNER_RADIUS - 25 + 1, 1);
 
     ctx.fillStyle = wedge.textColor;
-    ctx.fillText(wedge.shortLabel, WHEEL_INNER_RADIUS - 14, 0);
+    ctx.fillText(wedge.shortLabel, WHEEL_INNER_RADIUS - 25, 0);
+
+    // Crisp pixel icon (golden crown for jackpot, honey coin for regular wedges)
+    const ix = WHEEL_INNER_RADIUS - 22;
+    const iy = -4;
+    if (wedge.isJackpot) {
+      ctx.fillStyle = '#2a170b';
+      ctx.fillRect(ix, iy, 9, 8);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(ix + 1, iy + 3, 7, 4);
+      ctx.fillRect(ix + 1, iy + 1, 1, 2);
+      ctx.fillRect(ix + 4, iy + 1, 1, 2);
+      ctx.fillRect(ix + 7, iy + 1, 1, 2);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(ix + 4, iy + 4, 1, 2);
+    } else {
+      ctx.fillStyle = '#2a170b';
+      ctx.fillRect(ix + 1, iy, 6, 8);
+      ctx.fillRect(ix, iy + 1, 8, 6);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(ix + 1, iy + 1, 6, 6);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(ix + 2, iy + 2, 3, 2);
+    }
 
     // Subtle pixel gem/dot closer to center hub
     ctx.fillStyle = wedge.rimColor;
@@ -1068,12 +1092,8 @@ function renderLuckyWheelCanvas(
   ctx.fillStyle = '#fde047';
   ctx.fill();
 
-  // Center Honey Drop / Star Icon
-  ctx.fillStyle = '#92400e';
-  ctx.font = '900 14px "Inter", "Microsoft YaHei", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('★', cx, cy + 1);
+  // Center Pixel Star Emblem (zero OS glyphs)
+  drawPixelStar(ctx, cx, cy, 5, '#92400e');
 
   // 7. Top Wooden Pointer Flapper (ticks dynamically when studs pass!)
   const pivotX = cx;
@@ -1564,7 +1584,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     }, 680);
   }, [hasDrawnToday, isShaking]);
 
-  // Spin the Lucky Wheel (Free once daily, then 18 🍯 per extra spin)
+  // Spin the Lucky Wheel (Free once daily, then 18 honey coins per extra spin)
   const handleSpinWheel = useCallback(() => {
     if (isSpinning || pendingSpinRef.current) return;
 
@@ -1626,7 +1646,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小屋 · 每日像素签筒与幸运大转盘"
+      aria-label={`${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1661,7 +1681,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
-                  东东小屋 · 每日像素签筒与幸运大转盘
+                  {EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘
                 </h2>
                 <span className="px-plate hidden sm:inline-flex text-[10px]">
                   <PixelUiIcon name="sparkle" size={12} />

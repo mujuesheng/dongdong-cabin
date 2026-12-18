@@ -2264,9 +2264,9 @@ export function SnowstormManorGame({
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
+              <PixelUiIcon name="book" size={16} />
               <span className="text-sm font-black tracking-wide">
-                📖 雪松古堡密室卷宗 · {currentActMeta.badge}
+                雪松古堡密室卷宗 · {currentActMeta.badge.replace(/^📖\s*/, '')}
               </span>
             </div>
             <button
@@ -2284,17 +2284,19 @@ export function SnowstormManorGame({
               type="button"
               onClick={() => setNotebookTab('clues')}
               data-active={notebookTab === 'clues'}
-              className={`px-btn ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
             >
-              🔍 现场物证（{sessionClues.length}/{MANOR_CLUES.length}）
+              <PixelUiIcon name="notes" size={13} />
+              <span>现场物证（{sessionClues.length}/{MANOR_CLUES.length}）</span>
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('testimonies')}
               data-active={notebookTab === 'testimonies'}
-              className={`px-btn ${notebookTab === 'testimonies' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'testimonies' ? 'px-btn-accent' : ''}`}
             >
-              🐾 嫌疑人供词（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）
+              <PixelUiIcon name="paw" size={13} />
+              <span>嫌疑人供词（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）</span>
             </button>
           </div>
 
@@ -2308,10 +2310,13 @@ export function SnowstormManorGame({
                       className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          {found
-                            ? `${clue.emoji} 物证 #${clue.index} · ${clue.title}`
-                            : `🔒 物证 #${clue.index} · 待勘查`}
+                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                          <span>
+                            {found
+                              ? `物证 #${clue.index} · ${clue.title}`
+                              : `物证 #${clue.index} · 待勘查`}
+                          </span>
                         </span>
                         <span className="px-plate !py-0.5 !text-[10px]">
                           {clue.roomLabel}
@@ -2320,8 +2325,9 @@ export function SnowstormManorGame({
                       {found ? (
                         <>
                           <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
-                          <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                            💡 推理笔录：{clue.deductionNote}
+                          <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                            <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
+                            <span>推理笔录：{clue.deductionNote}</span>
                           </p>
                         </>
                       ) : (
@@ -2340,8 +2346,11 @@ export function SnowstormManorGame({
                       className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-[var(--px-badge-fg)]">
-                          🐾 {t.name} · {t.role}
+                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="paw" size={12} />
+                          <span>
+                            {t.name} · {t.role}
+                          </span>
                         </span>
                         <span className="px-plate !py-0.5 !text-[10px]">
                           {t.roomLabel}
@@ -2349,8 +2358,9 @@ export function SnowstormManorGame({
                       </div>
                       <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                          💬 供词：{t.testimony}
+                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="emote" size={12} className="mt-0.5" />
+                          <span>供词：{t.testimony}</span>
                         </p>
                       ) : (
                         <p className="mt-1 text-[11px] text-[var(--px-muted)]">
@@ -2405,8 +2415,9 @@ export function SnowstormManorGame({
                     《{MANOR_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="px-plate !py-0.5 !text-[10px] text-emerald-300">
-                      ✓ 已破案
+                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] text-emerald-300">
+                      <PixelUiIcon name="check" size={11} />
+                      <span>已破案</span>
                     </span>
                   )}
                 </div>
@@ -2551,16 +2562,17 @@ export function SnowstormManorGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
-                {MANOR_ENDING_META.emoji}
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={20} />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-black sm:text-lg">
                     {MANOR_ENDING_META.title}
                   </h2>
-                  <span className="px-plate !py-0.5 !text-[10px]">
-                    🏅 {MANOR_ENDING_META.badge}
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                    <PixelUiIcon name="crown" size={11} />
+                    <span>{MANOR_ENDING_META.badge}</span>
                   </span>
                 </div>
                 <p className="text-xs text-[var(--px-muted)]">{MANOR_ENDING_META.subtitle}</p>
@@ -2588,8 +2600,16 @@ export function SnowstormManorGame({
                 <div className="text-[10px] text-[var(--px-muted)]">
                   {earnedFirstClearCoins > 0 ? '首次结案奖励' : '已领取首通奖励'}
                 </div>
-                <div className="text-sm font-black text-amber-300">
-                  {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+                <div className="inline-flex items-center justify-center gap-1 text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0 ? (
+                    <span>+{earnedFirstClearCoins}</span>
+                  ) : (
+                    <>
+                      <PixelUiIcon name="check" size={12} />
+                      <span>200</span>
+                    </>
+                  )}
+                  <PixelUiIcon name="honey" size={13} />
                 </div>
               </div>
             </div>
@@ -3080,7 +3100,10 @@ export function SnowstormManorGame({
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
                   {recommendedDoorSide === 'left' && (
-                    <span className="px-plate !py-0 !text-[9px]">★ 推荐</span>
+                    <span className="px-plate inline-flex items-center gap-0.5 !py-0 !text-[9px]">
+                      <PixelUiIcon name="star" size={10} />
+                      <span>推荐</span>
+                    </span>
                   )}
                 </button>
               )}
@@ -3094,7 +3117,10 @@ export function SnowstormManorGame({
                   }`}
                 >
                   {recommendedDoorSide === 'right' && (
-                    <span className="px-plate !py-0 !text-[9px]">★ 推荐</span>
+                    <span className="px-plate inline-flex items-center gap-0.5 !py-0 !text-[9px]">
+                      <PixelUiIcon name="star" size={10} />
+                      <span>推荐</span>
+                    </span>
                   )}
                   <span className="hidden sm:inline">{rightExit.label} →</span>
                   <span className="sm:hidden">→</span>
@@ -3113,7 +3139,7 @@ export function SnowstormManorGame({
                     setActiveMinigame('manor_rhyme_cipher');
                   }}
                   className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
-                  title="破解雪山童谣四枚雕花铜牌暗锁（支线密匣 +30 🍯）"
+                  title="破解雪山童谣四枚雕花铜牌暗锁（支线密匣 +30 蜜罐币）"
                 >
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name={rhymeCipherSolved ? 'check' : 'book'} size={13} />
@@ -3276,7 +3302,7 @@ export function SnowstormManorGame({
                         ) : clueFound ? (
                           <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
                         ) : isActTarget ? (
-                          <span className="shrink-0 text-amber-300">★</span>
+                          <PixelUiIcon name="star" size={12} />
                         ) : (
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
                         )}
@@ -3573,8 +3599,9 @@ export function SnowstormManorGame({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
-              <span className="text-sm font-black tracking-wide text-rose-300">
-                🍷 禁忌试探 · 未验毒的黑莓酒杯
+              <span className="inline-flex items-center gap-1.5 text-sm font-black tracking-wide text-rose-300">
+                <PixelUiIcon name="warning" size={15} />
+                <span>禁忌试探 · 未验毒的黑莓酒杯</span>
               </span>
               <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
                 16+ 高危死局
@@ -3595,19 +3622,21 @@ export function SnowstormManorGame({
                     if (!muted) horrorAudio.playGlassChime();
                     setActiveDeathId('manor_poison_wine');
                   }}
-                  className="px-btn px-btn-accent !min-h-[34px]"
+                  className="px-btn px-btn-accent inline-flex !min-h-[34px] items-center justify-center gap-1.5"
                 >
-                  <span>🍷 直接喝一口（触发禁忌）</span>
+                  <PixelUiIcon name="skull" size={13} />
+                  <span>直接喝一口（触发禁忌）</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setShowWineTrapPrompt(false);
-                    pushToast('🧠 冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
+                    pushToast('冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
                   }}
-                  className="px-btn !min-h-[34px]"
+                  className="px-btn inline-flex !min-h-[34px] items-center justify-center gap-1.5"
                 >
-                  <span>✋ 谨慎收手</span>
+                  <PixelUiIcon name="shield" size={13} />
+                  <span>谨慎收手</span>
                 </button>
               </div>
             </div>

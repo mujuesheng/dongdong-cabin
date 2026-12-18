@@ -8,7 +8,8 @@ import {
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { StorySpeakerPortrait } from './PixelPortrait';
 
 const MAGIC_THEME_VARS = {
   '--px-ink': '#080714',
@@ -37,7 +38,7 @@ const MAGIC_THEME_VARS = {
 
 export interface RfMagicTrinket {
   id: string;
-  emoji: string;
+  icon: PixelUiIconName;
   name: string;
   price: number;
   tag: string;
@@ -49,82 +50,82 @@ export interface RfMagicTrinket {
 export const RF_MAGIC_TRINKETS: readonly RfMagicTrinket[] = [
   {
     id: 'blueberry_star_potion',
-    emoji: '🧪',
+    icon: 'heart',
     name: '蓝莓星露恢复药水',
     price: 15,
     tag: '治愈系',
     desc: 'RF崔铭哲亲手调配的微光蓝莓星露，喝一口立刻驱散旅途疲惫！',
-    castText: '🧪 喝下蓝莓星露！冰甜星光化作暖流，精力与心情瞬间回满✨',
+    castText: '喝下蓝莓星露！冰甜星光化作暖流，精力与心情瞬间回满！',
     color: '#38bdf8',
   },
   {
     id: 'starstring_score',
-    emoji: '🎵',
+    icon: 'music',
     name: '星弦治愈乐谱',
     price: 18,
     tag: '吟游系',
     desc: '写满金色音符的附魔五线谱，随手翻开就会奏响温柔竖琴和弦。',
-    castText: '🎵 乐谱自行浮空翻页，金色星弦旋律在店里轻柔回荡～',
+    castText: '乐谱自行浮空翻页，金色星弦旋律在店里轻柔回荡～',
     color: '#fbbf24',
   },
   {
     id: 'breeze_firefly_jar',
-    emoji: '✨',
+    icon: 'sparkle',
     name: '微风星尘精灵瓶',
     price: 22,
     tag: '光影系',
     desc: '装满会随歌声起舞的蓝色星尘小精灵，夜晚当小夜灯超治愈。',
-    castText: '✨ 瓶塞啵地打开，星尘萤火绕着你跳起了圆舞曲！',
+    castText: '瓶塞啵地打开，星尘萤火绕着你跳起了圆舞曲！',
     color: '#60a5fa',
   },
   {
     id: 'moonlight_orb',
-    emoji: '🔮',
+    icon: 'fortune',
     name: '月光占卜水晶球',
     price: 25,
     tag: '占卜系',
     desc: '轻抚水晶球即可窥见今日魔法好运签，偶尔还会映出星星尾巴。',
-    castText: '🔮 水晶球亮起湛蓝星晕：「今日吉兆——所行皆顺，好运随歌而来！」',
+    castText: '水晶球亮起湛蓝星晕：「今日吉兆——所行皆顺，好运随歌而来！」',
     color: '#a78bfa',
   },
   {
     id: 'wolf_star_scroll',
-    emoji: '📜',
+    icon: 'shield',
     name: '狼族星图护身卷轴',
     price: 28,
     tag: '庇佑系',
     desc: '绘有蓝白狼族星座结界的古老卷轴，随身携带安心感拉满。',
-    castText: '📜 蓝金星图在脚下展开一圈温柔护盾，烦恼退散！',
+    castText: '蓝金星图在脚下展开一圈温柔护盾，烦恼退散！',
     color: '#34d399',
   },
   {
     id: 'bard_starlight_wand',
-    emoji: '🪄',
+    icon: 'wand',
     name: '吟游星光魔杖',
     price: 30,
     tag: '魔导系',
     desc: '既是魔法小玩意也是指挥棒，挥一挥就能洒出一把蓝金星雨。',
-    castText: '🪄 轻轻一挥！无数蓝金魔法星花在半空噼啪绽放✨',
+    castText: '轻轻一挥！无数蓝金魔法星花在半空噼啪绽放！',
     color: '#facc15',
   },
   {
     id: 'wolf_bard_songbook',
-    emoji: '🎸',
+    icon: 'book',
     name: '蓝白狼吟游手绘歌集',
     price: 36,
     tag: '珍藏系',
     desc: '收录 RF崔铭哲写给朋友们的治愈民谣，解锁隐藏吟游安可曲目！',
-    castText: '🎸 翻开手绘歌集，RF崔铭哲笑着冲你眨眼：「这首专门写给好朋友听～」',
+    castText: '翻开手绘歌集，RF崔铭哲笑着冲你眨眼：「这首专门写给好朋友听～」',
     color: '#fb7185',
   },
   {
     id: 'mini_mage_hat_pin',
-    emoji: '🎩',
+    icon: 'crown',
     name: '迷你星辰法师帽徽章',
     price: 40,
     tag: '镇店宝',
     desc: '星弦魔法杂货铺限定徽章，戴上它你就是魔法铺的终身荣誉常客！',
-    castText: '🎩 星辰法师帽徽章闪烁微光，全店魔法风铃一起叮咚欢呼！',
+    castText: '星辰法师帽徽章闪烁微光，全店魔法风铃一起叮咚欢呼！',
     color: '#818cf8',
   },
 ];
@@ -135,7 +136,7 @@ export const BARD_HEAL_SONGS = [
     title: '《星弦晚风治愈曲》',
     sourceCredit: '鲁特琴独奏 · Suonatore di Liuto (CC-BY)',
     audioSrc: './audio/bard/bard_starstring.mp3',
-    lyric: '♪ 星光落满旅人肩，疲惫随风化作烟～ 闭上眼听我弹一曲，明天又是晴朗天！',
+    lyric: '星光落满旅人肩，疲惫随风化作烟～ 闭上眼听我弹一曲，明天又是晴朗天！',
     notes: [523.25, 659.25, 783.99, 987.77, 1046.5, 783.99, 659.25, 523.25],
   },
   {
@@ -143,7 +144,7 @@ export const BARD_HEAL_SONGS = [
     title: '《蓝莓星露摇篮谣》',
     sourceCredit: '吟游竖琴与长笛 · Teller of the Tales (CC-BY)',
     audioSrc: './audio/bard/bard_lullaby.mp3',
-    lyric: '♫ 竖琴轻拨翡翠光，烦恼通通进梦乡～ 魔法商店亮着灯，随时欢迎你来逛！',
+    lyric: '竖琴轻拨翡翠光，烦恼通通进梦乡～ 魔法商店亮着灯，随时欢迎你来逛！',
     notes: [440.0, 523.25, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25],
   },
   {
@@ -151,7 +152,7 @@ export const BARD_HEAL_SONGS = [
     title: '《白狼与星尘圆舞曲》',
     sourceCredit: '吟游公会弦乐 · Minstrel Guild (CC-BY)',
     audioSrc: './audio/bard/bard_waltz.mp3',
-    lyric: '♪ 镜片映出满屋星，一曲清歌抚心灵～ 愿你眼里总有光，一路冒险皆顺心！',
+    lyric: '镜片映出满屋星，一曲清歌抚心灵～ 愿你眼里总有光，一路冒险皆顺心！',
     notes: [587.33, 739.99, 880.0, 1174.66, 987.77, 880.0, 739.99, 587.33],
   },
   {
@@ -159,7 +160,7 @@ export const BARD_HEAL_SONGS = [
     title: '《致挚友的星辰安可》',
     sourceCredit: '酒馆合奏曲 · Village Consort (CC-BY)',
     audioSrc: './audio/bard/bard_encore.mp3',
-    lyric: '♫ 魔法小玩意藏心意，吟游歌声送给你～ 不管走多远，小镇的星弦永远为你响起！',
+    lyric: '魔法小玩意藏心意，吟游歌声送给你～ 不管走多远，小镇的星弦永远为你响起！',
     notes: [523.25, 587.33, 659.25, 783.99, 1046.5, 987.77, 783.99, 1046.5],
   },
 ] as const;
@@ -382,7 +383,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [save, setSave] = useState<RfMagicShopSave>(() => loadMagicShopSave());
   const [feedback, setFeedback] = useState<string>(
-    '🔮 欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
+    '欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
   );
   const [activeSongIdx, setActiveSongIdx] = useState<number>(() => getSavedMagicShopSongIdx());
   const [playingSongIdx, setPlayingSongIdx] = useState<number | null>(() => {
@@ -410,7 +411,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     const curCoins = getTownHoneyCoins();
     if (curCoins < item.price) {
       soundEngine.playClick();
-      setFeedback(`🍯 蜂蜜金币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
+      setFeedback(`蜂蜜金币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
       return;
     }
     const nextCoins = addTownHoneyCoins(-item.price);
@@ -423,8 +424,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     setCoins(nextCoins);
     onCoinsChange(nextCoins);
     soundEngine.playSecretUnlock();
-    setFeedback(`✨ 购入【${item.name}】！${item.castText}`);
-    onCastVfx(`🔮 获得 ${item.emoji}${item.name}！`, item.color, false);
+    setFeedback(`购入【${item.name}】！${item.castText}`);
+    onCastVfx(`获得【${item.name}】！`, item.color, false);
   };
 
   const handleSingHealSong = (songIdx: number) => {
@@ -439,11 +440,11 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     saveMagicShopSave(nextSave);
     setSave(nextSave);
     const rewardSuffix = res.granted
-      ? `（💚 每日吟游治愈礼 +${res.coinsEarned}🍯 · ${res.usedToday}/${res.dailyLimit}）`
-      : '（💚 已切换为当前星弦魔法铺背景吟唱曲！）';
+      ? `（每日吟游治愈礼 +${res.coinsEarned} 蜜罐币 · ${res.usedToday}/${res.dailyLimit}）`
+      : '（已切换为当前星弦魔法铺背景吟唱曲！）';
     const msg = `${song.title}：${song.lyric} ${rewardSuffix}`;
     setFeedback(msg);
-    onCastVfx(`🎵 已点播 ${song.title} · 💚 治愈祝福生效！`, '#34d399', true);
+    onCastVfx(`已点播 ${song.title} · 治愈祝福生效！`, '#34d399', true);
   };
 
   const unlockedSongCount = save.ownedIds.includes('wolf_bard_songbook') ? BARD_HEAL_SONGS.length : 3;
@@ -462,9 +463,13 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         {/* Header */}
         <div className="px-modal-head flex items-center justify-between px-3.5 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
-              <PixelUiIcon name="wand" size={20} />
-            </div>
+            <StorySpeakerPortrait
+              speakerId="rf_cui"
+              speakerName="崔铭哲"
+              dialogueText={feedback}
+              size="sm"
+              tone="amber"
+            />
             <div>
               <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)]">
                 RF崔铭哲 · 星弦魔法杂货铺 & 吟游治愈台
@@ -521,8 +526,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
 
         {/* RF Cui Dialogue Banner */}
         <div className="border-b-2 border-[var(--px-ink)] bg-[#191638] px-3.5 py-2 text-xs leading-relaxed text-sky-100">
-          <span className="px-badge mr-1.5 border-sky-400/70 bg-[#0d1430] text-[10px] text-sky-200">
-            🐺 RF崔铭哲
+          <span className="px-badge mr-1.5 inline-flex items-center gap-1 border-sky-400/70 bg-[#0d1430] text-[10px] text-sky-200">
+            <PixelUiIcon name="paw" size={11} />
+            <span>RF崔铭哲</span>
           </span>
           {feedback}
         </div>
@@ -543,7 +549,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                     <div>
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-lg">{item.emoji}</span>
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+                            <PixelUiIcon name={item.icon} size={15} />
+                          </span>
                           <span className="text-xs font-black text-[var(--px-head-fg)]">{item.name}</span>
                         </div>
                         <span className="px-badge text-[9px] text-sky-200">
@@ -583,7 +591,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                   吟游魔导狼 · 治愈竖琴弹唱
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--px-fg)]/90">
-                  旅途疲惫或刷完地牢副本累了？点选下方曲目，RF崔铭哲会现场拨动星弦鲁特琴为你唱歌治疗，释放治愈星辉并送上每日祝福金币（每日可领 2 次，每次 +10🍯）！
+                  旅途疲惫或刷完地牢副本累了？点选下方曲目，RF崔铭哲会现场拨动星弦鲁特琴为你唱歌治疗，释放治愈星辉并送上每日祝福金币（每日可领 2 次，每次 +10 蜜罐币）！
                 </p>
               </div>
 
@@ -618,7 +626,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                         </div>
                         <p className="mt-1 text-[11px] leading-relaxed text-[var(--px-fg)]/85">
                           {locked
-                            ? '在商店购入【🎸 蓝白狼吟游手绘歌集】即可解锁这首限定安可治愈曲！'
+                            ? '在商店购入【蓝白狼吟游手绘歌集】即可解锁这首限定安可治愈曲！'
                             : song.lyric}
                         </p>
                       </div>

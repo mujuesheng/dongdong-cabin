@@ -1,6 +1,6 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import { EDITION } from '../lib/editionConfig';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -97,6 +97,7 @@ import {
 import {
   PixelPortrait,
   PixelTypewriterText,
+  stripLeadingEmoji,
   type PortraitExpression,
 } from './PixelPortrait';
 import {
@@ -164,12 +165,20 @@ interface Dialogue {
 
 const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
 const ZONE_LABELS: Record<OutdoorZone, string> = {
-  pond: '🎣 绒溪鱼塘',
-  farm: '🌾 像素农场',
-  yard: '🏡 小屋庭院',
-  station: '🚉 森林车站',
-  hotspring: '🌸 樱花温泉',
-  market: '🏮 福瑞夜市',
+  pond: '绒溪鱼塘',
+  farm: '像素农场',
+  yard: '小屋庭院',
+  station: '森林车站',
+  hotspring: '樱花温泉',
+  market: '福瑞夜市',
+};
+const ZONE_ICONS: Record<OutdoorZone, PixelUiIconName> = {
+  pond: 'compass',
+  farm: 'spring',
+  yard: 'door',
+  station: 'map',
+  hotspring: 'sparkle',
+  market: 'firework',
 };
 const ZONE_SHORT_NAMES: Record<OutdoorZone, string> = {
   pond: '绒溪鱼塘',
@@ -1851,9 +1860,9 @@ export function PixelOutdoorWorld({
     if (zone === 'farm' && autoRes.offlineSettled && autoRes.harvestedCount > 0) {
       soundEngine.playSecretUnlock();
       setDialogue({
-        speaker: `🤖 农场一键托管收益结算！+${autoRes.netCoinsDelta} 🍯`,
+        speaker: `农场一键托管收益结算！+${autoRes.netCoinsDelta} 蜜罐币`,
         emoji: '🌾',
-        text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 🍯 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 🍯）！`,
+        text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 蜜罐币）！`,
       });
     } else if (zone === 'farm' && autoRes.events.length > 0) {
       pushFarmEvents(autoRes.events);
@@ -3186,26 +3195,26 @@ export function PixelOutdoorWorld({
       soundEngine.playClick();
       interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy, '#38bdf8', 10, '💧 清甜山泉浇灌！');
       setDialogue({
-        speaker: `像素农场 · ${res.crop.emoji} ${res.crop.name}`,
+        speaker: `像素农场 · ${res.crop.name}`,
         emoji: '💧',
         text:
           res.plot.stage === 1
             ? `浇了清甜山泉水，「${res.crop.name}」顺利抽叶进入成长阶段啦！预计还需 ${etaText} 成熟（整批周期 8 小时）～`
-            : `「${res.crop.name}」已经结出饱满果实！快点击收获赚取 ${res.crop.sellCoins} 🍯 蜜罐币！`,
+            : `「${res.crop.name}」已经结出饱满果实！快点击收获赚取 ${res.crop.sellCoins} 蜜罐币！`,
       });
     } else if (res.action === 'boosted') {
       soundEngine.playClick();
       interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy, '#7dd3fc', 10, '💧 加速生长 -30分！');
       setDialogue({
-        speaker: `像素农场 · 💧 贴心浇水加速 (-30分)`,
+        speaker: `像素农场 · 贴心浇水加速 (-30分)`,
         emoji: res.crop.emoji,
-        text: `给「${res.crop.name}」浇了一桶清甜山泉水，加速了 30 分钟生长！距离成熟预计还需 ${etaText}（开启🤖一键托管后离线也会按 8 小时周期自动收卖补种）。`,
+        text: `给「${res.crop.name}」浇了一桶清甜山泉水，加速了 30 分钟生长！距离成熟预计还需 ${etaText}（开启「一键托管」后离线也会按 8 小时周期自动收卖补种）。`,
       });
     } else if (res.action === 'already_watered') {
       soundEngine.playClick();
       interactionVfxRef.current.spawnFeedbackPill(plotCx, plotCy - 12, '🌱 土壤湿润润的～', '#86efac');
       setDialogue({
-        speaker: `像素农场 · ${res.crop.emoji} ${res.crop.name}`,
+        speaker: `像素农场 · ${res.crop.name}`,
         emoji: '🌱',
         text: `这块田本阶段已经浇过水啦～土壤湿润润的，距离成熟预计还需 ${etaText}（安装洒水器可提速 1.5× 哦）。`,
       });
@@ -3219,9 +3228,9 @@ export function PixelOutdoorWorld({
         `${res.crop.emoji} 丰收 +${res.coinsEarned}🍯!`
       );
       setDialogue({
-        speaker: `农场丰收！+${res.coinsEarned} 🍯`,
+        speaker: `农场丰收！+${res.coinsEarned} 蜜罐币`,
         emoji: res.crop.emoji,
-        text: `收获了成熟的「${res.crop.name}」（净赚 ${res.netCoins >= 0 ? `+${res.netCoins}` : res.netCoins} 🍯）！已自动补种下一茬作物（预计 ${etaText} 后成熟，累计丰收 ${res.state.totalHarvested} 次）`,
+        text: `收获了成熟的「${res.crop.name}」（净赚 ${res.netCoins >= 0 ? `+${res.netCoins}` : res.netCoins} 蜜罐币）！已自动补种下一茬作物（预计 ${etaText} 后成熟，累计丰收 ${res.state.totalHarvested} 次）`,
       });
     }
   };
@@ -3300,7 +3309,7 @@ export function PixelOutdoorWorld({
           `🔭 发现 ${star.name}！`
         );
         setDialogue({
-          speaker: `🔭 观星发现：${star.emoji} ${star.name}${res.isNew ? ` (NEW +${star.rewardCoins}🍯)` : ''}`,
+          speaker: `观星发现：${star.name}${res.isNew ? ` (NEW +${star.rewardCoins} 蜜罐币)` : ''}`,
           emoji: star.emoji,
           text: `${star.desc}（已点亮 ${res.meta.discoveredStars.length}/${STAR_CONSTELLATIONS.length} 个像素星座！${clueRes.newlyFound ? ` 顺便记下了星穹线索①！` : ''}）`,
         });
@@ -3346,11 +3355,11 @@ export function PixelOutdoorWorld({
           );
           setDialogue({
             speaker: reward.granted
-              ? `✨ 完美金黄烤棉花糖！+${reward.coinsEarned} 🍯`
-              : '✨ 完美金黄烤棉花糖！',
+              ? `完美金黄烤棉花糖！+${reward.coinsEarned} 蜜罐币`
+              : '完美金黄烤棉花糖！',
             emoji: '🍡',
             text: reward.granted
-              ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 🍯！`
+              ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 蜜罐币！`
               : `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦～（今日前 ${reward.dailyLimit} 次露营赏金已领完，随时可以继续免费烤棉花糖！）`,
           });
         } else {
@@ -3725,13 +3734,19 @@ export function PixelOutdoorWorld({
     }
     const isHovered = hovered === opts.id;
     if (!showAllTags && !isHovered) return null;
+    const cleanText = stripLeadingEmoji(opts.text)
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
     const fs = isHovered ? 4.4 : 4.0;
     const boxH = isHovered ? 9.2 : 8.4;
-    const boxW = measureCompactOutdoorTagWidth(opts.text, fs);
+    const boxW = measureCompactOutdoorTagWidth(cleanText, fs) + 5.5;
     const clampedX = Math.max(boxW / 2 + 8, Math.min(632 - boxW / 2, opts.cx));
     const fill = opts.fill ?? '#fef3c7';
     const stroke = opts.stroke ?? '#78350f';
     const textColor = opts.textColor ?? '#451a03';
+    const dotX = clampedX - boxW / 2 + 4.4;
+    const dotY = opts.y + boxH / 2;
     return (
       <g
         key={`otag-${opts.id}`}
@@ -3778,6 +3793,20 @@ export function PixelOutdoorWorld({
         />
         <rect x={clampedX - boxW / 2 + 0.9} y={opts.y + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
         <rect x={clampedX + boxW / 2 - 1.9} y={opts.y + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
+        {/* Crisp 4x4 pixel diamond accent dot */}
+        <polygon
+          points={`${dotX},${dotY - 2} ${dotX + 2},${dotY} ${dotX},${dotY + 2} ${dotX - 2},${dotY}`}
+          fill={stroke}
+          shapeRendering="crispEdges"
+        />
+        <rect
+          x={dotX - 0.65}
+          y={dotY - 0.65}
+          width={1.3}
+          height={1.3}
+          fill="#fde047"
+          shapeRendering="crispEdges"
+        />
         {opts.pointer !== false && (
           <polygon
             points={`${clampedX - 2.2},${opts.y + boxH} ${clampedX + 2.2},${opts.y + boxH} ${clampedX},${opts.y + boxH + 2.5}`}
@@ -3785,7 +3814,7 @@ export function PixelOutdoorWorld({
           />
         )}
         <text
-          x={clampedX}
+          x={clampedX + 2.2}
           y={opts.y + boxH * 0.69}
           textAnchor="middle"
           fontSize={fs}
@@ -3793,7 +3822,7 @@ export function PixelOutdoorWorld({
           fill={textColor}
           style={{ userSelect: 'none' }}
         >
-          {opts.text}
+          {cleanText}
         </text>
       </g>
     );
@@ -3977,8 +4006,8 @@ export function PixelOutdoorWorld({
                 cx: 322,
                 y: 184,
                 text: farmState.autoManaged
-                  ? `🤖 托管中·${getFarmGrowthSummary(farmState).shortLabel} +${farmState.autoEarnedCoins}🍯`
-                  : `🌾 ${getFarmGrowthSummary(farmState).shortLabel}·点击浇水`,
+                  ? `托管中·${getFarmGrowthSummary(farmState).shortLabel} +${farmState.autoEarnedCoins}币`
+                  : `${getFarmGrowthSummary(farmState).shortLabel}·点击浇水`,
                 fill: farmState.autoManaged ? '#dcfce7' : '#fef3c7',
                 stroke: farmState.autoManaged ? '#14532d' : '#78350f',
                 textColor: farmState.autoManaged ? '#14532d' : '#451a03',
@@ -4253,9 +4282,9 @@ export function PixelOutdoorWorld({
                 y: 214,
                 text: isRailwayUnlocked()
                   ? trainSkin === 'k404_express'
-                    ? '🪧 站牌: ⚡404专列'
-                    : '🪧 站牌: 🚂普通列车'
-                  : '🪧 站牌时刻表',
+                    ? '站牌: 404专列'
+                    : '站牌: 普通列车'
+                  : '站牌时刻表',
                 onClick: handleToggleStationSignboard,
               })}
 
@@ -4332,18 +4361,20 @@ export function PixelOutdoorWorld({
                     const isEerie = !cleared && skyMode === 'night';
                     const isK404Exp = cleared && trainSkin === 'k404_express';
                     const label = isEerie
-                      ? '🕯️ 点击登车 · 进入K404'
+                      ? '点击登车 · 进入K404'
                       : isK404Exp
-                        ? '⚡ 点击登车 · K404专列'
-                        : '🚂 点击登车 · 去海滨镇';
+                        ? '点击登车 · K404专列'
+                        : '点击登车 · 去海滨镇';
                     const fs = hovered === 'dockedTrain' ? 5.6 : 5.2;
                     const boxH = 12.5;
-                    const boxW = measureCompactOutdoorTagWidth(label, fs);
+                    const boxW = measureCompactOutdoorTagWidth(label, fs) + 6.5;
                     const cx = Math.min(632 - boxW / 2, 532);
                     const ty = 152;
                     const fillCol = isEerie ? '#2e1065' : isK404Exp ? '#1e1b4b' : '#ecfdf5';
                     const strokeCol = isEerie ? '#f43f5e' : isK404Exp ? '#facc15' : '#059669';
                     const textCol = isEerie ? '#fecdd3' : isK404Exp ? '#fef08a' : '#065f46';
+                    const dotX = cx - boxW / 2 + 5.2;
+                    const dotY = ty + boxH / 2;
                     return (
                       <g
                         className="anim-bob cursor-pointer"
@@ -4382,11 +4413,24 @@ export function PixelOutdoorWorld({
                           opacity="0.35"
                         />
                         <polygon
+                          points={`${dotX},${dotY - 2} ${dotX + 2},${dotY} ${dotX},${dotY + 2} ${dotX - 2},${dotY}`}
+                          fill={strokeCol}
+                          shapeRendering="crispEdges"
+                        />
+                        <rect
+                          x={dotX - 0.65}
+                          y={dotY - 0.65}
+                          width={1.3}
+                          height={1.3}
+                          fill="#fde047"
+                          shapeRendering="crispEdges"
+                        />
+                        <polygon
                           points={`${cx - 2.4},${ty + boxH} ${cx + 2.4},${ty + boxH} ${cx},${ty + boxH + 2.8}`}
                           fill={strokeCol}
                         />
                         <text
-                          x={cx}
+                          x={cx + 2.4}
                           y={ty + boxH * 0.7}
                           textAnchor="middle"
                           fontSize={fs}
@@ -4429,7 +4473,7 @@ export function PixelOutdoorWorld({
                 id: 'onsen',
                 cx: 220,
                 y: 172,
-                text: soaking ? '🧖 上岸自动穿衣' : '♨️ 步入泡汤(+12🍯)',
+                text: soaking ? '上岸自动穿衣' : '步入泡汤(+12币)',
                 onClick: handleToggleSoak,
               })}
               {/* Koi-Density Hinoki Onsen Rest Bench (drawn cx=444, groundY=272) */}
@@ -5081,9 +5125,10 @@ export function PixelOutdoorWorld({
                         soundEngine.playClick();
                         onDismissMenuBadge();
                       }}
-                      className="shrink-0 rounded-md border border-[#b98344]/70 bg-[#fff7dc] px-2 py-0.5 text-[10px] font-black text-[#6b3e1f] hover:bg-[#fde68a]"
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[#b98344]/70 bg-[#fff7dc] px-2 py-0.5 text-[10px] font-black text-[#6b3e1f] hover:bg-[#fde68a]"
                     >
-                      ✕ 消红点
+                      <X className="h-3 w-3" />
+                      <span>消红点</span>
                     </button>
                   )}
                 </div>
@@ -5413,7 +5458,10 @@ export function PixelOutdoorWorld({
           title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
           className="px-plate"
         >
-          <span>{ZONE_LABELS[zone]}</span>
+          <span className="inline-flex items-center gap-1">
+            <PixelUiIcon name={ZONE_ICONS[zone]} size={13} />
+            <span>{ZONE_LABELS[zone]}</span>
+          </span>
           <span className="opacity-45">·</span>
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name="honey" size={12} />
@@ -5492,7 +5540,10 @@ export function PixelOutdoorWorld({
           <div
             className="stardew-wood fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-3.5"
           >
-            <span className="truncate text-xs font-black text-[#451a03]">{activeAction.label}</span>
+            <PixelUiIcon name="sparkle" size={12} />
+            <span className="truncate text-xs font-black text-[#451a03]">
+              {stripLeadingEmoji(activeAction.label)}
+            </span>
             {activeAction.secondaryLabel && secondaryActionHandlerRef.current && (
               <button
                 type="button"
@@ -5502,7 +5553,7 @@ export function PixelOutdoorWorld({
                 }}
                 className="stardew-btn shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
               >
-                {activeAction.secondaryLabel}
+                {stripLeadingEmoji(activeAction.secondaryLabel)}
               </button>
             )}
             <button
@@ -5623,7 +5674,7 @@ export function PixelOutdoorWorld({
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 border-b border-[#b07b3c]/45 pb-1">
                 <span className="truncate text-xs font-black tracking-wide text-[#7c370f]">
-                  {dialogue.speaker}
+                  {stripLeadingEmoji(dialogue.speaker)}
                 </span>
                 <span className="anim-bob shrink-0 text-[10px] font-black text-[#8c4a18]">
                   {dialogueTyping ? '▸ 跳过' : '▼ 关闭'}
@@ -5679,7 +5730,8 @@ export function PixelOutdoorWorld({
                   }}
                   className="stardew-btn mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-black"
                 >
-                  {dialogue.actionLabel}
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>{stripLeadingEmoji(dialogue.actionLabel)}</span>
                 </button>
               )}
             </div>
@@ -5716,11 +5768,11 @@ export function PixelOutdoorWorld({
             if (res.ok && !res.alreadyOwned) {
               soundEngine.playSecretUnlock();
               setDialogue({
-                speaker: '💧 自动山泉洒水器已安装！',
+                speaker: '自动山泉洒水器已安装！',
                 emoji: '✨',
                 text: res.state.autoManaged
                   ? '洒水器已与「一键托管」联动生效，托管速度提升 1.5×，躺着赚蜜罐币更快啦！'
-                  : '以后在农场里每 8 秒就会自动浇水催熟；搭配旁边的「🤖 一键托管」还能享 1.5× 极速全自动种收卖哦！',
+                  : '以后在农场里每 8 秒就会自动浇水催熟；搭配旁边的「一键托管」还能享 1.5× 极速全自动种收卖哦！',
               });
             }
           }}
@@ -5737,7 +5789,7 @@ export function PixelOutdoorWorld({
         onFishCaught={(fishName, coins) => {
           setHoneyCoins(getTownHoneyCoins());
           setDialogue({
-            speaker: `🎣 钓获 ${fishName}！+${coins} 🍯`,
+            speaker: `钓获 ${fishName}！+${coins} 蜜罐币`,
             emoji: '🐟',
             text: `太棒啦！成功钓起「${fishName}」并赚得 +${coins} 蜜罐币！可以继续挑战解锁全部 16 种鱼类图鉴～`,
           });
@@ -5762,7 +5814,7 @@ export function PixelOutdoorWorld({
             >
               <div className="px-modal-head">
                 <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
-                  <span>🦉</span>
+                  <PixelUiIcon name="compass" size={16} />
                   <span>{cleared ? '站长阿彻 · 铁路售票处' : '售票员阿彻 · 森林车站'}</span>
                 </div>
                 <button
@@ -5786,10 +5838,11 @@ export function PixelOutdoorWorld({
               {/* Train Skin Switcher Bar (Unlocked after K404 side-quest!) */}
               {cleared && (
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-fuchsia-400/50 bg-fuchsia-950/35 px-3 py-2">
-                  <div className="text-[11px] font-bold text-fuchsia-100">
-                    🚂 当前乘车涂装：
-                    <span className="ml-1 text-amber-300">
-                      {activeSkin === 'k404_express' ? '⚡ K404 星穹幻影专列（炫酷版）' : '🚂 经典田园观光列车'}
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold text-fuchsia-100">
+                    <PixelUiIcon name="map" size={13} />
+                    <span>当前乘车涂装：</span>
+                    <span className="ml-0.5 text-amber-300">
+                      {activeSkin === 'k404_express' ? 'K404 星穹幻影专列（炫酷版）' : '经典田园观光列车'}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -5800,13 +5853,14 @@ export function PixelOutdoorWorld({
                         setEquippedTrainSkin('normal');
                         setTrainSkin('normal');
                       }}
-                      className={`rounded-lg border px-2 py-1 text-[10px] font-black transition ${
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-black transition ${
                         activeSkin === 'normal'
                           ? 'border-sky-300 bg-sky-600 text-white'
                           : 'border-slate-600 bg-slate-900 text-slate-300 hover:border-sky-400'
                       }`}
                     >
-                      🚂 普通列车
+                      <PixelUiIcon name="compass" size={12} />
+                      <span>普通列车</span>
                     </button>
                     <button
                       type="button"
@@ -5815,13 +5869,14 @@ export function PixelOutdoorWorld({
                         setEquippedTrainSkin('k404_express');
                         setTrainSkin('k404_express');
                       }}
-                      className={`rounded-lg border px-2 py-1 text-[10px] font-black transition ${
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-black transition ${
                         activeSkin === 'k404_express'
                           ? 'border-amber-300 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white'
                           : 'border-slate-600 bg-slate-900 text-slate-300 hover:border-fuchsia-400'
                       }`}
                     >
-                      ⚡ K404 炫酷专列
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>K404 炫酷专列</span>
                     </button>
                   </div>
                 </div>
@@ -5829,8 +5884,9 @@ export function PixelOutdoorWorld({
 
               <div className="mt-3 max-h-[54vh] space-y-2.5 overflow-y-auto pr-1">
                 {/* FEDERATION RAIL NETWORK: 4 OPEN DESTINATION TOWNS */}
-                <div className="text-[11px] font-black tracking-wide text-amber-300/90">
-                  🚆 绒星联邦铁路网 · 选择乘车目的地（全线免费发车）
+                <div className="inline-flex items-center gap-1 text-[11px] font-black tracking-wide text-amber-300/90">
+                  <PixelUiIcon name="map" size={13} />
+                  <span>绒星联邦铁路网 · 选择乘车目的地（全线免费发车）</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {/* 1. Seaside Town */}
@@ -5843,8 +5899,8 @@ export function PixelOutdoorWorld({
                     }}
                     className="flex items-start gap-2.5 border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-cyan-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-cyan-400/40 bg-cyan-900/40 text-xl">
-                      🌊
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-cyan-400/40 bg-cyan-900/40">
+                      <PixelUiIcon name="summer" size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
@@ -5869,8 +5925,8 @@ export function PixelOutdoorWorld({
                     }}
                     className="flex items-start gap-2.5 border-2 border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-sky-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-sky-400/40 bg-sky-900/40 text-xl">
-                      ❄️
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-sky-400/40 bg-sky-900/40">
+                      <PixelUiIcon name="winter" size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
@@ -5895,8 +5951,8 @@ export function PixelOutdoorWorld({
                     }}
                     className="flex items-start gap-2.5 border-2 border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 p-2.5 text-left transition hover:border-orange-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-orange-400/40 bg-orange-900/40 text-xl">
-                      🍁
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-orange-400/40 bg-orange-900/40">
+                      <PixelUiIcon name="autumn" size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
@@ -5921,8 +5977,8 @@ export function PixelOutdoorWorld({
                     }}
                     className="flex items-start gap-2.5 border-2 border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 p-2.5 text-left transition hover:border-teal-300 hover:brightness-110"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-teal-400/40 bg-teal-900/40 text-xl">
-                      🏝️
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-teal-400/40 bg-teal-900/40">
+                      <PixelUiIcon name="sun" size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
@@ -5949,8 +6005,8 @@ export function PixelOutdoorWorld({
                     }}
                     className="flex w-full items-start gap-3 border-2 border-amber-400/80 bg-gradient-to-r from-violet-950/90 via-fuchsia-950/80 to-indigo-950/90 p-3 text-left transition hover:border-amber-300 hover:brightness-110"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-amber-300/60 bg-violet-900/60 text-2xl">
-                      ✨
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-amber-300/60 bg-violet-900/60">
+                      <PixelUiIcon name="sparkle" size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -5962,7 +6018,7 @@ export function PixelOutdoorWorld({
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] leading-relaxed text-fuchsia-100/85">
-                        净化后的紫金丝绒星穹观景车厢！全景极光星海车窗、复古星辉留声机，每日免费品尝星穹特调饮品（+12 🍯）！
+                        净化后的紫金丝绒星穹观景车厢！全景极光星海车窗、复古星辉留声机，每日免费品尝星穹特调饮品（+12 蜜罐币）！
                       </p>
                     </div>
                   </button>
@@ -5978,8 +6034,8 @@ export function PixelOutdoorWorld({
                   }}
                   className="flex w-full items-start gap-3 border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 p-3 text-left transition hover:border-rose-400 hover:brightness-110"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-rose-400/50 bg-rose-900/50 text-2xl">
-                    🚂
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-rose-400/50 bg-rose-900/50">
+                    <PixelUiIcon name="skull" size={22} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -5994,10 +6050,19 @@ export function PixelOutdoorWorld({
                       高自由度中式微恐规则怪谈支线（不卡主线进度、无贴脸吓人）· 6 节可漫步车厢、真假守则推理与 3 重结局。
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-bold text-amber-200/90">
-                      <span>📖 异常档案 {trainSave.discoveredAnomalies.length}/18</span>
-                      <span>🏆 结局 {trainSave.unlockedEndings.length}/3</span>
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="book" size={12} />
+                        <span>异常档案 {trainSave.discoveredAnomalies.length}/18</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="trophy" size={12} />
+                        <span>结局 {trainSave.unlockedEndings.length}/3</span>
+                      </span>
                       {trainSave.checkpointCarriage > 0 && (
-                        <span>🔖 检查点：0{trainSave.checkpointCarriage + 1}号车厢</span>
+                        <span className="inline-flex items-center gap-1">
+                          <PixelUiIcon name="map" size={12} />
+                          <span>检查点：0{trainSave.checkpointCarriage + 1}号车厢</span>
+                        </span>
                       )}
                     </div>
                   </div>
@@ -6014,7 +6079,7 @@ export function PixelOutdoorWorld({
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/60 px-2.5 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-900/70"
                   >
-                    <span>🔔</span>
+                    <PixelUiIcon name="sparkle" size={13} />
                     <span>{!cleared && isNight ? '摇铃召唤 K404' : '摇铃看车进站'}</span>
                   </button>
                   {!cleared && !isNight && (
@@ -6027,7 +6092,7 @@ export function PixelOutdoorWorld({
                       className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/50 bg-indigo-950/60 px-2.5 py-1.5 text-xs font-black text-indigo-200 hover:bg-indigo-900/70"
                       title="切换昼夜时间（夜晚摇铃会召唤 K404 午夜列车）"
                     >
-                      <span>🌙</span>
+                      <PixelUiIcon name="sunset" size={13} />
                       <span>切换时间</span>
                     </button>
                   )}

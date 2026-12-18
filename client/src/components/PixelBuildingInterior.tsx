@@ -43,6 +43,7 @@ import { FriendGiftBar } from './FriendGiftBar';
 import {
   PixelPortrait,
   PixelTypewriterText,
+  stripLeadingEmoji,
   type PortraitExpression,
 } from './PixelPortrait';
 import {
@@ -1437,8 +1438,8 @@ export function PixelBuildingInterior({
                 : 'fortress';
   const residentSummary =
     buildingId === 'tavern_interior'
-      ? tavernPatrons.map((n) => `${n.emoji}${n.shortName}`).join(' · ')
-      : npcs.map((n) => `${n.emoji}${n.shortName}`).join(' · ');
+      ? tavernPatrons.map((n) => n.shortName).join(' · ')
+      : npcs.map((n) => n.shortName).join(' · ');
 
   // Hide prop tag while seated/sipping so floating labels NEVER cover the seated character's face!
   // Also skip static overhead SVG tags for NPCs (they already have a crisp canvas nameplate below
@@ -1527,21 +1528,24 @@ export function PixelBuildingInterior({
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
               const useDetail = isFocused && (!showAllTags || sp.kind === 'npc');
-              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
-              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+              const titleText = stripLeadingEmoji(useDetail ? sp.label : sp.shortLabel);
+              const hintText = stripLeadingEmoji(isNear ? '按 E / 点击互动' : sp.subLabel);
 
               const titleFs = useDetail ? 4.8 : 4.2;
               const hintFs = 3.8;
               const boxW = Math.min(
-                useDetail ? 92 : 56,
+                useDetail ? 96 : 62,
                 Math.max(
-                  measureCompactTagWidth(titleText, titleFs),
-                  useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
+                  measureCompactTagWidth(titleText, titleFs) + 6,
+                  useDetail ? measureCompactTagWidth(hintText, hintFs) + 4 : 0
                 )
               );
               const boxH = useDetail ? 14.2 : 9.0;
               const cx = Math.max(boxW / 2 + 5, Math.min(INTERIOR_W - boxW / 2 - 5, sp.tagX));
               const ty = Math.max(6, Math.min(INTERIOR_H - boxH - 6, sp.tagY));
+              const accentCol = isFocused ? sp.accent : meta.accentHex;
+              const dotX = cx - boxW / 2 + 4.4;
+              const dotY = ty + (useDetail ? 4.6 : boxH / 2);
 
               return (
                 <g
@@ -1559,7 +1563,7 @@ export function PixelBuildingInterior({
                     y={ty + 1.1}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill="#080c18"
                     opacity="0.58"
                   />
@@ -1568,18 +1572,32 @@ export function PixelBuildingInterior({
                     y={ty}
                     width={boxW}
                     height={boxH}
-                    rx="3"
+                    rx="0"
                     fill="#14182b"
                     fillOpacity={isFocused ? '0.96' : '0.86'}
-                    stroke={isFocused ? sp.accent : meta.accentHex}
+                    stroke={accentCol}
                     strokeWidth={isFocused ? '1.05' : '0.65'}
+                  />
+                  {/* Crisp 4x4 pixel diamond accent dot */}
+                  <polygon
+                    points={`${dotX},${dotY - 2} ${dotX + 2},${dotY} ${dotX},${dotY + 2} ${dotX - 2},${dotY}`}
+                    fill={accentCol}
+                    shapeRendering="crispEdges"
+                  />
+                  <rect
+                    x={dotX - 0.65}
+                    y={dotY - 0.65}
+                    width={1.3}
+                    height={1.3}
+                    fill="#fef9c3"
+                    shapeRendering="crispEdges"
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
-                    fill={isFocused ? sp.accent : meta.accentHex}
+                    fill={accentCol}
                   />
                   <text
-                    x={cx}
+                    x={cx + 2.2}
                     y={ty + (useDetail ? 6.0 : 5.9)}
                     textAnchor="middle"
                     fontSize={titleFs}
@@ -1616,8 +1634,9 @@ export function PixelBuildingInterior({
       {!activeNpcDialog && !logbookModalOpen && playerAction && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <PixelUiIcon name="sparkle" size={12} />
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
-              {playerAction.label}
+              {stripLeadingEmoji(playerAction.label)}
             </span>
             {playerAction.secondaryLabel && (
               <button
@@ -1625,7 +1644,7 @@ export function PixelBuildingInterior({
                 onClick={handleSecondaryAction}
                 className="px-btn px-btn-accent"
               >
-                {playerAction.secondaryLabel}
+                {stripLeadingEmoji(playerAction.secondaryLabel)}
               </button>
             )}
             {playerAction.durationMs === undefined && (
@@ -1648,7 +1667,7 @@ export function PixelBuildingInterior({
       {toastMsg && !playerAction && !activeNpcDialog && !logbookModalOpen && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,480px)] -translate-x-1/2">
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
-            {toastMsg}
+            {stripLeadingEmoji(toastMsg)}
           </div>
         </div>
       )}
@@ -1737,9 +1756,10 @@ export function PixelBuildingInterior({
                 setTavernBoardOpen(true);
               }}
               title="点击查看凌巽实时行踪、酒馆酒客与每日冒险者委托"
-              className="px-btn hidden max-w-[220px] truncate px-2 py-1 text-[10px] font-black text-teal-200 sm:inline-flex"
+              className="px-btn hidden max-w-[220px] items-center gap-1 truncate px-2 py-1 text-[10px] font-black text-teal-200 sm:inline-flex"
             >
-              {livingSnapshot.lingxunStatusLabel}
+              <PixelUiIcon name="compass" size={12} />
+              <span className="truncate">{stripLeadingEmoji(livingSnapshot.lingxunStatusLabel)}</span>
             </button>
           )}
 
@@ -1920,9 +1940,10 @@ export function PixelBuildingInterior({
                         onTriggerSpecial(specialId);
                       }
                     }}
-                    className="px-btn px-btn-accent px-3 py-1.5 text-xs"
+                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                   >
-                    <span>{activeNpcDialog.npc.specialAction.label}</span>
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>{stripLeadingEmoji(activeNpcDialog.npc.specialAction.label)}</span>
                   </button>
                 )}
 
@@ -1997,8 +2018,11 @@ export function PixelBuildingInterior({
               {/* Live Lingxun & Tavern Patrons Status */}
               <div className="px-card space-y-2 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-black text-amber-900">
-                    🌬️ 此刻小镇活态行踪（{skyMode === 'night' ? '夜晚·酒馆热闹时段' : skyMode === 'sunset' ? '黄昏·陆续入座' : '白天·自由闲逛'}）
+                  <span className="inline-flex items-center gap-1 text-xs font-black text-amber-900">
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>
+                      此刻小镇活态行踪（{skyMode === 'night' ? '夜晚·酒馆热闹时段' : skyMode === 'sunset' ? '黄昏·陆续入座' : '白天·自由闲逛'}）
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -2006,7 +2030,7 @@ export function PixelBuildingInterior({
                       soundEngine.playClick();
                       bumpLivingWorldMood();
                       setLivingSnapshot(getLivingWorldSnapshot(skyMode));
-                      showToast('🌬️ 一阵清风拂过风语酒馆，镇民与凌巽各自换了新去处～');
+                      showToast('一阵清风拂过风语酒馆，镇民与凌巽各自换了新去处～');
                     }}
                     className="px-btn inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-black"
                   >
@@ -2015,13 +2039,16 @@ export function PixelBuildingInterior({
                   </button>
                 </div>
                 <div className="border border-amber-900/25 bg-teal-50/90 px-2.5 py-1.5 text-xs font-black text-teal-950">
-                  {livingSnapshot.lingxunStatusLabel}
+                  {stripLeadingEmoji(livingSnapshot.lingxunStatusLabel)}
                 </div>
-                <div className="text-[11px] font-bold text-amber-950/90">
-                  🍺 当前在馆内喝酒/看板的客人：
-                  {tavernPatrons.length > 0
-                    ? tavernPatrons.map((p) => `${p.emoji}${p.shortName}(${p.drinkName})`).join('、')
-                    : '暂时清静'}
+                <div className="flex flex-wrap items-center gap-1 text-[11px] font-bold text-amber-950/90">
+                  <PixelUiIcon name="hall" size={12} />
+                  <span>
+                    当前在馆内喝酒/看板的客人：
+                    {tavernPatrons.length > 0
+                      ? tavernPatrons.map((p) => `${p.shortName}(${p.drinkName})`).join('、')
+                      : '暂时清静'}
+                  </span>
                 </div>
               </div>
 
@@ -2061,7 +2088,7 @@ export function PixelBuildingInterior({
                             } catch {
                               // ignore storage quota
                             }
-                            vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `📜 完成委托 +${c.reward}🍯！`);
+                            vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `完成委托 +${c.reward} 蜜罐币！`);
                           }}
                           className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black ${
                             done ? 'opacity-55' : 'px-btn-accent'

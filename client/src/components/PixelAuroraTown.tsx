@@ -42,6 +42,7 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
+import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { soundEngine } from '../lib/sound';
 import { getLivingWorldSnapshot } from '../lib/livingNpcSchedule';
@@ -308,8 +309,8 @@ export function PixelAuroraTown({
           facing: 'left',
           startedAt: now,
           cupColor: '#7c2d12',
-          label: '☕ 霜糖热可可木屋暖手中',
-          secondaryLabel: '🦊 和霜糖聊聊',
+          label: '霜糖热可可木屋暖手中',
+          secondaryLabel: '和霜糖聊聊',
           propId: 'cocoaStall',
         });
 
@@ -338,8 +339,8 @@ export function PixelAuroraTown({
           y: 310,
           facing: 'right',
           startedAt: now,
-          label: '🪑 冰湖畔赏极光',
-          secondaryLabel: '❄️ 堆小雪人',
+          label: '冰湖畔赏极光',
+          secondaryLabel: '堆小雪人',
           propId: 'iceBench',
         });
         vfxRef.current.spawnFeedbackPill(318, 270, '🌌 静坐冰湖畔，仰望翡翠极光～', '#67e8f9');
@@ -367,7 +368,7 @@ export function PixelAuroraTown({
           facing: 'right',
           startedAt: now,
           durationMs: 920,
-          label: '🔔 敲响雪松祈愿铜钟',
+          label: '敲响雪松祈愿铜钟',
           propId: 'auroraBell',
         });
         vfxRef.current.spawnBellWave(454, 166, '🔔 铛——雪松祈愿钟声回荡极光山谷！');
@@ -389,7 +390,7 @@ export function PixelAuroraTown({
           facing: 'right',
           startedAt: now,
           durationMs: 880,
-          label: '⛄ 轻拍红围巾小雪人',
+          label: '轻拍红围巾小雪人',
           propId: 'snowman',
         });
         vfxRef.current.spawnHeartBurst(254, 302, 8, '⛄ 红围巾随风扬起，雪人超开心！');
@@ -795,8 +796,31 @@ export function PixelAuroraTown({
             manorCleared: manorClearedRef.current,
           });
 
-          // 2. Y-sorted foreground props, exclusive outdoor NPCs, companion pet & interactive player!
+          // 1b. Stepped pixel aurora icy lake shimmer strictly clipped inside the crystal ice basin (0px snow/boulder bleed!)
           const tSec = now / 1000;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.55 : 0.45;
+          ctx.beginPath();
+          ctx.ellipse(328, 242, 56, 18, 0, 0, Math.PI * 2);
+          ctx.clip();
+          drawSteppedPixelWaterSurface(
+            ctx,
+            {
+              x: 272,
+              y: 224,
+              w: 112,
+              h: 36,
+              archetype: 'onsen',
+              swashHeight: 0,
+              pxSize: 2,
+              flowDir: 0,
+            },
+            tSec
+          );
+          ctx.restore();
+
+          // 2. Y-sorted foreground props, exclusive outdoor NPCs, companion pet & interactive player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
           const drawables: Array<{ y: number; draw: () => void }> = [
             // Exclusive NPC #3: 企鹅滑冰教练「圆滚滚」 gliding on Starlight Frozen Lake
@@ -879,7 +903,7 @@ export function PixelAuroraTown({
                 });
                 ctx.save();
                 ctx.font = 'bold 9px "ArkPixel", monospace';
-                const tag = '🪽 萧羽';
+                const tag = '萧羽';
                 const tw = Math.ceil(ctx.measureText(tag).width);
                 const bx = Math.round(xy.x - (tw + 8) / 2);
                 const by = Math.round(xy.y - 62);
@@ -1070,7 +1094,7 @@ export function PixelAuroraTown({
                 handleRangerClick();
               }}
             >
-              <title>🐻‍❄️ 巡林熊 · 冰岩（按 E / 点击对话）</title>
+              <title>巡林熊 · 冰岩（按 E / 点击对话）</title>
             </rect>
 
             {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
@@ -1080,13 +1104,12 @@ export function PixelAuroraTown({
               const isFocused = isHover || (!hoveredId && isNear);
               const useDetail = isFocused && !showAllTags;
               const isPurifiedManor = sp.id === 'snowstormManor' && manorCleared;
-              const tagEmoji = isPurifiedManor ? '✨' : sp.emoji;
               const tagLabel = isPurifiedManor ? '雪松暖庄（已净化）' : sp.label;
               const tagShort = isPurifiedManor ? '雪松暖庄（已净化）' : sp.shortLabel;
               const tagSub = isPurifiedManor ? '重温《雪松古堡密室录》' : sp.subLabel;
               const tagAccent = isPurifiedManor ? '#fbbf24' : sp.accent;
 
-              const titleText = useDetail ? `${tagEmoji} ${tagLabel}` : `${tagEmoji} ${tagShort}`;
+              const titleText = useDetail ? tagLabel : tagShort;
               const hintText = isNear ? '按 E / 点击互动' : tagSub;
 
               const titleFs = useDetail ? 6.2 : 5.4;
@@ -1207,7 +1230,7 @@ export function PixelAuroraTown({
                   fill="#fef3c7"
                   style={{ userSelect: 'none' }}
                 >
-                  🐻‍❄️ 巡林熊 · 冰岩
+                  巡林熊 · 冰岩
                 </text>
                 <text
                   x={490}
@@ -1233,16 +1256,18 @@ export function PixelAuroraTown({
       {playerAction && !activePanel && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
-              {playerAction.label}
+            <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+              <PixelUiIcon name="winter" size={13} />
+              <span>{playerAction.label}</span>
             </span>
             {playerAction.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="px-btn px-btn-accent"
+                className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
-                {playerAction.secondaryLabel}
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>{playerAction.secondaryLabel}</span>
               </button>
             )}
             {playerAction.durationMs === undefined && (
@@ -1376,7 +1401,7 @@ export function PixelAuroraTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🦊</span>
+                <PixelUiIcon name="paw" size={15} />
                 <span>霜糖热可可木屋 · 店主「霜糖」</span>
               </div>
               <button
@@ -1391,7 +1416,7 @@ export function PixelAuroraTown({
 
             <div className="space-y-3 p-4 text-[var(--px-fg)]">
               <p className="px-card px-3 py-2 text-xs leading-relaxed font-bold">
-                🦊 霜糖：{AURORA_NPCS.frost_fox.intro}
+                霜糖：{AURORA_NPCS.frost_fox.intro}
               </p>
 
               <div className="space-y-2">
@@ -1411,7 +1436,7 @@ export function PixelAuroraTown({
                         picked ? 'ring-2 ring-[var(--px-accent)]' : ''
                       }`}
                     >
-                      <span className="mt-0.5 text-xl">{treat.emoji}</span>
+                      <PixelUiIcon name="winter" size={16} className="mt-0.5" />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-black text-[var(--px-fg)]">{treat.name}</div>
                         <div className="mt-0.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">

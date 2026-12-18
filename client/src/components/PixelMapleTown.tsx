@@ -45,6 +45,7 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
+import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { soundEngine } from '../lib/sound';
@@ -297,8 +298,8 @@ export function PixelMapleTown({
           facing: 'left',
           startedAt: now,
           cupColor: '#15803d',
-          label: '🍡 品尝热抹茶与鲷鱼烧中',
-          secondaryLabel: '🐕 和团子丸聊聊',
+          label: '品尝热抹茶与鲷鱼烧中',
+          secondaryLabel: '和团子丸聊聊',
           propId: 'taiyakiStall',
         });
 
@@ -327,8 +328,8 @@ export function PixelMapleTown({
           y: 316,
           facing: 'right',
           startedAt: now,
-          label: '🪑 桥畔赏枫听溪',
-          secondaryLabel: '🍁 轻摇红枫树',
+          label: '桥畔赏枫听溪',
+          secondaryLabel: '轻摇红枫树',
           propId: 'mapleBench',
         });
         vfxRef.current.spawnFeedbackPill(222, 276, '🍁 桥畔小坐，静观锦鲤戏溪～', '#fbbf24');
@@ -357,7 +358,7 @@ export function PixelMapleTown({
           facing: 'right',
           startedAt: now,
           durationMs: 920,
-          label: '🎋 挂上心愿绘马祈福中',
+          label: '挂上心愿绘马祈福中',
           propId: 'emaRack',
         });
         vfxRef.current.spawnBellWave(476, 218, '🎋 挂上心愿绘马！好运常伴✨');
@@ -736,8 +737,44 @@ export function PixelMapleTown({
             mapleParadeCleared: mapleParadeClearedRef.current,
           });
 
-          // 2. Y-sorted foreground props, exclusive outdoor NPCs, front bridge rail, pet & player!
+          // 1b. Stepped pixel koi creek ripples strictly inside stone embankments above & below the vermilion drum bridge (0px dry-bleed!)
           const tSec = now / 1000;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.65 : 0.82;
+          // Upper creek channel above drum bridge
+          drawSteppedPixelWaterSurface(
+            ctx,
+            {
+              x: 286,
+              y: 206,
+              w: 60,
+              h: 38,
+              archetype: 'pond',
+              swashHeight: 0,
+              pxSize: 2,
+              flowDir: 0,
+            },
+            tSec
+          );
+          // Lower creek channel beneath drum bridge
+          drawSteppedPixelWaterSurface(
+            ctx,
+            {
+              x: 286,
+              y: 308,
+              w: 60,
+              h: 48,
+              archetype: 'pond',
+              swashHeight: 0,
+              pxSize: 2,
+              flowDir: 0,
+            },
+            tSec
+          );
+          ctx.restore();
+
+          // 2. Y-sorted foreground props, exclusive outdoor NPCs, front bridge rail, pet & player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
           const drawables: Array<{ y: number; draw: () => void }> = [
             // Exclusive NPC #3: 浣熊纸伞匠「油纸君」 painting crimson wagasa near the bridge
@@ -924,9 +961,9 @@ export function PixelMapleTown({
               const tooltipText =
                 sp.id === 'lanternParadeGate'
                   ? mapleParadeCleared
-                    ? '✨ 赤枫祈愿鸟居（已净化）'
-                    : '⛩️ 百鬼鸟居（异象封印）'
-                  : `${sp.emoji} ${sp.label}`;
+                    ? '赤枫祈愿鸟居（已净化）'
+                    : '百鬼鸟居（异象封印）'
+                  : sp.label;
               return (
                 <rect
                   key={sp.id}
@@ -967,7 +1004,7 @@ export function PixelMapleTown({
                 handleFoxMikoClick();
               }}
             >
-              <title>🦊 赤狐巫女 · 绯樱</title>
+              <title>赤狐巫女 · 绯樱</title>
             </rect>
 
             {hoveredId === 'fox_miko' && !playerAction && (
@@ -994,7 +1031,7 @@ export function PixelMapleTown({
                   fill="#fff7ed"
                   style={{ userSelect: 'none' }}
                 >
-                  🦊 绯樱 · 对话
+                  绯樱 · 对话
                 </text>
               </g>
             )}
@@ -1006,7 +1043,6 @@ export function PixelMapleTown({
               const isFocused = isHover || (!hoveredId && isNear);
               const isTorii = sp.id === 'lanternParadeGate';
               const useDetail = isHover || (isFocused && !showAllTags);
-              const resolvedEmoji = isTorii ? (mapleParadeCleared ? '✨' : '⛩️') : sp.emoji;
               const resolvedLabel = isTorii
                 ? mapleParadeCleared
                   ? '赤枫祈愿鸟居（已净化）'
@@ -1027,11 +1063,7 @@ export function PixelMapleTown({
                   ? '#fbbf24'
                   : '#ef4444'
                 : sp.accent;
-              const titleText = useDetail
-                ? `${resolvedEmoji} ${resolvedLabel}`
-                : isTorii
-                  ? `${resolvedEmoji} ${resolvedShortLabel}`
-                  : `${resolvedEmoji}${resolvedShortLabel}`;
+              const titleText = useDetail ? resolvedLabel : resolvedShortLabel;
               const hintText = isNear ? '按 E / 点击互动' : resolvedSubLabel;
 
               const titleFs = useDetail ? 6.0 : isTorii ? 5.0 : 5.4;
@@ -1058,7 +1090,7 @@ export function PixelMapleTown({
                     handleHotspotClick(sp, true);
                   }}
                 >
-                  <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
+                  <title>{resolvedLabel}</title>
                   <rect
                     x={cx - boxW / 2 + 1.1}
                     y={ty + 1.2}
@@ -1129,16 +1161,18 @@ export function PixelMapleTown({
       {playerAction && !activePanel && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
-            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
-              {playerAction.label}
+            <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
+              <PixelUiIcon name="autumn" size={13} />
+              <span>{playerAction.label}</span>
             </span>
             {playerAction.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="px-btn px-btn-accent"
+                className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
-                {playerAction.secondaryLabel}
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>{playerAction.secondaryLabel}</span>
               </button>
             )}
             {playerAction.durationMs === undefined && (
@@ -1272,7 +1306,7 @@ export function PixelMapleTown({
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <span>🐕</span>
+                <PixelUiIcon name="paw" size={15} />
                 <span>团子丸鲷鱼烧抹茶摊 · 「团子丸」</span>
               </div>
               <button
@@ -1287,7 +1321,7 @@ export function PixelMapleTown({
 
             <div className="space-y-3 p-4 text-[var(--px-fg)]">
               <p className="px-card px-3 py-2 text-xs leading-relaxed font-bold">
-                🐕 团子丸：{MAPLE_NPCS.shiba_chef.intro}
+                团子丸：{MAPLE_NPCS.shiba_chef.intro}
               </p>
 
               <div className="space-y-2">
@@ -1307,7 +1341,7 @@ export function PixelMapleTown({
                         picked ? 'ring-2 ring-[var(--px-accent)]' : ''
                       }`}
                     >
-                      <span className="mt-0.5 text-xl">{treat.emoji}</span>
+                      <PixelUiIcon name="autumn" size={16} className="mt-0.5" />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-black text-[var(--px-fg)]">{treat.name}</div>
                         <div className="mt-0.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">
@@ -1565,7 +1599,7 @@ export function PixelMapleTown({
                             picked ? 'ring-2 ring-[var(--px-accent)]' : ''
                           }`}
                         >
-                          <span className="text-lg">{work.emoji}</span>
+                          <PixelUiIcon name="autumn" size={16} className="mt-0.5" />
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-black text-[var(--px-fg)]">{work.name}</div>
                             <div className="text-[11px] leading-snug font-semibold text-[var(--px-muted)]">

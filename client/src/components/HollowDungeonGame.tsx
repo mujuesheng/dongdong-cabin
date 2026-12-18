@@ -17,7 +17,12 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+} from '../lib/gameSettings';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import {
@@ -331,6 +336,58 @@ import {
 } from '../lib/weaponSpecialThemes';
 
 export type { FurryWeaponId as WeaponId };
+
+function getClassPixelIcon(classId: FurryClassId): PixelUiIconName {
+  switch (classId) {
+    case 'ranger':
+      return 'bow';
+    case 'mage':
+      return 'wand';
+    case 'summoner':
+      return 'paw';
+    case 'student':
+      return 'book';
+    case 'warrior':
+    default:
+      return 'sword';
+  }
+}
+
+function getWeaponPixelIcon(w: Pick<FurryWeaponDef, 'classId' | 'weaponShape'>): PixelUiIconName {
+  if (w.weaponShape === 'bow') return 'bow';
+  if (w.weaponShape === 'staff' || w.weaponShape === 'tome') return 'wand';
+  return getClassPixelIcon(w.classId);
+}
+
+function getRelicPixelIcon(rarity: string): PixelUiIconName {
+  if (rarity === 'legendary') return 'crown';
+  if (rarity === 'epic') return 'sparkle';
+  if (rarity === 'rare') return 'star';
+  return 'treasure';
+}
+
+function getTalentPixelIcon(key: TalentKey, classId: FurryClassId): PixelUiIconName {
+  if (key === 'summonMastery') return getClassPixelIcon(classId);
+  if (key === 'weaponPower') return 'sword';
+  if (key === 'critFocus') return 'star';
+  if (key === 'vitality') return 'heart';
+  return 'sparkle';
+}
+
+function getPopupPixelIcon(emoji: string): PixelUiIconName {
+  if (emoji.includes('🏆')) return 'trophy';
+  if (emoji.includes('🏛')) return 'hall';
+  if (emoji.includes('👑')) return 'crown';
+  if (emoji.includes('✨')) return 'sparkle';
+  return 'star';
+}
+
+function stripUiEmojis(text: string): string {
+  return text
+    .replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 function resolvePixelFxPaletteFromColor(hex?: string): PixelFxPaletteName | undefined {
   if (!hex || !hex.startsWith('#') || hex.length < 7) return undefined;
@@ -792,27 +849,27 @@ interface EndlessAffixDef {
 const ENDLESS_AFFIXES: readonly EndlessAffixDef[] = [
   {
     id: 'frenzy',
-    name: '⚡ 狂暴加速',
+    name: '狂暴加速',
     desc: '敌人移速 +18%，金币掉落 +30%！',
   },
   {
     id: 'armored',
-    name: '🛡️ 铁壁精英',
+    name: '铁壁精英',
     desc: '敌人生命 +25%，通关必出史诗/传奇高阶武器选项！',
   },
   {
     id: 'golden',
-    name: '💎 黄金宝库',
-    desc: '金币掉落 +100%，通关额外奖励 +12 🍯 蜜罐币！',
+    name: '黄金宝库',
+    desc: '金币掉落 +100%，通关额外奖励 +12 蜜罐币！',
   },
   {
     id: 'blessed',
-    name: '✨ 星穹赐福',
+    name: '星穹赐福',
     desc: '玩家暴击 +20%，灵魂自然回复大幅加速！',
   },
   {
     id: 'boss_surge',
-    name: '👑 首领突袭',
+    name: '首领突袭',
     desc: '每 3 层遭遇生态首领单挑！击败赢取丰厚蜜罐币与战利品',
   },
 ];
@@ -1706,9 +1763,40 @@ export function HollowDungeonGame({
   } | null>(null);
   const initialFeelPrefs = useMemo(() => loadDungeonFeelPrefs(), []);
   const [shakeStrength, setShakeStrength] = useState<1 | 0.5 | 0>(initialFeelPrefs.shakeStrength);
+  const shakeStrengthRef = useRef<1 | 0.5 | 0>(initialFeelPrefs.shakeStrength);
+  shakeStrengthRef.current = shakeStrength;
+  const [globalScreenShakeEnabled, setGlobalScreenShakeEnabled] = useState<boolean>(
+    () => loadGameSettings().screenShakeEnabled
+  );
+  const screenShakeEnabledRef = useRef<boolean>(loadGameSettings().screenShakeEnabled);
   const [reduceFlash, setReduceFlash] = useState<boolean>(initialFeelPrefs.reduceFlash);
   const reduceFlashRef = useRef<boolean>(initialFeelPrefs.reduceFlash);
   reduceFlashRef.current = reduceFlash;
+  useEffect(() => {
+    const applyGlobalShakeSetting = (enabled: boolean) => {
+      screenShakeEnabledRef.current = enabled;
+      setGlobalScreenShakeEnabled(enabled);
+      setCameraShakeStrength(simRef.current.cam, enabled ? shakeStrengthRef.current : 0);
+      if (!enabled) {
+        simRef.current.shakeTrauma = 0;
+        simRef.current.shakeOffsetX = 0;
+        simRef.current.shakeOffsetY = 0;
+      }
+    };
+    applyGlobalShakeSetting(loadGameSettings().screenShakeEnabled);
+    const onSettingsChanged = (e: Event) => {
+      const detail = (e as CustomEvent<GameSettings>).detail;
+      const enabled =
+        typeof detail?.screenShakeEnabled === 'boolean'
+          ? detail.screenShakeEnabled
+          : loadGameSettings().screenShakeEnabled;
+      applyGlobalShakeSetting(enabled);
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
+    return () => {
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
+    };
+  }, []);
   const [crtLevel, setCrtLevel] = useState<WebGL2CrtLevel>(() => loadWebGL2Prefs().crtLevel ?? 'off');
   const webgl2EnabledRef = useRef<boolean>(loadWebGL2Prefs().enabled);
   useEffect(() => {
@@ -1740,8 +1828,9 @@ export function HollowDungeonGame({
     saveWebGL2Prefs(nextPrefs);
   };
   useEffect(() => {
-    setCameraShakeStrength(simRef.current.cam, shakeStrength);
-    if (shakeStrength <= 0) {
+    const effectiveShake = screenShakeEnabledRef.current ? shakeStrength : 0;
+    setCameraShakeStrength(simRef.current.cam, effectiveShake);
+    if (effectiveShake <= 0) {
       simRef.current.shakeTrauma = 0;
       simRef.current.shakeOffsetX = 0;
       simRef.current.shakeOffsetY = 0;
@@ -1754,7 +1843,7 @@ export function HollowDungeonGame({
     } catch {
       // ignore storage quota errors
     }
-  }, [shakeStrength, reduceFlash]);
+  }, [shakeStrength, reduceFlash, globalScreenShakeEnabled]);
 
   // Commercial Combat Game Feel: Trauma² Summed-Sine Camera Shake + Safe Overlapping Hit-Stop (<= 0.12s)
   const MAX_HITSTOP_MS = 120;
@@ -1771,7 +1860,7 @@ export function HollowDungeonGame({
     dirX?: number,
     dirY?: number
   ): void => {
-    if (power <= 0 || durationMs <= 0 || cam.shakeStrength <= 0) return;
+    if (!screenShakeEnabledRef.current || power <= 0 || durationMs <= 0 || cam.shakeStrength <= 0) return;
     const s = simRef.current;
     const durScale = Math.min(1.25, Math.max(0.45, durationMs / 160));
     const deltaTrauma = Math.min(0.62, (power / 12) * durScale);
@@ -1785,7 +1874,7 @@ export function HollowDungeonGame({
   const stepTraumaShake = (dtMs: number): { ox: number; oy: number } => {
     const s = simRef.current;
     const safeDtSec = Math.max(0, Math.min(0.1, dtMs / 1000));
-    if (s.cam.shakeStrength <= 0 || s.shakeTrauma <= 0.005) {
+    if (!screenShakeEnabledRef.current || s.cam.shakeStrength <= 0 || s.shakeTrauma <= 0.005) {
       s.shakeTrauma = 0;
       s.shakeOffsetX = 0;
       s.shakeOffsetY = 0;
@@ -2052,7 +2141,9 @@ export function HollowDungeonGame({
   const triggerBossDefeatSpectacle = (bossName: string, bx: number, by: number) => {
     const sim = simRef.current;
     sim.hitstopMs = Math.max(sim.hitstopMs, 115);
-    addCameraShake(sim.cam, 7.5, 320, 0, -1);
+    if (screenShakeEnabledRef.current) {
+      addCameraShake(sim.cam, 7.5, 320, 0, -1);
+    }
     spawnRing(bx, by - 24, 130, '#facc15', 560);
     spawnRing(bx, by - 24, 86, '#f43f5e', 440);
     spawnRing(bx, by - 24, 52, '#ffffff', 300);
@@ -2914,7 +3005,7 @@ export function HollowDungeonGame({
     const list = sim.floatingTexts;
 
     // 1) Coalesce rapid numeric damage pops within 40px & 230ms so fast weapons don't spam the screen!
-    const dmgMatch = /^(★)?-(\d+(?:\.\d+)?)!?$/.exec(text.trim());
+    const dmgMatch = /^(?:(CRIT!\s*|★))?-(\d+(?:\.\d+)?)!?$/.exec(text.trim());
     if (dmgMatch) {
       const isCritDmg = Boolean(dmgMatch[1]);
       const val = parseFloat(dmgMatch[2]);
@@ -2929,7 +3020,7 @@ export function HollowDungeonGame({
             const label = Number.isInteger(nextSum) ? String(nextSum) : nextSum.toFixed(1);
             ft.dmgSum = nextSum;
             ft.isCritDmg = mergedCrit;
-            ft.text = mergedCrit ? `★-${label}` : `-${label}`;
+            ft.text = mergedCrit ? `CRIT! -${label}` : `-${label}`;
             if (mergedCrit) {
               ft.color = '#facc15';
               ft.big = true;
@@ -2971,7 +3062,7 @@ export function HollowDungeonGame({
       y: sy,
       vx: (Math.random() - 0.5) * (isDmg ? 0.75 : 0.45),
       vy: big ? -1.45 : -1.15,
-      text: dmgMatch ? (dmgMatch[1] ? `★-${dmgMatch[2]}` : `-${dmgMatch[2]}`) : text,
+      text: dmgMatch ? (dmgMatch[1] ? `CRIT! -${dmgMatch[2]}` : `-${dmgMatch[2]}`) : text,
       color,
       life: maxLife,
       maxLife,
@@ -6904,7 +6995,7 @@ export function HollowDungeonGame({
       if (en.hp <= 0 && !getBindingRules().noHeal && rBonus.lifestealOnKillChance > 0 && sim.hp < sim.maxHp && Math.random() < rBonus.lifestealOnKillChance) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
-        spawnText(sim.px, sim.py - 48, '+1♥', '#fb7185');
+        spawnText(sim.px, sim.py - 48, '+1 HP', '#34d399', true);
       }
       en.hurtFlash = 145;
       if (options?.burn) en.burnMs = Math.max(en.burnMs, 2400);
@@ -7007,7 +7098,7 @@ export function HollowDungeonGame({
       if (!getBindingRules().noHeal && options?.lifestealChance && Math.random() < options.lifestealChance && sim.hp < sim.maxHp) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
-        spawnText(sim.px, sim.py - 48, '+1♥', '#fb7185');
+        spawnText(sim.px, sim.py - 48, '+1 HP', '#34d399', true);
       }
 
       // Procedural 16-bit PixelFx Impacts, Crits, Heavy Knocks & Enemy Kill Poofs (throttled for rapid-fire SMGs/DoTs)
@@ -7161,8 +7252,8 @@ export function HollowDungeonGame({
       spawnText(
         hitX + (Math.random() - 0.5) * 12,
         hitY - 14,
-        isCrit ? `★-${dmgLabel}!` : `-${dmgLabel}`,
-        isCrit ? '#facc15' : weaponColor,
+        isCrit ? `CRIT! -${dmgLabel}` : `-${dmgLabel}`,
+        isCrit ? '#facc15' : '#ffffff',
         isCrit || killed
       );
 
@@ -7211,7 +7302,7 @@ export function HollowDungeonGame({
             soundEngine.playHeal();
             pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.62, palette: 'heal' });
             spawnRing(sim.px, sim.py - 18, 36, '#fb7185', 280);
-            spawnText(sim.px, sim.py - 52, '+1♥', '#fda4af');
+            spawnText(sim.px, sim.py - 52, '+1 HP', '#34d399', true);
           }
         }
         sim.killedEnemyIds.add(en.id);
@@ -8171,10 +8262,11 @@ export function HollowDungeonGame({
         if (isActionInSet(kbFreeze, 'heal', sim.justPressed)) sim.healBufferMs = 135;
         sim.justPressed.clear();
         // Keep directional kick + Trauma² summed-sine camera shake decaying smoothly in real time during hit-stop!
+        const shakeMult = screenShakeEnabledRef.current ? 1 : 0;
         const sh = stepCameraShakeOnly(sim.cam, dt);
         const tShake = stepTraumaShake(dt);
-        sim.camRenderX = sh.renderX + tShake.ox;
-        sim.camRenderY = sh.renderY + tShake.oy;
+        sim.camRenderX = Math.round(sim.cam.x) + (sh.shakeOffsetX + tShake.ox) * shakeMult;
+        sim.camRenderY = Math.round(sim.cam.y) + (sh.shakeOffsetY + tShake.oy) * shakeMult;
         renderFrame(now);
         scheduleNextFrame();
         return;
@@ -8242,7 +8334,7 @@ export function HollowDungeonGame({
       if (sim.spellBufferMs > 0) sim.spellBufferMs = Math.max(0, sim.spellBufferMs - dt);
       if (sim.healBufferMs > 0) sim.healBufferMs = Math.max(0, sim.healBufferMs - dt);
       if (sim.grazeCdMs > 0) sim.grazeCdMs = Math.max(0, sim.grazeCdMs - dt);
-      // Area-preserving player squash & stretch spring-back (snaps cleanly to 1.0, 1.0 at rest!)
+      // Area-preserving player squash & stretch spring-back (easeOutBack + exponential settle cleanly to 1.0, 1.0!)
       if (sim.scaleTimerMs > 0) {
         sim.scaleTimerMs = Math.max(0, sim.scaleTimerMs - dt);
         if (sim.scaleTimerMs <= 0) {
@@ -8253,6 +8345,12 @@ export function HollowDungeonGame({
           sim.playerScaleX = sim.scaleStartX + (1 - sim.scaleStartX) * p;
           sim.playerScaleY = sim.scaleStartY + (1 - sim.scaleStartY) * p;
         }
+      } else if (Math.abs(sim.playerScaleX - 1) > 0.002 || Math.abs(sim.playerScaleY - 1) > 0.002) {
+        const damp = Math.min(1, (dt / 1000) * 16);
+        sim.playerScaleX += (1 - sim.playerScaleX) * damp;
+        sim.playerScaleY += (1 - sim.playerScaleY) * damp;
+        if (Math.abs(sim.playerScaleX - 1) <= 0.002) sim.playerScaleX = 1;
+        if (Math.abs(sim.playerScaleY - 1) <= 0.002) sim.playerScaleY = 1;
       }
       if (sim.enemyHitPopMap.size > 0) {
         for (const [eid, rem] of sim.enemyHitPopMap.entries()) {
@@ -8501,7 +8599,7 @@ export function HollowDungeonGame({
       const moveRelic = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
       if (wantDash && sim.dashCooldownMs <= 0) {
         sim.dashBufferMs = 0;
-        triggerPlayerSquash(1.30, 0.76, 155);
+        triggerPlayerSquash(1.24, 0.82, 155);
         const dashDir: -1 | 1 =
           moveLeft && !moveRight ? -1 : moveRight && !moveLeft ? 1 : sim.facing;
         const dashOriginX = sim.px;
@@ -8662,7 +8760,7 @@ export function HollowDungeonGame({
           sim.grounded = false;
           sim.coyoteMs = 0;
           sim.jumpsLeft = 1;
-          triggerPlayerSquash(0.76, 1.28, 175);
+          triggerPlayerSquash(0.84, 1.20, 165);
           if (curQuirk.kind === 'skateboardBoost') {
             sim.skateKickflipMs = 340;
             spawnParticles(sim.px, sim.py - 2, curWeapon.colorCore, 10, 2.4, 0.03, 'star', curWeapon.colorOuter);
@@ -11173,7 +11271,7 @@ export function HollowDungeonGame({
         spawnRing(sim.px, sim.py - 18, 42, '#ffffff', 360);
         spawnParticles(sim.px, sim.py - 18, '#ffffff', 22, 3.0, -0.04);
         spawnInteractAnim('soulFocus', sim.px, sim.py - 18, '#e0f2fe', 620);
-        spawnText(sim.px, sim.py - 38, '+1 ♥', '#ffffff');
+        spawnText(sim.px, sim.py - 38, '+1 HP', '#34d399', true);
       }
 
       // INTERACT ([E]): Portal -> Chest -> Event Shrine -> Bench!
@@ -11713,9 +11811,9 @@ export function HollowDungeonGame({
         const heavyLand = prevVyBeforeLand >= 7.6;
         const medLand = prevVyBeforeLand >= 5.0;
         triggerPlayerSquash(
-          heavyLand ? 1.34 : medLand ? 1.24 : 1.15,
-          heavyLand ? 0.68 : medLand ? 0.78 : 0.86,
-          heavyLand ? 195 : 145
+          heavyLand ? 1.32 : medLand ? 1.22 : 1.15,
+          heavyLand ? 0.70 : medLand ? 0.80 : 0.86,
+          heavyLand ? 190 : 145
         );
         if (heavyLand) {
           addShake(sim.cam, 1.9, 75, 0, 1);
@@ -12954,7 +13052,7 @@ export function HollowDungeonGame({
           soundEngine.playSecretUnlock();
           spawnRing(sim.px, sim.py - 18, 42, '#38bdf8', 260);
           spawnParticles(sim.px, sim.py - 18, '#7dd3fc', 16, 3.2, 0.04, 'spark', '#e0f2fe');
-          spawnText(sim.px, sim.py - 46, `🛡 星穹护盾抵挡! (剩${sim.shieldCharges})`, '#7dd3fc', true);
+          spawnText(sim.px, sim.py - 46, `护盾抵挡! (剩${sim.shieldCharges})`, '#38bdf8', true);
           return;
         }
         sim.hp -= 1;
@@ -13912,21 +14010,33 @@ export function HollowDungeonGame({
           (sw) => sw.elapsedMs < sw.durationMs
         );
       }
-      // Exact-frame Boss P2 (55% HP 灾厄觉醒) & P3 (25% HP 终局绝望) Transition Spectacle trigger!
+      // Exact-frame Boss Phase II (狂暴觉醒) & Phase III (灾厄终章) Dramatic Banner + Hit-Stop + Radial Flash Ring!
       {
         const liveBoss = sim.enemies.find((e) => e.kind === 'boss' && e.hp > 0);
         if (!liveBoss) {
           bossPhaseTrackRef.current = { bossId: '', phase: 1 };
         } else {
-          const livePhase: 1 | 2 | 3 = liveBoss.bossRuntime?.phase ?? 1;
+          const hpRatio = liveBoss.hp / Math.max(1, liveBoss.maxHp);
+          const fallbackPhase: 1 | 2 | 3 = hpRatio <= 0.32 ? 3 : hpRatio <= 0.65 ? 2 : 1;
+          const livePhase: 1 | 2 | 3 = liveBoss.bossRuntime
+            ? liveBoss.bossRuntime.phase
+            : fallbackPhase;
           const prevTrack = bossPhaseTrackRef.current;
           if (prevTrack.bossId !== liveBoss.id) {
             bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
           } else if (livePhase > prevTrack.phase && (livePhase === 2 || livePhase === 3)) {
             bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
-            // Snappy hit-stop punch (strictly <= 90ms) + Trauma² camera shake burst
-            triggerHitstop(livePhase === 3 ? 88 : 72);
+            // Snappy 0.06s hit-stop punch + Trauma² camera shake burst + radial flash rings
+            triggerHitstop(livePhase === 3 ? 72 : 60);
             addShake(sim.cam, livePhase === 3 ? 11.5 : 9.2, livePhase === 3 ? 420 : 340);
+            spawnRing(
+              liveBoss.x,
+              liveBoss.y - liveBoss.h * 0.55,
+              livePhase === 3 ? 136 : 112,
+              livePhase === 3 ? '#facc15' : '#f43f5e',
+              420
+            );
+            spawnRing(liveBoss.x, liveBoss.y - liveBoss.h * 0.55, 64, '#ffffff', 240);
             const emberColors =
               livePhase === 3
                 ? ['#facc15', '#ef4444', '#fef08a', '#ffffff']
@@ -13950,14 +14060,14 @@ export function HollowDungeonGame({
             setBossPhaseBanner({
               key: Date.now(),
               phase: livePhase,
-              title: livePhase === 3 ? 'P3 · 终局绝望' : 'P2 · 灾厄觉醒',
-              sub: liveBoss.biomeBoss?.name ?? liveBoss.displayName,
+              title: livePhase === 3 ? 'PHASE III · 灾厄终章' : 'PHASE II · 狂暴觉醒',
+              sub: stripUiEmojis(liveBoss.biomeBoss?.name ?? liveBoss.displayName),
             });
             if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
             bossPhaseTimerRef.current = window.setTimeout(() => {
               setBossPhaseBanner(null);
               bossPhaseTimerRef.current = null;
-            }, 1100);
+            }, 1800);
           }
         }
       }
@@ -14158,9 +14268,10 @@ export function HollowDungeonGame({
         dtMs: dt,
         verticalBias: -14 + sim.cameraPeekOffsetY,
       });
+      const shakeMult = screenShakeEnabledRef.current ? 1 : 0;
       const tShake = stepTraumaShake(dt);
-      sim.camRenderX = camRes.renderX + tShake.ox;
-      sim.camRenderY = camRes.renderY + tShake.oy;
+      sim.camRenderX = camRes.viewX + (camRes.shakeOffsetX + tShake.ox) * shakeMult;
+      sim.camRenderY = camRes.viewY + (camRes.shakeOffsetY + tShake.oy) * shakeMult;
       sim.cutsceneLabel = camRes.cutsceneLabel;
 
       // Hard Godhome Binding Invariant Clamp every tick (100% leak-proof!)
@@ -15345,20 +15456,20 @@ export function HollowDungeonGame({
 
       for (const ft of sim.floatingTexts) {
         const elapsed = ft.maxLife - ft.life;
-        const popT = Math.min(1, elapsed / 120);
-        const startScale = ft.big ? 1.18 : 1.09;
+        const popT = Math.min(1, elapsed / 150);
+        const startScale = ft.isCritDmg ? 1.40 : ft.big ? 1.35 : 1.24;
         const sc = popT < 1 ? startScale + (1 - startScale) * easeOutBack(popT) : 1;
         ctx.save();
-        ctx.globalAlpha = Math.min(ft.big ? 0.95 : 0.86, ft.life / 195);
+        ctx.globalAlpha = Math.min(ft.big ? 0.96 : 0.88, ft.life / 195);
         ctx.translate(Math.round(ft.x), Math.round(ft.y));
         if (Math.abs(sc - 1) > 0.01) ctx.scale(sc, sc);
         ctx.font = ft.big
-          ? '800 11px "Microsoft YaHei", "PingFang SC", sans-serif'
-          : '700 9px "Microsoft YaHei", "PingFang SC", sans-serif';
+          ? '900 11px "Microsoft YaHei", "PingFang SC", sans-serif'
+          : '800 9px "Microsoft YaHei", "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = ft.big ? 2.2 : 1.8;
-        ctx.strokeStyle = 'rgba(9, 13, 22, 0.92)';
+        ctx.lineWidth = ft.big ? 2.4 : 1.8;
+        ctx.strokeStyle = 'rgba(9, 13, 22, 0.94)';
         ctx.strokeText(ft.text, 0, 0);
         ctx.fillStyle = ft.color;
         ctx.fillText(ft.text, 0, 0);
@@ -15515,20 +15626,24 @@ export function HollowDungeonGame({
         ctx.fillText(sim.cutsceneLabel || '🎬 过场运镜中…（按跳跃/点击跳过）', VIEW_W / 2, VIEW_H - 10);
       }
 
-      // Low-HP Heartbeat Corner Danger Pulse (HP > 0 and <= 25% of max HP; layered pixel edge strips, unobstructed center)
+      // Low-HP Heartbeat Corner Danger Pulse (triggers at 1 HP or <= 25% HP; subtle edge pulse in Radiant 1-HP binding; 28px border, unobstructed center)
       if (
         sim.hp > 0 &&
         sim.maxHp > 0 &&
-        sim.hp <= sim.maxHp * 0.25 &&
+        (sim.hp === 1 || sim.hp <= sim.maxHp * 0.25) &&
         !trainingModeRef.current &&
         !sim.floorTransition
       ) {
-        const beatPeriodMs = sim.hp <= 1 ? 980 : 1140;
+        const isRadiantNormal1Hp = getBindingRules().isRadiant && sim.maxHp === 1;
+        const nowSec = now * 0.001;
+        const sinePulse = 0.5 + 0.5 * Math.sin(nowSec * 5.2);
+        const beatPeriodMs = sim.hp <= 1 ? 960 : 1140;
         const beatPhase = (now % beatPeriodMs) / beatPeriodMs;
         const lub = Math.exp(-Math.pow((beatPhase - 0.085) / 0.06, 2));
         const dub = 0.62 * Math.exp(-Math.pow((beatPhase - 0.25) / 0.075, 2));
-        const beat = Math.max(lub, dub);
-        const pulse = 0.28 + 0.72 * beat;
+        const beat = Math.max(lub, dub, sinePulse * 0.55);
+        const flashMult = (reduceFlashRef.current ? 0.55 : 1) * (isRadiantNormal1Hp ? 0.36 : 1);
+        const pulse = (0.30 + 0.70 * beat) * flashMult;
 
         ctx.save();
         // 4 concentric non-overlapping translucent crimson pixel border bands (total 28px max border depth)
@@ -15874,21 +15989,24 @@ export function HollowDungeonGame({
             <div>
               <div className="mb-0.5 flex flex-wrap items-center gap-1">
                 {bossRushInfo.active && (
-                  <span className="rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-700 via-rose-700 to-red-800 px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-50">
-                    👑 BOSS RUSH · {bossRushInfo.round}/{bossRushInfo.totalRounds}
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-700 via-rose-700 to-red-800 px-1.5 py-0.5 font-mono text-[11px] font-black text-amber-50">
+                    <PixelUiIcon name="crown" size={12} />
+                    <span>BOSS RUSH · {bossRushInfo.round}/{bossRushInfo.totalRounds}</span>
                   </span>
                 )}
                 {endlessTowerInfo.active && (
                   <span
                     title={`${endlessTowerInfo.affixName}：${endlessTowerInfo.affixDesc}（历史最高：第 ${endlessTowerInfo.bestFloor} 层）`}
-                    className="rounded-[2px] border border-violet-300 bg-violet-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-violet-50"
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-violet-300 bg-violet-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-violet-50"
                   >
-                    🗼 无尽 F{endlessTowerInfo.floor} · [{endlessTowerInfo.affixName}]
+                    <PixelUiIcon name="dungeon" size={12} />
+                    <span>无尽 F{endlessTowerInfo.floor} · [{stripUiEmojis(endlessTowerInfo.affixName)}]</span>
                   </span>
                 )}
                 {trainingMode && (
-                  <span className="rounded-[2px] border border-emerald-300 bg-emerald-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-emerald-50">
-                    🎯 靶场 · 无限魂
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-300 bg-emerald-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-emerald-50">
+                    <PixelUiIcon name="sword" size={12} />
+                    <span>靶场 · 无限魂</span>
                   </span>
                 )}
                 <span
@@ -15898,35 +16016,38 @@ export function HollowDungeonGame({
                       : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)]'
                   }`}
                 >
-                  {floorMap.floorCode} {floorMap.stageName}
+                  {stripUiEmojis(floorMap.floorCode)} {stripUiEmojis(floorMap.stageName)}
                 </span>
                 {floorMap.biome.isSecret && !floorMap.stageName.includes('隐藏') && (
-                  <span className="animate-pulse rounded-[2px] border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[11px] font-black text-amber-200">
-                    ✨ 隐藏
+                  <span className="inline-flex animate-pulse items-center gap-0.5 rounded-[2px] border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[11px] font-black text-amber-200">
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>隐藏</span>
                   </span>
                 )}
                 <span
                   style={{ borderColor: activeClassDef.badgeColor, color: activeClassDef.badgeColor }}
-                  className="rounded-[2px] border bg-[var(--px-badge-bg)] px-1 py-0.5 text-[11px] font-black"
+                  className="inline-flex items-center gap-1 rounded-[2px] border bg-[var(--px-badge-bg)] px-1 py-0.5 text-[11px] font-black"
                 >
-                  {activeClassDef.emoji} {activeClassDef.name}
+                  <PixelUiIcon name={getClassPixelIcon(activeClassDef.id)} size={12} />
+                  <span>{activeClassDef.name}</span>
                 </span>
                 {(selectedClass === 'summoner' || selectedClass === 'student' || trainingMode) && (
                   <span
                     title={`当前召唤栏位 ${hud.summonSlotsUsed}/${hud.maxSummonSlots}（可在特殊房找柯基教官升级上限至 ${MAX_SUMMON_SLOTS}）`}
-                    className="rounded-[2px] border border-cyan-400/60 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[11px] font-black text-cyan-200"
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-cyan-400/60 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[11px] font-black text-cyan-200"
                   >
-                    🐾 {hud.summonSlotsUsed}/{hud.maxSummonSlots}
+                    <PixelUiIcon name="paw" size={12} />
+                    <span>{hud.summonSlotsUsed}/{hud.maxSummonSlots}</span>
                   </span>
                 )}
                 {ownedRelics.length > 0 && (
                   <span
                     title={`已持有 ${ownedRelics.length} 枚遗物羁绊：${ownedRelics.map((id) => getRelicDef(id).name).join('、')}`}
                     onClick={() => setShowCodex(true)}
-                    className="cursor-pointer rounded-[2px] border border-amber-400/70 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black text-amber-200 hover:border-amber-300"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] border border-amber-400/70 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black text-amber-200 hover:border-amber-300"
                   >
-                    ✨ {ownedRelics.slice(0, 5).map((id) => getRelicDef(id).emoji).join('')}
-                    {ownedRelics.length > 5 ? `+${ownedRelics.length - 5}` : ''}
+                    <PixelUiIcon name="treasure" size={12} />
+                    <span>遗物 ×{ownedRelics.length}</span>
                   </span>
                 )}
               </div>
@@ -15958,19 +16079,23 @@ export function HollowDungeonGame({
                 </div>
 
                 {hud.hp <= 1 && hud.maxHp > 1 && (
-                  <span className="animate-pulse rounded-[2px] border border-rose-400 bg-rose-950/90 px-1 py-0.5 text-[11px] font-black text-rose-200">
-                    ⚠️ 残血
+                  <span className="inline-flex animate-pulse items-center gap-1 rounded-[2px] border border-rose-400 bg-rose-950/90 px-1 py-0.5 text-[11px] font-black text-rose-200">
+                    <PixelUiIcon name="warning" size={12} />
+                    <span>残血</span>
                   </span>
                 )}
 
-                <span className="rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[11px] font-black text-amber-200">
-                  🪙{hud.gold}G
+                <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[11px] font-black text-amber-200">
+                  <PixelUiIcon name="coin" size={12} />
+                  <span>{hud.gold}G</span>
                 </span>
-                <span className="rounded-[2px] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[11px] font-bold text-amber-200">
-                  📦{hud.totalChests}
+                <span className="inline-flex items-center gap-1 rounded-[2px] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[11px] font-bold text-amber-200">
+                  <PixelUiIcon name="chest" size={12} />
+                  <span>{hud.totalChests}</span>
                 </span>
-                <span className="rounded-[2px] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[11px] font-bold text-yellow-200">
-                  ★{hud.critPct}%
+                <span className="inline-flex items-center gap-0.5 rounded-[2px] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[11px] font-bold text-yellow-200">
+                  <PixelUiIcon name="star" size={11} />
+                  <span>{hud.critPct}%</span>
                 </span>
                 {hud.combo >= 2 && (
                   <span
@@ -15988,9 +16113,12 @@ export function HollowDungeonGame({
                         : 'border-rose-400/60 bg-rose-500/35 text-[11px] text-rose-100'
                     }`}
                   >
-                    <span>
-                      🔥×{hud.combo}
-                      {activeStyleRank ? ` · ${activeStyleRank.grade}` : ''}
+                    <span className="inline-flex items-center gap-0.5">
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>
+                        ×{hud.combo}
+                        {activeStyleRank ? ` · ${activeStyleRank.grade}` : ''}
+                      </span>
                     </span>
                     <span
                       className="mt-0.5 block h-[2px] bg-amber-300/90 transition-all duration-75"
@@ -16002,17 +16130,15 @@ export function HollowDungeonGame({
                   const hudBind = resolveBindingRules(activeBindings);
                   return (
                     <span
-                      title={`深渊束缚契约 (${hudBind.count} 锁 · 🍯 ×${hudBind.honeyMult.toFixed(2)})：${hudBind.active.map((id) => `${BINDING_MAP[id].emoji}${BINDING_MAP[id].name}`).join(' / ')}`}
-                      className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${
+                      title={`深渊束缚契约 (${hudBind.count} 锁 · 蜜罐币 ×${hudBind.honeyMult.toFixed(2)})：${hudBind.active.map((id) => BINDING_MAP[id].name).join(' / ')}`}
+                      className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${
                         hudBind.isMasteryGlow
                           ? 'border-yellow-300 bg-gradient-to-r from-amber-950/90 to-rose-950/90 text-yellow-200'
                           : 'border-amber-400/70 bg-amber-950/80 text-amber-200'
                       }`}
                     >
-                      <span>⛓️</span>
-                      {hudBind.active.map((id) => (
-                        <span key={id}>{BINDING_MAP[id].emoji}</span>
-                      ))}
+                      <PixelUiIcon name="lock" size={11} />
+                      <span>{hudBind.count}锁</span>
                       <span className="ml-0.5 font-mono text-[9px] text-amber-300">
                         ×{hudBind.honeyMult.toFixed(2)}
                       </span>
@@ -16039,7 +16165,7 @@ export function HollowDungeonGame({
                 <button
                   key={w.id}
                   type="button"
-                  title={`[${rMeta.label}] ${w.name}${lv > 0 ? ` +${lv}` : ''}${wRangeMult > 1 ? ` · 攻击范围 ×${wRangeMult}` : ''}${wQuirk.kind !== 'none' ? ` · ${wQuirk.emoji}${wQuirk.label}：${wQuirk.desc}` : ''}${isChainChannel ? ' · ⚡长按持续自动锁敌连锁放电（0.2秒高频判定）' : isChargeable ? ' · ⚡支持长按蓄力（连点普通攻击，长按松开威力/体型/射程大幅提升）' : ''}${isTrialRelic ? ' · ⏳绒锋试炼临时神器（仅本层有效，进入下一层后消散）' : ''}：${w.desc}`}
+                  title={`[${rMeta.label}] ${w.name}${lv > 0 ? ` +${lv}` : ''}${wRangeMult > 1 ? ` · 攻击范围 ×${wRangeMult}` : ''}${wQuirk.kind !== 'none' ? ` · ${wQuirk.label}：${wQuirk.desc}` : ''}${isChainChannel ? ' · 长按持续自动锁敌连锁放电（0.2秒高频判定）' : isChargeable ? ' · 支持长按蓄力（连点普通攻击，长按松开威力/体型/射程大幅提升）' : ''}${isTrialRelic ? ' · 绒锋试炼临时神器（仅本层有效，进入下一层后消散）' : ''}：${w.desc}`}
                   onClick={() => {
                     soundEngine.playClick();
                     if (idx === activeSlot && inspectedWeaponIdx === idx) {
@@ -16057,7 +16183,7 @@ export function HollowDungeonGame({
                         }
                       : undefined
                   }
-                  className={`flex items-center gap-0.5 rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all ${
+                  className={`flex items-center gap-1 rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all ${
                     isTrialRelic
                       ? active
                         ? 'border-amber-300 bg-amber-950/90 text-amber-100'
@@ -16068,11 +16194,12 @@ export function HollowDungeonGame({
                   }`}
                 >
                   <span className="font-mono text-[11px] opacity-65">{idx + 1}</span>
-                  <span>{w.emoji}</span>
+                  <PixelUiIcon name={getWeaponPixelIcon(w)} size={13} />
                   <span className="hidden lg:inline">{w.name}</span>
                   {isTrialRelic && (
-                    <span className="animate-pulse rounded-[2px] bg-amber-400/25 px-1 font-mono text-[11px] text-amber-200">
-                      ⏳本层
+                    <span className="inline-flex animate-pulse items-center gap-0.5 rounded-[2px] bg-amber-400/25 px-1 font-mono text-[11px] text-amber-200">
+                      <PixelUiIcon name="clock" size={10} />
+                      <span>本层</span>
                     </span>
                   )}
                   {wRangeMult > 1 && (
@@ -16081,8 +16208,9 @@ export function HollowDungeonGame({
                     </span>
                   )}
                   {active && wQuirk.kind !== 'none' && (
-                    <span className="rounded-[2px] bg-emerald-500/25 px-1 text-[11px] text-emerald-200">
-                      {wQuirk.emoji}{wQuirk.label}
+                    <span className="inline-flex items-center gap-0.5 rounded-[2px] bg-emerald-500/25 px-1 text-[11px] text-emerald-200">
+                      <PixelUiIcon name="sparkle" size={10} />
+                      <span>{wQuirk.label}</span>
                     </span>
                   )}
                   {lv > 0 && <span className="text-[11px] text-amber-300">+{lv}</span>}
@@ -16114,7 +16242,7 @@ export function HollowDungeonGame({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-sm leading-none">{w.emoji}</span>
+                      <PixelUiIcon name={getWeaponPixelIcon(w)} size={16} />
                       <span className="text-xs font-black text-[var(--px-head-fg)]">{w.name}</span>
                       <span
                         style={{ color: rMeta.hex }}
@@ -16141,39 +16269,48 @@ export function HollowDungeonGame({
 
                 {/* Core Stats Chips */}
                 <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9.5px] font-black">
-                  <span className="rounded-[2px] border border-rose-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-rose-200">
-                    ⚔️ 伤害 {effDmgVal}
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-rose-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-rose-200">
+                    <PixelUiIcon name="sword" size={11} />
+                    <span>伤害 {effDmgVal}</span>
                   </span>
-                  <span className="rounded-[2px] border border-sky-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-sky-200">
-                    ⚡ 攻速 {aps}/s
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-sky-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-sky-200">
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>攻速 {aps}/s</span>
                   </span>
-                  <span className="rounded-[2px] border border-amber-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-amber-200">
-                    📏 射程 {effRange}
-                    {wRangeMult > 1 ? ` (×${wRangeMult})` : ''}
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-amber-200">
+                    <PixelUiIcon name="compass" size={11} />
+                    <span>
+                      射程 {effRange}
+                      {wRangeMult > 1 ? ` (×${wRangeMult})` : ''}
+                    </span>
                   </span>
                   {w.burn && (
-                    <span className="rounded-[2px] border border-orange-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-orange-200">
-                      🔥 灼烧
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-orange-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-orange-200">
+                      <PixelUiIcon name="firework" size={11} />
+                      <span>灼烧</span>
                     </span>
                   )}
                   {w.lifestealChance && (
-                    <span className="rounded-[2px] border border-emerald-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-emerald-200">
-                      🩸 吸血
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-emerald-200">
+                      <PixelUiIcon name="heart" size={11} />
+                      <span>吸血</span>
                     </span>
                   )}
                   {(w.pierce ?? 0) > 0 && (
                     <span className="rounded-[2px] border border-cyan-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-cyan-200">
-                      ↗ 穿透 {w.pierce}
+                      穿透 {w.pierce}
                     </span>
                   )}
                   {isChainChannel && (
-                    <span className="rounded-[2px] border border-violet-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-violet-200">
-                      ⚡ 长按连锁放电
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-violet-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-violet-200">
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>长按连锁放电</span>
                     </span>
                   )}
                   {isChargeable && (
-                    <span className="rounded-[2px] border border-yellow-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-yellow-200">
-                      ⚡ 支持蓄力
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-yellow-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-yellow-200">
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>支持蓄力</span>
                     </span>
                   )}
                 </div>
@@ -16181,8 +16318,9 @@ export function HollowDungeonGame({
                 {/* Quirk Effect Description */}
                 {wQuirk.kind !== 'none' && (
                   <div className="mt-1.5 rounded-[2px] border border-emerald-400/40 bg-emerald-950/55 px-2 py-1 text-[10px] leading-snug text-emerald-100">
-                    <span className="font-black text-emerald-300">
-                      {wQuirk.emoji} 特性 · {wQuirk.label}：
+                    <span className="inline-flex items-center gap-1 font-black text-emerald-300">
+                      <PixelUiIcon name="star" size={11} />
+                      <span>特性 · {wQuirk.label}：</span>
                     </span>
                     <span>{wQuirk.desc}</span>
                   </div>
@@ -16208,10 +16346,11 @@ export function HollowDungeonGame({
                 }
                 className="px-card px-2.5 py-1.5 text-left shadow-[0_4px_0_rgba(0,0,0,0.55)]"
               >
-                <div className="text-[11px] leading-snug font-black text-amber-200">
-                  {lootToast.title}
+                <div className="flex items-center gap-1.5 text-[11px] leading-snug font-black text-amber-200">
+                  <PixelUiIcon name={lootToast.weapon ? getWeaponPixelIcon(lootToast.weapon) : 'chest'} size={13} />
+                  <span>{stripUiEmojis(lootToast.title)}</span>
                 </div>
-                <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-fg)]/85">{lootToast.desc}</div>
+                <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-fg)]/85">{stripUiEmojis(lootToast.desc)}</div>
               </div>
             </div>
           )}
@@ -16271,7 +16410,7 @@ export function HollowDungeonGame({
               }}
               className="px-btn px-btn-accent"
             >
-              <span>🗡️</span>
+              <PixelUiIcon name="sword" size={14} />
               <span>切换{TOTAL_WEAPON_COUNT}把武器</span>
             </button>
           </div>
@@ -16355,7 +16494,7 @@ export function HollowDungeonGame({
                   }}
                   className="px-btn"
                 >
-                  <span>⚙️</span>
+                  <PixelUiIcon name="settings" size={14} />
                   <span>菜单</span>
                 </button>
               </div>
@@ -16380,7 +16519,10 @@ export function HollowDungeonGame({
                     }}
                     className="px-btn justify-between"
                   >
-                    <span>🎮 触控</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="gamepad" size={13} />
+                      <span>触控</span>
+                    </span>
                     <span
                       className={`rounded-[2px] px-1.5 py-0.5 text-[11px] font-black ${
                         touchControlsEnabled
@@ -16398,7 +16540,10 @@ export function HollowDungeonGame({
                     title="自由拖动并缩放虚拟摇杆、攻击键、跳跃键、冲刺键与技能键的位置和大小"
                     className="px-btn justify-between"
                   >
-                    <span>🎛️ 触控布局</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="settings" size={13} />
+                      <span>触控布局</span>
+                    </span>
                     <span className="rounded-[2px] bg-black/35 px-1 py-0.5 text-[11px] font-black text-cyan-200">
                       拖拽
                     </span>
@@ -16473,7 +16618,7 @@ export function HollowDungeonGame({
                     title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
                     className="px-btn justify-start !text-yellow-200"
                   >
-                    <span>🏛️</span>
+                    <PixelUiIcon name="hall" size={14} />
                     <span>众神殿堂</span>
                   </button>
 
@@ -16490,7 +16635,7 @@ export function HollowDungeonGame({
                     title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
                     className="px-btn justify-start"
                   >
-                    <span>📖</span>
+                    <PixelUiIcon name="book" size={14} />
                     <span>图鉴</span>
                   </button>
 
@@ -16592,7 +16737,13 @@ export function HollowDungeonGame({
                       <span>震动强度</span>
                     </span>
                     <span className="rounded-[2px] bg-black/35 px-1.5 py-0.5 text-[11px] font-black text-amber-200">
-                      {shakeStrength === 1 ? '100%' : shakeStrength === 0.5 ? '50%' : '关闭'}
+                      {!globalScreenShakeEnabled
+                        ? '全局关闭'
+                        : shakeStrength === 1
+                          ? '100%'
+                          : shakeStrength === 0.5
+                            ? '50%'
+                            : '关闭'}
                     </span>
                   </button>
 
@@ -16948,7 +17099,7 @@ export function HollowDungeonGame({
             <div
               className="absolute inset-0"
               style={{
-                animation: 'pxBossVignettePulse 1.1s steps(10, end) forwards',
+                animation: 'pxBossVignettePulse 1.8s steps(12, end) forwards',
                 opacity: reduceFlash ? 0.35 : 0.9,
               }}
             >
@@ -16988,7 +17139,7 @@ export function HollowDungeonGame({
             {/* Crisp Phase Awakening Banner */}
             <div
               className="absolute inset-x-0 top-20 flex justify-center px-4 sm:top-24"
-              style={{ animation: 'pxBossPhaseBanner 1.1s ease-out forwards' }}
+              style={{ animation: 'pxBossPhaseBanner 1.8s ease-out forwards' }}
             >
               <div
                 className={`relative border-2 border-[#120b1e] px-5 py-2 text-center shadow-[0_4px_0_#07040d] ${
@@ -17070,10 +17221,10 @@ export function HollowDungeonGame({
         <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
           <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
             <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
-              {banner.title}
+              {stripUiEmojis(banner.title)}
             </div>
             <div className="text-[11px] font-semibold tracking-[0.2em] text-amber-300/90">
-              {banner.sub}
+              {stripUiEmojis(banner.sub)}
             </div>
           </div>
         </div>
@@ -17259,14 +17410,16 @@ export function HollowDungeonGame({
             <div className="px-modal-head justify-center">
               <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="sparkle" size={16} />
-                <span>{popup.title}</span>
+                <span>{stripUiEmojis(popup.title)}</span>
               </h3>
             </div>
             <div className="p-5">
-              <div className="text-4xl">{popup.emoji}</div>
-              <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">{popup.desc}</p>
+              <div className="flex justify-center">
+                <PixelUiIcon name={getPopupPixelIcon(popup.emoji)} size={36} />
+              </div>
+              <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">{stripUiEmojis(popup.desc)}</p>
               <div className="mt-4">
-                <span className="px-btn px-btn-accent">{popup.actionLabel ?? '点击继续探险 ▼'}</span>
+                <span className="px-btn px-btn-accent">{stripUiEmojis(popup.actionLabel ?? '点击继续探险 ▼')}</span>
               </div>
             </div>
           </div>
@@ -17391,8 +17544,15 @@ export function HollowDungeonGame({
               )}
               <span className="max-w-[115px] truncate">{bgmStatus.title}</span>
               {!bgmStatus.muted && (bgmStatus.usingCustomAudio || bgmStatus.instrumentLabel) && (
-                <span className="hidden max-w-[105px] truncate rounded-[2px] bg-black/30 px-1 text-[11px] text-sky-200 sm:inline-block">
-                  {bgmStatus.usingCustomAudio ? '🎧 原声' : bgmStatus.instrumentLabel}
+                <span className="hidden max-w-[105px] truncate rounded-[2px] bg-black/30 px-1 text-[11px] text-sky-200 sm:inline-flex sm:items-center sm:gap-1">
+                  {bgmStatus.usingCustomAudio ? (
+                    <>
+                      <PixelUiIcon name="music" size={11} />
+                      <span>原声</span>
+                    </>
+                  ) : (
+                    bgmStatus.instrumentLabel
+                  )}
                 </span>
               )}
               <span className="rounded-[2px] bg-black/35 px-1 text-[11px] opacity-85">
@@ -17436,7 +17596,8 @@ export function HollowDungeonGame({
               title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
               className="px-btn !min-h-[24px] !py-0.5 text-[10px] !text-yellow-200"
             >
-              🏛️ 众神殿堂
+              <PixelUiIcon name="hall" size={12} />
+              <span>众神殿堂</span>
             </button>
             <button
               type="button"
@@ -17449,7 +17610,8 @@ export function HollowDungeonGame({
               title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
               className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
             >
-              📖 图鉴
+              <PixelUiIcon name="book" size={12} />
+              <span>图鉴</span>
             </button>
             <button
               type="button"
@@ -17512,7 +17674,7 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* 🏛️ Hall of Gods — 24 Biome Boss Statues Solo Duel Selector */}
+      {/* Hall of Gods — 24 Biome Boss Statues Solo Duel Selector */}
       {hallOfGodsOpen && (
         <Suspense fallback={null}>
           <HallOfGodsModal
@@ -17561,11 +17723,12 @@ export function HollowDungeonGame({
                     soundEngine.playClick();
                     simRef.current.minions = [];
                     setHud((prev) => ({ ...prev, summonSlotsUsed: 0 }));
-                    spawnText(simRef.current.px, simRef.current.py - 42, '🧹 已清空当前召唤物', '#38bdf8');
+                    spawnText(simRef.current.px, simRef.current.py - 42, '已清空当前召唤物', '#38bdf8');
                   }}
                   className="px-btn"
                 >
-                  🧹 清空召唤
+                  <PixelUiIcon name="trash" size={13} />
+                  <span>清空召唤</span>
                 </button>
                 <button
                   type="button"
@@ -17605,13 +17768,13 @@ export function HollowDungeonGame({
                 <div className="flex flex-wrap items-center gap-1">
                   {(
                     [
-                      { id: 'all', label: '全部职业' },
-                      { id: 'warrior', label: '⚔️ 战士' },
-                      { id: 'ranger', label: '🏹 射手' },
-                      { id: 'mage', label: '🔮 法师' },
-                      { id: 'summoner', label: '🐾 召唤师' },
-                      { id: 'student', label: '🎓 学生' },
-                    ] as const
+                      { id: 'all', label: '全部职业', icon: null },
+                      { id: 'warrior', label: '战士', icon: 'sword' },
+                      { id: 'ranger', label: '射手', icon: 'bow' },
+                      { id: 'mage', label: '法师', icon: 'wand' },
+                      { id: 'summoner', label: '召唤师', icon: 'paw' },
+                      { id: 'student', label: '学生', icon: 'book' },
+                    ] as ReadonlyArray<{ id: 'all' | FurryClassId; label: string; icon: PixelUiIconName | null }>
                   ).map((cf) => (
                     <button
                       key={cf.id}
@@ -17623,7 +17786,8 @@ export function HollowDungeonGame({
                       }}
                       className={`px-btn ${pickerClass === cf.id ? 'px-btn-accent' : ''}`}
                     >
-                      {cf.label}
+                      {cf.icon && <PixelUiIcon name={cf.icon} size={12} />}
+                      <span>{cf.label}</span>
                     </button>
                   ))}
                 </div>
@@ -17662,16 +17826,6 @@ export function HollowDungeonGame({
                 const rm = RARITY_META[w.rarity];
                 const inHotbarIdx = inventory.indexOf(w.id);
                 const isEquipped = inHotbarIdx !== -1 && inHotbarIdx === activeSlot;
-                const clsIcon =
-                  w.classId === 'warrior'
-                    ? '⚔️'
-                    : w.classId === 'ranger'
-                    ? '🏹'
-                    : w.classId === 'mage'
-                    ? '🔮'
-                    : w.classId === 'summoner'
-                    ? '🐾'
-                    : '🎓';
                 return (
                   <button
                     key={w.id}
@@ -17684,11 +17838,11 @@ export function HollowDungeonGame({
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="text-lg">{w.emoji}</span>
+                        <PixelUiIcon name={getWeaponPixelIcon(w)} size={18} />
                         <span className="truncate text-xs font-black text-[var(--px-head-fg)]">{w.name}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        <span className="text-[10px]">{clsIcon}</span>
+                        <PixelUiIcon name={getClassPixelIcon(w.classId)} size={12} />
                         <span className={`border px-1.5 py-0.5 text-[11px] font-black ${rm.badgeClass}`}>
                           {rm.label}
                         </span>
@@ -17703,8 +17857,15 @@ export function HollowDungeonGame({
                         <b className="text-sky-300">{w.cooldown}ms</b>
                       </span>
                       {inHotbarIdx !== -1 ? (
-                        <span className="border border-emerald-400/60 bg-emerald-500/25 px-1.5 py-0.5 font-sans text-[11px] font-black text-emerald-200">
-                          {isEquipped ? `✓ 手持(${inHotbarIdx + 1})` : `槽位 ${inHotbarIdx + 1}`}
+                        <span className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-500/25 px-1.5 py-0.5 font-sans text-[11px] font-black text-emerald-200">
+                          {isEquipped ? (
+                            <>
+                              <PixelUiIcon name="check" size={11} />
+                              <span>手持({inHotbarIdx + 1})</span>
+                            </>
+                          ) : (
+                            `槽位 ${inHotbarIdx + 1}`
+                          )}
                         </span>
                       ) : (
                         <span className="text-amber-300">点击装备 →</span>
@@ -17735,25 +17896,42 @@ export function HollowDungeonGame({
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-plate font-mono text-[10px] text-amber-200">
-                  🍯 +{endlessIntermission.honeyEarned}
-                  {endlessIntermission.bonusHoney > 0 ? ` (+${endlessIntermission.bonusHoney})` : ''}
+                <span className="px-plate inline-flex items-center gap-1 font-mono text-[10px] text-amber-200">
+                  <PixelUiIcon name="honey" size={12} />
+                  <span>
+                    +{endlessIntermission.honeyEarned}
+                    {endlessIntermission.bonusHoney > 0 ? ` (+${endlessIntermission.bonusHoney})` : ''}
+                  </span>
                 </span>
-                <span className="px-plate text-[10px] text-emerald-200">
-                  {resolveBindingRules(activeBindings).noHeal ? '⛓️ 断泉锁生效 · 魂补满' : '💚 +2♥ · 满魂'}
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
+                  <PixelUiIcon name={resolveBindingRules(activeBindings).noHeal ? 'lock' : 'heart'} size={12} />
+                  <span>
+                    {resolveBindingRules(activeBindings).noHeal ? '断泉锁生效 · 魂补满' : '+2 HP · 满魂'}
+                  </span>
                 </span>
-                <span className="px-plate font-mono text-[10px] text-fuchsia-200">
-                  🏆 最佳 F{endlessIntermission.bestFloor}
-                  {endlessIntermission.isNewRecord ? ' NEW!' : ''}
+                <span className="px-plate inline-flex items-center gap-1 font-mono text-[10px] text-fuchsia-200">
+                  <PixelUiIcon name="trophy" size={12} />
+                  <span>
+                    最佳 F{endlessIntermission.bestFloor}
+                    {endlessIntermission.isNewRecord ? ' NEW!' : ''}
+                  </span>
                 </span>
               </div>
             </div>
 
             <div className="overflow-y-auto p-4 text-center sm:p-5">
               <p className="text-xs font-bold text-[var(--px-muted)]">
-                {endlessIntermission.claimed
-                  ? `✅ 已领取：${endlessIntermission.claimedSummary} — 准备好迎战第 ${endlessIntermission.nextFloor} 层！`
-                  : `任选 1 枚圣物羁绊，或领取下方高阶武器强化（踏入第 ${endlessIntermission.nextFloor} 层）`}
+                {endlessIntermission.claimed ? (
+                  <span className="inline-flex items-center justify-center gap-1">
+                    <PixelUiIcon name="check" size={12} />
+                    <span>
+                      已领取：{stripUiEmojis(endlessIntermission.claimedSummary ?? '')} — 准备好迎战第{' '}
+                      {endlessIntermission.nextFloor} 层！
+                    </span>
+                  </span>
+                ) : (
+                  `任选 1 枚圣物羁绊，或领取下方高阶武器强化（踏入第 ${endlessIntermission.nextFloor} 层）`
+                )}
               </p>
 
               {/* 3-Choice Relics */}
@@ -17789,11 +17967,11 @@ export function HollowDungeonGame({
                           if (summonDelta > 0) {
                             sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                           }
-                          spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
+                          spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
                           const updated: EndlessIntermissionState = {
                             ...endlessIntermission,
                             claimed: true,
-                            claimedSummary: `${rel.emoji} ${rel.name}`,
+                            claimedSummary: rel.name,
                           };
                           endlessIntermissionRef.current = updated;
                           setEndlessIntermission(updated);
@@ -17805,7 +17983,7 @@ export function HollowDungeonGame({
                             : 'hover:-translate-y-1 hover:brightness-110'
                         }`}
                       >
-                        <span className="text-3xl">{rel.emoji}</span>
+                        <PixelUiIcon name={getRelicPixelIcon(rel.rarity)} size={28} />
                         <span className={`mt-1.5 border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                           圣物 · {rm.label}
                         </span>
@@ -17836,7 +18014,7 @@ export function HollowDungeonGame({
                           const updated: EndlessIntermissionState = {
                             ...endlessIntermission,
                             claimed: true,
-                            claimedSummary: `${w.emoji} ${w.name} (${rm.label})`,
+                            claimedSummary: `${w.name} (${rm.label})`,
                           };
                           endlessIntermissionRef.current = updated;
                           setEndlessIntermission(updated);
@@ -17849,15 +18027,16 @@ export function HollowDungeonGame({
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <span className="text-3xl">{w.emoji}</span>
+                          <PixelUiIcon name={getWeaponPixelIcon(w)} size={28} />
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                                 高阶武器 · {rm.label}
                               </span>
                               {endlessIntermission.affixId === 'armored' && (
-                                <span className="px-plate text-[10px] text-sky-200">
-                                  🛡️ 铁壁保底史诗+
+                                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-sky-200">
+                                  <PixelUiIcon name="shield" size={11} />
+                                  <span>铁壁保底史诗+</span>
                                 </span>
                               )}
                               <span className="text-sm font-black text-[var(--px-head-fg)]">{w.name}</span>
@@ -17881,11 +18060,11 @@ export function HollowDungeonGame({
                       if (getBindingRules().lockStarterWeapon) {
                         soundEngine.playClick();
                         simRef.current.gold += 40;
-                        spawnText(simRef.current.px, simRef.current.py - 44, '⛓️ 锈刃之锁：锻造已封印 (+40G)', '#f59e0b', true);
+                        spawnText(simRef.current.px, simRef.current.py - 44, '锈刃之锁：锻造已封印 (+40G)', '#f59e0b', true);
                         const updated: EndlessIntermissionState = {
                           ...endlessIntermission,
                           claimed: true,
-                          claimedSummary: '⛓️ 锈刃之锁生效（折算 +40G）',
+                          claimedSummary: '锈刃之锁生效（折算 +40G）',
                         };
                         endlessIntermissionRef.current = updated;
                         setEndlessIntermission(updated);
@@ -17898,11 +18077,11 @@ export function HollowDungeonGame({
                       const nextUp = { ...upgradesRef.current, [curWid]: nextLv };
                       setWeaponUpgrades(nextUp);
                       upgradesRef.current = nextUp;
-                      spawnText(simRef.current.px, simRef.current.py - 44, `🔨 ${curW.name} +${nextLv} 锻造强化!`, '#fde047', true);
+                      spawnText(simRef.current.px, simRef.current.py - 44, `${curW.name} +${nextLv} 锻造强化!`, '#fde047', true);
                       const updated: EndlessIntermissionState = {
                         ...endlessIntermission,
                         claimed: true,
-                        claimedSummary: `🔨 ${curW.emoji}${curW.name} 锻造 +${nextLv} (+20%伤害)`,
+                        claimedSummary: `${curW.name} 锻造 +${nextLv} (+20%伤害)`,
                       };
                       endlessIntermissionRef.current = updated;
                       setEndlessIntermission(updated);
@@ -17912,7 +18091,7 @@ export function HollowDungeonGame({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-3xl">🔨</span>
+                      <PixelUiIcon name="sword" size={28} />
                       <div>
                         <div className="text-sm font-black text-amber-200">锻造强化当前手持武器 (+20% 伤害)</div>
                         <p className="text-[11px] text-[var(--px-muted)]">立即提升当前武器锻造等级，火力再攀新高！</p>
@@ -17935,10 +18114,12 @@ export function HollowDungeonGame({
                     endlessIntermission.claimed ? 'animate-pulse' : ''
                   }`}
                 >
-                  <span>⬆️ 踏入第 {endlessIntermission.nextFloor} 层</span>
+                  <PixelUiIcon name="play" size={14} />
+                  <span>踏入第 {endlessIntermission.nextFloor} 层</span>
                   {endlessIntermission.nextFloor % 3 === 0 && (
-                    <span className="border border-[var(--px-ink)] bg-rose-700 px-1.5 py-0.5 text-[10px] font-black text-white">
-                      👑 首领层
+                    <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-rose-700 px-1.5 py-0.5 text-[10px] font-black text-white">
+                      <PixelUiIcon name="crown" size={12} />
+                      <span>首领层</span>
                     </span>
                   )}
                 </button>
@@ -17959,18 +18140,33 @@ export function HollowDungeonGame({
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
-              <div className="text-4xl">🗼✨</div>
+              <div className="flex items-center justify-center gap-2">
+                <PixelUiIcon name="dungeon" size={32} />
+                <PixelUiIcon name="sparkle" size={28} />
+              </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">
-                本次爬塔斩获 <b className="text-amber-300">+{endlessGameOver.totalHoneyEarned} 🍯 蜜罐币</b>，历史最高纪录：
+                本次爬塔斩获{' '}
+                <b className="inline-flex items-center gap-1 text-amber-300">
+                  +{endlessGameOver.totalHoneyEarned}
+                  <PixelUiIcon name="honey" size={13} />
+                  蜜罐币
+                </b>
+                ，历史最高纪录：
                 <b className="text-violet-300"> 第 {endlessGameOver.bestFloor} 层</b>！
               </p>
               {/* "差一点!" Near-Miss Record Gap Callout */}
               <div className="mt-2 inline-flex items-center gap-1.5 border-2 border-amber-400/75 bg-amber-950/70 px-2.5 py-1 text-[11px] font-black text-amber-200">
                 {endlessGameOver.reachedFloor >= endlessGameOver.bestFloor ? (
-                  <span>🏆 已追平/刷新历史最高纪录！再冲一层试试？</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="trophy" size={13} />
+                    <span>已追平/刷新历史最高纪录！再冲一层试试？</span>
+                  </span>
                 ) : (
-                  <span>
-                    🔥 仅差 <b className="text-rose-300">{endlessGameOver.bestFloor - endlessGameOver.reachedFloor}</b> 层就能追平最高纪录！
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>
+                      仅差 <b className="text-rose-300">{endlessGameOver.bestFloor - endlessGameOver.reachedFloor}</b> 层就能追平最高纪录！
+                    </span>
                   </span>
                 )}
               </div>
@@ -17979,8 +18175,9 @@ export function HollowDungeonGame({
                   {ownedRelics.map((rid) => {
                     const r = getRelicDef(rid);
                     return (
-                      <span key={rid} className="px-plate text-[11px]">
-                        {r.emoji} {r.name}
+                      <span key={rid} className="px-plate inline-flex items-center gap-1 text-[11px]">
+                        <PixelUiIcon name={getRelicPixelIcon(r.rarity)} size={12} />
+                        <span>{r.name}</span>
                       </span>
                     );
                   })}
@@ -17995,7 +18192,7 @@ export function HollowDungeonGame({
                   }}
                   className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
                 >
-                  <span>⚡</span>
+                  <PixelUiIcon name="play" size={14} />
                   <span>秒开重来 (按 R / 空格)</span>
                 </button>
                 <button
@@ -18026,20 +18223,27 @@ export function HollowDungeonGame({
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
-              <div className="text-4xl">👑🏆🍯</div>
-              <div className="mt-2 font-mono text-sm font-black text-amber-300">
-                共赢取 +{bossRushInfo.totalHoneyEarned || 260} 🍯 蜜罐币！
+              <div className="flex items-center justify-center gap-2">
+                <PixelUiIcon name="crown" size={30} />
+                <PixelUiIcon name="trophy" size={32} />
+                <PixelUiIcon name="honey" size={30} />
+              </div>
+              <div className="mt-2 inline-flex items-center justify-center gap-1 font-mono text-sm font-black text-amber-300">
+                <span>共赢取 +{bossRushInfo.totalHoneyEarned || 260}</span>
+                <PixelUiIcon name="honey" size={14} />
+                <span>蜜罐币！</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">
-                连续击溃 {BOSS_RUSH_TOTAL_ROUNDS} 位随机生态首领（+20 / +30 / +45 / +65 / +100 🍯），已自动存入全镇蜜罐币账户！
+                连续击溃 {BOSS_RUSH_TOTAL_ROUNDS} 位随机生态首领（+20 / +30 / +45 / +65 / +100 蜜罐币），已自动存入全镇蜜罐币账户！
               </p>
               {ownedRelics.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
                   {ownedRelics.map((rid) => {
                     const r = getRelicDef(rid);
                     return (
-                      <span key={rid} className="px-plate text-[11px]">
-                        {r.emoji} {r.name}
+                      <span key={rid} className="px-plate inline-flex items-center gap-1 text-[11px]">
+                        <PixelUiIcon name={getRelicPixelIcon(r.rarity)} size={12} />
+                        <span>{r.name}</span>
                       </span>
                     );
                   })}
@@ -18054,7 +18258,7 @@ export function HollowDungeonGame({
                   }}
                   className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
                 >
-                  <span>🔥</span>
+                  <PixelUiIcon name="sword" size={14} />
                   <span>再战一轮</span>
                 </button>
                 <button
@@ -18103,13 +18307,15 @@ export function HollowDungeonGame({
                 </div>
                 <div className="flex items-center gap-1.5 text-[10px]">
                   {bossPostDraft.honeyEarned ? (
-                    <span className="px-plate font-mono text-amber-200">
-                      🍯 +{bossPostDraft.honeyEarned}
+                    <span className="px-plate inline-flex items-center gap-1 font-mono text-amber-200">
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>+{bossPostDraft.honeyEarned}</span>
                     </span>
                   ) : null}
                   {isRush && (
-                    <span className="px-plate text-emerald-200">
-                      {bRules.noHeal ? '⛓️ 断泉锁 · 满魂' : '💚 +3♥ · 满魂'}
+                    <span className="px-plate inline-flex items-center gap-1 text-emerald-200">
+                      <PixelUiIcon name={bRules.noHeal ? 'lock' : 'heart'} size={12} />
+                      <span>{bRules.noHeal ? '断泉锁 · 满魂' : '+3 HP · 满魂'}</span>
                     </span>
                   )}
                 </div>
@@ -18126,8 +18332,15 @@ export function HollowDungeonGame({
                         必含本职业专属加强
                       </span>
                     </div>
-                    <span className="text-[11px] font-bold text-emerald-300">
-                      {talentDone ? '✅ 已选择天赋' : '请选择 1 项免费强化'}
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300">
+                      {talentDone ? (
+                        <>
+                          <PixelUiIcon name="check" size={12} />
+                          <span>已选择天赋</span>
+                        </>
+                      ) : (
+                        '请选择 1 项免费强化'
+                      )}
                     </span>
                   </div>
 
@@ -18162,10 +18375,11 @@ export function HollowDungeonGame({
                         >
                           <div>
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-2xl">{meta.emoji}</span>
+                              <PixelUiIcon name={getTalentPixelIcon(tKey, selectedClass)} size={24} />
                               {isExclusive ? (
-                                <span className="px-badge border-yellow-300 bg-amber-900/75 text-[10px] text-yellow-200">
-                                  ★ 职业专属
+                                <span className="px-badge inline-flex items-center gap-1 border-yellow-300 bg-amber-900/75 text-[10px] text-yellow-200">
+                                  <PixelUiIcon name="star" size={10} />
+                                  <span>职业专属</span>
                                 </span>
                               ) : (
                                 <span className="px-badge font-mono text-[10px] text-slate-200">
@@ -18185,8 +18399,15 @@ export function HollowDungeonGame({
                           </div>
                           <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-1.5 font-mono text-[10px] text-slate-300">
                             <span>当前 Lv.{curLv}</span>
-                            <span className={picked ? 'font-black text-emerald-300' : 'text-amber-200'}>
-                              {picked ? '✅ 已强化' : '免费领取 →'}
+                            <span className={picked ? 'inline-flex items-center gap-1 font-black text-emerald-300' : 'text-amber-200'}>
+                              {picked ? (
+                                <>
+                                  <PixelUiIcon name="check" size={11} />
+                                  <span>已强化</span>
+                                </>
+                              ) : (
+                                '免费领取 →'
+                              )}
                             </span>
                           </div>
                         </button>
@@ -18206,14 +18427,22 @@ export function HollowDungeonGame({
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-emerald-300">
-                        {weaponDone
-                          ? bossPostDraft.weaponPicked === 'skip'
-                            ? '✅ 已保留原配装'
-                            : '✅ 已装备新武器'
-                          : bRules.lockStarterWeapon
-                            ? '⛓️ 古钉之锁生效'
-                            : '请选择 1 把新武器'}
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300">
+                        {weaponDone ? (
+                          <>
+                            <PixelUiIcon name="check" size={12} />
+                            <span>
+                              {bossPostDraft.weaponPicked === 'skip' ? '已保留原配装' : '已装备新武器'}
+                            </span>
+                          </>
+                        ) : bRules.lockStarterWeapon ? (
+                          <>
+                            <PixelUiIcon name="lock" size={12} />
+                            <span>古钉之锁生效</span>
+                          </>
+                        ) : (
+                          '请选择 1 把新武器'
+                        )}
                       </span>
                       {!weaponDone && (
                         <button
@@ -18249,13 +18478,15 @@ export function HollowDungeonGame({
                               setBossPostDraft((prev) => (prev ? { ...prev, replaceSlotIdx: idx } : prev));
                             }}
                             style={{ borderColor: isTarget ? '#fde047' : rm.hex }}
-                            className={`border-2 px-1.5 py-0.5 font-bold transition ${
+                            className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 font-bold transition ${
                               isTarget
                                 ? 'bg-amber-500/30 text-yellow-100 ring-1 ring-yellow-300'
                                 : 'bg-[#141021] text-slate-300 opacity-85 hover:opacity-100'
                             }`}
                           >
-                            [{idx + 1}] {w.emoji}{w.name}
+                            <span>[{idx + 1}]</span>
+                            <PixelUiIcon name={getWeaponPixelIcon(w)} size={11} />
+                            <span>{w.name}</span>
                           </button>
                         );
                       })}
@@ -18264,8 +18495,9 @@ export function HollowDungeonGame({
 
                   {bRules.lockStarterWeapon ? (
                     <div className="px-card flex flex-wrap items-center justify-between gap-2 border-amber-500/60 p-3 text-xs">
-                      <span className="font-bold text-amber-200">
-                        ⛓️ 古钉之锁生效：无法更换初始武器，可将本次武器奖励折算为 +35 金币。
+                      <span className="inline-flex items-center gap-1.5 font-bold text-amber-200">
+                        <PixelUiIcon name="lock" size={13} />
+                        <span>古钉之锁生效：无法更换初始武器，可将本次武器奖励折算为 +35 金币。</span>
                       </span>
                       <button
                         type="button"
@@ -18278,7 +18510,14 @@ export function HollowDungeonGame({
                         }}
                         className={`px-btn px-3 py-1 text-xs ${weaponDone ? 'opacity-50' : 'px-btn-accent'}`}
                       >
-                        {weaponDone ? '✅ 已折算 +35G' : '领取折算 +35 金币'}
+                        {weaponDone ? (
+                          <>
+                            <PixelUiIcon name="check" size={12} />
+                            <span>已折算 +35G</span>
+                          </>
+                        ) : (
+                          '领取折算 +35 金币'
+                        )}
                       </button>
                     </div>
                   ) : (
@@ -18316,9 +18555,16 @@ export function HollowDungeonGame({
                           >
                             <div>
                               <div className="flex items-center justify-between gap-1">
-                                <span className="text-2xl">{w.emoji}</span>
-                                <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                                  {isGold && wIdx === 0 ? '★ 必出金武' : rm.label}
+                                <PixelUiIcon name={getWeaponPixelIcon(w)} size={24} />
+                                <span className={`inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                                  {isGold && wIdx === 0 ? (
+                                    <>
+                                      <PixelUiIcon name="star" size={10} />
+                                      <span>必出金武</span>
+                                    </>
+                                  ) : (
+                                    rm.label
+                                  )}
                                 </span>
                               </div>
                               <div className="mt-1.5 text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
@@ -18339,7 +18585,7 @@ export function HollowDungeonGame({
                                   : invFull && replaceDef ? `替换[${bossPostDraft.replaceSlotIdx + 1}]${replaceDef.name}` : '加入武器栏'}
                               </span>
                               <span className={`shrink-0 ${picked ? 'font-black text-emerald-300' : 'text-amber-200'}`}>
-                                {picked ? '✅' : weaponDone ? null : '选用 →'}
+                                {picked ? <PixelUiIcon name="check" size={12} /> : weaponDone ? null : '选用 →'}
                               </span>
                             </div>
                           </button>
@@ -18369,11 +18615,23 @@ export function HollowDungeonGame({
                       bothReady ? 'px-btn-accent animate-pulse' : 'cursor-not-allowed opacity-45'
                     }`}
                   >
-                    {bothReady
-                      ? isRush
-                        ? `🔥 迎战第 ${(bossPostDraft.round ?? 1) + 1}/${bossPostDraft.totalRounds ?? BOSS_RUSH_TOTAL_ROUNDS} 位首领 →`
-                        : '✅ 收下强化 · 继续探索地牢 →'
-                      : `请先完成上方【${!talentDone ? '天赋' : ''}${!talentDone && !weaponDone ? ' + ' : ''}${!weaponDone ? '武器' : ''}】选择`}
+                    {bothReady ? (
+                      isRush ? (
+                        <>
+                          <PixelUiIcon name="sword" size={14} />
+                          <span>
+                            迎战第 {(bossPostDraft.round ?? 1) + 1}/{bossPostDraft.totalRounds ?? BOSS_RUSH_TOTAL_ROUNDS} 位首领 →
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <PixelUiIcon name="check" size={14} />
+                          <span>收下强化 · 继续探索地牢 →</span>
+                        </>
+                      )
+                    ) : (
+                      `请先完成上方【${!talentDone ? '天赋' : ''}${!talentDone && !weaponDone ? ' + ' : ''}${!weaponDone ? '武器' : ''}】选择`
+                    )}
                   </button>
                 </div>
               </div>
@@ -18399,7 +18657,7 @@ export function HollowDungeonGame({
             <div className="overflow-y-auto p-4 sm:p-5">
               <p className="text-xs font-bold text-[var(--px-muted)]">
                 {bossRushInfo.active && bossRushInfo.round < BOSS_RUSH_TOTAL_ROUNDS
-                  ? `选择一枚圣物后进入第 ${bossRushInfo.round + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战（已回复 +3♥ 与满魂）`
+                  ? `选择一枚圣物后进入第 ${bossRushInfo.round + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战（已回复 +3 HP 与满魂）`
                   : '选择一枚圣物永久生效于本局探险'}
               </p>
               <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -18432,7 +18690,7 @@ export function HollowDungeonGame({
                           sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                         }
                         setRelicDraftChoices(null);
-                        spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
+                        spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
                         if (bossRushRef.current.active && bossRushRef.current.round < BOSS_RUSH_TOTAL_ROUNDS) {
                           advanceBossRushNextRound();
                         } else {
@@ -18442,7 +18700,7 @@ export function HollowDungeonGame({
                       style={{ borderColor: rm.hex }}
                       className="px-card flex flex-col items-center p-4 text-center transition hover:-translate-y-1 hover:brightness-110"
                     >
-                      <span className="text-4xl">{rel.emoji}</span>
+                      <PixelUiIcon name={getRelicPixelIcon(rel.rarity)} size={32} />
                       <span className={`mt-2 border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                         {rm.label}
                       </span>
@@ -18544,12 +18802,12 @@ export function HollowDungeonGame({
             const curMap = floorMapRef.current;
             const curRoom = curMap.rooms[simRef.current.roomId] ?? curMap.rooms[curMap.startRoomId];
             syncRoomBgm(curMap, curRoom, 0, 0.8);
-            spawnText(simRef.current.px, simRef.current.py - 40, '🧹 已清空本房敌人', '#38bdf8');
+            spawnText(simRef.current.px, simRef.current.py - 40, '已清空本房敌人', '#38bdf8');
           }}
           onAddGold={(amt) => {
             simRef.current.gold += amt;
             setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
-            spawnText(simRef.current.px, simRef.current.py - 40, `🪙 +${amt} 金币`, '#facc15');
+            spawnText(simRef.current.px, simRef.current.py - 40, `+${amt} 金币`, '#facc15');
           }}
           onFullHealAndMaxSummon={() => {
             const sim = simRef.current;
@@ -18568,7 +18826,7 @@ export function HollowDungeonGame({
               soul: 100,
               maxSummonSlots: MAX_SUMMON_SLOTS,
             }));
-            spawnText(sim.px, sim.py - 40, '⚡ 满血满魂 + 10召唤栏位已开启!', '#34d399', true);
+            spawnText(sim.px, sim.py - 40, '满血满魂 + 10召唤栏位已开启!', '#34d399', true);
           }}
           onSpawnEventNpc={handleAdminSpawnNpc}
         />
