@@ -20,7 +20,12 @@ import {
   type PixelTransitionPhase,
 } from '../components/PixelSceneTransition';
 import { ensureSlotsInitialized, saveActiveSlotSnapshot } from '../lib/saveSlotManager';
-import { syncAchievementsToSteam, updateSteamRichPresence } from '../lib/steamBridge';
+import {
+  onDesktopPrepareQuit,
+  pushSteamCloudBackup,
+  syncAchievementsToSteam,
+  updateSteamRichPresence,
+} from '../lib/steamBridge';
 import {
   startGamepadEngine,
   stopGamepadEngine,
@@ -35,7 +40,8 @@ import {
   type GameSettings,
 } from '../lib/gameSettings';
 import { soundEngine } from '../lib/sound';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import type { SkyMode } from '../components/PixelCabinExterior';
@@ -67,139 +73,139 @@ import {
   type WorldZone,
 } from '../lib/world';
 
-const PixelOutdoorWorld = lazy(() =>
+const PixelOutdoorWorld = lazyWithRetry(() =>
   import('../components/PixelOutdoorWorld').then((m) => ({ default: m.PixelOutdoorWorld })),
 );
-const PixelRoomInterior = lazy(() =>
+const PixelRoomInterior = lazyWithRetry(() =>
   import('../components/PixelRoomInterior').then((m) => ({ default: m.PixelRoomInterior })),
 );
-const WorldMapModal = lazy(() =>
+const WorldMapModal = lazyWithRetry(() =>
   import('../components/WorldMapModal').then((m) => ({ default: m.WorldMapModal })),
 );
-const CommandPaletteModal = lazy(() =>
+const CommandPaletteModal = lazyWithRetry(() =>
   import('../components/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal })),
 );
-const HollowDungeonGame = lazy(() =>
+const HollowDungeonGame = lazyWithRetry(() =>
   import('../components/HollowDungeonGame').then((m) => ({ default: m.HollowDungeonGame })),
 );
-const LyingFlatGame = lazy(() =>
+const LyingFlatGame = lazyWithRetry(() =>
   import('../components/LyingFlatGame').then((m) => ({ default: m.LyingFlatGame })),
 );
-const MidnightTrainGame = lazy(() =>
+const MidnightTrainGame = lazyWithRetry(() =>
   import('../components/MidnightTrainGame').then((m) => ({ default: m.MidnightTrainGame })),
 );
-const PixelSeasideTown = lazy(() =>
+const PixelSeasideTown = lazyWithRetry(() =>
   import('../components/PixelSeasideTown').then((m) => ({ default: m.PixelSeasideTown })),
 );
-const PixelStoryLandmarkHub = lazy(() =>
+const PixelStoryLandmarkHub = lazyWithRetry(() =>
   import('../components/PixelStoryLandmarkHub').then((m) => ({ default: m.PixelStoryLandmarkHub })),
 );
-const PixelBuildingInterior = lazy(() =>
+const PixelBuildingInterior = lazyWithRetry(() =>
   import('../components/PixelBuildingInterior').then((m) => ({ default: m.PixelBuildingInterior })),
 );
-const PixelAuroraTown = lazy(() =>
+const PixelAuroraTown = lazyWithRetry(() =>
   import('../components/PixelAuroraTown').then((m) => ({ default: m.PixelAuroraTown })),
 );
-const SnowstormManorGame = lazy(() =>
+const SnowstormManorGame = lazyWithRetry(() =>
   import('../components/SnowstormManorGame').then((m) => ({ default: m.SnowstormManorGame })),
 );
-const LighthouseMysteryGame = lazy(() =>
+const LighthouseMysteryGame = lazyWithRetry(() =>
   import('../components/LighthouseMysteryGame').then((m) => ({ default: m.LighthouseMysteryGame })),
 );
-const PixelMapleTown = lazy(() =>
+const PixelMapleTown = lazyWithRetry(() =>
   import('../components/PixelMapleTown').then((m) => ({ default: m.PixelMapleTown })),
 );
-const PixelZooPlaza = lazy(() =>
+const PixelZooPlaza = lazyWithRetry(() =>
   import('../components/PixelZooPlaza').then((m) => ({ default: m.PixelZooPlaza })),
 );
-const MapleNightParadeGame = lazy(() =>
+const MapleNightParadeGame = lazyWithRetry(() =>
   import('../components/MapleNightParadeGame').then((m) => ({ default: m.MapleNightParadeGame })),
 );
-const MidnightZooGame = lazy(() =>
+const MidnightZooGame = lazyWithRetry(() =>
   import('../components/MidnightZooGame').then((m) => ({ default: m.MidnightZooGame })),
 );
-const PixelCoralIsland = lazy(() =>
+const PixelCoralIsland = lazyWithRetry(() =>
   import('../components/PixelCoralIsland').then((m) => ({ default: m.PixelCoralIsland })),
 );
-const GhostShipMysteryGame = lazy(() =>
+const GhostShipMysteryGame = lazyWithRetry(() =>
   import('../components/GhostShipMysteryGame').then((m) => ({ default: m.GhostShipMysteryGame })),
 );
-const FurryArcadeHubModal = lazy(() =>
+const FurryArcadeHubModal = lazyWithRetry(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
-const PixelArcadeHall = lazy(() =>
+const PixelArcadeHall = lazyWithRetry(() =>
   import('../components/PixelArcadeHall').then((m) => ({ default: m.PixelArcadeHall })),
 );
-const GachaViewer3DModal = lazy(() =>
+const GachaViewer3DModal = lazyWithRetry(() =>
   import('../components/GachaViewer3DModal').then((m) => ({ default: m.GachaViewer3DModal })),
 );
-const CharacterStudioModal = lazy(() =>
+const CharacterStudioModal = lazyWithRetry(() =>
   import('../components/CharacterStudioModal').then((m) => ({ default: m.CharacterStudioModal })),
 );
-const RoomDecoratorModal = lazy(() =>
+const RoomDecoratorModal = lazyWithRetry(() =>
   import('../components/RoomDecoratorModal').then((m) => ({ default: m.RoomDecoratorModal })),
 );
-const TownTrophyHallModal = lazy(() =>
+const TownTrophyHallModal = lazyWithRetry(() =>
   import('../components/TownTrophyHallModal').then((m) => ({ default: m.TownTrophyHallModal })),
 );
-const TreasureHuntModal = lazy(() =>
+const TreasureHuntModal = lazyWithRetry(() =>
   import('../components/TreasureHuntModal').then((m) => ({ default: m.TreasureHuntModal })),
 );
-const DailyFortuneModal = lazy(() =>
+const DailyFortuneModal = lazyWithRetry(() =>
   import('../components/DailyFortuneModal').then((m) => ({ default: m.DailyFortuneModal })),
 );
-const PetCareModal = lazy(() =>
+const PetCareModal = lazyWithRetry(() =>
   import('../components/PetCareModal').then((m) => ({ default: m.PetCareModal })),
 );
-const AquariumModal = lazy(() =>
+const AquariumModal = lazyWithRetry(() =>
   import('../components/AquariumModal').then((m) => ({ default: m.AquariumModal })),
 );
-const PixelMusicBoxModal = lazy(() =>
+const PixelMusicBoxModal = lazyWithRetry(() =>
   import('../components/PixelMusicBoxModal').then((m) => ({ default: m.PixelMusicBoxModal })),
 );
-const FlowerGardenModal = lazy(() =>
+const FlowerGardenModal = lazyWithRetry(() =>
   import('../components/FlowerGardenModal').then((m) => ({ default: m.FlowerGardenModal })),
 );
-const PixelPhotoStudioModal = lazy(() =>
+const PixelPhotoStudioModal = lazyWithRetry(() =>
   import('../components/PixelPhotoStudioModal').then((m) => ({ default: m.PixelPhotoStudioModal })),
 );
-const PixelKitchenModal = lazy(() =>
+const PixelKitchenModal = lazyWithRetry(() =>
   import('../components/PixelKitchenModal').then((m) => ({ default: m.PixelKitchenModal })),
 );
-const TownPassportModal = lazy(() =>
+const TownPassportModal = lazyWithRetry(() =>
   import('../components/TownPassportModal').then((m) => ({ default: m.TownPassportModal })),
 );
-const TownJukeboxModal = lazy(() =>
+const TownJukeboxModal = lazyWithRetry(() =>
   import('../components/TownJukeboxModal').then((m) => ({ default: m.TownJukeboxModal })),
 );
-const GuestbookModal = lazy(() =>
+const GuestbookModal = lazyWithRetry(() =>
   import('../components/GuestbookModal').then((m) => ({ default: m.GuestbookModal })),
 );
-const TownGuideModal = lazy(() =>
+const TownGuideModal = lazyWithRetry(() =>
   import('../components/TownGuideModal').then((m) => ({ default: m.TownGuideModal })),
 );
-const DailyQuestsModal = lazy(() =>
+const DailyQuestsModal = lazyWithRetry(() =>
   import('../components/DailyQuestsModal').then((m) => ({ default: m.DailyQuestsModal })),
 );
-const FurryCSQuizModal = lazy(() =>
+const FurryCSQuizModal = lazyWithRetry(() =>
   import('../components/FurryCSQuizModal').then((m) => ({ default: m.FurryCSQuizModal })),
 );
-const PomodoroStudyModal = lazy(() =>
+const PomodoroStudyModal = lazyWithRetry(() =>
   import('../components/PomodoroStudyModal').then((m) => ({ default: m.PomodoroStudyModal })),
 );
-const PixelCanvasStudioModal = lazy(() =>
+const PixelCanvasStudioModal = lazyWithRetry(() =>
   import('../components/PixelCanvasStudioModal').then((m) => ({ default: m.PixelCanvasStudioModal })),
 );
-const SaveBackupModal = lazy(() =>
+const SaveBackupModal = lazyWithRetry(() =>
   import('../components/SaveBackupModal').then((m) => ({ default: m.SaveBackupModal })),
 );
-const KeybindSettingsModal = lazy(() =>
+const KeybindSettingsModal = lazyWithRetry(() =>
   import('../components/KeybindSettingsModal').then((m) => ({ default: m.KeybindSettingsModal })),
 );
-const GameSettingsModal = lazy(() =>
+const GameSettingsModal = lazyWithRetry(() =>
   import('../components/GameSettingsModal').then((m) => ({ default: m.GameSettingsModal })),
 );
-const TownDailyNewsModal = lazy(() =>
+const TownDailyNewsModal = lazyWithRetry(() =>
   import('../components/TownDailyNewsModal').then((m) => ({ default: m.TownDailyNewsModal })),
 );
 
@@ -568,6 +574,18 @@ export function CabinPage() {
   const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => EDITION.showTitleScreen);
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
 
+  // Broadcast title screen open state so nested HUD overlays (e.g. MainStoryTrackerHud) suppress Welcome Card cleanly
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.titleScreenOpen = showTitleScreen ? 'true' : 'false';
+      window.dispatchEvent(
+        new CustomEvent('furrytown:title-screen-changed', {
+          detail: { open: showTitleScreen },
+        }),
+      );
+    }
+  }, [showTitleScreen]);
+
   // Start native Gamepad keyboard-synthesis engine on mount & surface 2.8s connect/disconnect toast
   useEffect(() => {
     startGamepadEngine();
@@ -696,38 +714,39 @@ export function CabinPage() {
 
   // Global Ctrl+K / Cmd+K (or '/' outside inputs) Starlight Command Palette + Steam Esc/Start Pause Menu
   useEffect(() => {
+    const hasBlockingModalExcludingMap = () =>
+      pauseOpen ||
+      studioOpen ||
+      decoratorOpen ||
+      arcadeOpen ||
+      trophyOpen ||
+      treasureOpen ||
+      viewer3DOpen ||
+      fortuneOpen ||
+      petCareOpen ||
+      aquariumOpen ||
+      musicBoxOpen ||
+      flowerGardenOpen ||
+      kitchenOpen ||
+      passportOpen ||
+      jukeboxOpen ||
+      guestbookOpen ||
+      guideOpen ||
+      questsOpen ||
+      csQuizOpen ||
+      pomodoroOpen ||
+      paletteOpen ||
+      muralOpen ||
+      backupOpen ||
+      dailyNewsOpen ||
+      showGameSettings ||
+      keybindsOpen ||
+      photoModal.open;
+
     const canOpenPauseMenu = () => {
       if (!EDITION.isPureGame || showTitleScreen || pauseOpen) return false;
       if (FULLSCREEN_MINIGAME_ZONES.has(zone)) return false;
-      if (
-        studioOpen ||
-        decoratorOpen ||
-        mapOpen ||
-        arcadeOpen ||
-        trophyOpen ||
-        treasureOpen ||
-        viewer3DOpen ||
-        fortuneOpen ||
-        petCareOpen ||
-        aquariumOpen ||
-        musicBoxOpen ||
-        flowerGardenOpen ||
-        kitchenOpen ||
-        passportOpen ||
-        jukeboxOpen ||
-        guestbookOpen ||
-        guideOpen ||
-        questsOpen ||
-        csQuizOpen ||
-        pomodoroOpen ||
-        paletteOpen ||
-        muralOpen ||
-        backupOpen ||
-        dailyNewsOpen ||
-        showGameSettings ||
-        keybindsOpen ||
-        photoModal.open
-      ) {
+      if (mapOpen || hasBlockingModalExcludingMap()) {
         return false;
       }
       if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
@@ -753,6 +772,28 @@ export function CabinPage() {
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
         return;
+      }
+      if (
+        (e.key === 'm' || e.key === 'M') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTyping &&
+        !FULLSCREEN_MINIGAME_ZONES.has(zone) &&
+        !hasBlockingModalExcludingMap()
+      ) {
+        if (mapOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMapOpen(false);
+          return;
+        }
+        if (typeof document === 'undefined' || !document.querySelector('[role="dialog"]')) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMapOpen(true);
+          return;
+        }
       }
       if (e.key === 'Escape' && !isTyping && canOpenPauseMenu()) {
         e.preventDefault();
@@ -937,7 +978,14 @@ export function CabinPage() {
       saveActiveSlotSnapshot();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    const unsubPrepareQuit = onDesktopPrepareQuit(async () => {
+      saveActiveSlotSnapshot();
+      await pushSteamCloudBackup();
+    });
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      unsubPrepareQuit();
+    };
   }, []);
 
   const handleDismissMenuBadge = () => {
@@ -1400,96 +1448,116 @@ export function CabinPage() {
           </Suspense>
         </ErrorBoundary>
       ) : isOutdoor ? (
-        <Suspense fallback={<LazyModalFallback label="加载户外小镇场景中..." />}>
-          <PixelOutdoorWorld
-            key={`outdoor-${saveSlotEpoch}`}
-            zone={zone as OutdoorZone}
-            siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
-            stats={settings?.stats}
-            skyMode={skyMode}
-            character={character}
-            pet={pet}
-            onCycleSky={handleCycleSky}
-            onChangeZone={navigateToZone}
-            onOpenStudio={openStudio}
-            onOpenMap={() => setMapOpen(true)}
-            onOpenArcade={openArcadeHub}
-            onOpenTrophyHall={() => setTrophyOpen(true)}
-            onOpenTreasureHunt={() => setTreasureOpen(true)}
-            onOpen3DViewer={open3DViewer}
-            onOpenDailyFortune={() => setFortuneOpen(true)}
-            onOpenPetCare={() => {
-              setPetCareOpen(true);
-              handleMarkExplored('pet');
-            }}
-            onOpenAquarium={() => setAquariumOpen(true)}
-            onOpenMusicBox={() => setMusicBoxOpen(true)}
-            onOpenKitchen={() => setKitchenOpen(true)}
-            onOpenPassport={() => setPassportOpen(true)}
-            onOpenJukebox={() => setJukeboxOpen(true)}
-            onOpenGuestbook={() => setGuestbookOpen(true)}
-            onOpenGuide={() => setGuideOpen(true)}
-            onOpenDailyQuests={() => setQuestsOpen(true)}
-            onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
-            onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
-            onOpenMuralStudio={() => setMuralOpen(true)}
-            onOpenDailyNews={() => setDailyNewsOpen(true)}
-            equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
-            onTakePhoto={openPhotoStudio}
-            dailyFortuneReady={fortuneReady}
-            unclaimedAchievements={unclaimedAch}
-            menuBadgeDismissed={menuBadgeDismissed}
-            onDismissMenuBadge={handleDismissMenuBadge}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="户外小镇场景"
+          overlay
+          resetKey={`${zone}-${saveSlotEpoch}`}
+          onClose={() => {
+            if (zone !== 'yard') {
+              setZone('yard');
+            } else {
+              setSaveSlotEpoch((n) => n + 1);
+            }
+          }}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载户外小镇场景中..." />}>
+            <PixelOutdoorWorld
+              key={`outdoor-${saveSlotEpoch}`}
+              zone={zone as OutdoorZone}
+              siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
+              stats={settings?.stats}
+              skyMode={skyMode}
+              character={character}
+              pet={pet}
+              onCycleSky={handleCycleSky}
+              onChangeZone={navigateToZone}
+              onOpenStudio={openStudio}
+              onOpenMap={() => setMapOpen(true)}
+              onOpenArcade={openArcadeHub}
+              onOpenTrophyHall={() => setTrophyOpen(true)}
+              onOpenTreasureHunt={() => setTreasureOpen(true)}
+              onOpen3DViewer={open3DViewer}
+              onOpenDailyFortune={() => setFortuneOpen(true)}
+              onOpenPetCare={() => {
+                setPetCareOpen(true);
+                handleMarkExplored('pet');
+              }}
+              onOpenAquarium={() => setAquariumOpen(true)}
+              onOpenMusicBox={() => setMusicBoxOpen(true)}
+              onOpenKitchen={() => setKitchenOpen(true)}
+              onOpenPassport={() => setPassportOpen(true)}
+              onOpenJukebox={() => setJukeboxOpen(true)}
+              onOpenGuestbook={() => setGuestbookOpen(true)}
+              onOpenGuide={() => setGuideOpen(true)}
+              onOpenDailyQuests={() => setQuestsOpen(true)}
+              onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+              onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
+              onOpenMuralStudio={() => setMuralOpen(true)}
+              onOpenDailyNews={() => setDailyNewsOpen(true)}
+              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              onTakePhoto={openPhotoStudio}
+              dailyFortuneReady={fortuneReady}
+              unclaimedAchievements={unclaimedAch}
+              menuBadgeDismissed={menuBadgeDismissed}
+              onDismissMenuBadge={handleDismissMenuBadge}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : (
-        <Suspense fallback={<LazyModalFallback label="加载小屋室内场景中..." />}>
-          <PixelRoomInterior
-            key={`indoor-${saveSlotEpoch}`}
-            room={zone as IndoorRoom}
-            siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
-            stats={settings?.stats}
-            skyMode={skyMode}
-            character={character}
-            pet={pet}
-            decor={decor}
-            explored={explored}
-            onMarkExplored={handleMarkExplored}
-            onCycleSky={handleCycleSky}
-            onChangeZone={navigateToZone}
-            onOpenStudio={openStudio}
-            onOpenDecorator={() => setDecoratorOpen(true)}
-            onOpenMap={() => setMapOpen(true)}
-            onOpenArcade={openArcadeHub}
-            onOpenTrophyHall={() => setTrophyOpen(true)}
-            onOpenTreasureHunt={() => setTreasureOpen(true)}
-            onOpen3DViewer={open3DViewer}
-            onOpenDailyFortune={() => setFortuneOpen(true)}
-            onOpenPetCare={() => {
-              setPetCareOpen(true);
-              handleMarkExplored('pet');
-            }}
-            onOpenAquarium={() => setAquariumOpen(true)}
-            onOpenMusicBox={() => setMusicBoxOpen(true)}
-            onOpenFlowerGarden={() => setFlowerGardenOpen(true)}
-            onOpenKitchen={() => setKitchenOpen(true)}
-            onOpenPassport={() => setPassportOpen(true)}
-            onOpenJukebox={() => setJukeboxOpen(true)}
-            onOpenGuestbook={() => setGuestbookOpen(true)}
-            onOpenGuide={() => setGuideOpen(true)}
-            onOpenDailyQuests={() => setQuestsOpen(true)}
-            onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
-            onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
-            onOpenMuralStudio={() => setMuralOpen(true)}
-            onOpenDailyNews={() => setDailyNewsOpen(true)}
-            equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
-            onTakePhoto={openPhotoStudio}
-            dailyFortuneReady={fortuneReady}
-            unclaimedAchievements={unclaimedAch}
-            menuBadgeDismissed={menuBadgeDismissed}
-            onDismissMenuBadge={handleDismissMenuBadge}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小屋室内场景"
+          overlay
+          resetKey={`${zone}-${saveSlotEpoch}`}
+          onClose={() => setZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载小屋室内场景中..." />}>
+            <PixelRoomInterior
+              key={`indoor-${saveSlotEpoch}`}
+              room={zone as IndoorRoom}
+              siteTitle={EDITION.isPureGame ? EDITION.appTitle : settings?.site_title || EDITION.appTitle}
+              stats={settings?.stats}
+              skyMode={skyMode}
+              character={character}
+              pet={pet}
+              decor={decor}
+              explored={explored}
+              onMarkExplored={handleMarkExplored}
+              onCycleSky={handleCycleSky}
+              onChangeZone={navigateToZone}
+              onOpenStudio={openStudio}
+              onOpenDecorator={() => setDecoratorOpen(true)}
+              onOpenMap={() => setMapOpen(true)}
+              onOpenArcade={openArcadeHub}
+              onOpenTrophyHall={() => setTrophyOpen(true)}
+              onOpenTreasureHunt={() => setTreasureOpen(true)}
+              onOpen3DViewer={open3DViewer}
+              onOpenDailyFortune={() => setFortuneOpen(true)}
+              onOpenPetCare={() => {
+                setPetCareOpen(true);
+                handleMarkExplored('pet');
+              }}
+              onOpenAquarium={() => setAquariumOpen(true)}
+              onOpenMusicBox={() => setMusicBoxOpen(true)}
+              onOpenFlowerGarden={() => setFlowerGardenOpen(true)}
+              onOpenKitchen={() => setKitchenOpen(true)}
+              onOpenPassport={() => setPassportOpen(true)}
+              onOpenJukebox={() => setJukeboxOpen(true)}
+              onOpenGuestbook={() => setGuestbookOpen(true)}
+              onOpenGuide={() => setGuideOpen(true)}
+              onOpenDailyQuests={() => setQuestsOpen(true)}
+              onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+              onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
+              onOpenMuralStudio={() => setMuralOpen(true)}
+              onOpenDailyNews={() => setDailyNewsOpen(true)}
+              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              onTakePhoto={openPhotoStudio}
+              dailyFortuneReady={fortuneReady}
+              unclaimedAchievements={unclaimedAch}
+              menuBadgeDismissed={menuBadgeDismissed}
+              onDismissMenuBadge={handleDismissMenuBadge}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {showTitleScreen && (
@@ -1533,73 +1601,108 @@ export function CabinPage() {
       )}
 
       {showGameSettings && (
-        <Suspense fallback={<LazyModalFallback label="加载游戏系统设置中心中..." />}>
-          <GameSettingsModal
-            open={showGameSettings}
-            onClose={() => setShowGameSettings(false)}
-            onOpenKeybinds={() => {
-              setShowGameSettings(false);
-              setKeybindsOpen(true);
-            }}
-            onOpenSaveBackup={() => {
-              setShowGameSettings(false);
-              setBackupOpen(true);
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="游戏系统设置中心"
+          overlay
+          resetKey={showGameSettings}
+          onClose={() => setShowGameSettings(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载游戏系统设置中心中..." />}>
+            <GameSettingsModal
+              open={showGameSettings}
+              onClose={() => setShowGameSettings(false)}
+              onOpenKeybinds={() => {
+                setShowGameSettings(false);
+                setKeybindsOpen(true);
+              }}
+              onOpenSaveBackup={() => {
+                setShowGameSettings(false);
+                setBackupOpen(true);
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {keybindsOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载键位绑定设置中..." />}>
-          <KeybindSettingsModal
-            keybinds={dungeonKeybinds}
-            onChange={(next) => {
-              setDungeonKeybinds(next);
-              saveKeybinds(next);
-            }}
-            onClose={() => setKeybindsOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="键位绑定设置"
+          overlay
+          resetKey={keybindsOpen}
+          onClose={() => setKeybindsOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载键位绑定设置中..." />}>
+            <KeybindSettingsModal
+              keybinds={dungeonKeybinds}
+              onChange={(next) => {
+                setDungeonKeybinds(next);
+                saveKeybinds(next);
+              }}
+              onClose={() => setKeybindsOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {studioOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载角色与宠物工坊中..." />}>
-          <CharacterStudioModal
-            open={studioOpen}
-            initialTab={studioTab}
-            character={character}
-            pet={pet}
-            onChangeCharacter={handleUpdateCharacter}
-            onChangePet={handleUpdatePet}
-            onClose={() => setStudioOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="角色与宠物工坊"
+          overlay
+          resetKey={`${studioOpen}-${studioTab}`}
+          onClose={() => setStudioOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载角色与宠物工坊中..." />}>
+            <CharacterStudioModal
+              open={studioOpen}
+              initialTab={studioTab}
+              character={character}
+              pet={pet}
+              onChangeCharacter={handleUpdateCharacter}
+              onChangePet={handleUpdatePet}
+              onClose={() => setStudioOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {decoratorOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载小屋装扮工坊中..." />}>
-          <RoomDecoratorModal
-            open={decoratorOpen}
-            decor={decor}
-            onChangeDecor={handleUpdateDecor}
-            onClose={() => setDecoratorOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小屋装扮工坊"
+          overlay
+          resetKey={decoratorOpen}
+          onClose={() => setDecoratorOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载小屋装扮工坊中..." />}>
+            <RoomDecoratorModal
+              open={decoratorOpen}
+              decor={decor}
+              onChangeDecor={handleUpdateDecor}
+              onClose={() => setDecoratorOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {mapOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载世界交通地图中..." />}>
-          <WorldMapModal
-            open={mapOpen}
-            currentZone={zone}
-            onSelectZone={navigateToZone}
-            onOpenArcade={() => {
-              setMapOpen(false);
-              openArcadeHub();
-            }}
-            onClose={() => setMapOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="世界交通地图"
+          overlay
+          resetKey={mapOpen}
+          onClose={() => setMapOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载世界交通地图中..." />}>
+            <WorldMapModal
+              open={mapOpen}
+              currentZone={zone}
+              onSelectZone={navigateToZone}
+              onOpenArcade={() => {
+                setMapOpen(false);
+                openArcadeHub();
+              }}
+              onClose={() => setMapOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {arcadeOpen && (
@@ -1607,6 +1710,7 @@ export function CabinPage() {
           label="像素游艺厅"
           overlay
           resetKey={`${arcadeOpen}-${arcadeInitialGame ?? 'hub'}`}
+          onClose={handleCloseArcadeHub}
           onReset={handleCloseArcadeHub}
         >
           <Suspense fallback={<LazyModalFallback label="加载像素游艺厅中..." />}>
@@ -1621,32 +1725,46 @@ export function CabinPage() {
       )}
 
       {trophyOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载小镇荣誉陈列馆中..." />}>
-          <TownTrophyHallModal
-            open={trophyOpen}
-            onOpenDailyQuests={() => {
-              setTrophyOpen(false);
-              setQuestsOpen(true);
-            }}
-            onClose={() => {
-              setTrophyOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小镇荣誉陈列馆"
+          overlay
+          resetKey={trophyOpen}
+          onClose={() => setTrophyOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载小镇荣誉陈列馆中..." />}>
+            <TownTrophyHallModal
+              open={trophyOpen}
+              onOpenDailyQuests={() => {
+                setTrophyOpen(false);
+                setQuestsOpen(true);
+              }}
+              onClose={() => {
+                setTrophyOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {treasureOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载星尘寻宝图中..." />}>
-          <TreasureHuntModal
-            open={treasureOpen}
-            onClose={() => {
-              setTreasureOpen(false);
-              refreshAchievements();
-            }}
-            onJumpToZone={(z) => navigateToZone(z)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="星尘寻宝图"
+          overlay
+          resetKey={treasureOpen}
+          onClose={() => setTreasureOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载星尘寻宝图中..." />}>
+            <TreasureHuntModal
+              open={treasureOpen}
+              onClose={() => {
+                setTreasureOpen(false);
+                refreshAchievements();
+              }}
+              onJumpToZone={(z) => navigateToZone(z)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {viewer3DOpen && (
@@ -1654,6 +1772,7 @@ export function CabinPage() {
           label="3D 手办展柜"
           overlay
           resetKey={`${viewer3DOpen}-${viewer3DItem}`}
+          onClose={() => setViewer3DOpen(false)}
           onReset={() => setViewer3DOpen(false)}
         >
           <Suspense fallback={<LazyModalFallback label="加载 3D 手办展柜中..." />}>
@@ -1668,252 +1787,378 @@ export function CabinPage() {
       )}
 
       {fortuneOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载每日像素签筒中..." />}>
-          <DailyFortuneModal
-            open={fortuneOpen}
-            onClose={() => {
-              setFortuneOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="每日像素签筒"
+          overlay
+          resetKey={fortuneOpen}
+          onClose={() => setFortuneOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载每日像素签筒中..." />}>
+            <DailyFortuneModal
+              open={fortuneOpen}
+              onClose={() => {
+                setFortuneOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {petCareOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载萌宠互动小屋中..." />}>
-          <PetCareModal
-            open={petCareOpen}
-            pet={pet}
-            onClose={() => {
-              setPetCareOpen(false);
-              refreshAchievements();
-            }}
-            onOpenPetStudio={() => {
-              setPetCareOpen(false);
-              openStudio('pet');
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="萌宠互动小屋"
+          overlay
+          resetKey={petCareOpen}
+          onClose={() => setPetCareOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载萌宠互动小屋中..." />}>
+            <PetCareModal
+              open={petCareOpen}
+              pet={pet}
+              onClose={() => {
+                setPetCareOpen(false);
+                refreshAchievements();
+              }}
+              onOpenPetStudio={() => {
+                setPetCareOpen(false);
+                openStudio('pet');
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {aquariumOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载像素生态水族馆中..." />}>
-          <AquariumModal
-            open={aquariumOpen}
-            onClose={() => {
-              setAquariumOpen(false);
-              refreshAchievements();
-            }}
-            onGoFishing={() => {
-              setAquariumOpen(false);
-              navigateToZone('pond');
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="像素生态水族馆"
+          overlay
+          resetKey={aquariumOpen}
+          onClose={() => setAquariumOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载像素生态水族馆中..." />}>
+            <AquariumModal
+              open={aquariumOpen}
+              onClose={() => {
+                setAquariumOpen(false);
+                refreshAchievements();
+              }}
+              onGoFishing={() => {
+                setAquariumOpen(false);
+                navigateToZone('pond');
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {musicBoxOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载八音盒编曲台中..." />}>
-          <PixelMusicBoxModal
-            open={musicBoxOpen}
-            onClose={() => setMusicBoxOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="八音盒编曲台"
+          overlay
+          resetKey={musicBoxOpen}
+          onClose={() => setMusicBoxOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载八音盒编曲台中..." />}>
+            <PixelMusicBoxModal
+              open={musicBoxOpen}
+              onClose={() => setMusicBoxOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {flowerGardenOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载阳光像素花房中..." />}>
-          <FlowerGardenModal
-            open={flowerGardenOpen}
-            onClose={() => {
-              setFlowerGardenOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="阳光像素花房"
+          overlay
+          resetKey={flowerGardenOpen}
+          onClose={() => setFlowerGardenOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载阳光像素花房中..." />}>
+            <FlowerGardenModal
+              open={flowerGardenOpen}
+              onClose={() => {
+                setFlowerGardenOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {photoModal.open && (
-        <Suspense fallback={<LazyModalFallback label="加载像素拍立得暗房中..." />}>
-          <PixelPhotoStudioModal
-            open={photoModal.open}
-            snapshotDataUrl={photoModal.dataUrl}
-            backdrop={photoModal.backdrop}
-            zoneLabel={photoModal.zoneLabel}
-            character={character}
-            pet={pet}
-            onClose={() => setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' })}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="像素拍立得暗房"
+          overlay
+          resetKey={photoModal.open}
+          onClose={() => setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' })}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载像素拍立得暗房中..." />}>
+            <PixelPhotoStudioModal
+              open={photoModal.open}
+              snapshotDataUrl={photoModal.dataUrl}
+              backdrop={photoModal.backdrop}
+              zoneLabel={photoModal.zoneLabel}
+              character={character}
+              pet={pet}
+              onClose={() => setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' })}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {kitchenOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载暖暖像素厨房中..." />}>
-          <PixelKitchenModal
-            open={kitchenOpen}
-            onClose={() => {
-              setKitchenOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="暖暖像素厨房"
+          overlay
+          resetKey={kitchenOpen}
+          onClose={() => setKitchenOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载暖暖像素厨房中..." />}>
+            <PixelKitchenModal
+              open={kitchenOpen}
+              onClose={() => {
+                setKitchenOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {passportOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载小镇居民护照中..." />}>
-          <TownPassportModal
-            open={passportOpen}
-            character={character}
-            pet={pet}
-            onOpenBackup={() => {
-              setPassportOpen(false);
-              setBackupOpen(true);
-            }}
-            onClose={() => {
-              setPassportOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小镇居民护照"
+          overlay
+          resetKey={passportOpen}
+          onClose={() => setPassportOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载小镇居民护照中..." />}>
+            <TownPassportModal
+              open={passportOpen}
+              character={character}
+              pet={pet}
+              onOpenBackup={() => {
+                setPassportOpen(false);
+                setBackupOpen(true);
+              }}
+              onClose={() => {
+                setPassportOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {jukeboxOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载小镇黑胶点唱机中..." />}>
-          <TownJukeboxModal
-            open={jukeboxOpen}
-            currentSky={skyMode}
-            onClose={() => setJukeboxOpen(false)}
-            onOpenMusicBox={() => {
-              setJukeboxOpen(false);
-              setMusicBoxOpen(true);
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小镇黑胶点唱机"
+          overlay
+          resetKey={jukeboxOpen}
+          onClose={() => setJukeboxOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载小镇黑胶点唱机中..." />}>
+            <TownJukeboxModal
+              open={jukeboxOpen}
+              currentSky={skyMode}
+              onClose={() => setJukeboxOpen(false)}
+              onOpenMusicBox={() => {
+                setJukeboxOpen(false);
+                setMusicBoxOpen(true);
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {guestbookOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载小屋访客留言簿中..." />}>
-          <GuestbookModal
-            open={guestbookOpen}
-            character={character}
-            onClose={() => setGuestbookOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小屋访客留言簿"
+          overlay
+          resetKey={guestbookOpen}
+          onClose={() => setGuestbookOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载小屋访客留言簿中..." />}>
+            <GuestbookModal
+              open={guestbookOpen}
+              character={character}
+              onClose={() => setGuestbookOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {guideOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载东东小镇漫游指南中..." />}>
-          <TownGuideModal
-            open={guideOpen}
-            onClose={() => setGuideOpen(false)}
-            onJumpZone={(z) => navigateToZone(z)}
-            onOpenModal={handleOpenGuideModal}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小镇漫游指南"
+          overlay
+          resetKey={guideOpen}
+          onClose={() => setGuideOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载东东小镇漫游指南中..." />}>
+            <TownGuideModal
+              open={guideOpen}
+              onClose={() => setGuideOpen(false)}
+              onJumpZone={(z) => navigateToZone(z)}
+              onOpenModal={handleOpenGuideModal}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {questsOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载每日委托悬赏板中..." />}>
-          <DailyQuestsModal
-            open={questsOpen}
-            onClose={() => {
-              setQuestsOpen(false);
-              refreshAchievements();
-            }}
-            onJumpZone={(z) => navigateToZone(z)}
-            onOpenAction={(action) => {
-              setQuestsOpen(false);
-              if (action === 'pet') setPetCareOpen(true);
-              else if (action === 'kitchen') setKitchenOpen(true);
-              else if (action === 'flower') {
-                navigateToZone('sunroom');
-                setFlowerGardenOpen(true);
-              } else if (action === 'gacha') navigateToZone('market');
-              else if (action === 'fishing') navigateToZone('pond');
-              else if (action === 'arcade') openArcadeHub();
-              else if (action === 'photo') openPhotoStudio(null, '东东小镇');
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="每日委托悬赏板"
+          overlay
+          resetKey={questsOpen}
+          onClose={() => setQuestsOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载每日委托悬赏板中..." />}>
+            <DailyQuestsModal
+              open={questsOpen}
+              onClose={() => {
+                setQuestsOpen(false);
+                refreshAchievements();
+              }}
+              onJumpZone={(z) => navigateToZone(z)}
+              onOpenAction={(action) => {
+                setQuestsOpen(false);
+                if (action === 'pet') setPetCareOpen(true);
+                else if (action === 'kitchen') setKitchenOpen(true);
+                else if (action === 'flower') {
+                  navigateToZone('sunroom');
+                  setFlowerGardenOpen(true);
+                } else if (action === 'gacha') navigateToZone('market');
+                else if (action === 'fishing') navigateToZone('pond');
+                else if (action === 'arcade') openArcadeHub();
+                else if (action === 'photo') openPhotoStudio(null, '东东小镇');
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {csQuizOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载 CS 知识问答擂台中..." />}>
-          <FurryCSQuizModal
-            open={csQuizOpen}
-            character={character}
-            onClose={() => {
-              setCsQuizOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="CS 知识问答擂台"
+          overlay
+          resetKey={csQuizOpen}
+          onClose={() => setCsQuizOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载 CS 知识问答擂台中..." />}>
+            <FurryCSQuizModal
+              open={csQuizOpen}
+              character={character}
+              onClose={() => {
+                setCsQuizOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {pomodoroOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载星穹番茄自习室中..." />}>
-          <PomodoroStudyModal
-            open={pomodoroOpen}
-            character={character}
-            pet={pet}
-            onClose={() => {
-              setPomodoroOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="星穹番茄自习室"
+          overlay
+          resetKey={pomodoroOpen}
+          onClose={() => setPomodoroOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载星穹番茄自习室中..." />}>
+            <PomodoroStudyModal
+              open={pomodoroOpen}
+              character={character}
+              pet={pet}
+              onClose={() => {
+                setPomodoroOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {paletteOpen && (
-        <Suspense fallback={null}>
-          <CommandPaletteModal
-            open={paletteOpen}
-            onClose={() => setPaletteOpen(false)}
-            onJumpZone={(z) => navigateToZone(z)}
-            onExecuteAction={handleExecuteCommand}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="星穹快捷指令台"
+          overlay
+          resetKey={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <CommandPaletteModal
+              open={paletteOpen}
+              onClose={() => setPaletteOpen(false)}
+              onJumpZone={(z) => navigateToZone(z)}
+              onExecuteAction={handleExecuteCommand}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {muralOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载像素画板工坊中..." />}>
-          <PixelCanvasStudioModal
-            open={muralOpen}
-            onClose={() => {
-              setMuralOpen(false);
-              refreshAchievements();
-            }}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="像素画板工坊"
+          overlay
+          resetKey={muralOpen}
+          onClose={() => setMuralOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载像素画板工坊中..." />}>
+            <PixelCanvasStudioModal
+              open={muralOpen}
+              onClose={() => {
+                setMuralOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {backupOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载存档云端备份箱中..." />}>
-          <SaveBackupModal
-            open={backupOpen}
-            onClose={() => setBackupOpen(false)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="存档云端备份箱"
+          overlay
+          resetKey={backupOpen}
+          onClose={() => setBackupOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载存档云端备份箱中..." />}>
+            <SaveBackupModal
+              open={backupOpen}
+              onClose={() => setBackupOpen(false)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {dailyNewsOpen && (
-        <Suspense fallback={<LazyModalFallback label="加载东东小镇日报中..." />}>
-          <TownDailyNewsModal
-            open={dailyNewsOpen}
-            onClose={() => {
-              setDailyNewsOpen(false);
-              refreshAchievements();
-            }}
-            stats={settings?.stats}
-            onOpenArcade={openArcadeHub}
-            onOpenQuests={() => setQuestsOpen(true)}
-            onOpenFortune={() => setFortuneOpen(true)}
-            onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
-            onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
-            onOpenTrophyHall={() => setTrophyOpen(true)}
-            onJumpZone={(z) => navigateToZone(z)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          label="小镇日报"
+          overlay
+          resetKey={dailyNewsOpen}
+          onClose={() => setDailyNewsOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载东东小镇日报中..." />}>
+            <TownDailyNewsModal
+              open={dailyNewsOpen}
+              onClose={() => {
+                setDailyNewsOpen(false);
+                refreshAchievements();
+              }}
+              stats={settings?.stats}
+              onOpenArcade={openArcadeHub}
+              onOpenQuests={() => setQuestsOpen(true)}
+              onOpenFortune={() => setFortuneOpen(true)}
+              onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+              onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
+              onOpenTrophyHall={() => setTrophyOpen(true)}
+              onJumpZone={(z) => navigateToZone(z)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
       <TownAtmosphereOverlay
         zone={zone}

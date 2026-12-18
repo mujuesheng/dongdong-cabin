@@ -36,8 +36,10 @@ import {
 import {
   getSteamBridgeStatus,
   isAppFullscreen,
+  pullSteamCloudBackup,
   pushSteamCloudBackup,
   quitDesktopGame,
+  subscribeDesktopFullscreenChange,
   toggleAppFullscreen,
   type SteamBridgeStatus,
 } from '../lib/steamBridge';
@@ -199,6 +201,7 @@ export function FurryTownTitleScreen({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isAppFullscreen());
   const [steamStatus, setSteamStatus] = useState<SteamBridgeStatus>(() => getSteamBridgeStatus());
   const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudPulling, setCloudPulling] = useState(false);
   const [gamepadName, setGamepadName] = useState<string | null>(() => getConnectedGamepadName());
 
   const showToast = useCallback((msg: string) => {
@@ -217,14 +220,12 @@ export function FurryTownTitleScreen({
     setActiveSlotId(getActiveSlotId());
   }, []);
 
-  // Keep fullscreen state in sync if toggled by OS / F11 / Esc
+  // Keep fullscreen state in sync if toggled by OS / F11 / Esc / Electron native events
   useEffect(() => {
-    const syncFs = () => {
-      setIsFullscreen(isAppFullscreen());
+    return subscribeDesktopFullscreenChange((fs) => {
+      setIsFullscreen(fs);
       setSteamStatus(getSteamBridgeStatus());
-    };
-    document.addEventListener('fullscreenchange', syncFs);
-    return () => document.removeEventListener('fullscreenchange', syncFs);
+    });
   }, []);
 
   // Track gamepad connection for bottom indicator pill
@@ -263,8 +264,12 @@ export function FurryTownTitleScreen({
   useEffect(() => {
     const particles = createSeasonalParticles(season);
     let raf = 0;
+    let lastTs = 0;
 
     const render = (now: number) => {
+      const dt = lastTs > 0 ? Math.min(0.05, Math.max(0, (now - lastTs) / 1000)) : 1 / 60;
+      lastTs = now;
+      const step = dt * 60;
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
@@ -374,8 +379,8 @@ export function FurryTownTitleScreen({
 
           // 5. Seasonal floating pixel particles (sakura / fireflies / maple / snow)
           for (const pt of particles) {
-            pt.x += pt.vx + Math.sin(now * 0.0018 + pt.phase) * 0.14;
-            pt.y += pt.vy;
+            pt.x += (pt.vx + Math.sin(now * 0.0018 + pt.phase) * 0.14) * step;
+            pt.y += pt.vy * step;
             if (pt.x < -6) pt.x = 644;
             if (pt.x > 646) pt.x = -4;
             if (pt.y > 364) pt.y = -4;
@@ -683,7 +688,7 @@ export function FurryTownTitleScreen({
   };
 
   const handleCloudSync = async () => {
-    if (cloudSyncing) return;
+    if (cloudSyncing || cloudPulling) return;
     soundEngine.playClick();
     setCloudSyncing(true);
     try {
@@ -697,6 +702,24 @@ export function FurryTownTitleScreen({
       }
     } finally {
       setCloudSyncing(false);
+    }
+  };
+
+  const handleCloudPull = async () => {
+    if (cloudSyncing || cloudPulling) return;
+    soundEngine.playClick();
+    setCloudPulling(true);
+    try {
+      const res = await pullSteamCloudBackup();
+      setSteamStatus(getSteamBridgeStatus());
+      if (res.ok) {
+        soundEngine.playSecretUnlock();
+        refreshSlots();
+        onSaveSlotChanged?.();
+      }
+      showToast(res.message);
+    } finally {
+      setCloudPulling(false);
     }
   };
 
@@ -1276,15 +1299,26 @@ export function FurryTownTitleScreen({
                       ? ` · 上次云备份 ${formatSlotTimestamp(steamStatus.cloudSyncedAt)}`
                       : ''}
                   </span>
-                  <button
-                    type="button"
-                    disabled={cloudSyncing}
-                    onClick={handleCloudSync}
-                    className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
-                  >
-                    <PixelUiIcon name="backup" size={12} />
-                    <span>{cloudSyncing ? '同步中...' : '云端备份'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={cloudSyncing || cloudPulling}
+                      onClick={handleCloudSync}
+                      className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                    >
+                      <PixelUiIcon name="backup" size={12} />
+                      <span>{cloudSyncing ? '同步中...' : '云端备份'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cloudSyncing || cloudPulling}
+                      onClick={handleCloudPull}
+                      className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                    >
+                      <PixelUiIcon name="save" size={12} />
+                      <span>{cloudPulling ? '拉取中...' : '从云端拉取'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 

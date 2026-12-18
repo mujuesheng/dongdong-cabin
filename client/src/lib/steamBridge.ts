@@ -7,7 +7,11 @@
  */
 
 import { EDITION, requestDesktopAppQuit } from './editionConfig';
-import { exportCompactSyncCode } from './saveSyncCodec';
+import {
+  applyCompactSyncData,
+  exportCompactSyncCode,
+  previewCompactSyncCode,
+} from './saveSyncCodec';
 import { getAllAchievementStatuses } from './townAchievements';
 
 export interface DesktopSteamRawStatus {
@@ -58,6 +62,9 @@ export interface FurryTownDesktopAPI {
   cloudLoad?: (
     filename: string
   ) => Promise<DesktopCloudLoadResult | string | null>;
+  onFullscreenChange?: (cb: (fullscreen: boolean) => void) => () => void;
+  onPrepareQuit?: (cb: () => void) => () => void;
+  notifyQuitReady?: () => void;
 }
 
 declare global {
@@ -266,6 +273,148 @@ export async function pushSteamCloudBackup(): Promise<boolean> {
     return ok;
   } catch {
     return false;
+  }
+}
+
+export interface SteamCloudPullResult {
+  ok: boolean;
+  message: string;
+  keyCount?: number;
+  exportedAt?: number;
+  viaSteamCloud?: boolean;
+}
+
+/**
+ * Loads the cloud backup file (`furry_town_cloud_v1.ddc`) via Electron's `cloudLoad`
+ * bridge (Steam Cloud or local `userData/saves/`), validates its CRC32 checksum via
+ * `previewCompactSyncCode()`, and atomically applies it with `applyCompactSyncData()`.
+ */
+export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
+  const api = getDesktopApi();
+  if (!api || typeof api.cloudLoad !== 'function') {
+    return {
+      ok: false,
+      message: '当前为浏览器模式，请使用「跨设备同步码」导入存档',
+    };
+  }
+
+  try {
+    const res = await api.cloudLoad(CLOUD_SAVE_FILENAME);
+    let rawContent = '';
+    let viaSteamCloud = false;
+
+    if (typeof res === 'string') {
+      rawContent = res.trim();
+    } else if (res && typeof res === 'object') {
+      viaSteamCloud = Boolean(res.viaSteamCloud);
+      if (res.ok && typeof res.content === 'string') {
+        rawContent = res.content.trim();
+      }
+    }
+
+    if (!rawContent) {
+      return {
+        ok: false,
+        message: '云端或本地备份目录中暂无可拉取的存档',
+      };
+    }
+
+    const preview = await previewCompactSyncCode(rawContent);
+    if (!preview.ok || !preview.data) {
+      return {
+        ok: false,
+        message: preview.error || '云端存档校验未通过，已取消覆盖以保护本地进度',
+      };
+    }
+
+    const keyCount = applyCompactSyncData(preview.data);
+    writeStoredCloudSyncedAt(Date.now());
+    return {
+      ok: true,
+      message: viaSteamCloud
+        ? `已从 Steam Cloud 拉取并恢复 ${keyCount} 项存档`
+        : `已从桌面云备份恢复 ${keyCount} 项存档`,
+      keyCount,
+      exportedAt: preview.exportedAt,
+      viaSteamCloud,
+    };
+  } catch {
+    return {
+      ok: false,
+      message: '拉取或写入云端存档失败，本地原有存档已完整保留',
+    };
+  }
+}
+
+/**
+ * Subscribes to native Electron fullscreen transitions (`enter-full-screen` /
+ * `leave-full-screen`) and browser `fullscreenchange` events in one clean hook.
+ */
+export function subscribeDesktopFullscreenChange(
+  cb: (fullscreen: boolean) => void
+): () => void {
+  const cleanups: Array<() => void> = [];
+  const api = getDesktopApi();
+
+  if (typeof api?.onFullscreenChange === 'function') {
+    try {
+      const unsub = api.onFullscreenChange((fs) => cb(Boolean(fs)));
+      if (typeof unsub === 'function') {
+        cleanups.push(unsub);
+      }
+    } catch {
+      // Ignore IPC listener errors
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    const onDomFs = () => cb(isAppFullscreen());
+    document.addEventListener('fullscreenchange', onDomFs);
+    cleanups.push(() => document.removeEventListener('fullscreenchange', onDomFs));
+  }
+
+  return () => {
+    for (const fn of cleanups) {
+      try {
+        fn();
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  };
+}
+
+/**
+ * Registers a pre-quit hook invoked by Electron's `mainWindow.on('close')`
+ * interceptor before shutdown. Automatically signals `notifyQuitReady()` once
+ * the async callback settles.
+ */
+export function onDesktopPrepareQuit(
+  cb: () => Promise<void> | void
+): () => void {
+  const api = getDesktopApi();
+  if (!api || typeof api.onPrepareQuit !== 'function') {
+    return () => {};
+  }
+
+  try {
+    const unsub = api.onPrepareQuit(() => {
+      Promise.resolve()
+        .then(() => cb())
+        .catch(() => {
+          // Never stall shutdown on flush errors
+        })
+        .finally(() => {
+          try {
+            api.notifyQuitReady?.();
+          } catch {
+            // Ignore IPC errors
+          }
+        });
+    });
+    return typeof unsub === 'function' ? unsub : () => {};
+  } catch {
+    return () => {};
   }
 }
 

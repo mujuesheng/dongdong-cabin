@@ -2989,7 +2989,7 @@ export function drawSawblade(
   ctx.restore();
 }
 
-interface ChestPalette {
+export interface ChestPalette {
   body: string;
   bodyShade: string;
   lid: string;
@@ -3002,7 +3002,7 @@ interface ChestPalette {
   pillText: string;
 }
 
-const CHEST_RARITY_PALETTES: Record<ChestRarity, ChestPalette> = {
+export const CHEST_RARITY_PALETTES: Record<ChestRarity, ChestPalette> = {
   common: {
     body: '#94a3b8',
     bodyShade: '#64748b',
@@ -3095,8 +3095,8 @@ export function drawTreasureChest(
   const pal = CHEST_RARITY_PALETTES[rarity];
   const cx = Math.round(chest.x);
   const cy = Math.round(chest.y);
-  const w = rarity === 'legendary' ? 34 : rarity === 'epic' ? 31 : 28;
-  const h = rarity === 'legendary' ? 24 : 21;
+  const w = rarity === 'legendary' ? 34 : rarity === 'epic' ? 31 : rarity === 'fine' ? 29 : 28;
+  const h = rarity === 'legendary' ? 24 : rarity === 'epic' ? 22 : rarity === 'fine' ? 21 : 20;
   const left = Math.round(cx - w / 2);
   const top = cy - h;
 
@@ -3108,9 +3108,48 @@ export function drawTreasureChest(
   ctx.fillStyle = 'rgba(10, 8, 18, 0.50)';
   ctx.fillRect(left - 2, cy - 2, w + 4, 4);
 
-  // Rarity aura + rising sparkle motes while unopened
+  // Rarity aura, tiered vertical light pillars, stepped golden pedestal & rising sparkle motes while unopened
   if (!opened) {
-    const pulse = 0.70 + 0.30 * Math.sin(now * 0.0055 + cx * 0.05);
+    const pulse = 0.7 + 0.3 * Math.sin(now * 0.0055 + cx * 0.05);
+    if (rarity === 'fine') {
+      // Subtle vertical shimmer above Fine chest
+      ctx.save();
+      ctx.globalAlpha = 0.14 * pulse;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(cx - 5, cy - 30, 10, 28);
+      ctx.globalAlpha = 0.24 * pulse;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(cx - 1, cy - 28, 2, 24);
+      ctx.restore();
+    } else if (rarity === 'epic') {
+      // 48px purple-tinted light pillar
+      ctx.save();
+      ctx.globalAlpha = 0.2 * pulse;
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(cx - 8, cy - 48, 16, 48);
+      ctx.globalAlpha = 0.3 * pulse;
+      ctx.fillStyle = '#e9d5ff';
+      ctx.fillRect(cx - 3, cy - 46, 6, 46);
+      ctx.restore();
+    } else if (rarity === 'legendary') {
+      // 72px radiant golden pillar + stepped golden pedestal aura
+      ctx.save();
+      ctx.globalAlpha = 0.22 * pulse;
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx - 12, cy - 72, 24, 72);
+      ctx.globalAlpha = 0.34 * pulse;
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(cx - 5, cy - 70, 10, 70);
+      ctx.globalAlpha = 0.3 * pulse;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 2, cy - 66, 4, 66);
+      ctx.restore();
+      // Stepped golden pedestal aura at base
+      rect(ctx, left - 5, cy - 3, w + 10, 4, '#120c18');
+      rect(ctx, left - 4, cy - 2, w + 8, 2, '#facc15');
+      rect(ctx, left - 2, cy - 1, w + 4, 1, '#fef9c3');
+    }
+
     ctx.save();
     ctx.fillStyle = pal.aura;
     ctx.globalAlpha = pulse;
@@ -3145,6 +3184,20 @@ export function drawTreasureChest(
   rect(ctx, left + 2, top + 9, 1, h - 10, strapHi);
   rect(ctx, left + w - 5, top + 9, 3, h - 10, strapCol);
   rect(ctx, left + w - 5, top + 9, 1, h - 10, strapHi);
+  if (rarity === 'fine') {
+    // Brass corner rivets on Fine chest base
+    rect(ctx, left + 1, cy - 4, 2, 2, '#fbbf24');
+    rect(ctx, left + w - 3, cy - 4, 2, 2, '#fbbf24');
+  } else if (rarity === 'epic') {
+    // Double iron bands on Epic chest base
+    rect(ctx, left + 7, top + 9, 2, h - 10, strapCol);
+    rect(ctx, left + w - 9, top + 9, 2, h - 10, strapCol);
+    rect(ctx, left + 1, cy - 6, w - 2, 2, '#1e1b2e');
+  } else if (rarity === 'legendary') {
+    // Stepped gilded corner feet
+    rect(ctx, left - 1, cy - 3, 4, 3, '#facc15');
+    rect(ctx, left + w - 3, cy - 3, 4, 3, '#facc15');
+  }
 
   if (opened) {
     // Open dark interior + glowing loot residue (gold coins pile vs rarity weapon shimmer)
@@ -3163,19 +3216,54 @@ export function drawTreasureChest(
     rect(ctx, left + 3, top - 3, w - 6, 2, pal.lidHi);
     rect(ctx, left + 3, top + 2, w - 6, 2, strapCol);
   } else {
-    // Closed bevel lid with dome highlight
+    // Closed bevel lid with distinct 4-tier silhouette (readable even in grayscale!)
     bevelRect(ctx, left - 1, top, w + 2, 10, pal.lid, '#120c18');
     rect(ctx, left + 1, top + 1, w - 2, 2, pal.lidHi);
     rect(ctx, left + 1, top + 1, 3, 8, strapCol);
     rect(ctx, left + w - 4, top + 1, 3, 8, strapCol);
     rect(ctx, left + 1, top + 8, w - 2, 2, strapCol);
 
-    // Legendary royal crown crest on lid top
-    if (rarity === 'legendary') {
+    if (rarity === 'fine') {
+      // Domed lid cap + brass corner rivets
+      bevelRect(ctx, left + 3, top - 2, w - 6, 3, pal.lid, '#120c18');
+      rect(ctx, left + 5, top - 1, w - 10, 1, pal.lidHi);
+      rect(ctx, left, top + 1, 2, 2, '#fbbf24');
+      rect(ctx, left + w - 2, top + 1, 2, 2, '#fbbf24');
+      rect(ctx, left, top + 1, 1, 1, '#fef9c3');
+      rect(ctx, left + w - 2, top + 1, 1, 1, '#fef9c3');
+    } else if (rarity === 'epic') {
+      // Double iron lid bands + horned/spiked corner crests
+      rect(ctx, left + 7, top + 1, 2, 8, strapCol);
+      rect(ctx, left + w - 9, top + 1, 2, 8, strapCol);
+      // Left horn crest
+      rect(ctx, left - 4, top - 3, 4, 4, '#120c18');
+      rect(ctx, left - 3, top - 2, 3, 2, strapCol);
+      rect(ctx, left - 3, top - 3, 2, 1, strapHi);
+      // Right horn crest
+      rect(ctx, left + w, top - 3, 4, 4, '#120c18');
+      rect(ctx, left + w, top - 2, 3, 2, strapCol);
+      rect(ctx, left + w + 1, top - 3, 2, 1, strapHi);
+      // Center spiky crest ridge
+      rect(ctx, cx - 3, top - 2, 6, 2, '#120c18');
+      rect(ctx, cx - 2, top - 2, 4, 1, pal.lidHi);
+    } else if (rarity === 'legendary') {
+      // Winged royal crown crest on lid top
+      // Left stepped wing
+      rect(ctx, left - 5, top - 2, 5, 5, '#120c18');
+      rect(ctx, left - 4, top - 1, 4, 2, '#facc15');
+      rect(ctx, left - 3, top - 2, 2, 1, '#fef9c3');
+      rect(ctx, left - 3, top + 1, 3, 1, '#d97706');
+      // Right stepped wing
+      rect(ctx, left + w, top - 2, 5, 5, '#120c18');
+      rect(ctx, left + w, top - 1, 4, 2, '#facc15');
+      rect(ctx, left + w + 1, top - 2, 2, 1, '#fef9c3');
+      rect(ctx, left + w, top + 1, 3, 1, '#d97706');
+      // 3-prong royal crown
+      rect(ctx, cx - 6, top - 3, 12, 3, '#120c18');
       rect(ctx, cx - 5, top - 2, 10, 2, '#facc15');
-      rect(ctx, cx - 4, top - 3, 2, 1, '#fef08a');
-      rect(ctx, cx - 1, top - 4, 2, 2, '#ffffff');
-      rect(ctx, cx + 2, top - 3, 2, 1, '#fef08a');
+      rect(ctx, cx - 5, top - 4, 2, 2, '#fef08a');
+      rect(ctx, cx - 1, top - 5, 2, 3, '#ffffff');
+      rect(ctx, cx + 3, top - 4, 2, 2, '#fef08a');
     }
 
     // Center Clasp Emblem: Distinct Weapon Crest (⚔️) vs Coin Medallion (🪙)!
@@ -3202,7 +3290,8 @@ export function drawTreasureChest(
 
     // Subtle floating mini-icon badge above closed chest so player tells Weapon vs Gold at a glance!
     const bobY = Math.round(Math.sin(now * 0.005 + cx * 0.07) * 1.5);
-    const badgeY = top - (rarity === 'legendary' ? 9 : 7) + bobY;
+    const badgeY =
+      top - (rarity === 'legendary' ? 12 : rarity === 'epic' ? 10 : rarity === 'fine' ? 9 : 7) + bobY;
     if (kind === 'gold') {
       // Mini spinning pixel coin above Gold Chest
       rect(ctx, cx - 3, badgeY - 3, 6, 6, '#713f12');

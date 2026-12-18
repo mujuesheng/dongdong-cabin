@@ -419,9 +419,13 @@ export function PetCareModal({
     if (!ctx) return;
 
     let rafId = 0;
-    let ambientTick = 0;
+    let lastTs = performance.now();
+    let ambientAccum = 0;
 
     const render = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      const step = dt * 60;
       const width = canvas.width;
       const height = canvas.height;
       ctx.imageSmoothingEnabled = false;
@@ -456,32 +460,33 @@ export function PetCareModal({
       drawWorldPet(ctx, 0, 0, pet, facing, animState, now);
       ctx.restore();
 
-      // Gentle ambient hearts/sparkles for ecstatic or high-bond pets
-      ambientTick++;
-      if (
-        ambientTick % 42 === 0 &&
-        (moodRef.current === 'ecstatic' || levelRef.current >= 5)
-      ) {
-        particlesRef.current.push({
-          x: petX + (Math.random() - 0.5) * 44,
-          y: 78 + (Math.random() - 0.5) * 16,
-          vx: (Math.random() - 0.5) * 0.25,
-          vy: -0.45,
-          kind: levelRef.current >= 7 && Math.random() < 0.5 ? 'star' : 'heart',
-          color: levelRef.current >= 7 ? '#fde047' : '#fb7185',
-          life: 0,
-          maxLife: 46,
-          scale: 1,
-        });
+      // Gentle ambient hearts/sparkles for ecstatic or high-bond pets (~0.7s interval)
+      ambientAccum += dt;
+      if (ambientAccum >= 0.7) {
+        ambientAccum -= 0.7;
+        if (ambientAccum > 0.7) ambientAccum = 0;
+        if (moodRef.current === 'ecstatic' || levelRef.current >= 5) {
+          particlesRef.current.push({
+            x: petX + (Math.random() - 0.5) * 44,
+            y: 78 + (Math.random() - 0.5) * 16,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: -0.45,
+            kind: levelRef.current >= 7 && Math.random() < 0.5 ? 'star' : 'heart',
+            color: levelRef.current >= 7 ? '#fde047' : '#fb7185',
+            life: 0,
+            maxLife: 46,
+            scale: 1,
+          });
+        }
       }
 
-      // Update & draw pixel particles
+      // Update & draw pixel particles (frame-rate independent: 60Hz baseline)
       const list = particlesRef.current;
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
-        p.life += 1;
-        p.x += p.vx;
-        p.y += p.vy;
+        p.life += step;
+        p.x += p.vx * step;
+        p.y += p.vy * step;
         if (p.life >= p.maxLife) {
           list.splice(i, 1);
           continue;

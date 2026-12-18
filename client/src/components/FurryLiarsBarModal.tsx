@@ -938,14 +938,19 @@ function TavernParticleLayer({
       phase: Math.random() * Math.PI * 2,
     }));
 
-    const loop = () => {
+    let lastTs = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      const step = dt * 60;
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       // Draw gentle tavern embers
       for (const e of embers) {
-        e.y += e.vy;
-        e.phase += 0.03;
-        e.x += Math.sin(e.phase) * 0.28;
+        e.y += e.vy * step;
+        e.phase += 0.03 * step;
+        e.x += Math.sin(e.phase) * 0.28 * step;
         if (e.y < -6) {
           e.y = canvas.height + 6;
           e.x = Math.random() * canvas.width;
@@ -959,18 +964,19 @@ function TavernParticleLayer({
 
       // Update & draw burst particles
       const arr = particlesRef.current;
+      const pDrag = Math.pow(0.985, step);
       for (let i = arr.length - 1; i >= 0; i--) {
         const p = arr[i];
-        p.life += 1;
+        p.life += step;
         if (p.life >= p.maxLife) {
           arr.splice(i, 1);
           continue;
         }
-        p.vx *= 0.985;
-        p.vy += p.gravity;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vrot;
+        p.vx *= pDrag;
+        p.vy += p.gravity * step;
+        p.x += p.vx * step;
+        p.y += p.vy * step;
+        p.rot += p.vrot * step;
         const t = p.life / p.maxLife;
         const alpha = p.alpha * (1 - t);
 

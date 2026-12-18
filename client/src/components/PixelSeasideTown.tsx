@@ -433,7 +433,6 @@ export function PixelSeasideTown({
   const [fishPhase, setFishPhase] = useState<FishingPhase>('idle');
   const [fishTab, setFishTab] = useState<'play' | 'codex'>('play');
   const [hookedFish, setHookedFish] = useState<SeasideFishDef | null>(null);
-  const [barCursor, setBarCursor] = useState(50);
   const [sweetZone, setSweetZone] = useState<{ start: number; width: number }>({ start: 38, width: 24 });
   const [lastCatch, setLastCatch] = useState<{
     fish: SeasideFishDef;
@@ -525,6 +524,7 @@ export function PixelSeasideTown({
   // Refs for fishing RAF loop
   const barCursorRef = useRef(50);
   const barDirRef = useRef(1);
+  const cursorElRef = useRef<HTMLDivElement | null>(null);
   const biteTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const poolDigTimerRef = useRef<number | null>(null);
@@ -990,7 +990,7 @@ export function PixelSeasideTown({
     let nearCheckAccum = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
       const av = avatarRef.current;
@@ -1360,8 +1360,11 @@ export function PixelSeasideTown({
     // Speed scales gently with fish difficulty (fair & fun on mobile + desktop)
     const speedPerSec = 54 + hookedFish.difficulty * 15;
 
+    if (cursorElRef.current) {
+      cursorElRef.current.style.left = `${barCursorRef.current}%`;
+    }
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       let next = barCursorRef.current + barDirRef.current * speedPerSec * dt;
       if (next >= 98) {
@@ -1372,7 +1375,9 @@ export function PixelSeasideTown({
         barDirRef.current = 1;
       }
       barCursorRef.current = next;
-      setBarCursor(next);
+      if (cursorElRef.current) {
+        cursorElRef.current.style.left = `${next}%`;
+      }
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
@@ -1396,7 +1401,6 @@ export function PixelSeasideTown({
       setSweetZone({ start, width });
       barCursorRef.current = Math.random() > 0.5 ? 6 : 94;
       barDirRef.current = barCursorRef.current < 50 ? 1 : -1;
-      setBarCursor(barCursorRef.current);
       setFishPhase('bite');
       soundEngine.playClick();
       biteTimerRef.current = null;
@@ -2672,8 +2676,9 @@ export function PixelSeasideTown({
 
                       {fishPhase === 'bite' && (
                         <div
+                          ref={cursorElRef}
                           className="absolute top-0.5 bottom-0.5 w-3 -translate-x-1/2 rounded-[2px] border border-white bg-rose-500"
-                          style={{ left: `${barCursor}%` }}
+                          style={{ left: `${barCursorRef.current}%` }}
                         />
                       )}
 

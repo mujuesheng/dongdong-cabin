@@ -20,16 +20,22 @@ import {
   type PetLevelInfo,
   type PetMood,
 } from './petBonding';
-import { addDishToPantry, getActiveFriendPerks } from './townGameplayLoop';
+import {
+  addDishToPantry,
+  getActiveFriendPerks,
+  loadGameplayLoopState,
+} from './townGameplayLoop';
 
 // ---------------------------------------------------------------------------
 // 1. Types & Constants
 // ---------------------------------------------------------------------------
 
 export const COOKING_STORAGE_KEY = 'dongdong_cooking_v1';
+/** Daily cap for full retail-profit dish sales; extra sales refund ingredient cost + grant Chef XP. */
+export const DAILY_COOK_SELL_PROFIT_LIMIT = 8;
 
 export type CookGrade = 'perfect' | 'good' | 'ok';
-export type CookAction = 'sell' | 'giftPet';
+export type CookAction = 'sell' | 'giftPet' | 'feed' | 'pantry';
 
 export interface CookingRecipeDef {
   readonly id: string;
@@ -55,6 +61,16 @@ export interface CookingState {
   perfectCounts: Record<string, number>;
   totalCooked: number;
   chefXp: number;
+  /** Local date string (`YYYY-MM-DD`) of the most recent retail dish sale. */
+  dailySellDate?: string;
+  /** Number of dishes sold on `dailySellDate`. */
+  dailySellCount?: number;
+}
+
+export interface DailyCookSellStatus {
+  readonly usedToday: number;
+  readonly limit: number;
+  readonly remainingToday: number;
 }
 
 export interface CookGradeMeta {
@@ -119,6 +135,12 @@ export interface CookOutcomeResult {
   readonly petPrevLevel?: number;
   readonly petLeveledUp: boolean;
   readonly petReactionLine?: string;
+  /** Number of dishes packed into `dishPantry` (`0` for sell/feed; `1` or `2` with Sakura Gazebo for pantry). */
+  readonly pantryAddedCount: number;
+  /** `true` when `action === 'sell'` exceeded the daily 8-dish retail profit cap and refunded ingredient cost instead. */
+  readonly sellCapped: boolean;
+  /** Remaining full-profit sales left today after this outcome. */
+  readonly dailySellRemaining: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -451,6 +473,31 @@ function sanitizeCountMap(value: unknown): Record<string, number> {
   return out;
 }
 
+function getCookingLocalDateStr(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function sanitizeDateStr(value: unknown): string | undefined {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+  return undefined;
+}
+
+export function getTodayCookSellStatus(state?: CookingState): DailyCookSellStatus {
+  const st = state ?? loadCookingState();
+  const today = getCookingLocalDateStr();
+  const usedToday = st.dailySellDate === today ? toSafeNonNegInt(st.dailySellCount, 0) : 0;
+  return {
+    usedToday,
+    limit: DAILY_COOK_SELL_PROFIT_LIMIT,
+    remainingToday: Math.max(0, DAILY_COOK_SELL_PROFIT_LIMIT - usedToday),
+  };
+}
+
 function createDefaultCookingState(): CookingState {
   return {
     cookedCounts: {},
@@ -478,12 +525,15 @@ export function loadCookingState(): CookingState {
     const perfectCounts = sanitizeCountMap(obj.perfectCounts);
     const computedTotal = Object.values(cookedCounts).reduce((a, b) => a + b, 0);
     const storedTotal = toSafeNonNegInt(obj.totalCooked, computedTotal);
+    const dailySellDate = sanitizeDateStr(obj.dailySellDate);
+    const dailySellCount = dailySellDate ? toSafeNonNegInt(obj.dailySellCount, 0) : undefined;
 
     return {
       cookedCounts,
       perfectCounts,
       totalCooked: Math.max(storedTotal, computedTotal),
       chefXp: toSafeNonNegInt(obj.chefXp, 0),
+      ...(dailySellDate ? { dailySellDate, dailySellCount: dailySellCount ?? 0 } : {}),
     };
   } catch {
     return createDefaultCookingState();
@@ -494,11 +544,14 @@ export function saveCookingState(state: CookingState): CookingState {
   const cookedCounts = sanitizeCountMap(state.cookedCounts);
   const perfectCounts = sanitizeCountMap(state.perfectCounts);
   const computedTotal = Object.values(cookedCounts).reduce((a, b) => a + b, 0);
+  const dailySellDate = sanitizeDateStr(state.dailySellDate);
+  const dailySellCount = dailySellDate ? toSafeNonNegInt(state.dailySellCount, 0) : undefined;
   const sanitized: CookingState = {
     cookedCounts,
     perfectCounts,
     totalCooked: Math.max(toSafeNonNegInt(state.totalCooked, 0), computedTotal),
     chefXp: toSafeNonNegInt(state.chefXp, 0),
+    ...(dailySellDate ? { dailySellDate, dailySellCount: dailySellCount ?? 0 } : {}),
   };
 
   try {
@@ -599,12 +652,14 @@ export function refundCookingIngredients(recipeId: string): number {
 }
 
 /**
- * Records a completed dish outcome (`sell` or `giftPet`):
+ * Records a completed dish outcome (`sell`, `pantry`, or `giftPet`/`feed`):
  * - `'perfect'` multiplies sell payout by `1.45×` and pet XP by `1.4×`
- * - `'sell'` deposits sale coins via `addTownHoneyCoins`
- * - `'giftPet'` feeds the player's pet using `loadPetBondState` / `savePetBondState` /
- *   `getPetLevelInfo` / `getLevelGiftCoins`, awards level-up gift coins if leveled up,
- *   and grants a small tasting tip!
+ * - `'sell'` earns full retail profit for the first `8` sold dishes each day; extra sales
+ *   refund ingredient cost + Chef XP (no free duplicate pantry dish!)
+ * - `'pantry'` packs `1` dish (or `2` with `sakura_gazebo` built) into `dishPantry` for
+ *   Friend Gifting (+90/+140 Bond XP) and Pre-Run Dungeon Meal Buffs
+ * - `'giftPet'` / `'feed'` feeds the player's pet, awards level-up gift coins if leveled up,
+ *   and grants a small tasting tip
  */
 export function recordCookOutcome(
   recipeId: string,
@@ -614,6 +669,7 @@ export function recordCookOutcome(
   const currentState = loadCookingState();
   const prevChefTitle = getChefTitle(currentState.totalCooked);
   const recipe = getCookingRecipeById(recipeId);
+  const prevSellStatus = getTodayCookSellStatus(currentState);
 
   if (!recipe) {
     return {
@@ -634,6 +690,9 @@ export function recordCookOutcome(
       chefTitleUpgraded: false,
       petXpGained: 0,
       petLeveledUp: false,
+      pantryAddedCount: 0,
+      sellCapped: false,
+      dailySellRemaining: prevSellStatus.remainingToday,
     };
   }
 
@@ -655,20 +714,24 @@ export function recordCookOutcome(
         }
       : { ...currentState.perfectCounts };
 
-  const nextState = saveCookingState({
-    cookedCounts: nextCookedCounts,
-    perfectCounts: nextPerfectCounts,
-    totalCooked: currentState.totalCooked + 1,
-    chefXp: currentState.chefXp + rewards.chefXp,
-  });
-
-  addDishToPantry(recipe.id, 1);
-
-  const nextChefTitle = getChefTitle(nextState.totalCooked);
-  const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
-
   if (action === 'sell') {
-    const coinsTotal = addTownHoneyCoins(rewards.sellCoins);
+    const today = getCookingLocalDateStr();
+    const sellCapped = prevSellStatus.usedToday >= DAILY_COOK_SELL_PROFIT_LIMIT;
+    const nextUsedToday = prevSellStatus.usedToday + 1;
+    const nextState = saveCookingState({
+      cookedCounts: nextCookedCounts,
+      perfectCounts: nextPerfectCounts,
+      totalCooked: currentState.totalCooked + 1,
+      chefXp: currentState.chefXp + rewards.chefXp,
+      dailySellDate: today,
+      dailySellCount: nextUsedToday,
+    });
+    const nextChefTitle = getChefTitle(nextState.totalCooked);
+    const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
+    const payoutCoins = sellCapped ? recipe.ingredientCost : rewards.sellCoins;
+    const coinsTotal = addTownHoneyCoins(payoutCoins);
+    const dailySellRemaining = Math.max(0, DAILY_COOK_SELL_PROFIT_LIMIT - nextUsedToday);
+
     return {
       ok: true,
       recipe,
@@ -677,7 +740,7 @@ export function recordCookOutcome(
       state: nextState,
       isFirstCook,
       isFirstPerfect,
-      coinsEarned: rewards.sellCoins,
+      coinsEarned: payoutCoins,
       tastingTipCoins: 0,
       levelUpGiftCoins: 0,
       coinsTotal,
@@ -687,10 +750,55 @@ export function recordCookOutcome(
       chefTitleUpgraded,
       petXpGained: 0,
       petLeveledUp: false,
+      pantryAddedCount: 0,
+      sellCapped,
+      dailySellRemaining,
     };
   }
 
-  // action === 'giftPet'
+  const nextState = saveCookingState({
+    cookedCounts: nextCookedCounts,
+    perfectCounts: nextPerfectCounts,
+    totalCooked: currentState.totalCooked + 1,
+    chefXp: currentState.chefXp + rewards.chefXp,
+    dailySellDate: currentState.dailySellDate,
+    dailySellCount: currentState.dailySellCount,
+  });
+
+  const nextChefTitle = getChefTitle(nextState.totalCooked);
+  const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
+
+  if (action === 'pantry') {
+    const beforeCount = loadGameplayLoopState().dishPantry[recipe.id] ?? 0;
+    const afterLoop = addDishToPantry(recipe.id, 1);
+    const afterCount = afterLoop.dishPantry[recipe.id] ?? beforeCount + 1;
+    const pantryAddedCount = Math.max(1, afterCount - beforeCount);
+
+    return {
+      ok: true,
+      recipe,
+      grade,
+      action,
+      state: nextState,
+      isFirstCook,
+      isFirstPerfect,
+      coinsEarned: 0,
+      tastingTipCoins: 0,
+      levelUpGiftCoins: 0,
+      coinsTotal: getTownHoneyCoins(),
+      chefXpGained: rewards.chefXp,
+      prevChefTitle,
+      nextChefTitle,
+      chefTitleUpgraded,
+      petXpGained: 0,
+      petLeveledUp: false,
+      pantryAddedCount,
+      sellCapped: false,
+      dailySellRemaining: prevSellStatus.remainingToday,
+    };
+  }
+
+  // action === 'giftPet' | 'feed'
   const petState = loadPetBondState();
   const prevPetLevelInfo = getPetLevelInfo(petState.xp);
   const petPrevLevel = prevPetLevelInfo.level;
@@ -750,5 +858,8 @@ export function recordCookOutcome(
     petPrevLevel,
     petLeveledUp,
     petReactionLine,
+    pantryAddedCount: 0,
+    sellCapped: false,
+    dailySellRemaining: prevSellStatus.remainingToday,
   };
 }

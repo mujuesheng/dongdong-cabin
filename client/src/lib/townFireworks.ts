@@ -110,6 +110,7 @@ const sparks: PixelSpark[] = [];
 const rings: ShockwaveRing[] = [];
 const flashes: BurstFlash[] = [];
 let patternCursor = 0;
+let fireworkTrailAccum = 0;
 
 // Lightweight Web Audio synth state (reused context + noise buffer, voice-capped)
 let audioCtx: AudioContext | null = null;
@@ -811,6 +812,7 @@ export function clearFireworks(): void {
   sparks.length = 0;
   rings.length = 0;
   flashes.length = 0;
+  fireworkTrailAccum = 0;
 }
 
 /**
@@ -832,6 +834,13 @@ export function updateAndRenderFireworks(
   const sy = h / REF_H;
   const unit = Math.max(1, Math.round((sx + sy) * 0.5));
 
+  fireworkTrailAccum += dt;
+  let emitTrailStep = false;
+  if (fireworkTrailAccum >= 1 / 60) {
+    fireworkTrailAccum %= 1 / 60;
+    emitTrailStep = true;
+  }
+
   // 1. Advance scheduled firework show queue
   for (let i = pendingLaunches.length - 1; i >= 0; i--) {
     const item = pendingLaunches[i]!;
@@ -852,9 +861,11 @@ export function updateAndRenderFireworks(
     r.x = r.startX + (r.targetX - r.startX) * t;
     r.y = r.startY + (r.targetY - r.startY) * ease;
 
-    r.trail.push({ x: r.x, y: r.y });
-    if (r.trail.length > 7) {
-      r.trail.shift();
+    if (emitTrailStep) {
+      r.trail.push({ x: r.x, y: r.y });
+      if (r.trail.length > 7) {
+        r.trail.shift();
+      }
     }
 
     // Shed occasional tiny warm tail embers while rising
@@ -992,7 +1003,7 @@ export function updateAndRenderFireworks(
       continue;
     }
 
-    if (sp.maxTrail > 0) {
+    if (sp.maxTrail > 0 && emitTrailStep) {
       sp.trail.push({ x: sp.x, y: sp.y });
       if (sp.trail.length > sp.maxTrail) {
         sp.trail.shift();

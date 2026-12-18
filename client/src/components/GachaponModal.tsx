@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GACHA_ITEMS,
+  GACHA_PITY_EPIC_THRESHOLD,
+  GACHA_PITY_LEGENDARY_THRESHOLD,
   TOWN_RARITY_META,
   getTownHoneyCoins,
   loadTownMeta,
@@ -10,7 +12,34 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+const GACHA_ICON_MAP: Record<string, PixelUiIconName> = {
+  sakura_onsen_duck: 'spring',
+  uji_matcha_cat_mug: 'heart',
+  furry_taiyaki_charm: 'honey',
+  forest_ticket_bookmark: 'passport',
+  pixel_carrot_plush: 'summer',
+  corgi_instructor_doll: 'shield',
+  dongdong_fox_figure: 'paw',
+  dream_hunter_chibi_charm: 'skull',
+  ramen_fox_apron_cat: 'fortune',
+  starlight_bunny_lamp: 'sunset',
+  terraria_stardust_dragon: 'sparkle',
+  golden_pixel_trophy: 'trophy',
+  mini_neon_arcade_model: 'arcade',
+  moon_shiba_wizard: 'wand',
+  celestial_cat_snowglobe: 'star',
+  eternal_dongdong_crown: 'crown',
+};
+
+function getGachaItemIcon(item: GachaItemDef): PixelUiIconName {
+  if (GACHA_ICON_MAP[item.id]) return GACHA_ICON_MAP[item.id];
+  if (item.rarity === 'legendary') return 'crown';
+  if (item.rarity === 'epic') return 'sparkle';
+  if (item.rarity === 'rare') return 'star';
+  return 'treasure';
+}
 
 export interface GachaponModalProps {
   open: boolean;
@@ -22,6 +51,8 @@ interface PullPrize {
   item: GachaItemDef;
   isNew: boolean;
   pullIndex: number;
+  duplicateRefundCoins: number;
+  pityTriggered?: 'epic' | 'legendary' | null;
 }
 
 type ShelfFilter = 'all' | 'owned' | 'missing' | 'high';
@@ -86,10 +117,10 @@ function PixelGachaponMachine({
   return (
     <div className="relative flex items-center justify-center select-none">
       <svg
-        width="190"
-        height="244"
+        width="144"
+        height="184"
         viewBox="0 0 190 244"
-        className={`pixel-art overflow-visible drop-shadow-[0_6px_0_rgba(40,20,8,0.35)] ${
+        className={`pixel-art overflow-visible drop-shadow-[0_5px_0_rgba(40,20,8,0.35)] ${
           isSpinning ? 'gacha-machine-shake' : ''
         }`}
         aria-hidden="true"
@@ -317,13 +348,25 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
           return;
         }
         remainingCoins = res.coinsLeft;
-        pulls.push({ item: res.item, isNew: Boolean(res.isNew), pullIndex: 0 });
+        pulls.push({
+          item: res.item,
+          isNew: Boolean(res.isNew),
+          pullIndex: 0,
+          duplicateRefundCoins: res.duplicateRefundCoins,
+          pityTriggered: res.pityTriggered,
+        });
       } else {
         for (let i = 0; i < MULTI_COUNT; i++) {
           const res = spinGachapon(MULTI_UNIT_COST);
           if (!res.ok || !res.item) break;
           remainingCoins = res.coinsLeft;
-          pulls.push({ item: res.item, isNew: Boolean(res.isNew), pullIndex: i });
+          pulls.push({
+            item: res.item,
+            isNew: Boolean(res.isNew),
+            pullIndex: i,
+            duplicateRefundCoins: res.duplicateRefundCoins,
+            pityTriggered: res.pityTriggered,
+          });
         }
       }
 
@@ -409,6 +452,10 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   if (!open) return null;
 
   const focusedPrize = revealedPrizes[focusedPrizeIdx] ?? revealedPrizes[0] ?? null;
+  const totalMultiDuplicateRefund = revealedPrizes.reduce(
+    (sum, prize) => sum + prize.duplicateRefundCoins,
+    0
+  );
 
   return (
     <div
@@ -515,12 +562,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden p-4 text-[var(--px-fg)] sm:p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3 text-[var(--px-fg)] sm:p-4">
           {/* Top Stage: Pixel Machine + Prize Reveal */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[268px_1fr]">
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[260px_1fr]">
             {/* Left: Illustrated Pixel Gachapon Machine & Spin Buttons */}
-            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-4 text-amber-50">
-              <div className="px-badge mb-1 border-[#2a170b] bg-[#4a1013] text-[#fde59c]">
+            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-3 text-amber-50">
+              <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c]">
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>夜市限定 · 100% 有奖</span>
               </div>
@@ -532,12 +579,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
               />
 
               {/* Spin Controls */}
-              <div className="mt-3 w-full space-y-2">
+              <div className="mt-2 w-full space-y-1.5">
                 <button
                   type="button"
                   disabled={isSpinning || coins < SINGLE_COST}
                   onClick={() => triggerSpin('single')}
-                  className={`px-btn w-full py-2.5 text-sm ${
+                  className={`px-btn w-full py-2 text-sm ${
                     isSpinning || coins < SINGLE_COST ? 'cursor-not-allowed opacity-55' : ''
                   }`}
                 >
@@ -549,7 +596,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   type="button"
                   disabled={isSpinning || coins < MULTI_COST}
                   onClick={() => triggerSpin('multi')}
-                  className={`px-btn px-btn-accent w-full py-2.5 text-sm ${
+                  className={`px-btn px-btn-accent w-full py-2 text-sm ${
                     isSpinning || coins < MULTI_COST ? 'cursor-not-allowed opacity-55' : ''
                   }`}
                 >
@@ -558,8 +605,15 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   <span className="px-badge text-[10px]">省 5</span>
                 </button>
 
-                <div className="pt-1 text-center text-[10px] font-semibold text-amber-200/85">
+                <div className="pt-0.5 text-center text-[10px] font-semibold text-amber-200/85">
                   概率：普通 52% · 稀有 30% · 史诗 14% · 传说 4%
+                </div>
+                <div className="border-2 border-[#593318] bg-[#241019] px-2 py-1 text-center text-[10px] font-black text-[#fde68a]">
+                  史诗保底 {meta.gachaPityEpic}/{GACHA_PITY_EPIC_THRESHOLD} · 传说保底{' '}
+                  {meta.gachaPityLegendary}/{GACHA_PITY_LEGENDARY_THRESHOLD}
+                </div>
+                <div className="text-center text-[10px] font-semibold text-amber-100/75">
+                  重复返币：普通 +3 · 稀有 +5 · 史诗 +8 · 传说 +12
                 </div>
               </div>
             </div>
@@ -617,8 +671,26 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                         <span>新收藏!</span>
                       </span>
                     ) : (
-                      <span className="px-badge border-[#2a170b] bg-[#f7e7c4] text-[11px] text-[#3b210e]">
-                        已拥有 ×{meta.gachaOwned[focusedPrize.item.id] ?? 1}
+                      <>
+                        <span className="px-badge border-[#2a170b] bg-[#f7e7c4] text-[11px] text-[#3b210e]">
+                          已拥有 ×{meta.gachaOwned[focusedPrize.item.id] ?? 1}
+                        </span>
+                        {focusedPrize.duplicateRefundCoins > 0 && (
+                          <span className="px-badge border-[#2a170b] bg-[#fef08a] text-[11px] text-[#78350f]">
+                            <PixelUiIcon name="honey" size={11} />
+                            <span>+{focusedPrize.duplicateRefundCoins} 重复返币</span>
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {focusedPrize.pityTriggered && (
+                      <span className="px-badge border-[#2a170b] bg-[#ede9fe] text-[11px] text-[#5b21b6]">
+                        <PixelUiIcon name="star" size={11} />
+                        <span>
+                          {focusedPrize.pityTriggered === 'legendary'
+                            ? '传说保底触发'
+                            : '史诗保底触发'}
+                        </span>
                       </span>
                     )}
                   </div>
@@ -632,7 +704,9 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                       boxShadow: `3px 3px 0 0 #2a170b`,
                     }}
                   >
-                    <span className="anim-bob">{focusedPrize.item.emoji}</span>
+                    <span className="anim-bob inline-flex items-center justify-center">
+                      <PixelUiIcon name={getGachaItemIcon(focusedPrize.item)} size={48} />
+                    </span>
                   </div>
 
                   <h3 className="mt-3.5 text-lg font-black text-[var(--px-fg)]">
@@ -648,10 +722,16 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
               ) : revealedPrizes.length > 1 && focusedPrize ? (
                 /* 5-Pull Multi Showcase */
                 <div className="flex flex-1 flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-sm font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="treasure" size={16} />
                       <span>五连抽开蛋结果！</span>
+                      {totalMultiDuplicateRefund > 0 && (
+                        <span className="px-badge border-[#2a170b] bg-[#fef08a] text-[10px] text-[#78350f]">
+                          <PixelUiIcon name="honey" size={10} />
+                          <span>+{totalMultiDuplicateRefund} 重复返币</span>
+                        </span>
+                      )}
                     </div>
                     <span className="text-[11px] font-bold text-[var(--px-muted)]">
                       点击任意奖品查看台词
@@ -680,12 +760,20 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                           }}
                           className="gacha-prize-pop relative flex min-w-0 cursor-pointer flex-col items-center border-2 p-2 text-center transition-transform hover:-translate-y-0.5"
                         >
-                          {prize.isNew && (
+                          {prize.isNew ? (
                             <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fde047] px-1 py-0.5 text-[9px] text-[#3b210e]">
                               NEW
                             </span>
+                          ) : (
+                            prize.duplicateRefundCoins > 0 && (
+                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] px-1 py-0.5 text-[9px] text-[#78350f]">
+                                +{prize.duplicateRefundCoins} 重复返币
+                              </span>
+                            )
                           )}
-                          <span className="text-2xl sm:text-3xl">{prize.item.emoji}</span>
+                          <span className="inline-flex h-8 w-8 items-center justify-center">
+                            <PixelUiIcon name={getGachaItemIcon(prize.item)} size={26} />
+                          </span>
                           <span className="mt-1 line-clamp-1 text-[10px] font-black text-[var(--px-fg)]">
                             {prize.item.name}
                           </span>
@@ -714,7 +802,9 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-2xl">{focusedPrize.item.emoji}</span>
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-[var(--px-ink)] bg-[#fdf2d0]">
+                          <PixelUiIcon name={getGachaItemIcon(focusedPrize.item)} size={22} />
+                        </span>
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-sm font-black text-[var(--px-fg)]">
@@ -730,10 +820,27 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                             >
                               {TOWN_RARITY_META[focusedPrize.item.rarity].label}
                             </span>
-                            {focusedPrize.isNew && (
+                            {focusedPrize.isNew ? (
                               <span className="px-badge border-[#2a170b] bg-[#fde047] text-[10px] text-[#3b210e]">
                                 <PixelUiIcon name="sparkle" size={10} />
                                 <span>新收藏!</span>
+                              </span>
+                            ) : (
+                              focusedPrize.duplicateRefundCoins > 0 && (
+                                <span className="px-badge border-[#2a170b] bg-[#fef08a] text-[10px] text-[#78350f]">
+                                  <PixelUiIcon name="honey" size={10} />
+                                  <span>+{focusedPrize.duplicateRefundCoins} 重复返币</span>
+                                </span>
+                              )
+                            )}
+                            {focusedPrize.pityTriggered && (
+                              <span className="px-badge border-[#2a170b] bg-[#ede9fe] text-[10px] text-[#5b21b6]">
+                                <PixelUiIcon name="star" size={10} />
+                                <span>
+                                  {focusedPrize.pityTriggered === 'legendary'
+                                    ? '传说保底'
+                                    : '史诗保底'}
+                                </span>
                               </span>
                             )}
                           </div>
@@ -775,8 +882,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                             boxShadow: '2px 2px 0 0 rgba(42,23,11,0.3)',
                           }}
                         >
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#451a03] text-2xl">
-                            {leg.emoji}
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#451a03]">
+                            <PixelUiIcon name={getGachaItemIcon(leg)} size={28} />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
@@ -874,7 +981,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                       backgroundColor: TOWN_RARITY_META[selectedShelfItem.rarity].bgColor,
                     }}
                   >
-                    {selectedShelfItem.emoji}
+                    <PixelUiIcon name={getGachaItemIcon(selectedShelfItem)} size={26} />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -965,7 +1072,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                         }
                       >
                         {owned ? (
-                          <span>{item.emoji}</span>
+                          <PixelUiIcon name={getGachaItemIcon(item)} size={22} />
                         ) : (
                           <PixelUiIcon name="lock" size={16} className="opacity-65" />
                         )}

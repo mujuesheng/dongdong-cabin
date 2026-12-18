@@ -3262,7 +3262,7 @@ export function rollClassChestWeapon(
  *   - 白箱 (common):    100% 白武
  *   - 蓝箱 (fine):       70% 蓝武, 30% 白武
  *   - 紫箱 (epic):       70% 紫武, 20% 蓝武, 10% 白武
- *   - 金箱 (legendary):  60% 金武, 30% 紫武, 10% 蓝武
+ *   - 金箱 (legendary):  75% 金武, 25% 紫武 (绝不掉落蓝武)
  */
 export function rollWeaponByChestRarity(
   classId: FurryClassId,
@@ -3279,7 +3279,7 @@ export function rollWeaponByChestRarity(
     common: { common: 100, fine: 0, epic: 0, legendary: 0 },
     fine: { common: 30, fine: 70, epic: 0, legendary: 0 },
     epic: { common: 10, fine: 20, epic: 70, legendary: 0 },
-    legendary: { common: 0, fine: 10, epic: 30, legendary: 60 },
+    legendary: { common: 0, fine: 0, epic: 25, legendary: 75 },
   };
 
   const weights = CHEST_RARITY_TABLES[chestRarity];

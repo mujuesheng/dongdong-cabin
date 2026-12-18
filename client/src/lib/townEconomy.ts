@@ -796,6 +796,16 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
 
 export const TOWN_META_STORAGE_KEY = 'dongdong_town_meta_v1';
 
+export const GACHA_PITY_EPIC_THRESHOLD = 15;
+export const GACHA_PITY_LEGENDARY_THRESHOLD = 40;
+
+export const GACHA_DUPLICATE_REFUND_COINS: Readonly<Record<RarityTier, number>> = {
+  common: 3,
+  rare: 5,
+  epic: 8,
+  legendary: 12,
+};
+
 export interface TownMetaState {
   caughtFish: Record<string, number>;
   gachaOwned: Record<string, number>;
@@ -803,6 +813,8 @@ export interface TownMetaState {
   farmHarvests: number;
   hotSpringSoaks: number;
   gachaSpins: number;
+  gachaPityEpic: number;
+  gachaPityLegendary: number;
 }
 
 export const DEFAULT_TOWN_META: Readonly<TownMetaState> = {
@@ -812,6 +824,8 @@ export const DEFAULT_TOWN_META: Readonly<TownMetaState> = {
   farmHarvests: 0,
   hotSpringSoaks: 0,
   gachaSpins: 0,
+  gachaPityEpic: 0,
+  gachaPityLegendary: 0,
 };
 
 function toSafeNonNegInt(value: unknown, fallback = 0): number {
@@ -844,38 +858,27 @@ function sanitizeStringList(value: unknown): string[] {
 }
 
 export function loadTownMeta(): TownMetaState {
+  const createEmpty = (): TownMetaState => ({
+    caughtFish: {},
+    gachaOwned: {},
+    discoveredStars: [],
+    farmHarvests: 0,
+    hotSpringSoaks: 0,
+    gachaSpins: 0,
+    gachaPityEpic: 0,
+    gachaPityLegendary: 0,
+  });
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return {
-        caughtFish: {},
-        gachaOwned: {},
-        discoveredStars: [],
-        farmHarvests: 0,
-        hotSpringSoaks: 0,
-        gachaSpins: 0,
-      };
+      return createEmpty();
     }
     const raw = window.localStorage.getItem(TOWN_META_STORAGE_KEY);
     if (!raw) {
-      return {
-        caughtFish: {},
-        gachaOwned: {},
-        discoveredStars: [],
-        farmHarvests: 0,
-        hotSpringSoaks: 0,
-        gachaSpins: 0,
-      };
+      return createEmpty();
     }
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
-      return {
-        caughtFish: {},
-        gachaOwned: {},
-        discoveredStars: [],
-        farmHarvests: 0,
-        hotSpringSoaks: 0,
-        gachaSpins: 0,
-      };
+      return createEmpty();
     }
     const obj = parsed as Record<string, unknown>;
     return {
@@ -885,16 +888,11 @@ export function loadTownMeta(): TownMetaState {
       farmHarvests: toSafeNonNegInt(obj.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(obj.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(obj.gachaSpins, 0),
+      gachaPityEpic: toSafeNonNegInt(obj.gachaPityEpic, 0),
+      gachaPityLegendary: toSafeNonNegInt(obj.gachaPityLegendary, 0),
     };
   } catch {
-    return {
-      caughtFish: {},
-      gachaOwned: {},
-      discoveredStars: [],
-      farmHarvests: 0,
-      hotSpringSoaks: 0,
-      gachaSpins: 0,
-    };
+    return createEmpty();
   }
 }
 
@@ -908,6 +906,8 @@ export function saveTownMeta(meta: TownMetaState): void {
       farmHarvests: toSafeNonNegInt(meta.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(meta.hotSpringSoaks, 0),
       gachaSpins: toSafeNonNegInt(meta.gachaSpins, 0),
+      gachaPityEpic: toSafeNonNegInt(meta.gachaPityEpic, 0),
+      gachaPityLegendary: toSafeNonNegInt(meta.gachaPityLegendary, 0),
     };
     window.localStorage.setItem(TOWN_META_STORAGE_KEY, JSON.stringify(sanitized));
   } catch {
@@ -1121,37 +1121,90 @@ export interface GachaSpinResult {
   item?: GachaItemDef;
   isNew?: boolean;
   coinsLeft: number;
+  duplicateRefundCoins: number;
+  pityTriggered?: 'epic' | 'legendary' | null;
+  gachaPityEpic: number;
+  gachaPityLegendary: number;
 }
 
 /**
  * Spends Honey Coins to spin the Night Market Gachapon machine, awards a weighted
- * collectible plushie/souvenir, updates the collection codex, and returns the outcome.
+ * collectible plushie/souvenir with Epic (15) / Legendary (40) unowned pity counters
+ * and automatic duplicate Honey Coin refunds, updates the collection codex, and returns the outcome.
  */
 export function spinGachapon(cost = 15): GachaSpinResult {
   const safeCost = Math.max(0, Math.floor(cost));
   const currentCoins = getTownHoneyCoins();
+  const meta = loadTownMeta();
   if (currentCoins < safeCost) {
     return {
       ok: false,
       coinsLeft: currentCoins,
+      duplicateRefundCoins: 0,
+      pityTriggered: null,
+      gachaPityEpic: meta.gachaPityEpic,
+      gachaPityLegendary: meta.gachaPityLegendary,
     };
   }
 
-  const coinsLeft = addTownHoneyCoins(-safeCost);
-  const rarity = rollWeightedRarity('gacha');
-  const pool = GACHA_ITEMS.filter((g) => g.rarity === rarity);
-  const targetPool = pool.length > 0 ? pool : GACHA_ITEMS;
-  const item = targetPool[Math.floor(Math.random() * targetPool.length)];
+  let coinsLeft = addTownHoneyCoins(-safeCost);
+  let nextPityEpic = meta.gachaPityEpic + 1;
+  let nextPityLegendary = meta.gachaPityLegendary + 1;
+  let pityTriggered: 'epic' | 'legendary' | null = null;
+  let item: GachaItemDef;
 
-  const meta = loadTownMeta();
+  const unownedLegendaries = GACHA_ITEMS.filter(
+    (g) => g.rarity === 'legendary' && (meta.gachaOwned[g.id] ?? 0) === 0
+  );
+  const unownedEpicPlus = GACHA_ITEMS.filter(
+    (g) =>
+      (g.rarity === 'epic' || g.rarity === 'legendary') &&
+      (meta.gachaOwned[g.id] ?? 0) === 0
+  );
+
+  if (nextPityLegendary >= GACHA_PITY_LEGENDARY_THRESHOLD && unownedLegendaries.length > 0) {
+    item = unownedLegendaries[Math.floor(Math.random() * unownedLegendaries.length)];
+    pityTriggered = 'legendary';
+    nextPityLegendary = 0;
+    nextPityEpic = 0;
+  } else if (nextPityEpic >= GACHA_PITY_EPIC_THRESHOLD && unownedEpicPlus.length > 0) {
+    item = unownedEpicPlus[Math.floor(Math.random() * unownedEpicPlus.length)];
+    pityTriggered = 'epic';
+    nextPityEpic = 0;
+    if (item.rarity === 'legendary') {
+      nextPityLegendary = 0;
+    }
+  } else {
+    const rarity = rollWeightedRarity('gacha');
+    const pool = GACHA_ITEMS.filter((g) => g.rarity === rarity);
+    const targetPool = pool.length > 0 ? pool : GACHA_ITEMS;
+    item = targetPool[Math.floor(Math.random() * targetPool.length)];
+    if (item.rarity === 'legendary') {
+      nextPityLegendary = 0;
+      nextPityEpic = 0;
+    } else if (item.rarity === 'epic') {
+      nextPityEpic = 0;
+    }
+  }
+
+  // Clamp pity counters at threshold if all items of that tier are already collected
+  nextPityEpic = Math.min(nextPityEpic, GACHA_PITY_EPIC_THRESHOLD);
+  nextPityLegendary = Math.min(nextPityLegendary, GACHA_PITY_LEGENDARY_THRESHOLD);
+
   const prevCount = meta.gachaOwned[item.id] ?? 0;
   const isNew = prevCount === 0;
+  const duplicateRefundCoins = isNew ? 0 : GACHA_DUPLICATE_REFUND_COINS[item.rarity];
+  if (duplicateRefundCoins > 0) {
+    coinsLeft = addTownHoneyCoins(duplicateRefundCoins);
+  }
 
   meta.gachaOwned = {
     ...meta.gachaOwned,
     [item.id]: prevCount + 1,
   };
   meta.gachaSpins += 1;
+  meta.gachaPityEpic = nextPityEpic;
+  meta.gachaPityLegendary = nextPityLegendary;
   saveTownMeta(meta);
 
   return {
@@ -1159,6 +1212,10 @@ export function spinGachapon(cost = 15): GachaSpinResult {
     item,
     isNew,
     coinsLeft,
+    duplicateRefundCoins,
+    pityTriggered,
+    gachaPityEpic: nextPityEpic,
+    gachaPityLegendary: nextPityLegendary,
   };
 }
 
@@ -1232,7 +1289,10 @@ export function claimDailyActivityReward(
 ): DailyActivityRewardResult {
   const today = getEconomyLocalDateStr();
   const safeLimit = Math.max(1, Math.floor(dailyLimit));
-  const safeCoins = Number.isFinite(rewardCoins) ? Math.max(0, Math.floor(rewardCoins)) : 0;
+  const baseCoins = Number.isFinite(rewardCoins) ? Math.max(0, Math.floor(rewardCoins)) : 0;
+  const hasFountain = hasBuiltProsperityProjectDirect('golden_fountain');
+  const safeCoins =
+    baseCoins > 0 && hasFountain ? Math.max(baseCoins + 1, Math.round(baseCoins * 1.1)) : baseCoins;
 
   let counts: Record<string, number> = {};
   try {

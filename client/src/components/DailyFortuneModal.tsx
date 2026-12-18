@@ -38,6 +38,8 @@ export interface FortuneSlip {
 interface DailyFortuneStorageState {
   lastFreeDate: string | null;
   lastFreeSpinDate: string | null;
+  extraSpinsDate: string | null;
+  extraSpinsUsed: number;
   streakDays: number;
   todayLot: FortuneSlip | null;
   totalSpins: number;
@@ -80,7 +82,8 @@ export const DAILY_FORTUNE_STORAGE_KEY = 'dongdong_daily_fortune_v1';
 const BASE_CHECKIN_REWARD = 20;
 const STREAK_BONUS_PER_DAY = 5;
 const MAX_STREAK_BONUS_DAYS = 5;
-const EXTRA_SPIN_COST = 18;
+const EXTRA_SPIN_COST = 24;
+const MAX_EXTRA_SPINS_PER_DAY = 3;
 const WHEEL_SIZE = 300;
 const WHEEL_CENTER = WHEEL_SIZE / 2;
 const WHEEL_OUTER_RADIUS = 126;
@@ -607,6 +610,8 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
   const fallback: DailyFortuneStorageState = {
     lastFreeDate: null,
     lastFreeSpinDate: null,
+    extraSpinsDate: null,
+    extraSpinsUsed: 0,
     streakDays: 0,
     todayLot: null,
     totalSpins: 0,
@@ -629,6 +634,15 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
       /^\d{4}-\d{2}-\d{2}$/.test(obj.lastFreeSpinDate)
         ? obj.lastFreeSpinDate
         : null;
+    const extraSpinsDate =
+      typeof obj.extraSpinsDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(obj.extraSpinsDate)
+        ? obj.extraSpinsDate
+        : null;
+    const extraSpinsUsed =
+      typeof obj.extraSpinsUsed === 'number' && Number.isFinite(obj.extraSpinsUsed)
+        ? Math.max(0, Math.floor(obj.extraSpinsUsed))
+        : 0;
     const streakDays =
       typeof obj.streakDays === 'number' && Number.isFinite(obj.streakDays)
         ? Math.max(0, Math.floor(obj.streakDays))
@@ -641,6 +655,8 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
     return {
       lastFreeDate,
       lastFreeSpinDate,
+      extraSpinsDate,
+      extraSpinsUsed,
       streakDays,
       todayLot,
       totalSpins,
@@ -1670,7 +1686,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     }, 680);
   }, [hasDrawnToday, isShaking]);
 
-  // Spin the Lucky Wheel (Free once daily, then 18 honey coins per extra spin)
+  // Spin the Lucky Wheel (Free once daily, then 24 honey coins per extra spin, max 3 extra spins/day)
   const handleSpinWheel = useCallback(() => {
     if (isSpinning || pendingSpinRef.current) return;
 
@@ -1686,12 +1702,25 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       saveDailyFortuneState(nextState);
       setFortuneState(nextState);
     } else {
+      const usedToday = current.extraSpinsDate === today ? current.extraSpinsUsed : 0;
+      if (usedToday >= MAX_EXTRA_SPINS_PER_DAY) {
+        soundEngine.playHurt();
+        showNotice(`今日付费加转已达上限 (${MAX_EXTRA_SPINS_PER_DAY}/${MAX_EXTRA_SPINS_PER_DAY})，明日 00:00 刷新！`);
+        return;
+      }
       const spendRes = spendTownHoneyCoinsLocal(EXTRA_SPIN_COST);
       if (!spendRes.ok) {
         soundEngine.playHurt();
         showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${spendRes.coinsLeft} 枚）`);
         return;
       }
+      const nextState: DailyFortuneStorageState = {
+        ...current,
+        extraSpinsDate: today,
+        extraSpinsUsed: usedToday + 1,
+      };
+      saveDailyFortuneState(nextState);
+      setFortuneState(nextState);
       setHoneyCoins(spendRes.coinsLeft);
     }
 
@@ -1724,6 +1753,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
   const activeSlip = hasDrawnToday ? fortuneState.todayLot : null;
   const activeTierStyle = activeSlip ? TIER_STYLES[activeSlip.tier] : null;
+  const extraSpinsUsedToday =
+    fortuneState.extraSpinsDate === todayStr ? fortuneState.extraSpinsUsed : 0;
+  const extraSpinsRemainingToday = Math.max(
+    0,
+    MAX_EXTRA_SPINS_PER_DAY - extraSpinsUsedToday
+  );
+  const canExtraSpinToday = extraSpinsRemainingToday > 0;
   const canAffordExtraSpin = honeyCoins >= EXTRA_SPIN_COST;
 
   return (
@@ -1809,10 +1845,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         </div>
 
         {/* ==================== Two-Column Cozy Content ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-3 text-[#3b210e] sm:p-3.5">
-          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 sm:gap-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2.5 text-[#3b210e] sm:p-3">
+          <div className="grid grid-cols-1 items-stretch gap-2.5 md:grid-cols-2 sm:gap-3">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-3 p-3.5 sm:p-4">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-2 p-3 sm:p-3.5">
               <div>
                 <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-2">
                   <div className="flex items-center gap-1.5">
@@ -1880,11 +1916,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-2.5 space-y-2.5">
+                  <div className="mt-2 space-y-2">
                     {/* Compact Top Cylinder + Reward Banner */}
-                    <div className="flex items-center gap-3 border-2 border-[#2a170b] bg-[#f6e6c4] px-2.5 py-2">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden">
-                        <div className="origin-center scale-[0.44]">
+                    <div className="flex items-center gap-2.5 border-2 border-[#2a170b] bg-[#f6e6c4] px-2.5 py-1.5">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden">
+                        <div className="origin-center scale-[0.4]">
                           <PixelBambooCylinder
                             isShaking={false}
                             hasDrawnToday={true}
@@ -1938,9 +1974,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                         </span>
                       </div>
 
-                      <div className="space-y-2 p-3 text-xs">
+                      <div className="space-y-1.5 p-2.5 text-xs">
                         {/* 宜 */}
-                        <div className="flex items-start gap-2 border-2 border-[#2a170b] bg-[#ecfdf5] px-2.5 py-1.5">
+                        <div className="flex items-start gap-2 border-2 border-[#2a170b] bg-[#ecfdf5] px-2 py-1">
                           <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-[#2a170b] bg-[#16a34a] text-[11px] font-black text-white">
                             宜
                           </span>
@@ -1950,7 +1986,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                         </div>
 
                         {/* 忌 */}
-                        <div className="flex items-start gap-2 border-2 border-[#2a170b] bg-[#fff1f2] px-2.5 py-1.5">
+                        <div className="flex items-start gap-2 border-2 border-[#2a170b] bg-[#fff1f2] px-2 py-1">
                           <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-[#2a170b] bg-[#dc2626] text-[11px] font-black text-white">
                             忌
                           </span>
@@ -1960,7 +1996,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                         </div>
 
                         {/* 今日暖心寄语 */}
-                        <div className="border-2 border-[#2a170b] bg-[#fef9c3] px-2.5 py-2">
+                        <div className="border-2 border-[#2a170b] bg-[#fef9c3] px-2 py-1.5">
                           <div className="mb-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[#92400e]">
                             <PixelUiIcon name="mail" size={12} />
                             <span>今日暖心寄语</span>
@@ -2021,21 +2057,33 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
             </section>
 
             {/* ---------- RIGHT PANEL: Pixel Lucky Wheel ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-2 p-3 sm:p-3.5">
               <div>
-                <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <PixelUiIcon name="star" size={18} />
-                    <h3 className="text-sm font-black text-[#2a170b] sm:text-base">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#ba8447] pb-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <PixelUiIcon name="star" size={16} />
+                    <h3 className="text-sm font-black text-[#2a170b]">
                       像素幸运大转盘
                     </h3>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-plate text-[10px]">
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    <span className="px-plate px-1.5 py-0.5 text-[10px]">
                       累计 {fortuneState.totalSpins} 转
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[11px] font-black ${
+                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black ${
+                        extraSpinsRemainingToday > 0
+                          ? 'bg-[#fef3c7] text-[#78350f]'
+                          : 'bg-[#e7e5e4] text-[#57534e]'
+                      }`}
+                    >
+                      <PixelUiIcon name="clock" size={10} />
+                      <span>
+                        今日付费加转剩余 {extraSpinsRemainingToday}/{MAX_EXTRA_SPINS_PER_DAY}
+                      </span>
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black ${
                         hasFreeSpinToday
                           ? 'bg-[#dcfce7] text-[#166534]'
                           : 'bg-[#fae094] text-[#381e0c]'
@@ -2043,7 +2091,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     >
                       <PixelUiIcon
                         name={hasFreeSpinToday ? 'chest' : 'honey'}
-                        size={12}
+                        size={11}
                       />
                       <span>
                         {hasFreeSpinToday ? '免费 1 转' : `${EXTRA_SPIN_COST} / 转`}
@@ -2054,18 +2102,18 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
 
                 {/* Crisp 300×300 Zero-Blur Canvas Wheel */}
                 <div className="mt-2 flex flex-col items-center justify-center">
-                  <div className="relative max-w-full border-[3px] border-[#2a170b] bg-[#462410] p-1.5 shadow-[inset_0_0_0_2px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.45)]">
+                  <div className="relative max-w-full border-[3px] border-[#2a170b] bg-[#462410] p-1 shadow-[inset_0_0_0_2px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.45)]">
                     <canvas
                       ref={canvasRef}
                       width={WHEEL_SIZE}
                       height={WHEEL_SIZE}
-                      className="pixel-art block aspect-square h-[220px] w-[220px] max-w-full sm:h-[236px] sm:w-[236px] lg:h-[248px] lg:w-[248px] xl:h-[268px] xl:w-[268px]"
+                      className="pixel-art block aspect-square h-[204px] w-[204px] max-w-full sm:h-[214px] sm:w-[214px]"
                     />
                   </div>
                 </div>
 
                 {/* Result Banner / Friendly Info */}
-                <div className="mt-2 flex min-h-[38px] items-center justify-center">
+                <div className="mt-2 flex min-h-[34px] items-center justify-center">
                   {wheelNotice ? (
                     <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#ffe4e6] px-3 py-1.5 text-center text-xs font-black text-[#991b1b]">
                       <PixelUiIcon name="warning" size={14} />
@@ -2109,7 +2157,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
               <div className="pt-1">
                 <button
                   type="button"
-                  disabled={isSpinning || (!hasFreeSpinToday && !canAffordExtraSpin)}
+                  disabled={
+                    isSpinning ||
+                    (!hasFreeSpinToday && (!canExtraSpinToday || !canAffordExtraSpin))
+                  }
                   onClick={handleSpinWheel}
                   className={`px-btn w-full py-2.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-55 ${
                     hasFreeSpinToday ? '' : 'px-btn-accent'
@@ -2136,9 +2187,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       ? '幸运转盘飞速旋转中...'
                       : hasFreeSpinToday
                         ? '免费转动今日幸运大转盘！'
-                        : canAffordExtraSpin
-                          ? `花费 ${EXTRA_SPIN_COST} 蜜罐币再转一次（试试手气！）`
-                          : `蜜罐币不足（需要 ${EXTRA_SPIN_COST} 枚）`}
+                        : !canExtraSpinToday
+                          ? `今日付费加转已用完 (0 / ${MAX_EXTRA_SPINS_PER_DAY})`
+                          : canAffordExtraSpin
+                            ? `花费 ${EXTRA_SPIN_COST} 蜜罐币再转一次（今日余 ${extraSpinsRemainingToday}/${MAX_EXTRA_SPINS_PER_DAY}）`
+                            : `蜜罐币不足（需要 ${EXTRA_SPIN_COST} 枚）`}
                   </span>
                 </button>
               </div>

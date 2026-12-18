@@ -110,6 +110,8 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
 
   // 田园生活与收藏
   furry_town_gameplay_loop_v1: { label: '小镇主线进度、繁荣建设与便当盒', category: 'pastoral_collection' },
+  furry_town_cameo_eggs_v1: { label: '小镇彩蛋与访客偶遇记录', category: 'pastoral_collection' },
+  furry_town_friend_memories_v1: { label: '亲友回忆相簿与剧情节点', category: 'pastoral_collection' },
   dongdong_town_meta_v1: { label: '小镇蜂蜜币经济与扭蛋图鉴', category: 'pastoral_collection' },
   dongdong_farm_v1: { label: '像素农场与作物成长', category: 'pastoral_collection' },
   dongdong_flower_garden_v1: { label: '温室花圃与花种收藏', category: 'pastoral_collection' },
@@ -629,7 +631,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       setConfirmSyncRestore(false);
     } catch {
       soundEngine.playHurt();
-      setImportError('写入浏览器本地存储失败（可能超出配额），部分同步码条目未写入。');
+      setImportError('写入浏览器本地存储失败（可能超出配额），已自动回滚至恢复前状态，原存档完好无损。');
     }
   }, [syncPreview, refreshScan, refreshHonorCard]);
 
@@ -659,18 +661,43 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         return;
       }
 
+      const storage = window.localStorage;
+      const previousSnapshot = new Map<string, string>();
+      for (let i = 0; i < storage.length; i += 1) {
+        const existingKey = storage.key(i);
+        if (existingKey && isManagedSaveKey(existingKey)) {
+          const existingVal = storage.getItem(existingKey);
+          if (existingVal !== null) {
+            previousSnapshot.set(existingKey, existingVal);
+          }
+        }
+      }
+
+      const writtenKeys: string[] = [];
       let restoredBytes = 0;
       try {
         for (const [key, value] of validation.safeEntries) {
           // Double guard: strictly only write dongdong_* / furry_town_* keys
           if (!isManagedSaveKey(key)) continue;
-          window.localStorage.setItem(key, value);
+          storage.setItem(key, value);
+          writtenKeys.push(key);
           restoredBytes += getUtf8ByteLength(key) + getUtf8ByteLength(value);
         }
       } catch {
+        for (const key of writtenKeys) {
+          try {
+            if (previousSnapshot.has(key)) {
+              storage.setItem(key, previousSnapshot.get(key)!);
+            } else {
+              storage.removeItem(key);
+            }
+          } catch {
+            // Best-effort rollback
+          }
+        }
         soundEngine.playHurt();
         setImportError(
-          '写入浏览器本地存储时发生异常（可能超出存储空间上限），部分条目未写入。'
+          '写入浏览器本地存储时发生异常（可能超出存储空间上限），已自动回滚至导入前状态，原存档完好无损。'
         );
         return;
       }

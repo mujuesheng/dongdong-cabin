@@ -333,19 +333,54 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
 
 /**
  * Safely writes validated `dongdong_*` and `furry_town_*` entries into `localStorage`.
- * Returns the exact number of restored keys.
+ * Snapshots existing managed keys in memory first and rolls back atomically on failure
+ * (such as a mid-loop QuotaExceededError). Returns the exact number of restored keys.
  */
 export function applyCompactSyncData(data: Record<string, string>): number {
   if (typeof window === 'undefined' || !window.localStorage) {
     return 0;
   }
-  let restored = 0;
+  const storage = window.localStorage;
+  const entriesToWrite: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(data)) {
-    if (!isManagedSaveKey(key) || typeof value !== 'string') {
-      continue;
+    if (isManagedSaveKey(key) && typeof value === 'string') {
+      entriesToWrite.push([key, value]);
     }
-    window.localStorage.setItem(key, value);
-    restored += 1;
   }
-  return restored;
+  if (entriesToWrite.length === 0) {
+    return 0;
+  }
+
+  const previousSnapshot = new Map<string, string>();
+  for (let i = 0; i < storage.length; i += 1) {
+    const existingKey = storage.key(i);
+    if (existingKey && isManagedSaveKey(existingKey)) {
+      const existingValue = storage.getItem(existingKey);
+      if (existingValue !== null) {
+        previousSnapshot.set(existingKey, existingValue);
+      }
+    }
+  }
+
+  const writtenKeys: string[] = [];
+  try {
+    for (const [key, value] of entriesToWrite) {
+      storage.setItem(key, value);
+      writtenKeys.push(key);
+    }
+    return writtenKeys.length;
+  } catch (err) {
+    for (const key of writtenKeys) {
+      try {
+        if (previousSnapshot.has(key)) {
+          storage.setItem(key, previousSnapshot.get(key)!);
+        } else {
+          storage.removeItem(key);
+        }
+      } catch {
+        // Best-effort rollback
+      }
+    }
+    throw err;
+  }
 }

@@ -2,7 +2,20 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
+
+// ---------------------------------------------------------------------------
+// 0. Single-Instance Lock (MUST execute before Steamworks SDK init)
+// ---------------------------------------------------------------------------
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.furrytown.game');
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.exit(0);
+}
 
 // ---------------------------------------------------------------------------
 // 1. Optional Steamworks SDK Bootstrap (Graceful Offline Fallback)
@@ -52,7 +65,7 @@ function initSteamworks() {
 initSteamworks();
 
 // ---------------------------------------------------------------------------
-// 2. Local Cloud-Fallback Storage Helpers
+// 2. Local Cloud-Fallback Storage Helpers (Atomic Write + .bak Recovery)
 // ---------------------------------------------------------------------------
 
 function sanitizeSaveFilename(filename) {
@@ -87,10 +100,20 @@ function writeCloudSave(filename, content) {
     }
   }
 
-  // Always keep a local backup under userData/saves/ for offline reliability
+  // Always keep an atomic local backup under userData/saves/ (.bak rotation + .tmp rename)
   try {
     const fallbackPath = getFallbackSavePath(safeName);
-    fs.writeFileSync(fallbackPath, text, 'utf8');
+    const bakPath = `${fallbackPath}.bak`;
+    const tmpPath = `${fallbackPath}.tmp`;
+    if (fs.existsSync(fallbackPath)) {
+      try {
+        fs.copyFileSync(fallbackPath, bakPath);
+      } catch (bakErr) {
+        console.warn('[FurryTown] Failed to rotate .bak cloud save:', bakErr);
+      }
+    }
+    fs.writeFileSync(tmpPath, text, 'utf8');
+    fs.renameSync(tmpPath, fallbackPath);
     return { ok: true, viaSteamCloud, path: fallbackPath };
   } catch (err) {
     const error = err && err.message ? err.message : String(err);
@@ -98,6 +121,16 @@ function writeCloudSave(filename, content) {
       return { ok: true, viaSteamCloud: true };
     }
     return { ok: false, viaSteamCloud: false, error };
+  }
+}
+
+function readLocalFileNonEmpty(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    const content = fs.readFileSync(filePath, 'utf8');
+    return typeof content === 'string' && content.trim().length > 0 ? content : null;
+  } catch {
+    return null;
   }
 }
 
@@ -123,11 +156,16 @@ function readCloudSave(filename) {
 
   try {
     const fallbackPath = getFallbackSavePath(safeName);
-    if (!fs.existsSync(fallbackPath)) {
-      return { ok: false, content: null, viaSteamCloud: false };
+    const primary = readLocalFileNonEmpty(fallbackPath);
+    if (primary !== null) {
+      return { ok: true, content: primary, viaSteamCloud: false };
     }
-    const content = fs.readFileSync(fallbackPath, 'utf8');
-    return { ok: true, content, viaSteamCloud: false };
+    const bakContent = readLocalFileNonEmpty(`${fallbackPath}.bak`);
+    if (bakContent !== null) {
+      console.warn('[FurryTown] Recovered local cloud save from .bak fallback');
+      return { ok: true, content: bakContent, viaSteamCloud: false };
+    }
+    return { ok: false, content: null, viaSteamCloud: false };
   } catch (err) {
     return {
       ok: false,
@@ -139,11 +177,105 @@ function readCloudSave(filename) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Main Window Creation & Entry Resolution
+// 3. Window State Persistence (Clamped to Display WorkArea)
+// ---------------------------------------------------------------------------
+
+const WINDOW_MIN_WIDTH = 960;
+const WINDOW_MIN_HEIGHT = 540;
+const WINDOW_DEFAULT_WIDTH = 1280;
+const WINDOW_DEFAULT_HEIGHT = 720;
+
+function getWindowStatePath() {
+  return path.join(app.getPath('userData'), 'window-state.json');
+}
+
+function loadWindowState() {
+  const fallback = { bounds: null, isMaximized: false, isFullScreen: false };
+  try {
+    const statePath = getWindowStatePath();
+    if (!fs.existsSync(statePath)) return fallback;
+    const raw = fs.readFileSync(statePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallback;
+
+    let clampedBounds = null;
+    const b = parsed.bounds;
+    if (
+      b &&
+      typeof b === 'object' &&
+      Number.isFinite(b.x) &&
+      Number.isFinite(b.y) &&
+      Number.isFinite(b.width) &&
+      Number.isFinite(b.height)
+    ) {
+      const candidate = {
+        x: Math.round(b.x),
+        y: Math.round(b.y),
+        width: Math.max(WINDOW_MIN_WIDTH, Math.round(b.width)),
+        height: Math.max(WINDOW_MIN_HEIGHT, Math.round(b.height)),
+      };
+      const display = screen.getDisplayMatching(candidate);
+      const workArea = display ? display.workArea : screen.getPrimaryDisplay().workArea;
+      const width = Math.max(WINDOW_MIN_WIDTH, Math.min(candidate.width, workArea.width));
+      const height = Math.max(WINDOW_MIN_HEIGHT, Math.min(candidate.height, workArea.height));
+      const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
+      const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
+      const x = Math.max(workArea.x, Math.min(candidate.x, maxX));
+      const y = Math.max(workArea.y, Math.min(candidate.y, maxY));
+      clampedBounds = { x, y, width, height };
+    }
+
+    return {
+      bounds: clampedBounds,
+      isMaximized: Boolean(parsed.isMaximized),
+      isFullScreen: Boolean(parsed.isFullScreen),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveWindowState(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    const isFullScreen = win.isFullScreen();
+    const isMaximized = win.isMaximized();
+    const bounds =
+      typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
+    const payload = {
+      bounds: {
+        x: Math.round(bounds.x),
+        y: Math.round(bounds.y),
+        width: Math.max(WINDOW_MIN_WIDTH, Math.round(bounds.width)),
+        height: Math.max(WINDOW_MIN_HEIGHT, Math.round(bounds.height)),
+      },
+      isMaximized,
+      isFullScreen,
+    };
+    const statePath = getWindowStatePath();
+    const tmpPath = `${statePath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmpPath, statePath);
+  } catch {
+    // Ignore persistence failures
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Main Window Creation, Crash Recovery & Pre-Quit Coordination
 // ---------------------------------------------------------------------------
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
+let allowWindowClose = false;
+let prepareQuitInFlight = false;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let prepareQuitTimer = null;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let saveStateTimer = null;
+let isAppQuitting = false;
+
+const PREPARE_QUIT_TIMEOUT_MS = 1500;
 
 function resolveEntryHtmlPath() {
   const candidates = [
@@ -192,14 +324,70 @@ function toggleWindowFullscreen() {
   return next;
 }
 
+function scheduleSaveWindowState() {
+  if (saveStateTimer) {
+    clearTimeout(saveStateTimer);
+  }
+  saveStateTimer = setTimeout(() => {
+    saveStateTimer = null;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      saveWindowState(mainWindow);
+    }
+  }, 250);
+}
+
+function finalizeWindowClose() {
+  if (prepareQuitTimer) {
+    clearTimeout(prepareQuitTimer);
+    prepareQuitTimer = null;
+  }
+  prepareQuitInFlight = false;
+  allowWindowClose = true;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    saveWindowState(mainWindow);
+    mainWindow.close();
+  }
+  if (isAppQuitting && process.platform === 'darwin') {
+    app.quit();
+  }
+}
+
+function loadEntryIntoWindow(win, devUrl) {
+  if (devUrl) {
+    void win.loadURL(devUrl);
+  } else {
+    const entryHtml = resolveEntryHtmlPath();
+    void win.loadFile(entryHtml);
+  }
+}
+
 function createMainWindow() {
+  allowWindowClose = false;
+  prepareQuitInFlight = false;
+  if (prepareQuitTimer) {
+    clearTimeout(prepareQuitTimer);
+    prepareQuitTimer = null;
+  }
+
   const iconPath = resolveAppIconPath();
+  const savedState = loadWindowState();
+  const boundsOpts = savedState.bounds
+    ? {
+        x: savedState.bounds.x,
+        y: savedState.bounds.y,
+        width: savedState.bounds.width,
+        height: savedState.bounds.height,
+      }
+    : {
+        width: WINDOW_DEFAULT_WIDTH,
+        height: WINDOW_DEFAULT_HEIGHT,
+        center: true,
+      };
+
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 720,
-    minWidth: 960,
-    minHeight: 540,
-    center: true,
+    ...boundsOpts,
+    minWidth: WINDOW_MIN_WIDTH,
+    minHeight: WINDOW_MIN_HEIGHT,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#1a120b',
@@ -213,12 +401,35 @@ function createMainWindow() {
   });
 
   mainWindow.once('ready-to-show', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (savedState.isMaximized && !savedState.isFullScreen) {
+      mainWindow.maximize();
     }
+    if (savedState.isFullScreen) {
+      mainWindow.setFullScreen(true);
+    }
+    mainWindow.show();
   });
 
   mainWindow.setMenuBarVisibility(false);
+
+  // Persist window bounds/state & broadcast native fullscreen changes to renderer
+  mainWindow.on('resize', scheduleSaveWindowState);
+  mainWindow.on('move', scheduleSaveWindowState);
+  mainWindow.on('maximize', scheduleSaveWindowState);
+  mainWindow.on('unmaximize', scheduleSaveWindowState);
+  mainWindow.on('enter-full-screen', () => {
+    scheduleSaveWindowState();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('desktop:fullscreenChanged', true);
+    }
+  });
+  mainWindow.on('leave-full-screen', () => {
+    scheduleSaveWindowState();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('desktop:fullscreenChanged', false);
+    }
+  });
 
   // Bind F11 and Alt+Enter to toggle fullscreen cleanly
   mainWindow.webContents.on('before-input-event', (event, input) => {
@@ -239,20 +450,109 @@ function createMainWindow() {
   });
 
   const devUrl = (process.env.FURRY_TOWN_URL || '').trim();
-  if (devUrl) {
-    void mainWindow.loadURL(devUrl);
-  } else {
-    const entryHtml = resolveEntryHtmlPath();
-    void mainWindow.loadFile(entryHtml);
-  }
+  const allowedDevOrigin = (() => {
+    if (!devUrl) return '';
+    try {
+      return new URL(devUrl).origin;
+    } catch {
+      return '';
+    }
+  })();
+
+  // Lock navigation to prevent unintended external page loads inside the game shell
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    const currentUrl = mainWindow ? mainWindow.webContents.getURL() : '';
+    const isAllowed =
+      targetUrl.startsWith('file://') ||
+      (allowedDevOrigin && targetUrl.startsWith(allowedDevOrigin)) ||
+      (currentUrl && targetUrl === currentUrl);
+    if (!isAllowed) {
+      event.preventDefault();
+      if (/^https?:\/\//i.test(targetUrl)) {
+        void shell.openExternal(targetUrl);
+      }
+    }
+  });
+
+  // Renderer crash recovery dialog
+  mainWindow.webContents.on('render-process-gone', async (_event, details) => {
+    console.error(
+      `[FurryTown] Renderer process gone: reason=${details.reason} exitCode=${details.exitCode}`
+    );
+    if (details.reason === 'clean-exit') return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+
+    try {
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'error',
+        title: '福瑞小镇 · 画面意外中断',
+        message: '游戏渲染进程刚刚意外中止，你的本地存档已受保护。',
+        detail: `原因：${details.reason} (code ${details.exitCode})`,
+        buttons: ['重新载入', '退出'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (response === 0 && mainWindow && !mainWindow.isDestroyed()) {
+        loadEntryIntoWindow(mainWindow, devUrl);
+      } else {
+        allowWindowClose = true;
+        app.quit();
+      }
+    } catch {
+      allowWindowClose = true;
+      app.quit();
+    }
+  });
+
+  // Intercept window close once to let renderer flush active slot & Steam Cloud backup
+  mainWindow.on('close', (event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      saveWindowState(mainWindow);
+    }
+    if (allowWindowClose) return;
+    event.preventDefault();
+    if (prepareQuitInFlight) return;
+    prepareQuitInFlight = true;
+
+    if (
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      mainWindow.webContents.isDestroyed() ||
+      mainWindow.webContents.isCrashed()
+    ) {
+      finalizeWindowClose();
+      return;
+    }
+
+    prepareQuitTimer = setTimeout(() => {
+      finalizeWindowClose();
+    }, PREPARE_QUIT_TIMEOUT_MS);
+
+    try {
+      mainWindow.webContents.send('desktop:prepareQuit');
+    } catch {
+      finalizeWindowClose();
+    }
+  });
+
+  loadEntryIntoWindow(mainWindow, devUrl);
 
   mainWindow.on('closed', () => {
+    if (saveStateTimer) {
+      clearTimeout(saveStateTimer);
+      saveStateTimer = null;
+    }
+    if (prepareQuitTimer) {
+      clearTimeout(prepareQuitTimer);
+      prepareQuitTimer = null;
+    }
+    prepareQuitInFlight = false;
     mainWindow = null;
   });
 }
 
 // ---------------------------------------------------------------------------
-// 4. IPC Bridge Handlers
+// 5. IPC Bridge Handlers
 // ---------------------------------------------------------------------------
 
 function registerIpcHandlers() {
@@ -262,6 +562,11 @@ function registerIpcHandlers() {
   ipcMain.handle('desktop:quit', () => {
     app.quit();
     return true;
+  });
+  ipcMain.on('desktop:quitReady', () => {
+    if (prepareQuitInFlight) {
+      finalizeWindowClose();
+    }
   });
 
   ipcMain.handle('desktop:toggleFullscreen', () => {
@@ -325,35 +630,41 @@ function registerIpcHandlers() {
 }
 
 // ---------------------------------------------------------------------------
-// 5. App Lifecycle
+// 6. App Lifecycle & GPU/Child Process Diagnostics
 // ---------------------------------------------------------------------------
 
-if (process.platform === 'win32') {
-  app.setAppUserModelId('com.furrytown.game');
-}
+app.on('child-process-gone', (_event, details) => {
+  const procType = details && details.type ? details.type : 'unknown';
+  const reason = details && details.reason ? details.reason : 'unknown';
+  const exitCode = details && typeof details.exitCode === 'number' ? details.exitCode : -1;
+  if (procType === 'GPU') {
+    console.warn(`[FurryTown] GPU child process gone (reason=${reason}, exitCode=${exitCode}); Electron will attempt recovery.`);
+  } else {
+    console.warn(`[FurryTown] Child process gone (type=${procType}, reason=${reason}, exitCode=${exitCode})`);
+  }
+});
 
-const gotSingleInstanceLock = app.requestSingleInstanceLock();
-if (!gotSingleInstanceLock) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+app.on('before-quit', () => {
+  isAppQuitting = true;
+});
+
+app.on('second-instance', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
+app.whenReady().then(() => {
+  registerIpcHandlers();
+  createMainWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow();
     }
   });
-
-  app.whenReady().then(() => {
-    registerIpcHandlers();
-    createMainWindow();
-
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createMainWindow();
-      }
-    });
-  });
-}
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

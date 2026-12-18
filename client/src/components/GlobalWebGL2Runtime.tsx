@@ -51,6 +51,9 @@ interface AttachedSurface {
   prevParentPosition: string | null;
   parentEl: HTMLElement | null;
   geom: SurfaceGeometryCache;
+  resizeObserver: ResizeObserver | null;
+  geomDirty: boolean;
+  contextLostFallback: boolean;
 }
 
 const VALID_PROFILES = new Set<WebGL2SceneProfileId>([
@@ -108,6 +111,7 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
   const h = source.offsetHeight;
   const l = source.offsetLeft;
   const t = source.offsetTop;
+  const resized = geom.w !== w || geom.h !== h;
 
   // Fast path: only read computed style & mutate DOM when box geometry actually changed!
   if (geom.l !== l) {
@@ -128,7 +132,7 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
   }
 
   // Only re-sync borderRadius/zIndex/transform when needed (initially empty or on resize)
-  if (!geom.z || geom.w !== w || geom.h !== h) {
+  if (!geom.z || resized) {
     const cs = window.getComputedStyle(source);
     const br = cs.borderRadius;
     const z = cs.zIndex === 'auto' ? '0' : cs.zIndex;
@@ -152,6 +156,7 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
     }
   }
 
+  s.geomDirty = false;
   return { w, h };
 }
 
@@ -219,6 +224,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     const detachSurface = (source: HTMLCanvasElement) => {
       const s = surfaces.get(source);
       if (!s) return;
+      s.resizeObserver?.disconnect();
       s.engine.dispose();
       s.output.remove();
       source.style.opacity = s.prevOpacity;
@@ -279,8 +285,19 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         prevParentPosition,
         parentEl,
         geom: { l: -1, t: -1, w: -1, h: -1, br: '', z: '', tf: '', tfo: '' },
+        resizeObserver: null,
+        geomDirty: true,
+        contextLostFallback: false,
       };
       syncOutputGeometry(surface);
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          surface.geomDirty = true;
+        });
+        ro.observe(source);
+        ro.observe(parentEl);
+        surface.resizeObserver = ro;
+      }
       surfaces.set(source, surface);
       if (engine.rendererName) {
         setGpuName(engine.rendererName);
@@ -338,10 +355,22 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }, 80);
     };
 
+    const markAllGeomDirty = () => {
+      for (const s of surfaces.values()) {
+        s.geomDirty = true;
+      }
+    };
+
+    const onWindowResize = () => {
+      markAllGeomDirty();
+      scheduleScan();
+    };
+
     const mo = new MutationObserver((records) => {
       for (const rec of records) {
         const target = rec.target as HTMLElement | null;
         if (target?.getAttribute?.('data-webgl2-output') === 'true') continue;
+        markAllGeomDirty();
         scheduleScan();
         return;
       }
@@ -354,26 +383,56 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     });
 
     const scanTimer = window.setInterval(scanDom, 900);
-    window.addEventListener('resize', scheduleScan);
+    window.addEventListener('resize', onWindowResize);
     scanDom();
 
     let rafId = 0;
     const renderLoop = (nowMs: number) => {
+      if (document.hidden) {
+        rafId = window.requestAnimationFrame(renderLoop);
+        return;
+      }
       if (prefsRef.current.enabled && surfaces.size > 0) {
         const tSec = nowMs * 0.001;
         const mode = prefsRef.current.mode;
         const crtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
-          const { w, h } = syncOutputGeometry(s);
+          if (s.geomDirty || s.geom.w <= 0 || s.geom.h <= 0) {
+            syncOutputGeometry(s);
+          }
+          const w = s.geom.w;
+          const h = s.geom.h;
+          if (w <= 0 || h <= 0) continue;
+
+          if (!s.engine.isReady) {
+            if (!s.contextLostFallback) {
+              s.source.style.opacity = s.prevOpacity;
+              s.output.style.display = 'none';
+              s.contextLostFallback = true;
+            }
+            continue;
+          }
+
           const params = resolveModeParams(s.profile, mode);
           const lut = resolveWebGL2Lut(s.source);
           const transition = resolveWebGL2Transition(s.source, nowMs);
-          s.engine.renderFromSource(s.source, tSec, params, w, h, {
+          const rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
             lut,
             crtStrength,
             transition,
           });
+          if (!rendered) {
+            if (!s.contextLostFallback) {
+              s.source.style.opacity = s.prevOpacity;
+              s.output.style.display = 'none';
+              s.contextLostFallback = true;
+            }
+          } else if (s.contextLostFallback) {
+            s.source.style.opacity = '0';
+            s.output.style.display = '';
+            s.contextLostFallback = false;
+          }
         }
       }
       rafId = window.requestAnimationFrame(renderLoop);
@@ -384,7 +443,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       window.cancelAnimationFrame(rafId);
       window.clearInterval(scanTimer);
       if (scanTimeout !== null) window.clearTimeout(scanTimeout);
-      window.removeEventListener('resize', scheduleScan);
+      window.removeEventListener('resize', onWindowResize);
       mo.disconnect();
       detachAll();
     };

@@ -1555,6 +1555,25 @@ export function PixelOutdoorWorld({
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
+  const [controlHintDismissed, setControlHintDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('dongdong_courtyard_hint_dismissed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const hintWalkedRef = useRef(false);
+  const hintInteractedRef = useRef(false);
+  const dismissControlHint = () => {
+    setControlHintDismissed(true);
+    try {
+      window.localStorage.setItem('dongdong_courtyard_hint_dismissed_v1', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
+  const dismissControlHintRef = useRef(dismissControlHint);
+  dismissControlHintRef.current = dismissControlHint;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1992,6 +2011,11 @@ export function PixelOutdoorWorld({
         return;
       }
 
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.add(e.code);
+        return;
+      }
+
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         pathQueueRef.current = [];
@@ -2009,7 +2033,7 @@ export function PixelOutdoorWorld({
         !stateRef.current.gachaSpinning &&
         !document.querySelector('[role="dialog"]')
       ) {
-        if (k === 'e') {
+        if (k === 'e' || k === 'f' || e.code === 'Space') {
           e.preventDefault();
           quickInteractRef.current();
           return;
@@ -2020,12 +2044,27 @@ export function PixelOutdoorWorld({
         }
       }
     };
-    const up = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.delete(e.code);
+      }
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+    const clearHeldKeys = () => {
+      keysRef.current.clear();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearHeldKeys);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearHeldKeys);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -2178,7 +2217,7 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     let raf = 0;
     const loop = (timeMs: number) => {
-      const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(4, timeMs - lastFrameMsRef.current)) : 16.67;
+      const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
       lastFrameMsRef.current = timeMs;
       const s = stateRef.current;
       const keys = keysRef.current;
@@ -2189,7 +2228,8 @@ export function PixelOutdoorWorld({
       const dtSec = dtMs / 1000;
       let dx = 0;
       let dy = 0;
-      const speed = 128 * dtSec;
+      const sprintMult = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1;
+      const speed = 128 * sprintMult * dtSec;
       if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
       if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
       if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) dy -= speed;
@@ -2219,6 +2259,12 @@ export function PixelOutdoorWorld({
         if (dx < 0) av.facing = 'left';
         if (dx > 0) av.facing = 'right';
         av.moving = res.moved;
+        if (res.moved && !hintWalkedRef.current) {
+          hintWalkedRef.current = true;
+          if (hintInteractedRef.current) {
+            dismissControlHintRef.current();
+          }
+        }
       } else if (pathQueueRef.current.length > 0) {
         const wp = pathQueueRef.current[0];
         const tx = wp.x - av.x;
@@ -2313,7 +2359,8 @@ export function PixelOutdoorWorld({
       const pdist = Math.hypot(pdx, pdy);
       const petExcited = performance.now() < petHeartUntilRef.current;
       if (pdist > 10) {
-        const pres = moveWithCollision(pt.x, pt.y, (pdx / pdist) * 2.0, (pdy / pdist) * 2.0, colMap);
+        const petStep = Math.min(pdist, 120 * dtSec);
+        const pres = moveWithCollision(pt.x, pt.y, (pdx / pdist) * petStep, (pdy / pdist) * petStep, colMap);
         pt.x = pres.x;
         pt.y = pres.y;
         pt.facing = pdx < 0 ? 'left' : 'right';
@@ -2598,7 +2645,7 @@ export function PixelOutdoorWorld({
               } else if (p.y >= 246) {
                 p.y = 246;
                 p.vy = 0;
-                p.vx *= 0.85;
+                p.vx *= Math.pow(0.85, dtSec * 60);
               }
             } else {
               const sway = Math.sin(p.life * 4.4 + p.phase) * (p.kind === 'snow' ? 14 : 22);
@@ -2767,6 +2814,12 @@ export function PixelOutdoorWorld({
   };
 
   const triggerNpcInteraction = (hitNpc: TownNpcRuntime) => {
+    if (!hintInteractedRef.current) {
+      hintInteractedRef.current = true;
+      if (hintWalkedRef.current) {
+        dismissControlHint();
+      }
+    }
     const av = avatarRef.current;
     const side = av.x <= hitNpc.x ? -1 : 1;
     const meetX = Math.max(24, Math.min(616, hitNpc.x + side * 24));
@@ -3737,9 +3790,32 @@ export function PixelOutdoorWorld({
     }
   };
 
-  // Stardew-style contextual E-key quick interaction across all 6 outdoor zones
+  // Stardew-style contextual E/F/Space quick interaction across all 6 outdoor zones
   quickInteractRef.current = () => {
     setEmotePickerOpen(false);
+    if (!hintInteractedRef.current) {
+      hintInteractedRef.current = true;
+      if (hintWalkedRef.current) {
+        dismissControlHint();
+      }
+    }
+
+    // Prioritize nearby wandering Town NPCs (within 58px) before falling back to cabin/zone default
+    const av = avatarRef.current;
+    let nearestNpc: TownNpcRuntime | null = null;
+    let nearestDist = 58;
+    for (const npc of npcsRef.current) {
+      const dist = Math.hypot(npc.x - av.x, npc.y - av.y);
+      if (dist <= nearestDist) {
+        nearestDist = dist;
+        nearestNpc = npc;
+      }
+    }
+    if (nearestNpc) {
+      triggerNpcInteraction(nearestNpc);
+      return;
+    }
+
     if (zone === 'yard') {
       handleEnterCabin();
     } else if (zone === 'pond') {
@@ -5599,6 +5675,30 @@ export function PixelOutdoorWorld({
 
       {/* Collapsible Main Story Tracker HUD + 1-Time New-Player Welcome Card */}
       <MainStoryTrackerHud onOpenPassport={onOpenPassport} hidden={Boolean(dialogue)} />
+
+      {/* Subtle Dismissible 1-Line Courtyard Keyboard Control Hint Pill */}
+      {zone === 'yard' && !controlHintDismissed && !dialogue && !activeAction && (
+        <div
+          role="status"
+          className="fixed bottom-3.5 left-1/2 z-20 hidden max-w-[92vw] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
+        >
+          <span className="whitespace-nowrap">
+            WASD 移动 · Shift 奔跑 · E 对话/交互 · M 地图 · F1 设置
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              dismissControlHint();
+            }}
+            aria-label="关闭操作提示"
+            title="关闭操作提示"
+            className="flex h-4 w-4 shrink-0 items-center justify-center text-[#e5c999]/80 transition hover:text-white"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       {/* Sleek Bottom-Center Persistent Physical Pose Pill (never overlaps mobile bottom dock or FarmSeedBar!) */}
       {!dialogue &&

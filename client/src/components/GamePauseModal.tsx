@@ -21,8 +21,10 @@ import { soundEngine } from '../lib/sound';
 import {
   getSteamBridgeStatus,
   isAppFullscreen,
+  pullSteamCloudBackup,
   pushSteamCloudBackup,
   quitDesktopGame,
+  subscribeDesktopFullscreenChange,
   toggleAppFullscreen,
   type SteamBridgeStatus,
 } from '../lib/steamBridge';
@@ -128,6 +130,7 @@ export function GamePauseModal({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() => isAppFullscreen());
   const [steamStatus, setSteamStatus] = useState<SteamBridgeStatus>(() => getSteamBridgeStatus());
   const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudPulling, setCloudPulling] = useState(false);
   const [gamepadName, setGamepadName] = useState<string | null>(() => getConnectedGamepadName());
 
   // Guard against immediately closing on the exact frame Start opened the pause modal
@@ -170,12 +173,10 @@ export function GamePauseModal({
 
   useEffect(() => {
     if (!open) return;
-    const onFsChange = () => {
-      setIsFullscreen(isAppFullscreen());
+    return subscribeDesktopFullscreenChange((fs) => {
+      setIsFullscreen(fs);
       setSteamStatus(getSteamBridgeStatus());
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    });
   }, [open]);
 
   useEffect(() => {
@@ -477,7 +478,7 @@ export function GamePauseModal({
   };
 
   const handleCloudSync = async () => {
-    if (cloudSyncing) return;
+    if (cloudSyncing || cloudPulling) return;
     soundEngine.playClick();
     setCloudSyncing(true);
     try {
@@ -492,6 +493,24 @@ export function GamePauseModal({
       }
     } finally {
       setCloudSyncing(false);
+    }
+  };
+
+  const handleCloudPull = async () => {
+    if (cloudSyncing || cloudPulling) return;
+    soundEngine.playClick();
+    setCloudPulling(true);
+    try {
+      const res = await pullSteamCloudBackup();
+      setSteamStatus(getSteamBridgeStatus());
+      if (res.ok) {
+        soundEngine.playSecretUnlock();
+        refreshSlots();
+        onSaveSlotChanged();
+      }
+      showToast(res.message);
+    } finally {
+      setCloudPulling(false);
     }
   };
 
@@ -949,15 +968,26 @@ export function GamePauseModal({
                       ? ` · 上次同步 ${formatSlotTimestamp(steamStatus.cloudSyncedAt)}`
                       : ''}
                   </span>
-                  <button
-                    type="button"
-                    disabled={cloudSyncing}
-                    onClick={handleCloudSync}
-                    className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
-                  >
-                    <PixelUiIcon name="backup" size={12} />
-                    <span>{cloudSyncing ? '同步中...' : '手动同步云端'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={cloudSyncing || cloudPulling}
+                      onClick={handleCloudSync}
+                      className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                    >
+                      <PixelUiIcon name="backup" size={12} />
+                      <span>{cloudSyncing ? '同步中...' : '手动同步云端'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cloudSyncing || cloudPulling}
+                      onClick={handleCloudPull}
+                      className="px-btn !min-h-[26px] !px-2.5 text-[11px]"
+                    >
+                      <PixelUiIcon name="save" size={12} />
+                      <span>{cloudPulling ? '拉取中...' : '从云端拉取'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 

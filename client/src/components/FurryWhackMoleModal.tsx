@@ -2020,6 +2020,7 @@ export function FurryWhackMoleModal({
       updateKoiParticles(eng.koiParticles, dt);
 
       // Update popups
+      const popDrag = Math.pow(0.94, dt * 60);
       for (let i = eng.popups.length - 1; i >= 0; i--) {
         const pop = eng.popups[i];
         pop.life -= dt;
@@ -2028,7 +2029,7 @@ export function FurryWhackMoleModal({
           continue;
         }
         pop.y += pop.vy * dt;
-        pop.vy *= 0.94;
+        pop.vy *= popDrag;
       }
 
       // Sync HUD smoothly at ~12Hz during active play

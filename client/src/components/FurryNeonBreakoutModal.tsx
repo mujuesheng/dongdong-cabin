@@ -33,6 +33,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -928,6 +929,7 @@ export function FurryNeonBreakoutModal({
     particles: [] as DebrisParticle[],
     koiParticles: [] as KoiParticle[],
     trailTick: 0,
+    trailAccum: 0,
     fxList: [] as PixelfxEffectEntity[],
     floaters: [] as FloatingText[],
     stars: createBgStars(),
@@ -1092,6 +1094,7 @@ export function FurryNeonBreakoutModal({
       s.particles = [];
       s.koiParticles = [];
       s.trailTick = 0;
+      s.trailAccum = 0;
       s.fxList = [];
       s.floaters = [];
       s.bricks = buildStageBricks(stageIdx, loop, allocId);
@@ -1147,6 +1150,18 @@ export function FurryNeonBreakoutModal({
       syncHudNow();
     }
   }, [playSfx, syncHudNow]);
+
+  const pauseIfPlaying = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== 'playing') return;
+    s.phase = 'paused';
+    s.keys.left = false;
+    s.keys.right = false;
+    s.keys.space = false;
+    syncHudNow();
+  }, [syncHudNow]);
+
+  useVisibilityPause(pauseIfPlaying, open);
 
   const spawnPixelfx = useCallback(
     (
@@ -1375,6 +1390,39 @@ export function FurryNeonBreakoutModal({
 
     let rafId = 0;
     let lastTime = performance.now();
+
+    // Cache static stage/HUD gradients & ball glow sprites to avoid per-frame allocations
+    let cachedCtx: CanvasRenderingContext2D | null = null;
+    let cachedStageIdx = -1;
+    let cachedBgGrad: CanvasGradient | null = null;
+    let cachedNebGrad: CanvasGradient | null = null;
+    let cachedHpGrad: CanvasGradient | null = null;
+
+    const createBallAuraSprite = (fire: boolean): HTMLCanvasElement | null => {
+      if (typeof document === 'undefined') return null;
+      const size = Math.ceil(BALL_RADIUS * 6.4) + 2;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const octx = off.getContext('2d');
+      if (!octx) return null;
+      const half = size / 2;
+      const grad = octx.createRadialGradient(half, half, 2, half, half, BALL_RADIUS * 3.1);
+      if (fire) {
+        grad.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
+        grad.addColorStop(0.5, 'rgba(249, 115, 22, 0.35)');
+        grad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(224, 242, 254, 0.65)');
+        grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.28)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      }
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, size, size);
+      return off;
+    };
+    const normalBallAuraSprite = createBallAuraSprite(false);
+    const fireBallAuraSprite = createBallAuraSprite(true);
 
     const maybeDropPowerUp = (brick: Brick) => {
       const s = stateRef.current;
@@ -2044,7 +2092,13 @@ export function FurryNeonBreakoutModal({
       const targetSpeed = getBallSpeed(s.stageIndex, s.loop);
       const isFire = s.fireTimer > 0;
       const isMagnet = s.magnetTimer > 0;
-      s.trailTick += 1;
+      s.trailAccum += dt;
+      let emitTrailStep = false;
+      if (s.trailAccum >= 1 / 60) {
+        s.trailAccum %= 1 / 60;
+        s.trailTick += 1;
+        emitTrailStep = true;
+      }
 
       for (let bIdx = s.balls.length - 1; bIdx >= 0; bIdx--) {
         const ball = s.balls[bIdx];
@@ -2061,26 +2115,28 @@ export function FurryNeonBreakoutModal({
           continue;
         }
 
-        // Record crisp trail
-        ball.trail.push({ x: ball.x, y: ball.y });
-        if (ball.trail.length > 10) ball.trail.shift();
+        // Record crisp trail at fixed 60Hz cadence (invariant on 144Hz/240Hz monitors)
+        if (emitTrailStep) {
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 10) ball.trail.shift();
 
-        // Continuous subtle koi-density glittering ball trail (~every 2 frames)
-        if (s.trailTick % 2 === 0) {
-          const trailCol = isFire ? '#fb923c' : '#38bdf8';
-          const trailKind = isFire
-            ? 'ember'
-            : s.trailTick % 4 === 0
-              ? 'starGlint'
-              : 'slashSpark';
-          emitKoiTrail(
-            s.koiParticles,
-            ball.x,
-            ball.y,
-            trailCol,
-            trailKind,
-            isFire ? 3.8 : 3.2
-          );
+          // Continuous subtle koi-density glittering ball trail (~30Hz)
+          if (s.trailTick % 2 === 0) {
+            const trailCol = isFire ? '#fb923c' : '#38bdf8';
+            const trailKind = isFire
+              ? 'ember'
+              : s.trailTick % 4 === 0
+                ? 'starGlint'
+                : 'slashSpark';
+            emitKoiTrail(
+              s.koiParticles,
+              ball.x,
+              ball.y,
+              trailCol,
+              trailKind,
+              isFire ? 3.8 : 3.2
+            );
+          }
         }
 
         const moveDist = Math.hypot(ball.vx * dt, ball.vy * dt);
@@ -2252,26 +2308,41 @@ export function FurryNeonBreakoutModal({
         ctx.translate(sx, sy);
       }
 
-      // 1. Layered Cyber-Pixel Background Gradient
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      bgGrad.addColorStop(0, stage.bgTop);
-      bgGrad.addColorStop(0.55, stage.bgMid);
-      bgGrad.addColorStop(1, stage.bgBot);
-      ctx.fillStyle = bgGrad;
+      // 1. Layered Cyber-Pixel Background Gradient (cached per stage & context)
+      if (cachedCtx !== ctx || cachedStageIdx !== s.stageIndex || !cachedBgGrad || !cachedNebGrad) {
+        cachedCtx = ctx;
+        cachedStageIdx = s.stageIndex;
+        const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+        bg.addColorStop(0, stage.bgTop);
+        bg.addColorStop(0.55, stage.bgMid);
+        bg.addColorStop(1, stage.bgBot);
+        cachedBgGrad = bg;
+
+        const neb = ctx.createRadialGradient(
+          CANVAS_W / 2,
+          140,
+          24,
+          CANVAS_W / 2,
+          180,
+          340
+        );
+        neb.addColorStop(0, stage.accentGlow);
+        neb.addColorStop(1, 'rgba(10, 12, 28, 0)');
+        cachedNebGrad = neb;
+
+        const barW = 340;
+        const barX = Math.floor((CANVAS_W - barW) / 2);
+        const hp = ctx.createLinearGradient(barX, 22, barX + barW, 22);
+        hp.addColorStop(0, '#f43f5e');
+        hp.addColorStop(0.5, '#fb7185');
+        hp.addColorStop(1, '#fbbf24');
+        cachedHpGrad = hp;
+      }
+      ctx.fillStyle = cachedBgGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
       // Subtle radial nebula glow behind upper playfield
-      const nebGrad = ctx.createRadialGradient(
-        CANVAS_W / 2,
-        140,
-        24,
-        CANVAS_W / 2,
-        180,
-        340
-      );
-      nebGrad.addColorStop(0, stage.accentGlow);
-      nebGrad.addColorStop(1, 'rgba(10, 12, 28, 0)');
-      ctx.fillStyle = nebGrad;
+      ctx.fillStyle = cachedNebGrad;
       ctx.fillRect(WALL_T, WALL_T, CANVAS_W - WALL_T * 2, CANVAS_H - WALL_T);
 
       // Subtle neon pixel grid
@@ -2331,11 +2402,7 @@ export function FurryNeonBreakoutModal({
         drawRoundedRectPath(ctx, barX - 3, barY - 3, barW + 6, barH + 6, 6);
         ctx.fill();
 
-        const hpGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-        hpGrad.addColorStop(0, '#f43f5e');
-        hpGrad.addColorStop(0.5, '#fb7185');
-        hpGrad.addColorStop(1, '#fbbf24');
-        ctx.fillStyle = hpGrad;
+        ctx.fillStyle = cachedHpGrad ?? '#fb7185';
         drawRoundedRectPath(ctx, barX, barY, Math.max(4, barW * ratio), barH, 4);
         ctx.fill();
 
@@ -2682,31 +2749,15 @@ export function FurryNeonBreakoutModal({
         }
         ctx.globalAlpha = 1;
 
-        // Radial glow behind ball
-        const bAura = ctx.createRadialGradient(
-          ball.x,
-          ball.y,
-          2,
-          ball.x,
-          ball.y,
-          ball.radius * 3.1
-        );
-        if (isFire) {
-          bAura.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
-          bAura.addColorStop(0.5, 'rgba(249, 115, 22, 0.35)');
-          bAura.addColorStop(1, 'rgba(249, 115, 22, 0)');
-        } else {
-          bAura.addColorStop(0, 'rgba(224, 242, 254, 0.65)');
-          bAura.addColorStop(0.5, 'rgba(56, 189, 248, 0.28)');
-          bAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        // Radial glow behind ball (pre-rendered sprite avoids per-ball gradient allocations)
+        const auraSprite = isFire ? fireBallAuraSprite : normalBallAuraSprite;
+        if (auraSprite) {
+          ctx.drawImage(
+            auraSprite,
+            ball.x - auraSprite.width / 2,
+            ball.y - auraSprite.height / 2
+          );
         }
-        ctx.fillStyle = bAura;
-        ctx.fillRect(
-          ball.x - ball.radius * 3.2,
-          ball.y - ball.radius * 3.2,
-          ball.radius * 6.4,
-          ball.radius * 6.4
-        );
 
         // Crisp ball core
         ctx.fillStyle = isFire ? '#f97316' : '#38bdf8';
@@ -2786,10 +2837,10 @@ export function FurryNeonBreakoutModal({
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.035, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.035, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
-      stepSimulation(dt);
+      if (dt > 0) stepSimulation(dt);
       renderScene(now);
 
       const s = stateRef.current;

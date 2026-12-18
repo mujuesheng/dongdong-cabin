@@ -20,6 +20,7 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -831,13 +832,19 @@ export function FurrySkyRunner3DModal({
     triggerBoost: () => void;
     startRun: () => void;
     togglePause: () => void;
+    pauseIfPlaying: () => void;
   }>({
     moveLane: () => {},
     jump: () => {},
     triggerBoost: () => {},
     startRun: () => {},
     togglePause: () => {},
+    pauseIfPlaying: () => {},
   });
+
+  useVisibilityPause(() => {
+    controlsRef.current.pauseIfPlaying();
+  }, open);
 
   const playSfx = useCallback((fn: () => void) => {
     if (!mutedRef.current) {
@@ -1754,12 +1761,20 @@ export function FurrySkyRunner3DModal({
       }
     }
 
+    function handlePauseIfPlaying() {
+      if (sim.phase === 'playing') {
+        sim.phase = 'paused';
+        syncHudNow();
+      }
+    }
+
     controlsRef.current = {
       moveLane: handleMoveLane,
       jump: handleJump,
       triggerBoost: handleTriggerBoost,
       startRun: resetAndStartRun,
       togglePause: handleTogglePause,
+      pauseIfPlaying: handlePauseIfPlaying,
     };
 
     // Keyboard Controls
@@ -1836,6 +1851,8 @@ export function FurrySkyRunner3DModal({
     });
     resizeObserver.observe(container);
 
+    let thrusterAccum = 0;
+
     const animate = (now: number) => {
       if (destroyed || contextLost) {
         rafId = 0;
@@ -1843,7 +1860,7 @@ export function FurrySkyRunner3DModal({
       }
       rafId = window.requestAnimationFrame(animate);
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       sim.elapsed += dt;
 
@@ -2201,24 +2218,28 @@ export function FurrySkyRunner3DModal({
       pilot.hoverLight.color.copy(pilot.boardGlowMat.color);
       pilot.hoverLight.intensity = (sim.boostActive ? 5.2 : 3.0) + Math.sin(sim.elapsed * 12) * 0.45;
 
-      // Emit Thruster Particle Ribbon behind twin jets
+      // Emit Thruster Particle Ribbon behind twin jets at fixed 60Hz cadence
       if (isPlaying || isReady) {
-        const emitColor: [number, number, number] = sim.boostActive
-          ? [1.0, 0.82, 0.22]
-          : [0.25, 0.85, 1.0];
-        for (const sx of [-0.28, 0.28]) {
-          emitParticle(
-            sim.playerX + sx + (Math.random() - 0.5) * 0.08,
-            sim.playerY + 0.22 + hoverBob + (Math.random() - 0.5) * 0.06,
-            1.32,
-            (Math.random() - 0.5) * 0.65,
-            (Math.random() - 0.5) * 0.45,
-            forwardSpeed * 0.68 + 4,
-            sim.boostActive ? 0.42 : 0.28,
-            emitColor[0],
-            emitColor[1],
-            emitColor[2]
-          );
+        thrusterAccum += dt;
+        if (thrusterAccum >= 1 / 60) {
+          thrusterAccum %= 1 / 60;
+          const emitColor: [number, number, number] = sim.boostActive
+            ? [1.0, 0.82, 0.22]
+            : [0.25, 0.85, 1.0];
+          for (const sx of [-0.28, 0.28]) {
+            emitParticle(
+              sim.playerX + sx + (Math.random() - 0.5) * 0.08,
+              sim.playerY + 0.22 + hoverBob + (Math.random() - 0.5) * 0.06,
+              1.32,
+              (Math.random() - 0.5) * 0.65,
+              (Math.random() - 0.5) * 0.45,
+              forwardSpeed * 0.68 + 4,
+              sim.boostActive ? 0.42 : 0.28,
+              emitColor[0],
+              emitColor[1],
+              emitColor[2]
+            );
+          }
         }
       }
 
@@ -2316,6 +2337,7 @@ export function FurrySkyRunner3DModal({
         triggerBoost: () => {},
         startRun: () => {},
         togglePause: () => {},
+        pauseIfPlaying: () => {},
       };
 
       clearWorldEntities();

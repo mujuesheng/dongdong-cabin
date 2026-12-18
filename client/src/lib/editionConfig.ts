@@ -106,7 +106,7 @@ export const EDITION: EditionCapabilities = Object.freeze({
     ? '东东的小屋 · 学习版'
     : '东东的小屋',
   versionLabel: isSteam
-    ? 'Steam Build v0.9 · Electron Ready'
+    ? 'Steam v1.0'
     : isMobileGame
     ? 'Mobile Edition v0.9'
     : isMobileStudy

@@ -20,9 +20,11 @@ import {
 import {
   COOKING_RECIPES,
   COOK_GRADE_META,
+  DAILY_COOK_SELL_PROFIT_LIMIT,
   computeDishRewards,
   getChefTitle,
   getCookingRecipeById,
+  getTodayCookSellStatus,
   loadCookingState,
   recordCookOutcome,
   refundCookingIngredients,
@@ -32,6 +34,14 @@ import {
   type CookingRecipeDef,
   type CookingState,
 } from '../lib/townCooking';
+import {
+  FRIEND_BOND_CHANGED_EVENT,
+  getFriendBondInfo,
+} from '../lib/friendBonding';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  loadGameplayLoopState,
+} from '../lib/townGameplayLoop';
 
 export interface PixelKitchenModalProps {
   open: boolean;
@@ -55,7 +65,7 @@ interface KitchenParticle {
 
 interface KitchenToast {
   id: number;
-  kind: 'sell' | 'pet' | 'perfect' | 'warn';
+  kind: 'sell' | 'pet' | 'pantry' | 'perfect' | 'warn';
   title: string;
   detail: string;
 }
@@ -553,6 +563,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const [phase, setPhase] = useState<KitchenPhase>('idle');
   const [lockedGrade, setLockedGrade] = useState<CookGrade | null>(null);
+  const [ramianLv5Active, setRamianLv5Active] = useState<boolean>(
+    () => getFriendBondInfo('ramian').level >= 5
+  );
+  const [ramianUpgradedLastCook, setRamianUpgradedLastCook] = useState<boolean>(false);
+  const [hasSakuraGazebo, setHasSakuraGazebo] = useState<boolean>(
+    () => loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
+  );
   const [toast, setToast] = useState<KitchenToast | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -655,30 +672,37 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     []
   );
 
-  // Sync wallet, cooking progress, farm/pond pantry totals, and pet level when modal opens
+  // Sync wallet, cooking progress, farm/pond pantry totals, friend perks, and pet level when modal opens
   useEffect(() => {
     if (!open) return;
-    setCookingState(loadCookingState());
-    setFarmSave(loadFarmSave());
-    setTownMeta(loadTownMeta());
-    setCoins(getTownHoneyCoins());
-    setPetLevelInfo(getPetLevelInfo(loadPetBondState().xp));
-    setPhase('idle');
-    setLockedGrade(null);
-    needlePosRef.current = 0.2;
-    needleDirRef.current = 1;
-    goldCenterRef.current = 0.5;
-    particlesRef.current = [];
-
-    const onStorage = () => {
+    const syncAll = () => {
       setCookingState(loadCookingState());
       setFarmSave(loadFarmSave());
       setTownMeta(loadTownMeta());
       setCoins(getTownHoneyCoins());
       setPetLevelInfo(getPetLevelInfo(loadPetBondState().xp));
+      setRamianLv5Active(getFriendBondInfo('ramian').level >= 5);
+      setHasSakuraGazebo(
+        loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
+      );
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    syncAll();
+    setPhase('idle');
+    setLockedGrade(null);
+    setRamianUpgradedLastCook(false);
+    needlePosRef.current = 0.2;
+    needleDirRef.current = 1;
+    goldCenterRef.current = 0.5;
+    particlesRef.current = [];
+
+    window.addEventListener('storage', syncAll);
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
+    return () => {
+      window.removeEventListener('storage', syncAll);
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -721,6 +745,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     needlePosRef.current = Math.random() < 0.5 ? 0.04 : 0.96;
     needleDirRef.current = needlePosRef.current < 0.5 ? 1 : -1;
     setLockedGrade(null);
+    setRamianUpgradedLastCook(false);
     setPhase('cooking');
     soundEngine.playCookSizzle();
     spawnKitchenBurst('steam');
@@ -728,11 +753,16 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   const handleLiftPot = useCallback(() => {
     if (phaseRef.current !== 'cooking') return;
-    const grade = evaluateFireGrade(
+    const rawGrade = evaluateFireGrade(
       needlePosRef.current,
       goldCenterRef.current,
       recipeRef.current.goldZoneWidth
     );
+    const hasRamianGuarantee = getFriendBondInfo('ramian').level >= 5;
+    const upgradedByRamian = hasRamianGuarantee && rawGrade === 'ok';
+    const grade: CookGrade = upgradedByRamian ? 'good' : rawGrade;
+    setRamianLv5Active(hasRamianGuarantee);
+    setRamianUpgradedLastCook(upgradedByRamian);
     setLockedGrade(grade);
     setPhase('cooked');
     spawnKitchenBurst('celebrate', grade);
@@ -762,24 +792,47 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       }
       setPhase('idle');
       setLockedGrade(null);
+      setRamianUpgradedLastCook(false);
 
       const titleTag = outcome.chefTitleUpgraded
         ? ` · 晋升「${outcome.nextChefTitle.title}」！`
         : '';
 
-      if (action === 'sell') {
+      if (action === 'pantry') {
         if (grade === 'perfect' || outcome.chefTitleUpgraded) {
           soundEngine.playSecretUnlock();
         } else {
           soundEngine.playHeal();
         }
         spawnKitchenBurst('celebrate', grade);
-        const net = outcome.coinsEarned - recipe.ingredientCost;
+        const bonusNote =
+          outcome.pantryAddedCount > 1 ? '（樱花温泉茶亭 +1 份）' : '';
         showToast(
-          grade === 'perfect' ? 'perfect' : 'sell',
-          `摆摊售出「${recipe.name}」+${outcome.coinsEarned} 蜜罐币`,
-          `${COOK_GRADE_META[grade].shortLabel} · 净赚 +${net} 蜜罐币 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
+          'pantry',
+          `已打包「${recipe.name}」×${outcome.pantryAddedCount} 进便当盒${bonusNote}`,
+          `可带进地牢触发专属行前增益，或赠送亲友赢取 +90/+140 羁绊值 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
         );
+      } else if (action === 'sell') {
+        if (grade === 'perfect' || outcome.chefTitleUpgraded) {
+          soundEngine.playSecretUnlock();
+        } else {
+          soundEngine.playHeal();
+        }
+        spawnKitchenBurst('celebrate', grade);
+        if (outcome.sellCapped) {
+          showToast(
+            'sell',
+            `今日摆摊满额 · 返还食材本金 +${outcome.coinsEarned} 蜜罐币`,
+            `${COOK_GRADE_META[grade].shortLabel} · 厨艺 +${outcome.chefXpGained} XP（今日 ${DAILY_COOK_SELL_PROFIT_LIMIT} 份高利售卖已用完，推荐改选打包便当或投喂萌宠）${titleTag}`
+          );
+        } else {
+          const net = outcome.coinsEarned - recipe.ingredientCost;
+          showToast(
+            grade === 'perfect' ? 'perfect' : 'sell',
+            `售卖「${recipe.name}」+${outcome.coinsEarned} 蜜罐币（今日余 ${outcome.dailySellRemaining}/${DAILY_COOK_SELL_PROFIT_LIMIT}）`,
+            `${COOK_GRADE_META[grade].shortLabel} · 净赚 +${net} 蜜罐币 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
+          );
+        }
       } else {
         if (outcome.petLeveledUp || outcome.chefTitleUpgraded) {
           soundEngine.playSecretUnlock();
@@ -987,6 +1040,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   if (!open) return null;
 
   const canAfford = coins >= selectedRecipe.ingredientCost;
+  const sellStatus = getTodayCookSellStatus(cookingState);
+  const pantryPackQty = hasSakuraGazebo ? 2 : 1;
   const selectedRarityMeta = TOWN_RARITY_META[selectedRecipe.rarity];
   const speedStars =
     selectedRecipe.rarity === 'legendary'
@@ -1101,12 +1156,18 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </span>
           </div>
 
-          <span className="hidden items-center gap-1 text-[11px] font-bold text-[#5e3519] lg:inline-flex">
-            <PixelUiIcon name={farmSave.totalHarvested > 0 || totalCaughtFish > 0 ? 'sparkle' : 'spring'} size={12} />
-            {farmSave.totalHarvested > 0 || totalCaughtFish > 0
-              ? '农田鲜蔬与绒溪鱼塘鲜材直供铜锅灶台'
-              : '去农场种田或鱼塘垂钓，为灶台添满鲜材灵感～'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-2 py-0.5 font-black text-[#78350f]">
+              <PixelUiIcon name="coin" size={12} />
+              <span>今日摆摊余 {sellStatus.remainingToday}/{sellStatus.limit}</span>
+            </span>
+            {ramianLv5Active && (
+              <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dbeafe] px-2 py-0.5 font-black text-[#1e3a8a]">
+                <PixelUiIcon name="star" size={12} />
+                <span>拉面 Lv.5 保底高星生效</span>
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Toast Banner */}
@@ -1116,22 +1177,26 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             className={`px-card mx-4 mt-3 flex items-start gap-2 px-3.5 py-2 text-xs ${
               toast.kind === 'perfect'
                 ? '!bg-[#fef3c7] !text-[#451a03]'
-                : toast.kind === 'pet'
-                  ? '!bg-[#ffe4e6] !text-[#881337]'
-                  : toast.kind === 'warn'
-                    ? '!bg-[#fee2e2] !text-[#7f1d1d]'
-                    : '!bg-[#dcfce7] !text-[#14532d]'
+                : toast.kind === 'pantry'
+                  ? '!bg-[#ede9fe] !text-[#4c1d95]'
+                  : toast.kind === 'pet'
+                    ? '!bg-[#ffe4e6] !text-[#881337]'
+                    : toast.kind === 'warn'
+                      ? '!bg-[#fee2e2] !text-[#7f1d1d]'
+                      : '!bg-[#dcfce7] !text-[#14532d]'
             } sm:mx-5`}
           >
             <PixelUiIcon
               name={
                 toast.kind === 'warn'
                   ? 'warning'
-                  : toast.kind === 'pet'
-                    ? 'paw'
-                    : toast.kind === 'perfect'
-                      ? 'sparkle'
-                      : 'coin'
+                  : toast.kind === 'pantry'
+                    ? 'chest'
+                    : toast.kind === 'pet'
+                      ? 'paw'
+                      : toast.kind === 'perfect'
+                        ? 'sparkle'
+                        : 'coin'
               }
               size={15}
               className="mt-0.5 shrink-0"
@@ -1396,17 +1461,17 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   </div>
                 )}
 
-                {/* PHASE 3: COOKED -> Sell or Gift to Pet */}
+                {/* PHASE 3: COOKED -> Pack Pantry, Sell for Coins, or Feed Pet */}
                 {phase === 'cooked' && lockedGrade && activeRewards && (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     <div
-                      className="border-2 border-[#2a170b] px-3 py-2 text-center shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
+                      className="border-2 border-[#2a170b] px-3 py-1.5 text-center shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
                       style={{
                         backgroundColor: COOK_GRADE_META[lockedGrade].badgeBg,
                         color: COOK_GRADE_META[lockedGrade].badgeText,
                       }}
                     >
-                      <div className="inline-flex items-center justify-center gap-1.5 text-sm font-black">
+                      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 text-xs font-black sm:text-sm">
                         <PixelUiIcon
                           name={
                             lockedGrade === 'perfect'
@@ -1415,44 +1480,76 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                                 ? 'star'
                                 : 'check'
                           }
-                          size={15}
+                          size={14}
                         />
                         <span>
                           {COOK_GRADE_META[lockedGrade].shortLabel}{' '}
                           {COOK_GRADE_META[lockedGrade].sellMultiplier}×
                         </span>
+                        {ramianUpgradedLastCook && (
+                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dbeafe] px-1.5 py-0.5 text-[10px] font-black text-[#1e3a8a]">
+                            <PixelUiIcon name="star" size={10} />
+                            <span>拉面 Lv.5 保底高星生效</span>
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 text-[11px] font-bold">
-                        热腾腾的「{selectedRecipe.name}」新鲜出锅啦！快决定怎么享用吧～
+                        热腾腾的「{selectedRecipe.name}」新鲜出锅！选择打包、售卖或投喂萌宠～
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                      <button
+                        type="button"
+                        onClick={() => handleResolveDish('pantry')}
+                        className="px-btn flex-col !px-2 !py-1.5 !bg-[#6d48c7] !bg-none !text-white"
+                      >
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
+                          <PixelUiIcon name="chest" size={13} />
+                          <span>打包进便当盒</span>
+                        </span>
+                        <span className="mt-0.5 text-[10px] font-bold text-[#ede9fe]">
+                          {hasSakuraGazebo
+                            ? `入库 +${pantryPackQty} (茶亭+1)`
+                            : `入库 +${pantryPackQty} · 地牢/送礼`}
+                        </span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => handleResolveDish('sell')}
-                        className="px-btn flex-col !py-2 !bg-[#3bb873] !bg-none !text-white"
+                        className={`px-btn flex-col !px-2 !py-1.5 !bg-none !text-white ${
+                          sellStatus.remainingToday > 0
+                            ? '!bg-[#3bb873]'
+                            : '!bg-[#78716c]'
+                        }`}
                       >
-                        <span className="inline-flex items-center gap-1 text-xs font-black">
-                          <PixelUiIcon name="coin" size={14} />
-                          <span>摆摊售出 (+{activeRewards.sellCoins})</span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
+                          <PixelUiIcon name="coin" size={13} />
+                          <span>
+                            {sellStatus.remainingToday > 0
+                              ? `售卖换蜜罐币 (今日余 ${sellStatus.remainingToday}/${sellStatus.limit})`
+                              : `售卖返本 (今日余 0/${sellStatus.limit})`}
+                          </span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#dcfce7]">
-                          净赚 +{activeRewards.netProfit} · 厨艺 +{activeRewards.chefXp} XP
+                          {sellStatus.remainingToday > 0
+                            ? `+${activeRewards.sellCoins} 币 · 净赚 +${activeRewards.netProfit}`
+                            : `返还食材 +${selectedRecipe.ingredientCost} 币 · 保留厨艺`}
                         </span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleResolveDish('giftPet')}
-                        className="px-btn flex-col !py-2 !bg-[#e8587a] !bg-none !text-white"
+                        className="px-btn flex-col !px-2 !py-1.5 !bg-[#e8587a] !bg-none !text-white"
                       >
-                        <span className="inline-flex items-center gap-1 text-xs font-black">
-                          <PixelUiIcon name="paw" size={14} />
-                          <span>端给萌宠 (+{activeRewards.petXp} XP)</span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
+                          <PixelUiIcon name="paw" size={13} />
+                          <span>投喂萌宠</span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#ffe4e6]">
-                          另赠小费 +{activeRewards.tastingTipCoins} · Lv.{petLevelInfo.level}
+                          +{activeRewards.petXp} XP · 小费 +{activeRewards.tastingTipCoins}
                         </span>
                       </button>
                     </div>

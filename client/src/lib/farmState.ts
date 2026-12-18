@@ -27,9 +27,14 @@ export const FARM_STORAGE_KEY = 'dongdong_farm_v1';
 export const FARM_PLOT_COUNT = 6;
 export const SPRINKLER_COST = 45;
 export const SPRINKLER_INTERVAL_MS = 30 * 1000;
-/** 8 小时成熟一批（2 个生长阶段 × 每阶段 4 小时）；安装洒水器可提速 1.5×（约 5 小时 20 分成熟一批） */
-export const FARM_BATCH_DURATION_MS = 8 * 60 * 60 * 1000;
-export const FARM_STAGE_DURATION_MS = 4 * 60 * 60 * 1000;
+/**
+ * 作物按 `growthSteps` (2/3/4) 差异化真实生长周期（2 个可见成长阶段 0->1->2）：
+ * - 快熟作物 (`growthSteps: 2`, 甜草莓/胡萝卜)：每阶段 2h -> 4h 成熟（洒水器约 2h40m）
+ * - 中速作物 (`growthSteps: 3`, 向日葵/月光蓝莓)：每阶段 3h -> 6h 成熟（洒水器 4h）
+ * - 过夜高利作物 (`growthSteps: 4`, 金南瓜/彩虹萝卜)：每阶段 4h -> 8h 成熟（洒水器约 5h20m）
+ */
+export const FARM_STAGE_DURATION_MS = 2 * 60 * 60 * 1000;
+export const FARM_BATCH_DURATION_MS = FARM_STAGE_DURATION_MS * 2;
 export const FARM_STAGE_FAST_DURATION_MS = Math.round(FARM_STAGE_DURATION_MS / 1.5);
 /** 手动给未成熟菜地浇水每次可加速 30 分钟（每阶段限 1 次，防止连点刷钱） */
 export const MANUAL_WATER_BOOST_MS = 30 * 60 * 1000;
@@ -338,11 +343,30 @@ export function buyAutoSprinkler(): BuySprinklerResult {
 }
 
 /**
- * Returns the per-stage growth duration (`4h` normal -> `8h` full batch,
- * or `~2h 40m` per stage -> `~5h 20m` full batch with Auto-Sprinkler 1.5x).
+ * Returns the per-stage growth duration scaled by `crop.growthSteps / 2`:
+ * - `growthSteps: 2` -> `2h/stage` (`4h` full batch; `~2h40m` with sprinkler 1.5x)
+ * - `growthSteps: 3` -> `3h/stage` (`6h` full batch; `4h` with sprinkler 1.5x)
+ * - `growthSteps: 4` -> `4h/stage` (`8h` full batch; `~5h20m` with sprinkler 1.5x)
  */
-export function getFarmStageDurationMs(hasSprinkler: boolean): number {
-  return hasSprinkler ? FARM_STAGE_FAST_DURATION_MS : FARM_STAGE_DURATION_MS;
+export function getFarmStageDurationMs(
+  hasSprinkler: boolean,
+  cropIdOrCrop?: string | FarmCropDef
+): number {
+  const baseStageMs = hasSprinkler ? FARM_STAGE_FAST_DURATION_MS : FARM_STAGE_DURATION_MS;
+  if (!cropIdOrCrop) return baseStageMs;
+  const crop = typeof cropIdOrCrop === 'string' ? resolveFarmCrop(cropIdOrCrop) : cropIdOrCrop;
+  const steps = Math.max(2, Math.floor(crop.growthSteps || 2));
+  return Math.round(baseStageMs * (steps / 2));
+}
+
+/**
+ * Returns the full batch maturation duration (2 visible stages) for a specific crop.
+ */
+export function getCropBatchDurationMs(
+  cropIdOrCrop: string | FarmCropDef,
+  hasSprinkler: boolean
+): number {
+  return getFarmStageDurationMs(hasSprinkler, cropIdOrCrop) * 2;
 }
 
 /**
@@ -354,7 +378,7 @@ export function getPlotRemainingMs(
   nowMs: number = Date.now()
 ): number {
   if (plot.stage >= 2) return 0;
-  const stageMs = getFarmStageDurationMs(hasSprinkler);
+  const stageMs = getFarmStageDurationMs(hasSprinkler, plot.cropId);
   const startedAt = plot.wateredAt > 0 ? plot.wateredAt : nowMs;
   const elapsedInStage = Math.max(0, nowMs - startedAt);
   const remainingThisStage = Math.max(0, stageMs - elapsedInStage);
@@ -415,7 +439,6 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
   const synced = tickFarmGrowthOnly(Date.now());
   const current = synced.state;
   const now = Date.now();
-  const stageMs = getFarmStageDurationMs(current.hasSprinkler);
 
   if (!Number.isInteger(idx) || idx < 0 || idx >= FARM_PLOT_COUNT) {
     const fallbackPlot = current.plots[0];
@@ -434,6 +457,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
 
   const plot = current.plots[idx];
   const crop = resolveFarmCrop(plot.cropId);
+  const stageMs = getFarmStageDurationMs(current.hasSprinkler, crop);
 
   // Unripe plot: allow one manual watering boost (-30 min) per growth stage
   if (plot.stage < 2) {
@@ -557,12 +581,12 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
 export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickResult {
   const current = loadFarmSave();
   const safeNow = Number.isFinite(nowMs) ? Math.max(0, Math.floor(nowMs)) : Date.now();
-  const stageMs = getFarmStageDurationMs(current.hasSprinkler);
 
   let changed = false;
   let firstAdvancedIdx: number | undefined;
   const nextPlots = current.plots.map((plot, idx) => {
     if (plot.stage >= 2) return plot;
+    const stageMs = getFarmStageDurationMs(current.hasSprinkler, plot.cropId);
     const startedAt = plot.wateredAt > 0 ? plot.wateredAt : safeNow;
     if (plot.wateredAt <= 0) {
       changed = true;
@@ -654,11 +678,10 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     };
   }
 
-  const stageMs = getFarmStageDurationMs(current.hasSprinkler);
-  const batchMs = stageMs * 2;
+  const baseStageMs = getFarmStageDurationMs(current.hasSprinkler);
   const lastTick = current.lastAutoTickAt ?? 0;
   const elapsedSinceLastAuto = lastTick > 0 ? Math.max(0, safeNow - lastTick) : 0;
-  const offlineSettled = elapsedSinceLastAuto >= stageMs * 0.5;
+  const offlineSettled = elapsedSinceLastAuto >= baseStageMs * 0.5;
 
   const plots: FarmPlotState[] = current.plots.map((p) => ({ ...p }));
   const desiredSeed = resolveFarmCrop(current.selectedSeedId);
@@ -752,9 +775,11 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     let cursorTs = startTs;
     let remainingMs = cappedElapsed;
 
-    // Complete remaining time of current growing cycle + full subsequent 8h batches
-    while (remainingMs > 0) {
-      const neededForStage = stageMs;
+    // Complete remaining time of current growing cycle + full subsequent per-crop batches
+    let safetySteps = 0;
+    while (remainingMs > 0 && safetySteps < 200) {
+      safetySteps += 1;
+      const neededForStage = getFarmStageDurationMs(current.hasSprinkler, plots[i].cropId);
       if (plots[i].stage < 2) {
         if (remainingMs >= neededForStage) {
           remainingMs -= neededForStage;
@@ -771,8 +796,8 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
       }
       if (plots[i].stage >= 2) {
         harvestAndReplantOne(i, cursorTs, !recordedOneHarvest);
-        // Fast-forward safety guard so loop never exceeds 72h / batchMs
-        if (remainingMs < batchMs && remainingMs < stageMs) break;
+        const nextStageMs = getFarmStageDurationMs(current.hasSprinkler, plots[i].cropId);
+        if (remainingMs < nextStageMs) break;
       }
     }
   }

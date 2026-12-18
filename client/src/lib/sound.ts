@@ -295,9 +295,49 @@ class PixelSoundEngine {
     this.playPixelSfx('coin_collect', 0.9);
   }
 
-  public playChestOpen() {
-    if (earshotAudio.play('chest_unlock', 0.95)) return;
-    this.playPixelSfx('chest_open', 0.9);
+  public playChestOpen(rarity?: 'common' | 'fine' | 'epic' | 'legendary') {
+    if (!rarity) {
+      if (earshotAudio.play('chest_unlock', 0.95)) return;
+      this.playPixelSfx('chest_open', 0.9);
+      return;
+    }
+    if (rarity === 'common') {
+      // Crisp wooden latch clack
+      this.playFilteredNoise(0.048, 'bandpass', 1250, 2.2, 0.068, 0);
+      this.playPitchSweep(240, 120, 0.065, 'triangle', 0.056, 0);
+      this.playTone(392.0, 0.08, 'triangle', 0.042, 0.036);
+      return;
+    }
+    // Mechanical latch layer underneath musical tier motif
+    earshotAudio.play('chest_unlock', rarity === 'legendary' ? 0.58 : 0.45);
+    if (rarity === 'fine') {
+      // 2-note major chime (C5 -> G5)
+      this.playTone(523.25, 0.14, 'triangle', 0.06, 0.03);
+      this.playTone(783.99, 0.24, 'sine', 0.066, 0.11);
+      this.playTone(1567.98, 0.18, 'sine', 0.025, 0.12);
+      return;
+    }
+    if (rarity === 'epic') {
+      // 3-note ascending arpeggio (C5 -> E5 -> G5) with bright octave sheen
+      this.playTone(523.25, 0.13, 'triangle', 0.06, 0.02);
+      this.playTone(659.25, 0.15, 'triangle', 0.064, 0.095);
+      this.playTone(783.99, 0.28, 'triangle', 0.07, 0.175);
+      this.playTone(1567.98, 0.24, 'sine', 0.032, 0.185);
+      return;
+    }
+    // Legendary: 4-note triumphant fanfare chord (C5 -> E5 -> G5 -> C6) + crystalline shimmer!
+    this.playTone(523.25, 0.13, 'triangle', 0.064, 0.02);
+    this.playTone(659.25, 0.13, 'triangle', 0.066, 0.09);
+    this.playTone(783.99, 0.15, 'triangle', 0.07, 0.16);
+    this.playTone(1046.5, 0.42, 'triangle', 0.078, 0.235);
+    // Warm sustaining triad underneath the peak note
+    this.playTone(523.25, 0.36, 'sine', 0.044, 0.235);
+    this.playTone(659.25, 0.36, 'sine', 0.044, 0.235);
+    this.playTone(783.99, 0.38, 'sine', 0.046, 0.235);
+    // Crystalline high shimmer tail
+    this.playTone(2093.0, 0.22, 'sine', 0.032, 0.29);
+    this.playTone(2637.02, 0.22, 'sine', 0.028, 0.35);
+    this.playTone(3135.96, 0.26, 'sine', 0.026, 0.41);
   }
 
   public playLevelUp() {

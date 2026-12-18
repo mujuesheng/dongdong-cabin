@@ -836,6 +836,7 @@ interface EngineState {
   sparks: SparkParticle[];
   koiParticles: KoiParticle[];
   shotTrailAccum: number;
+  shotPathTrailAccum: number;
   labels: FloatingLabel[];
   stars: BgStar[];
   score: number;
@@ -915,6 +916,7 @@ export function FurryBubbleShooterModal({
     sparks: [],
     koiParticles: [],
     shotTrailAccum: 0,
+    shotPathTrailAccum: 0,
     labels: [],
     stars: createBgStars(),
     score: 0,
@@ -1120,6 +1122,7 @@ export function FurryBubbleShooterModal({
       s.sparks = [];
       s.koiParticles = [];
       s.shotTrailAccum = 0;
+      s.shotPathTrailAccum = 0;
       s.labels = [];
       s.aimAngle = -Math.PI / 2;
       s.recoil = 0;
@@ -2041,8 +2044,12 @@ export function FurryBubbleShooterModal({
         }
 
         if (!snapped && s.shot) {
-          s.shot.trail.push({ x: s.shot.x, y: s.shot.y });
-          if (s.shot.trail.length > 9) s.shot.trail.shift();
+          s.shotPathTrailAccum += dt;
+          if (s.shotPathTrailAccum >= 1 / 60) {
+            s.shotPathTrailAccum %= 1 / 60;
+            s.shot.trail.push({ x: s.shot.x, y: s.shot.y });
+            if (s.shot.trail.length > 9) s.shot.trail.shift();
+          }
           // Delicate bubble / starGlint koi-density trail while flying!
           s.shotTrailAccum += dt;
           if (s.shotTrailAccum >= 0.018) {

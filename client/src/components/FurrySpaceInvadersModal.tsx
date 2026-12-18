@@ -36,6 +36,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -1410,6 +1411,21 @@ export function FurrySpaceInvadersModal({
     }
   }, [playSfx, syncHudNow]);
 
+  const pauseIfPlaying = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== 'playing') return;
+    s.phase = 'paused';
+    s.keys.up = false;
+    s.keys.down = false;
+    s.keys.left = false;
+    s.keys.right = false;
+    s.keys.fire = false;
+    s.mouseDown = false;
+    syncHudNow();
+  }, [syncHudNow]);
+
+  useVisibilityPause(pauseIfPlaying, open);
+
   const triggerSmartBomb = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== 'playing' || s.bombs <= 0) return;
@@ -2523,33 +2539,54 @@ export function FurrySpaceInvadersModal({
         }
       }
 
-      // 9. Update VFX Entities
-      s.particles = s.particles.filter((p) => {
+      // 9. Update VFX Entities (in-place compaction + refresh-rate invariant damping)
+      const ptDrag = Math.pow(0.96, dt * 60);
+      let pWrite = 0;
+      for (let i = 0; i < s.particles.length; i++) {
+        const p = s.particles[i];
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vx *= 0.96;
-        p.vy *= 0.96;
+        p.vx *= ptDrag;
+        p.vy *= ptDrag;
         p.life -= dt;
-        return p.life > 0;
-      });
+        if (p.life > 0) {
+          s.particles[pWrite++] = p;
+        }
+      }
+      s.particles.length = pWrite;
 
-      s.fxList = s.fxList.filter((fx) => {
+      let fxWrite = 0;
+      for (let i = 0; i < s.fxList.length; i++) {
+        const fx = s.fxList[i];
         fx.life -= dt;
-        return fx.life > 0;
-      });
+        if (fx.life > 0) {
+          s.fxList[fxWrite++] = fx;
+        }
+      }
+      s.fxList.length = fxWrite;
 
-      s.shockwaves = s.shockwaves.filter((sw) => {
+      let swWrite = 0;
+      for (let i = 0; i < s.shockwaves.length; i++) {
+        const sw = s.shockwaves[i];
         sw.life -= dt;
         const t = 1 - Math.max(0, sw.life / sw.maxLife);
         sw.radius = 14 + (sw.maxRadius - 14) * (1 - Math.pow(1 - t, 2.2));
-        return sw.life > 0;
-      });
+        if (sw.life > 0) {
+          s.shockwaves[swWrite++] = sw;
+        }
+      }
+      s.shockwaves.length = swWrite;
 
-      s.floaters = s.floaters.filter((fl) => {
+      let flWrite = 0;
+      for (let i = 0; i < s.floaters.length; i++) {
+        const fl = s.floaters[i];
         fl.y += fl.vy * dt;
         fl.life -= dt;
-        return fl.life > 0;
-      });
+        if (fl.life > 0) {
+          s.floaters[flWrite++] = fl;
+        }
+      }
+      s.floaters.length = flWrite;
     };
 
     const renderScene = (nowMs: number) => {

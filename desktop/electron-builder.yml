@@ -24,6 +24,9 @@ win:
   icon: ../client/public/icons/icon-512.png
   artifactName: FurryTown-${version}-${arch}-${target}.${ext}
   target:
+    - target: dir
+      arch:
+        - x64
     - target: nsis
       arch:
         - x64

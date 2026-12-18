@@ -987,7 +987,6 @@ export function loadOrCreateCharacter(): CharacterConfig {
     accessory: 'none',
     customSpriteDataUrl: null,
   };
-  saveCharacter(fresh);
   return fresh;
 }
 

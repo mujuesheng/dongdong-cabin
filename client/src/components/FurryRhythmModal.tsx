@@ -28,6 +28,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -2577,6 +2578,16 @@ export function FurryRhythmModal({
     }
   }, [syncHudFromRuntime]);
 
+  const pauseOnVisibilityHide = useCallback(() => {
+    const rt = runtimeRef.current;
+    if (rt.phase !== 'playing') return;
+    rt.laneDown = [false, false, false, false];
+    setActivePadVisual([false, false, false, false]);
+    togglePause();
+  }, [togglePause]);
+
+  useVisibilityPause(pauseOnVisibilityHide, open, { includeBlur: true });
+
   const handleCanvasPointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (runtimeRef.current.phase !== 'playing') return;
@@ -2726,7 +2737,7 @@ export function FurryRhythmModal({
     let hudAccum = 0;
 
     const tick = (nowMs: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
       lastFrameMs = nowMs;
 
       const rt = runtimeRef.current;

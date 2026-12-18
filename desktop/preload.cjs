@@ -32,4 +32,22 @@ contextBridge.exposeInMainWorld('furryTownDesktop', {
 
   cloudLoad: (filename) =>
     ipcRenderer.invoke('steam:cloudLoad', String(filename ?? '')),
+
+  onFullscreenChange: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const listener = (_event, isFs) => cb(Boolean(isFs));
+    ipcRenderer.on('desktop:fullscreenChanged', listener);
+    return () => ipcRenderer.removeListener('desktop:fullscreenChanged', listener);
+  },
+
+  onPrepareQuit: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const listener = () => cb();
+    ipcRenderer.on('desktop:prepareQuit', listener);
+    return () => ipcRenderer.removeListener('desktop:prepareQuit', listener);
+  },
+
+  notifyQuitReady: () => {
+    ipcRenderer.send('desktop:quitReady');
+  },
 });

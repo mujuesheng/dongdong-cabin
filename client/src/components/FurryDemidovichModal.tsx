@@ -403,7 +403,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     if (rafRef.current !== null) return;
     let lastTs = performance.now();
     const step = (now: number) => {
-      const dt = (now - lastTs) / 1000;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       updateKoiParticles(pool, dt);
       const ctx = canvas.getContext('2d');

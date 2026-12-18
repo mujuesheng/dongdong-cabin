@@ -68,6 +68,7 @@ import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 import {
   setInstanceAmbientMuted,
   startInstanceAmbient,
@@ -816,6 +817,20 @@ export function LyingFlatGame({
       window.removeEventListener('pointerdown', handleOutside);
     };
   }, [topMenuOpen]);
+
+  useVisibilityPause(() => {
+    if (
+      simRef.current.phase === 'playing' &&
+      !shopOpenRef.current &&
+      !codexOpenRef.current &&
+      !topMenuOpenRef.current &&
+      !editingTouchLayoutRef.current
+    ) {
+      clearTouchMovementKeys();
+      simRef.current.keys.clear();
+      setTopMenuOpen(true);
+    }
+  }, true);
 
   // Lightweight React HUD snapshot synced ~10x/sec (canvas runs smoothly at 60 FPS!)
   const [hud, setHud] = useState({
@@ -2632,7 +2647,7 @@ export function LyingFlatGame({
 
     const tick = (now: number) => {
       if (disposed || isExitingRef.current) return;
-      const dtMs = Math.min(48, Math.max(4, now - lastTime));
+      const dtMs = Math.min(48, Math.max(0, now - lastTime));
       const dtSec = dtMs / 1000;
       lastTime = now;
       const sim = simRef.current;
@@ -2786,7 +2801,7 @@ export function LyingFlatGame({
             const hTile = worldToTile(h.x, h.y);
             if (sim.grid[hTile.ty]?.[hTile.tx] === 'fountain' && h.hp < h.maxHp) {
               h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.08 * dtSec);
-              if (Math.random() < 0.16) spawnParticles(h.x, h.y, '#ef4444', 2, 42, 'circle');
+              if (Math.random() < 1 - Math.pow(1 - 0.16, dtSec * 60)) spawnParticles(h.x, h.y, '#ef4444', 2, 42, 'circle');
               if (now - fxThrottleRef.current.fountainHeal >= 1300) {
                 fxThrottleRef.current.fountainHeal = now;
                 pixelFxRef.current.spawn('heal', h.x, h.y + 16, {
@@ -3548,7 +3563,7 @@ export function LyingFlatGame({
               } else {
                 // Heal rapidly at Blood Fountain!
                 h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.22 * dtSec);
-                if (Math.random() < 0.25) spawnParticles(h.x, h.y, '#ef4444', 2, 45, 'circle');
+                if (Math.random() < 1 - Math.pow(1 - 0.25, dtSec * 60)) spawnParticles(h.x, h.y, '#ef4444', 2, 45, 'circle');
                 if (now - fxThrottleRef.current.fountainHeal >= 1300) {
                   fxThrottleRef.current.fountainHeal = now;
                   pixelFxRef.current.spawn('heal', h.x, h.y + 16, {

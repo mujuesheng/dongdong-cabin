@@ -49,6 +49,19 @@ const DONGDONG_KEY_PREFIX = 'dongdong_';
 const ACTIVE_SLOT_STORAGE_KEY = 'furry_town_active_slot_v1';
 const SLOT_IDS: readonly [SaveSlotId, SaveSlotId, SaveSlotId] = [1, 2, 3];
 
+export const SLOT_EXTRA_KEYS = [
+  'furry_town_gameplay_loop_v1',
+  'furry_town_welcome_seen_v1',
+  'furry_town_cameo_eggs_v1',
+  'furry_town_friend_memories_v1',
+] as const;
+
+const SLOT_EXTRA_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_EXTRA_KEYS);
+
+function isSlotManagedKey(key: string): boolean {
+  return key.startsWith(DONGDONG_KEY_PREFIX) || SLOT_EXTRA_KEY_SET.has(key);
+}
+
 const CHAR_STORAGE_KEYS = [
   'dongdong_cabin_character_v1',
   'dongdong_world_character_v1',
@@ -63,6 +76,10 @@ const LEGACY_HONEY_COINS_KEY = 'dongdong_town_honey_coins_v1';
 
 function getSlotStorageKey(slotId: SaveSlotId): string {
   return `furry_town_slot_data_${slotId}_v1`;
+}
+
+function getSlotBackupStorageKey(slotId: SaveSlotId): string {
+  return `furry_town_slot_backup_${slotId}_v1`;
 }
 
 function hasLocalStorage(): boolean {
@@ -96,7 +113,7 @@ function collectLiveDongdongData(): Record<string, string> {
     const keys: string[] = [];
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key && key.startsWith(DONGDONG_KEY_PREFIX)) {
+      if (key && isSlotManagedKey(key)) {
         keys.push(key);
       }
     }
@@ -120,7 +137,7 @@ function clearLiveDongdongData(): void {
     const toRemove: string[] = [];
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key && key.startsWith(DONGDONG_KEY_PREFIX)) {
+      if (key && isSlotManagedKey(key)) {
         toRemove.push(key);
       }
     }
@@ -137,7 +154,7 @@ function applyDongdongDataToLive(data: Record<string, string>): void {
   try {
     const storage = window.localStorage;
     for (const [key, value] of Object.entries(data)) {
-      if (key.startsWith(DONGDONG_KEY_PREFIX) && typeof value === 'string') {
+      if (isSlotManagedKey(key) && typeof value === 'string') {
         storage.setItem(key, value);
       }
     }
@@ -264,11 +281,9 @@ function buildSummaryFromLive(
   };
 }
 
-function readSlotEnvelope(slotId: SaveSlotId): StoredSaveSlotEnvelope | null {
-  if (!hasLocalStorage()) return null;
+function parseSlotEnvelopeRaw(slotId: SaveSlotId, raw: string | null): StoredSaveSlotEnvelope | null {
+  if (!raw) return null;
   try {
-    const raw = window.localStorage.getItem(getSlotStorageKey(slotId));
-    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return null;
@@ -280,7 +295,7 @@ function readSlotEnvelope(slotId: SaveSlotId): StoredSaveSlotEnvelope | null {
 
     const cleanData: Record<string, string> = {};
     for (const [k, v] of Object.entries(env.data as Record<string, unknown>)) {
-      if (k.startsWith(DONGDONG_KEY_PREFIX) && typeof v === 'string') {
+      if (isSlotManagedKey(k) && typeof v === 'string') {
         cleanData[k] = v;
       }
     }
@@ -342,10 +357,34 @@ function readSlotEnvelope(slotId: SaveSlotId): StoredSaveSlotEnvelope | null {
   }
 }
 
+function readSlotEnvelope(slotId: SaveSlotId): StoredSaveSlotEnvelope | null {
+  if (!hasLocalStorage()) return null;
+  try {
+    const primaryRaw = window.localStorage.getItem(getSlotStorageKey(slotId));
+    const primary = parseSlotEnvelopeRaw(slotId, primaryRaw);
+    if (primary) return primary;
+
+    const backupRaw = window.localStorage.getItem(getSlotBackupStorageKey(slotId));
+    return parseSlotEnvelopeRaw(slotId, backupRaw);
+  } catch {
+    return null;
+  }
+}
+
 function writeSlotEnvelope(slotId: SaveSlotId, envelope: StoredSaveSlotEnvelope): void {
   if (!hasLocalStorage()) return;
+  const primaryKey = getSlotStorageKey(slotId);
+  const backupKey = getSlotBackupStorageKey(slotId);
   try {
-    window.localStorage.setItem(getSlotStorageKey(slotId), JSON.stringify(envelope));
+    const prevRaw = window.localStorage.getItem(primaryKey);
+    if (prevRaw && parseSlotEnvelopeRaw(slotId, prevRaw) !== null) {
+      try {
+        window.localStorage.setItem(backupKey, prevRaw);
+      } catch {
+        // Ignore quota errors on backup rotation so primary save can still proceed
+      }
+    }
+    window.localStorage.setItem(primaryKey, JSON.stringify(envelope));
   } catch {
     // Ignore storage quota errors
   }
@@ -537,8 +576,8 @@ export function createNewSaveInSlot(
     } else {
       character = updateSpeciesNickname(character, trimmedName);
     }
-    saveCharacter(character);
   }
+  saveCharacter(character);
 
   const pet = loadOrCreatePet();
   savePet(pet);
@@ -606,6 +645,7 @@ export function deleteSaveSlot(slotId: SaveSlotId): void {
   if (!hasLocalStorage()) return;
   try {
     window.localStorage.removeItem(getSlotStorageKey(slotId));
+    window.localStorage.removeItem(getSlotBackupStorageKey(slotId));
   } catch {
     // Ignore storage errors
   }

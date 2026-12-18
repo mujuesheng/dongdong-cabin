@@ -35,6 +35,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -1685,7 +1686,7 @@ export function FurryPixelRacerModal({
       elapsedSec: eng.elapsedSec,
       nitro: Math.round(eng.nitro),
       nitroActive: eng.nitroActive,
-      score: eng.score,
+      score: Math.floor(eng.score),
       overtakes: eng.overtakes,
       overtakeCombo: eng.overtakeCombo,
       maxCombo: eng.maxCombo,
@@ -1774,6 +1775,17 @@ export function FurryPixelRacerModal({
     }
   }, [syncHudFromEngine]);
 
+  const pauseIfPlaying = useCallback(() => {
+    const eng = engineRef.current;
+    if (eng.phase !== 'playing') return;
+    eng.phase = 'paused';
+    inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+    eng.lastCallout = '已暂停比赛，按 P 或点击继续';
+    syncHudFromEngine();
+  }, [syncHudFromEngine]);
+
+  useVisibilityPause(pauseIfPlaying, open);
+
   const toggleAutoCruise = useCallback(() => {
     setAutoCruise((prev) => {
       const next = !prev;
@@ -1812,7 +1824,7 @@ export function FurryPixelRacerModal({
 
     // Finish score bonus
     const timeBonus = Math.max(0, Math.round((cfg.aRankTime + 15 - eng.elapsedSec) * 40));
-    eng.score += timeBonus + (rank === 'S' ? 1200 : rank === 'A' ? 600 : 250);
+    eng.score = Math.floor(eng.score) + timeBonus + (rank === 'S' ? 1200 : rank === 'A' ? 600 : 250);
 
     // Honey Coin reward (track base prize + rank bonus + collected road honey orbs)
     const totalEarned = cfg.basePrize + rankBonus + eng.coinsCollected;
@@ -1823,9 +1835,10 @@ export function FurryPixelRacerModal({
     const currentRecords = loadRacerBest();
     const prev = currentRecords[eng.trackId];
     const isNewBestTime = !prev || eng.elapsedSec < prev.bestTimeSec;
+    const finalScore = Math.floor(eng.score);
     const nextEntry: TrackBestEntry = {
       bestTimeSec: prev ? Math.min(prev.bestTimeSec, eng.elapsedSec) : eng.elapsedSec,
-      bestScore: prev ? Math.max(prev.bestScore, eng.score) : eng.score,
+      bestScore: prev ? Math.max(prev.bestScore, finalScore) : finalScore,
       bestRank: prev && rankOrder(prev.bestRank) > rankOrder(rank) ? prev.bestRank : rank,
     };
     const nextRecords: RacerBestRecords = { ...currentRecords, [eng.trackId]: nextEntry };
@@ -1962,7 +1975,7 @@ export function FurryPixelRacerModal({
     let hudAccum = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
       const eng = engineRef.current;
@@ -2072,8 +2085,8 @@ export function FurryPixelRacerModal({
         const slope = (playerSeg.y2 - playerSeg.y1) / SEGMENT_LENGTH;
         eng.hillPitchOffset = lerp(eng.hillPitchOffset, clamp(slope * 42, -26, 26), Math.min(1, dt * 6));
 
-        // Score trickle from high-speed driving
-        eng.score += Math.round(speedRatio * (eng.nitroActive ? 95 : 42) * dt);
+        // Score trickle from high-speed driving (float accumulation so 144Hz/240Hz never truncates to 0)
+        eng.score += speedRatio * (eng.nitroActive ? 95 : 42) * dt;
 
         // Koi-density rear-wheel exhaust ribbons & drift sparks!
         eng.exhaustAccum += dt;

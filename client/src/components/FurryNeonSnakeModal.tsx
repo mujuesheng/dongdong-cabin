@@ -1539,21 +1539,23 @@ export function FurryNeonSnakeModal({
         s.fxList[i].life -= dt;
         if (s.fxList[i].life <= 0) s.fxList.splice(i, 1);
       }
+      const ptDrag = Math.pow(0.94, dt * 60);
       for (let i = s.particles.length - 1; i >= 0; i--) {
         const pt = s.particles[i];
         pt.life -= dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
-        pt.vx *= 0.94;
-        pt.vy *= 0.94;
+        pt.vx *= ptDrag;
+        pt.vy *= ptDrag;
         if (pt.life <= 0) s.particles.splice(i, 1);
       }
       updateKoiParticles(s.koiParticles, dt);
+      const flDrag = Math.pow(0.96, dt * 60);
       for (let i = s.floaters.length - 1; i >= 0; i--) {
         const fl = s.floaters[i];
         fl.life -= dt;
         fl.y += fl.vy * dt;
-        fl.vy *= 0.96;
+        fl.vy *= flDrag;
         if (fl.life <= 0) s.floaters.splice(i, 1);
       }
       if (s.portalEntryGhost) {

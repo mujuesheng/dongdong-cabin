@@ -1,4 +1,5 @@
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
+import { exportCompactSyncCode } from '../lib/saveSyncCodec';
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -14,6 +15,85 @@ interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
   retryCount: number;
+  rescueBusy: boolean;
+  rescueStatus: string | null;
+}
+
+function collectEmergencyBackupJson(): { jsonText: string; keyCount: number } {
+  const data: Record<string, string> = {};
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const storage = window.localStorage;
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (!key || (!key.startsWith('dongdong_') && !key.startsWith('furry_town_'))) {
+          continue;
+        }
+        const val = storage.getItem(key);
+        if (val !== null) {
+          data[key] = val;
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  const payload = {
+    version: 1,
+    app: 'dongdong-cabin',
+    exportedAt: new Date().toISOString(),
+    data,
+  };
+  return {
+    jsonText: JSON.stringify(payload, null, 2),
+    keyCount: Object.keys(data).length,
+  };
+}
+
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy copy
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function downloadEmergencyJsonFile(jsonText: string): boolean {
+  try {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate(),
+    ).padStart(2, '0')}`;
+    const filename = `dongdong-cabin-emergency-save-${stamp}.json`;
+    const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -21,6 +101,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     hasError: false,
     error: null,
     retryCount: 0,
+    rescueBusy: false,
+    rescueStatus: null,
   };
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -33,7 +115,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, error: null });
+      this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     }
   }
 
@@ -42,12 +124,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       hasError: false,
       error: null,
       retryCount: prev.retryCount + 1,
+      rescueBusy: false,
+      rescueStatus: null,
     }));
     this.props.onReset?.();
   };
 
   private handleReturnCabin = () => {
-    this.setState({ hasError: false, error: null });
+    this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     if (this.props.onClose) {
       this.props.onClose();
       return;
@@ -57,11 +141,46 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return;
     }
     if (typeof window !== 'undefined') {
-      if (window.location.pathname !== '/') {
+      if (window.location.protocol === 'file:') {
+        window.location.reload();
+      } else if (window.location.pathname !== '/') {
         window.location.assign('/');
       } else {
         window.location.reload();
       }
+    }
+  };
+
+  private handleExportEmergencySave = async () => {
+    if (this.state.rescueBusy) return;
+    this.setState({ rescueBusy: true, rescueStatus: '正在打包应急存档码...' });
+    try {
+      const result = await exportCompactSyncCode();
+      const copied = await copyTextSafe(result.code);
+      if (copied) {
+        this.setState({
+          rescueBusy: false,
+          rescueStatus: `已复制应急存档码（${result.keyCount} 项档案 · CRC32 ${result.checksum}）`,
+        });
+        return;
+      }
+      const { jsonText, keyCount } = collectEmergencyBackupJson();
+      const downloaded = downloadEmergencyJsonFile(jsonText);
+      this.setState({
+        rescueBusy: false,
+        rescueStatus: downloaded
+          ? `剪贴板受限，已自动下载应急存档 JSON 文件（${keyCount} 项档案）`
+          : '剪贴板与文件下载均被拦截，请刷新后进入存档备份舱导出。',
+      });
+    } catch {
+      const { jsonText, keyCount } = collectEmergencyBackupJson();
+      const downloaded = downloadEmergencyJsonFile(jsonText);
+      this.setState({
+        rescueBusy: false,
+        rescueStatus: downloaded
+          ? `已切换下载应急存档 JSON 文件（${keyCount} 项档案）`
+          : '应急导出失败，你的本地存档仍保存在本机存储中。',
+      });
     }
   };
 
@@ -71,6 +190,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
 
     const { label = '小屋场景', compact = false, overlay = false } = this.props;
+    const { rescueBusy, rescueStatus } = this.state;
     const rawMessage = this.state.error?.message?.trim() || '';
     const isChunkError =
       /loading chunk|failed to fetch dynamically imported module|importing a module script failed/i.test(
@@ -99,7 +219,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         >
           <div className="mb-3 flex flex-col items-center gap-2">
             <div className="stardew-tag inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold tracking-wide">
-              <span>🔮</span>
               <span>{label}</span>
             </div>
             <h2
@@ -107,7 +226,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 compact ? 'text-base' : 'text-xl'
               }`}
             >
-              ✨ 魔法水晶波动了一下
+              魔法水晶波动了一下
             </h2>
           </div>
 
@@ -119,6 +238,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           {rawMessage && (
             <div className="mt-3 rounded-lg border-2 border-[#b98345]/70 bg-[#fff7e2]/90 px-3 py-2 text-left font-mono text-[11px] leading-snug text-[#6e4120] break-all">
               {rawMessage.length > 140 ? `${rawMessage.slice(0, 140)}…` : rawMessage}
+            </div>
+          )}
+
+          {rescueStatus && (
+            <div className="mt-3 rounded-lg border-2 border-[#593318] bg-[#fef3c7] px-3 py-1.5 text-xs font-bold text-[#3d2210]">
+              {rescueStatus}
             </div>
           )}
 
@@ -134,7 +259,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 compact ? 'px-3.5 py-1.5 text-xs' : 'px-4 py-2 text-sm'
               }`}
             >
-              🔄 重新尝试
+              重新尝试
             </button>
             <button
               type="button"
@@ -143,7 +268,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 compact ? 'px-3.5 py-1.5 text-xs' : 'px-4 py-2 text-sm'
               }`}
             >
-              🏡 关闭/返回小屋
+              关闭/返回小屋
+            </button>
+            <button
+              type="button"
+              disabled={rescueBusy}
+              onClick={() => {
+                void this.handleExportEmergencySave();
+              }}
+              className={`cursor-pointer rounded-xl border-2 border-[#593318] bg-[#fef3c7] font-extrabold text-[#3d2210] shadow-[0_3px_0_0_#593318] transition hover:bg-[#fde68a] active:translate-y-0.5 active:shadow-[0_1px_0_0_#593318] disabled:cursor-not-allowed disabled:opacity-60 ${
+                compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-xs'
+              }`}
+            >
+              {rescueBusy ? '正在导出...' : '导出应急存档码'}
             </button>
           </div>
         </div>

@@ -3053,21 +3053,49 @@ export function drawEnemyProjectile(
     const ang = pr.lockAngle ?? Math.atan2(pr.vy, pr.vx);
     ctx.save();
     if (isHovering) {
-      ctx.globalAlpha = warnBright ? 0.72 : 0.34;
-      ctx.strokeStyle = pr.color;
-      ctx.lineWidth = 1.5;
+      const aimX = Math.round(x + Math.cos(ang) * 280);
+      const aimY = Math.round(y + Math.sin(ang) * 280);
+      ctx.globalAlpha = warnBright ? 0.65 : 0.3;
+      ctx.strokeStyle = '#09080f';
+      ctx.lineWidth = 3;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(Math.round(x + Math.cos(ang) * 280), Math.round(y + Math.sin(ang) * 280));
+      ctx.lineTo(aimX, aimY);
+      ctx.stroke();
+
+      ctx.globalAlpha = warnBright ? 0.78 : 0.38;
+      ctx.strokeStyle = pr.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(aimX, aimY);
       ctx.stroke();
       ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
     ctx.translate(x, y);
     ctx.rotate(ang);
-    ctx.fillStyle = isHovering ? 'rgba(254, 240, 138, 0.36)' : 'rgba(239, 68, 68, 0.42)';
-    ctx.fillRect(-14, -5, 28, 10);
+    if (!isHovering) {
+      // Crisp crimson danger halo + dark #09080f outer edge for unmistakable hostile silhouette
+      ctx.fillStyle = 'rgba(255, 46, 85, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16 * warnPulse, 7.5 * warnPulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#09080f';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = warnBright ? '#ff2e55' : '#ef4444';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.36)';
+      ctx.fillRect(-14, -5, 28, 10);
+    }
     // Crisp glowing pixel spear / lance blade
     bevelRect(ctx, -11, -3, 18, 6, pr.color, INK);
     bevelRect(ctx, 5, -4, 9, 8, '#fef08a', INK);
@@ -3096,12 +3124,22 @@ export function drawEnemyProjectile(
     return;
   }
 
-  // 3) 90° Right-Angle Glitch Turn Bolt: crisp neon cyber diamond!
+  // 3) 90° Right-Angle Glitch Turn Bolt: crisp neon cyber diamond with crimson danger halo!
   if (pr.turnAtMs !== undefined) {
     const r = (pr.radius ?? 6) + 1;
+    const haloR = (r + 3) * warnPulse;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.PI * 0.25);
+    // Universal crimson danger halo + dark #09080f backing edge
+    ctx.fillStyle = 'rgba(255, 46, 85, 0.34)';
+    ctx.fillRect(-haloR, -haloR, haloR * 2, haloR * 2);
+    ctx.strokeStyle = '#09080f';
+    ctx.lineWidth = 2.8;
+    ctx.strokeRect(-(r + 2), -(r + 2), (r + 2) * 2, (r + 2) * 2);
+    ctx.strokeStyle = warnBright ? '#ff2e55' : '#ef4444';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-(r + 2), -(r + 2), (r + 2) * 2, (r + 2) * 2);
     bevelRect(ctx, -r, -r, r * 2, r * 2, pr.turned ? '#fef08a' : pr.color, INK);
     rect(ctx, -2, -2, 4, 4, '#ffffff');
     ctx.restore();

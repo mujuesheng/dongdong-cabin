@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { initAndroidBridge } from './lib/androidBridge';
 import { applyEditionDocumentMeta } from './lib/editionConfig';
 
@@ -17,6 +18,8 @@ if (exportPort) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary label="应用主框架">
+      <App />
+    </ErrorBoundary>
   </StrictMode>
 );

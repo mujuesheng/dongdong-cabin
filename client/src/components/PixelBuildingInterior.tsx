@@ -1126,7 +1126,7 @@ export function PixelBuildingInterior({
     let nearAccum = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
       const curId = buildingIdRef.current;

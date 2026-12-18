@@ -18,6 +18,7 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
 import {
@@ -1266,6 +1267,15 @@ export function SpookyPacManModal({
     }
   }, [syncHudFromWorld]);
 
+  const pauseIfPlaying = useCallback(() => {
+    const w = worldRef.current;
+    if (!w || w.phase !== 'playing') return;
+    w.phase = 'paused';
+    syncHudFromWorld(w);
+  }, [syncHudFromWorld]);
+
+  useVisibilityPause(pauseIfPlaying, open);
+
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
@@ -1930,6 +1940,7 @@ export function SpookyPacManModal({
       }
 
       // Decay particles & floating popups
+      const ptDrag = Math.pow(0.94, dt * 60);
       for (let i = w.particles.length - 1; i >= 0; i--) {
         const pt = w.particles[i];
         pt.life -= dt;
@@ -1939,8 +1950,8 @@ export function SpookyPacManModal({
         }
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
-        pt.vx *= 0.94;
-        pt.vy *= 0.94;
+        pt.vx *= ptDrag;
+        pt.vy *= ptDrag;
       }
 
       updateKoiParticles(w.koiParticles, dt);
@@ -2402,7 +2413,7 @@ export function SpookyPacManModal({
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
       const w = worldRef.current;

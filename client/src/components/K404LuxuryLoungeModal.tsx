@@ -1338,7 +1338,7 @@ export function K404LuxuryLoungeModal({
     let nearAccum = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
       const a = actorRef.current;

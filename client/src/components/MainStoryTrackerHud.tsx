@@ -25,8 +25,22 @@ const WELCOME_GIFT_RECIPE_ID = 'fox_tonkotsu_ramen';
 
 export interface MainStoryTrackerHudProps {
   onOpenPassport?: () => void;
+  onOpenGuide?: () => void;
   /** Hide the floating tracker bar while an interactive dialogue card is displayed on screen. */
   hidden?: boolean;
+  /** Suppress both tracker HUD and Welcome Card while a blocking overlay such as the Title Screen is open. */
+  suppressed?: boolean;
+}
+
+function detectTitleScreenOpen(): boolean {
+  if (typeof document === 'undefined') return false;
+  const flag = document.documentElement.dataset.titleScreenOpen;
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  return (
+    Boolean(document.querySelector('[data-title-screen="furry-town"]')) ||
+    EDITION.showTitleScreen
+  );
 }
 
 function readInitialCollapsed(): boolean {
@@ -69,13 +83,21 @@ function persistWelcomeSeen(): void {
  */
 export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   onOpenPassport,
+  onOpenGuide,
   hidden = false,
+  suppressed = false,
 }) => {
   const [chapters, setChapters] = useState<readonly MainStoryChapter[]>(() =>
     getMainStoryChapters()
   );
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed());
-  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() => shouldShowNewPlayerWelcome());
+  const [titleScreenActive, setTitleScreenActive] = useState<boolean>(() =>
+    detectTitleScreenOpen()
+  );
+  const isSuppressed = suppressed || titleScreenActive;
+  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(
+    () => !isSuppressed && shouldShowNewPlayerWelcome()
+  );
   const [justClaimedCoins, setJustClaimedCoins] = useState<number | null>(null);
   const welcomeClaimedRef = useRef(false);
   const claimToastTimerRef = useRef<number | null>(null);
@@ -83,6 +105,30 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   const refreshChapters = useCallback(() => {
     setChapters(getMainStoryChapters());
   }, []);
+
+  useEffect(() => {
+    const onTitleScreenChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ open?: boolean }> | undefined)?.detail;
+      if (typeof detail?.open === 'boolean') {
+        setTitleScreenActive(detail.open);
+      } else {
+        setTitleScreenActive(detectTitleScreenOpen());
+      }
+    };
+    setTitleScreenActive(detectTitleScreenOpen());
+    window.addEventListener('furrytown:title-screen-changed', onTitleScreenChanged);
+    return () => {
+      window.removeEventListener('furrytown:title-screen-changed', onTitleScreenChanged);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isSuppressed) {
+      setWelcomeOpen(false);
+    } else if (!welcomeClaimedRef.current && shouldShowNewPlayerWelcome()) {
+      setWelcomeOpen(true);
+    }
+  }, [isSuppressed]);
 
   useEffect(() => {
     refreshChapters();
@@ -137,7 +183,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     }, 2400);
   };
 
-  const handleAcceptWelcomeGift = () => {
+  const handleAcceptWelcomeGift = useCallback(() => {
     if (welcomeClaimedRef.current) return;
     welcomeClaimedRef.current = true;
     addTownHoneyCoins(WELCOME_GIFT_COINS);
@@ -146,13 +192,47 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     soundEngine.playSecretUnlock();
     setWelcomeOpen(false);
     refreshChapters();
-  };
+  }, [refreshChapters]);
 
-  const handleSkipWelcome = () => {
+  const handleSkipWelcome = useCallback(() => {
     soundEngine.playClick();
     persistWelcomeSeen();
     setWelcomeOpen(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isSuppressed || !welcomeOpen) return;
+    const onWelcomeKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+      if (inInput) return;
+
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleAcceptWelcomeGift();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleSkipWelcome();
+      }
+    };
+    window.addEventListener('keydown', onWelcomeKeyDown, true);
+    return () => window.removeEventListener('keydown', onWelcomeKeyDown, true);
+  }, [isSuppressed, welcomeOpen, handleAcceptWelcomeGift, handleSkipWelcome]);
+
+  const handleOpenTrackerCard = useCallback(() => {
+    const targetHandler = onOpenGuide ?? onOpenPassport;
+    if (!targetHandler) return;
+    soundEngine.playClick();
+    targetHandler();
+  }, [onOpenGuide, onOpenPassport]);
+
+  const hasTrackerTarget = Boolean(onOpenGuide || onOpenPassport);
 
   const activeChapter = chapters.find((c) => !c.claimed) ?? null;
   const allClaimed = chapters.length > 0 && activeChapter === null;
@@ -172,7 +252,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   return (
     <>
       {/* ========== FLOATING TOP-LEFT COLLAPSIBLE MAIN STORY TRACKER ========== */}
-      {!hidden && (
+      {!hidden && !isSuppressed && (
         <div
           data-px-theme="cabin"
           className="fixed top-[58px] left-2.5 z-20 select-none [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
@@ -207,7 +287,31 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             </button>
           ) : (
             <div
-              className="w-[228px] max-w-[calc(100vw-20px)] border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
+              onClick={hasTrackerTarget ? handleOpenTrackerCard : undefined}
+              onKeyDown={
+                hasTrackerTarget
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleOpenTrackerCard();
+                      }
+                    }
+                  : undefined
+              }
+              role={hasTrackerTarget ? 'button' : undefined}
+              tabIndex={hasTrackerTarget ? 0 : undefined}
+              title={
+                hasTrackerTarget
+                  ? onOpenGuide
+                    ? '点击打开小镇漫游指南'
+                    : '点击查看小镇居民手账'
+                  : undefined
+              }
+              className={`w-[228px] max-w-[calc(100vw-20px)] border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] ${
+                hasTrackerTarget
+                  ? 'cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0'
+                  : ''
+              }`}
               style={{
                 boxShadow:
                   'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 4px 0 0 rgba(10, 6, 4, 0.65)',
@@ -225,7 +329,10 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={handleToggleCollapsed}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleCollapsed();
+                  }}
                   aria-expanded={true}
                   title="收起主线追踪"
                   className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#2a170b] bg-[#462410] px-1.5 py-[1px] text-[9.5px] leading-tight font-black text-[#fde59c] transition hover:bg-[#5c3016]"
@@ -254,7 +361,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                       <div className="flex items-center justify-end">
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             soundEngine.playClick();
                             onOpenPassport();
                           }}
@@ -324,7 +432,10 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                       {activeChapter.completed && !activeChapter.claimed ? (
                         <button
                           type="button"
-                          onClick={() => handleClaimChapter(activeChapter.chapter)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClaimChapter(activeChapter.chapter);
+                          }}
                           className="flex w-full cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#eab308] px-2 py-1 text-[11px] font-black text-[#381e0c] transition hover:brightness-105 active:translate-y-[1px]"
                           style={{
                             boxShadow:
@@ -343,7 +454,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                           {onOpenPassport ? (
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 soundEngine.playClick();
                                 onOpenPassport();
                               }}
@@ -372,7 +484,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       )}
 
       {/* ========== 1-TIME SKIPPABLE NEW-PLAYER WELCOME CARD ========== */}
-      {welcomeOpen && (
+      {!isSuppressed && welcomeOpen && (
         <div
           data-px-theme="cabin"
           className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center p-3"
@@ -454,15 +566,20 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               </div>
 
               {/* Primary 1-click CTA */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleAcceptWelcomeGift}
-                  className="px-btn flex-1 justify-center !py-2 text-xs font-black"
-                >
-                  <PixelUiIcon name="sparkle" size={13} />
-                  <span>收下新手礼 · 开始冒险</span>
-                </button>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAcceptWelcomeGift}
+                    className="px-btn flex-1 justify-center !py-2 text-xs font-black"
+                  >
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>收下新手礼 · 开始冒险</span>
+                  </button>
+                </div>
+                <div className="text-center text-[10px] font-bold text-[#754a26]">
+                  Enter / Space 领取 · Esc 跳过
+                </div>
               </div>
             </div>
           </div>

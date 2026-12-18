@@ -51,6 +51,9 @@ const requiredBridgeMethods = [
   'setRichPresence',
   'cloudSave',
   'cloudLoad',
+  'onFullscreenChange',
+  'onPrepareQuit',
+  'notifyQuitReady',
 ];
 const missingInPreload = requiredBridgeMethods.filter(
   (m) => !new RegExp(`\\b${m}\\s*:`).test(preloadSrc)

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Pause,
+  Play,
   RotateCcw,
   Shield,
   Sparkles,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -34,7 +37,7 @@ interface FurryPinballModalProps {
 }
 
 type TableThemeId = 'cyber' | 'sakura' | 'cosmos';
-type GamePhase = 'playing' | 'gameover';
+type GamePhase = 'playing' | 'paused' | 'gameover';
 
 const CANVAS_W = 460;
 const CANVAS_H = 660;
@@ -1354,6 +1357,33 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     syncHud();
   }, [muted, syncHud]);
 
+  const pauseIfPlaying = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== 'playing') return;
+    s.phase = 'paused';
+    s.leftFlipperPressed = false;
+    s.rightFlipperPressed = false;
+    if (s.plungerHolding) {
+      s.plungerHolding = false;
+      s.plungerCharge = 0;
+    }
+    syncHud();
+  }, [syncHud]);
+
+  const togglePause = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase === 'playing') {
+      pauseIfPlaying();
+      if (!muted) soundEngine.playClick();
+    } else if (s.phase === 'paused') {
+      s.phase = 'playing';
+      if (!muted) soundEngine.playClick();
+      syncHud();
+    }
+  }, [muted, pauseIfPlaying, syncHud]);
+
+  useVisibilityPause(pauseIfPlaying, open);
+
   // Reset on open & dispose audio cleanly on close/unmount
   useEffect(() => {
     if (!open) {
@@ -1417,6 +1447,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         if (!e.repeat) {
           triggerNudge();
         }
+      } else if (lower === 'p' && !e.repeat) {
+        e.preventDefault();
+        togglePause();
       } else if (lower === 'r' && stateRef.current.phase === 'gameover') {
         e.preventDefault();
         restartGame();
@@ -1457,7 +1490,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [open, onClose, releasePlunger, restartGame, setLeftFlipper, setRightFlipper, startPlungerHold, triggerNudge]);
+  }, [open, onClose, releasePlunger, restartGame, setLeftFlipper, setRightFlipper, startPlungerHold, togglePause, triggerNudge]);
 
   // Main Physics + Rendering Animation Loop
   useEffect(() => {
@@ -1645,6 +1678,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
     const stepSimulation = (dt: number) => {
       const s = stateRef.current;
+      if (s.phase === 'paused' || dt <= 0) return;
       s.time += dt;
 
       // Visual timers always tick
@@ -1684,6 +1718,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       }
 
       // Update particles & koi micro-pixel VFX
+      const ptDrag = Math.pow(0.97, dt * 60);
       for (let i = s.particles.length - 1; i >= 0; i--) {
         const pt = s.particles[i];
         pt.life -= dt;
@@ -1694,7 +1729,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         pt.vy += 240 * dt;
-        pt.vx *= 0.97;
+        pt.vx *= ptDrag;
       }
 
       updateKoiParticles(s.koiParticles, dt);
@@ -1708,7 +1743,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           continue;
         }
         const progress = 1 - r.life / r.maxLife;
-        r.r = r.r + (r.maxR - r.r) * Math.min(1, dt * 11 + progress * 0.08);
+        r.r += (r.maxR - r.r) * (1 - Math.exp(-(11 + progress * 4.8) * dt));
       }
 
       // Update floating popups
@@ -1776,10 +1811,11 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             continue;
           }
 
-          // Gravity + subtle air drag
+          // Gravity + subtle air drag (refresh-rate invariant at 60/144/240Hz)
           ball.vy += GRAVITY * subDt;
-          ball.vx *= 0.9994;
-          ball.vy *= 0.9994;
+          const airDrag = Math.pow(0.9994, subDt * 240);
+          ball.vx *= airDrag;
+          ball.vy *= airDrag;
 
           // Speed clamp
           const spd = Math.hypot(ball.vx, ball.vy);
@@ -2874,7 +2910,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     const loop = (now: number) => {
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
-      const dt = Math.min(0.033, Math.max(0.001, rawDt));
+      const dt = Math.min(0.05, Math.max(0, rawDt));
 
       stepSimulation(dt);
 
@@ -2975,6 +3011,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
             <button
               type="button"
+              onClick={togglePause}
+              disabled={hud.phase === 'gameover'}
+              className="px-btn px-btn-icon disabled:opacity-40"
+              title="暂停 / 继续 (P)"
+            >
+              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
               onClick={restartGame}
               className="px-btn px-btn-icon"
               title="重开一局"
@@ -3018,6 +3063,37 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 <div className="pointer-events-none absolute left-2.5 top-2 flex items-center gap-1 border-2 border-amber-300 bg-[#2b1708] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
                   <Sparkles className="h-3 w-3" />
                   <span>MULTIBALL ×{hud.activeBalls}</span>
+                </div>
+              )}
+
+              {/* Paused Overlay */}
+              {hud.phase === 'paused' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/88 px-5 text-center">
+                  <PixelArcadeCartridgeIcon id="pinball" size={32} className="mb-2" />
+                  <h3 className="text-xl font-black tracking-wide text-white">
+                    弹珠台已暂停
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-300">
+                    按 P 键或点击下方按钮继续游戏
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={togglePause}
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>继续游戏</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={restartGame}
+                      className="px-btn px-4 py-2 text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>重开一局</span>
+                    </button>
+                  </div>
                 </div>
               )}
 

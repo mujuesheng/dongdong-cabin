@@ -240,6 +240,7 @@ interface EngineState {
   particles: PixelParticle[];
   koiParticles: KoiParticle[];
   trailTick: number;
+  trailAccum: number;
   vfx: PixelfxEffectEntity[];
   popups: FloatingPopup[];
   motes: AmbientMote[];
@@ -455,6 +456,7 @@ function spawnRoundEntities(state: EngineState, roundIndex: number): void {
   state.particles = [];
   state.koiParticles = [];
   state.trailTick = 0;
+  state.trailAccum = 0;
   state.vfx = [];
   state.popups = [];
   state.motes = createAmbientMotes(cfg.skyTheme);
@@ -704,6 +706,7 @@ function createInitialEngine(): EngineState {
     particles: [],
     koiParticles: [],
     trailTick: 0,
+    trailAccum: 0,
     vfx: [],
     popups: [],
     motes: createAmbientMotes('morning'),
@@ -1931,7 +1934,13 @@ export function FurryArcheryModal({
       }
 
       // Update arrows & collisions
-      st.trailTick += 1;
+      st.trailAccum += dt;
+      let emitTrailStep = false;
+      if (st.trailAccum >= 1 / 60) {
+        st.trailAccum %= 1 / 60;
+        st.trailTick += 1;
+        emitTrailStep = true;
+      }
       let hudDirty = false;
       for (const arrow of st.arrows) {
         if (arrow.state === 'gone') continue;
@@ -1957,46 +1966,48 @@ export function FurryArcheryModal({
         arrow.y += arrow.vy * dt;
         arrow.angle = Math.atan2(arrow.vy, arrow.vx);
 
-        arrow.trail.push({ x: arrow.x, y: arrow.y });
-        if (arrow.trail.length > 14) arrow.trail.shift();
+        if (emitTrailStep) {
+          arrow.trail.push({ x: arrow.x, y: arrow.y });
+          if (arrow.trail.length > 14) arrow.trail.shift();
 
-        // Crisp wind / petal / starGlint ribbon trail behind flying arrow
-        if (st.trailTick % 2 === 0) {
-          const tailX = arrow.x - Math.cos(arrow.angle) * 20;
-          const tailY = arrow.y - Math.sin(arrow.angle) * 20;
-          if (arrow.starlightBoost) {
-            emitKoiTrail(
-              st.koiParticles,
-              tailX,
-              tailY,
-              st.trailTick % 4 === 0 ? '#fde047' : '#38bdf8',
-              st.trailTick % 4 === 0 ? 'starGlint' : 'petal',
-              4.2
-            );
-          } else if (arrow.powerRatio >= 0.8) {
-            emitKoiTrail(
-              st.koiParticles,
-              tailX,
-              tailY,
-              st.trailTick % 4 === 0 ? '#fbbf24' : '#f9a8d4',
-              st.trailTick % 4 === 0 ? 'starGlint' : 'petal',
-              3.6
-            );
-          } else {
-            const themeCol =
-              roundCfg.skyTheme === 'starlit'
-                ? '#bae6fd'
-                : roundCfg.skyTheme === 'dusk'
-                  ? '#e9d5ff'
-                  : '#f9a8d4';
-            emitKoiTrail(
-              st.koiParticles,
-              tailX,
-              tailY,
-              themeCol,
-              st.trailTick % 6 === 0 ? 'starGlint' : 'petal',
-              3.2
-            );
+          // Crisp wind / petal / starGlint ribbon trail behind flying arrow (~30Hz)
+          if (st.trailTick % 2 === 0) {
+            const tailX = arrow.x - Math.cos(arrow.angle) * 20;
+            const tailY = arrow.y - Math.sin(arrow.angle) * 20;
+            if (arrow.starlightBoost) {
+              emitKoiTrail(
+                st.koiParticles,
+                tailX,
+                tailY,
+                st.trailTick % 4 === 0 ? '#fde047' : '#38bdf8',
+                st.trailTick % 4 === 0 ? 'starGlint' : 'petal',
+                4.2
+              );
+            } else if (arrow.powerRatio >= 0.8) {
+              emitKoiTrail(
+                st.koiParticles,
+                tailX,
+                tailY,
+                st.trailTick % 4 === 0 ? '#fbbf24' : '#f9a8d4',
+                st.trailTick % 4 === 0 ? 'starGlint' : 'petal',
+                3.6
+              );
+            } else {
+              const themeCol =
+                roundCfg.skyTheme === 'starlit'
+                  ? '#bae6fd'
+                  : roundCfg.skyTheme === 'dusk'
+                    ? '#e9d5ff'
+                    : '#f9a8d4';
+              emitKoiTrail(
+                st.koiParticles,
+                tailX,
+                tailY,
+                themeCol,
+                st.trailTick % 6 === 0 ? 'starGlint' : 'petal',
+                3.2
+              );
+            }
           }
         }
 
@@ -2303,6 +2314,7 @@ export function FurryArcheryModal({
         if (st.vfx[i].life <= 0) st.vfx.splice(i, 1);
       }
 
+      const popDrag = Math.pow(0.96, dt * 60);
       for (let i = st.popups.length - 1; i >= 0; i--) {
         const pop = st.popups[i];
         pop.life -= dt;
@@ -2311,7 +2323,7 @@ export function FurryArcheryModal({
           continue;
         }
         pop.y += pop.vy * dt;
-        pop.vy *= 0.96;
+        pop.vy *= popDrag;
       }
 
       // Check round completion once all 6 arrows are fired & none are flying

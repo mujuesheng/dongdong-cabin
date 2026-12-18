@@ -2647,26 +2647,89 @@ export function drawBossArenaHazards(
     const blink = Math.floor(now / (telProg > 0.7 ? 55 : 105)) % 2 === 0;
 
     if (h.kind === 'dash_rail') {
+      const rx1 = Math.round(h.x1);
+      const ry1 = Math.round(h.y1);
+      const rx2 = Math.round(h.x2);
+      const ry2 = Math.round(h.y2);
       ctx.save();
-      ctx.globalAlpha = blink ? 0.85 : 0.45;
+      ctx.setLineDash([6, 4]);
+      // 1px-wider dark backing stroke so telegraph stays razor-readable on bright snow/cloud & dark biomes
+      ctx.globalAlpha = blink ? 0.9 : 0.62;
+      ctx.strokeStyle = '#09080f';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(rx1, ry1);
+      ctx.lineTo(rx2, ry2);
+      ctx.stroke();
+
+      ctx.globalAlpha = blink ? 0.92 : 0.52;
       ctx.strokeStyle = '#f43f5e';
       ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.moveTo(Math.round(h.x1), Math.round(h.y1));
-      ctx.lineTo(Math.round(h.x2), Math.round(h.y2));
+      ctx.moveTo(rx1, ry1);
+      ctx.lineTo(rx2, ry2);
       ctx.stroke();
       ctx.restore();
     } else if (h.kind === 'laser_line') {
+      const lx1 = Math.round(h.x1);
+      const ly1 = Math.round(h.y1);
+      const lx2 = Math.round(h.x2);
+      const ly2 = Math.round(h.y2);
       if (!isActive) {
+        const dx = lx2 - lx1;
+        const dy = ly2 - ly1;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const halfBand = Math.max(4, h.width * 0.5 + 2);
+        const convergeOff = Math.max(1.2, halfBand * (1 - telProg * 0.88));
         ctx.save();
-        ctx.globalAlpha = blink ? 0.85 : 0.35;
-        ctx.strokeStyle = telProg > 0.72 ? '#fef08a' : '#fb7185';
-        ctx.lineWidth = telProg > 0.72 ? 2 : 1;
-        ctx.setLineDash([7, 5]);
+        // Translucent full lethal-width danger band
+        ctx.strokeStyle = `rgba(244, 63, 94, ${(0.12 + 0.18 * telProg).toFixed(3)})`;
+        ctx.lineWidth = halfBand * 2;
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.x1), Math.round(h.y1));
-        ctx.lineTo(Math.round(h.x2), Math.round(h.y2));
+        ctx.moveTo(lx1, ly1);
+        ctx.lineTo(lx2, ly2);
+        ctx.stroke();
+
+        // Converging inner warning rails as telProg -> 1
+        for (const side of [-1, 1] as const) {
+          const ox = nx * convergeOff * side;
+          const oy = ny * convergeOff * side;
+          ctx.globalAlpha = 0.72;
+          ctx.strokeStyle = '#09080f';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(lx1 + ox, ly1 + oy);
+          ctx.lineTo(lx2 + ox, ly2 + oy);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.5 + 0.45 * telProg;
+          ctx.strokeStyle = telProg > 0.72 ? '#fef08a' : '#fb7185';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(lx1 + ox, ly1 + oy);
+          ctx.lineTo(lx2 + ox, ly2 + oy);
+          ctx.stroke();
+        }
+
+        // High-contrast central dashed telegraph with dark #09080f backing
+        const coreW = telProg > 0.72 ? 2 : 1;
+        ctx.setLineDash([7, 5]);
+        ctx.globalAlpha = blink ? 0.9 : 0.55;
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = coreW + 2;
+        ctx.beginPath();
+        ctx.moveTo(lx1, ly1);
+        ctx.lineTo(lx2, ly2);
+        ctx.stroke();
+
+        ctx.globalAlpha = blink ? 0.92 : 0.45;
+        ctx.strokeStyle = telProg > 0.72 ? '#fef08a' : '#fb7185';
+        ctx.lineWidth = coreW;
+        ctx.beginPath();
+        ctx.moveTo(lx1, ly1);
+        ctx.lineTo(lx2, ly2);
         ctx.stroke();
         ctx.restore();
       } else {
@@ -2676,14 +2739,14 @@ export function drawBossArenaHazards(
         ctx.strokeStyle = h.color;
         ctx.lineWidth = h.width + 4;
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.x1), Math.round(h.y1));
-        ctx.lineTo(Math.round(h.x2), Math.round(h.y2));
+        ctx.moveTo(lx1, ly1);
+        ctx.lineTo(lx2, ly2);
         ctx.stroke();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(2, h.width * 0.45);
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.x1), Math.round(h.y1));
-        ctx.lineTo(Math.round(h.x2), Math.round(h.y2));
+        ctx.moveTo(lx1, ly1);
+        ctx.lineTo(lx2, ly2);
         ctx.stroke();
         ctx.restore();
       }
@@ -2692,16 +2755,73 @@ export function drawBossArenaHazards(
         ? Math.min(1, (h.ageMs - h.telegraphMs) / Math.max(1, h.activeMs))
         : 0;
       const ang = h.startAngle + (h.endAngle - h.startAngle) * activeProg;
+      const ox = Math.round(h.ox);
+      const oy = Math.round(h.oy);
       const ex = h.ox + Math.cos(ang) * h.length;
       const ey = h.oy + Math.sin(ang) * h.length;
       if (!isActive) {
+        const sweepDelta = h.endAngle - h.startAngle;
+        const sweepSign = sweepDelta >= 0 ? 1 : -1;
+        const anticlockwise = sweepDelta < 0;
+        const wedgeR = Math.min(h.length, 460);
         ctx.save();
-        ctx.globalAlpha = blink ? 0.9 : 0.4;
+        // Translucent angular sweep sector wedge showing exact danger zone
+        ctx.fillStyle = `rgba(244, 63, 94, ${(0.1 + 0.14 * telProg).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.arc(ox, oy, wedgeR, h.startAngle, h.endAngle, anticlockwise);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp directional sweep arc + chevron at radius 54 so direction reads in <150ms
+        const chevR = 54;
+        const arcSpan = Math.min(Math.abs(sweepDelta), 0.58);
+        const arcEnd = h.startAngle + sweepSign * arcSpan;
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(ox, oy, chevR, h.startAngle, arcEnd, anticlockwise);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ox, oy, chevR, h.startAngle, arcEnd, anticlockwise);
+        ctx.stroke();
+
+        const tipX = ox + Math.cos(arcEnd) * chevR;
+        const tipY = oy + Math.sin(arcEnd) * chevR;
+        const tangentAng = arcEnd + sweepSign * (Math.PI * 0.5);
+        ctx.save();
+        ctx.translate(Math.round(tipX), Math.round(tipY));
+        ctx.rotate(tangentAng);
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(7, 0);
+        ctx.lineTo(-4, -5);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // High-contrast initial beam rail with 1px-wider dark #09080f backing
+        ctx.setLineDash([8, 4]);
+        ctx.globalAlpha = blink ? 0.92 : 0.6;
+        ctx.strokeStyle = '#09080f';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(Math.round(ex), Math.round(ey));
+        ctx.stroke();
+
+        ctx.globalAlpha = blink ? 0.95 : 0.5;
         ctx.strokeStyle = '#f43f5e';
         ctx.lineWidth = 2;
-        ctx.setLineDash([8, 4]);
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.ox), Math.round(h.oy));
+        ctx.moveTo(ox, oy);
         ctx.lineTo(Math.round(ex), Math.round(ey));
         ctx.stroke();
         ctx.restore();
@@ -2710,19 +2830,19 @@ export function drawBossArenaHazards(
         ctx.strokeStyle = h.color;
         ctx.lineWidth = h.width + 6;
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.ox), Math.round(h.oy));
+        ctx.moveTo(ox, oy);
         ctx.lineTo(Math.round(ex), Math.round(ey));
         ctx.stroke();
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = h.width;
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.ox), Math.round(h.oy));
+        ctx.moveTo(ox, oy);
         ctx.lineTo(Math.round(ex), Math.round(ey));
         ctx.stroke();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(3, h.width * 0.4);
         ctx.beginPath();
-        ctx.moveTo(Math.round(h.ox), Math.round(h.oy));
+        ctx.moveTo(ox, oy);
         ctx.lineTo(Math.round(ex), Math.round(ey));
         ctx.stroke();
         ctx.restore();
@@ -2766,12 +2886,22 @@ export function drawBossArenaHazards(
       }
       ctx.restore();
     } else if (h.kind === 'arc_rail' && h.points.length >= 2) {
-      // Curved / Z-shaped / Figure-8 Signature Dash Telegraph Curve!
+      // Curved / Z-shaped / Figure-8 Signature Dash Telegraph Curve with high-contrast #09080f backing!
       ctx.save();
-      ctx.globalAlpha = blink ? 0.9 : 0.45;
+      ctx.setLineDash([7, 4]);
+      ctx.globalAlpha = blink ? 0.92 : 0.62;
+      ctx.strokeStyle = '#09080f';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
+      for (let pi = 1; pi < h.points.length; pi++) {
+        ctx.lineTo(Math.round(h.points[pi]!.x), Math.round(h.points[pi]!.y - 24));
+      }
+      ctx.stroke();
+
+      ctx.globalAlpha = blink ? 0.94 : 0.52;
       ctx.strokeStyle = h.color;
       ctx.lineWidth = 2.5;
-      ctx.setLineDash([7, 4]);
       ctx.beginPath();
       ctx.moveTo(Math.round(h.points[0]!.x), Math.round(h.points[0]!.y - 24));
       for (let pi = 1; pi < h.points.length; pi++) {
@@ -2779,10 +2909,14 @@ export function drawBossArenaHazards(
       }
       ctx.stroke();
       ctx.setLineDash([]);
-      // Waypoint vertex diamonds
-      ctx.fillStyle = '#fef08a';
+      // Waypoint vertex diamonds with dark backing
       for (const pt of h.points) {
-        ctx.fillRect(Math.round(pt.x - 2), Math.round(pt.y - 26), 4, 4);
+        const vx = Math.round(pt.x);
+        const vy = Math.round(pt.y - 24);
+        ctx.fillStyle = '#09080f';
+        ctx.fillRect(vx - 3, vy - 3, 6, 6);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(vx - 2, vy - 2, 4, 4);
       }
       ctx.restore();
     } else if (h.kind === 'gravity_vortex') {
