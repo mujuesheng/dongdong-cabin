@@ -13,8 +13,12 @@ export type FootstepSurface = 'grass' | 'wood' | 'stone' | 'sand' | 'snow' | 'wa
 
 class PixelSoundEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private bgmGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastFootstepAt = 0;
+  private lastSfxAt = new Map<string, number>();
+  private lastOggAt = new Map<string, number>();
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private sfxVolume = DEFAULT_SFX_VOLUME;
@@ -69,6 +73,10 @@ class PixelSoundEngine {
     if (!Number.isFinite(v)) return;
     this.sfxVolume = clampUnit(v);
     this.saveSfxVolume();
+    if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
+      const target = this.sfxVolume <= 0.001 ? 0.0001 : this.sfxVolume;
+      this.smoothGainTo(this.masterGain.gain, target, 0.025);
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent<number>('dongdong:sfx-volume-changed', { detail: this.sfxVolume })
@@ -76,15 +84,99 @@ class PixelSoundEngine {
     }
   }
 
+  private nowMs(): number {
+    return typeof performance !== 'undefined' ? performance.now() : Date.now();
+  }
+
+  private canTrigger(key: string, minIntervalMs: number): boolean {
+    const now = this.nowMs();
+    const prev = this.lastSfxAt.get(key) ?? -Infinity;
+    if (now - prev < minIntervalMs) return false;
+    this.lastSfxAt.set(key, now);
+    return true;
+  }
+
+  /** Subtle organic pitch randomization factor, e.g. 0.035 => [0.965, 1.035] (±3.5%). */
+  private pitchJitter(maxPct = 0.035): number {
+    return 1 + (Math.random() * 2 - 1) * maxPct;
+  }
+
+  /**
+   * Plays a pixelfx OGG and remembers the timestamp so rapid multi-hit bursts
+   * during OGG cooldown don't fall through into stacked harsh procedural synth.
+   */
+  private tryPixelSfx(id: PixelFxSfxId, volumeMultiplier: number, cooldownMs: number): boolean {
+    if (pixelfxAudio.play(id, volumeMultiplier)) {
+      this.lastOggAt.set(`px:${id}`, this.nowMs());
+      return true;
+    }
+    if (pixelfxAudio.isReady(id)) {
+      const prev = this.lastOggAt.get(`px:${id}`) ?? -Infinity;
+      if (this.nowMs() - prev < cooldownMs) return true;
+    }
+    return false;
+  }
+
+  private smoothGainTo(param: AudioParam, target: number, rampSec = 0.024): void {
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    const safeTarget = Math.max(0.0001, target);
+    const tc = Math.max(0.005, rampSec / 3);
+    try {
+      const current = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : safeTarget;
+      const holdable = param as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => AudioParam };
+      if (typeof holdable.cancelAndHoldAtTime === 'function') {
+        holdable.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(current, now);
+      }
+      param.setTargetAtTime(safeTarget, now, tc);
+    } catch {
+      try {
+        param.setTargetAtTime(safeTarget, now, tc);
+      } catch {
+        // Ignore closed/locked AudioParam races
+      }
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.masterGain = null;
+      this.bgmGain = null;
+      this.noiseBuffer = null;
+    }
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+      const now = this.ctx.currentTime;
+      const master = this.ctx.createGain();
+      master.gain.setValueAtTime(this.sfxVolume <= 0.001 ? 0.0001 : this.sfxVolume, now);
+      master.connect(this.ctx.destination);
+      this.masterGain = master;
+
+      const bgmBus = this.ctx.createGain();
+      bgmBus.gain.setValueAtTime(this.bgmPlaying ? 1 : 0.0001, now);
+      bgmBus.connect(master);
+      this.bgmGain = bgmBus;
     }
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      try {
+        const res = this.ctx.resume();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {});
+        }
+      } catch {
+        // Ignore autoplay lock errors
+      }
     }
     return this.ctx;
   }
@@ -94,32 +186,46 @@ class PixelSoundEngine {
     duration: number,
     type: OscillatorType = 'triangle',
     volume = 0.07,
-    delay = 0
+    delay = 0,
+    targetBus?: AudioNode | null
   ) {
     if (this.sfxVolume <= 0.001) return;
-    const scaledVolume = volume * this.sfxVolume;
-    if (scaledVolume <= 0.0002) return;
+    if (volume * this.sfxVolume <= 0.0002) return;
 
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state === 'closed') return;
 
-    const now = ctx.currentTime + delay;
+    const dest = targetBus ?? this.masterGain ?? ctx.destination;
+    const voiceVol = this.masterGain ? volume : volume * this.sfxVolume;
+    const safeFreq = Math.max(20, Math.min(20000, Number.isFinite(freq) ? freq : 440));
+    const safeDur = Math.max(0.015, duration);
+    const now = ctx.currentTime + Math.max(0, delay);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(safeFreq, now);
 
-    const startGain = Math.max(0.00005, Math.min(0.0008, scaledVolume * 0.1));
-    const endGain = Math.max(0.00005, Math.min(0.0006, scaledVolume * 0.05));
+    const attack = Math.min(0.015, Math.max(0.004, safeDur * 0.25));
+    const startGain = Math.max(0.00005, Math.min(0.0008, voiceVol * 0.1));
+    const endGain = Math.max(0.00005, Math.min(0.0006, voiceVol * 0.05));
 
     gain.gain.setValueAtTime(startGain, now);
-    gain.gain.linearRampToValueAtTime(scaledVolume, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(endGain, now + duration);
+    gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
+    gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
+    gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(dest);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(now + safeDur + 0.02);
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -145,28 +251,40 @@ class PixelSoundEngine {
     delay = 0
   ) {
     if (this.sfxVolume <= 0.001) return;
-    const scaledVolume = volume * this.sfxVolume;
-    if (scaledVolume <= 0.0002) return;
+    if (volume * this.sfxVolume <= 0.0002) return;
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state === 'closed') return;
 
-    const now = ctx.currentTime + delay;
+    const dest = this.masterGain ?? ctx.destination;
+    const voiceVol = this.masterGain ? volume : volume * this.sfxVolume;
+    const safeDur = Math.max(0.015, duration);
+    const now = ctx.currentTime + Math.max(0, delay);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(20, startFreq), now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    osc.frequency.setValueAtTime(Math.max(20, Math.min(20000, startFreq)), now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(20000, endFreq)), now + safeDur);
 
-    const startGain = Math.max(0.00005, Math.min(0.0008, scaledVolume * 0.1));
-    const endGain = Math.max(0.00005, Math.min(0.0006, scaledVolume * 0.05));
+    const attack = Math.min(0.014, Math.max(0.004, safeDur * 0.25));
+    const startGain = Math.max(0.00005, Math.min(0.0008, voiceVol * 0.1));
+    const endGain = Math.max(0.00005, Math.min(0.0006, voiceVol * 0.05));
     gain.gain.setValueAtTime(startGain, now);
-    gain.gain.linearRampToValueAtTime(scaledVolume, now + Math.min(0.014, duration * 0.25));
-    gain.gain.exponentialRampToValueAtTime(endGain, now + duration);
+    gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
+    gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
+    gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(dest);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(now + safeDur + 0.02);
   }
 
   private playFilteredNoise(
@@ -178,37 +296,55 @@ class PixelSoundEngine {
     delay = 0
   ) {
     if (this.sfxVolume <= 0.001) return;
-    const scaledVolume = volume * this.sfxVolume;
-    if (scaledVolume <= 0.0002) return;
+    if (volume * this.sfxVolume <= 0.0002) return;
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state === 'closed') return;
 
-    const now = ctx.currentTime + delay;
+    const dest = this.masterGain ?? ctx.destination;
+    const voiceVol = this.masterGain ? volume : volume * this.sfxVolume;
+    const safeDur = Math.max(0.015, duration);
+    const now = ctx.currentTime + Math.max(0, delay);
+    const buf = this.getNoiseBuffer(ctx);
     const src = ctx.createBufferSource();
-    src.buffer = this.getNoiseBuffer(ctx);
+    src.buffer = buf;
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
-    filter.frequency.setValueAtTime(freq, now);
-    filter.Q.setValueAtTime(q, now);
+    filter.frequency.setValueAtTime(Math.max(40, Math.min(18000, freq)), now);
+    filter.Q.setValueAtTime(Math.max(0.1, q), now);
 
     const gain = ctx.createGain();
-    const startGain = Math.max(0.00005, scaledVolume * 0.12);
-    const endGain = Math.max(0.00005, scaledVolume * 0.04);
+    const attack = Math.min(0.012, Math.max(0.003, safeDur * 0.2));
+    const startGain = Math.max(0.00005, voiceVol * 0.12);
+    const endGain = Math.max(0.00005, voiceVol * 0.04);
     gain.gain.setValueAtTime(startGain, now);
-    gain.gain.linearRampToValueAtTime(scaledVolume, now + Math.min(0.012, duration * 0.2));
-    gain.gain.exponentialRampToValueAtTime(endGain, now + duration);
+    gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
+    gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
+    gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
-    src.start(now);
-    src.stop(now + duration + 0.02);
+    gain.connect(dest);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+    const maxOffset = Math.max(0, buf.duration - safeDur - 0.03);
+    const offset = maxOffset > 0.01 ? Math.random() * maxOffset : 0;
+    src.start(now, offset);
+    src.stop(now + safeDur + 0.02);
   }
 
   public playClick() {
+    if (!this.canTrigger('ui_click', 30)) return;
     if (earshotAudio.play('ui_click', 0.92)) return;
-    this.playTone(587.33, 0.07, 'square', 0.035);
-    this.playTone(880, 0.08, 'triangle', 0.04, 0.04);
+    const j = this.pitchJitter(0.035);
+    this.playTone(587.33 * j, 0.07, 'square', 0.035);
+    this.playTone(880 * j, 0.08, 'triangle', 0.04, 0.04);
   }
 
   public playDoorOpen() {
@@ -227,8 +363,10 @@ class PixelSoundEngine {
   }
 
   public playLampSwitch(on: boolean) {
+    if (!this.canTrigger('lamp_switch', 35)) return;
     if (earshotAudio.play(on ? 'lamp_on' : 'lamp_off', 0.9)) return;
-    this.playTone(on ? 660 : 420, 0.06, 'square', 0.035);
+    const j = this.pitchJitter(0.03);
+    this.playTone((on ? 660 : 420) * j, 0.06, 'square', 0.035);
   }
 
   public playSleepChime() {
@@ -245,11 +383,13 @@ class PixelSoundEngine {
   }
 
   public playTavernClink() {
+    if (!this.canTrigger('tavern_clink', 45)) return;
     if (earshotAudio.play('tavern_clink', 0.95)) return;
     // Crisp glass clink with high harmonic overtones
-    this.playTone(1760, 0.14, 'sine', 0.045, 0);
-    this.playTone(2637, 0.18, 'sine', 0.036, 0.006);
-    this.playTone(3136, 0.12, 'triangle', 0.022, 0.012);
+    const j = this.pitchJitter(0.03);
+    this.playTone(1760 * j, 0.14, 'sine', 0.045, 0);
+    this.playTone(2637 * j, 0.18, 'sine', 0.036, 0.006);
+    this.playTone(3136 * j, 0.12, 'triangle', 0.022, 0.012);
   }
 
   public playHearthWarm() {
@@ -269,12 +409,14 @@ class PixelSoundEngine {
   }
 
   public playMagicSparkle() {
+    if (!this.canTrigger('magic_sparkle', 45)) return;
     if (earshotAudio.play('magic_sparkle', 0.92)) return;
     // Shimmering crystalline celesta arpeggio
-    this.playTone(1046.5, 0.12, 'sine', 0.036, 0);
-    this.playTone(1318.5, 0.14, 'sine', 0.036, 0.055);
-    this.playTone(1567.98, 0.16, 'triangle', 0.034, 0.11);
-    this.playTone(2093.0, 0.24, 'sine', 0.04, 0.165);
+    const j = this.pitchJitter(0.025);
+    this.playTone(1046.5 * j, 0.12, 'sine', 0.036, 0);
+    this.playTone(1318.5 * j, 0.14, 'sine', 0.036, 0.055);
+    this.playTone(1567.98 * j, 0.16, 'triangle', 0.034, 0.11);
+    this.playTone(2093.0 * j, 0.24, 'sine', 0.04, 0.165);
   }
 
   public playBossRoar() {
@@ -291,8 +433,13 @@ class PixelSoundEngine {
   }
 
   public playCoinPickup() {
+    if (!this.canTrigger('coin_pickup', 32)) return;
     if (earshotAudio.play('coin_jingle', 0.92)) return;
-    this.playPixelSfx('coin_collect', 0.9);
+    if (this.tryPixelSfx('coin_collect', 0.9, 55)) return;
+    // Crisp tactile coin sparkle fallback with organic micro-pitch variation
+    const j = this.pitchJitter(0.04);
+    this.playTone(987.77 * j, 0.065, 'triangle', 0.044, 0);
+    this.playTone(1318.51 * j, 0.12, 'sine', 0.048, 0.048);
   }
 
   public playChestOpen(rarity?: 'common' | 'fine' | 'epic' | 'legendary') {
@@ -351,6 +498,7 @@ class PixelSoundEngine {
   }
 
   public playShopBuy() {
+    if (!this.canTrigger('shop_buy', 45)) return;
     if (earshotAudio.play('shop_buy', 0.95)) return;
     this.playCoinPickup();
   }
@@ -361,6 +509,7 @@ class PixelSoundEngine {
   }
 
   public playEnemyPop() {
+    if (!this.canTrigger('enemy_pop', 32)) return;
     if (earshotAudio.play('enemy_pop', 0.9)) return;
     this.playHit();
   }
@@ -420,12 +569,14 @@ class PixelSoundEngine {
   }
 
   public playGachaCrank() {
+    if (!this.canTrigger('gacha_crank', 45)) return;
     if (earshotAudio.play('gacha_crank', 0.94)) return;
     // Mechanical ratchet crank ticks
-    this.playTone(460, 0.03, 'square', 0.038, 0);
-    this.playTone(540, 0.03, 'square', 0.038, 0.055);
-    this.playTone(640, 0.035, 'square', 0.04, 0.11);
-    this.playFilteredNoise(0.04, 'bandpass', 1800, 2.0, 0.03, 0.15);
+    const j = this.pitchJitter(0.03);
+    this.playTone(460 * j, 0.03, 'square', 0.038, 0);
+    this.playTone(540 * j, 0.03, 'square', 0.038, 0.055);
+    this.playTone(640 * j, 0.035, 'square', 0.04, 0.11);
+    this.playFilteredNoise(0.04, 'bandpass', 1800 * j, 2.0, 0.03, 0.15);
   }
 
   public playTrainWhistle() {
@@ -449,49 +600,57 @@ class PixelSoundEngine {
   /** Ascending 3-step melee combo slash with distinct Finisher (step 2) punch. */
   public playComboSlash(step: 0 | 1 | 2) {
     if (this.sfxVolume <= 0.001) return;
+    if (!this.canTrigger('combo_slash', 28)) return;
+    const j = this.pitchJitter(0.035);
     if (step === 0) {
-      this.playPitchSweep(540, 250, 0.068, 'sawtooth', 0.038, 0);
-      this.playFilteredNoise(0.055, 'bandpass', 1900, 1.4, 0.035, 0);
+      this.playPitchSweep(540 * j, 250 * j, 0.068, 'sawtooth', 0.038, 0);
+      this.playFilteredNoise(0.055, 'bandpass', 1900 * j, 1.4, 0.035, 0);
       return;
     }
     if (step === 1) {
-      this.playPitchSweep(660, 310, 0.075, 'sawtooth', 0.044, 0);
-      this.playFilteredNoise(0.065, 'bandpass', 2400, 1.5, 0.04, 0);
-      this.playTone(880, 0.045, 'triangle', 0.024, 0.015);
+      this.playPitchSweep(660 * j, 310 * j, 0.075, 'sawtooth', 0.044, 0);
+      this.playFilteredNoise(0.065, 'bandpass', 2400 * j, 1.5, 0.04, 0);
+      this.playTone(880 * j, 0.045, 'triangle', 0.024, 0.015);
       return;
     }
     // Step 2: Heavy 3rd-hit Finisher — wide crimson/gold arc + sub-bass thump + steel ring
-    this.playPitchSweep(860, 290, 0.115, 'sawtooth', 0.056, 0);
-    this.playPitchSweep(165, 68, 0.12, 'triangle', 0.062, 0);
-    this.playFilteredNoise(0.095, 'bandpass', 3000, 1.2, 0.052, 0);
-    this.playTone(1318.5, 0.13, 'sine', 0.038, 0.02);
+    this.playPitchSweep(860 * j, 290 * j, 0.115, 'sawtooth', 0.056, 0);
+    this.playPitchSweep(165 * j, 68 * j, 0.12, 'triangle', 0.062, 0);
+    this.playFilteredNoise(0.095, 'bandpass', 3000 * j, 1.2, 0.052, 0);
+    this.playTone(1318.5 * j, 0.13, 'sine', 0.038, 0.02);
   }
 
   /** High-clarity metallic impact pop for critical hits and finisher strikes. */
   public playCritImpact() {
     if (this.sfxVolume <= 0.001) return;
-    this.playPitchSweep(210, 72, 0.11, 'square', 0.058, 0);
-    this.playTone(1174.66, 0.11, 'triangle', 0.048, 0.008);
-    this.playTone(1760.0, 0.16, 'sine', 0.042, 0.022);
-    this.playFilteredNoise(0.06, 'highpass', 2800, 1.3, 0.042, 0);
+    if (!this.canTrigger('crit_impact', 35)) return;
+    const j = this.pitchJitter(0.035);
+    this.playPitchSweep(210 * j, 72 * j, 0.11, 'square', 0.058, 0);
+    this.playTone(1174.66 * j, 0.11, 'triangle', 0.048, 0.008);
+    this.playTone(1760.0 * j, 0.16, 'sine', 0.042, 0.022);
+    this.playFilteredNoise(0.06, 'highpass', 2800 * j, 1.3, 0.042, 0);
   }
 
   /** Crystalline time-dilation shimmer + sonic pop on Perfect Dash Dodge (极限闪避). */
   public playPerfectDodge() {
     if (this.sfxVolume <= 0.001) return;
-    this.playPitchSweep(880, 320, 0.08, 'sine', 0.05, 0);
-    this.playPitchSweep(440, 1480, 0.17, 'triangle', 0.054, 0.03);
-    this.playTone(1975.53, 0.24, 'sine', 0.046, 0.06);
-    this.playFilteredNoise(0.11, 'bandpass', 2600, 2.2, 0.036, 0);
+    if (!this.canTrigger('perfect_dodge', 55)) return;
+    const j = this.pitchJitter(0.025);
+    this.playPitchSweep(880 * j, 320 * j, 0.08, 'sine', 0.05, 0);
+    this.playPitchSweep(440 * j, 1480 * j, 0.17, 'triangle', 0.054, 0.03);
+    this.playTone(1975.53 * j, 0.24, 'sine', 0.046, 0.06);
+    this.playFilteredNoise(0.11, 'bandpass', 2600 * j, 2.2, 0.036, 0);
   }
 
   /** Resonant steel parry clang on pogo / counter-deflect. */
   public playParryClang() {
     if (this.sfxVolume <= 0.001) return;
-    this.playTone(1046.5, 0.16, 'square', 0.04, 0);
-    this.playTone(1567.98, 0.24, 'sine', 0.052, 0.01);
-    this.playTone(2349.32, 0.28, 'sine', 0.036, 0.02);
-    this.playFilteredNoise(0.05, 'highpass', 3600, 1.6, 0.045, 0);
+    if (!this.canTrigger('parry_clang', 40)) return;
+    const j = this.pitchJitter(0.03);
+    this.playTone(1046.5 * j, 0.16, 'square', 0.04, 0);
+    this.playTone(1567.98 * j, 0.24, 'sine', 0.052, 0.01);
+    this.playTone(2349.32 * j, 0.28, 'sine', 0.036, 0.02);
+    this.playFilteredNoise(0.05, 'highpass', 3600 * j, 1.6, 0.045, 0);
   }
 
   /** Expanding sub-bass shockwave + ominous phase roar for Boss P2/P3 awakening. */
@@ -519,8 +678,10 @@ class PixelSoundEngine {
   /** Crisp paper rustle for Story Backlog, Passport, and Codex page flips. */
   public playPageTurn() {
     if (this.sfxVolume <= 0.001) return;
-    this.playFilteredNoise(0.075, 'bandpass', 2700, 1.4, 0.038, 0);
-    this.playPitchSweep(620, 920, 0.045, 'triangle', 0.016, 0.02);
+    if (!this.canTrigger('page_turn', 35)) return;
+    const j = this.pitchJitter(0.035);
+    this.playFilteredNoise(0.075, 'bandpass', 2700 * j, 1.4, 0.038, 0);
+    this.playPitchSweep(620 * j, 920 * j, 0.045, 'triangle', 0.016, 0.02);
   }
 
   /** Warm 4-note secret arpeggio when discovering a cross-scene Friend Cameo Easter Egg. */
@@ -535,33 +696,34 @@ class PixelSoundEngine {
   /** Subtle throttled procedural footstep foley matched to ground surface. */
   public playFootstep(surface: FootstepSurface = 'grass') {
     if (this.sfxVolume <= 0.001) return;
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const now = this.nowMs();
     if (now - this.lastFootstepAt < 195) return;
     this.lastFootstepAt = now;
 
-    const jitter = 0.92 + Math.random() * 0.16;
+    const jitter = this.pitchJitter(0.045);
+    const vel = 0.92 + Math.random() * 0.16;
     switch (surface) {
       case 'wood':
-        this.playPitchSweep(175 * jitter, 98 * jitter, 0.042, 'triangle', 0.022, 0);
-        this.playFilteredNoise(0.028, 'bandpass', 900 * jitter, 1.6, 0.014, 0);
+        this.playPitchSweep(175 * jitter, 98 * jitter, 0.042, 'triangle', 0.022 * vel, 0);
+        this.playFilteredNoise(0.028, 'bandpass', 900 * jitter, 1.6, 0.014 * vel, 0);
         break;
       case 'stone':
-        this.playFilteredNoise(0.032, 'highpass', 1800 * jitter, 1.4, 0.02, 0);
-        this.playPitchSweep(280 * jitter, 150 * jitter, 0.032, 'triangle', 0.016, 0);
+        this.playFilteredNoise(0.032, 'highpass', 1800 * jitter, 1.4, 0.02 * vel, 0);
+        this.playPitchSweep(280 * jitter, 150 * jitter, 0.032, 'triangle', 0.016 * vel, 0);
         break;
       case 'sand':
-        this.playFilteredNoise(0.055, 'bandpass', 1500 * jitter, 0.9, 0.018, 0);
+        this.playFilteredNoise(0.055, 'bandpass', 1500 * jitter, 0.9, 0.018 * vel, 0);
         break;
       case 'snow':
-        this.playFilteredNoise(0.062, 'bandpass', 2600 * jitter, 1.1, 0.022, 0);
+        this.playFilteredNoise(0.062, 'bandpass', 2600 * jitter, 1.1, 0.022 * vel, 0);
         break;
       case 'water':
-        this.playFilteredNoise(0.075, 'bandpass', 1350 * jitter, 1.2, 0.026, 0);
-        this.playPitchSweep(420 * jitter, 260 * jitter, 0.05, 'sine', 0.014, 0.01);
+        this.playFilteredNoise(0.075, 'bandpass', 1350 * jitter, 1.2, 0.026 * vel, 0);
+        this.playPitchSweep(420 * jitter, 260 * jitter, 0.05, 'sine', 0.014 * vel, 0.01);
         break;
       case 'grass':
       default:
-        this.playFilteredNoise(0.044, 'bandpass', 1200 * jitter, 1.0, 0.016, 0);
+        this.playFilteredNoise(0.044, 'bandpass', 1200 * jitter, 1.0, 0.016 * vel, 0);
         break;
     }
   }
@@ -582,45 +744,56 @@ class PixelSoundEngine {
   }
 
   public playSlash() {
-    if (pixelfxAudio.play('sword_slash', 0.9)) return;
-    this.playTone(460, 0.05, 'sawtooth', 0.035, 0);
-    this.playTone(260, 0.06, 'triangle', 0.03, 0.025);
+    if (!this.canTrigger('slash', 32)) return;
+    if (this.tryPixelSfx('sword_slash', 0.9, 65)) return;
+    const j = this.pitchJitter(0.04);
+    this.playTone(460 * j, 0.05, 'sawtooth', 0.035, 0);
+    this.playTone(260 * j, 0.06, 'triangle', 0.03, 0.025);
   }
 
   public playHit() {
-    if (pixelfxAudio.play('hit_spark', 0.9)) return;
-    this.playTone(150, 0.08, 'square', 0.055, 0);
-    this.playTone(95, 0.1, 'sawtooth', 0.05, 0.03);
+    if (!this.canTrigger('hit', 30)) return;
+    if (this.tryPixelSfx('hit_spark', 0.9, 65)) return;
+    const j = this.pitchJitter(0.042);
+    this.playTone(150 * j, 0.08, 'square', 0.055, 0);
+    this.playTone(95 * j, 0.1, 'sawtooth', 0.05, 0.03);
   }
 
   public playJump() {
+    if (!this.canTrigger('jump', 45)) return;
     if (earshotAudio.play('jump_pop', 0.65)) return;
-    this.playTone(300, 0.06, 'triangle', 0.018, 0);
-    this.playTone(460, 0.07, 'triangle', 0.015, 0.035);
+    const j = this.pitchJitter(0.038);
+    this.playTone(300 * j, 0.06, 'triangle', 0.018, 0);
+    this.playTone(460 * j, 0.07, 'triangle', 0.015, 0.035);
   }
 
   public playDash() {
+    if (!this.canTrigger('dash', 45)) return;
     if (earshotAudio.play('dash_whoosh', 0.92)) return;
-    this.playTone(220, 0.09, 'sawtooth', 0.04, 0);
-    this.playTone(520, 0.08, 'sine', 0.04, 0.03);
+    const j = this.pitchJitter(0.035);
+    this.playTone(220 * j, 0.09, 'sawtooth', 0.04, 0);
+    this.playTone(520 * j, 0.08, 'sine', 0.04, 0.03);
   }
 
   public playHeal() {
-    if (pixelfxAudio.play('heal', 0.9)) return;
+    if (this.tryPixelSfx('heal', 0.9, 140)) return;
     this.playTone(523.25, 0.16, 'sine', 0.055, 0);
     this.playTone(659.25, 0.18, 'sine', 0.055, 0.1);
     this.playTone(783.99, 0.28, 'sine', 0.06, 0.2);
   }
 
   public playHurt() {
-    if (pixelfxAudio.play('blunt_hit', 0.9)) return;
-    this.playTone(180, 0.12, 'sawtooth', 0.065, 0);
-    this.playTone(110, 0.18, 'square', 0.055, 0.07);
+    if (!this.canTrigger('hurt', 45)) return;
+    if (this.tryPixelSfx('blunt_hit', 0.9, 75)) return;
+    const j = this.pitchJitter(0.04);
+    this.playTone(180 * j, 0.12, 'sawtooth', 0.065, 0);
+    this.playTone(110 * j, 0.18, 'square', 0.055, 0.07);
   }
 
   /** Cozy Undertale / Animal-Crossing style soft character voice blip for typewriter dialogues */
   public playDialogueBlip(speakerId?: string | null) {
-    if (this.sfxVolume <= 0) return;
+    if (this.sfxVolume <= 0.001) return;
+    if (!this.canTrigger('dialogue_blip', 28)) return;
     const key = (speakerId ?? '').toLowerCase();
     let baseFreq = 460;
     let wave: OscillatorType = 'triangle';
@@ -646,8 +819,7 @@ class PixelSoundEngine {
       baseFreq = 410;
       wave = 'sine';
     }
-    const jitter = (Math.random() - 0.5) * 44;
-    this.playTone(baseFreq + jitter, 0.042, wave, 0.026, 0);
+    this.playTone(baseFreq * this.pitchJitter(0.042), 0.042, wave, 0.026, 0);
   }
 
   public toggleBgm(): boolean {
@@ -661,8 +833,11 @@ class PixelSoundEngine {
 
   public startBgm() {
     if (this.bgmPlaying) return;
-    this.ensureContext();
+    const ctx = this.ensureContext();
     this.bgmPlaying = true;
+    if (ctx && this.bgmGain) {
+      this.smoothGainTo(this.bgmGain.gain, 1.0, 0.03);
+    }
     // Cozy pentatonic 8-bit music-box arpeggio (C major / A minor warm loop)
     const melody = [
       523.25, 659.25, 783.99, 659.25,
@@ -679,10 +854,11 @@ class PixelSoundEngine {
 
     const tick = () => {
       if (!this.bgmPlaying) return;
+      if (this.ctx && this.ctx.state !== 'running') return;
       const idx = this.bgmStep % melody.length;
-      this.playTone(melody[idx], 0.34, 'triangle', 0.042);
+      this.playTone(melody[idx], 0.34, 'triangle', 0.042, 0, this.bgmGain);
       if (bass[idx]) {
-        this.playTone(bass[idx], 0.52, 'sine', 0.035);
+        this.playTone(bass[idx], 0.52, 'sine', 0.035, 0, this.bgmGain);
       }
       this.bgmStep++;
     };
@@ -737,6 +913,9 @@ class PixelSoundEngine {
     if (this.bgmTimer !== null) {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
+    }
+    if (this.ctx && this.bgmGain && this.ctx.state !== 'closed') {
+      this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.03);
     }
   }
 }

@@ -468,3 +468,35 @@
   }
   .dungeon-room-title { top: auto; bottom: calc(50dvh + 28.125vw + 4px); }
 }
+
+/* Reduced-Motion Accessibility Guard: pause decorative infinite keyframe loops
+ * while preserving layout visibility and interactive feedback transitions. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .anim-smoke-1,
+  .anim-smoke-2,
+  .anim-smoke-3,
+  .anim-cloud-slow,
+  .anim-cloud-fast,
+  .anim-sway,
+  .anim-twinkle,
+  .anim-firefly,
+  .anim-float-up,
+  .anim-spin-vinyl,
+  .anim-rain,
+  .anim-cat-tail,
+  .anim-cat-tail-fast,
+  .anim-steam,
+  .anim-pulse-soft,
+  .anim-screen,
+  .anim-bob,
+  .anim-flame,
+  .anim-water,
+  .anim-walk,
+  .anim-style-rainbow {
+    animation: none;
+  }
+}

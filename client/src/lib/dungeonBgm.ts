@@ -66,6 +66,7 @@ class DungeonBgmEngine {
   private muted = false;
   private volume = 0.5;
   private isRunning = false;
+  private gestureHooked = false;
   private listeners = new Set<(info: ActiveBgmStatus) => void>();
 
   constructor() {
@@ -194,9 +195,37 @@ class DungeonBgmEngine {
     return Math.min(1.2, Math.max(0.12, this.volume * 1.25));
   }
 
+  private hookFirstUserGesture(): void {
+    if (this.gestureHooked || typeof window === 'undefined') return;
+    const nav = typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean; isActive?: boolean } })
+      : null;
+    if (nav?.userActivation?.hasBeenActive || nav?.userActivation?.isActive) return;
+
+    this.gestureHooked = true;
+    const onGesture = () => {
+      window.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+      window.removeEventListener('touchstart', onGesture, true);
+      this.gestureHooked = false;
+      this.unlock();
+    };
+    window.addEventListener('pointerdown', onGesture, true);
+    window.addEventListener('keydown', onGesture, true);
+    window.addEventListener('touchstart', onGesture, true);
+  }
+
   public unlock(): void {
-    this.player.unlock();
-    unlockInstanceAmbient();
+    try {
+      this.player.unlock();
+    } catch {
+      // Ignore autoplay lock errors
+    }
+    try {
+      unlockInstanceAmbient();
+    } catch {
+      // Ignore AudioContext lock errors
+    }
     if (
       this.desiredBiome &&
       (!this.isRunning ||
@@ -209,12 +238,22 @@ class DungeonBgmEngine {
 
   public setMuted(mute: boolean): void {
     this.muted = Boolean(mute);
-    try {
-      window.localStorage.setItem('dongdong_dungeon_bgm_muted', this.muted ? '1' : '0');
-    } catch {
-      // ignore
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('dongdong_dungeon_bgm_muted', this.muted ? '1' : '0');
+      } catch {
+        // ignore
+      }
     }
-    this.player.setMuted(this.muted, 0.16);
+    if (!this.muted) {
+      try {
+        this.player.unlock();
+        unlockInstanceAmbient();
+      } catch {
+        // Ignore autoplay lock errors
+      }
+    }
+    this.player.setMuted(this.muted, 0.14);
     setInstanceAmbientMuted(this.muted);
     if (!this.muted && this.desiredBiome && !this.isRunning) {
       this.setTrack(this.desiredBiome, this.desiredMood);
@@ -232,12 +271,14 @@ class DungeonBgmEngine {
   public setVolume(vol: number): void {
     if (!Number.isFinite(vol)) return;
     this.volume = Math.max(0.05, Math.min(1, vol));
-    try {
-      window.localStorage.setItem('dongdong_dungeon_bgm_vol', String(this.volume));
-    } catch {
-      // ignore
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('dongdong_dungeon_bgm_vol', String(this.volume));
+      } catch {
+        // ignore
+      }
     }
-    this.player.setVolume(this.volume, 0.1);
+    this.player.setVolume(this.volume, 0.08);
     syncInstanceAmbientVolume(this.getAmbientScale());
     this.emit();
   }
@@ -254,6 +295,7 @@ class DungeonBgmEngine {
       return;
     }
 
+    const safeCrossfade = Number.isFinite(crossfadeSec) ? Math.max(0.035, crossfadeSec) : 0.85;
     const customUrl = this.customTrackMap[key];
     const primaryUrl =
       customUrl || (EDITION.allowExternalAudio ? studioTrack.remoteUrl : studioTrack.fallbackLocalPath);
@@ -265,15 +307,16 @@ class DungeonBgmEngine {
     this.usingOfflineFallback = !customUrl && !EDITION.allowExternalAudio;
     this.isRunning = true;
 
-    this.player.setVolume(this.volume, 0.1);
-    this.player.setMuted(this.muted, 0.1);
+    this.hookFirstUserGesture();
+    this.player.setVolume(this.volume, 0.08);
+    this.player.setMuted(this.muted, 0.08);
     this.player.play(
       {
         id: customUrl ? `custom_${key}` : key,
         primaryUrl,
         fallbackUrl,
       },
-      crossfadeSec
+      safeCrossfade
     );
     setInstanceAmbientMuted(this.muted);
     startInstanceAmbient(resolveDungeonBiomeAmbient(biome), this.getAmbientScale());
@@ -281,11 +324,12 @@ class DungeonBgmEngine {
   }
 
   public stop(fadeSec = 0.4): void {
+    const safeFade = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.4;
     this.isRunning = false;
     this.desiredBiome = null;
     this.usingOfflineFallback = false;
-    this.player.stop(fadeSec);
-    stopInstanceAmbient(fadeSec);
+    this.player.stop(safeFade);
+    stopInstanceAmbient(safeFade);
     this.emit();
   }
 }

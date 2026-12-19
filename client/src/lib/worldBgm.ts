@@ -439,6 +439,16 @@ class WorldBgmEngine {
 
   private ensureAmbienceAudio(): boolean {
     if (typeof window === 'undefined') return false;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.ambienceGain = null;
+      this.nightMasterGain = null;
+      this.compressor = null;
+      this.analyser = null;
+      this.analyserBins = null;
+      this.whiteNoiseBuffer = null;
+      this.pinkNoiseBuffer = null;
+    }
     if (this.ctx) return true;
 
     const AudioCtx =
@@ -446,23 +456,29 @@ class WorldBgmEngine {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return false;
 
-    const ctx = new AudioCtx();
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioCtx();
+    } catch {
+      return false;
+    }
     this.ctx = ctx;
+    const now = ctx.currentTime;
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -17;
-    comp.knee.value = 20;
-    comp.ratio.value = 3.0;
-    comp.attack.value = 0.012;
-    comp.release.value = 0.22;
+    comp.threshold.setValueAtTime(-17, now);
+    comp.knee.setValueAtTime(20, now);
+    comp.ratio.setValueAtTime(3.0, now);
+    comp.attack.setValueAtTime(0.012, now);
+    comp.release.setValueAtTime(0.22, now);
     this.compressor = comp;
 
     const nightMaster = ctx.createGain();
-    nightMaster.gain.value = this.getEffectiveNightGain();
+    nightMaster.gain.setValueAtTime(this.getEffectiveNightGain(), now);
     this.nightMasterGain = nightMaster;
 
     const ambienceGain = ctx.createGain();
-    ambienceGain.gain.value = this.getEffectiveAmbienceGain();
+    ambienceGain.gain.setValueAtTime(this.getEffectiveAmbienceGain(), now);
     this.ambienceGain = ambienceGain;
 
     const analyser = ctx.createAnalyser();
@@ -481,21 +497,109 @@ class WorldBgmEngine {
     return true;
   }
 
+  private safeResumeAmbienceContext(onRunning?: () => void): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    if (ctx.state === 'running') {
+      onRunning?.();
+      return;
+    }
+    if (ctx.state === 'suspended') {
+      try {
+        const promise = ctx.resume();
+        if (promise && typeof promise.then === 'function') {
+          promise
+            .then(() => {
+              onRunning?.();
+            })
+            .catch(() => {
+              this.hookFirstUserGesture();
+            });
+        } else {
+          onRunning?.();
+        }
+      } catch {
+        this.hookFirstUserGesture();
+      }
+    }
+  }
+
+  private smoothGainTo(param: AudioParam, target: number, rampSec: number): void {
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    const safeTarget = Math.max(0.0001, target);
+    const dur = Math.max(0.018, rampSec);
+    const tc = Math.max(0.006, dur / 3);
+    try {
+      const current = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : safeTarget;
+      const holdable = param as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => AudioParam };
+      if (typeof holdable.cancelAndHoldAtTime === 'function') {
+        holdable.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(current, now);
+      }
+      param.setTargetAtTime(safeTarget, now, tc);
+    } catch {
+      try {
+        param.setTargetAtTime(safeTarget, now, tc);
+      } catch {
+        // Ignore closed/locked AudioParam races
+      }
+    }
+  }
+
+  private rampGainLinearTo(param: AudioParam, target: number, rampSec: number): void {
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    const safeTarget = Math.max(0.0001, target);
+    const dur = Math.max(0.025, rampSec);
+    try {
+      const current = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : safeTarget;
+      const holdable = param as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => AudioParam };
+      if (typeof holdable.cancelAndHoldAtTime === 'function') {
+        holdable.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(current, now);
+      }
+      param.linearRampToValueAtTime(safeTarget, now + dur);
+    } catch {
+      try {
+        param.setTargetAtTime(safeTarget, now, Math.max(0.008, dur / 3));
+      } catch {
+        // Ignore closed/locked AudioParam races
+      }
+    }
+  }
+
   private createWhiteNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
-    const length = Math.floor(ctx.sampleRate * seconds);
+    const length = Math.max(1024, Math.floor(ctx.sampleRate * seconds));
+    const fadeSamples = Math.min(Math.floor(length * 0.1), Math.floor(ctx.sampleRate * 0.12));
+    const total = length + fadeSamples;
+    const raw = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      raw[i] = Math.random() * 2 - 1;
+    }
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
-      data[i] = Math.random() * 2 - 1;
+      data[i] = raw[i];
+    }
+    // Equal-power wrap crossfade so looping noise never clicks at the loop seam
+    for (let i = 0; i < fadeSamples; i++) {
+      const t = i / fadeSamples;
+      data[i] = raw[i] * Math.sin(t * Math.PI * 0.5) + raw[length + i] * Math.cos(t * Math.PI * 0.5);
     }
     return buffer;
   }
 
   /** Paul Kellet's warm pink noise filter for gentle rain/fireplace/breeze ambience. */
   private createPinkNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
-    const length = Math.floor(ctx.sampleRate * seconds);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
+    const length = Math.max(1024, Math.floor(ctx.sampleRate * seconds));
+    const fadeSamples = Math.min(Math.floor(length * 0.1), Math.floor(ctx.sampleRate * 0.14));
+    const total = length + fadeSamples;
+    const raw = new Float32Array(total);
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
@@ -503,7 +607,7 @@ class WorldBgmEngine {
     let b4 = 0;
     let b5 = 0;
     let b6 = 0;
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < total; i++) {
       const white = Math.random() * 2 - 1;
       b0 = 0.99886 * b0 + white * 0.0555179;
       b1 = 0.99332 * b1 + white * 0.0750759;
@@ -511,8 +615,18 @@ class WorldBgmEngine {
       b3 = 0.86650 * b3 + white * 0.3104856;
       b4 = 0.55000 * b4 + white * 0.5329522;
       b5 = -0.7616 * b5 - white * 0.0168980;
-      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+      raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
       b6 = white * 0.115926;
+    }
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = raw[i];
+    }
+    // Equal-power wrap crossfade prevents subtle 4s loop boundary clicks
+    for (let i = 0; i < fadeSamples; i++) {
+      const t = i / fadeSamples;
+      data[i] = raw[i] * Math.sin(t * Math.PI * 0.5) + raw[length + i] * Math.cos(t * Math.PI * 0.5);
     }
     return buffer;
   }
@@ -536,21 +650,11 @@ class WorldBgmEngine {
     this.player.unlock();
     if (this.ambience !== 'off' || this.currentSky === 'night') {
       if (this.ensureAmbienceAudio() && this.ctx) {
-        if (this.ctx.state === 'suspended') {
-          this.ctx
-            .resume()
-            .then(() => {
-              this.syncNightAmbience();
-              this.syncAmbienceLayer();
-              this.emit();
-            })
-            .catch(() => {
-              this.hookFirstUserGesture();
-            });
-        } else {
+        this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
           this.syncAmbienceLayer();
-        }
+          this.emit();
+        });
       }
     }
     this.emit();
@@ -624,13 +728,10 @@ class WorldBgmEngine {
       this.ensureAmbienceAudio();
       if (this.ctx?.state === 'suspended') {
         this.hookFirstUserGesture();
-        this.ctx
-          .resume()
-          .then(() => {
-            this.syncNightAmbience();
-            this.syncAmbienceLayer();
-          })
-          .catch(() => {});
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience();
+          this.syncAmbienceLayer();
+        });
       }
     }
 
@@ -645,6 +746,11 @@ class WorldBgmEngine {
     this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.55);
     if (sky === 'night' && this.isPlaying) {
       this.ensureAmbienceAudio();
+      if (this.ctx?.state === 'suspended') {
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience();
+        });
+      }
     }
     this.syncNightAmbience();
     this.emit();
@@ -652,7 +758,7 @@ class WorldBgmEngine {
 
   public stop(fadeSec = 0.65): void {
     this.isPlaying = false;
-    const dur = Math.max(0.03, fadeSec);
+    const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.65;
     this.player.stop(dur);
     this.stopNightAmbience(dur);
     this.stopAmbienceLayer(dur);
@@ -669,10 +775,19 @@ class WorldBgmEngine {
     this.savePersistence();
     this.player.setMuted(this.muted, 0.12);
     setInstanceAmbientMuted(this.muted);
-    this.applyNightGain(0.08);
-    this.applyAmbienceGain(0.08);
-    this.syncNightAmbience();
-    this.syncAmbienceLayer();
+    if (!this.muted && this.isPlaying && (this.ambience !== 'off' || this.currentSky === 'night')) {
+      this.ensureAmbienceAudio();
+      if (this.ctx?.state === 'suspended') {
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience(0.035);
+          this.syncAmbienceLayer(0.035);
+        });
+      }
+    }
+    this.applyNightGain(0.035);
+    this.applyAmbienceGain(0.035);
+    this.syncNightAmbience(0.035);
+    this.syncAmbienceLayer(0.035);
     this.emit();
   }
 
@@ -681,8 +796,8 @@ class WorldBgmEngine {
     this.volume = clamp(v, 0, 1);
     this.savePersistence();
     this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.08);
-    this.applyNightGain(0.06);
-    this.syncNightAmbience();
+    this.applyNightGain(0.03);
+    this.syncNightAmbience(0.03);
     this.emit();
   }
 
@@ -694,14 +809,9 @@ class WorldBgmEngine {
     if (id !== 'off') {
       this.ensureAmbienceAudio();
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx
-          .resume()
-          .then(() => {
-            this.syncAmbienceLayer();
-          })
-          .catch(() => {
-            this.hookFirstUserGesture();
-          });
+        this.safeResumeAmbienceContext(() => {
+          this.syncAmbienceLayer();
+        });
       }
     }
 
@@ -714,8 +824,8 @@ class WorldBgmEngine {
     this.ambienceVolume = clamp(vol, 0, 1);
     this.savePersistence();
     syncInstanceAmbientVolume(this.ambienceVolume);
-    this.applyAmbienceGain(0.06);
-    this.syncAmbienceLayer();
+    this.applyAmbienceGain(0.03);
+    this.syncAmbienceLayer(0.03);
     this.emit();
   }
 
@@ -730,15 +840,10 @@ class WorldBgmEngine {
 
   private applyNightGain(rampSec: number): void {
     if (!this.ctx || !this.nightMasterGain) return;
-    const now = this.ctx.currentTime;
-    const target = this.getEffectiveNightGain();
-    const param = this.nightMasterGain.gain;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(Math.max(0.0001, param.value), now);
-    param.linearRampToValueAtTime(target, now + Math.max(0.02, rampSec));
+    this.smoothGainTo(this.nightMasterGain.gain, this.getEffectiveNightGain(), rampSec);
   }
 
-  private syncNightAmbience(): void {
+  private syncNightAmbience(gainRampSec = 0.2): void {
     const shouldPlayBed =
       this.isPlaying &&
       !this.muted &&
@@ -747,7 +852,7 @@ class WorldBgmEngine {
       this.ctx?.state === 'running';
 
     if (shouldPlayBed) {
-      this.applyNightGain(0.2);
+      this.applyNightGain(gainRampSec);
       this.startNightAmbience();
     } else {
       this.stopNightAmbience(0.65);
@@ -764,9 +869,7 @@ class WorldBgmEngine {
 
     const now = this.ctx.currentTime;
     if (this.nightBedSource && this.nightBedGain) {
-      this.nightBedGain.gain.cancelScheduledValues(now);
-      this.nightBedGain.gain.setValueAtTime(Math.max(0.0001, this.nightBedGain.gain.value), now);
-      this.nightBedGain.gain.linearRampToValueAtTime(0.055, now + 1.2);
+      this.rampGainLinearTo(this.nightBedGain.gain, 0.055, 1.2);
       return;
     }
 
@@ -776,18 +879,18 @@ class WorldBgmEngine {
 
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = 320;
+    hp.frequency.setValueAtTime(320, now);
 
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 1150;
-    lp.Q.value = 0.65;
+    lp.frequency.setValueAtTime(1150, now);
+    lp.Q.setValueAtTime(0.65, now);
 
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
     lfo.type = 'sine';
-    lfo.frequency.value = 0.14;
-    lfoGain.gain.value = 260;
+    lfo.frequency.setValueAtTime(0.14, now);
+    lfoGain.gain.setValueAtTime(260, now);
     lfo.connect(lfoGain);
     lfoGain.connect(lp.frequency);
 
@@ -816,15 +919,12 @@ class WorldBgmEngine {
       this.nightBedStopTimer = null;
     }
 
-    const now = this.ctx.currentTime;
     const dur = Math.max(0.04, fadeSec);
     const gain = this.nightBedGain;
     const src = this.nightBedSource;
     const lfo = this.nightBedLfo;
 
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-    gain.gain.linearRampToValueAtTime(0.0001, now + dur);
+    this.rampGainLinearTo(gain.gain, 0.0001, dur);
 
     this.nightBedStopTimer = window.setTimeout(() => {
       this.nightBedStopTimer = null;
@@ -871,15 +971,10 @@ class WorldBgmEngine {
 
   private applyAmbienceGain(rampSec: number): void {
     if (!this.ctx || !this.ambienceGain) return;
-    const now = this.ctx.currentTime;
-    const target = this.getEffectiveAmbienceGain();
-    const param = this.ambienceGain.gain;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(Math.max(0.0001, param.value), now);
-    param.linearRampToValueAtTime(target, now + Math.max(0.02, rampSec));
+    this.smoothGainTo(this.ambienceGain.gain, this.getEffectiveAmbienceGain(), rampSec);
   }
 
-  private syncAmbienceLayer(): void {
+  private syncAmbienceLayer(gainRampSec = 0.18): void {
     const shouldPlay =
       this.isPlaying &&
       !this.muted &&
@@ -892,7 +987,7 @@ class WorldBgmEngine {
       return;
     }
 
-    this.applyAmbienceGain(0.18);
+    this.applyAmbienceGain(gainRampSec);
 
     const preset = this.ambience as Exclude<TownAmbienceId, 'off'>;
     if (
@@ -912,7 +1007,7 @@ class WorldBgmEngine {
   }
 
   private stopAmbienceLayer(fadeSec: number): void {
-    this.applyAmbienceGain(Math.max(0.04, fadeSec));
+    this.applyAmbienceGain(Math.max(0.035, fadeSec));
     if (this.activeAmbienceRig) {
       this.teardownAmbienceRig(this.activeAmbienceRig, fadeSec);
       this.activeAmbienceRig = null;
@@ -930,11 +1025,7 @@ class WorldBgmEngine {
 
     const dur = Math.max(0.04, fadeSec);
     if (this.ctx) {
-      const now = this.ctx.currentTime;
-      const g = rig.rigGain.gain;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(Math.max(0.0001, g.value), now);
-      g.linearRampToValueAtTime(0.0001, now + dur);
+      this.rampGainLinearTo(rig.rigGain.gain, 0.0001, dur);
     }
 
     window.setTimeout(() => {
@@ -1005,23 +1096,23 @@ class WorldBgmEngine {
 
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 420;
+      hp.frequency.setValueAtTime(420, now);
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1850;
-      lp.Q.value = 0.6;
+      lp.frequency.setValueAtTime(1850, now);
+      lp.Q.setValueAtTime(0.6, now);
 
       const rainLfo = ctx.createOscillator();
       const rainLfoGain = ctx.createGain();
       rainLfo.type = 'sine';
-      rainLfo.frequency.value = 0.09;
-      rainLfoGain.gain.value = 280;
+      rainLfo.frequency.setValueAtTime(0.09, now);
+      rainLfoGain.gain.setValueAtTime(280, now);
       rainLfo.connect(rainLfoGain);
       rainLfoGain.connect(lp.frequency);
 
       const bedGain = ctx.createGain();
-      bedGain.gain.value = 0.56;
+      bedGain.gain.setValueAtTime(0.56, now);
 
       rainSrc.connect(hp);
       hp.connect(lp);
@@ -1034,11 +1125,11 @@ class WorldBgmEngine {
 
       const mistBp = ctx.createBiquadFilter();
       mistBp.type = 'bandpass';
-      mistBp.frequency.value = 3400;
-      mistBp.Q.value = 1.2;
+      mistBp.frequency.setValueAtTime(3400, now);
+      mistBp.Q.setValueAtTime(1.2, now);
 
       const mistGain = ctx.createGain();
-      mistGain.gain.value = 0.042;
+      mistGain.gain.setValueAtTime(0.042, now);
 
       mistSrc.connect(mistBp);
       mistBp.connect(mistGain);
@@ -1059,8 +1150,8 @@ class WorldBgmEngine {
 
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = 1750 + Math.random() * 2100;
-        bp.Q.value = 2.6 + Math.random() * 2.2;
+        bp.frequency.setValueAtTime(1750 + Math.random() * 2100, t);
+        bp.Q.setValueAtTime(2.6 + Math.random() * 2.2, t);
 
         const amp = this.ctx.createGain();
         const peak = 0.09 + Math.random() * 0.11;
@@ -1072,6 +1163,15 @@ class WorldBgmEngine {
         dropSrc.connect(bp);
         bp.connect(amp);
         amp.connect(rigGain);
+        dropSrc.onended = () => {
+          try {
+            dropSrc.disconnect();
+            bp.disconnect();
+            amp.disconnect();
+          } catch {
+            // Ignore cleanup errors
+          }
+        };
 
         dropSrc.start(t, Math.random() * 2.5, dur + 0.02);
         scheduleRigTimer(160 + Math.random() * 320, scheduleDroplet);
@@ -1084,25 +1184,25 @@ class WorldBgmEngine {
 
       const rumbleLp = ctx.createBiquadFilter();
       rumbleLp.type = 'lowpass';
-      rumbleLp.frequency.value = 240;
-      rumbleLp.Q.value = 0.75;
+      rumbleLp.frequency.setValueAtTime(240, now);
+      rumbleLp.Q.setValueAtTime(0.75, now);
 
       const flameLfo = ctx.createOscillator();
       const flameLfoGain = ctx.createGain();
       flameLfo.type = 'sine';
-      flameLfo.frequency.value = 0.22;
-      flameLfoGain.gain.value = 65;
+      flameLfo.frequency.setValueAtTime(0.22, now);
+      flameLfoGain.gain.setValueAtTime(65, now);
       flameLfo.connect(flameLfoGain);
       flameLfoGain.connect(rumbleLp.frequency);
 
       const rumbleGain = ctx.createGain();
-      rumbleGain.gain.value = 1.15;
+      rumbleGain.gain.setValueAtTime(1.15, now);
 
       const flickerLfo = ctx.createOscillator();
       const flickerGain = ctx.createGain();
       flickerLfo.type = 'sine';
-      flickerLfo.frequency.value = 0.65;
-      flickerGain.gain.value = 0.16;
+      flickerLfo.frequency.setValueAtTime(0.65, now);
+      flickerGain.gain.setValueAtTime(0.16, now);
       flickerLfo.connect(flickerGain);
       flickerGain.connect(rumbleGain.gain);
 
@@ -1116,11 +1216,11 @@ class WorldBgmEngine {
 
       const emberBp = ctx.createBiquadFilter();
       emberBp.type = 'bandpass';
-      emberBp.frequency.value = 520;
-      emberBp.Q.value = 0.9;
+      emberBp.frequency.setValueAtTime(520, now);
+      emberBp.Q.setValueAtTime(0.9, now);
 
       const emberGain = ctx.createGain();
-      emberGain.gain.value = 0.22;
+      emberGain.gain.setValueAtTime(0.22, now);
 
       emberSrc.connect(emberBp);
       emberBp.connect(emberGain);
@@ -1149,8 +1249,8 @@ class WorldBgmEngine {
 
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = 1900 + Math.random() * 2900;
-        bp.Q.value = 3.2 + Math.random() * 2.6;
+        bp.frequency.setValueAtTime(1900 + Math.random() * 2900, t);
+        bp.Q.setValueAtTime(3.2 + Math.random() * 2.6, t);
 
         const amp = this.ctx.createGain();
         const peak = 0.14 + Math.random() * 0.18;
@@ -1162,6 +1262,15 @@ class WorldBgmEngine {
         tickSrc.connect(bp);
         bp.connect(amp);
         amp.connect(rigGain);
+        tickSrc.onended = () => {
+          try {
+            tickSrc.disconnect();
+            bp.disconnect();
+            amp.disconnect();
+          } catch {
+            // Ignore cleanup errors
+          }
+        };
         tickSrc.start(t, Math.random() * 1.4, dur + 0.015);
 
         if (Math.random() < 0.34) {
@@ -1178,6 +1287,14 @@ class WorldBgmEngine {
 
           popOsc.connect(popAmp);
           popAmp.connect(rigGain);
+          popOsc.onended = () => {
+            try {
+              popOsc.disconnect();
+              popAmp.disconnect();
+            } catch {
+              // Ignore cleanup errors
+            }
+          };
           popOsc.start(t);
           popOsc.stop(t + 0.028);
         }
@@ -1199,23 +1316,23 @@ class WorldBgmEngine {
 
       const waveBp = ctx.createBiquadFilter();
       waveBp.type = 'bandpass';
-      waveBp.frequency.value = 620;
-      waveBp.Q.value = 0.85;
+      waveBp.frequency.setValueAtTime(620, now);
+      waveBp.Q.setValueAtTime(0.85, now);
 
       const waveGain = ctx.createGain();
-      waveGain.gain.value = 0.72;
+      waveGain.gain.setValueAtTime(0.72, now);
 
       const swellLfo = ctx.createOscillator();
       swellLfo.type = 'sine';
-      swellLfo.frequency.value = 0.11;
+      swellLfo.frequency.setValueAtTime(0.11, now);
 
       const freqLfoGain = ctx.createGain();
-      freqLfoGain.gain.value = 290;
+      freqLfoGain.gain.setValueAtTime(290, now);
       swellLfo.connect(freqLfoGain);
       freqLfoGain.connect(waveBp.frequency);
 
       const ampLfoGain = ctx.createGain();
-      ampLfoGain.gain.value = 0.24;
+      ampLfoGain.gain.setValueAtTime(0.24, now);
       swellLfo.connect(ampLfoGain);
       ampLfoGain.connect(waveGain.gain);
 
@@ -1229,19 +1346,19 @@ class WorldBgmEngine {
 
       const airBp = ctx.createBiquadFilter();
       airBp.type = 'bandpass';
-      airBp.frequency.value = 1650;
-      airBp.Q.value = 1.1;
+      airBp.frequency.setValueAtTime(1650, now);
+      airBp.Q.setValueAtTime(1.1, now);
 
       const airLfo = ctx.createOscillator();
       const airLfoGain = ctx.createGain();
       airLfo.type = 'sine';
-      airLfo.frequency.value = 0.075;
-      airLfoGain.gain.value = 420;
+      airLfo.frequency.setValueAtTime(0.075, now);
+      airLfoGain.gain.setValueAtTime(420, now);
       airLfo.connect(airLfoGain);
       airLfoGain.connect(airBp.frequency);
 
       const airGain = ctx.createGain();
-      airGain.gain.value = 0.22;
+      airGain.gain.setValueAtTime(0.22, now);
 
       airSrc.connect(airBp);
       airBp.connect(airGain);
@@ -1269,23 +1386,23 @@ class WorldBgmEngine {
 
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 480;
+      hp.frequency.setValueAtTime(480, now);
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1450;
-      lp.Q.value = 0.7;
+      lp.frequency.setValueAtTime(1450, now);
+      lp.Q.setValueAtTime(0.7, now);
 
       const windLfo = ctx.createOscillator();
       const windLfoGain = ctx.createGain();
       windLfo.type = 'sine';
-      windLfo.frequency.value = 0.1;
-      windLfoGain.gain.value = 260;
+      windLfo.frequency.setValueAtTime(0.1, now);
+      windLfoGain.gain.setValueAtTime(260, now);
       windLfo.connect(windLfoGain);
       windLfoGain.connect(lp.frequency);
 
       const hushGain = ctx.createGain();
-      hushGain.gain.value = 0.34;
+      hushGain.gain.setValueAtTime(0.34, now);
 
       hushSrc.connect(hp);
       hp.connect(lp);
@@ -1337,6 +1454,19 @@ class WorldBgmEngine {
         shimmer.connect(shimmerGain);
         shimmerGain.connect(amp);
         amp.connect(rigGain);
+
+        fundamental.onended = () => {
+          try {
+            fundamental.disconnect();
+            harmonic.disconnect();
+            shimmer.disconnect();
+            harmonicGain.disconnect();
+            shimmerGain.disconnect();
+            amp.disconnect();
+          } catch {
+            // Ignore cleanup errors
+          }
+        };
 
         fundamental.start(t);
         harmonic.start(t);
