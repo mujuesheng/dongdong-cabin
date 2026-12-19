@@ -62,7 +62,11 @@ interface RestoreResult {
 const BACKUP_APP_ID = 'dongdong-cabin';
 
 function isManagedSaveKey(key: string): boolean {
-  return key.startsWith('dongdong_') || key.startsWith('furry_town_');
+  return (
+    key.startsWith('dongdong_') ||
+    key.startsWith('furry_town_') ||
+    key.startsWith('lying_flat_bgm_')
+  );
 }
 
 const CATEGORY_META: Record<
@@ -103,13 +107,18 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_world_bgm_v1: { label: '世界背景音乐配置', category: 'character_decor' },
   dongdong_dungeon_bgm_muted: { label: '地牢音乐静音开关', category: 'character_decor' },
   dongdong_dungeon_bgm_vol: { label: '地牢音乐音量设置', category: 'character_decor' },
+  lying_flat_bgm_muted: { label: '猛鬼宿舍音乐静音开关', category: 'character_decor' },
+  lying_flat_bgm_volume: { label: '猛鬼宿舍音乐音量设置', category: 'character_decor' },
   dongdong_dungeon_keybinds_v1: { label: '地牢自定义键位方案', category: 'character_decor' },
   dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' },
   furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
   furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
 
   // 田园生活与收藏
-  furry_town_gameplay_loop_v1: { label: '小镇主线进度、繁荣建设与便当盒', category: 'pastoral_collection' },
+  furry_town_main_story_v1: { label: '星穹归航 36 幕主线剧情与三结局档案', category: 'pastoral_collection' },
+  furry_town_side_quests_v1: { label: '12 条亲友支线剧情完成进度', category: 'pastoral_collection' },
+  furry_town_world_lore_v1: { label: '12 枚大世界奇闻拾取收藏', category: 'pastoral_collection' },
+  furry_town_gameplay_loop_v1: { label: '小镇繁荣建设与便当盒状态', category: 'pastoral_collection' },
   furry_town_cameo_eggs_v1: { label: '小镇彩蛋与访客偶遇记录', category: 'pastoral_collection' },
   furry_town_friend_memories_v1: { label: '亲友回忆相簿与剧情节点', category: 'pastoral_collection' },
   dongdong_town_meta_v1: { label: '小镇蜂蜜币经济与扭蛋图鉴', category: 'pastoral_collection' },

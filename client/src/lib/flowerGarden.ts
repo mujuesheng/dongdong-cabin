@@ -168,7 +168,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'tulip_red',
     name: '绯红郁金香',
-    emoji: '🌷',
+    emoji: '◆',
     rarity: 'common',
     isBaseSeed: true,
     seedCost: 0,
@@ -187,7 +187,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'daisy_sun',
     name: '晨曦雏菊',
-    emoji: '🌼',
+    emoji: '◆',
     rarity: 'common',
     isBaseSeed: true,
     seedCost: 2,
@@ -195,7 +195,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 16,
     desc: '洁白小花瓣围着暖金花蕊，散发着阳光晒过棉被般的柔和清香。',
     flavor: '“数一数花瓣：今天会是大晴天、超级晴天，还是超绝大晴天？”',
-    recipeHint: '基础花种 · 2 🍯 即可直接播种',
+    recipeHint: '基础花种 · 2 蜂蜜币 即可直接播种',
     shape: 'daisy',
     petalColor: '#fef9c3',
     petalAccent: '#ffffff',
@@ -206,7 +206,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'bluebell',
     name: '蓝铃星花',
-    emoji: '💙',
+    emoji: '◆',
     rarity: 'common',
     isBaseSeed: true,
     seedCost: 4,
@@ -214,7 +214,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 20,
     desc: '微风拂过时会轻轻摇曳的铃铛小花，泛着晴空与山泉般的蔚蓝。',
     flavor: '“贴近花瓣仔细听，仿佛能听见森林风铃叮当响。”',
-    recipeHint: '基础花种 · 4 🍯 即可直接播种',
+    recipeHint: '基础花种 · 4 蜂蜜币 即可直接播种',
     shape: 'bluebell',
     petalColor: '#3b82f6',
     petalAccent: '#93c5fd',
@@ -225,7 +225,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'lily_moon',
     name: '月光百合',
-    emoji: '🤍',
+    emoji: '◆',
     rarity: 'common',
     isBaseSeed: true,
     seedCost: 5,
@@ -233,7 +233,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 22,
     desc: '花姿清雅的霜白色六瓣百合，傍晚时花蕊会浮起淡淡银白微光。',
     flavor: '“把月光叠进花瓣里，夜里的花房也会变得温柔明亮。”',
-    recipeHint: '基础花种 · 5 🍯 即可直接播种',
+    recipeHint: '基础花种 · 5 蜂蜜币 即可直接播种',
     shape: 'lily',
     petalColor: '#f8fafc',
     petalAccent: '#cbd5e1',
@@ -246,7 +246,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'sakura_lotus',
     name: '樱花雪莲',
-    emoji: '🌸',
+    emoji: '◆',
     rarity: 'rare',
     isBaseSeed: false,
     seedCost: 10,
@@ -254,7 +254,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 36,
     desc: '层叠粉白花瓣如春樱遇雪，散发清甜微凉的樱花果香。',
     flavor: '“一朵花里同时藏着三月的绯樱与初冬的初雪。”',
-    recipeHint: '杂交配方：🌷 绯红郁金香 + 🤍 月光百合',
+    recipeHint: '杂交配方： 绯红郁金香 + 月光百合',
     shape: 'lotus',
     petalColor: '#f472b6',
     petalAccent: '#fce7f3',
@@ -265,7 +265,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'star_lavender',
     name: '星空薰衣草',
-    emoji: '💜',
+    emoji: '◆',
     rarity: 'rare',
     isBaseSeed: false,
     seedCost: 10,
@@ -273,7 +273,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 34,
     desc: '紫罗兰花穗间点缀着细碎蓝星斑，插在床头能让好梦甜上加甜。',
     flavor: '“轻轻一摇就会落下一捧淡紫色的星尘香气。”',
-    recipeHint: '杂交配方：🌷 绯红郁金香 + 💙 蓝铃星花',
+    recipeHint: '杂交配方： 绯红郁金香 + 蓝铃星花',
     shape: 'lavender',
     petalColor: '#a855f7',
     petalAccent: '#ddd6fe',
@@ -284,7 +284,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'amber_sunflower',
     name: '琥珀向日葵',
-    emoji: '🧡',
+    emoji: '◆',
     rarity: 'rare',
     isBaseSeed: false,
     seedCost: 9,
@@ -292,7 +292,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 32,
     desc: '蜜糖橙与熔金交织的太阳花盘，像把整个下午三点的暖阳捧在手里。',
     flavor: '“萌宠最喜欢凑过来嗅它身上焦糖蜂蜜般的暖香味！”',
-    recipeHint: '杂交配方：🌼 晨曦雏菊 + 🌷 绯红郁金香',
+    recipeHint: '杂交配方： 晨曦雏菊 + 绯红郁金香',
     shape: 'sunflower',
     petalColor: '#f97316',
     petalAccent: '#facc15',
@@ -303,7 +303,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'mint_clover',
     name: '翡翠四叶草',
-    emoji: '🍀',
+    emoji: '◆',
     rarity: 'rare',
     isBaseSeed: false,
     seedCost: 11,
@@ -311,7 +311,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 40,
     desc: '通透如薄荷冰晶的罕见四叶幸运草，叶尖凝着一颗永不滑落的露珠。',
     flavor: '“找到第四片叶子的人，今天连扭蛋都会欧气爆棚！”',
-    recipeHint: '杂交配方：🌼 晨曦雏菊 + 💙 蓝铃星花',
+    recipeHint: '杂交配方： 晨曦雏菊 + 蓝铃星花',
     shape: 'clover',
     petalColor: '#10b981',
     petalAccent: '#a7f3d0',
@@ -324,7 +324,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'night_rose',
     name: '暗夜星玫瑰',
-    emoji: '🌹',
+    emoji: '◆',
     rarity: 'epic',
     isBaseSeed: false,
     seedCost: 22,
@@ -332,7 +332,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 68,
     desc: '绯紫天鹅绒花瓣边缘缀满银河亮粉，只由珍稀樱莲与星薰衣草共育而成。',
     flavor: '“在温室玻璃顶的暮光下，它像一颗盛放的深邃星云。”',
-    recipeHint: '高阶杂交：🌸 樱花雪莲 + 💜 星空薰衣草',
+    recipeHint: '高阶杂交： 樱花雪莲 + 星空薰衣草',
     shape: 'rose',
     petalColor: '#9f1239',
     petalAccent: '#c084fc',
@@ -343,7 +343,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'crystal_orchid',
     name: '晶辉水晶兰',
-    emoji: '💠',
+    emoji: '◆',
     rarity: 'epic',
     isBaseSeed: false,
     seedCost: 24,
@@ -351,7 +351,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 75,
     desc: '半透明冰蓝兰瓣折射出棱镜般的水光，宛若山谷精灵遗落的琉璃羽。',
     flavor: '“清澈得仿佛能看见花茎里流淌的晨曦泉水。”',
-    recipeHint: '高阶杂交：🍀 翡翠四叶草 + 💙 蓝铃星花（或 🤍 月光百合）',
+    recipeHint: '高阶杂交： 翡翠四叶草 + 蓝铃星花（或 月光百合）',
     shape: 'orchid',
     petalColor: '#06b6d4',
     petalAccent: '#cffafe',
@@ -364,7 +364,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'rainbow_glass',
     name: '彩虹琉璃花',
-    emoji: '🌈',
+    emoji: '◆',
     rarity: 'legendary',
     isBaseSeed: false,
     seedCost: 42,
@@ -372,7 +372,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 125,
     desc: '七色流光在晶莹像素花瓣间自然流转，是花房育种师梦寐以求的传世奇迹。',
     flavor: '“阳光穿过它的那一刻，整座小镇的屋檐都映出了彩虹！”',
-    recipeHint: '传说杂交：🌹 暗夜星玫瑰 + 💠 晶辉水晶兰',
+    recipeHint: '传说杂交： 暗夜星玫瑰 + 晶辉水晶兰',
     shape: 'rainbow',
     petalColor: '#ec4899',
     petalAccent: '#38bdf8',
@@ -383,7 +383,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
   {
     id: 'celestial_crown',
     name: '星穹黄金花',
-    emoji: '👑',
+    emoji: '◆',
     rarity: 'legendary',
     isBaseSeed: false,
     seedCost: 48,
@@ -391,7 +391,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     petXp: 150,
     desc: '冠冕造型的纯金星芒圣花，每片花瓣都凝结着太阳与银河的双重祝福。',
     flavor: '“传说只有最温柔的园丁，才能让星穹黄金花在窗台绽放。”',
-    recipeHint: '传说杂交：🧡 琥珀向日葵 + 🌈 彩虹琉璃花（或任意两种史诗/传说花卉）',
+    recipeHint: '传说杂交： 琥珀向日葵 + 彩虹琉璃花（或任意两种史诗/传说花卉）',
     shape: 'crown',
     petalColor: '#f59e0b',
     petalAccent: '#fef08a',
@@ -581,7 +581,7 @@ export function previewCrossPollination(
   const hintText = resolved.isExactHybrid
     ? isAlreadyDiscovered
       ? `已知杂交配方：${resolved.species.emoji} ${resolved.species.name}`
-      : '✨ 检测到隐藏杂交共鸣！立即授粉解锁全新稀有花卉！'
+      : '检测到隐藏杂交共鸣！立即授粉解锁全新稀有花卉！'
     : resolved.note;
 
   return {
@@ -827,7 +827,7 @@ export function plantFlowerInPot(
       costSpent: 0,
       coinsLeft: currentCoins,
       isNewDiscovery: false,
-      message: `蜜罐币不足（需要 ${species.seedCost} 🍯），先收获盛放花束赚点零花钱吧！`,
+      message: `蜜罐币不足（需要 ${species.seedCost} 蜂蜜币），先收获盛放花束赚点零花钱吧！`,
     };
   }
 
@@ -867,8 +867,8 @@ export function plantFlowerInPot(
     coinsLeft,
     isNewDiscovery,
     message: isNewDiscovery
-      ? `🌱 在 ${potIdx + 1} 号盆播下新图鉴「${species.emoji} ${species.name}」花芽！记得浇水促花哦～`
-      : `🌱 在 ${potIdx + 1} 号盆种下了「${species.emoji} ${species.name}」花芽！`,
+      ? `在 ${potIdx + 1} 号盆播下新图鉴「${species.emoji} ${species.name}」花芽！记得浇水促花哦～`
+      : `在 ${potIdx + 1} 号盆种下了「${species.emoji} ${species.name}」花芽！`,
   };
 }
 
@@ -930,10 +930,10 @@ export function waterFlowerPot(potIdx: number): WaterPotResult {
   });
 
   const message = justBloomed
-    ? `✨ 哇！${potIdx + 1} 号盆的「${species.emoji} ${species.name}」绚丽盛放啦！可以杂交或扎花束！`
+    ? `哇！${potIdx + 1} 号盆的「${species.emoji} ${species.name}」绚丽盛放啦！可以杂交或扎花束！`
     : refreshedSparkle
-      ? `💧 给盛放的「${species.emoji} ${species.name}」喷上了清凉晨雾，花瓣更加闪耀啦！`
-      : `💧 细心浇水后，「${species.emoji} ${species.name}」已长成饱满含苞状态！`;
+      ? `给盛放的「${species.emoji} ${species.name}」喷上了清凉晨雾，花瓣更加闪耀啦！`
+      : `细心浇水后，「${species.emoji} ${species.name}」已长成饱满含苞状态！`;
 
   return {
     ok: true,
@@ -1107,7 +1107,7 @@ export function crossPollinatePots(
       ? `已在 ${chosenEmptyIdx + 1} 号空盆种下花芽！`
       : '花架已满，已珍藏进你的花篮并点亮图鉴！';
   const bonusMsg =
-    discoveryBonusCoins > 0 ? `（新图鉴奖励 +${discoveryBonusCoins} 🍯）` : '';
+    discoveryBonusCoins > 0 ? `（新图鉴奖励 +${discoveryBonusCoins} 蜂蜜币）` : '';
 
   return {
     ok: true,
@@ -1122,8 +1122,8 @@ export function crossPollinatePots(
     discoveryBonusCoins,
     coinsLeft,
     message: isNew
-      ? `🎉 杂交奇迹！首次育出「${resultSpecies.emoji} ${resultSpecies.name}」！${locationMsg}${bonusMsg}`
-      : `✨ 花粉杂交成功！获得「${resultSpecies.emoji} ${resultSpecies.name}」，${locationMsg}`,
+      ? `杂交奇迹！首次育出「${resultSpecies.emoji} ${resultSpecies.name}」！${locationMsg}${bonusMsg}`
+      : `花粉杂交成功！获得「${resultSpecies.emoji} ${resultSpecies.name}」，${locationMsg}`,
   };
 }
 
@@ -1230,7 +1230,7 @@ export function harvestFlowerPot(
       petNewLevel: petState.level,
       petLevelUpGiftCoins: 0,
       petTitle: getPetLevelInfo(petState.xp).title,
-      message: `💐 精心扎好「${species.emoji} ${species.name}」花束售出，赚得 +${coinsEarned} 🍯！`,
+      message: `精心扎好「${species.emoji} ${species.name}」花束售出，赚得 +${coinsEarned} 蜂蜜币！`,
     };
   }
 
@@ -1278,8 +1278,8 @@ export function harvestFlowerPot(
     petLevelUpGiftCoins,
     petTitle: afterInfo.title,
     message: petLeveledUp
-      ? `🐾💖 萌宠收到「${species.emoji} ${species.name}」花束开心转圈！好感 +${species.petXp} XP，升至 Lv.${afterInfo.level}「${afterInfo.title}」！（附赠 +${totalCoinsEarned} 🍯）`
-      : `🐾💐 萌宠嗅着「${species.emoji} ${species.name}」花束蹭了蹭你！好感 +${species.petXp} XP，并叼回 +${petThankCoins} 🍯 幸运币！`,
+      ? ` 萌宠收到「${species.emoji} ${species.name}」花束开心转圈！好感 +${species.petXp} XP，升至 Lv.${afterInfo.level}「${afterInfo.title}」！（附赠 +${totalCoinsEarned} 蜂蜜币）`
+      : ` 萌宠嗅着「${species.emoji} ${species.name}」花束蹭了蹭你！好感 +${species.petXp} XP，并叼回 +${petThankCoins} 蜂蜜币 幸运币！`,
   };
 }
 

@@ -247,7 +247,7 @@ function getTimeOfDayWeatherTip(now: Date = new Date()): {
 const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   {
     id: 'dungeon',
-    emoji: '🐾',
+    emoji: '◆',
     title: '福瑞的地牢冒险',
     genre: '大型肉鸽',
     difficulty: '1-1 → 3-5 生态闯关',
@@ -260,7 +260,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'dorm',
-    emoji: '🌙',
+    emoji: '◆',
     title: '躺平发育·猛鬼宿舍',
     genre: '塔防 / 扮演鬼',
     difficulty: '经典 / 无尽 / 猎梦者模式',
@@ -273,7 +273,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'skyrunner3d',
-    emoji: '🌌',
+    emoji: '◆',
     title: '3D 星穹滑翔跑酷',
     genre: 'Three.js 3D',
     difficulty: '5 大宇宙生态渐进加速',
@@ -285,7 +285,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'rhythm',
-    emoji: '🎵',
+    emoji: '◆',
     title: '福瑞像素节奏大师',
     genre: '4 键音游',
     difficulty: '樱花漫步 → 夜市爵士 → 星穹终曲',
@@ -297,7 +297,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'breakout',
-    emoji: '🧱',
+    emoji: '◆',
     title: '霓虹像素打砖块',
     genre: '街机爽游',
     difficulty: '5 大关卡 + 机甲 Boss 墙 + 无尽',
@@ -309,7 +309,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'pinball',
-    emoji: '⚡',
+    emoji: '◆',
     title: '福瑞霓虹像素弹珠台',
     genre: '物理弹珠',
     difficulty: '3 大主题台面 + 3 球狂欢 Multiball',
@@ -321,7 +321,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'cipher',
-    emoji: '🔐',
+    emoji: '◆',
     title: '福瑞星穹机关密室',
     genre: '6 室硬核解谜',
     difficulty: '★ 点灯 → ★★★ 激光折射 → ★★★★★ 棱镜',
@@ -333,7 +333,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'liarsBar',
-    emoji: '🦊',
+    emoji: '◆',
     title: '福瑞骗子酒馆',
     genre: '心理博弈',
     difficulty: '新手桌 → 老千 → 赌王厅',
@@ -345,7 +345,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'landlord',
-    emoji: '🃏',
+    emoji: '◆',
     title: '福瑞欢乐斗地主',
     genre: '经典牌局',
     difficulty: '茶馆 → 精英 → 雀神擂台',
@@ -357,7 +357,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'pacman',
-    emoji: '👻',
+    emoji: '◆',
     title: '光追恐怖吃豆人',
     genre: '2D 光追',
     difficulty: '5 阶迷宫递进 + 无尽',
@@ -369,7 +369,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'minesweeper',
-    emoji: '💣',
+    emoji: '◆',
     title: '福瑞像素扫雷',
     genre: '益智解谜',
     difficulty: '萌新 → 森林 → 专家 → 噩梦',
@@ -381,7 +381,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'gomoku',
-    emoji: '♟️',
+    emoji: '◆',
     title: '福瑞星辰五子棋',
     genre: '棋圣 AI',
     difficulty: '柴犬学徒 → 银狐 → 玄猫棋圣',
@@ -393,7 +393,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'furry2048',
-    emoji: '🦊',
+    emoji: '◆',
     title: '福瑞萌宠 2048',
     genre: '进化合成',
     difficulty: '仓鼠 → 柯基 → 九尾狐 (2048) → 无尽',
@@ -405,7 +405,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'neonsnake',
-    emoji: '🐍',
+    emoji: '◆',
     title: '霓虹星穹贪吃蛇',
     genre: '传送狂飙',
     difficulty: '绒草牧场 → 传送门 → 赛博迷宫 → 星穹狂飙',
@@ -417,7 +417,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'memory',
-    emoji: '🃏',
+    emoji: '◆',
     title: '福瑞记忆翻牌大挑战',
     genre: '3D 翻牌',
     difficulty: '4×3 → 4×4 → 6×4 → 6×6 深渊',
@@ -429,7 +429,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'galaga',
-    emoji: '🛸',
+    emoji: '◆',
     title: '星穹像素弹幕防御战',
     genre: '弹幕射击',
     difficulty: '5 大舰队波次 + 暗影母舰 Boss',
@@ -441,7 +441,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'tetris',
-    emoji: '🧩',
+    emoji: '◆',
     title: '霓虹像素俄罗斯方块',
     genre: '经典消除',
     difficulty: 'Lv.1 休闲 → Lv.15 狂飙',
@@ -453,7 +453,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'archery',
-    emoji: '🏹',
+    emoji: '◆',
     title: '福瑞像素箭术大赛',
     genre: '物理弹道',
     difficulty: '5 轮风力递增 · 移动靶 & 气球',
@@ -465,7 +465,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'monopoly',
-    emoji: '🎲',
+    emoji: '◆',
     title: '福瑞大富翁·小镇环游',
     genre: '棋盘策略',
     difficulty: '轻松 12 轮 → 经典 16 轮 → 大亨 20 轮',
@@ -479,7 +479,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'whack',
-    emoji: '🔨',
+    emoji: '◆',
     title: '福瑞像素疾风打地鼠',
     genre: '反应狂潮',
     difficulty: '悠闲草地 → 夜市嘉年华 → 极速狂潮',
@@ -491,7 +491,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'mahjong',
-    emoji: '🀄',
+    emoji: '◆',
     title: '福瑞麻将连连看',
     genre: '立体消消',
     difficulty: '樱花 40 张 → 夜市 64 张 → 皇宫 88 张',
@@ -503,7 +503,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'racer',
-    emoji: '🏎️',
+    emoji: '◆',
     title: '霓虹星穹像素赛车',
     genre: 'OutRun 伪 3D',
     difficulty: '日落海滨 → 樱花山谷 → 赛博高架',
@@ -515,7 +515,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'csquiz',
-    emoji: '🧠',
+    emoji: '◆',
     title: '东东计科·刷题像素擂台',
     genre: '100 道期末真题',
     difficulty: 'OS / 计网 / C++ / 数逻 / 离散 / 高数线代等',
@@ -528,7 +528,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'blackjack',
-    emoji: '🃏',
+    emoji: '◆',
     title: '福瑞幸运 21 点茶馆',
     genre: '狐狸荷官',
     difficulty: '免费练习 / 10 / 25 / 50 蜜罐币',
@@ -540,7 +540,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'bubble',
-    emoji: '🫧',
+    emoji: '◆',
     title: '福瑞星光泡泡龙',
     genre: '折射连消',
     difficulty: '樱花 → 蜂巢 → 晶塔 → 城堡 + 无尽',
@@ -560,7 +560,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'os',
     subject: '操作系统 OS',
-    emoji: '⚙️',
+    emoji: '◆',
     headline: '死锁四大必要条件与银行家算法安全序列',
     summary: '互斥、占有并等待、不可剥夺、循环等待四者缺一不可；破坏任意一项即可预防死锁。',
     formula: 'Need[i] = Max[i] - Allocation[i]，寻找满足 Need[i] ≤ Work 的进程逐步回收资源',
@@ -572,7 +572,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'network',
     subject: '计算机网络',
-    emoji: '🌐',
+    emoji: '◆',
     headline: 'TCP 拥塞控制四阶段与慢开始门限变化',
     summary: '慢开始指数增长至 ssthresh 后转拥塞避免线性 +1；超时直接 cwnd=1，3 次冗余 ACK 走快恢复。',
     formula: '超时：ssthresh = cwnd/2, cwnd = 1 ｜ 快重传：ssthresh = cwnd/2, cwnd = ssthresh',
@@ -584,7 +584,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'cpp',
     subject: 'C++ 面向对象',
-    emoji: '💻',
+    emoji: '◆',
     headline: '多态虚析构函数与深拷贝“三/五法则”',
     summary: '通过基类指针 delete 派生类对象时，基类析构函数必须声明为 virtual，否则派生类资源泄漏。',
     formula: '动态绑定三要素：继承 + virtual 函数 + 基类指针/引用调用；析构顺序与构造严格相反',
@@ -596,7 +596,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'ds',
     subject: '数据结构与算法',
-    emoji: '🌳',
+    emoji: '◆',
     headline: '主定理、常见排序稳定性与最短路适用范围',
     summary: '归并/插入/冒泡/基数稳定；快排/堆排/希尔/选择不稳定。负权边不能用 Dijkstra，需用 Bellman-Ford / SPFA。',
     formula: 'Dijkstra + 最小堆：O((V+E)logV) ｜ 快速排序平均 O(nlogn)，有序最坏 O(n²)',
@@ -608,7 +608,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'dlogic',
     subject: '数字逻辑',
-    emoji: '🔌',
+    emoji: '◆',
     headline: '卡诺图化简“画圈三原则”与时序逻辑状态方程',
     summary: '画圈个数必须为 2^k，圈越少、单圈越大越简；无关项 (×) 可按需当 0 或 1 扩大包围圈。',
     formula: 'JK 触发器特征方程：Q* = J·Q̄ + K̄·Q ｜ 格雷码相邻编码仅 1 位变化可消冒险',
@@ -620,7 +620,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'discrete',
     subject: '离散数学',
-    emoji: '🔗',
+    emoji: '◆',
     headline: '等价关系划分、偏序哈斯图与欧拉/哈密顿图判据',
     summary: '等价关系满足自反、对称、传递；偏序关系满足自反、反对称、传递。无向连通图有欧拉回路 ⇔ 全为偶度顶点。',
     formula: '握手定理：∑deg(v) = 2|E| ｜ 平面连通图欧拉公式：V - E + F = 2',
@@ -632,7 +632,7 @@ const DAILY_CS_REVIEW_TIPS: readonly DailyCSReviewTip[] = [
   {
     id: 'math',
     subject: '高数与线性代数',
-    emoji: '📐',
+    emoji: '◆',
     headline: '特征值性质、矩阵相似对角化与泰勒常用展开',
     summary: '实对称矩阵必可正交相似对角化，不同特征值对应的特征向量两两正交。',
     formula: '∑λᵢ = tr(A)，∏λᵢ = |A| ｜ 若 A 可逆，A⁻¹ 特征值为 1/λ，A* 特征值为 |A|/λ',

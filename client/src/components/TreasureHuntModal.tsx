@@ -23,16 +23,16 @@ export interface TreasureHuntModalProps {
 }
 
 const SYMBOL_LABELS: Readonly<Record<TreasureSymbol, string>> = {
-  '🌸': '樱花',
-  '🚂': '列车',
-  '🏮': '灯火',
-  '🌿': '花房',
-  '🌙': '弯月',
-  '⭐': '星辰',
+  [TREASURE_SYMBOLS[0]]: '樱花',
+  [TREASURE_SYMBOLS[1]]: '列车',
+  [TREASURE_SYMBOLS[2]]: '灯火',
+  [TREASURE_SYMBOLS[3]]: '花房',
+  [TREASURE_SYMBOLS[4]]: '弯月',
+  [TREASURE_SYMBOLS[5]]: '星辰',
 };
 
 const ORDER_BADGES = ['线索 ①', '线索 ②', '线索 ③', '线索 ④'] as const;
-const DEFAULT_UNSOLVED_DIAL: readonly number[] = [4, 5, 4, 5]; // ['🌙', '⭐', '🌙', '⭐']
+const DEFAULT_UNSOLVED_DIAL: readonly number[] = [4, 5, 4, 5]; // ['', '', '', '']
 
 function getSolvedDialIndices(): number[] {
   return TREASURE_LOCK_SEQUENCE.map((sym) => {
@@ -180,7 +180,7 @@ export function TreasureHuntModal({
         type: 'success',
         text: result.alreadySolved
           ? '星穹秘宝机关已开启，星辉依然在花房深处闪耀！'
-          : `星穹四象共鸣成功！开启秘宝宝箱，获得 +${result.coinsEarned} 🍯 蜜罐币！`,
+          : `星穹四象共鸣成功！开启秘宝宝箱，获得 +${result.coinsEarned} 蜜罐币！`,
       });
       return;
     }
@@ -635,7 +635,7 @@ export function TreasureHuntModal({
                     <p className="mt-1 text-xs font-bold text-[#5e3519]">
                       {justSolvedCoins && justSolvedCoins > 0
                         ? `恭喜解开四地联动星穹机关！+${justSolvedCoins} 蜜罐币已存入小镇钱包（当前余额：${walletCoins}）！`
-                        : `你已成功破译四地星穹铭文（🌸 → 🚂 → 🏮 → 🌿）并获得 +${TREASURE_REWARD_COINS} 蜜罐币秘宝奖励！`}
+                        : `你已成功破译四地星穹铭文（ → → → ）并获得 +${TREASURE_REWARD_COINS} 蜜罐币秘宝奖励！`}
                     </p>
                     {huntState.solvedAt && (
                       <p className="mt-0.5 text-[11px] font-bold text-[#754a26]">

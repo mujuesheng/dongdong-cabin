@@ -578,7 +578,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
       triggerPotAnim(potIdx, 'plant');
       pushToast(
         res.isNewDiscovery ? 'discovery' : 'info',
-        res.isNewDiscovery ? '🌱 新花卉入盆！' : '🌱 播种成功',
+        res.isNewDiscovery ? '新花卉入盆！' : '播种成功',
         res.message,
         res.species?.rarity
       );
@@ -604,10 +604,10 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
       pushToast(
         res.justBloomed ? 'bloom' : 'water',
         res.justBloomed
-          ? '🌺 花朵绚丽盛放！'
+          ? '花朵绚丽盛放！'
           : res.refreshedSparkle
-            ? '✨ 晨雾保鲜闪耀'
-            : '💧 细心浇水成长',
+            ? '晨雾保鲜闪耀'
+            : '细心浇水成长',
         res.message,
         res.species?.rarity
       );
@@ -669,7 +669,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
           setParentPotB(blooming[j].id);
           pushToast(
             'info',
-            '✨ 已锁定隐藏杂交组合！',
+            '已锁定隐藏杂交组合！',
             `已自动选入 ${blooming[i].id + 1} 号盆与 ${blooming[j].id + 1} 号盆，快点击「立即花粉杂交」试试看！`
           );
           return;
@@ -736,7 +736,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
 
     pushToast(
       res.isNew ? 'discovery' : 'bloom',
-      res.isNew ? '🎉 发现全新杂交花卉！' : '✨ 花粉杂交成功！',
+      res.isNew ? '发现全新杂交花卉！' : '花粉杂交成功！',
       res.message,
       res.resultSpecies?.rarity
     );
@@ -757,7 +757,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
         soundEngine.playDoorOpen();
         pushToast(
           'sell',
-          `💰 花束售出 +${res.coinsEarned} 🍯`,
+          `花束售出 +${res.coinsEarned} 蜂蜜币`,
           res.message,
           res.species?.rarity
         );
@@ -770,8 +770,8 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
         pushToast(
           'pet',
           res.petLeveledUp
-            ? `🐾 萌宠升级至 Lv.${res.petNewLevel}！`
-            : `🐾 萌宠好感 +${res.petXpGained} XP`,
+            ? `萌宠升级至 Lv.${res.petNewLevel}！`
+            : `萌宠好感 +${res.petXpGained} XP`,
           res.message,
           res.species?.rarity
         );
@@ -785,7 +785,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
       soundEngine.playClick();
       const next = clearFlowerPot(potIdx);
       setGarden(next);
-      pushToast('info', '🧺 已清理花盆', `${potIdx + 1} 号陶盆已腾空，可以播种新花啦。`);
+      pushToast('info', '已清理花盆', `${potIdx + 1} 号陶盆已腾空，可以播种新花啦。`);
     },
     [pushToast]
   );

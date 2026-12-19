@@ -507,7 +507,7 @@ export function FurryClassSelectModal({
           })}
           </div>
 
-          {/* ⛓️ 深渊束缚契约 (Hollow Knight Godhome Self-Imposed Bindings) */}
+          {/* 深渊束缚契约 (Hollow Knight Godhome Self-Imposed Bindings) */}
           <div className="border-t-2 border-[var(--px-ink)] bg-[#140e1d] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
@@ -698,7 +698,7 @@ export function FurryClassSelectModal({
             </div>
           </div>
 
-          {/* 🏆 深渊荣耀战绩 Compact Live Record Bar */}
+          {/* 深渊荣耀战绩 Compact Live Record Bar */}
           <div className="border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="px-plate inline-flex items-center gap-1 text-[10px] sm:text-[11px]">

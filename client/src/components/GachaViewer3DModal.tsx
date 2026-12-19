@@ -54,7 +54,7 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
   cozy: {
     id: 'cozy',
     label: '暖木书房',
-    emoji: '🔥',
+    emoji: '◆',
     bgStyle:
       'radial-gradient(circle at 50% 35%, #5c3317 0%, #2d180c 58%, #160c07 100%)',
     keyColor: 0xffd194,
@@ -78,7 +78,7 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
   cyber: {
     id: 'cyber',
     label: '赛博霓虹',
-    emoji: '⚡',
+    emoji: '◆',
     bgStyle:
       'radial-gradient(circle at 50% 32%, #1d1448 0%, #0d102b 58%, #060714 100%)',
     keyColor: 0xe0f2fe,
@@ -102,7 +102,7 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
   sakura: {
     id: 'sakura',
     label: '樱花星夜',
-    emoji: '🌸',
+    emoji: '◆',
     bgStyle:
       'radial-gradient(circle at 50% 30%, #4d2254 0%, #27133a 56%, #120921 100%)',
     keyColor: 0xffd1e6,
@@ -2241,7 +2241,7 @@ export function GachaViewer3DModal({
                     autoSpin ? '!border-emerald-300 !text-emerald-200' : ''
                   }`}
                 >
-                  <span>🔄 自动旋转</span>
+                  <span>自动旋转</span>
                 </button>
                 <button
                   type="button"
@@ -2266,7 +2266,7 @@ export function GachaViewer3DModal({
 
               {/* Bottom-left Interaction Hint */}
               <div className="pointer-events-none absolute bottom-2.5 left-3 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
-                🖱️ 拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放
+                 拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放
               </div>
             </div>
 
@@ -2296,7 +2296,7 @@ export function GachaViewer3DModal({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="text-lg">{isLocked ? '🔮' : activeItem.emoji}</span>
+                      <span className="text-lg">{isLocked ? '?' : activeItem.emoji}</span>
                       <h3 className="truncate text-sm font-black text-stone-100">
                         {activeItem.name}
                       </h3>
@@ -2320,7 +2320,7 @@ export function GachaViewer3DModal({
                           : 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200'
                       }`}
                     >
-                      {isLocked ? '🔒 未解锁' : `✓ 已拥有 ×${activeOwnedCount}`}
+                      {isLocked ? '未解锁' : `✓ 已拥有 ×${activeOwnedCount}`}
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-1 text-xs text-stone-300">
@@ -2434,7 +2434,7 @@ export function GachaViewer3DModal({
                           borderColor: owned ? rMeta.borderColor : '#3f3f46',
                         }}
                       >
-                        {owned ? item.emoji : '🔒'}
+                        {owned ? item.emoji : '◆'}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-bold text-stone-100">

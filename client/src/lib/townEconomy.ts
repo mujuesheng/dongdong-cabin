@@ -91,7 +91,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'brook_crucian',
     name: '小溪鲫鱼',
-    emoji: '🐟',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 1,
     coins: 6,
@@ -102,7 +102,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'sakura_tetra',
     name: '樱花灯鱼',
-    emoji: '🌸',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 1,
     coins: 8,
@@ -113,7 +113,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'moss_loach',
     name: '青苔泥鳅',
-    emoji: '🪱',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 1,
     coins: 7,
@@ -124,7 +124,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'honey_minnow',
     name: '蜜糖小鲤',
-    emoji: '🍯',
+    emoji: '蜂蜜币',
     rarity: 'common',
     difficulty: 2,
     coins: 9,
@@ -135,7 +135,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'silver_dace',
     name: '银纹溪鱼',
-    emoji: '🐠',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 2,
     coins: 10,
@@ -148,7 +148,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'stardew_koi',
     name: '绒溪锦鲤',
-    emoji: '🎏',
+    emoji: '◆',
     rarity: 'rare',
     difficulty: 2,
     coins: 18,
@@ -159,7 +159,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'blue_moon_puffer',
     name: '蓝月河豚',
-    emoji: '🐡',
+    emoji: '◆',
     rarity: 'rare',
     difficulty: 3,
     coins: 22,
@@ -170,7 +170,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'emerald_bass',
     name: '翡翠鲈鱼',
-    emoji: '🟢',
+    emoji: '◆',
     rarity: 'rare',
     difficulty: 3,
     coins: 20,
@@ -181,7 +181,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'coral_clownfish',
     name: '珊瑚小丑鱼',
-    emoji: '🧡',
+    emoji: '◆',
     rarity: 'rare',
     difficulty: 2,
     coins: 19,
@@ -192,7 +192,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'amber_trout',
     name: '琥珀山鳟',
-    emoji: '🍂',
+    emoji: '◆',
     rarity: 'rare',
     difficulty: 3,
     coins: 24,
@@ -205,7 +205,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'rainbow_angelfish',
     name: '彩虹神仙鱼',
-    emoji: '🌈',
+    emoji: '◆',
     rarity: 'epic',
     difficulty: 4,
     coins: 42,
@@ -216,7 +216,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'moonlight_jelly',
     name: '月光水母',
-    emoji: '🪼',
+    emoji: '◆',
     rarity: 'epic',
     difficulty: 4,
     coins: 46,
@@ -227,7 +227,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'golden_arowana',
     name: '黄金龙鱼',
-    emoji: '🐉',
+    emoji: '◆',
     rarity: 'epic',
     difficulty: 4,
     coins: 55,
@@ -238,7 +238,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'crimson_sakura_eel',
     name: '绯红樱花鳗',
-    emoji: '🌺',
+    emoji: '◆',
     rarity: 'epic',
     difficulty: 4,
     coins: 48,
@@ -251,7 +251,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'abyssal_star_eel',
     name: '深渊星鳗',
-    emoji: '🌌',
+    emoji: '◆',
     rarity: 'legendary',
     difficulty: 5,
     coins: 110,
@@ -262,7 +262,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'starry_kun_hatchling',
     name: '传说·星穹鲲幼崽',
-    emoji: '🐋',
+    emoji: '◆',
     rarity: 'legendary',
     difficulty: 5,
     coins: 150,
@@ -290,7 +290,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'sakura_onsen_duck',
     name: '樱花温泉小鸭',
-    emoji: '🐤',
+    emoji: '◆',
     rarity: 'common',
     desc: '头顶樱花瓣的圆滚滚泡澡小黄鸭，捏一下会发出啾啾声。',
     flavor: '“水温刚刚好，再泡五分钟！”',
@@ -298,7 +298,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'uji_matcha_cat_mug',
     name: '宇治抹茶猫杯',
-    emoji: '🍵',
+    emoji: '◆',
     rarity: 'common',
     desc: '猫耳造型的手绘陶器茶杯，盛热茶时猫胡须会慢慢变色。',
     flavor: '“苦尽甘来，适合配一块红豆鲷鱼烧。”',
@@ -306,7 +306,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'furry_taiyaki_charm',
     name: '福瑞鲷鱼烧挂坠',
-    emoji: '🧇',
+    emoji: '◆',
     rarity: 'common',
     desc: '夜市摊同款迷你软胶挂饰，甚至带着淡淡的焦糖奶香。',
     flavor: '“从尾巴开始吃还是从头开始吃呢？”',
@@ -314,7 +314,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'forest_ticket_bookmark',
     name: '森林站车票书签',
-    emoji: '🎫',
+    emoji: '◆',
     rarity: 'common',
     desc: '印着蒸汽小火车剪影的复刻硬纸票，背面写着东东森林站。',
     flavor: '“下一站，永不迷路的童话小镇。”',
@@ -322,7 +322,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'pixel_carrot_plush',
     name: '像素胡萝卜抱枕',
-    emoji: '🥕',
+    emoji: '◆',
     rarity: 'common',
     desc: '农场特产毛绒小挂件，绿色绒叶蓬松得像刚拔出泥土。',
     flavor: '“小兔子看到它眼睛会发光！”',
@@ -332,7 +332,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'corgi_instructor_doll',
     name: '柯基教官公仔',
-    emoji: '🐶',
+    emoji: '◆',
     rarity: 'rare',
     desc: '戴着小哨子与训练帽的短腿柯基公仔，表情严肃却很软萌。',
     flavor: '“全体都有！立正、摇尾巴、向右看齐！”',
@@ -340,7 +340,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'dongdong_fox_figure',
     name: '东东小狐狸手办',
-    emoji: '🦊',
+    emoji: '◆',
     rarity: 'rare',
     desc: '东东小屋限定涂装手办，毛绒大尾巴自带底座防滑垫。',
     flavor: '“欢迎常来东东的小屋做客呀！”',
@@ -348,7 +348,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'dream_hunter_chibi_charm',
     name: '猛鬼猎梦者Q版挂件',
-    emoji: '👻',
+    emoji: '◆',
     rarity: 'rare',
     desc: '三头身萌化版猎梦者挂件，凶巴巴的小爪子其实软绵绵的。',
     flavor: '“今晚十点准时敲门……记得多升级几级铁门！”',
@@ -356,7 +356,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'ramen_fox_apron_cat',
     name: '狐狸拉面店招财猫',
-    emoji: '🍜',
+    emoji: '◆',
     rarity: 'rare',
     desc: '系着红白围裙、端着豚骨拉面的招财小猫，右手会轻轻摆动。',
     flavor: '“老板！加一份溏心蛋和双倍笋干！”',
@@ -364,7 +364,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'starlight_bunny_lamp',
     name: '绒兔小夜灯',
-    emoji: '🐰',
+    emoji: '◆',
     rarity: 'rare',
     desc: '抱着弯月的柔光小夜灯，晚上摆在床头安心又温暖。',
     flavor: '“愿你今晚做个甜丝丝的像素梦。”',
@@ -374,7 +374,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'terraria_stardust_dragon',
     name: '云霄龙玩偶',
-    emoji: '🐲',
+    emoji: '◆',
     rarity: 'epic',
     desc: '内置可弯曲骨架的湛蓝星尘龙长条玩偶，可缠绕在显示器上。',
     flavor: '“召唤栏位 +1，守护你的每一场像素冒险！”',
@@ -382,7 +382,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'golden_pixel_trophy',
     name: '黄金像素奖杯',
-    emoji: '🏆',
+    emoji: '◆',
     rarity: 'epic',
     desc: '8-bit 方块质感电镀金杯，底座刻着“小镇全能达人”。',
     flavor: '“种田、钓鱼、泡汤、电玩，我全都要！”',
@@ -390,7 +390,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'mini_neon_arcade_model',
     name: '迷你霓虹街机模型',
-    emoji: '🕹️',
+    emoji: '◆',
     rarity: 'epic',
     desc: '夜市电玩亭按 1:12 还原的发光模型，摇杆竟然真的能掰动。',
     flavor: '“再来一币！这次绝对一命通关！”',
@@ -398,7 +398,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'moon_shiba_wizard',
     name: '月影柴犬巫师偶',
-    emoji: '🧙',
+    emoji: '◆',
     rarity: 'epic',
     desc: '戴着星月尖顶帽的柴犬大法师，法杖顶端嵌着夜光树脂珠。',
     flavor: '“汪呜——赐予你今日欧气满满的祝福！”',
@@ -408,7 +408,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'celestial_cat_snowglobe',
     name: '传说·星穹神猫水晶球',
-    emoji: '🔮',
+    emoji: '◆',
     rarity: 'legendary',
     desc: '摇晃后会飘起金紫星沙的绝版水晶球，球内沉睡着星穹神猫。',
     flavor: '“据说凝视它十秒，下一发扭蛋也会听见星光的回响。”',
@@ -416,7 +416,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
   {
     id: 'eternal_dongdong_crown',
     name: '传说·永恒东东金皇冠',
-    emoji: '👑',
+    emoji: '◆',
     rarity: 'legendary',
     desc: '镶嵌七彩像素宝石的迷你镇长皇冠，扭蛋机里的头号隐藏款！',
     flavor: '“恭喜！你已成为东东小镇认证的闪耀荣誉镇长！”',
@@ -441,7 +441,7 @@ export const FARM_CROPS: readonly FarmCropDef[] = [
   {
     id: 'sweet_strawberry',
     name: '甜草莓',
-    emoji: '🍓',
+    emoji: '◆',
     seedCost: 4,
     sellCoins: 11,
     growthSteps: 2,
@@ -450,7 +450,7 @@ export const FARM_CROPS: readonly FarmCropDef[] = [
   {
     id: 'sunflower',
     name: '向日葵',
-    emoji: '🌻',
+    emoji: '◆',
     seedCost: 6,
     sellCoins: 16,
     growthSteps: 3,
@@ -459,7 +459,7 @@ export const FARM_CROPS: readonly FarmCropDef[] = [
   {
     id: 'crunchy_carrot',
     name: '胡萝卜',
-    emoji: '🥕',
+    emoji: '◆',
     seedCost: 3,
     sellCoins: 9,
     growthSteps: 2,
@@ -468,7 +468,7 @@ export const FARM_CROPS: readonly FarmCropDef[] = [
   {
     id: 'golden_pumpkin',
     name: '金南瓜',
-    emoji: '🎃',
+    emoji: '◆',
     seedCost: 12,
     sellCoins: 32,
     growthSteps: 4,
@@ -477,7 +477,7 @@ export const FARM_CROPS: readonly FarmCropDef[] = [
   {
     id: 'moon_blueberry',
     name: '月光蓝莓',
-    emoji: '🫐',
+    emoji: '◆',
     seedCost: 10,
     sellCoins: 26,
     growthSteps: 3,
@@ -486,7 +486,7 @@ export const FARM_CROPS: readonly FarmCropDef[] = [
   {
     id: 'rainbow_radish',
     name: '彩虹萝卜',
-    emoji: '🌈',
+    emoji: '◆',
     seedCost: 18,
     sellCoins: 48,
     growthSteps: 4,
@@ -515,7 +515,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'little_fox',
     name: '小狐座',
-    emoji: '🦊',
+    emoji: '◆',
     rarity: 'common',
     rewardCoins: 10,
     desc: '勾勒出竖起双耳与蓬松长尾的灵动小狐，最常出现在初夜东北天际。',
@@ -536,7 +536,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'sleepy_cat',
     name: '呼噜猫座',
-    emoji: '🐱',
+    emoji: '◆',
     rarity: 'common',
     rewardCoins: 10,
     desc: '蜷成一团打盹的星群，据说在温泉边看着它会让人倍感放松。',
@@ -560,7 +560,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'corgi_loaf',
     name: '吐司柯基座',
-    emoji: '🐶',
+    emoji: '◆',
     rarity: 'common',
     rewardCoins: 10,
     desc: '方方正正的短腿星列，像极了一只飘在银河上的蓬松小面包。',
@@ -582,7 +582,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'mochi_bunny',
     name: '月饼兔座',
-    emoji: '🐰',
+    emoji: '◆',
     rarity: 'common',
     rewardCoins: 12,
     desc: '两颗亮星组成高高竖起的长耳朵，守护着山谷里香甜的桂花风。',
@@ -604,7 +604,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'shiba_tail',
     name: '卷尾柴犬座',
-    emoji: '🐕',
+    emoji: '◆',
     rarity: 'rare',
     rewardCoins: 16,
     desc: '尾部四颗金星首尾相接卷成圆环，象征忠实与温暖的陪伴。',
@@ -626,7 +626,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'honey_bear',
     name: '蜜罐熊座',
-    emoji: '🐻',
+    emoji: '◆',
     rarity: 'rare',
     rewardCoins: 16,
     desc: '由七颗暖黄恒星组成的圆耳大熊，掌心仿佛捧着一罐发光蜂蜜。',
@@ -650,7 +650,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'sakura_duck',
     name: '汤泉鸭座',
-    emoji: '🦆',
+    emoji: '◆',
     rarity: 'rare',
     rewardCoins: 18,
     desc: '像一只在星河里优雅划水的小鸭，每当温泉水汽升腾时格外明亮。',
@@ -672,7 +672,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'ramen_bowl',
     name: '深夜拉面座',
-    emoji: '🍜',
+    emoji: '◆',
     rarity: 'rare',
     rewardCoins: 18,
     desc: '半圆碗沿上方飘起三颗蜿蜒热气星，看久了会忍不住想去逛夜市。',
@@ -695,7 +695,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'silver_wolf',
     name: '霜月银狼座',
-    emoji: '🐺',
+    emoji: '◆',
     rarity: 'epic',
     rewardCoins: 28,
     desc: '仰首望月的飒爽银狼轮廓，蓝白色主星在寒夜山巅熠熠生辉。',
@@ -719,7 +719,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'steam_train',
     name: '银河列车座',
-    emoji: '🚂',
+    emoji: '◆',
     rarity: 'epic',
     rewardCoins: 30,
     desc: '一列横跨苍穹的星光快车，传说终点通往记忆里最温柔的夏天。',
@@ -742,7 +742,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'stardust_dragon',
     name: '星尘天龙座',
-    emoji: '🐉',
+    emoji: '◆',
     rarity: 'legendary',
     rewardCoins: 45,
     desc: '盘踞银河之巅的青金色长龙星带，观测到它意味着一整周的好运！',
@@ -765,7 +765,7 @@ export const STAR_CONSTELLATIONS: readonly StarConstellationDef[] = [
   {
     id: 'dongdong_crown',
     name: '东东星冠座',
-    emoji: '👑',
+    emoji: '◆',
     rarity: 'legendary',
     rewardCoins: 50,
     desc: '仅在最澄澈的夜空浮现的五芒金冠，宛如小镇天空加冕的星之徽章。',

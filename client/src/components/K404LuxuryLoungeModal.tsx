@@ -64,7 +64,7 @@ const LOUNGE_COLLISION: ZoneCollisionMap = {
 const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   {
     id: 'gramophone',
-    emoji: '🎵',
+    emoji: '◆',
     label: '星辉留声机',
     x: 24,
     y: 184,
@@ -77,7 +77,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'sofa',
-    emoji: '🛋️',
+    emoji: '◆',
     label: '丝绒观景沙发',
     x: 98,
     y: 204,
@@ -90,7 +90,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'chair',
-    emoji: '🪑',
+    emoji: '◆',
     label: '星夜卡座',
     x: 328,
     y: 210,
@@ -103,7 +103,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'bar',
-    emoji: '🍸',
+    emoji: '◆',
     label: '星穹特调吧台',
     x: 422,
     y: 148,
@@ -116,7 +116,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'window',
-    emoji: '🪟',
+    emoji: '◆',
     label: '切换全景窗景',
     x: 110,
     y: 52,
@@ -144,15 +144,15 @@ const LOUNGE_W = 640;
 const LOUNGE_H = 360;
 
 const WINDOW_SCENES: readonly { id: WindowSceneMode; emoji: string; label: string; desc: string }[] = [
-  { id: 'aurora', emoji: '🌌', label: '极光星海', desc: '翡翠极光与银河倒映月夜深海' },
-  { id: 'rose_dawn', emoji: '🌅', label: '玫瑰破晓', desc: '绯金晨曦点亮海面薄雾与云霞' },
-  { id: 'azure_sea', emoji: '☀️', label: '碧海晴空', desc: '湛蓝浪花与海鸥掠过阳光海岸' },
+  { id: 'aurora', emoji: '◆', label: '极光星海', desc: '翡翠极光与银河倒映月夜深海' },
+  { id: 'rose_dawn', emoji: '◆', label: '玫瑰破晓', desc: '绯金晨曦点亮海面薄雾与云霞' },
+  { id: 'azure_sea', emoji: '◆', label: '碧海晴空', desc: '湛蓝浪花与海鸥掠过阳光海岸' },
 ];
 
 const K404_DRINKS: readonly LoungeDrinkDef[] = [
   {
     id: 'aurora_blueberry',
-    emoji: '🌌',
+    emoji: '◆',
     name: '极光蓝莓星沙饮',
     tagline: '蓝莓蝶豆花 × 食用银星砂',
     tasteNote: '杯中流转着极光般的靛紫与青绿光晕，入口是清甜冰爽的蓝莓海盐微泡！',
@@ -162,7 +162,7 @@ const K404_DRINKS: readonly LoungeDrinkDef[] = [
   },
   {
     id: 'rose_gold_fizz',
-    emoji: '🥂',
+    emoji: '◆',
     name: '玫瑰金晨曦气泡',
     tagline: '白桃玫瑰露 × 细密香槟气泡',
     tasteNote: '柔粉金泽的细密气泡在水晶杯沿轻跃，像把破晓时分的海风温柔捧在手心。',
@@ -172,7 +172,7 @@ const K404_DRINKS: readonly LoungeDrinkDef[] = [
   },
   {
     id: 'galaxy_caramel',
-    emoji: '☕',
+    emoji: '◆',
     name: '银河焦糖玛奇朵',
     tagline: '海盐焦糖 × 绵密云朵奶盖',
     tasteNote: '浓郁烘焙香伴着微咸焦糖与丝滑奶泡，在星穹列车缓缓摇曳中格外治愈暖心。',
@@ -1140,13 +1140,13 @@ export function K404LuxuryLoungeModal({
         a.gramophoneBoostUntil = performance.now() + 4500;
         celebrateUntilRef.current = performance.now() + 900;
         koiRef.current?.burst(0.14, 0.55, '#fef08a', { count: 20 });
-        pushToast('🎵 拨动复古黄金留声机，悠扬的星穹夜曲与金色音符飘满车厢～');
+        pushToast('拨动复古黄金留声机，悠扬的星穹夜曲与金色音符飘满车厢～');
       } else if (spot.id === 'sofa' || spot.id === 'chair') {
         soundEngine.playClick();
         if (a.seated === spot.id) {
           a.seated = null;
           setSeatedSpot(null);
-          pushToast('✨ 起身继续在观景车厢里散步～');
+          pushToast('起身继续在观景车厢里散步～');
         } else {
           a.seated = spot.id;
           a.x = spot.walkX;
@@ -1156,20 +1156,20 @@ export function K404LuxuryLoungeModal({
           celebrateUntilRef.current = performance.now() + 700;
           pushToast(
             spot.id === 'sofa'
-              ? '🛋️ 舒舒服服窝进紫金丝绒观景沙发里赏星海啦（按 WASD 或点击地毯即可起身）'
-              : '🪑 坐上了中庭星夜丝绒卡座，伴着列车轻轻摇曳小憩片刻～'
+              ? '舒舒服服窝进紫金丝绒观景沙发里赏星海啦（按 WASD 或点击地毯即可起身）'
+              : '坐上了中庭星夜丝绒卡座，伴着列车轻轻摇曳小憩片刻～'
           );
         }
       } else if (spot.id === 'bar') {
         const nextDrink = K404_DRINKS[drinkCycleIdxRef.current % K404_DRINKS.length];
         drinkCycleIdxRef.current += 1;
         handleOrderDrink(nextDrink);
-        pushToast(`🍸 吧台为你现调了一杯「${nextDrink.name}」！`);
+        pushToast(`吧台为你现调了一杯「${nextDrink.name}」！`);
       } else if (spot.id === 'window') {
         const curIdx = WINDOW_SCENES.findIndex((s) => s.id === windowModeRef.current);
         const nextScene = WINDOW_SCENES[(curIdx + 1) % WINDOW_SCENES.length];
         handleSceneChange(nextScene.id);
-        pushToast(`🪟 已切换车窗星穹景观：${nextScene.emoji} ${nextScene.label}`);
+        pushToast(`已切换车窗星穹景观：${nextScene.emoji} ${nextScene.label}`);
       }
     },
     [handleOrderDrink, handleSceneChange, pushToast]
@@ -1471,7 +1471,7 @@ export function K404LuxuryLoungeModal({
       a.petHeartUntil = performance.now() + 2000;
       a.petState = 'happy';
       koiRef.current?.burst(x / LOUNGE_W, y / LOUNGE_H, '#f472b6', { count: 14, withPaw: true });
-      pushToast(`🐾 ${pet.name} 在丝绒地毯上开心地摇起了尾巴～`);
+      pushToast(`${pet.name} 在丝绒地毯上开心地摇起了尾巴～`);
       return;
     }
 
@@ -1695,7 +1695,7 @@ export function K404LuxuryLoungeModal({
                   </div>
                 ) : (
                   <div className="pointer-events-none absolute right-2 bottom-2 border-2 border-[var(--px-ink)] bg-[#24090c]/90 px-2 py-0.5 text-[10px] font-bold text-[#ffefd4]">
-                    {seatedSpot ? '🛋️ 正在卡座赏星海 · 按 WASD 起身' : 'WASD / 点击地毯自由漫步 · 点击沙发可坐下'}
+                    {seatedSpot ? '正在卡座赏星海 · 按 WASD 起身' : 'WASD / 点击地毯自由漫步 · 点击沙发可坐下'}
                   </div>
                 )}
               </div>
@@ -1712,7 +1712,7 @@ export function K404LuxuryLoungeModal({
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向左走"
                   >
-                    ◀
+                    
                   </button>
                   <button
                     type="button"
@@ -1745,7 +1745,7 @@ export function K404LuxuryLoungeModal({
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向右走"
                   >
-                    ▶
+                    
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -1760,15 +1760,15 @@ export function K404LuxuryLoungeModal({
                     className="px-btn px-btn-accent px-2.5 py-1 text-[11px]"
                   >
                     {nearbySpotId
-                      ? `✨ 互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label}`
+                      ? `互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label}`
                       : seatedSpot
-                        ? '✨ 起身散步'
-                        : '🛋️ 坐沙发赏景'}
+                        ? '起身散步'
+                        : '坐沙发赏景'}
                   </button>
                 </div>
               </div>
 
-              {/* 🎵 观景窗景模式切换 */}
+              {/* 观景窗景模式切换 */}
               <div className="px-card p-2.5">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
@@ -1799,17 +1799,17 @@ export function K404LuxuryLoungeModal({
               </div>
             </div>
 
-            {/* Right / Bottom: 🍸 Starlight Bar + 🚂 Express Travel */}
+            {/* Right / Bottom: Starlight Bar + Express Travel */}
             <div className="flex flex-col justify-between gap-2.5 lg:col-span-5">
-              {/* 🍸 星穹海盐特调吧台 */}
+              {/* 星穹海盐特调吧台 */}
               <div className="px-card p-2.5 sm:p-3">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
-                    <span>🍸</span>
+                    <span></span>
                     <span>星穹海盐特调吧台</span>
                   </div>
                   <span className="px-badge text-[10px]">
-                    {dailyRewardClaimed ? '免费无限续杯 ✨' : '每日首杯 +12 🍯'}
+                    {dailyRewardClaimed ? '免费无限续杯' : '每日首杯 +12 蜂蜜币'}
                   </span>
                 </div>
 
@@ -1863,7 +1863,7 @@ export function K404LuxuryLoungeModal({
                       </span>
                       {drinkBanner.rewarded ? (
                         <span className="border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
-                          🎉 +12 🍯
+                           +12 蜂蜜币
                         </span>
                       ) : (
                         <span className="text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>
@@ -1873,12 +1873,12 @@ export function K404LuxuryLoungeModal({
                   </div>
                 ) : (
                   <div className="mt-2 border-2 border-[var(--px-ink)] bg-[#240b0e] px-2.5 py-2 text-[11px] font-semibold text-[#f0d0ba]">
-                    ✨ 净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
+                     净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
                   </div>
                 )}
               </div>
 
-              {/* 🚂 快捷发车按钮 */}
+              {/* 快捷发车按钮 */}
               <div className="px-card p-2.5">
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-200">
                   <TrainFront className="h-3.5 w-3.5 text-amber-300" />
@@ -1896,7 +1896,7 @@ export function K404LuxuryLoungeModal({
                       }}
                       className="px-btn flex-1 !bg-[#1d5e8a] !text-white"
                     >
-                      <span>🌊</span>
+                      <span></span>
                       <span>直达潮汐海滨镇</span>
                     </button>
                   )}
@@ -1911,7 +1911,7 @@ export function K404LuxuryLoungeModal({
                       }}
                       className="px-btn px-btn-accent flex-1"
                     >
-                      <span>🚉</span>
+                      <span></span>
                       <span>返回森林车站</span>
                     </button>
                   )}

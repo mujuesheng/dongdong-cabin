@@ -17,6 +17,12 @@ import {
   type GamepadLayout,
 } from '../lib/gamepadEngine';
 import { soundEngine } from '../lib/sound';
+import { dungeonBgmEngine } from '../lib/dungeonBgm';
+import { lyingFlatBgm } from '../lib/lyingFlatBgm';
+import {
+  setInstanceAmbientMuted,
+  syncInstanceAmbientVolume,
+} from '../lib/instanceAmbientAudio';
 import { isAppFullscreen, toggleAppFullscreen } from '../lib/steamBridge';
 import {
   TOWN_AMBIENCE_OPTIONS,
@@ -95,7 +101,7 @@ const GUIDE_PILLARS: ReadonlyArray<{
     icon: 'compass',
     accentBg: 'bg-[#fef3c7]',
     summary:
-      '自由漫步庭院、牧场、荷塘、海滨镇、极光雪镇、赤枫古镇与珊瑚秘岛。靠近居民或景物按 E / 空格 对话交互，按 M 打开世界地图，Ctrl+K 呼出快捷面板，F1 / F2 随时开关系统设置。',
+      '自由漫步庭院、牧场、荷塘、海滨镇、极光雪镇、赤枫古镇与珊瑚秘岛。靠近居民或景物按 E / 空格 对话交互，按 M 打开世界地图，按 J 速查 36 幕主线手账与护照，Ctrl+K 呼出快捷面板，F1 / F2 开关系统设置，F11 切换全屏。',
   },
   {
     step: '02',
@@ -148,10 +154,16 @@ const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
     playstation: '○ / R2',
   },
   {
-    action: '武器攻击 / 连射',
+    action: '武器攻击（地牢） / 主线手账（大世界）',
     keyboard: '鼠标左键 / J',
-    xbox: 'X',
-    playstation: '□ (Square)',
+    xbox: 'X / View',
+    playstation: '□ / Touchpad',
+  },
+  {
+    action: '世界地图 / 桌面全屏',
+    keyboard: 'M / F11',
+    xbox: 'LB / —',
+    playstation: 'L1 / —',
   },
   {
     action: '场景交互 / 居民对话',
@@ -343,17 +355,26 @@ export function GameSettingsModal({
       const clamped = Math.max(0, Math.min(1, nextVol));
       worldBgmEngine.unlock();
       worldBgmEngine.setVolume(clamped);
+      dungeonBgmEngine.setVolume(clamped);
+      lyingFlatBgm.setVolume(clamped);
       setBgmVolume(clamped);
       if (clamped > 0 && bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
+        dungeonBgmEngine.setMuted(false);
+        lyingFlatBgm.setMuted(false);
+        setInstanceAmbientMuted(false);
       }
     },
     [bgmStatus.muted],
   );
 
   const handleToggleBgmMute = useCallback(() => {
+    const nextMuted = !bgmStatus.muted;
     worldBgmEngine.unlock();
-    worldBgmEngine.setMuted(!bgmStatus.muted);
+    worldBgmEngine.setMuted(nextMuted);
+    dungeonBgmEngine.setMuted(nextMuted);
+    lyingFlatBgm.setMuted(nextMuted);
+    setInstanceAmbientMuted(nextMuted);
     soundEngine.playClick();
   }, [bgmStatus.muted]);
 
@@ -374,9 +395,11 @@ export function GameSettingsModal({
       const clamped = Math.max(0, Math.min(1, nextVol));
       worldBgmEngine.unlock();
       worldBgmEngine.setAmbienceVolume(clamped);
+      syncInstanceAmbientVolume(clamped);
       setAmbienceVolume(clamped);
       if (clamped > 0 && bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
+        setInstanceAmbientMuted(false);
       }
     },
     [bgmStatus.muted],
@@ -388,9 +411,11 @@ export function GameSettingsModal({
       if (id !== 'off') {
         if (bgmStatus.muted) {
           worldBgmEngine.setMuted(false);
+          setInstanceAmbientMuted(false);
         }
         if (ambienceVolume <= 0.01) {
           worldBgmEngine.setAmbienceVolume(0.45);
+          syncInstanceAmbientVolume(0.45);
           setAmbienceVolume(0.45);
         }
       }

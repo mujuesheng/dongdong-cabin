@@ -86,7 +86,7 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     name: '绒谷第一学园',
     shortName: '第一学园',
     regionName: '枫影古巷学园镇',
-    emoji: '🏫',
+    emoji: '◆',
     bgHex: '#181422',
     borderClass: 'md:border-amber-800/75',
     accentHex: '#38bdf8',
@@ -96,20 +96,20 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     petSpawnY: 312,
     walkFloorMinY: 244,
     petLines: [
-      '狐狸姐姐旁边的蓝光书页好神奇！📘',
+      '狐狸姐姐旁边的蓝光书页好神奇！',
       '距高考还有30天，主人也要加油呀～',
-      '钟楼报时叮当响，好好听！🔔',
-      '光荣榜上金闪闪的，好想上榜呀✨',
+      '钟楼报时叮当响，好好听！',
+      '光荣榜上金闪闪的，好想上榜呀',
       '枫影古巷的风里有淡淡粉笔香～',
     ],
-    welcomeToast: '🏫 抵达「绒谷第一学园」！去找银耳雪狐「苏晴」开启《重启高三》剧情副本吧📘',
+    welcomeToast: '抵达「绒谷第一学园」！去找银耳雪狐「苏晴」开启《重启高三》剧情副本吧',
   },
   zhaosheng: {
     id: 'zhaosheng',
     name: '昭盛绒光集团大楼',
     shortName: '昭盛集团',
     regionName: '绒海市金融港',
-    emoji: '🏢',
+    emoji: '◆',
     bgHex: '#100c1e',
     borderClass: 'md:border-violet-700/75',
     accentHex: '#c084fc',
@@ -119,20 +119,20 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     petSpawnY: 314,
     walkFloorMinY: 248,
     petLines: [
-      '黑豹姐姐穿风衣也太飒了吧！🐆✨',
-      '星光喷泉的水花亮晶晶的～⛲',
-      '那辆紫金专车可以蹭一下副驾吗🚗',
+      '黑豹姐姐穿风衣也太飒了吧！',
+      '星光喷泉的水花亮晶晶的～',
+      '那辆紫金专车可以蹭一下副驾吗',
       'Z-CAPITAL +404%！好厉害的数字！',
-      '金融港的夜景像星河洒在大楼上🌃',
+      '金融港的夜景像星河洒在大楼上',
     ],
-    welcomeToast: '🏢 抵达「昭盛绒光集团大楼」！优雅黑豹总裁「沈昭宁」正在星光广场等候👑',
+    welcomeToast: '抵达「昭盛绒光集团大楼」！优雅黑豹总裁「沈昭宁」正在星光广场等候',
   },
   fortress: {
     id: 'fortress',
     name: '雾岭三层老宅堡垒',
     shortName: '雾岭老宅',
     regionName: '雾岭云杉荒原',
-    emoji: '🏚️',
+    emoji: '◆',
     bgHex: '#111a24',
     borderClass: 'md:border-amber-700/75',
     accentHex: '#f59e0b',
@@ -142,13 +142,13 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     petSpawnY: 316,
     walkFloorMinY: 252,
     petLines: [
-      '柴犬哥哥和老柴爷爷好有安全感！🐕',
-      '物资箱里是不是藏着肉罐头呀🍖',
-      '屋顶上种的小白菜在晒太阳能呢☀️',
-      '这扇焊死的铁门看起来超级结实🛡️',
-      '烟囱飘着暖呼呼的柴火香～🔥',
+      '柴犬哥哥和老柴爷爷好有安全感！',
+      '物资箱里是不是藏着肉罐头呀',
+      '屋顶上种的小白菜在晒太阳能呢',
+      '这扇焊死的铁门看起来超级结实',
+      '烟囱飘着暖呼呼的柴火香～',
     ],
-    welcomeToast: '🏚️ 抵达「雾岭三层老宅堡垒」！快找柴犬「林越」与爷爷查看末世囤货清单🛡️',
+    welcomeToast: '抵达「雾岭三层老宅堡垒」！快找柴犬「林越」与爷爷查看末世囤货清单',
   },
 };
 
@@ -156,7 +156,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
   school: [
     {
       id: 'back_map',
-      emoji: '🚏',
+      emoji: '◆',
       label: '校门公交站牌',
       shortLabel: '公交站',
       subLabel: '世界地图 / 回小屋',
@@ -172,10 +172,10 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'countdown_board',
-      emoji: '📋',
+      emoji: '◆',
       label: '高考倒计时牌',
       shortLabel: '倒计时牌',
-      subLabel: '每日励志打卡 +8🍯',
+      subLabel: '每日励志打卡 +8蜂蜜币',
       x: 102,
       y: 196,
       w: 76,
@@ -188,7 +188,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'honor_roll',
-      emoji: '🏆',
+      emoji: '◆',
       label: '学园光荣榜',
       shortLabel: '光荣榜',
       subLabel: '查看通关状态与状元匾',
@@ -204,7 +204,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'campusBell',
-      emoji: '🔔',
+      emoji: '◆',
       label: '学园黄铜钟亭',
       shortLabel: '黄铜钟',
       subLabel: '敲响下课黄铜钟',
@@ -220,9 +220,9 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'story_npc',
-      emoji: '🦊',
+      emoji: '◆',
       label: '苏晴 · 剧情副本',
-      shortLabel: '苏晴 📘',
+      shortLabel: '苏晴',
       subLabel: '开启《重启高三》11幕副本',
       x: 398,
       y: 204,
@@ -236,7 +236,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'campusBench',
-      emoji: '🪑',
+      emoji: '◆',
       label: '校园樱花长椅',
       shortLabel: '樱花长椅',
       subLabel: '落座小憩 · 摇落樱花瓣',
@@ -254,7 +254,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
   zhaosheng: [
     {
       id: 'plazaBench',
-      emoji: '🪑',
+      emoji: '◆',
       label: '大理石广场长椅',
       shortLabel: '广场长椅',
       subLabel: '悠闲落座 · 欣赏金融港',
@@ -270,7 +270,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'tower_lobby',
-      emoji: '📊',
+      emoji: '◆',
       label: '昭盛股权公示屏',
       shortLabel: '股权大厅',
       subLabel: '查看商战背景线索',
@@ -286,10 +286,10 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'fountain',
-      emoji: '⛲',
+      emoji: '◆',
       label: '昭盛星晶喷泉',
       shortLabel: '星晶喷泉',
-      subLabel: '抛许愿金币 · 每日 +10🍯',
+      subLabel: '抛许愿金币 · 每日 +10蜂蜜币',
       x: 218,
       y: 222,
       w: 108,
@@ -302,9 +302,9 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'story_npc',
-      emoji: '🐆',
+      emoji: '◆',
       label: '沈昭宁 · 剧情副本',
-      shortLabel: '沈昭宁 👑',
+      shortLabel: '沈昭宁',
       subLabel: '《真假千金》预告档案',
       x: 374,
       y: 202,
@@ -318,7 +318,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'luxury_car',
-      emoji: '🚗',
+      emoji: '◆',
       label: '星穹总裁专车',
       shortLabel: '星穹专车',
       subLabel: '趣味互动 · 检视豪车',
@@ -336,7 +336,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
   fortress: [
     {
       id: 'gate_barricade',
-      emoji: '🚪',
+      emoji: '◆',
       label: '焊死钢铁大门',
       shortLabel: '钢铁大门',
       subLabel: '查看堡垒防御值',
@@ -352,10 +352,10 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'supply_crates',
-      emoji: '📦',
+      emoji: '◆',
       label: '72小时物资囤积箱',
       shortLabel: '物资囤积箱',
-      subLabel: '每日清点物资 +10🍯',
+      subLabel: '每日清点物资 +10蜂蜜币',
       x: 112,
       y: 244,
       w: 84,
@@ -368,7 +368,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'solar_garden',
-      emoji: '🌱',
+      emoji: '◆',
       label: '屋顶太阳能菜园',
       shortLabel: '太阳能菜园',
       subLabel: '检查光伏板与水培菜圃',
@@ -384,9 +384,9 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'story_npc',
-      emoji: '🐕',
+      emoji: '◆',
       label: '林越与爷爷 · 剧情副本',
-      shortLabel: '林越&爷爷 🛡️',
+      shortLabel: '林越&爷爷',
       subLabel: '《末世重生》囤货档案',
       x: 374,
       y: 204,
@@ -400,7 +400,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     },
     {
       id: 'fortressCampfire',
-      emoji: '🔥',
+      emoji: '◆',
       label: '户外铁桶篝火',
       shortLabel: '铁桶篝火',
       subLabel: '蹲下烤手取暖 · 添柴火',
@@ -1852,7 +1852,7 @@ function renderSchoolPlaza(
     drawBevelPanel(ctx, 264, 210, 56, 19, '#b45309', '#fef08a', '#78350f', '#fde047');
     ctx.fillStyle = '#fef9c3';
     ctx.font = 'bold 8px monospace';
-    ctx.fillText('🏆 723 状元', 292, 222);
+    ctx.fillText('723 状元', 292, 222);
     // Sparkles on cleared board
     if (Math.floor(timeMs / 250) % 2 === 0) {
       fillR(ctx, 266, 212, 2, 2, '#ffffff');
@@ -2559,7 +2559,7 @@ function renderZhaoshengPlaza(
   ctx.fillStyle = '#fef08a';
   ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('👑 昭盛集团 · ZHAOSHENG', 320, 150);
+  ctx.fillText('昭盛集团 · ZHAOSHENG', 320, 150);
   ctx.textAlign = 'left';
 
   // Inviting Glowing Revolving Glass Atrium Lobby Entrance (旋转玻璃大门, center of building facade)

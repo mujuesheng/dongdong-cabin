@@ -32,7 +32,7 @@ interface ZoneVisualTheme {
 
 const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
   yard: {
-    emoji: '🏡',
+    emoji: '◆',
     labelMain: '#2f9e44',
     labelAccent: '#8ce99a',
     labelRing: '#1b5e20',
@@ -40,7 +40,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#166534',
   },
   living: {
-    emoji: '🔥',
+    emoji: '◆',
     labelMain: '#d97706',
     labelAccent: '#fde68a',
     labelRing: '#78350f',
@@ -48,7 +48,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#92400e',
   },
   loft: {
-    emoji: '🌙',
+    emoji: '◆',
     labelMain: '#6366f1',
     labelAccent: '#c7d2fe',
     labelRing: '#312e81',
@@ -56,7 +56,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#3730a3',
   },
   sunroom: {
-    emoji: '🔭',
+    emoji: '◆',
     labelMain: '#4f46e5',
     labelAccent: '#c7d2fe',
     labelRing: '#312e81',
@@ -64,7 +64,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#3730a3',
   },
   arcade: {
-    emoji: '🕹️',
+    emoji: '◆',
     labelMain: '#ec4899',
     labelAccent: '#fde047',
     labelRing: '#831843',
@@ -72,7 +72,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#9d174d',
   },
   pond: {
-    emoji: '🐟',
+    emoji: '◆',
     labelMain: '#0284c7',
     labelAccent: '#bae6fd',
     labelRing: '#0c4a6e',
@@ -80,7 +80,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#075985',
   },
   farm: {
-    emoji: '🌾',
+    emoji: '◆',
     labelMain: '#ca8a04',
     labelAccent: '#fef08a',
     labelRing: '#713f12',
@@ -88,7 +88,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#854d0e',
   },
   station: {
-    emoji: '🚂',
+    emoji: '◆',
     labelMain: '#be123c',
     labelAccent: '#fecdd3',
     labelRing: '#881337',
@@ -96,7 +96,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#9f1239',
   },
   seaside: {
-    emoji: '🌊',
+    emoji: '◆',
     labelMain: '#0284c7',
     labelAccent: '#7dd3fc',
     labelRing: '#0c4a6e',
@@ -104,7 +104,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#0369a1',
   },
   hotspring: {
-    emoji: '🌸',
+    emoji: '◆',
     labelMain: '#ec4899',
     labelAccent: '#fbcfe8',
     labelRing: '#831843',
@@ -112,7 +112,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#9d174d',
   },
   market: {
-    emoji: '🏮',
+    emoji: '◆',
     labelMain: '#ea580c',
     labelAccent: '#fed7aa',
     labelRing: '#7c2d12',
@@ -572,7 +572,7 @@ export function TownJukeboxModal({
       ctx.fillStyle = isSpinning ? '#fde68a' : '#a8845c';
       ctx.font = 'bold 12px monospace';
       ctx.fillText(
-        isSpinning ? '▶ HI-FI STEREO' : status.muted ? '■ MUTED' : '❚❚ STANDBY',
+        isSpinning ? 'HI-FI STEREO' : status.muted ? '■ MUTED' : '❚❚ STANDBY',
         ampX + 10,
         24
       );
@@ -726,13 +726,13 @@ export function TownJukeboxModal({
       sfxPreviewIdxRef.current += 1;
       if (idx === 0) {
         soundEngine.playSecretUnlock();
-        setSfxPreviewHint('✨ 叮咚·解锁音');
+        setSfxPreviewHint('叮咚·解锁音');
       } else if (idx === 1) {
         soundEngine.playDoorOpen();
-        setSfxPreviewHint('🚪 门铃·欢迎音');
+        setSfxPreviewHint('门铃·欢迎音');
       } else {
         soundEngine.playCatMeow();
-        setSfxPreviewHint('🐾 喵呜·互动音');
+        setSfxPreviewHint('喵呜·互动音');
       }
     }
 

@@ -63,7 +63,7 @@ const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
   daylight: {
     id: 'daylight',
     label: '日光珊瑚缸',
-    emoji: '☀️',
+    emoji: '◆',
     waterStops: ['#169bb8', '#0d7390', '#0a4d68', '#073042'],
     surfaceColor: 'rgba(186, 244, 255, 0.35)',
     surfaceHighlight: 'rgba(255, 253, 224, 0.72)',
@@ -86,7 +86,7 @@ const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
   midnight: {
     id: 'midnight',
     label: '深夜发光蓝',
-    emoji: '🌙',
+    emoji: '◆',
     waterStops: ['#0d2e5c', '#082047', '#061533', '#030b1f'],
     surfaceColor: 'rgba(125, 211, 252, 0.26)',
     surfaceHighlight: 'rgba(186, 230, 253, 0.62)',
@@ -109,7 +109,7 @@ const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
   sakura: {
     id: 'sakura',
     label: '樱花水草缸',
-    emoji: '🌸',
+    emoji: '◆',
     waterStops: ['#5e8fa8', '#3c6e8a', '#284d69', '#1b3147'],
     surfaceColor: 'rgba(253, 207, 232, 0.36)',
     surfaceHighlight: 'rgba(255, 241, 245, 0.76)',
@@ -140,7 +140,7 @@ const STARTER_VISITOR_GUPPIES: readonly TankSpeciesEntry[] = [
   {
     id: 'visitor_sunny_guppy',
     name: '来访·暖阳孔雀鱼',
-    emoji: '🐠',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 1,
     coins: 0,
@@ -152,7 +152,7 @@ const STARTER_VISITOR_GUPPIES: readonly TankSpeciesEntry[] = [
   {
     id: 'visitor_sky_guppy',
     name: '来访·晴空孔雀鱼',
-    emoji: '🐟',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 1,
     coins: 0,
@@ -1166,7 +1166,7 @@ export function AquariumModal({
     bubbleCurtainEmitAccRef.current = 0;
     setBubbleCurtainActive(true);
     playBubbleBloopChime();
-    showToast('🫧 星光气泡幕已释放！鱼儿们正欢快地穿梭在星光泡泡里~');
+    showToast('星光气泡幕已释放！鱼儿们正欢快地穿梭在星光泡泡里~');
   }, [playBubbleBloopChime, showToast]);
 
   // Drop sinking fish food pellets
@@ -1244,10 +1244,10 @@ export function AquariumModal({
       setHoneyCoins(updatedCoins);
       soundEngine.playHeal();
       if (nextRewards >= MAX_SESSION_REWARDS) {
-        showToast(`🍤 水族馆观赏奖励 +${REWARD_COINS} 🍯！小鱼们今天吃得心满意足啦~`);
+        showToast(`水族馆观赏奖励 +${REWARD_COINS} 蜂蜜币！小鱼们今天吃得心满意足啦~`);
       } else {
         showToast(
-          `🍤 水族馆观赏奖励 +${REWARD_COINS} 🍯！（本次观赏奖励 ${nextRewards}/${MAX_SESSION_REWARDS}）`
+          `水族馆观赏奖励 +${REWARD_COINS} 蜂蜜币！（本次观赏奖励 ${nextRewards}/${MAX_SESSION_REWARDS}）`
         );
       }
     }
@@ -1766,9 +1766,9 @@ export function AquariumModal({
           ctx.font = 'bold 12px monospace';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#4c0519';
-          ctx.fillText('+1 ♥', Math.round(pt.x) + 1, Math.round(pt.y) + 1);
+          ctx.fillText('+1', Math.round(pt.x) + 1, Math.round(pt.y) + 1);
           ctx.fillStyle = pt.color;
-          ctx.fillText('+1 ♥', Math.round(pt.x), Math.round(pt.y));
+          ctx.fillText('+1', Math.round(pt.x), Math.round(pt.y));
         } else if (pt.kind === 'heart') {
           ctx.font = 'bold 13px monospace';
           ctx.textAlign = 'center';

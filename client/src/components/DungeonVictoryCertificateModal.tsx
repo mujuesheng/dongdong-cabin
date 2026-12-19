@@ -162,7 +162,7 @@ export function DungeonVictoryCertificateModal({
             </div>
           )}
 
-          {/* ⛓️ Godhome Bindings Honor Seal Strip */}
+          {/* Godhome Bindings Honor Seal Strip */}
           {activeRecord.bindings && activeRecord.bindings.length > 0 && (() => {
             const bRules = resolveBindingRules(activeRecord.bindings);
             return (
@@ -178,7 +178,7 @@ export function DungeonVictoryCertificateModal({
                     <PixelUiIcon name={bRules.isMasteryGlow ? 'sparkle' : 'lock'} size={13} />
                     <span>{bRules.isMasteryGlow ? '辐辉神居全锁印记' : '深渊束缚通关印记'}</span>
                     <span className="ml-1 font-mono text-[10px] text-amber-300">
-                      ({bRules.count} 锁 · 🍯 ×{bRules.honeyMult.toFixed(2)})
+                      ({bRules.count} 锁 · 蜂蜜币 ×{bRules.honeyMult.toFixed(2)})
                     </span>
                   </span>
                   <div className="flex flex-wrap items-center gap-1">

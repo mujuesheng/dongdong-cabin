@@ -94,12 +94,12 @@ const PAPER_THEME_MAP: Record<GuestbookCardColor, PaperTheme> = {
 };
 
 const MOOD_STICKERS: readonly { emoji: string; label: string }[] = [
-  { emoji: '✨', label: '闪亮心情' },
-  { emoji: '❤️', label: '超级喜欢' },
-  { emoji: '🐾', label: '踩个爪印' },
-  { emoji: '🎮', label: '来局游戏' },
-  { emoji: '📚', label: '翻翻笔记' },
-  { emoji: '🌸', label: '春日问候' },
+  { emoji: '◆', label: '闪亮心情' },
+  { emoji: '◆', label: '超级喜欢' },
+  { emoji: '◆', label: '踩个爪印' },
+  { emoji: '◆', label: '来局游戏' },
+  { emoji: '◆', label: '翻翻笔记' },
+  { emoji: '◆', label: '春日问候' },
 ];
 
 const PIN_STYLES = [
@@ -139,7 +139,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
   const [nickname, setNickname] = useState(character.nickname || '绒谷旅人');
   const [cardColor, setCardColor] = useState<GuestbookCardColor>('cream');
-  const [moodSticker, setMoodSticker] = useState<string>('✨');
+  const [moodSticker, setMoodSticker] = useState<string>('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -169,7 +169,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
   const speciesEmoji = useMemo(() => {
     const found = SPECIES_OPTIONS.find((opt) => opt.id === character.species);
-    return found?.emoji || '🦊';
+    return found?.emoji || '◆';
   }, [character.species]);
 
   const formattedTitleBadge = useMemo(
@@ -752,7 +752,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                               borderColor: paper.stampBorder,
                             }}
                           >
-                            {entry.species_emoji || '🦊'}
+                            {entry.species_emoji || '◆'}
                           </span>
                           <div className="min-w-0">
                             <div
@@ -791,7 +791,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                             borderColor: paper.stampBorder,
                           }}
                         >
-                          <span className="text-lg leading-none">{entry.mood_sticker || '✨'}</span>
+                          <span className="text-lg leading-none">{entry.mood_sticker || ''}</span>
                           <span
                             className="mt-0.5 text-[7px] font-extrabold tracking-tight"
                             style={{ color: paper.subTextColor }}

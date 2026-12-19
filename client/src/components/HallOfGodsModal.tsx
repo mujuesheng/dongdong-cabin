@@ -449,7 +449,7 @@ export function HallOfGodsModal({
                           title={
                             rec?.radiant
                               ? '辐辉无伤勋章：已击破'
-                              : '辐辉无伤勋章：开启「辐辉之锁 1♥」无伤通关解锁'
+                              : '辐辉无伤勋章：开启「辐辉之锁 1」无伤通关解锁'
                           }
                           className={`flex h-6 w-6 items-center justify-center rounded-[2px] border text-xs ${
                             rec?.radiant

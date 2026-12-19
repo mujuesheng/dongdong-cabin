@@ -1368,7 +1368,7 @@ export function HorrorDeathSequenceModal({
 
             <div className="inline-flex items-center gap-2 bg-black/60 px-2.5 py-1 text-xs font-medium text-slate-200">
               <span>
-                💀 死局图鉴 ({codexCount}/{TOTAL_DEATH_CODEX})
+                 死局图鉴 ({codexCount}/{TOTAL_DEATH_CODEX})
               </span>
               {isNewCodex && (
                 <span
@@ -1427,7 +1427,7 @@ export function HorrorDeathSequenceModal({
             </div>
 
             <div className="bg-amber-950/65 border-l-2 border-amber-400 px-3 py-1.5 text-xs text-amber-100 leading-snug">
-              <strong className="text-amber-300">⚠️ 避死提示：</strong>
+              <strong className="text-amber-300">避死提示：</strong>
               {def.hint}
             </div>
           </div>

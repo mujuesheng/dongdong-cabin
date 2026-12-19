@@ -82,7 +82,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
   if (classId === 'ranger') {
     return {
       key: 'summonMastery',
-      emoji: '🏹',
+      emoji: '◆',
       name: '疾风连射（游侠专属）',
       subtitle: '大幅提升射击攻速与子弹飞行速度，倾泻狂风骤雨般的弹幕',
       accentHex: '#38bdf8',
@@ -100,7 +100,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
   if (classId === 'warrior') {
     return {
       key: 'summonMastery',
-      emoji: '🗡️',
+      emoji: '◆',
       name: '狂刃横扫（战士专属）',
       subtitle: '扩大近战斩击范围、提升剑技伤害并强化战士血脉上限',
       accentHex: '#f97316',
@@ -110,15 +110,15 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
         const curRng = lv * 18;
         const curDmg = lv * 12;
         if (lv >= maxLv) return `斩击范围 +${curRng}% · 剑伤 +${curDmg}% · 最大生命 +${lv}（已满 3 层）`;
-        return `斩击范围 +${curRng}% → +${curRng + 18}% · 剑伤 +${curDmg}% → +${curDmg + 12}% · +1 ♥上限`;
+        return `斩击范围 +${curRng}% → +${curRng + 18}% · 剑伤 +${curDmg}% → +${curDmg + 12}% · +1 上限`;
       },
-      getNextDelta: () => '+18% 斩击范围 · +12% 伤害 · +1 ♥',
+      getNextDelta: () => '+18% 斩击范围 · +12% 伤害 · +1',
     };
   }
   if (classId === 'student') {
     return {
       key: 'summonMastery',
-      emoji: '🎓',
+      emoji: '◆',
       name: '全科状元精通（学生专属）',
       subtitle: '融汇文理体艺全能天赋：同时强化攻击速度、粉笔/召唤栏位与学科暴击伤害',
       accentHex: '#fbbf24',
@@ -139,7 +139,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
   if (classId === 'mage') {
     return {
       key: 'summonMastery',
-      emoji: '🔮',
+      emoji: '◆',
       name: '奥术洪流（法师专属）',
       subtitle: '加快法杖施法频率、提升灵魂吸取效率并强化法术暴击伤害',
       accentHex: '#c084fc',
@@ -157,7 +157,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
   }
   return {
     key: 'summonMastery',
-    emoji: '🐾',
+    emoji: '◆',
     name: '灵契扩容（召唤师专属）',
     subtitle: '扩充召唤位上限并扩大召唤物索敌追踪距离（最高叠满 3 层至 10 栏）',
     accentHex: '#34d399',
@@ -184,7 +184,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
 const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
   {
     key: 'weaponPower',
-    emoji: '⚔️',
+    emoji: '◆',
     name: '武器强攻',
     subtitle: '全面强化近战、远程、法术、长鞭与召唤伤害',
     accentHex: '#f97316',
@@ -201,7 +201,7 @@ const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
   },
   {
     key: 'critFocus',
-    emoji: '🎯',
+    emoji: '◆',
     name: '致命专注',
     subtitle: '磨砺弱点直觉，同时提升暴击率与暴击倍率',
     accentHex: '#e879f9',
@@ -220,7 +220,7 @@ const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
   },
   {
     key: 'vitality',
-    emoji: '❤️',
+    emoji: '◆',
     name: '铁血体魄',
     subtitle: '强化毛茸体格，永久提升血量上限并立刻回血',
     accentHex: '#fb7185',
@@ -228,15 +228,15 @@ const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
     pipActiveClass: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.75)]',
     getStatPreview: (lv, maxLv) => {
       if (lv >= maxLv) {
-        return `最大生命 +${lv} ♥（已满）`;
+        return `最大生命 +${lv} （已满）`;
       }
-      return `最大生命 +${lv} → +${lv + 1} ♥ · 升级立即回复 2 ♥`;
+      return `最大生命 +${lv} → +${lv + 1} · 升级立即回复 2`;
     },
-    getNextDelta: () => '+1 最大生命 · 立即回复 2 ♥',
+    getNextDelta: () => '+1 最大生命 · 立即回复 2',
   },
   {
     key: 'agility',
-    emoji: '💨',
+    emoji: '◆',
     name: '疾风身法',
     subtitle: '缩短冲刺冷却并提高全局移动速度，走位更丝滑',
     accentHex: '#38bdf8',
