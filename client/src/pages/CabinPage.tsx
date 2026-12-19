@@ -58,12 +58,15 @@ import {
   OPEN_MAIN_STORY_NODE_EVENT,
   getWorldZoneLockInfo,
   type StoryQuestNodeId,
+  type StoryWorldAnchor,
 } from '../lib/mainStoryScript';
 import {
   OPEN_SIDE_QUEST_EVENT,
   type SideQuestId,
 } from '../lib/storyArcs/sideQuests';
+import { OPEN_LORE_PICKUP_EVENT } from '../lib/storyArcs/worldLoreEggs';
 import { MainStoryTrackerHud } from '../components/MainStoryTrackerHud';
+import { WorldLorePickupCard } from '../components/WorldLorePickupCard';
 import { tickAutoFarm } from '../lib/farmState';
 import { worldBgmEngine, type WorldBgmZone } from '../lib/worldBgm';
 import {
@@ -583,8 +586,16 @@ export function CabinPage() {
   const [muralOpen, setMuralOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [dailyNewsOpen, setDailyNewsOpen] = useState(false);
-  const [storyTheaterNode, setStoryTheaterNode] = useState<StoryQuestNodeId | null>(null);
+  const [storyTheaterState, setStoryTheaterState] = useState<{
+    nodeId: StoryQuestNodeId;
+    anchor?: StoryWorldAnchor;
+  } | null>(null);
   const [sideQuestId, setSideQuestId] = useState<SideQuestId | null>(null);
+  const [lorePickup, setLorePickup] = useState<{
+    eggId: string;
+    firstCollect: boolean;
+    rewardCoinsGranted: number;
+  } | null>(null);
   const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string; backdrop?: PoseBackdrop }>({
     open: false,
     dataUrl: null,
@@ -605,12 +616,15 @@ export function CabinPage() {
     }
   }, [showTitleScreen]);
 
-  // Listen for Main Story Theater launch & 1-click Story Wayfinding events
+  // Listen for Main Story Floating Bubble launch, Side Quests, Lore Pickups & Story Wayfinding
   useEffect(() => {
     const onOpenStoryNode = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ nodeId?: StoryQuestNodeId }> | undefined)?.detail;
+      const detail = (
+        ev as CustomEvent<{ nodeId?: StoryQuestNodeId; anchor?: StoryWorldAnchor }> | undefined
+      )?.detail;
       if (detail?.nodeId) {
-        setStoryTheaterNode(detail.nodeId);
+        setPassportOpen(false);
+        setStoryTheaterState({ nodeId: detail.nodeId, anchor: detail.anchor });
       }
     };
     const onWayfind = (ev: Event) => {
@@ -629,15 +643,34 @@ export function CabinPage() {
     const onOpenSideQuest = (ev: Event) => {
       const detail = (ev as CustomEvent<{ questId?: SideQuestId }> | undefined)?.detail;
       if (detail?.questId) {
+        setPassportOpen(false);
         setSideQuestId(detail.questId);
+      }
+    };
+    const onOpenLorePickup = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{
+          eggId?: string;
+          firstCollect?: boolean;
+          rewardCoinsGranted?: number;
+        }> | undefined
+      )?.detail;
+      if (detail?.eggId) {
+        setLorePickup({
+          eggId: detail.eggId,
+          firstCollect: Boolean(detail.firstCollect),
+          rewardCoinsGranted: detail.rewardCoinsGranted ?? 0,
+        });
       }
     };
     window.addEventListener(OPEN_MAIN_STORY_NODE_EVENT, onOpenStoryNode);
     window.addEventListener(OPEN_SIDE_QUEST_EVENT, onOpenSideQuest);
+    window.addEventListener(OPEN_LORE_PICKUP_EVENT, onOpenLorePickup);
     window.addEventListener(MAIN_STORY_WAYFIND_EVENT, onWayfind);
     return () => {
       window.removeEventListener(OPEN_MAIN_STORY_NODE_EVENT, onOpenStoryNode);
       window.removeEventListener(OPEN_SIDE_QUEST_EVENT, onOpenSideQuest);
+      window.removeEventListener(OPEN_LORE_PICKUP_EVENT, onOpenLorePickup);
       window.removeEventListener(MAIN_STORY_WAYFIND_EVENT, onWayfind);
     };
   }, []);
@@ -2015,8 +2048,9 @@ export function CabinPage() {
         onOpenGuide={() => setGuideOpen(true)}
         suppressed={showTitleScreen}
         hidden={
-          storyTheaterNode !== null ||
+          storyTheaterState !== null ||
           sideQuestId !== null ||
+          lorePickup !== null ||
           passportOpen ||
           mapOpen ||
           arcadeOpen ||
@@ -2036,20 +2070,20 @@ export function CabinPage() {
         }
       />
 
-      {storyTheaterNode !== null && (
+      {storyTheaterState !== null && (
         <ErrorBoundary
-          label="主线剧情剧场"
+          label="大世界实机主线气泡"
           overlay
-          resetKey={storyTheaterNode}
-          onClose={() => setStoryTheaterNode(null)}
+          resetKey={storyTheaterState.nodeId}
+          onClose={() => setStoryTheaterState(null)}
         >
-          <Suspense fallback={<LazyModalFallback label="加载主线剧情剧场中..." />}>
+          <Suspense fallback={<LazyModalFallback label="加载主线剧情中..." />}>
             <MainStoryTheaterModal
-              open={storyTheaterNode !== null}
-              nodeId={storyTheaterNode}
+              open={storyTheaterState !== null}
+              nodeId={storyTheaterState.nodeId}
+              anchor={storyTheaterState.anchor}
               playerName={character.nickname}
-              onClose={() => setStoryTheaterNode(null)}
-              onOpenNextNode={(nextId) => setStoryTheaterNode(nextId)}
+              onClose={() => setStoryTheaterState(null)}
               onNodeCompleted={() => {
                 setEquippedTitle(getEquippedTitle());
                 refreshAchievements();
@@ -2057,6 +2091,18 @@ export function CabinPage() {
             />
           </Suspense>
         </ErrorBoundary>
+      )}
+
+      {lorePickup !== null && (
+        <WorldLorePickupCard
+          eggId={lorePickup.eggId}
+          firstCollect={lorePickup.firstCollect}
+          rewardCoinsGranted={lorePickup.rewardCoinsGranted}
+          onClose={() => {
+            setLorePickup(null);
+            refreshAchievements();
+          }}
+        />
       )}
 
       {sideQuestId !== null && (

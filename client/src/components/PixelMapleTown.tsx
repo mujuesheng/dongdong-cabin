@@ -65,6 +65,10 @@ import {
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
+import {
+  drawZoneStoryAndLoreOverlays,
+  tryInteractZoneStoryOrLore,
+} from '../lib/storyArcs/worldOverlayHelper';
 
 export interface PixelMapleTownProps {
   character: CharacterConfig;
@@ -1079,6 +1083,7 @@ export function PixelMapleTown({
                 if (toriiQ && !mikoQ) {
                   drawCanvasQuestBeacon(ctx, 540, 146, tSec, toriiQ.gateSatisfied);
                 }
+                drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
               },
             },
             // Wooden stool beside Taiyaki & Matcha Stall
@@ -1193,6 +1198,8 @@ export function PixelMapleTown({
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * MAPLE_W;
     const y = ((e.clientY - rect.top) / rect.height) * MAPLE_H;
+
+    if (tryInteractZoneStoryOrLore('maple_town', x, y)) return;
 
     // Companion pet pat check
     const pt = petRef.current;

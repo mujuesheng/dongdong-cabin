@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
 import { formatStoryLine } from '../lib/mainStoryScript';
 import {
   SIDE_QUESTS,
@@ -7,10 +7,10 @@ import {
   getSideQuestById,
   type SideQuestId,
 } from '../lib/storyArcs/sideQuests';
-import type { StoryChoice, StoryMood } from '../lib/storyArcs/types';
+import type { StoryChoice } from '../lib/storyArcs/types';
 import { soundEngine } from '../lib/sound';
 import {
-  PixelPortrait,
+  StorySpeakerPortrait,
   useTypewriterText,
   type PortraitExpression,
 } from './PixelPortrait';
@@ -30,20 +30,10 @@ export interface SideQuestTheaterModalProps {
   onCompleted?: () => void;
 }
 
-const MOOD_OVERLAY: Record<StoryMood, string> = {
-  warm: 'linear-gradient(180deg, rgba(22,12,5,0.24) 0%, rgba(36,20,9,0.16) 45%, rgba(19,10,4,0.88) 100%)',
-  mystery:
-    'linear-gradient(180deg, rgba(10,16,32,0.45) 0%, rgba(18,24,48,0.26) 45%, rgba(10,12,24,0.92) 100%)',
-  tension:
-    'linear-gradient(180deg, rgba(38,10,16,0.48) 0%, rgba(26,12,22,0.30) 45%, rgba(14,7,12,0.92) 100%)',
-  sorrow:
-    'linear-gradient(180deg, rgba(12,18,38,0.56) 0%, rgba(18,22,42,0.36) 45%, rgba(8,10,20,0.94) 100%)',
-  action:
-    'linear-gradient(180deg, rgba(30,12,18,0.42) 0%, rgba(20,14,34,0.24) 45%, rgba(14,9,18,0.92) 100%)',
-  festival:
-    'linear-gradient(180deg, rgba(24,14,42,0.30) 0%, rgba(44,20,12,0.16) 45%, rgba(18,10,8,0.88) 100%)',
-};
-
+/**
+ * Live Overworld Guardian-Tales Floating Speech Bubble Player for all 12 Side Quests.
+ * Keeps the animated town 100% live underneath with anchored speech bubbles & embedded puzzles.
+ */
 export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   open,
   questId,
@@ -56,6 +46,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const [activeReply, setActiveReply] = useState<StoryChoice | null>(null);
   const [revealSignal, setRevealSignal] = useState(0);
   const [isTyping, setIsTyping] = useState(false);
+  const [bubbleMode, setBubbleMode] = useState(true);
   const [puzzleOpen, setPuzzleOpen] = useState(false);
   const [puzzleSolved, setPuzzleSolved] = useState(false);
   const [result, setResult] = useState<{
@@ -67,6 +58,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
+  const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
 
   useEffect(() => {
     if (!open) return;
@@ -78,6 +70,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     setResult(null);
     setBacklogOpen(false);
     completedRef.current = false;
+    speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
   }, [open, questId, backlog.clearEntries]);
@@ -100,28 +93,28 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const activeExpression: PortraitExpression | undefined = activeReply
     ? activeReply.replyExpression
     : currentBeat?.expression;
-  const coStarId: string | null = activeReply ? null : (currentBeat?.coStarId ?? null);
-  const coStarName = activeReply ? undefined : currentBeat?.coStarName;
-  const coStarExpression = activeReply ? undefined : currentBeat?.coStarExpression;
-
-  const activeBackdrop = useMemo(() => {
-    let bg = quest.backdrop;
-    for (let i = 0; i <= Math.min(beatIndex, quest.beats.length - 1); i++) {
-      const ov = quest.beats[i]?.backdropOverride;
-      if (ov) bg = ov;
-    }
-    return bg;
-  }, [quest.backdrop, quest.beats, beatIndex]);
+  const isNarratorBeat = !activeSpeakerId;
 
   const rawText = activeReply ? activeReply.replyText : (currentBeat?.text ?? '');
   const formattedText = useMemo(
     () => formatStoryLine(rawText, playerName),
     [rawText, playerName],
   );
-  const mood: StoryMood = currentBeat?.mood ?? 'warm';
   const waitingForChoice = Boolean(
     !finished && !activeReply && currentBeat?.choices && currentBeat.choices.length > 0,
   );
+
+  const bubbleLeftPct = useMemo(() => {
+    if (!activeSpeakerId) return 50;
+    const map = speakerSideMapRef.current;
+    let offset = map.get(activeSpeakerId);
+    if (offset === undefined) {
+      const idx = map.size;
+      offset = idx === 0 ? 0 : idx % 2 === 1 ? -1 : 1;
+      map.set(activeSpeakerId, offset);
+    }
+    return Math.max(26, Math.min(74, 50 + offset * 14));
+  }, [activeSpeakerId]);
 
   useEffect(() => {
     if (!open || finished || !formattedText) return;
@@ -144,7 +137,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     backlog.pushEntry,
   ]);
 
-  const { visibleText } = useTypewriterText(
+  const { visibleText, shownCount } = useTypewriterText(
     open && !finished ? formattedText : '',
     18,
     activeSpeakerId ?? 'narrator',
@@ -258,15 +251,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         handleAdvance();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, backlogOpen, finished, puzzleOpen, handleAdvance, onClose]);
 
   if (!open) return null;
 
-  const progressPct = finished
-    ? 100
-    : Math.round(((beatIndex + 1) / Math.max(1, quest.beats.length)) * 100);
   const categoryLabel =
     quest.category === 'epilogue'
       ? '终章后日谈'
@@ -277,249 +267,269 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090604]/84 p-2.5 sm:p-4"
+      className="pointer-events-none fixed inset-0 z-[59] select-none"
       role="dialog"
-      aria-modal="true"
-      aria-label={`支线剧场：${quest.title}`}
+      aria-modal="false"
+      aria-label={`支线实机气泡对话：${quest.title}`}
     >
-      <div
-        className="relative flex max-h-[calc(100dvh-20px)] w-full max-w-[920px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
-        style={{
-          boxShadow:
-            'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #c88e52, inset 0 -2px 0 2px #3e210e, 0 10px 0 0 rgba(8, 5, 3, 0.80)',
-        }}
-      >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#2a170b] bg-[#4c2b56] px-3 py-2 text-[#fdf4ff]">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#3b1b06]">
-              <PixelUiIcon name="sparkle" size={11} />
-              <span>{categoryLabel}</span>
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-xs font-black sm:text-sm">{quest.title}</h2>
-              <p className="hidden truncate text-[10px] font-semibold text-[#e9d5ff] sm:block">
-                {quest.regionName} · {quest.subtitle}
-              </p>
-            </div>
-          </div>
+      {!finished && !puzzleOpen && !backlogOpen && !waitingForChoice && (
+        <div
+          onClick={handleAdvance}
+          className="pointer-events-auto fixed inset-0 cursor-pointer bg-transparent"
+          aria-hidden="true"
+        />
+      )}
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <StoryBacklogTriggerButton
-              count={backlog.count}
-              onClick={() => setBacklogOpen(true)}
-              variant="warm"
-            />
-            {!finished && (
+      {/* Slim Floating Top Ribbon */}
+      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-30 flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)]">
+        <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
+          <PixelUiIcon name="sparkle" size={10} />
+          <span>{categoryLabel}</span>
+        </span>
+        <span className="max-w-[200px] truncate text-[11px] font-black sm:max-w-[260px]">
+          {quest.title}
+        </span>
+        {!finished && !puzzleOpen && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundEngine.playClick();
+              setBubbleMode((v) => !v);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1 border border-[#c084fc] bg-[#2e1636] px-1.5 py-0.5 text-[10px] font-black text-[#f3e8ff] hover:bg-[#3f1f4a]"
+          >
+            <MessageCircle className="h-3 w-3" />
+            <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+          </button>
+        )}
+        <StoryBacklogTriggerButton
+          count={backlog.count}
+          onClick={() => setBacklogOpen(true)}
+          variant="compact"
+        />
+        {!finished && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundEngine.playClick();
+              finalizeQuest();
+            }}
+            className="inline-flex cursor-pointer items-center gap-0.5 border border-[#c084fc] bg-[#2e1636] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a]"
+          >
+            <PixelUiIcon name="play" size={9} />
+            <span>跳过</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            soundEngine.playClick();
+            onClose();
+          }}
+          className="inline-flex h-5 w-5 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626]"
+          aria-label="关闭支线对话"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      </div>
+
+      {/* Puzzle Overlay */}
+      {puzzleOpen && quest.puzzle && (
+        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3">
+          <MainStoryPuzzleStage puzzle={quest.puzzle} onSolved={handlePuzzleSolved} />
+        </div>
+      )}
+
+      {/* Completion Keepsake Banner */}
+      {finished && result && (
+        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3">
+          <div
+            className="w-full max-w-[480px] border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
+            style={{
+              boxShadow: 'inset 0 0 0 2px #7e22ce, 0 6px 0 rgba(10,6,3,0.75)',
+            }}
+          >
+            <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03]">
+              <PixelUiIcon name="check" size={12} />
+              <span>{categoryLabel} · 已完成</span>
+            </div>
+            <h3 className="text-base font-black text-[#2e1809]">{quest.title}</h3>
+            <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6b3d1e]">
+              {quest.synopsis}
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 border-2 border-[#c084fc] bg-[#faf5ff] px-3 py-1.5 text-xs font-black">
+              <span className="inline-flex items-center gap-1 border border-[#7e22ce] bg-[#f3e8ff] px-2 py-0.5 text-[#581c87]">
+                <PixelUiIcon name="star" size={12} />
+                <span>纪念信物：{result.keepsakeName}</span>
+              </span>
+              {result.rewardCoinsGranted > 0 && (
+                <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
+                  <PixelUiIcon name="honey" size={12} />
+                  <span>+{result.rewardCoinsGranted} 蜜罐币</span>
+                </span>
+              )}
+            </div>
+            <div className="mt-3.5 flex justify-center">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
-                  finalizeQuest();
+                  onClose();
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 border-2 border-[#2a170b] bg-[#2e1636] px-2 py-1 text-[11px] font-black text-[#fde68a] transition hover:bg-[#3f1f4a]"
+                className="px-btn px-btn-accent !min-h-[30px] !px-4 text-xs font-black"
               >
-                <PixelUiIcon name="play" size={10} />
-                <span>跳过</span>
+                <PixelUiIcon name="door" size={13} />
+                <span>收好信物 · 返回小镇</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onClose();
-              }}
-              className="px-close !h-7 !w-7"
-              aria-label="关闭支线剧场"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            </div>
           </div>
         </div>
+      )}
 
-        <div className="h-1.5 w-full shrink-0 border-b border-[#2a170b] bg-[#2e1636]">
+      {/* Floating Speech Bubble */}
+      {!finished && !puzzleOpen && bubbleMode && currentBeat && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            handleAdvance();
+          }}
+          className="pointer-events-auto fixed z-20 cursor-pointer transition-all duration-200"
+          style={
+            isNarratorBeat
+              ? {
+                  left: '50%',
+                  top: '14%',
+                  transform: 'translateX(-50%)',
+                  width: 'min(460px, 86vw)',
+                }
+              : {
+                  left: `${bubbleLeftPct}%`,
+                  bottom: '34%',
+                  transform: 'translateX(-50%)',
+                  width: 'min(400px, 82vw)',
+                }
+          }
+        >
           <div
-            className="h-full bg-gradient-to-r from-[#c084fc] via-[#f472b6] to-[#fde047] transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#16100a]">
-          <img
-            src={`./scenes/hd/${activeBackdrop}`}
-            alt={quest.regionName}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-92"
-            style={{ imageRendering: 'pixelated' }}
-            draggable={false}
-          />
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{ background: MOOD_OVERLAY[mood] }}
-          />
-
-          {puzzleOpen && quest.puzzle ? (
-            <div className="relative z-10 flex flex-1 items-center justify-center overflow-y-auto p-3 sm:p-5">
-              <MainStoryPuzzleStage puzzle={quest.puzzle} onSolved={handlePuzzleSolved} />
-            </div>
-          ) : finished && result ? (
-            <div className="relative z-10 flex flex-1 items-center justify-center overflow-y-auto p-4">
-              <div
-                className="w-full max-w-[520px] border-2 border-[#2a170b] bg-[#fdf4dc]/96 p-4 text-center text-[#3b210e] sm:p-5"
-                style={{
-                  boxShadow: 'inset 0 0 0 2px #7e22ce, 0 6px 0 rgba(10,6,3,0.78)',
-                }}
-              >
-                <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03]">
-                  <PixelUiIcon name="check" size={12} />
-                  <span>{categoryLabel} · 已圆满完成</span>
-                </div>
-                <h3 className="text-base font-black text-[#2e1809] sm:text-lg">
-                  {quest.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6b3d1e]">
-                  {quest.synopsis}
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 border-2 border-[#c084fc] bg-[#faf5ff] px-3 py-2 text-xs font-black">
-                  <span className="inline-flex items-center gap-1 border border-[#7e22ce] bg-[#f3e8ff] px-2 py-0.5 text-[#581c87]">
-                    <PixelUiIcon name="star" size={12} />
-                    <span>纪念信物：{result.keepsakeName}</span>
-                  </span>
-                  {result.rewardCoinsGranted > 0 && (
-                    <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
-                      <PixelUiIcon name="honey" size={12} />
-                      <span>+{result.rewardCoinsGranted} 蜜罐币</span>
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-4 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onClose();
-                    }}
-                    className="px-btn px-btn-accent !min-h-[32px] !px-4 text-xs font-black"
+            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
+              isNarratorBeat
+                ? 'border-purple-400/80 bg-[#1a1026]/95 text-purple-50'
+                : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <StorySpeakerPortrait
+                speakerId={activeSpeakerId ?? undefined}
+                speakerName={activeSpeakerName}
+                dialogueText={formattedText}
+                typedLength={shownCount}
+                isNarrator={isNarratorBeat}
+                size="sm"
+                tone={isNarratorBeat ? 'sky' : 'wood'}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={`px-1.5 py-0.5 text-[11px] font-black ${
+                      isNarratorBeat
+                        ? 'bg-purple-500/25 text-purple-200'
+                        : 'bg-[#4c2b56] text-[#fef08a]'
+                    }`}
                   >
-                    <PixelUiIcon name="door" size={13} />
-                    <span>收好信物 · 返回手账</span>
-                  </button>
+                    {activeSpeakerName}
+                  </span>
+                  <span className="text-[10px] font-black opacity-65">
+                    {waitingForChoice ? '请选择' : isTyping ? '…' : '▼'}
+                  </span>
                 </div>
+                <p className="text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-[13px]">
+                  {visibleText}
+                </p>
               </div>
             </div>
-          ) : (
-            <div className="relative z-10 flex flex-1 flex-col justify-end gap-2 px-3 pt-4 pb-3 sm:px-5 sm:pb-4">
-              <div className="flex min-h-[104px] items-end justify-between gap-3 sm:min-h-[122px]">
-                {activeSpeakerId ? (
-                  <div className="flex items-end gap-2.5">
-                    <PixelPortrait
-                      npcId={activeSpeakerId}
-                      speakerName={activeSpeakerName}
-                      expression={activeExpression}
-                      dialogueText={formattedText}
-                      size="lg"
-                      tone="amber"
-                      className="!h-[92px] !w-[92px] sm:!h-[110px] sm:!w-[110px]"
-                    />
-                    <div className="mb-1 border-2 border-[#2a170b] bg-[#fef3c7]/96 px-2.5 py-1 shadow-[3px_3px_0_rgba(12,7,3,0.75)]">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
-                        <PixelUiIcon name="paw" size={12} />
-                        <span>{activeSpeakerName}</span>
-                      </div>
-                      {activeSpeakerTitle && (
-                        <div className="text-[10px] font-bold text-[#7c370f]">
-                          {activeSpeakerTitle}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mb-1 inline-flex items-center gap-1.5 border-2 border-[#facc15]/70 bg-[#1a120b]/92 px-3 py-1 text-xs font-black text-[#fde68a]">
-                    <PixelUiIcon name="book" size={13} />
-                    <span>{activeSpeakerName}</span>
-                  </div>
-                )}
+          </div>
 
-                {coStarId && (
-                  <div className="hidden items-end gap-1.5 opacity-88 sm:flex">
-                    {coStarName && (
-                      <span className="mb-1 border border-[#2a170b] bg-[#1a120b]/82 px-2 py-0.5 text-[10px] font-bold text-[#f3d8a7]">
-                        {coStarName}
-                      </span>
-                    )}
-                    <PixelPortrait
-                      npcId={coStarId}
-                      speakerName={coStarName}
-                      expression={coStarExpression ?? 'neutral'}
-                      size="md"
-                      tone="wood"
-                      className="!h-[82px] !w-[82px] brightness-90"
-                    />
-                  </div>
-                )}
-              </div>
+          {!isNarratorBeat && (
+            <div className="mx-auto -mt-1.5 h-2.5 w-2.5 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+          )}
 
-              {waitingForChoice && currentBeat?.choices && (
-                <div className="grid gap-1.5">
-                  {currentBeat.choices.map((choice, idx) => (
-                    <button
-                      key={choice.id}
-                      type="button"
-                      onClick={() => handleSelectChoice(choice)}
-                      className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/96 px-3 py-1.5 text-left text-xs font-black text-[#3b210e] transition hover:-translate-y-0.5 hover:bg-[#fde68a]"
-                    >
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#2a170b] bg-[#c084fc] font-mono text-[10px] font-black text-[#2e1065]">
-                        {idx + 1}
-                      </span>
-                      <span className="flex-1 leading-snug">{choice.label}</span>
-                      <PixelUiIcon name="play" size={11} />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div
-                onClick={handleAdvance}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleAdvance();
-                  }
-                }}
-                className="relative cursor-pointer border-2 border-[#2a170b] bg-[#fdf5e0]/96 px-3.5 py-2.5 text-[#2e1809] transition hover:bg-[#fff9eb] sm:px-4 sm:py-3"
-                style={{
-                  boxShadow:
-                    'inset 0 0 0 2px #b87c47, inset 0 2px 0 2px #fffbeb, 0 5px 0 rgba(10,6,3,0.72)',
-                }}
-              >
-                <p className="min-h-[52px] text-xs leading-relaxed font-bold sm:min-h-[58px] sm:text-[13.5px]">
-                  {visibleText}
-                  {isTyping && (
-                    <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[#7e22ce] align-middle" />
-                  )}
-                </p>
-                <div className="mt-2 flex items-center justify-between border-t border-dashed border-[#c8a26a] pt-1.5 text-[10px] font-black text-[#7c370f]">
-                  <span>
-                    {waitingForChoice
-                      ? '请选择你的回应'
-                      : isTyping
-                        ? '点击立即显示全文'
-                        : '点击或按 Space 继续 · L 回放'}
+          {waitingForChoice && currentBeat.choices && (
+            <div onClick={(e) => e.stopPropagation()} className="mt-2.5 grid gap-1.5">
+              {currentBeat.choices.map((choice, idx) => (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => handleSelectChoice(choice)}
+                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a]"
+                >
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#c084fc] font-mono text-[10px] font-black text-[#2e1065]">
+                    {idx + 1}
                   </span>
-                  {!waitingForChoice && (
-                    <span className="inline-flex items-center gap-1 border border-[#7c370f] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#451a03]">
-                      <span>继续</span>
-                      <span aria-hidden="true">▸</span>
-                    </span>
-                  )}
-                </div>
-              </div>
+                  <span className="flex-1 leading-snug">{choice.label}</span>
+                  <PixelUiIcon name="play" size={10} />
+                </button>
+              ))}
             </div>
           )}
         </div>
-      </div>
+      )}
+
+      {/* Optional Subtitle Bar */}
+      {!finished && !puzzleOpen && !bubbleMode && currentBeat && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            handleAdvance();
+          }}
+          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto max-w-3xl cursor-pointer"
+        >
+          {waitingForChoice && currentBeat.choices && (
+            <div onClick={(e) => e.stopPropagation()} className="mb-2 grid gap-1.5">
+              {currentBeat.choices.map((choice, idx) => (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => handleSelectChoice(choice)}
+                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-3 py-1.5 text-left text-xs font-black text-[#3b210e] hover:bg-[#fde68a]"
+                >
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#c084fc] font-mono text-[10px] font-black text-[#2e1065]">
+                    {idx + 1}
+                  </span>
+                  <span className="flex-1 leading-snug">{choice.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="border-2 border-purple-400/85 bg-[#160d20]/94 px-3.5 py-2.5 text-purple-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]">
+            <div className="flex items-start gap-2.5">
+              <StorySpeakerPortrait
+                speakerId={activeSpeakerId ?? undefined}
+                speakerName={activeSpeakerName}
+                dialogueText={formattedText}
+                typedLength={shownCount}
+                isNarrator={isNarratorBeat}
+                size="sm"
+                tone="amber"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 text-xs font-black text-purple-200">
+                  <span>
+                    {activeSpeakerName}
+                    {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
+                  </span>
+                  <span className="text-[10px] opacity-75">点击 / Space 继续 ▼</span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed font-bold sm:text-sm">
+                  {visibleText}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StoryBacklogModal
         open={backlogOpen}

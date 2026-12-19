@@ -93,6 +93,10 @@ import {
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
+import {
+  drawZoneStoryAndLoreOverlays,
+  tryInteractZoneStoryOrLore,
+} from '../lib/storyArcs/worldOverlayHelper';
 
 export interface PixelSeasideTownProps {
   skyMode: SkyMode;
@@ -1294,6 +1298,9 @@ export function PixelSeasideTown({
                 if (lhQuest) {
                   drawCanvasQuestBeacon(ctx, 578, 128, now / 1000, lhQuest.gateSatisfied);
                 }
+                if (!shot) {
+                  drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000);
+                }
               },
             },
             {
@@ -1493,6 +1500,8 @@ export function PixelSeasideTown({
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * SEASIDE_W;
     const y = ((e.clientY - rect.top) / rect.height) * SEASIDE_H;
+
+    if (tryInteractZoneStoryOrLore('seaside', x, y)) return;
 
     // Check pet patting click
     const pt = petRef.current;

@@ -250,12 +250,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
         triggerMainStoryWayfindZone(activeNode.gate.targetZone);
         return;
       }
-      if (inTargetZone) {
-        soundEngine.playPageTurn();
-        openMainStoryNode(activeNode.id);
-      } else {
+      if (!inTargetZone) {
         soundEngine.playClick();
         triggerMainStoryWayfindZone(activeNode.targetZone);
+      } else {
+        soundEngine.playClick();
       }
     },
     [activeNode, gateSatisfied, inTargetZone],
@@ -450,49 +449,30 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
 
                     {/* Action Row */}
                     <div className="flex items-center justify-between gap-1 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={handlePrimaryAction}
-                        className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black transition active:translate-y-[1px] ${
-                          gateSatisfied && inTargetZone
-                            ? 'bg-gradient-to-b from-[#fde047] to-[#f59e0b] text-[#381e0c] hover:brightness-105'
-                            : 'bg-[#fff4d4] text-[#451a03] hover:bg-[#fde68a]'
-                        }`}
-                      >
-                        <PixelUiIcon
-                          name={
-                            !gateSatisfied
-                              ? activeNode.gate.type === 'instance_cleared'
-                                ? 'sword'
-                                : 'compass'
-                              : inTargetZone
-                                ? 'play'
-                                : 'compass'
-                          }
-                          size={10}
-                        />
-                        <span className="truncate">
-                          {!gateSatisfied && activeNode.gate.type !== 'none'
-                            ? activeNode.gate.actionLabel
-                            : inTargetZone
-                              ? '触发本幕剧情'
-                              : `前往·${activeNode.targetNpcLabel.split('·')[0].trim()}`}
-                        </span>
-                      </button>
-
-                      {gateSatisfied && !inTargetZone && (
+                      {gateSatisfied && inTargetZone ? (
+                        <div className="inline-flex flex-1 items-center justify-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                          <PixelUiIcon name="star" size={10} />
+                          <span className="truncate">在场景中找金色 [!] 交互</span>
+                        </div>
+                      ) : (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            soundEngine.playPageTurn();
-                            openMainStoryNode(activeNode.id);
-                          }}
-                          title="直接播放本幕剧情"
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06] transition hover:brightness-105"
+                          onClick={handlePrimaryAction}
+                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#fff4d4] px-2 py-0.5 text-[10px] font-black text-[#451a03] transition hover:bg-[#fde68a] active:translate-y-[1px]"
                         >
-                          <PixelUiIcon name="play" size={9} />
-                          <span>剧情</span>
+                          <PixelUiIcon
+                            name={
+                              !gateSatisfied && activeNode.gate.type === 'instance_cleared'
+                                ? 'sword'
+                                : 'compass'
+                            }
+                            size={10}
+                          />
+                          <span className="truncate">
+                            {!gateSatisfied && activeNode.gate.type !== 'none'
+                              ? activeNode.gate.actionLabel
+                              : `前往·${activeNode.targetNpcLabel.split('·')[0].trim()}`}
+                          </span>
                         </button>
                       )}
 

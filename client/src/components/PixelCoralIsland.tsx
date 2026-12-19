@@ -63,6 +63,10 @@ import {
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
+import {
+  drawZoneStoryAndLoreOverlays,
+  tryInteractZoneStoryOrLore,
+} from '../lib/storyArcs/worldOverlayHelper';
 
 export interface PixelCoralIslandProps {
   character: CharacterConfig;
@@ -1070,6 +1074,7 @@ export function PixelCoralIsland({
                 if (shipQ && !turtleQ) {
                   drawCanvasQuestBeacon(ctx, 548, 148, tSec, shipQ.gateSatisfied);
                 }
+                drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
               },
             },
             // Bamboo barstool beside 「彩羽椰汁吧」
@@ -1179,6 +1184,8 @@ export function PixelCoralIsland({
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * CORAL_W;
     const y = ((e.clientY - rect.top) / rect.height) * CORAL_H;
+
+    if (tryInteractZoneStoryOrLore('coral_island', x, y)) return;
 
     // Companion pet pat check
     const pt = petRef.current;

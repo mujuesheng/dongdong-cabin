@@ -65,7 +65,7 @@ import {
 import {
   WORLD_LORE_CHANGED_EVENT,
   WORLD_LORE_EGGS,
-  collectWorldLoreEgg,
+  WORLD_LORE_SPOTS,
   loadWorldLoreState,
 } from '../lib/storyArcs/worldLoreEggs';
 import {
@@ -1826,31 +1826,18 @@ export function TownPassportModal({
                                   )}
 
                                   {status === 'active_ready' && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          soundEngine.playPageTurn();
-                                          openMainStoryNode(node.id);
-                                        }}
-                                        className="px-btn px-btn-accent !min-h-[26px] !px-2.5 text-[10.5px]"
-                                      >
-                                        <PixelUiIcon name="play" size={10} />
-                                        <span>播放本幕</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          soundEngine.playClick();
-                                          onClose();
-                                          triggerMainStoryWayfindZone(node.targetZone);
-                                        }}
-                                        className="px-btn !min-h-[26px] !px-2 text-[10.5px]"
-                                      >
-                                        <PixelUiIcon name="compass" size={10} />
-                                        <span>寻路</span>
-                                      </button>
-                                    </>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundEngine.playClick();
+                                        onClose();
+                                        triggerMainStoryWayfindZone(node.targetZone);
+                                      }}
+                                      className="px-btn px-btn-accent !min-h-[26px] !px-2.5 text-[10.5px]"
+                                    >
+                                      <PixelUiIcon name="compass" size={10} />
+                                      <span>前往实地触发</span>
+                                    </button>
                                   )}
 
                                   {status === 'active_gated' && node.gate.type !== 'none' && (
@@ -2078,12 +2065,14 @@ export function TownPassportModal({
                               )}
                             </div>
                             <h5 className="text-xs font-black text-[#2e1809]">
-                              {regionUnlocked ? egg.title : '？？？ · 未解封残卷'}
+                              {collected ? egg.title : regionUnlocked ? `${egg.regionName} · 未拾取残卷` : '？？？ · 未解封残卷'}
                             </h5>
                             <p className="text-[10.5px] leading-snug font-medium text-[#5c3518]">
-                              {regionUnlocked
+                              {collected
                                 ? egg.excerpt
-                                : `解锁【${egg.regionName}】后可查阅此条奇闻残卷。`}
+                                : regionUnlocked
+                                  ? `实地线索：${egg.locationHint}（在大世界地面找到闪光卷轴拾取）`
+                                  : `解锁【${egg.regionName}】后可前往大世界探索拾取。`}
                             </p>
                           </div>
 
@@ -2092,29 +2081,33 @@ export function TownPassportModal({
                               <PixelUiIcon name="honey" size={10} />
                               <span>+{egg.rewardCoins}</span>
                             </span>
-                            {regionUnlocked ? (
+                            {collected ? (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const res = collectWorldLoreEgg(egg.id);
-                                  if (res.firstCollect) {
-                                    soundEngine.playSecretUnlock();
-                                    flashActionToast(
-                                      `收录奇闻「${egg.title}」+${res.rewardCoinsGranted} 蜜罐币！`,
-                                      'gold'
-                                    );
-                                  } else {
-                                    soundEngine.playPageTurn();
-                                  }
+                                  soundEngine.playPageTurn();
                                   setSelectedLoreId(egg.id);
-                                  refreshProfile();
                                 }}
-                                className={`px-btn !min-h-[24px] !px-2 text-[10px] ${
-                                  collected ? '' : 'px-btn-accent'
-                                }`}
+                                className="px-btn !min-h-[24px] !px-2 text-[10px]"
                               >
                                 <PixelUiIcon name="book" size={10} />
-                                <span>{collected ? '重读卷宗' : '破译收录'}</span>
+                                <span>重读卷宗</span>
+                              </button>
+                            ) : regionUnlocked ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const spot = WORLD_LORE_SPOTS[egg.id];
+                                  soundEngine.playClick();
+                                  onClose();
+                                  if (spot) {
+                                    triggerMainStoryWayfindZone(spot.zone);
+                                  }
+                                }}
+                                className="px-btn px-btn-accent !min-h-[24px] !px-2 text-[10px]"
+                              >
+                                <PixelUiIcon name="compass" size={10} />
+                                <span>前往实地拾取</span>
                               </button>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">

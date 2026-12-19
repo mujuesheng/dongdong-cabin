@@ -60,6 +60,10 @@ import {
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
+import {
+  drawZoneStoryAndLoreOverlays,
+  tryInteractZoneStoryOrLore,
+} from '../lib/storyArcs/worldOverlayHelper';
 
 export interface PixelAuroraTownProps {
   character: CharacterConfig;
@@ -1177,6 +1181,7 @@ export function PixelAuroraTown({
                 if (manorQ && !rangerQ) {
                   drawCanvasQuestBeacon(ctx, 552, 132, tSec, manorQ.gateSatisfied);
                 }
+                drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
               },
             },
             // Cocoa timber stall wooden snow-stool
@@ -1342,6 +1347,8 @@ export function PixelAuroraTown({
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * AURORA_W;
     const y = ((e.clientY - rect.top) / rect.height) * AURORA_H;
+
+    if (tryInteractZoneStoryOrLore('aurora', x, y)) return;
 
     // Living traveler 萧羽 click check!
     const xy = xiaoyuRef.current;

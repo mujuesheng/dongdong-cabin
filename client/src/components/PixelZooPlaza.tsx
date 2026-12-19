@@ -24,6 +24,10 @@ import {
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
+import {
+  drawZoneStoryAndLoreOverlays,
+  tryInteractZoneStoryOrLore,
+} from '../lib/storyArcs/worldOverlayHelper';
 import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 
@@ -1546,6 +1550,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           if (gateQuest) {
             drawCanvasQuestBeacon(ctx, 320, 158, now / 1000, gateQuest.gateSatisfied);
           }
+          drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000);
           ctx.restore();
         }
       }
@@ -1561,12 +1566,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const y = ((e.clientY - rect.top) / rect.height) * H;
     const s = liveRef.current;
 
+    if (tryInteractZoneStoryOrLore('zoo_plaza', x, y)) {
+      return;
+    }
+
     // Grand 404 Zoo Archway Gate (HD archway x=196..444, y=40..274)
     if (x >= 196 && x <= 444 && y >= 40 && y <= 274) {
       const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
       if (gateQuest && gateQuest.gateSatisfied) {
         soundEngine.playPageTurn();
-        openMainStoryNode(gateQuest.node.id);
+        openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
         return;
       }
       if (Math.hypot(s.playerX - 320, s.playerY - 266) <= 95) {

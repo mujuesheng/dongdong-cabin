@@ -543,11 +543,162 @@ export function completeStoryNode(
 // Event Dispatchers & In-World Golden [!] Quest Beacon Helpers
 // ---------------------------------------------------------------------------
 
-export function openMainStoryNode(nodeId: StoryQuestNodeId): void {
+export interface StoryWorldAnchor {
+  readonly xPct: number;
+  readonly yPct: number;
+}
+
+export function openMainStoryNode(
+  nodeId: StoryQuestNodeId,
+  anchor?: StoryWorldAnchor,
+): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
-    new CustomEvent(OPEN_MAIN_STORY_NODE_EVENT, { detail: { nodeId } }),
+    new CustomEvent(OPEN_MAIN_STORY_NODE_EVENT, { detail: { nodeId, anchor } }),
   );
+}
+
+export interface StoryWorldSpotDef {
+  readonly x: number;
+  readonly y: number;
+  readonly shortLabel: string;
+}
+
+/**
+ * Guaranteed walkable overworld (640x360) interaction spot for every one of the 36 Main Story acts,
+ * so players can always walk up to the exact golden [!] ground circle or NPC and trigger live
+ * Guardian-Tales style bubble dialogue directly in the animated overworld.
+ */
+export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorldSpotDef>> = {
+  // Region 1: 福瑞绒谷
+  q01_1: { x: 356, y: 274, shortLabel: '庭院风铃 · 东东' },
+  q01_2: { x: 224, y: 296, shortLabel: '农场田埂 · 麦兜' },
+  q01_3: { x: 438, y: 262, shortLabel: '鱼塘栈道 · 老木' },
+  q01_4: { x: 446, y: 312, shortLabel: '樱花温泉 · 红叶' },
+  q01_5: { x: 316, y: 292, shortLabel: '停摆站台 · 崔铭哲' },
+  q01_6: { x: 344, y: 288, shortLabel: 'K404 列车站台' },
+  // Region 2: 潮汐灯塔海滨镇
+  q02_1: { x: 492, y: 266, shortLabel: '浪花小馆 · 阿浪' },
+  q02_2: { x: 306, y: 286, shortLabel: '潮汐滩 · 海难线索' },
+  q02_3: { x: 446, y: 268, shortLabel: '海滨栈桥 · 凌巽' },
+  q02_4: { x: 562, y: 264, shortLabel: '雾海灯塔守夜门' },
+  q02_5: { x: 562, y: 264, shortLabel: '灯塔百年铜齿室' },
+  q02_6: { x: 562, y: 264, shortLabel: '星光灯塔穹顶' },
+  // Region 3: 珊瑚珍珠岛
+  q03_1: { x: 318, y: 272, shortLabel: '珊瑚码头 · 泡泡' },
+  q03_2: { x: 174, y: 272, shortLabel: '椰汁吧 · 彩羽' },
+  q03_3: { x: 472, y: 272, shortLabel: '珊瑚船坞 · 青壳' },
+  q03_4: { x: 472, y: 272, shortLabel: '断舵血契勘验台' },
+  q03_5: { x: 536, y: 274, shortLabel: '星潮幽灵船码头' },
+  q03_6: { x: 536, y: 274, shortLabel: '星潮号破晓栈桥' },
+  // Region 4: 赤枫古镇
+  q04_1: { x: 518, y: 272, shortLabel: '红枫鸟居 · 绯樱' },
+  q04_2: { x: 162, y: 274, shortLabel: '赤枫茶屋 · 团子丸' },
+  q04_3: { x: 418, y: 268, shortLabel: '油纸伞坊 · 油纸君' },
+  q04_4: { x: 518, y: 272, shortLabel: '竹林赤狐古社' },
+  q04_5: { x: 534, y: 270, shortLabel: '逢魔时刻鸟居口' },
+  q04_6: { x: 534, y: 270, shortLabel: '红枫古钟破晓台' },
+  // Region 5: 极光雪松镇
+  q05_1: { x: 148, y: 272, shortLabel: '热可可木屋 · 霜糖' },
+  q05_2: { x: 356, y: 268, shortLabel: '星光冰湖 · 示波器' },
+  q05_3: { x: 392, y: 274, shortLabel: '冰湖畔 · 萧羽' },
+  q05_4: { x: 486, y: 270, shortLabel: '祈愿钟楼 · 冰岩' },
+  q05_5: { x: 544, y: 268, shortLabel: '雪岭古堡石门' },
+  q05_6: { x: 544, y: 268, shortLabel: '雪霁极光急电台' },
+  // Region 6: 404 星海动物园 & 终章
+  q06_1: { x: 320, y: 266, shortLabel: '404 动物园正门' },
+  q06_2: { x: 320, y: 266, shortLabel: '动物园检票守则碑' },
+  q06_3: { x: 320, y: 266, shortLabel: '蓝鲸星海馆入口' },
+  q06_4: { x: 320, y: 282, shortLabel: '夜市星穹决战阵' },
+  q06_5: { x: 356, y: 276, shortLabel: '庭院晨光边界线' },
+  q06_6: { x: 320, y: 282, shortLabel: '夜市归航大祭典' },
+};
+
+export interface ActiveStoryGroundSpot {
+  readonly node: StoryQuestNode;
+  readonly x: number;
+  readonly y: number;
+  readonly shortLabel: string;
+  readonly gateSatisfied: boolean;
+}
+
+export function getActiveStoryGroundSpotForZone(
+  zone: WorldZone,
+  state?: MainStorySaveState,
+): ActiveStoryGroundSpot | null {
+  const active = getCurrentActiveStoryNode(state);
+  if (!active || active.targetZone !== zone) return null;
+  const spot = STORY_NODE_WORLD_SPOTS[active.id];
+  if (!spot) return null;
+  return {
+    node: active,
+    x: spot.x,
+    y: spot.y,
+    shortLabel: spot.shortLabel,
+    gateSatisfied: isStoryNodeGateSatisfied(active),
+  };
+}
+
+/**
+ * Renders a vibrant Genshin / Guardian-Tales golden starlight ground circle + bobbing [!] beacon
+ * directly in the live overworld so players can walk right up and trigger main story beats in-place.
+ */
+export function drawCanvasStorySpot(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  tSec: number,
+  label: string,
+  gateReady = true,
+  hovered = false,
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(baseY);
+  const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
+
+  ctx.save();
+  // Pulsing golden/sky ground magic circle
+  ctx.fillStyle = gateReady
+    ? `rgba(250, 204, 21, ${(hovered ? 0.36 : 0.16 + pulse * 0.14).toFixed(2)})`
+    : `rgba(56, 189, 248, ${(hovered ? 0.34 : 0.14 + pulse * 0.12).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, hovered ? 22 : 18 + pulse * 2, hovered ? 9 : 7 + pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
+  ctx.lineWidth = hovered ? 2 : 1.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y, hovered ? 19 : 16, hovered ? 7.5 : 6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rising vertical stardust motes
+  for (let i = 0; i < 3; i++) {
+    const phase = (tSec * 0.8 + i * 0.33) % 1;
+    const mx = x + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
+    const my = Math.round(y - phase * 26);
+    ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
+    ctx.fillRect(mx, my, 2, 2);
+  }
+
+  // Bobbing golden [!] diamond beacon above the circle
+  drawCanvasQuestBeacon(ctx, x, y - 34, tSec, gateReady);
+
+  // Crisp 1-line floating label pill
+  ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
+  const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
+  const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
+  const bx = Math.round(x - tw / 2);
+  const by = y - 58;
+  ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';
+  ctx.fillRect(bx, by, tw, 15);
+  ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 14);
+  ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tagText, x, by + 7.5);
+  ctx.restore();
 }
 
 export function triggerMainStoryWayfindZone(targetZone: WorldZone): void {

@@ -106,6 +106,10 @@ import {
   openMainStoryNode,
 } from '../lib/mainStoryScript';
 import {
+  drawZoneStoryAndLoreOverlays,
+  tryInteractZoneStoryOrLore,
+} from '../lib/storyArcs/worldOverlayHelper';
+import {
   PixelPortrait,
   PixelTypewriterText,
   stripLeadingEmoji,
@@ -2481,6 +2485,9 @@ export function PixelOutdoorWorld({
           ent.draw();
           if (shot && ent.actor) ctx = shot.layer();
         }
+        if (!shot) {
+          drawZoneStoryAndLoreOverlays(ctx, zone, timeMs / 1000);
+        }
 
         // Pixelcore 2D time-of-day lighting, sun/moon shafts, practical lantern/window pools & water speculars (640x360 world pass, before floating bubbles/popups)
         applyPixelcoreSceneLighting(
@@ -2760,11 +2767,14 @@ export function PixelOutdoorWorld({
           );
         }
 
-        // Intercept active Main Story quest NPC to launch Genshin-style Archon Quest cutscene!
+        // Intercept active Main Story quest NPC to launch Guardian-Tales floating speech bubble!
         const activeStoryMarker = matchActiveMainStoryNpc(zone, hitNpc.id);
         if (activeStoryMarker && activeStoryMarker.gateSatisfied) {
           soundEngine.playPageTurn();
-          openMainStoryNode(activeStoryMarker.node.id);
+          openMainStoryNode(activeStoryMarker.node.id, {
+            xPct: (hitNpc.x / 640) * 100,
+            yPct: (hitNpc.y / 360) * 100,
+          });
           return;
         }
 
@@ -2858,6 +2868,19 @@ export function PixelOutdoorWorld({
     const targetEl = e.target as Element | null;
     // Explicit clickable floating tag pills (e.g. "开始垂钓") always keep top priority
     if (targetEl?.closest?.('[data-outdoor-tag="true"]')) return;
+    // Direct overworld Lore Scroll pickups & golden [!] Main Story ground spots take top priority
+    const ctm = e.currentTarget.getScreenCTM();
+    if (ctm) {
+      const pt = e.currentTarget.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const loc = pt.matrixTransform(ctm.inverse());
+      if (tryInteractZoneStoryOrLore(zone, loc.x, loc.y)) {
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+    }
     // Standing or wandering Town NPCs ALWAYS win over underlying dock/bench/prop hitboxes!
     const hitNpc = findHitNpcAtClient(e.currentTarget, e.clientX, e.clientY);
     if (hitNpc) {

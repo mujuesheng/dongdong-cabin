@@ -7,6 +7,7 @@
  */
 
 import { addTownHoneyCoins } from '../townEconomy';
+import type { WorldZone } from '../world';
 import type { StoryRegionId } from './types';
 
 export type WorldLoreCategory = 'archive' | 'easter_egg' | 'diary' | 'folklore';
@@ -36,6 +37,127 @@ export interface CollectWorldLoreResult {
 
 export const WORLD_LORE_STORAGE_KEY = 'furry_town_world_lore_v1';
 export const WORLD_LORE_CHANGED_EVENT = 'furrytown:world-lore-changed';
+export const OPEN_LORE_PICKUP_EVENT = 'furrytown:open-lore-pickup';
+
+export interface WorldLoreSpotDef {
+  readonly zone: WorldZone;
+  readonly x: number;
+  readonly y: number;
+  readonly shortLabel: string;
+}
+
+/** Exact walkable 640x360 overworld coordinates for all 12 collectible Lore Scrolls & Easter Eggs */
+export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = {
+  lore_valley_01: { zone: 'yard', x: 206, y: 278, shortLabel: '气象志残页' },
+  lore_valley_02: { zone: 'market', x: 218, y: 268, shortLabel: '拉面记账本' },
+  lore_seaside_01: { zone: 'seaside', x: 208, y: 274, shortLabel: '404° 气压带' },
+  lore_seaside_02: { zone: 'seaside', x: 470, y: 268, shortLabel: '防海鸥守则' },
+  lore_coral_01: { zone: 'coral_island', x: 238, y: 292, shortLabel: '大副航海志' },
+  lore_coral_02: { zone: 'coral_island', x: 196, y: 270, shortLabel: '彩羽八卦录' },
+  lore_maple_01: { zone: 'maple_town', x: 470, y: 278, shortLabel: '借影钉锚考' },
+  lore_maple_02: { zone: 'maple_town', x: 186, y: 274, shortLabel: '鲷鱼烧论文' },
+  lore_aurora_01: { zone: 'aurora', x: 436, y: 274, shortLabel: '104.2MHz日志' },
+  lore_aurora_02: { zone: 'aurora', x: 312, y: 290, shortLabel: '冰湖防摔手册' },
+  lore_zoo_01: { zone: 'zoo_plaza', x: 516, y: 280, shortLabel: '404 重定义卷' },
+  lore_zoo_02: { zone: 'zoo_plaza', x: 146, y: 282, shortLabel: '糖罐愿望清单' },
+};
+
+export interface ActiveZoneLorePickup {
+  readonly egg: WorldLoreEggDef;
+  readonly spot: WorldLoreSpotDef;
+}
+
+export function getUncollectedLorePickupsForZone(zone: WorldZone): ActiveZoneLorePickup[] {
+  const collected = new Set(loadWorldLoreState().collectedIds);
+  const out: ActiveZoneLorePickup[] = [];
+  for (const egg of WORLD_LORE_EGGS) {
+    if (collected.has(egg.id)) continue;
+    const spot = WORLD_LORE_SPOTS[egg.id];
+    if (!spot || spot.zone !== zone) continue;
+    out.push({ egg, spot });
+  }
+  return out;
+}
+
+export function triggerLorePickupInWorld(eggId: string): CollectWorldLoreResult {
+  const res = collectWorldLoreEgg(eggId);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(OPEN_LORE_PICKUP_EVENT, {
+        detail: { eggId, firstCollect: res.firstCollect, rewardCoinsGranted: res.rewardCoinsGranted },
+      }),
+    );
+  }
+  return res;
+}
+
+/**
+ * Renders a crisp 16-bit shimmering cyan-gold pixel scroll pickup on the overworld ground.
+ */
+export function drawCanvasLorePickup(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  tSec: number,
+  label: string,
+  hovered = false,
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(baseY);
+  const bob = Math.round(Math.sin(tSec * 3.6 + cx * 0.1) * 2.2);
+  const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.5);
+
+  ctx.save();
+  // Ground stardust ring
+  ctx.fillStyle = hovered
+    ? 'rgba(103, 232, 249, 0.42)'
+    : `rgba(56, 189, 248, ${(0.22 + pulse * 0.16).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, hovered ? 14 : 11, hovered ? 6 : 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = hovered ? '#fef08a' : '#67e8f9';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y, hovered ? 12 : 9, hovered ? 5 : 4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Floating 16-bit rolled parchment scroll with wax seal
+  const sy = y - 12 + bob;
+  ctx.fillStyle = '#2a170b';
+  ctx.fillRect(x - 7, sy - 5, 14, 10);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(x - 6, sy - 4, 12, 8);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(x - 7, sy - 5, 3, 10);
+  ctx.fillRect(x + 4, sy - 5, 3, 10);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(x - 1, sy - 1, 2, 2);
+
+  // Twinkling pixel sparkles
+  const sp = Math.round(Math.sin(tSec * 6.0) * 2);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(x - 9, sy - 8 + sp, 2, 2);
+  ctx.fillRect(x + 7, sy - 7 - sp, 2, 2);
+
+  if (hovered) {
+    ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+    const text = `拾取 · ${label}`;
+    const tw = Math.ceil(ctx.measureText(text).width) + 10;
+    const bx = Math.round(x - tw / 2);
+    const by = sy - 22;
+    ctx.fillStyle = 'rgba(12, 22, 38, 0.92)';
+    ctx.fillRect(bx, by, tw, 14);
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 13);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, by + 7);
+  }
+  ctx.restore();
+}
 
 export const WORLD_LORE_EGGS: readonly WorldLoreEggDef[] = [
   // =========================================================================
@@ -47,7 +169,7 @@ export const WORLD_LORE_EGGS: readonly WorldLoreEggDef[] = [
     regionName: '福瑞绒谷',
     category: 'archive',
     title: '《福瑞绒谷建镇气象志 · 残页》',
-    locationHint: '森林车站旧候车亭风向标基座的防潮铁盒内',
+    locationHint: '小屋庭院西侧草坪、星光喷泉旁的防潮铁盒内',
     excerpt:
       '自七年前霜降次日起，谷内风杯连日零转，谷口红旗垂若铅坠，唯谷心小屋烟囱之青烟笔直入云，宛如无形穹顶隔绝四海季风。',
     fullText: [
@@ -254,7 +376,7 @@ export const WORLD_LORE_EGGS: readonly WorldLoreEggDef[] = [
     regionName: '404 星海动物园',
     category: 'diary',
     title: '《东东压在厨房糖罐底下的旅行愿望清单》',
-    locationHint: '东东小屋厨房窗台白瓷蜂蜜糖罐底下折成四方块的浅黄便签',
+    locationHint: '404 星海动物园西侧检票口旁的旅行信箱内（东东从厨房糖罐底取出的愿望清单）',
     excerpt:
       '「如果有一天，真的不用再靠谁一个人站在原地也能保住大家的话——我想把这五个地方，和所有人一起慢慢走一遍。」',
     fullText: [
