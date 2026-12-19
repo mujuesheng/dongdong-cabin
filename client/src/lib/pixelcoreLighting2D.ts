@@ -122,10 +122,76 @@ function hash01(n: number): number {
   return s - Math.floor(s);
 }
 
+// Bounded 64-slot offscreen sprite cache for unit-intensity Pixelcore light pools:
+// replaces 4 ellipses + 20 dither rects per pool per frame with 1 fast drawImage modulated by globalAlpha!
+const lightPoolSpriteCache = new Map<string, HTMLCanvasElement>();
+const MAX_LIGHT_POOL_SPRITES = 64;
+
+function getOrBuildLightPoolSprite(
+  r: number,
+  aspect: number,
+  rgb: string,
+  ditherRim: boolean,
+  seedBucket: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const aspectKey = Math.round(aspect * 50);
+  const key = `${r}|${aspectKey}|${rgb}|${ditherRim ? 1 : 0}|${seedBucket}`;
+  const hit = lightPoolSpriteCache.get(key);
+  if (hit) return hit;
+
+  if (lightPoolSpriteCache.size >= MAX_LIGHT_POOL_SPRITES) {
+    const oldest = lightPoolSpriteCache.keys().next().value;
+    if (oldest !== undefined) lightPoolSpriteCache.delete(oldest);
+  }
+
+  const rxMax = Math.max(4, Math.ceil(r * 1.12)) + 4;
+  const ryMax = Math.max(4, Math.ceil(r * aspect * 1.12)) + 4;
+  const cw = rxMax * 2;
+  const ch = ryMax * 2;
+  const off = document.createElement('canvas');
+  off.width = cw;
+  off.height = ch;
+  const c = off.getContext('2d');
+  if (!c) return null;
+  c.imageSmoothingEnabled = false;
+  c.globalCompositeOperation = 'lighter';
+
+  const tiers: readonly [number, number][] = [
+    [1.0, 0.22],
+    [0.78, 0.28],
+    [0.56, 0.34],
+    [0.36, 0.26],
+  ];
+  for (const [scale, a] of tiers) {
+    const rx = Math.max(2, Math.round(r * scale));
+    const ry = Math.max(2, Math.round(r * scale * aspect));
+    c.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+    c.beginPath();
+    c.ellipse(rxMax, ryMax, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  if (ditherRim && r >= 26) {
+    const dots = Math.min(20, Math.max(8, Math.floor(r * 0.24)));
+    c.fillStyle = `rgba(${rgb}, 0.36)`;
+    for (let i = 0; i < dots; i++) {
+      const ang = (i / dots) * Math.PI * 2 + (seedBucket * 0.125);
+      const radJitter = 0.84 + hash01(i * 19 + seedBucket * 7) * 0.2;
+      const dx = Math.round((rxMax + Math.cos(ang) * r * radJitter) / 2) * 2;
+      const dy = Math.round((ryMax + Math.sin(ang) * r * aspect * radJitter) / 2) * 2;
+      c.fillRect(dx, dy, 2, 2);
+    }
+  }
+
+  lightPoolSpriteCache.set(key, off);
+  return off;
+}
+
 /**
  * Draw a Pixelcore flat-topped stepped elliptical light pool with zero blur and zero harsh ring edges.
  * Uses 4 stepped plateau bands (inner 44% flat bright plateau -> 68% -> 86% -> 100%) plus optional
- * 2px Bayer-inspired rim stipple dots so the falloff reads as authentic 16-bit pixel lighting.
+ * 2px Bayer-inspired rim stipple dots cached into a unit-intensity offscreen sprite for 60fps performance.
  */
 export function drawPixelcoreLightPool(
   ctx: CanvasRenderingContext2D,
@@ -148,14 +214,28 @@ export function drawPixelcoreLightPool(
   const cy = Math.round(pool.y);
   const r = Math.max(8, Math.round(pool.radius));
 
-  // 4 stepped flat-topped tiers (cumulative under 'lighter' additive pass so inner core stays flat-topped!)
+  const sprite = getOrBuildLightPoolSprite(
+    r,
+    aspect,
+    pool.rgb,
+    pool.ditherRim !== false,
+    Math.abs(Math.floor(seed)) & 7
+  );
+  if (sprite) {
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * baseAlpha;
+    ctx.drawImage(sprite, cx - Math.floor(sprite.width / 2), cy - Math.floor(sprite.height / 2));
+    ctx.globalAlpha = prevAlpha;
+    return;
+  }
+
+  // Fallback (non-DOM): direct draw
   const tiers: readonly [number, number][] = [
     [1.0, baseAlpha * 0.22],
     [0.78, baseAlpha * 0.28],
     [0.56, baseAlpha * 0.34],
     [0.36, baseAlpha * 0.26],
   ];
-
   for (const [scale, a] of tiers) {
     const rx = Math.max(2, Math.round(r * scale));
     const ry = Math.max(2, Math.round(r * scale * aspect));
@@ -163,19 +243,6 @@ export function drawPixelcoreLightPool(
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
-  }
-
-  // Optional 2px pixel-art seam stipple along outer transition ring (eliminates smooth-vector look)
-  if (pool.ditherRim !== false && r >= 26) {
-    const dots = Math.min(20, Math.max(8, Math.floor(r * 0.24)));
-    ctx.fillStyle = `rgba(${pool.rgb}, ${(baseAlpha * 0.36).toFixed(3)})`;
-    for (let i = 0; i < dots; i++) {
-      const ang = (i / dots) * Math.PI * 2 + (seed % 1);
-      const radJitter = 0.84 + hash01(i * 19 + seed) * 0.2;
-      const dx = Math.round((cx + Math.cos(ang) * r * radJitter) / 2) * 2;
-      const dy = Math.round((cy + Math.sin(ang) * r * aspect * radJitter) / 2) * 2;
-      ctx.fillRect(dx, dy, 2, 2);
-    }
   }
 }
 

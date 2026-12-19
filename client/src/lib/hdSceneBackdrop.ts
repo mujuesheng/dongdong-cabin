@@ -420,6 +420,81 @@ export function getLoadedHdSceneImage(id: HdSceneId): HTMLImageElement | null {
  * Draws an HD remastered `1280×720` pixel-art scene into a `w×h` world canvas (e.g. `640×360` at 2× HiDPI).
  * Returns `true` if drawn, or `false` if not yet installed / still loading (caller renders procedural fallback).
  */
+// Bounded 6-slot LRU cache of pre-composited sky + terrain + time-of-day graded HD backdrops
+// so each 60fps frame performs 1 crisp drawImage instead of 2 full-screen blits + gradient allocation!
+const compositedBackdropCache = new Map<string, HTMLCanvasElement>();
+const MAX_COMPOSITED_BACKDROPS = 6;
+
+function getCompositedBackdropCanvas(
+  key: string,
+  skyImg: HTMLImageElement | null,
+  mainImg: HTMLImageElement,
+  skyMode: SkyMode,
+  hasLiveSky: boolean,
+  isIndoor: boolean,
+  deferTimeTint: boolean
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const hit = compositedBackdropCache.get(key);
+  if (hit) {
+    // Refresh LRU recency
+    compositedBackdropCache.delete(key);
+    compositedBackdropCache.set(key, hit);
+    return hit;
+  }
+  const cw = mainImg.naturalWidth || 1280;
+  const ch = mainImg.naturalHeight || 720;
+  if (compositedBackdropCache.size >= MAX_COMPOSITED_BACKDROPS) {
+    const oldest = compositedBackdropCache.keys().next().value;
+    if (oldest !== undefined) compositedBackdropCache.delete(oldest);
+  }
+  const off = document.createElement('canvas');
+  off.width = cw;
+  off.height = ch;
+  const c = off.getContext('2d');
+  if (!c) return null;
+  c.imageSmoothingEnabled = false;
+
+  if (hasLiveSky) {
+    if (skyImg) {
+      c.drawImage(skyImg, 0, 0, cw, ch);
+    } else {
+      c.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
+      c.fillRect(0, 0, cw, ch);
+    }
+  }
+  c.drawImage(mainImg, 0, 0, cw, ch);
+
+  if (!deferTimeTint) {
+    if (hasLiveSky) {
+      if (skyMode === 'sunset') {
+        const g = c.createLinearGradient(0, ch * 0.25, 0, ch);
+        g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+        g.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
+        g.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, cw, ch);
+      } else if (skyMode === 'night') {
+        const g = c.createLinearGradient(0, ch * 0.22, 0, ch);
+        g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+        g.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
+        g.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, cw, ch);
+      }
+    } else if (skyMode === 'sunset') {
+      c.fillStyle = isIndoor ? 'rgba(251, 146, 60, 0.09)' : 'rgba(249, 115, 22, 0.14)';
+      c.fillRect(0, 0, cw, ch);
+    } else if (skyMode === 'night') {
+      c.fillStyle = isIndoor ? 'rgba(15, 23, 62, 0.14)' : 'rgba(12, 20, 56, 0.30)';
+      c.fillRect(0, 0, cw, ch);
+    }
+  }
+
+  compositedBackdropCache.set(key, off);
+  return off;
+}
+
 export function drawHdSceneBackdrop(
   ctx: CanvasRenderingContext2D,
   id: HdSceneId,
@@ -431,54 +506,48 @@ export function drawHdSceneBackdrop(
   const cached = getOrLoadHdScene(id);
   if (!cached || cached.status !== 'ready') return false;
 
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
   const hasLiveSky = SKY_SWAPPABLE_SCENES.has(id);
+  const isIndoor = Boolean(opts?.isIndoor);
+  const deferTimeTint = Boolean(opts?.deferTimeTint);
+
+  // Fast path: plain non-sky day scene with no tint needs zero offscreen copy!
+  if (!hasLiveSky && (skyMode === 'day' || deferTimeTint)) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cached.img, 0, 0, worldW, worldH);
+    return true;
+  }
+
+  let skyImg: HTMLImageElement | null = null;
+  let skyReadyKey = '0';
   if (hasLiveSky) {
-    // Layer 0: Real Time-of-Day Sky Panorama (azure day / crimson sunset / starry Milky Way night!)
     const skyId: HdSceneId =
       skyMode === 'night' ? 'sky_valley_night' : skyMode === 'sunset' ? 'sky_valley_sunset' : 'sky_valley_day';
     const skyCached = getOrLoadHdScene(skyId);
     if (skyCached && skyCached.status === 'ready') {
-      ctx.drawImage(skyCached.img, 0, 0, worldW, worldH);
-    } else {
-      ctx.fillStyle = skyMode === 'night' ? '#0b1536' : skyMode === 'sunset' ? '#7c3a62' : '#38bdf8';
-      ctx.fillRect(0, 0, worldW, worldH);
+      skyImg = skyCached.img;
+      skyReadyKey = '1';
     }
   }
 
-  // Layer 1: Terrain / Scene Backdrop Plate (transparent sky lets Layer 0 shine behind mountains & rooftops!)
+  const cacheKey = `${id}|${skyMode}|${skyReadyKey}|${isIndoor ? 1 : 0}|${deferTimeTint ? 1 : 0}`;
+  const composited = getCompositedBackdropCanvas(
+    cacheKey,
+    skyImg,
+    cached.img,
+    skyMode,
+    hasLiveSky,
+    isIndoor,
+    deferTimeTint
+  );
+  if (composited) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(composited, 0, 0, worldW, worldH);
+    return true;
+  }
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(cached.img, 0, 0, worldW, worldH);
-
-  // Subtle time-of-day atmospheric tint ONLY on terrain/interior (NEVER muddies the real starry night / sunset sky!)
-  if (!opts?.deferTimeTint) {
-    if (hasLiveSky) {
-      // Soft atmospheric grade over mountains & ground below skyline (leaves upper starry sky / sunset pure!)
-      if (skyMode === 'sunset') {
-        const g = ctx.createLinearGradient(0, worldH * 0.25, 0, worldH);
-        g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
-        g.addColorStop(0.28, 'rgba(249, 115, 22, 0.14)');
-        g.addColorStop(1, 'rgba(180, 68, 36, 0.16)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, worldW, worldH);
-      } else if (skyMode === 'night') {
-        const g = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
-        g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
-        g.addColorStop(0.25, 'rgba(12, 20, 56, 0.30)');
-        g.addColorStop(1, 'rgba(8, 15, 44, 0.36)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, worldW, worldH);
-      }
-    } else if (skyMode === 'sunset') {
-      ctx.fillStyle = opts?.isIndoor ? 'rgba(251, 146, 60, 0.09)' : 'rgba(249, 115, 22, 0.14)';
-      ctx.fillRect(0, 0, worldW, worldH);
-    } else if (skyMode === 'night') {
-      ctx.fillStyle = opts?.isIndoor ? 'rgba(15, 23, 62, 0.14)' : 'rgba(12, 20, 56, 0.30)';
-      ctx.fillRect(0, 0, worldW, worldH);
-    }
-  }
-
   ctx.restore();
   return true;
 }
