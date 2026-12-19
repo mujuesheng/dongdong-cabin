@@ -43,7 +43,6 @@ import {
 } from '../lib/worldInteractions';
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
-import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
@@ -1027,7 +1026,7 @@ export function PixelCoralIsland({
           const pearlGlowElapsedSec =
             pearlGlowAtRef.current !== null ? (now - pearlGlowAtRef.current) / 1000 : null;
 
-          // 1. Tropical sky, turquoise lagoon, leaping fish, dolphin 「泡泡」, palms & all 5 landmarks
+          // 1. Tropical sky, turquoise lagoon + stepped surf (strictly behind boats/palms/buildings), dolphin 「泡泡」, palms & all 5 landmarks
           renderCoralIslandScene(ctx, {
             timeMs: now,
             skyMode: skyModeRef.current,
@@ -1036,33 +1035,7 @@ export function PixelCoralIsland({
             ghostShipCleared: ghostShipClearedRef.current,
           });
 
-          // 1b. 7-FPS stepped pixel coral lagoon surf & caustics (strictly clipped to open water; 0px dry-bleed!)
           const tSec = now / 1000;
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.78 : 0.92;
-          ctx.beginPath();
-          ctx.rect(114, 148, 376, 78);
-          // Disjoint cutouts for dry Coconut Tiki Bar, leaping Dolphin, and Pearl Clam Arch
-          ctx.rect(116, 154, 122, 72);
-          ctx.rect(302, 192, 30, 34);
-          ctx.rect(336, 152, 96, 74);
-          ctx.clip('evenodd');
-          drawSteppedPixelWaterSurface(
-            ctx,
-            {
-              x: 114,
-              y: 148,
-              w: 376,
-              h: 78,
-              archetype: 'coral',
-              swashHeight: 8,
-              pxSize: 2,
-              flowDir: 1,
-            },
-            tSec
-          );
-          ctx.restore();
 
           // 2. Y-sorted foreground props, Sea-Turtle Shipwright 「青壳」, pet & player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;

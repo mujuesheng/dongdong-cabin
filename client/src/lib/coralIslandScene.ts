@@ -18,6 +18,7 @@ import {
   drawSwayingIndependentTree,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -4417,7 +4418,34 @@ export function renderCoralIslandScene(
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
-    // L1: True alpha-isolated independent submerged bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
+    // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water sparkles rendered STRICTLY UNDER
+    //       all boats, coconut palms, Tiki Bar, Pearl Arch, and Dolphin (zero water-bleed over foreground!).
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = skyMode === 'night' ? 0.78 : 0.92;
+    ctx.beginPath();
+    // Open lagoon water below distant horizon islands (y=160..222) + center beach shoreline swash (y=222..226)
+    ctx.rect(0, 160, CORAL_W, 62);
+    ctx.rect(110, 222, 368, 4);
+    ctx.clip();
+    drawSteppedPixelWaterSurface(
+      ctx,
+      {
+        x: 0,
+        y: 160,
+        w: CORAL_W,
+        h: 66,
+        archetype: 'coral',
+        swashHeight: 7,
+        pxSize: 2,
+        flowDir: 1,
+      },
+      t
+    );
+    drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
+    ctx.restore();
+
+    // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
     drawIndependentBobbingBoat(ctx, 'prop_coral_sailboat', 45, 232, 66, 62, timeMs, {
       phase: 0.4,
       bobAmp: 1.6,
@@ -4427,22 +4455,24 @@ export function renderCoralIslandScene(
       foamWidth: 48,
       foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.64)',
     });
+    // Raised proud hull waterline (3px keel draft instead of 16px) aligned flush with the grey
+    // gangplank staircase top (y=231) so all 3 lower cabin windows, lanterns & figurehead float proudly!
     drawIndependentBobbingBoat(
       ctx,
       ghostShipCleared ? 'landmark_ghostship_purified' : 'landmark_ghostship_cursed',
       563,
-      246,
+      234,
       142,
       116,
       timeMs,
       {
         phase: 2.1,
-        bobAmp: 1.9,
-        tiltAmp: 0.015,
-        clipBottomY: 230,
-        waterlineY: 230,
-        foamWidth: 114,
-        foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.75)' : 'rgba(103, 232, 249, 0.72)',
+        bobAmp: 1.8,
+        tiltAmp: 0.014,
+        clipBottomY: 231,
+        waterlineY: 231,
+        foamWidth: 116,
+        foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.78)' : 'rgba(103, 232, 249, 0.74)',
       }
     );
 
@@ -4473,9 +4503,6 @@ export function renderCoralIslandScene(
     // L3: 2 Foreground Corner Swaying Coconut Palms (rooted cleanly on beach corners!)
     drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, timeMs, { phase: 0.9, swayAmp: 0.038 });
     drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, timeMs, { phase: 2.3, swayAmp: 0.038, flipX: true });
-
-    // L4: Turquoise coral lagoon sparkles!
-    drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
     return;
   }
 
