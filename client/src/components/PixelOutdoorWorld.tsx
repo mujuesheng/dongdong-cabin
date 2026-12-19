@@ -1269,6 +1269,30 @@ interface SeasonTreeParticle {
   bounced?: boolean;
 }
 
+const YARD_DAILY_CHARM_STORAGE_KEY = 'dongdong_daily_easter_yard_charm_v1';
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function claimDailyYardCharm(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getTodayDateKey();
+    if (window.localStorage.getItem(YARD_DAILY_CHARM_STORAGE_KEY) === today) {
+      return false;
+    }
+    window.localStorage.setItem(YARD_DAILY_CHARM_STORAGE_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const YARD_TREE_SEASON_META: Record<
   TownSeason,
   {
@@ -1281,6 +1305,8 @@ const YARD_TREE_SEASON_META: Record<
     benchTagText: string;
     benchSecondary: string;
     toastText: string;
+    blessingPill: string;
+    blessingToast: string;
     pillColor: string;
   }
 > = {
@@ -1294,6 +1320,8 @@ const YARD_TREE_SEASON_META: Record<
     benchTagText:'樱花长椅',
     benchSecondary:'摇树赏花',
     toastText:'花瓣纷纷扬扬飘落满院～',
+    blessingPill:'★ 落樱赠福 +8 蜜罐币',
+    blessingToast:'春风摇落一片幸运樱瓣，枝头飘下今日庭院小花签祝福！',
     pillColor: '#fbcfe8',
   },
   summer: {
@@ -1306,6 +1334,8 @@ const YARD_TREE_SEASON_META: Record<
     benchTagText:'树荫长椅',
     benchSecondary:'摇树摘夏果',
     toastText:'脆甜红苹果与翠绿树叶簌簌落下！',
+    blessingPill:'★ 夏果赠福 +8 蜜罐币',
+    blessingToast:'绿荫清风轻拂，树冠掉下一颗闪着露珠的脆甜幸运夏果！',
     pillColor: '#bbf7d0',
   },
   autumn: {
@@ -1318,6 +1348,8 @@ const YARD_TREE_SEASON_META: Record<
     benchTagText:'红枫长椅',
     benchSecondary:'摇树赏红枫',
     toastText:'红枫与金叶打着旋儿铺满小院～',
+    blessingPill:'★ 红枫赠福 +8 蜜罐币',
+    blessingToast:'金秋枫叶打着旋儿落在掌心，夹着一枚暖心秋日书签！',
     pillColor: '#fed7aa',
   },
   winter: {
@@ -1330,6 +1362,8 @@ const YARD_TREE_SEASON_META: Record<
     benchTagText:'雪树长椅',
     benchSecondary:'轻摇雪枝',
     toastText:'晶莹雪花与冰晶簌簌漫天飞舞～',
+    blessingPill:'★ 瑞雪赠福 +8 蜜罐币',
+    blessingToast:'雾凇雪枝扑簌轻响，抖落一枚晶莹暖冬幸运铃！',
     pillColor: '#bae6fd',
   },
 };
@@ -1447,6 +1481,8 @@ export function PixelOutdoorWorld({
   dismissControlHintRef.current = dismissControlHint;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
+  const [yardCharmToast, setYardCharmToast] = useState<{ text: string; coins: number } | null>(null);
+  const yardCharmTimerRef = useRef<number | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const activeActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -1454,9 +1490,18 @@ export function PixelOutdoorWorld({
   const secondaryActionHandlerRef = useRef<(() => void) | null>(null);
   const clearActiveActionRef = useRef<(restoreSafePos?: boolean) => void>(() => {});
 
+  useEffect(() => {
+    return () => {
+      if (yardCharmTimerRef.current !== null) {
+        window.clearTimeout(yardCharmTimerRef.current);
+      }
+    };
+  }, []);
+
   // Center the 16:9 panoramic stage on narrow portrait screens whenever the zone changes
   useEffect(() => {
     setMobileMenuOpen(false);
+    setYardCharmToast(null);
     const el = stageScrollRef.current;
     if (!el) return;
     const raf = window.requestAnimationFrame(() => {
@@ -1551,7 +1596,7 @@ export function PixelOutdoorWorld({
         farmPopupsRef.current.push({
           id,
           plotIndex: ev.plotIndex,
-          text: `${ev.crop.emoji} 售出 ${netLabel}`,
+          text: `★ ${ev.crop.name} 售出 ${netLabel}`,
           bg: '#fef9c3',
           border: '#a16207',
           fg: '#713f12',
@@ -2805,7 +2850,7 @@ export function PixelOutdoorWorld({
             hitNpc.x,
             hitNpc.y - 8,
             7,
-            `${hitNpc.emoji} 击掌成功！元气满满～`
+            `★ ${hitNpc.name}：击掌成功！元气满满～`
           );
         }
 
@@ -2833,7 +2878,7 @@ export function PixelOutdoorWorld({
             if (greetCount % 3 === 0) {
               const giftSuffix =
                 dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0
-                  ?`（每日初次问候奖励：+${dlg.dailyGiftCoins} 蜜罐币 蜜罐币已送达！）`
+                  ? `（每日初次问候奖励：+${dlg.dailyGiftCoins} 蜜罐币已送达！）`
                   : '';
               finalDialogueText = `${congratLine}${giftSuffix}`;
             }
@@ -2882,7 +2927,7 @@ export function PixelOutdoorWorld({
         };
         setDialogue({
           speaker: dlg.speaker,
-          emoji: dlg.emoji,
+          emoji: '◆',
           text: finalDialogueText,
           actionLabel: dlg.actionLabel,
           onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
@@ -3013,7 +3058,25 @@ export function PixelOutdoorWorld({
     walkThenTrigger(490, 246, () => {
       const curSeason = stateRef.current.season;
       const meta = YARD_TREE_SEASON_META[curSeason];
-      soundEngine.playHeal();
+      const blessedToday = claimDailyYardCharm();
+      if (blessedToday) {
+        const nextCoins = addTownHoneyCoins(8);
+        setHoneyCoins(nextCoins);
+        soundEngine.playEasterEggChime();
+        interactionVfxRef.current.spawnSparkBurst(544, 188, '#fde047', 16);
+        setYardCharmToast({ text: meta.blessingToast, coins: 8 });
+        if (yardCharmTimerRef.current !== null) {
+          window.clearTimeout(yardCharmTimerRef.current);
+        }
+        yardCharmTimerRef.current = window.setTimeout(() => {
+          setYardCharmToast(null);
+          yardCharmTimerRef.current = null;
+        }, 3800);
+      } else {
+        soundEngine.playHeal();
+      }
+      const feedbackPill = blessedToday ? meta.blessingPill : meta.toastText;
+      const pillTone = blessedToday ? '#fef08a' : meta.pillColor;
       startPhysicalAction({
         kind: 'shake_tree',
         x: 490,
@@ -3025,7 +3088,7 @@ export function PixelOutdoorWorld({
         propId: 'sakuraTree',
       });
       if (curSeason === 'spring') {
-        interactionVfxRef.current.spawnPetalShower(544, 210, 24, meta.toastText);
+        interactionVfxRef.current.spawnPetalShower(544, 210, 24, feedbackPill);
       } else if (curSeason === 'summer') {
         const leafCols = ['#22c55e', '#4ade80', '#16a34a', '#86efac'];
         for (let i = 0; i < 18; i++) {
@@ -3060,7 +3123,7 @@ export function PixelOutdoorWorld({
             size: 3,
           });
         }
-        interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
+        interactionVfxRef.current.spawnFeedbackPill(544, 164, feedbackPill, pillTone);
       } else if (curSeason === 'autumn') {
         const mapleCols = ['#dc2626', '#ef4444', '#f97316', '#f59e0b', '#fde047'];
         for (let i = 0; i < 26; i++) {
@@ -3079,7 +3142,7 @@ export function PixelOutdoorWorld({
             size: 2,
           });
         }
-        interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
+        interactionVfxRef.current.spawnFeedbackPill(544, 164, feedbackPill, pillTone);
       } else {
         const snowCols = ['#ffffff', '#e0f2fe', '#bae6fd', '#7dd3fc'];
         for (let i = 0; i < 26; i++) {
@@ -3098,7 +3161,7 @@ export function PixelOutdoorWorld({
             size: i % 3 === 0 ? 2 : 1,
           });
         }
-        interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
+        interactionVfxRef.current.spawnFeedbackPill(544, 164, feedbackPill, pillTone);
       }
     });
   };
@@ -3419,7 +3482,7 @@ export function PixelOutdoorWorld({
       interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy,'#7dd3fc', 10,'加速生长 -30分！');
       setDialogue({
         speaker: `像素农场 · 贴心浇水加速 (-30分)`,
-        emoji: res.crop.emoji,
+        emoji: '✦',
         text: `给「${res.crop.name}」浇了一桶清甜山泉水，加速了 30 分钟生长！距离成熟预计还需 ${etaText}（开启「一键托管」后离线也会按 8 小时周期自动收卖补种）。`,
       });
     } else if (res.action === 'already_watered') {
@@ -3437,11 +3500,11 @@ export function PixelOutdoorWorld({
         plotCy,
         '#fde047',
         14,
-        `${res.crop.emoji} 丰收 +${res.coinsEarned} 蜜罐币!`
+        `★ ${res.crop.name}丰收 +${res.coinsEarned} 蜜罐币!`
       );
       setDialogue({
         speaker: `农场丰收！+${res.coinsEarned} 蜜罐币`,
-        emoji: res.crop.emoji,
+        emoji: '★',
         text: `收获了成熟的「${res.crop.name}」（净赚 ${res.netCoins >= 0 ? `+${res.netCoins}` : res.netCoins} 蜜罐币）！已自动补种下一茬作物（预计 ${etaText} 后成熟，累计丰收 ${res.state.totalHarvested} 次）`,
       });
     }
@@ -3522,7 +3585,7 @@ export function PixelOutdoorWorld({
         );
         setDialogue({
           speaker: `观星发现：${star.name}${res.isNew ? ` (NEW +${star.rewardCoins} 蜜罐币)` : ''}`,
-          emoji: star.emoji,
+          emoji: '✦',
           text: `${star.desc}（已点亮 ${res.meta.discoveredStars.length}/${STAR_CONSTELLATIONS.length} 个像素星座！${clueRes.newlyFound ? ` 顺便记下了星穹线索①！` : ''}）`,
         });
       },
@@ -3868,7 +3931,7 @@ export function PixelOutdoorWorld({
       interactionVfxRef.current.spawnSparkBurst(279, 192,'#fde047', 10, next ==='k404_express'?'切换404专列！':'切换观光列车！');
       setDialogue({
         speaker:'森林车站站牌 · 列车已切换',
-        emoji: next ==='k404_express'?'✦':'✦',
+        emoji: next === 'k404_express' ? '★' : '✦',
         text:
           next === 'k404_express'
             ?'已切换为【超炫酷 K404 星穹幻影专列】！现在摇铃进站、前往潮汐海滨镇以及乘车窗景全部升级为星金紫霓虹炫酷涂装！'
@@ -3878,7 +3941,7 @@ export function PixelOutdoorWorld({
       soundEngine.playClick();
       setDialogue({
         speaker:'森林车站站牌 · 时刻表',
-        emoji: skyMode ==='night'?'✦':'✦',
+        emoji: skyMode === 'night' ? '★' : '✦',
         text:
           skyMode === 'night'
             ? '站牌在夜色下渗出微弱暗红字迹：「00:00 · K404 次午夜列车（此刻摇铃即可召唤）」。通关 K404 诡异支线后，即可点击此站牌自由切换炫酷 404 专列皮肤！'
@@ -5438,6 +5501,7 @@ export function PixelOutdoorWorld({
           aria-label="小镇菜单"
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal safe-pb max-h-[82dvh] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
@@ -5905,6 +5969,22 @@ export function PixelOutdoorWorld({
 
       {/* Global MainStoryTrackerHud is now mounted in CabinPage across all 6 regions */}
 
+      {/* Cozy Once-Per-Day Yard Tree Blessing Flavor Toast (non-blocking, zero NPC/quest overlap) */}
+      {zone === 'yard' && yardCharmToast && !dialogue && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(env(safe-area-inset-top)+2.95rem))] left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 shadow-xl sm:top-14"
+        >
+          <PixelUiIcon name="sparkle" size={14} />
+          <span className="text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+            <PixelUiIcon name="honey" size={12} />
+            <span>+{yardCharmToast.coins} 蜜罐币</span>
+          </span>
+        </div>
+      )}
+
       {/* Subtle Dismissible 1-Line Courtyard Keyboard Control Hint Pill */}
       {zone === 'yard' && !controlHintDismissed && !dialogue && !activeAction && (
         <div
@@ -6069,7 +6149,6 @@ export function PixelOutdoorWorld({
               speakerName={dialogue.speaker}
               expression={dialogue.expression}
               dialogueText={dialogue.text}
-              fallbackEmoji={dialogue.emoji}
               size="md"
               tone="wood"
             />
@@ -6267,6 +6346,7 @@ export function PixelOutdoorWorld({
             onClick={() => setStationBoardOpen(false)}
           >
             <div
+              data-no-fullscreen="true"
               className="px-modal game-no-select max-h-[calc(100dvh-20px)] w-full max-w-lg"
               onClick={(e) => e.stopPropagation()}
             >

@@ -152,7 +152,7 @@ export function PixelBuildingInterior({
           ...baseHotspots,
           ...tavernPatrons.map((p): InteriorHotspotDef => ({
             id: p.id,
-            emoji: p.emoji,
+            emoji: '◆',
             label: `${p.name}（${p.activityLabel}）`,
             shortLabel: p.shortName,
             subLabel: p.activityLabel,
@@ -455,7 +455,7 @@ export function PixelBuildingInterior({
                 buildingId: curBuilding,
                 name: dynamicPatron.name,
                 shortName: dynamicPatron.shortName,
-                emoji: dynamicPatron.emoji,
+                emoji: '◆',
                 title: `${dynamicPatron.title} · ${dynamicPatron.activityLabel}`,
                 x: dynamicPatron.x,
                 y: dynamicPatron.y,
@@ -1819,6 +1819,7 @@ export function PixelBuildingInterior({
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1860,6 +1861,7 @@ export function PixelBuildingInterior({
           onClick={() => setActiveNpcDialog(null)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1903,7 +1905,6 @@ export function PixelBuildingInterior({
                   speakerName={activeNpcDialog.npc.name}
                   expression={activeNpcDialog.expression}
                   dialogueText={activeNpcDialog.text}
-                  fallbackEmoji={activeNpcDialog.npc.emoji}
                   size="lg"
                   tone="wood"
                 />
@@ -2194,6 +2195,7 @@ export function PixelBuildingInterior({
         >
           <div
             data-px-theme="lighthouse"
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >

@@ -88,17 +88,18 @@ const THEME_VISUAL_META: Record<FurnitureStyleId, ThemeVisualMeta> = {
 const SINGLE_ITEMS: {
   key: keyof RoomDecorConfig;
   shortLabel: string;
+  midLabel: string;
   label: string;
   icon: PixelUiIconName;
 }[] = [
-  { key: 'wallFloor', shortLabel: '墙地', label: '墙面与地板（障子榻榻米 / 赛博光墙）', icon: 'hall' },
-  { key: 'bed', shortLabel: '大床', label: '大床 / 休眠舱 / 樱花被褥 / 电竞舱', icon: 'decor' },
-  { key: 'rug', shortLabel: '地毯', label: '地毯 / 魔法阵 / 樱花席 / 赛博波纹', icon: 'sparkle' },
-  { key: 'bookshelf', shortLabel: '书架', label: '书架 / 甜品柜 / 盆景架 / 霓虹展示柜', icon: 'books' },
-  { key: 'desk', shortLabel: '书桌', label: '书桌 / 猫耳电脑 / 书法案 / 三联电竞桌', icon: 'gamepad' },
-  { key: 'curtains', shortLabel: '窗户', label: '窗户 / 糖果窗 / 樱花圆窗 / 赛博天际线', icon: 'sun' },
-  { key: 'fireplace', shortLabel: '壁炉', label: '壁炉 / 烤箱 / 禅意石炉 / 等离子暖炉', icon: 'firework' },
-  { key: 'lamp', shortLabel: '台灯', label: '台灯 / 棒棒糖 / 樱花灯笼 / 霓虹光柱', icon: 'star' },
+  { key: 'wallFloor', shortLabel: '墙地', midLabel: '墙面与地板', label: '墙面与地板（障子榻榻米 / 赛博光墙）', icon: 'hall' },
+  { key: 'bed', shortLabel: '大床', midLabel: '大床 / 休眠舱', label: '大床 / 休眠舱 / 樱花被褥 / 电竞舱', icon: 'decor' },
+  { key: 'rug', shortLabel: '地毯', midLabel: '地毯 / 魔法阵', label: '地毯 / 魔法阵 / 樱花席 / 赛博波纹', icon: 'sparkle' },
+  { key: 'bookshelf', shortLabel: '书架', midLabel: '书架 / 展示柜', label: '书架 / 甜品柜 / 盆景架 / 霓虹展示柜', icon: 'books' },
+  { key: 'desk', shortLabel: '书桌', midLabel: '书桌 / 电脑桌', label: '书桌 / 猫耳电脑 / 书法案 / 三联电竞桌', icon: 'gamepad' },
+  { key: 'curtains', shortLabel: '窗户', midLabel: '窗户 / 窗景', label: '窗户 / 糖果窗 / 樱花圆窗 / 赛博天际线', icon: 'sun' },
+  { key: 'fireplace', shortLabel: '壁炉', midLabel: '壁炉 / 暖炉', label: '壁炉 / 烤箱 / 禅意石炉 / 等离子暖炉', icon: 'firework' },
+  { key: 'lamp', shortLabel: '台灯', midLabel: '台灯 / 氛围灯', label: '台灯 / 棒棒糖 / 樱花灯笼 / 霓虹光柱', icon: 'star' },
 ];
 
 const FURNITURE_SLOTS: (keyof RoomDecorConfig)[] = [
@@ -266,36 +267,56 @@ export function RoomDecoratorModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-decorator-title"
     >
       <div
-        className="px-modal max-h-[94vh] w-full max-w-4xl"
+        className="px-modal max-h-[96dvh] w-full max-w-6xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="px-modal-head shrink-0 flex-wrap gap-2 py-2 sm:py-2.5">
+        {/* Single-line Header (zero <p> subtitle) */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5 sm:!py-2">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelUiIcon name="decor" size={18} />
+            <PixelUiIcon name="decor" size={16} />
             <h2
               id="room-decorator-title"
-              className="truncate text-sm font-black sm:text-base"
+              className="truncate text-sm font-black sm:text-[15px]"
             >
               小屋家具工坊
             </h2>
+            {decorSummary.matchedFullTheme ? (
+              <span className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[10px] font-black text-[#381e0c] sm:inline-flex">
+                <PixelUiIcon
+                  name={THEME_VISUAL_META[decorSummary.matchedFullTheme.id].icon}
+                  size={12}
+                />
+                <span>整套 · {decorSummary.matchedFullTheme.name}</span>
+              </span>
+            ) : (
+              <span className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-2 py-0.5 text-[10px] font-black text-[#593318] sm:inline-flex">
+                <PixelUiIcon name="wand" size={12} />
+                <span>自由混搭 · {decorSummary.distinctCount} 种风格</span>
+              </span>
+            )}
+            {mixToast && (
+              <span className="px-plate hidden shrink-0 text-[10px] md:inline-flex">
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>{mixToast}</span>
+              </span>
+            )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={applyRandomMix}
-              className="px-btn"
+              className="px-btn !min-h-[26px] !px-2.5 !py-1 text-[11px]"
               title="跨主题智能搭配各部位家具"
             >
-              <PixelUiIcon name="sparkle" size={14} />
+              <PixelUiIcon name="sparkle" size={13} />
               <span>随机混搭</span>
             </button>
             <button
@@ -309,145 +330,119 @@ export function RoomDecoratorModal({
           </div>
         </div>
 
-        {/* Scrollable Studio Body */}
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-3.5 text-[#3b210e] sm:space-y-4 sm:p-4">
-          {/* Live Room Composition Strip */}
-          <div className="px-card space-y-2.5 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[#3b210e]">
-                <PixelUiIcon name="decor" size={16} />
-                <span>当前小屋方案：</span>
-                {decorSummary.matchedFullTheme ? (
-                  <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-0.5 text-[11px] font-black text-[#381e0c]">
-                    <PixelUiIcon
-                      name={THEME_VISUAL_META[decorSummary.matchedFullTheme.id].icon}
-                      size={13}
-                    />
-                    <span>整套 · {decorSummary.matchedFullTheme.name}</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-2.5 py-0.5 text-[11px] font-black text-[#593318]">
-                    <PixelUiIcon name="wand" size={13} />
-                    <span>自由混搭 · {decorSummary.distinctCount} 种风格融合</span>
-                  </span>
-                )}
-                {mixToast && (
-                  <span className="px-plate">
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>{mixToast}</span>
-                  </span>
-                )}
-              </div>
-
-              {/* 8-slot mini live swatch indicator */}
-              <div className="flex flex-wrap items-center gap-1" aria-label="当前 8 处家具配色预览">
-                {SINGLE_ITEMS.map((item) => {
-                  const styleId = decor[item.key];
-                  const meta = THEME_VISUAL_META[styleId];
-                  const theme = THEME_SETS.find((t) => t.id === styleId);
-                  return (
+        {/* Compact Zero-Scroll Studio Body at 1280×610 + Generous Fullscreen Breathing Room */}
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [[data-px-fullscreen=true]_&]:space-y-3.5 [[data-px-fullscreen=true]_&]:p-4">
+          {/* Compact Single-Row Live Swatch & BGM Linkage Strip */}
+          <div className="px-card flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 lg:flex-nowrap [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2.5">
+            {/* 8-slot mini live swatch indicator */}
+            <div className="flex flex-wrap items-center gap-1" aria-label="当前 8 处家具配色预览">
+              <span className="mr-0.5 hidden items-center gap-1 text-[11px] font-black text-[#3b210e] xl:inline-flex">
+                <PixelUiIcon name="decor" size={13} />
+                <span>配色：</span>
+              </span>
+              {SINGLE_ITEMS.map((item) => {
+                const styleId = decor[item.key];
+                const meta = THEME_VISUAL_META[styleId];
+                const theme = THEME_SETS.find((t) => t.id === styleId);
+                return (
+                  <span
+                    key={item.key}
+                    title={`${item.shortLabel}：${theme?.name ?? styleId}`}
+                    className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fffaf0] px-1.5 py-0.5 text-[10px] leading-none font-bold text-[#3b210e]"
+                  >
                     <span
-                      key={item.key}
-                      title={`${item.shortLabel}：${theme?.name ?? styleId}`}
-                      className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fffaf0] px-1.5 py-0.5 text-[10px] font-bold text-[#3b210e]"
-                    >
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 border border-[#2a170b]"
-                        style={{ backgroundColor: meta.dotColor }}
-                      />
-                      <span>{item.shortLabel}</span>
-                    </span>
-                  );
-                })}
-              </div>
+                      className="h-2 w-2 shrink-0 border border-[#2a170b]"
+                      style={{ backgroundColor: meta.dotColor }}
+                    />
+                    <span>{item.shortLabel}</span>
+                  </span>
+                );
+              })}
             </div>
 
-            {/* Live Complete-Set BGM Linkage Status Bar */}
+            {/* Live Complete-Set BGM Linkage Pill */}
             <div
-              className={`flex flex-wrap items-center justify-between gap-2 border-2 border-[#2a170b] px-3 py-2 text-[11px] font-bold ${
+              className={`flex min-w-0 items-center gap-1.5 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-bold ${
                 decorSummary.completeSet && decorSummary.completeSet !== 'stardew'
                   ? 'bg-[#fae094] text-[#381e0c]'
                   : 'bg-[#f6e6c4] text-[#593318]'
               }`}
+              title={
+                decorSummary.completeSet && decorSummary.matchedFullTheme
+                  ? `已触发「${decorSummary.matchedFullTheme.name}」8件套专属配乐：${decorSummary.activeCabinTrack.title}`
+                  : '当前为自由混搭 · 集齐任意同系列 8 件家具可触发专属主题配乐'
+              }
             >
-              <div className="flex min-w-0 items-center gap-1.5">
-                <PixelUiIcon name="music" size={14} />
-                {decorSummary.completeSet && decorSummary.matchedFullTheme ? (
-                  <span className="leading-snug">
-                    已触发「{decorSummary.matchedFullTheme.name}」8件套专属配乐：
-                    <span className="font-black text-[#2a170b]">
-                      {decorSummary.activeCabinTrack.title}
-                    </span>
-                    {decorSummary.completeSet === 'stardew' && (
-                      <span className="ml-1 text-[10px] font-semibold text-[#754a26]">
-                        （初始原木小屋经典配乐）
-                      </span>
-                    )}
-                  </span>
-                ) : (
-                  <span className="leading-snug">
-                    当前为自由混搭 · 播放初始小屋音乐（集齐任意同系列 8 件家具可触发专属主题配乐）
-                  </span>
-                )}
-              </div>
-              <span className="px-plate shrink-0 text-[10px]">
+              <PixelUiIcon name="music" size={12} />
+              {decorSummary.completeSet && decorSummary.matchedFullTheme ? (
+                <span className="truncate leading-tight">
+                  专属曲：<span className="font-black text-[#2a170b]">{decorSummary.activeCabinTrack.title}</span>
+                </span>
+              ) : (
+                <span className="truncate leading-tight">
+                  混搭默认曲（集齐同系列 8 件触发专属配乐）
+                </span>
+              )}
+              <span className="hidden shrink-0 border-l border-[#2a170b]/30 pl-1.5 text-[10px] font-semibold opacity-80 xl:inline">
                 {decorSummary.activeCabinTrack.instruments.replace(/\s*\(CC BY 4\.0\)\s*$/, '')}
               </span>
             </div>
           </div>
 
-          {/* One-click full theme palette swatch cards */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                <PixelUiIcon name="sparkle" size={16} />
-                <span>一键替换整套家具主题</span>
+          {/* 2-Column Workbench on Desktop (1280×610 Zero-Scroll) */}
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-12 lg:gap-2.5 [[data-px-fullscreen=true]_&]:gap-4">
+            {/* Left Column: One-click full theme palette swatch cards (3×2 grid) */}
+            <div className="flex flex-col lg:col-span-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-sm">
+                  <PixelUiIcon name="sparkle" size={14} />
+                  <span>一键替换整套主题</span>
+                </div>
+                <span className="px-plate !py-0.5 text-[10px]">
+                  共 {THEME_SETS.length} 套色板
+                </span>
               </div>
-              <span className="px-plate text-[11px]">
-                共 {THEME_SETS.length} 套手工主题色板
-              </span>
-            </div>
 
-            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3">
-              {THEME_SETS.map((theme) => {
-                const meta = THEME_VISUAL_META[theme.id];
-                const themeTrack = STUDIO_CABIN_THEME_TRACKS[theme.id];
-                const matchedSlots = decorSummary.counts.get(theme.id) ?? 0;
-                const isFullMatch = matchedSlots === SINGLE_ITEMS.length;
+              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:mt-2.5 [[data-px-fullscreen=true]_&]:gap-2.5">
+                {THEME_SETS.map((theme) => {
+                  const meta = THEME_VISUAL_META[theme.id];
+                  const themeTrack = STUDIO_CABIN_THEME_TRACKS[theme.id];
+                  const matchedSlots = decorSummary.counts.get(theme.id) ?? 0;
+                  const isFullMatch = matchedSlots === SINGLE_ITEMS.length;
 
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => applyTheme(theme.id)}
-                    className={`px-card group flex cursor-pointer flex-col justify-between gap-2.5 p-3 text-left transition-transform hover:-translate-y-0.5 active:translate-y-0.5 ${
-                      isFullMatch
-                        ? '!bg-[#fae094] shadow-[inset_0_0_0_2px_#b47822,inset_0_3px_0_0_#fff7d6,3px_3px_0_0_#2a170b]'
-                        : 'hover:!bg-[#fffaf0]'
-                    }`}
-                  >
-                    {/* Card top row: title + status badge */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5 text-sm font-black text-[#2a170b]">
-                        <PixelUiIcon name={meta.icon} size={16} />
-                        <span className="truncate">{theme.name}</span>
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => applyTheme(theme.id)}
+                      title={`${theme.name}：${theme.desc}`}
+                      className={`px-card group flex cursor-pointer flex-col justify-between gap-1 p-2 text-left transition-transform hover:-translate-y-0.5 active:translate-y-0.5 [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:p-3 ${
+                        isFullMatch
+                          ? '!bg-[#fae094] shadow-[inset_0_0_0_2px_#b47822,inset_0_3px_0_0_#fff7d6,3px_3px_0_0_#2a170b]'
+                          : 'hover:!bg-[#fffaf0]'
+                      }`}
+                    >
+                      {/* Card top row: title + status badge */}
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1 text-xs font-black text-[#2a170b] [[data-px-fullscreen=true]_&]:text-sm">
+                          <PixelUiIcon name={meta.icon} size={14} />
+                          <span className="truncate">{theme.name}</span>
+                        </div>
+                        {isFullMatch ? (
+                          <span className="px-plate shrink-0 !px-1.5 !py-0 text-[9px] leading-tight">
+                            <PixelUiIcon name="check" size={10} />
+                            <span>生效</span>
+                          </span>
+                        ) : matchedSlots > 0 ? (
+                          <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1.5 py-0 text-[9px] font-black text-[#593318]">
+                            {matchedSlots}/8
+                          </span>
+                        ) : null}
                       </div>
-                      {isFullMatch ? (
-                        <span className="px-plate shrink-0 text-[10px]">
-                          <PixelUiIcon name="check" size={11} />
-                          <span>整套生效</span>
-                        </span>
-                      ) : matchedSlots > 0 ? (
-                        <span className="shrink-0 border-2 border-[#2a170b] bg-[#f6e6c4] px-2 py-0.5 text-[10px] font-black text-[#593318]">
-                          已用 {matchedSlots}/8
-                        </span>
-                      ) : null}
-                    </div>
 
-                    {/* Crisp 4-color mini pixel swatch strip */}
-                    <div className="space-y-1.5">
+                      {/* Crisp 4-color mini pixel swatch strip */}
                       <div
-                        className="grid h-5 w-full grid-cols-4 overflow-hidden border-2 border-[#2a170b] bg-[#2a170b]/20"
+                        className="grid h-3.5 w-full grid-cols-4 overflow-hidden border-2 border-[#2a170b] bg-[#2a170b]/20 [[data-px-fullscreen=true]_&]:h-5"
                         aria-label={`${theme.name} 四色主题色板`}
                       >
                         {meta.swatch4.map((hex, idx) => (
@@ -458,126 +453,128 @@ export function RoomDecoratorModal({
                               idx < 3 ? 'border-r-2 border-[#2a170b]/50' : ''
                             }`}
                           >
-                            <span className="block h-[3px] w-full bg-white/25" />
+                            <span className="block h-[2px] w-full bg-white/25" />
                           </span>
                         ))}
                       </div>
 
-                      {/* Style description tag */}
-                      <div className="flex items-center justify-between gap-2">
+                      {/* Style tag + action hint */}
+                      <div className="flex items-center justify-between gap-1">
                         <span
                           style={{
                             backgroundColor: meta.tagBg,
                             borderColor: meta.tagBorder,
                             color: meta.tagText,
                           }}
-                          className="inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black tracking-wide"
+                          className="inline-flex items-center gap-0.5 border px-1 py-0 text-[9px] leading-tight font-black"
                         >
-                          <PixelUiIcon name={meta.icon} size={11} />
+                          <PixelUiIcon name={meta.icon} size={10} />
                           <span>{meta.tag}</span>
                         </span>
-                        <span className="text-[10px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
-                          点击整套换装 →
+                        <span className="text-[9px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
+                          整套换装 →
                         </span>
                       </div>
-                    </div>
 
-                    <p className="line-clamp-2 text-[11px] leading-relaxed font-semibold text-[#593318]">
-                      {theme.desc}
-                    </p>
+                      <div className="truncate text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:whitespace-normal [[data-px-fullscreen=true]_&]:line-clamp-2 [[data-px-fullscreen=true]_&]:text-[11px] [[data-px-fullscreen=true]_&]:leading-snug">
+                        {theme.desc}
+                      </div>
 
-                    <div
-                      className={`flex items-center gap-1.5 truncate border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-bold ${
-                        isFullMatch
-                          ? 'bg-[#fff7d6] text-[#2a170b]'
-                          : 'bg-[#f6e6c4] text-[#593318]'
-                      }`}
-                      title={`8件套专属配乐：${themeTrack.title}`}
-                    >
-                      <PixelUiIcon name="music" size={12} />
-                      <span className="truncate">
-                        {theme.id === 'stardew' ? '初始曲：' : '专属曲：'}
-                        {themeTrack.title}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Per-furniture individual customization */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                <PixelUiIcon name="wand" size={16} />
-                <span>自由混搭单个家具样式</span>
+                      <div
+                        className={`flex items-center gap-1 truncate border border-[#2a170b] px-1.5 py-0.5 text-[9px] leading-tight font-bold [[data-px-fullscreen=true]_&]:text-[10px] ${
+                          isFullMatch
+                            ? 'bg-[#fff7d6] text-[#2a170b]'
+                            : 'bg-[#f6e6c4] text-[#593318]'
+                        }`}
+                        title={`8件套专属配乐：${themeTrack.title}`}
+                      >
+                        <PixelUiIcon name="music" size={11} />
+                        <span className="truncate">
+                          {theme.id === 'stardew' ? '初始曲：' : '专属曲：'}
+                          {themeTrack.title}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              <button
-                type="button"
-                onClick={applyRandomMix}
-                className="px-btn text-[11px]"
-              >
-                <PixelUiIcon name="sparkle" size={13} />
-                <span>换一组随机混搭灵感</span>
-              </button>
             </div>
 
-            <div className="mt-2.5 space-y-2.5">
-              {SINGLE_ITEMS.map((item) => {
-                const activeStyle = decor[item.key];
-                const activeMeta = THEME_VISUAL_META[activeStyle];
-                return (
-                  <div
-                    key={item.key}
-                    className="px-card flex flex-col gap-2.5 px-3.5 py-2.5 md:flex-row md:items-center md:justify-between"
-                  >
-                    <div className="flex min-w-0 items-center gap-2 text-xs font-black text-[#3b210e]">
-                      <PixelUiIcon name={item.icon} size={16} />
-                      <span className="truncate">{item.label}</span>
-                      <span
-                        className="hidden h-2.5 w-2.5 shrink-0 border border-[#2a170b] sm:inline-block"
-                        style={{ backgroundColor: activeMeta.dotColor }}
-                      />
+            {/* Right Column: Per-furniture individual customization (8 crisp rows) */}
+            <div className="flex flex-col lg:col-span-7">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-sm">
+                  <PixelUiIcon name="wand" size={14} />
+                  <span>自由混搭单个家具样式</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={applyRandomMix}
+                  className="px-btn !min-h-[22px] !px-2 !py-0.5 text-[10px]"
+                >
+                  <PixelUiIcon name="sparkle" size={11} />
+                  <span>换一组混搭灵感</span>
+                </button>
+              </div>
+
+              <div className="mt-1.5 space-y-[5px] [[data-px-fullscreen=true]_&]:mt-2.5 [[data-px-fullscreen=true]_&]:space-y-2">
+                {SINGLE_ITEMS.map((item) => {
+                  const activeStyle = decor[item.key];
+                  const activeMeta = THEME_VISUAL_META[activeStyle];
+                  return (
+                    <div
+                      key={item.key}
+                      title={item.label}
+                      className="px-card flex flex-col gap-1.5 px-2.5 py-1 sm:flex-row sm:items-center sm:justify-between [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                        <PixelUiIcon name={item.icon} size={14} />
+                        <span className="truncate [[data-px-fullscreen=true]_&]:hidden">{item.midLabel}</span>
+                        <span className="hidden truncate [[data-px-fullscreen=true]_&]:inline">{item.label}</span>
+                        <span
+                          className="h-2 w-2 shrink-0 border border-[#2a170b]"
+                          style={{ backgroundColor: activeMeta.dotColor }}
+                        />
+                      </div>
+                      <div className="grid grid-cols-3 gap-1 sm:flex sm:shrink-0 sm:flex-nowrap sm:gap-1 [[data-px-fullscreen=true]_&]:gap-1.5">
+                        {THEME_SETS.map((t) => {
+                          const isSelected = activeStyle === t.id;
+                          const tMeta = THEME_VISUAL_META[t.id];
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => applySingle(item.key, t.id)}
+                              data-active={isSelected ? 'true' : undefined}
+                              className={`px-btn !min-h-[25px] !px-1.5 !py-0.5 text-[11px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:!px-2.5 ${
+                                isSelected ? 'px-btn-accent' : ''
+                              }`}
+                            >
+                              <span
+                                className="h-2 w-2 shrink-0 border border-[#2a170b]"
+                                style={{ backgroundColor: tMeta.dotColor }}
+                              />
+                              <PixelUiIcon name={tMeta.icon} size={11} />
+                              <span>{t.shortName}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {THEME_SETS.map((t) => {
-                        const isSelected = activeStyle === t.id;
-                        const tMeta = THEME_VISUAL_META[t.id];
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => applySingle(item.key, t.id)}
-                            data-active={isSelected ? 'true' : undefined}
-                            className={`px-btn text-[11px] ${
-                              isSelected ? 'px-btn-accent' : ''
-                            }`}
-                          >
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 border border-[#2a170b]"
-                              style={{ backgroundColor: tMeta.dotColor }}
-                            />
-                            <PixelUiIcon name={tMeta.icon} size={12} />
-                            <span>{t.shortName}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-2 sm:px-5 sm:py-2.5">
+        {/* Compact Footer */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:py-2.5">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#593318]">
-            <PixelUiIcon name="guide" size={14} />
+            <PixelUiIcon name="guide" size={13} />
             <span>
-              提示：所有装修改动实时生效并自动保存，按{' '}
-              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#3b210e]">
+              所有装修改动实时生效并自动保存，按{' '}
+              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
                 Esc
               </kbd>{' '}
               随时关闭
@@ -586,9 +583,9 @@ export function RoomDecoratorModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-btn px-btn-accent px-5 py-2 text-xs"
+            className="px-btn px-btn-accent !min-h-[26px] !px-4 !py-1 text-xs"
           >
-            <PixelUiIcon name="check" size={14} />
+            <PixelUiIcon name="check" size={13} />
             <span>装修完成，欣赏小屋！</span>
           </button>
         </div>

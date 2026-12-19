@@ -36,6 +36,7 @@ import {
 } from '../lib/playerEmotes';
 import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import {
+  addTownHoneyCoins,
   claimDailyActivityReward,
   FISH_SPECIES,
   getTownHoneyCoins,
@@ -159,7 +160,6 @@ const EXPLORATION_GOALS: readonly {
 
 interface DialogueBox {
   speaker: string;
-  emoji: string;
   text: string;
   actionLabel?: string;
   onAction?: () => void;
@@ -182,6 +182,26 @@ interface HotspotBox {
 
 const SUNROOM_TEA_BONUS_COINS = 8;
 const SUNROOM_TEA_DAILY_LIMIT = 2;
+
+const CABIN_COZY_DAILY_KEY = 'dongdong_daily_easter_cabin_cozy_v1';
+const CABIN_COZY_DAILY_COINS = 6;
+
+function getCabinTodayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function claimDailyCabinCozyWarmth(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getCabinTodayKey();
+    if (window.localStorage.getItem(CABIN_COZY_DAILY_KEY) === today) return false;
+    window.localStorage.setItem(CABIN_COZY_DAILY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const OBSERVATORY_CONSTELLATION_IDS = [
   'dongdong_crown',
@@ -648,6 +668,39 @@ export function PixelRoomInterior({
   const [wishMessage, setWishMessage] = useState<string | null>(null);
   const [wishClaimedToday, setWishClaimedToday] = useState(false);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [cozyToast, setCozyToast] = useState<string | null>(null);
+  const cozyToastTimerRef = useRef<number | null>(null);
+
+  const showCozyToast = (msg: string) => {
+    setCozyToast(msg);
+    if (cozyToastTimerRef.current !== null) {
+      window.clearTimeout(cozyToastTimerRef.current);
+    }
+    cozyToastTimerRef.current = window.setTimeout(() => {
+      setCozyToast(null);
+      cozyToastTimerRef.current = null;
+    }, 4200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (cozyToastTimerRef.current !== null) {
+        window.clearTimeout(cozyToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerDailyCabinWarmth = (source: 'fireplace' | 'lamp'): boolean => {
+    if (!claimDailyCabinCozyWarmth()) return false;
+    const total = addTownHoneyCoins(CABIN_COZY_DAILY_COINS);
+    soundEngine.playEasterEggChime();
+    showCozyToast(
+      source === 'fireplace'
+        ? `炉火噼啪暖进心窝！每日小屋暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币（当前 ${total}）`
+        : `暖黄台灯光晕温柔洒满小屋！每日小屋暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币（当前 ${total}）`
+    );
+    return true;
+  };
 
   // High-res 640x360 movement & pet AI refs
   const avatarRef = useRef({ x: 300, y: 300, facing: 'right' as 'left' | 'right', moving: false });
@@ -954,8 +1007,14 @@ export function PixelRoomInterior({
       const next = !stateRef.current.fireOn;
       setFireOn(next);
       if (next) {
-        soundEngine.playHeal();
-        interactionVfxRef.current.spawnWarmEmbers(388, 206, 12, '炉火重新燃旺啦～');
+        soundEngine.playHearthWarm();
+        const claimed = triggerDailyCabinWarmth('fireplace');
+        interactionVfxRef.current.spawnWarmEmbers(
+          388,
+          206,
+          12,
+          claimed ? `围炉暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币！` : '炉火重新燃旺啦～'
+        );
       } else {
         soundEngine.playLampSwitch(false);
         interactionVfxRef.current.spawnFeedbackPill(388, 196, '炉火已轻轻熄灭', '#cbd5e1');
@@ -1162,6 +1221,15 @@ export function PixelRoomInterior({
         const next = !lampOn;
         setLampOn(next);
         soundEngine.playLampSwitch(next);
+        if (next && triggerDailyCabinWarmth('lamp')) {
+          interactionVfxRef.current.spawnSparkBurst(
+            534,
+            100,
+            '#fde047',
+            10,
+            `暖灯初亮 +${CABIN_COZY_DAILY_COINS} 蜜罐币！`
+          );
+        }
         break;
       }
       case 'mural': {
@@ -1188,7 +1256,6 @@ export function PixelRoomInterior({
         } else {
           setDialogue({
             speaker: '客厅像素挂画框',
-            emoji: '◆',
             text: '这面橡木画框用来展示你的专属 16×16 像素挂画！',
           });
         }
@@ -1197,13 +1264,20 @@ export function PixelRoomInterior({
       case 'fireplace': {
         if (activeActionRef.current?.propId === 'fireplace') {
           const isLit = stateRef.current.fireOn;
-          soundEngine.playHeal();
           if (isLit) {
-            interactionVfxRef.current.spawnWarmEmbers(388, 206, 8);
+            soundEngine.playHearthWarm();
+            const claimed = triggerDailyCabinWarmth('fireplace');
+            interactionVfxRef.current.spawnWarmEmbers(
+              388,
+              206,
+              claimed ? 12 : 8,
+              claimed ? `围炉暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币！` : undefined
+            );
+          } else {
+            soundEngine.playHeal();
           }
           setDialogue({
             speaker: isLit ? '暖心砖石壁炉 · 噼啪燃起暖意' : '暖心砖石壁炉 · 炉火已熄',
-            emoji: '◆',
             text: isLit
               ? '噼啪噼啪～ 橙红炉火暖融融的！砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。趁着炉火正旺，也可以直接开火做像素料理哦！'
               : '壁炉里还留着一缕余温与宁静，随时可以点旺炉火取暖或做热乎乎的像素料理～',
@@ -1219,7 +1293,11 @@ export function PixelRoomInterior({
         }
         walkAndPerform(376, 222, walkFirst, () => {
           const isLit = stateRef.current.fireOn;
-          soundEngine.playHeal();
+          if (isLit) {
+            soundEngine.playHearthWarm();
+          } else {
+            soundEngine.playHeal();
+          }
           setDialogue(null);
           avatarRef.current.facing = 'right';
           setPlayerAction({
@@ -1232,11 +1310,16 @@ export function PixelRoomInterior({
             propId: 'fireplace',
             secondaryLabel: isLit ? '熄灭炉火' : '点旺炉火',
           });
+          const claimed = isLit ? triggerDailyCabinWarmth('fireplace') : false;
           interactionVfxRef.current.spawnWarmEmbers(
             388,
             206,
-            10,
-            isLit ? '炉火暖烘烘的～' : '围炉小憩中'
+            claimed ? 14 : 10,
+            claimed
+              ? `围炉暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币！`
+              : isLit
+                ? '炉火暖烘烘的～'
+                : '围炉小憩中'
           );
         });
         break;
@@ -1261,7 +1344,6 @@ export function PixelRoomInterior({
         interactionVfxRef.current.spawnSparkBurst(388, 72, '#fbbf24', 10, '查看布告栏');
         setDialogue({
           speaker: '墙上木质布告栏 · 访客留言墙',
-          emoji: '◆',
           text: EDITION.isPureGame
             ? '便利贴上写着：「欢迎来到福瑞小镇小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以钉一张像素明信片留言！'
             : '便利贴上写着：「欢迎来到东东的小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以给东东钉一张像素明信片留言！',
@@ -1382,7 +1464,6 @@ export function PixelRoomInterior({
               : '每一件传奇兵器、金杯与副本荣誉都在丝绒灯光下熠熠生辉～';
           setDialogue({
             speaker: `传奇兵器与奖杯红丝绒展柜 · 成就 ${ach.unlocked}/${ach.total}`,
-            emoji: '◆',
             text: `红丝绒展柜内陈列着星穹圣刃、冠军奖杯、深渊紫晶魔球与金龙雕像！${relicHint}${rewardHint}`,
             actionLabel: onOpenTrophyHall ? '打开成就殿堂' : '查看小屋探索图鉴',
             onAction: () => {
@@ -1417,7 +1498,6 @@ export function PixelRoomInterior({
         const totalCaught = Object.values(meta.caughtFish).reduce((sum, n) => sum + n, 0);
         setDialogue({
           speaker: `海洋贝壳与水族标本展柜 · 图鉴 ${caughtSpecies}/${FISH_SPECIES.length}`,
-          emoji: '◆',
           text: `碧蓝背光展柜里收藏着螺旋彩虹海螺、发光珊瑚海星、红珊瑚枝、珍珠巨贝与恒温生态锦鲤瓶！当前已收集 ${caughtSpecies}/${FISH_SPECIES.length} 种鱼类图鉴（累计钓获 ${totalCaught} 条），随时可打开像素水族箱近距离观赏游动的收藏鱼群～`,
           actionLabel: onOpenAquarium
             ? '打开像素水族箱 · 海滨收藏馆'
@@ -1442,7 +1522,6 @@ export function PixelRoomInterior({
         soundEngine.playClick();
         setDialogue({
           speaker: 'K404 怪谈密封档案柜与像素画廊墙',
-          emoji: '◆',
           text: '上方鎏金画廊墙并排挂着《星夜小屋》《锦鲤碧池》《404绯月尖塔》三幅微缩像素藏品；下方贴着黄色封条的铁皮柜收存着 K404 怪谈绝密卷宗与星象地球仪。你可以亲自创作像素挂画，或翻阅完整小镇漫游指南！',
           actionLabel: onOpenMuralStudio ? '打开像素挂画工坊' : onOpenGuide ? '打开小镇漫游指南' : undefined,
           onAction: onOpenMuralStudio
@@ -1549,7 +1628,6 @@ export function PixelRoomInterior({
         ];
         setDialogue({
           speaker: `${pet.name}（${spMeta.label}）· 亲密度 ${next}`,
-          emoji: spMeta.emoji,
           text: lines[(next - 1) % lines.length],
           actionLabel: onOpenPetCare ? '喂零食/梳毛 · 提升亲密度' : '给宠物换衣服 / 换品种',
           onAction: () => {
@@ -2489,7 +2567,7 @@ export function PixelRoomInterior({
               ctx.fillStyle = bi % 2 === 0 ? '#fde047' : '#c084fc';
               ctx.fillRect(bx, by, 2, 2);
             }
-            // Floating crisp pixel "+8 🍯" bonus toast on daily star-tea break
+            // Floating crisp pixel "+8 蜂蜜币" bonus toast on daily star-tea break
             const toastRem = teaBonusToastUntilRef.current - now;
             if (toastRem > 0) {
               const tProg = 1 - toastRem / 2400;
@@ -2958,6 +3036,7 @@ export function PixelRoomInterior({
           aria-label="小屋菜单"
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal safe-pb max-h-[82dvh] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
@@ -3590,6 +3669,16 @@ export function PixelRoomInterior({
         </div>
       )}
 
+      {/* Cozy Daily Indoor Warmth Pixel Toast (non-blocking) */}
+      {cozyToast && !dialogue && (
+        <div className="pointer-events-none fixed top-[max(3.35rem,calc(env(safe-area-inset-top)+2.95rem))] left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2 md:top-14">
+          <div className="px-hud-bar w-full justify-center gap-1.5 px-3 py-1.5 text-center text-xs font-black text-[#3d2210]">
+            <PixelUiIcon name="sparkle" size={13} />
+            <span>{cozyToast}</span>
+          </div>
+        </div>
+      )}
+
       {/* Dialogue Box (Top-aligned & Compact so characters/furniture below stay unobstructed) */}
       {dialogue && (
         <div
@@ -3601,7 +3690,6 @@ export function PixelRoomInterior({
             <PixelPortrait
               speakerName={dialogue.speaker}
               dialogueText={dialogue.text}
-              fallbackEmoji={dialogue.emoji}
               size="sm"
               tone="wood"
             />

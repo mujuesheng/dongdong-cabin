@@ -559,7 +559,7 @@ export function WorldMapModal({
               }
             : {
                 id: 'dongdong_default',
-                emoji: zoneMeta.emoji,
+                emoji: '◆',
                 title: zoneMeta.name,
                 desc: getWorldZoneDesc(zoneMeta),
                 badgeText: zoneMeta.id === currentZone ? '当前所在' : '点击地标瞬移',
@@ -733,7 +733,7 @@ export function WorldMapModal({
     if (zoneId === 'market') {
       return {
         id: meta.id,
-        emoji: meta.emoji,
+        emoji: '◆',
         title: meta.name,
         desc: midnightZooCleared
           ? `${metaDesc} 东侧门楼已焕新为【404星海动物园】暖金彩旗正门！`
@@ -744,7 +744,7 @@ export function WorldMapModal({
     }
     return {
       id: meta.id,
-      emoji: meta.emoji,
+      emoji: '◆',
       title: meta.name,
       desc: metaDesc,
       badgeText: meta.id === currentZone ? '当前所在' : meta.group === 'underground' ? '地下秘境' : '一键瞬移',
@@ -980,7 +980,7 @@ export function WorldMapModal({
   };
 
   /* ==========================================================================
-   * LEVEL 3: COUNTRY MAP — 🐾 绒星联邦 · 国家全图 (viewBox="0 0 900 470")
+   * LEVEL 3: COUNTRY MAP — 绒星联邦 · 国家全图 (viewBox="0 0 900 470")
    * ======================================================================== */
   const renderCountryMap = () => {
     const inspectProvince = (
@@ -1006,7 +1006,7 @@ export function WorldMapModal({
       <svg
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="block h-auto w-full select-none"
+        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
         xmlns="http://www.w3.org/2000/svg"
       >
         <image
@@ -1356,7 +1356,7 @@ export function WorldMapModal({
   };
 
   /* ==========================================================================
-   * LEVEL 2: CITY MAP — 🏙️ 星绒海湾省 · 城市群图 (viewBox="0 0 900 470")
+   * LEVEL 2: CITY MAP — 星绒海湾省 · 城市群图 (viewBox="0 0 900 470")
    * ======================================================================== */
   const renderCityMap = () => {
     const inspectCity = (
@@ -1382,7 +1382,7 @@ export function WorldMapModal({
       <svg
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="block h-auto w-full select-none"
+        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
         xmlns="http://www.w3.org/2000/svg"
       >
         <image
@@ -1616,7 +1616,7 @@ export function WorldMapModal({
   };
 
   /* ==========================================================================
-   * LEVEL 1: TOWNS MAP — 🏘️ 绒海市辖区 · 各个小镇 (viewBox="0 0 900 470")
+   * LEVEL 1: TOWNS MAP — 绒海市辖区 · 各个小镇 (viewBox="0 0 900 470")
    * ======================================================================== */
   const renderTownsMap = () => {
     const inspectTownNode = (node: InspectedNode) => setInspectedNode(node);
@@ -1625,7 +1625,7 @@ export function WorldMapModal({
       <svg
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="block h-auto w-full select-none"
+        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
         xmlns="http://www.w3.org/2000/svg"
       >
         <image
@@ -2282,7 +2282,7 @@ export function WorldMapModal({
   };
 
   /* ==========================================================================
-   * LEVEL 0-B: SEASIDE TOWN INTERIOR — 🌊 潮汐灯塔海滨镇 · 内部全图 (900x470)
+   * LEVEL 0-B: SEASIDE TOWN INTERIOR — 潮汐灯塔海滨镇 · 内部全图 (900x470)
    * ======================================================================== */
   const renderSeasideInteriorMap = () => {
     const handleSeasideLandmarkClick = (lm: SeasideLandmarkMeta) => {
@@ -2300,7 +2300,7 @@ export function WorldMapModal({
       <svg
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="block h-auto w-full select-none"
+        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
         xmlns="http://www.w3.org/2000/svg"
       >
         <image
@@ -2596,7 +2596,7 @@ export function WorldMapModal({
     <svg
       viewBox="0 0 900 470"
       preserveAspectRatio="xMidYMid meet"
-      className="block h-auto w-full select-none"
+      className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
       xmlns="http://www.w3.org/2000/svg"
     >
       <image
@@ -2802,9 +2802,9 @@ export function WorldMapModal({
       aria-label={EDITION.isPureGame ? '福瑞小镇探险图集' : '东东的小世界探险图集'}
     >
       <div
-        className="px-modal max-h-[96dvh]"
+        className="px-modal group max-h-[94dvh]"
         style={{
-          width: `min(96vw, 1120px, calc((94dvh - 116px) * ${mapAspect.toFixed(4)} + 8px))`,
+          width: `min(96vw, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -2935,7 +2935,7 @@ export function WorldMapModal({
         </div>
 
         {/* ================= MAIN ILLUSTRATED ATLAS CANVAS (EDGE-TO-EDGE EXACT ASPECT FIT, ZERO GAPS & ZERO SCROLL!) ================= */}
-        <div className="relative min-h-0 w-full overflow-hidden bg-[#1a1009]">
+        <div className="px-fs-expand relative flex min-h-0 w-full flex-auto items-center justify-center overflow-hidden bg-[#1a1009]">
           {lockNotice && (
             <div className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]">
               <PixelUiIcon name="lock" size={12} />
