@@ -753,7 +753,7 @@ export function MidnightTrainGame({
         applyBeatChoreography(null);
       }
 
-      pushToast(`🚂 ${chapter.code} · ${chapter.name} — ${chapter.subtitle}`, 'info', 3000);
+      pushToast(`${chapter.code} · ${chapter.name} — ${chapter.subtitle}`,'info', 3000);
     },
     [applyBeatChoreography, clearTimers, pushToast]
   );
@@ -826,8 +826,8 @@ export function MidnightTrainGame({
         if (!autoFromClear) {
           pushToast(
             doorUnlockedRef.current
-              ? '⚙️ 重型钢门已经滑开，点击右侧通道即可前往下一节车厢。'
-              : '⚙️ 铁闸拉杆已锁定开启，钢门保持敞开！（查清本节全部线索后即可通行）',
+              ?'重型钢门已经滑开，点击右侧通道即可前往下一节车厢。'
+              :'铁闸拉杆已锁定开启，钢门保持敞开！（查清本节全部线索后即可通行）',
             'info',
             2400
           );
@@ -857,8 +857,8 @@ export function MidnightTrainGame({
       if (!autoFromClear) {
         pushToast(
           doorUnlockedRef.current
-            ? '⚙️ 铁闸拉杆扳下，重型钢门轰然滑开！点击右侧通道即可进入下一节'
-            : '⚙️ 铁闸拉杆已扳下，重型钢门轰然滑开！（查清本节全部线索后即可通行）',
+            ?'铁闸拉杆扳下，重型钢门轰然滑开！点击右侧通道即可进入下一节'
+            :'铁闸拉杆已扳下，重型钢门轰然滑开！（查清本节全部线索后即可通行）',
           'good',
           3600
         );
@@ -896,7 +896,7 @@ export function MidnightTrainGame({
       shotKey: 'k404_locomotive_throttle',
     });
     koiRef.current?.victoryShower(0.76, 0.52, 32);
-    pushToast('🚂 高压闸合拢完成！机车黄金推进闸全速推满，翡翠仪表齐亮！', 'good', 3800);
+    pushToast('高压闸合拢完成！机车黄金推进闸全速推满，翡翠仪表齐亮！','good', 3800);
   }, [muted, pushToast]);
 
   // ---- 16+ Taboo Jumpscare Death Trap Trigger & Retry ----
@@ -934,7 +934,7 @@ export function MidnightTrainGame({
     s.pendingNextDoor = false;
     s.pendingSpecialId = null;
     s.playerX = Math.max(82, Math.min(520, s.playerX > 360 ? s.playerX - 72 : s.playerX + 64));
-    pushToast('⚠️ 已回溯至触发禁忌之前！请留意守则破绽，切勿直视 44 号座或误拉红闸。', 'anomaly', 3600);
+    pushToast('已回溯至触发禁忌之前！请留意守则破绽，切勿直视 44 号座或误拉红闸。','anomaly', 3600);
   }, [pushToast]);
 
   // ---- Complete the Dawn Finale (Carriage 06) ----
@@ -1027,7 +1027,7 @@ export function MidnightTrainGame({
           horrorAudio.playWoodDoorCreak();
         }
         koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
-        pushToast(`✅ 本节线索已查清！${chapter.nextDoorLabel}`, 'good', 3400);
+        pushToast(`本节线索已查清！${chapter.nextDoorLabel}`,'good', 3400);
       }
       setStageMode('explore');
     },
@@ -1107,7 +1107,7 @@ export function MidnightTrainGame({
         setCollectedNotes((prev) => (prev.includes(clue.noteId!) ? prev : [...prev, clue.noteId!]));
         const note = TRUTH_NOTES.find((n) => n.id === clue.noteId);
         if (note) {
-          pushToast(`✏️ 已收录批注：${note.title}`, 'good', 3200);
+          pushToast(`已收录批注：${note.title}`,'good', 3200);
           backlog.pushEntry({
             speaker: '真相批注',
             text: `收录批注【${note.title}】：${note.text}`,
@@ -1123,7 +1123,7 @@ export function MidnightTrainGame({
           setSave(nextSave);
           const entry = TRAIN_ANOMALIES.find((a) => a.id === clue.anomalyId);
           if (entry) {
-            pushToast(`📖 录入档案 ${entry.code}：${entry.title}`, 'anomaly', 3200);
+            pushToast(`录入档案 ${entry.code}：${entry.title}`,'anomaly', 3200);
             backlog.pushEntry({
               speaker: '怪谈异常档案',
               text: `录入异常档案 ${entry.code} · ${entry.title}`,
@@ -1170,7 +1170,7 @@ export function MidnightTrainGame({
           horrorAudio.playLockUnlock();
         }
         koiRef.current?.burst(0.54, 0.54, '#fbbf24', { count: 28, speed: 135 });
-        pushToast('🕰️ 怀表倒拨至 23:55！表里裂隙洞开，冥轨 404 里世界降临！', 'anomaly', 3800);
+        pushToast('怀表倒拨至 23:55！表里裂隙洞开，冥轨 404 里世界降临！','anomaly', 3800);
         if (pendingClue) {
           finalizeInspectedClue(pendingClue.id);
         } else {
@@ -1204,7 +1204,7 @@ export function MidnightTrainGame({
     pendingMinigameClueRef.current = null;
     setActiveMinigame(null);
     setStageMode('explore');
-    pushToast('⚙️ 已暂离机关校准，随时可再次点击对应物件继续！', 'info', 2600);
+    pushToast('已暂离机关校准，随时可再次点击对应物件继续！','info', 2600);
   }, [pushToast]);
 
   // ---- Advance Current Beat / Finish Cutscene ----
@@ -1275,7 +1275,7 @@ export function MidnightTrainGame({
           horrorAudio.playWoodDoorCreak();
         }
         koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
-        pushToast(`✅ ${chapter.nextDoorLabel}已开启！点击右侧车门或下方按钮进入下一节`, 'good', 3800);
+        pushToast(`${chapter.nextDoorLabel}已开启！点击右侧车门或下方按钮进入下一节`,'good', 3800);
       }
       setStageMode('explore');
       return;
@@ -1338,7 +1338,7 @@ export function MidnightTrainGame({
         (targetIdx === curIdx + 1 && doorUnlockedRef.current);
       if (!isUnlocked) {
         pushToast(
-          `🔒 请先查清当前车厢线索，解锁通道后再前往「${CARRIAGE_SHORT_NAMES[targetIdx]}」`,
+          `请先查清当前车厢线索，解锁通道后再前往「${CARRIAGE_SHORT_NAMES[targetIdx]}」`,
           'info',
           2800
         );
@@ -1364,7 +1364,7 @@ export function MidnightTrainGame({
     }
 
     if (stageModeRef.current === 'cutscene') {
-      pushToast('🎬 剧情演出中：点击画面或按 Space 继续，演出结束即可自由探索', 'info', 3400);
+      pushToast('剧情演出中：点击画面或按 Space 继续，演出结束即可自由探索','info', 3400);
       return;
     }
 
@@ -1374,12 +1374,12 @@ export function MidnightTrainGame({
       if (s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1) {
         const nextShort = CARRIAGE_SHORT_NAMES[s.carriageIndex + 1];
         pushToast(
-          `💡 本节线索已查清！往右走过钢门前往【${nextShort}】，或直接点击下方「下一节车厢 →」`,
+          `本节线索已查清！往右走过钢门前往【${nextShort}】，或直接点击下方「下一节车厢 →」`,
           'good',
           4200
         );
       } else {
-        pushToast('💡 真相已全部揭开！点击下方「🌅 步入破晓」迎接结局！', 'good', 4000);
+        pushToast('真相已全部揭开！点击下方「步入破晓」迎接结局！','good', 4000);
       }
       return;
     }
@@ -1403,10 +1403,10 @@ export function MidnightTrainGame({
     const dirText = Math.abs(targetX - s.playerX) < 42 ? '就在附近' : targetX > s.playerX ? '往右' : '往左';
 
     if (nextTier === 1) {
-      pushToast(`💡 线索提示：${targetClue.shortHint}（已开启金色脉冲指引）`, 'info', 4400);
+      pushToast(`线索提示：${targetClue.shortHint}（已开启金色脉冲指引）`,'info', 4400);
     } else {
       pushToast(
-        `💡 精准指引：${dirText}调查「${cleanTitle}」，点击高亮目标或按 [E] 即可触发！`,
+        `精准指引：${dirText}调查「${cleanTitle}」，点击高亮目标或按 [E] 即可触发！`,
         'good',
         4400
       );

@@ -89,12 +89,12 @@ type ActiveAuroraPanel =
   | 'npc_xiaoyu';
 
 const PET_AURORA_LINES = [
-  '哇～天上的翡翠紫极光在跳舞呢！✨',
-  '霜糖煮的热可可好香，棉花糖软乎乎的☕',
-  '圆滚滚在星光冰湖上转圈圈好厉害！🐧',
-  '冰岩大叔的黄铜提灯好暖和呀🐻‍❄️',
-  '雪花落在鼻尖上冰冰凉凉的❄️',
-  '红围巾小雪人的围巾被风吹起来啦⛄',
+  '哇～天上的翡翠紫极光在跳舞呢！',
+  '霜糖煮的热可可好香，棉花糖软乎乎的',
+  '圆滚滚在星光冰湖上转圈圈好厉害！',
+  '冰岩大叔的黄铜提灯好暖和呀',
+  '雪花落在鼻尖上冰冰凉凉的',
+  '红围巾小雪人的围巾被风吹起来啦',
 ];
 
 function measureCompactTagWidth(text: string, fontSize: number): number {
@@ -489,16 +489,16 @@ export function PixelAuroraTown({
 
         if (reward.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnFeedbackPill(216, 224, `☕ 热可可超暖胃！+${reward.coinsEarned}🍯`, '#fde047');
+          vfxRef.current.spawnFeedbackPill(216, 224,`热可可超暖胃！+${reward.coinsEarned} 蜜罐币`,'#fde047');
           koiRef.current?.burst(0.34, 0.72, '#fb7185', { count: 22, withPaw: true });
           showToast(
-            `🦊 霜糖端来热腾腾的棉花糖可可！获得 +${reward.coinsEarned}🍯（今日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
+            `霜糖端来热腾腾的棉花糖可可！获得 +${reward.coinsEarned} 蜜罐币（今日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
           );
         } else {
           soundEngine.playHeal();
-          vfxRef.current.spawnFeedbackPill(216, 224, '☕ 霜糖特调热可可，暖呼呼的～', '#fed7aa');
+          vfxRef.current.spawnFeedbackPill(216, 224,'霜糖特调热可可，暖呼呼的～','#fed7aa');
           koiRef.current?.burst(0.34, 0.72, '#fed7aa', { count: 14 });
-          showToast('🦊 霜糖：“再来一杯热可可暖暖手吧～（今日暖心蜜罐币补贴已领完）”');
+          showToast('霜糖：“再来一杯热可可暖暖手吧～（今日暖心蜜罐币补贴已领完）”');
         }
         return;
       }
@@ -516,7 +516,7 @@ export function PixelAuroraTown({
           secondaryLabel: '堆小雪人',
           propId: 'iceBench',
         });
-        vfxRef.current.spawnFeedbackPill(318, 270, '🌌 静坐冰湖畔，仰望翡翠极光～', '#67e8f9');
+        vfxRef.current.spawnFeedbackPill(318, 270,'静坐冰湖畔，仰望翡翠极光～','#67e8f9');
         return;
       }
 
@@ -529,7 +529,7 @@ export function PixelAuroraTown({
           return;
         }
         soundEngine.playClick();
-        vfxRef.current.spawnSparkBurst(356, 246, '#2dd4bf', 14, '🐧 圆滚滚：哔——冰面状态超棒！');
+        vfxRef.current.spawnSparkBurst(356, 246,'#2dd4bf', 14,'圆滚滚：哔——冰面状态超棒！');
         koiRef.current?.burst(0.55, 0.68, '#2dd4bf', { count: 18 });
         setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.penguin_coach.quotes.length);
         setActivePanel('npc_penguin');
@@ -550,12 +550,12 @@ export function PixelAuroraTown({
           label: '敲响雪松祈愿铜钟',
           propId: 'auroraBell',
         });
-        vfxRef.current.spawnBellWave(454, 166, '🔔 铛——雪松祈愿钟声回荡极光山谷！');
+        vfxRef.current.spawnBellWave(454, 166,'铛——雪松祈愿钟声回荡极光山谷！');
         vfxRef.current.spawnSparkBurst(454, 152, '#e0f2fe', 16);
         koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 22 });
         const blessing =
           AURORA_BELL_BLESSINGS[Math.floor(Math.random() * AURORA_BELL_BLESSINGS.length)];
-        showToast(`🔔 ${blessing}`);
+        showToast(`${blessing}`);
         return;
       }
 
@@ -572,10 +572,10 @@ export function PixelAuroraTown({
           label: '轻拍红围巾小雪人',
           propId: 'snowman',
         });
-        vfxRef.current.spawnHeartBurst(254, 302, 8, '⛄ 红围巾随风扬起，雪人超开心！');
+        vfxRef.current.spawnHeartBurst(254, 302, 8,'红围巾随风扬起，雪人超开心！');
         vfxRef.current.spawnSparkBurst(254, 298, '#e0f2fe', 14);
         koiRef.current?.burst(0.4, 0.84, '#f472b6', { count: 18, withPaw: true });
-        showToast('⛄ 你轻轻拂去小雪人帽檐的新雪，它的红围巾欢快地飘了起来！');
+        showToast('你轻轻拂去小雪人帽檐的新雪，它的红围巾欢快地飘了起来！');
         return;
       }
 
@@ -589,7 +589,7 @@ export function PixelAuroraTown({
           224,
           clearedNow ? '#fde047' : '#c084fc',
           12,
-          clearedNow ? '✨ 雪松暖庄的壁炉暖灯正迎接你…' : '❄️ 雪松古堡大门缓缓浮现…'
+          clearedNow ?'雪松暖庄的壁炉暖灯正迎接你…':'雪松古堡大门缓缓浮现…'
         );
         setActivePanel('manor_entrance');
       }
@@ -607,10 +607,10 @@ export function PixelAuroraTown({
       setActivePanel('cocoa_menu');
     } else if (act.propId === 'iceBench') {
       soundEngine.playSecretUnlock();
-      vfxRef.current.spawnSparkBurst(336, 310, '#e0f2fe', 18, '⛄ 堆出了一只迷你极光小雪人！✨');
+      vfxRef.current.spawnSparkBurst(336, 310,'#e0f2fe', 18,'堆出了一只迷你极光小雪人！');
       vfxRef.current.spawnHeartBurst(324, 300, 6);
       koiRef.current?.burst(0.52, 0.84, '#67e8f9', { count: 24, withPaw: true });
-      showToast('❄️ 你顺手在湖畔长椅边堆了一只圆滚滚的迷你小雪人，还给它戴上了松果帽！');
+      showToast('你顺手在湖畔长椅边堆了一只圆滚滚的迷你小雪人，还给它戴上了松果帽！');
     }
   }, [showToast]);
 
@@ -626,7 +626,7 @@ export function PixelAuroraTown({
     }
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.polar_ranger.quotes.length);
-    vfxRef.current.spawnSparkBurst(492, 240, '#fde047', 10, '🐻‍❄️ 冰岩：雪夜路滑，提灯照亮！');
+    vfxRef.current.spawnSparkBurst(492, 240,'#fde047', 10,'冰岩：雪夜路滑，提灯照亮！');
     setActivePanel('npc_ranger');
   }, []);
 
@@ -1443,7 +1443,7 @@ export function PixelAuroraTown({
         text: PET_AURORA_LINES[Math.floor(Math.random() * PET_AURORA_LINES.length)],
         until: performance.now() + 3400,
       };
-      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '💕 贴贴取暖～');
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6,'贴贴取暖～');
       koiRef.current?.burst(x / AURORA_W, y / AURORA_H, '#f472b6', { count: 14, withPaw: true });
       return;
     }
@@ -1896,7 +1896,7 @@ export function PixelAuroraTown({
         </div>
       </div>
 
-      {/* ========== MODAL 1: ☕ 霜糖热可可木屋 · 雪狐店主「霜糖」 ========== */}
+      {/* ========== MODAL 1: 霜糖热可可木屋 · 雪狐店主「霜糖」 ========== */}
       {activePanel === 'cocoa_menu' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -1980,7 +1980,7 @@ export function PixelAuroraTown({
         </div>
       )}
 
-      {/* ========== MODAL 2: 🏰 暴风雪山庄古堡大门 / ✨ 雪松暖庄（已净化） ========== */}
+      {/* ========== MODAL 2: 暴风雪山庄古堡大门 / 雪松暖庄（已净化） ========== */}
       {activePanel === 'manor_entrance' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -2080,7 +2080,7 @@ export function PixelAuroraTown({
         </div>
       )}
 
-      {/* ========== MODAL 3: 🚉 极光雪岭车站 RETURN CONFIRMATION ========== */}
+      {/* ========== MODAL 3: 极光雪岭车站 RETURN CONFIRMATION ========== */}
       {activePanel === 'station_confirm' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"

@@ -125,9 +125,9 @@ type FishingPhase = 'idle' | 'waiting' | 'bite' | 'caught' | 'missed';
 const PET_SEASIDE_LINES = [
   '海风咸咸的，好舒服呀～',
   '潮池里有蓝纹小螃蟹在挥钳子！',
-  '灯塔转呀转，像海上大星星✨',
+  '灯塔转呀转，像海上大星星',
   '海獭阿浪烤的扇贝好香呀！',
-  '听说栈桥下面有传说小白鲸🐳',
+  '听说栈桥下面有传说小白鲸',
   '呜呼～踩浪花啦！',
 ];
 
@@ -708,7 +708,7 @@ export function PixelSeasideTown({
         if (toSeaside) {
           soundEngine.playDoorOpen();
           setTrainCutscene(null);
-          showToast('🌊 欢迎抵达「潮汐灯塔海滨镇」！去赶海、垂钓或拜访海獭阿浪吧～');
+          showToast('欢迎抵达「潮汐灯塔海滨镇」！去赶海、垂钓或拜访海獭阿浪吧～');
         } else {
           soundEngine.playDoorOpen();
           setTrainCutscene(null);
@@ -727,7 +727,7 @@ export function PixelSeasideTown({
       soundEngine.playJump();
       setDiggingPool(poolIndex);
       const pool = SEASIDE_TIDE_POOLS[poolIndex] ?? SEASIDE_TIDE_POOLS[1];
-      vfxRef.current.spawnTideSplash(pool.cx, pool.cy, '🦀 浪花溅起！小珊瑚蟹蹦出来啦！');
+      vfxRef.current.spawnTideSplash(pool.cx, pool.cy,'浪花溅起！小珊瑚蟹蹦出来啦！');
       if (poolDigTimerRef.current !== null) {
         window.clearTimeout(poolDigTimerRef.current);
       }
@@ -784,7 +784,7 @@ export function PixelSeasideTown({
           facing: pool.cx >= spot.walkX ? 'right' : 'left',
           startedAt: now,
           durationMs: 950,
-          label: '💦 潮汐赶海滩踏浪寻宝中',
+          label:'潮汐赶海滩踏浪寻宝中',
           propId: 'tide_cove',
         });
         triggerPoolDig(poolIdx);
@@ -801,11 +801,11 @@ export function PixelSeasideTown({
           y: 250,
           facing: 'left',
           startedAt: now,
-          label: '🪑 栈桥垂足听海浪',
-          secondaryLabel: '🪨 打水漂',
+          label:'栈桥垂足听海浪',
+          secondaryLabel:'打水漂',
           propId: 'fishing_pier',
         });
-        vfxRef.current.spawnFeedbackPill(416, 214, '🌊 栈桥吹海风，听浪花拍岸～', '#7dd3fc');
+        vfxRef.current.spawnFeedbackPill(416, 214,'栈桥吹海风，听浪花拍岸～','#7dd3fc');
       } else if (spot.action === 'lighthouse') {
         // 星穹古灯塔: Physically ring the coastal brass bell + golden soundwaves + beacon sparkle burst!
         soundEngine.playSecretUnlock();
@@ -816,10 +816,10 @@ export function PixelSeasideTown({
           facing: 'right',
           startedAt: now,
           durationMs: 900,
-          label: '🔔 敲响星穹灯塔海滨铜钟',
+          label:'敲响星穹灯塔海滨铜钟',
           propId: 'lighthouse',
         });
-        vfxRef.current.spawnBellWave(581, 244, '🔔 叮当——星穹铜钟响彻海湾！');
+        vfxRef.current.spawnBellWave(581, 244,'叮当——星穹铜钟响彻海湾！');
         vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 14);
         pendingPanelTimerRef.current = window.setTimeout(() => {
           pendingPanelTimerRef.current = null;
@@ -835,11 +835,11 @@ export function PixelSeasideTown({
           facing: 'right',
           startedAt: now,
           cupColor: '#fed7aa',
-          label: '☕ 吹海风喝海盐拿铁中',
-          secondaryLabel: '🍰 点单对话',
+          label:'吹海风喝海盐拿铁中',
+          secondaryLabel:'点单对话',
           propId: 'otter_cafe',
         });
-        vfxRef.current.spawnFeedbackPill(552, 224, '☕ 海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
+        vfxRef.current.spawnFeedbackPill(552, 224,'海盐焦糖拿铁配海风，超治愈～','#fed7aa');
       }
     },
     [clearPendingPanelTimer, startPlayerAction, triggerPoolDig]
@@ -862,7 +862,7 @@ export function PixelSeasideTown({
         facing: 'left',
         startedAt: now,
         durationMs: 950,
-        label: '🪨 栈桥打水漂中！',
+        label:'栈桥打水漂中！',
         propId: 'fishing_pier_skip',
       });
       vfxRef.current.spawnSkipStone(406, 218, -1);
@@ -1028,8 +1028,8 @@ export function PixelSeasideTown({
             y: 250,
             facing: 'left',
             startedAt: now,
-            label: '🪑 栈桥垂足听海浪',
-            secondaryLabel: '🪨 打水漂',
+            label:'栈桥垂足听海浪',
+            secondaryLabel:'打水漂',
             propId: 'fishing_pier',
           };
           playerActionRef.current = backToPierSit;
@@ -1501,7 +1501,7 @@ export function PixelSeasideTown({
         text: PET_SEASIDE_LINES[Math.floor(Math.random() * PET_SEASIDE_LINES.length)],
         until: performance.now() + 3400,
       };
-      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '💕 摸摸头～');
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6,'摸摸头～');
       koiRef.current?.burst(x / SEASIDE_W, y / SEASIDE_H, '#f472b6', { count: 14, withPaw: true });
       return;
     }
@@ -1526,7 +1526,7 @@ export function PixelSeasideTown({
       SEASIDE_WISH_FORTUNES[Math.floor(Math.random() * SEASIDE_WISH_FORTUNES.length)];
     const { save, rewarded } = recordDailySeasideWish(fortune);
     setSeasideSave(save);
-    vfxRef.current.spawnBellWave(581, 244, '✨ 星愿随灯塔光束起航！');
+    vfxRef.current.spawnBellWave(581, 244,'星愿随灯塔光束起航！');
     vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 16);
     if (rewarded) {
       const nextCoins = addTownHoneyCoins(15);
@@ -1560,7 +1560,7 @@ export function PixelSeasideTown({
   const handleSnapshot = () => {
     if (!onTakePhoto) return;
     soundEngine.playClick();
-    photo.request(canvasRef.current, '🌊 潮汐灯塔海滨镇', onTakePhoto);
+    photo.request(canvasRef.current,'潮汐灯塔海滨镇', onTakePhoto);
   };
 
   const triggerEmote = (id: PlayerEmoteId) => {
@@ -1583,11 +1583,11 @@ export function PixelSeasideTown({
       soundEngine.playSecretUnlock();
       koiRef.current?.burst(0.22, 0.52, '#c084fc', { count: 26, withPaw: true });
       koiRef.current?.burst(0.22, 0.52, '#fef08a', { count: 18 });
-      showToast('⚡ 已换装【K404 星穹幻影专列】涂装！观景车窗与站台专列已同步升级✨');
+      showToast('已换装【K404 星穹幻影专列】涂装！观景车窗与站台专列已同步升级');
     } else {
       soundEngine.playClick();
       koiRef.current?.burst(0.22, 0.52, '#38bdf8', { count: 18 });
-      showToast('🚂 已切换回经典【普通观海列车】蓝白涂装！');
+      showToast('已切换回经典【普通观海列车】蓝白涂装！');
     }
   }, [trainSkin, showToast]);
 
@@ -1679,8 +1679,8 @@ export function PixelSeasideTown({
               const tooltipText =
                 sp.id === 'lighthouse'
                   ? lighthouseCleared
-                    ? '✨ 星光灯塔（已净化）'
-                    : '🗼 雾海灯塔（迷雾异象）'
+                    ?'星光灯塔（已净化）'
+                    :'雾海灯塔（迷雾异象）'
                   : `${sp.emoji} ${sp.label}`;
               return (
                 <rect
@@ -1747,7 +1747,7 @@ export function PixelSeasideTown({
               const isFocused = isHover || (!hoveredId && isNear);
               const isLh = sp.id === 'lighthouse';
               const useDetail = isHover || (isFocused && !showAllTags);
-              const resolvedEmoji = isLh ? (lighthouseCleared ? '✨' : '🗼') : sp.emoji;
+              const resolvedEmoji = isLh ? (lighthouseCleared ?'✦':'✦') : sp.emoji;
               const resolvedLabel = isLh
                 ? lighthouseCleared
                   ? '星光灯塔（已净化）'
@@ -1760,8 +1760,8 @@ export function PixelSeasideTown({
                 : sp.shortLabel;
               const resolvedSubLabel = isLh
                 ? lighthouseCleared
-                  ? '已净化 · 每日海风星愿 +15🍯'
-                  : '1998 失落17分钟 · 每日星愿 +15🍯'
+                  ?'已净化 · 每日海风星愿 +15 蜜罐币'
+                  :'1998 失落17分钟 · 每日星愿 +15 蜜罐币'
                 : sp.subLabel;
               const resolvedAccent = isLh
                 ? lighthouseCleared
@@ -1872,7 +1872,7 @@ export function PixelSeasideTown({
               }}
             >
               <rect x="527" y="223" width="20" height="34" rx="3" fill="transparent">
-                <title>☕ 进入浪花海鲜小馆内（可按 E）</title>
+                <title>进入浪花海鲜小馆内（可按 E）</title>
               </rect>
               {!playerAction && (showAllTags || hoveredId === 'door_cafe') && (
                 <>
@@ -1896,7 +1896,7 @@ export function PixelSeasideTown({
                     fill="#fef3c7"
                     style={{ userSelect: 'none' }}
                   >
-                    ☕ 进小馆内
+                     进小馆内
                   </text>
                 </>
               )}
@@ -1912,7 +1912,7 @@ export function PixelSeasideTown({
               }}
             >
               <rect x="571" y="163" width="22" height="24" rx="3" fill="transparent">
-                <title>{lighthouseCleared ? '✨ 进入星光灯塔内（可按 E）' : '🗼 进入雾海灯塔内（可按 E）'}</title>
+                <title>{lighthouseCleared ?'进入星光灯塔内（可按 E）':'进入雾海灯塔内（可按 E）'}</title>
               </rect>
               {!playerAction && (showAllTags || hoveredId === 'door_lighthouse') && (
                 <>
@@ -1942,7 +1942,7 @@ export function PixelSeasideTown({
                     fill={lighthouseCleared ? '#fef08a' : '#ccfbf1'}
                     style={{ userSelect: 'none' }}
                   >
-                    {lighthouseCleared ? '✨ 进星光灯塔' : '🗼 进雾海灯塔'}
+                    {lighthouseCleared ?'进星光灯塔':'进雾海灯塔'}
                   </text>
                 </>
               )}
@@ -2461,7 +2461,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========================================================================
-          MINI-PANEL 1: 🦀 赶海寻宝 & 12种海岸贝壳图鉴
+          MINI-PANEL 1: 赶海寻宝 & 12种海岸贝壳图鉴
          ======================================================================== */}
       {activePanel === 'beachcomb' && (
         <div
@@ -2503,9 +2503,9 @@ export function PixelSeasideTown({
               {/* 3 Interactive Shimmering Tide Pools */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {[
-                  { idx: 0, title: '西侧寄居蟹潮池', emoji: '🦀', desc: '礁石微浪 · 沙蟹藏身' },
-                  { idx: 1, title: '中央星砂珍珠池', emoji: '🐚', desc: '晶亮潮水 · 珠光闪烁' },
-                  { idx: 2, title: '东侧珊瑚海玻璃池', emoji: '⭐', desc: '海草轻摇 · 漂流宝藏' },
+                  { idx: 0, title:'西侧寄居蟹潮池', emoji:'◆', desc:'礁石微浪 · 沙蟹藏身'},
+                  { idx: 1, title:'中央星砂珍珠池', emoji:'◆', desc:'晶亮潮水 · 珠光闪烁'},
+                  { idx: 2, title:'东侧珊瑚海玻璃池', emoji:'◆', desc:'海草轻摇 · 漂流宝藏'},
                 ].map((pool) => {
                   const isDigging = diggingPool === pool.idx;
                   return (
@@ -2618,7 +2618,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========================================================================
-          MINI-PANEL 2: 🎣 深海栈桥垂钓 (Interactive 1-Button Timing-Bar + Codex)
+          MINI-PANEL 2: 深海栈桥垂钓 (Interactive 1-Button Timing-Bar + Codex)
          ======================================================================== */}
       {activePanel === 'fishing' && (
         <div
@@ -2685,11 +2685,11 @@ export function PixelSeasideTown({
                   {/* Ocean Pier Timing Arena */}
                   <div className="rounded-[4px] border-2 border-[var(--px-ink)] bg-gradient-to-b from-[#0b2a4a] via-[#0e426b] to-[#0a233d] p-4 text-center text-sky-100">
                     <div className="text-xs font-black text-cyan-200">
-                      {fishPhase === 'idle' && '🌊 海面波光粼粼，抛下浮标等待深海大鱼吧！'}
-                      {fishPhase === 'waiting' && '⏳ 浮标随浪轻晃……屏住呼吸等待咬钩信号！'}
-                      {fishPhase === 'bite' && '❗ 鱼咬钩啦！趁浮标经过金色捕捞区立刻拉杆！（空格 / 点击）'}
-                      {fishPhase === 'caught' && '🎉 漂亮拉杆！成功钓起深海渔获！'}
-                      {fishPhase === 'missed' && '💦 差一点点！鱼儿摆摆尾巴溜回海浪里了，再来一竿！'}
+                      {fishPhase ==='idle'&&'海面波光粼粼，抛下浮标等待深海大鱼吧！'}
+                      {fishPhase ==='waiting'&&'浮标随浪轻晃……屏住呼吸等待咬钩信号！'}
+                      {fishPhase ==='bite'&&'鱼咬钩啦！趁浮标经过金色捕捞区立刻拉杆！（空格 / 点击）'}
+                      {fishPhase ==='caught'&&'漂亮拉杆！成功钓起深海渔获！'}
+                      {fishPhase ==='missed'&&'差一点点！鱼儿摆摆尾巴溜回海浪里了，再来一竿！'}
                     </div>
 
                     {/* Visual Timing Bar */}
@@ -2720,7 +2720,7 @@ export function PixelSeasideTown({
 
                       {fishPhase === 'waiting' && (
                         <div className="flex h-full items-center justify-center gap-2 text-xs font-black text-cyan-200 animate-pulse">
-                          <span>🔴</span>
+                          <span></span>
                           <span>浮标感应中……</span>
                         </div>
                       )}
@@ -2733,7 +2733,7 @@ export function PixelSeasideTown({
                         <div className="flex h-full items-center justify-center gap-2 text-sm font-black text-amber-200">
                           <span>{lastCatch.fish.emoji}</span>
                           <span>
-                            {lastCatch.fish.name} · {lastCatch.sizeCm} cm · +{lastCatch.fish.coins} 🍯
+                            {lastCatch.fish.name} · {lastCatch.sizeCm} cm · +{lastCatch.fish.coins} 蜜罐币
                           </span>
                         </div>
                       )}
@@ -2795,7 +2795,7 @@ export function PixelSeasideTown({
                               {TOWN_RARITY_META[lastCatch.fish.rarity].label}
                             </span>
                             <span className="px-plate text-[10px]">
-                              📏 {lastCatch.sizeCm} cm
+                               {lastCatch.sizeCm} cm
                             </span>
                             {lastCatch.isNew && (
                               <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-black text-white">
@@ -2875,7 +2875,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========================================================================
-          MINI-PANEL 3: 🗼 潮汐灯塔观星台 (Panoramic Sky Switch + Daily 海风星愿)
+          MINI-PANEL 3: 潮汐灯塔观星台 (Panoramic Sky Switch + Daily 海风星愿)
          ======================================================================== */}
       {activePanel === 'lighthouse' && (
         <div
@@ -2929,7 +2929,7 @@ export function PixelSeasideTown({
                 }`}
               >
                 <div className="text-2xl">
-                  {skyMode === 'night' ? '🌌🗼✨' : skyMode === 'sunset' ? '🌇🗼🌊' : '☀️🗼🕊️'}
+                  {skyMode ==='night'?'✦': skyMode ==='sunset'?'✦':'✦'}
                 </div>
                 <div className="mt-1 text-sm font-black">
                   {skyMode === 'night'
@@ -2974,8 +2974,8 @@ export function PixelSeasideTown({
                     </div>
                     <div className="text-[11px] font-bold text-[var(--px-muted)]">
                       {wishedToday
-                        ? '今日星愿奖励已领取（+15 🍯），仍可随时向海风许愿'
-                        : '对着灯塔光束许下今日心愿，领取 +15 🍯 海滨星愿礼！'}
+                        ?'今日星愿奖励已领取（+15 蜜罐币），仍可随时向海风许愿'
+                        :'对着灯塔光束许下今日心愿，领取 +15 蜜罐币 海滨星愿礼！'}
                     </div>
                   </div>
                   <button
@@ -3016,7 +3016,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========================================================================
-          MINI-PANEL 4: ☕ 浪花海鲜小馆 (Furry Sea-Otter Chef 阿浪)
+          MINI-PANEL 4: 浪花海鲜小馆 (Furry Sea-Otter Chef 阿浪)
          ======================================================================== */}
       {activePanel === 'cafe' && (
         <div
@@ -3131,7 +3131,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========================================================================
-          MINI-PANEL 5: 🚉 东东观海车站 · 返程专列确认 + K404 涂装 & 豪华观景车厢
+          MINI-PANEL 5: 东东观海车站 · 返程专列确认 + K404 涂装 & 豪华观景车厢
          ======================================================================== */}
       {activePanel === 'station_confirm' && (
         <div
@@ -3168,7 +3168,7 @@ export function PixelSeasideTown({
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold opacity-80">当前停靠专列涂装</div>
                   <div className="truncate text-xs font-black">
-                    {trainSkin === 'k404_express' ? '⚡ K404 星穹幻影专列' : '🚂 普通观海列车'}
+                    {trainSkin ==='k404_express'?'K404 星穹幻影专列':'普通观海列车'}
                   </div>
                 </div>
                 {railwayUnlocked && (
@@ -3301,7 +3301,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========================================================================
-          EXTRA INTERIOR SCENE: ✨ K404 星穹豪华观景车厢 (VIP Starlight Lounge)
+          EXTRA INTERIOR SCENE: K404 星穹豪华观景车厢 (VIP Starlight Lounge)
          ======================================================================== */}
       <K404LuxuryLoungeModal
         open={k404LoungeOpen}

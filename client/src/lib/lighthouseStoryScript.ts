@@ -461,7 +461,7 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     y: 212,
     w: 76,
     h: 66,
-    emoji: '📜',
+    emoji:'◆',
     label: '1998焦痕密电与值班簿',
     notebookTitle: '第一幕证物 · 1998 港务焦痕密电',
     notebookSummary:
@@ -530,7 +530,7 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     y: 206,
     w: 82,
     h: 66,
-    emoji: '🗺️',
+    emoji:'◆',
     label: '气压纸带与撕裂日志',
     notebookTitle: '第二幕反转① · 90% 油箱与重机油撕裂日志',
     notebookSummary:
@@ -604,7 +604,7 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     y: 214,
     w: 78,
     h: 66,
-    emoji: '🍾',
+    emoji:'◆',
     label: '油压表与残页暗记',
     notebookTitle: '第二幕勘验 · 主光停转之谜',
     notebookSummary:
@@ -672,7 +672,7 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     y: 206,
     w: 84,
     h: 70,
-    emoji: '⚙️',
+    emoji:'◆',
     label: '卡死的青铜配重机括',
     notebookTitle: '第三幕反转② · 黑潮印戒、断翅与 404° 逆潮盘',
     notebookSummary:
@@ -713,7 +713,7 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     y: 208,
     w: 78,
     h: 68,
-    emoji: '🎵',
+    emoji:'◆',
     label: '共鸣海雾音叉',
     notebookTitle: '第三幕准备 · 重启十里雾笛共鸣管',
     notebookSummary:
@@ -1298,7 +1298,7 @@ export const PRISM_LENS_HOTSPOT = {
   y: 194,
   w: 112,
   h: 98,
-  emoji: '🌟',
+  emoji:'◆',
   labelReady: '校准菲涅尔三棱镜 · 拉响归航雾笛',
   labelWaiting: '查看菲涅尔水晶主棱镜',
 };
@@ -1524,10 +1524,10 @@ export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
 ];
 
 export const LIGHTHOUSE_ENDING_META: LighthouseEndingMeta = {
-  title: '✨ 终幕 · 逆潮归航与二十八年昭雪',
+  title:'终幕 · 逆潮归航与二十八年昭雪',
   subtitle: '404° 幽灵舰队鸣笛致敬 · 黑潮帮阴谋伏法 · 老守塔人白帆重获金翼荣耀',
   badge: '金翼守夜昭雪者',
-  emoji: '🗼',
+  emoji:'◆',
   firstClearCoins: LIGHTHOUSE_FIRST_CLEAR_COINS,
   epilogue: [
     '三枚菲涅尔水晶棱镜汇成的 404° 星金巨柱劈开二十八年浓雾与沉海裂隙，迷航的百年幽灵舰队与海滨湾数十艘现世航船跨界同步鸣笛，向星光灯塔致以最高海礼，护送「星潮号」安然入港。',

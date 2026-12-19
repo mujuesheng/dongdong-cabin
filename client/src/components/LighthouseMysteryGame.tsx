@@ -549,7 +549,7 @@ export function LighthouseMysteryGame({
     );
     if (!obj) {
       pushToast(
-        '🌟 全部谜题与菲涅尔三棱镜已完备，准备迎接全港昭雪终幕！',
+        '全部谜题与菲涅尔三棱镜已完备，准备迎接全港昭雪终幕！',
         'starlight',
         3600
       );
@@ -571,10 +571,10 @@ export function LighthouseMysteryGame({
     }
 
     if (nextTier === 1) {
-      pushToast(`💡 线索提示 (1/2)：${obj.tier1Hint}`, 'info', 4600);
+      pushToast(`线索提示 (1/2)：${obj.tier1Hint}`,'info', 4600);
     } else {
       hintPulseUntilRef.current = performance.now() + 8500;
-      pushToast(`💡 精准指引 (2/2)：${obj.tier2Hint}`, 'starlight', 5200);
+      pushToast(`精准指引 (2/2)：${obj.tier2Hint}`,'starlight', 5200);
     }
   }, [muted, pushToast]);
 
@@ -790,7 +790,7 @@ export function LighthouseMysteryGame({
         applyBeatChoreography(null);
       }
 
-      pushToast(`🗼 ${floor.code} · ${floor.name} — ${floor.subtitle}`, 'info', 2800);
+      pushToast(`${floor.code} · ${floor.name} — ${floor.subtitle}`,'info', 2800);
     },
     [applyBeatChoreography, clearTimers, pushToast]
   );
@@ -1099,7 +1099,7 @@ export function LighthouseMysteryGame({
     ) {
       if (!muted) horrorAudio.playMetalClank();
       pushToast(
-        '⚙️ 青铜离合闸杆已永久咬合锁死，百年铜齿正以 60-BPM 稳定飞转。',
+        '青铜离合闸杆已永久咬合锁死，百年铜齿正以 60-BPM 稳定飞转。',
         'good',
         2800
       );
@@ -1117,7 +1117,7 @@ export function LighthouseMysteryGame({
     koiRef.current?.burst(0.41, 0.52, '#fbbf24', { count: 28, speed: 140 });
     triggerClockworkClutchCinematic();
     pushToast(
-      '⚙️ 已扳下青铜离合闸杆！百年铜齿咬合，底盘 404° 逆潮刻盘寒光乍现！',
+      '已扳下青铜离合闸杆！百年铜齿咬合，底盘 404° 逆潮刻盘寒光乍现！',
       'starlight',
       3800
     );
@@ -1149,7 +1149,7 @@ export function LighthouseMysteryGame({
     ) {
       if (!muted) horrorAudio.playGlassChime();
       pushToast(
-        '🔦 菲涅尔青铜光闸已永久敞开，404° 逆光主束正持续刺穿海雾！',
+        '菲涅尔青铜光闸已永久敞开，404° 逆光主束正持续刺穿海雾！',
         'good',
         2800
       );
@@ -1166,7 +1166,7 @@ export function LighthouseMysteryGame({
     koiRef.current?.burst(0.5, 0.42, '#38bdf8', { count: 32, speed: 150 });
     triggerFresnelBeaconCinematic();
     pushToast(
-      '🌟 已拉起菲涅耳光闸！双叶青铜光闸轰然敞开，404° 逆光撕开沉海雾隙！',
+      '已拉起菲涅耳光闸！双叶青铜光闸轰然敞开，404° 逆光撕开沉海雾隙！',
       'starlight',
       3800
     );
@@ -1205,7 +1205,7 @@ export function LighthouseMysteryGame({
         } else {
           if (!muted) horrorAudio.playMetalClank();
           pushToast(
-            '🔦 星光主灯已驱散雾潮，迎海泄水铁门已被死死闩牢，不再渗出黑雾。',
+            '星光主灯已驱散雾潮，迎海泄水铁门已被死死闩牢，不再渗出黑雾。',
             'good',
             3200
           );
@@ -1234,7 +1234,7 @@ export function LighthouseMysteryGame({
         } else {
           if (!muted) horrorAudio.playMetalClank();
           pushToast(
-            '⚙️ 青铜安全离合闸已锁定，暗齿槽护板闭合，已安全解除绞杀风险。',
+            '青铜安全离合闸已锁定，暗齿槽护板闭合，已安全解除绞杀风险。',
             'good',
             3200
           );
@@ -1276,7 +1276,7 @@ export function LighthouseMysteryGame({
         koiRef.current?.burst(0.32, 0.48, '#fbbf24', { count: 30, speed: 145 });
         const playedShot = triggerClockworkClutchCinematic();
         pushToast(
-          '⚙️ 百年铜齿校准恢复！黑潮印戒震落，404° 逆潮刻盘与深海风暴骤然苏醒！',
+          '百年铜齿校准恢复！黑潮印戒震落，404° 逆潮刻盘与深海风暴骤然苏醒！',
           'starlight',
           4200
         );
@@ -1319,7 +1319,7 @@ export function LighthouseMysteryGame({
         }
         koiRef.current?.burst(0.5, 0.36, '#67e8f9', { count: 36, speed: 155 });
         pushToast(
-          '🌟 404° 菲涅尔三棱镜聚光成功！阴阳双界「短·短·长」归航雾笛齐鸣！',
+          '404° 菲涅尔三棱镜聚光成功！阴阳双界「短·短·长」归航雾笛齐鸣！',
           'starlight',
           4500
         );
@@ -1416,13 +1416,13 @@ export function LighthouseMysteryGame({
       setStageMode('explore');
       if (foundCluesRef.current.length >= LIGHTHOUSE_CLUES.length) {
         pushToast(
-          '🌟 全部证物与铜齿校准已完备！速登四楼「星穹菲涅尔灯台」聚光鸣笛！',
+          '全部证物与铜齿校准已完备！速登四楼「星穹菲涅尔灯台」聚光鸣笛！',
           'starlight',
           4600
         );
       } else {
         pushToast(
-          '🎵 断翅与走私印戒真相揭晓！快去右侧敲响「共鸣海雾音叉」重启雾笛！',
+          '断翅与走私印戒真相揭晓！快去右侧敲响「共鸣海雾音叉」重启雾笛！',
           'good',
           4000
         );
@@ -1457,14 +1457,14 @@ export function LighthouseMysteryGame({
         }
         if (nextFound.length >= LIGHTHOUSE_CLUES.length) {
           pushToast(
-            '🌟 第 4/5 幕开启！速登四楼「星穹菲涅尔灯台」启动三棱镜聚光与归航雾笛！',
+            '第 4/5 幕开启！速登四楼「星穹菲涅尔灯台」启动三棱镜聚光与归航雾笛！',
             'starlight',
             4600
           );
           koiRef.current?.burst(0.5, 0.35, '#67e8f9', { count: 26, speed: 130 });
         } else if (clueDef) {
           pushToast(
-            `📖 已收录案卷证物：${clueDef.notebookTitle}`,
+            `已收录案卷证物：${clueDef.notebookTitle}`,
             'good',
             3400
           );
@@ -1925,7 +1925,7 @@ export function LighthouseMysteryGame({
               y: hatchBox.y,
               w: hatchBox.w,
               h: hatchBox.h,
-              emoji: '☠️',
+              emoji:'◆',
               label: '迎海泄水铁门',
               inspected: false,
               isTabooTrap: true,
@@ -1940,7 +1940,7 @@ export function LighthouseMysteryGame({
               y: clutchBox.y,
               w: clutchBox.w,
               h: clutchBox.h,
-              emoji: '⚙️',
+              emoji:'◆',
               label: '青铜离合闸杆',
               inspected: gearClutchEngagedRef.current,
               isMechanismLever: true,
@@ -1953,7 +1953,7 @@ export function LighthouseMysteryGame({
                 y: crushBox.y,
                 w: crushBox.w,
                 h: crushBox.h,
-                emoji: '☠️',
+                emoji:'◆',
                 label: '卡死暗齿槽',
                 inspected: false,
                 isTabooTrap: true,
@@ -1984,7 +1984,7 @@ export function LighthouseMysteryGame({
               y: shutterBox.y,
               w: shutterBox.w,
               h: shutterBox.h,
-              emoji: '🔦',
+              emoji:'◆',
               label: '菲涅耳光闸拉杆',
               inspected: beaconShutterOpenRef.current,
               isMechanismLever: true,

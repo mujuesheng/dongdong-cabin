@@ -716,7 +716,7 @@ export function SnowstormManorGame({
       s.bookshelfPulled = true;
       bookshelfPulledRef.current = true;
       if (s.bookshelfSlide >= 0.92) s.bookshelfSlide = 1;
-      pushToast('🕯️ 铜狮烛台机关已扳动，红木书架后的永冬烟道暗格保持敞开。', 'info', 2600);
+      pushToast('铜狮烛台机关已扳动，红木书架后的永冬烟道暗格保持敞开。','info', 2600);
       return;
     }
     s.playerHopTimer = 0.24;
@@ -740,7 +740,7 @@ export function SnowstormManorGame({
       accentHex: '#38bdf8',
       shotKey: 'manor_bookshelf',
     });
-    pushToast('🕯️ 铜狮烛台机关已扳动！红木书架后露出烟道滑轮与 1896 密格！', 'unlock', 3800);
+    pushToast('铜狮烛台机关已扳动！红木书架后露出烟道滑轮与 1896 密格！','unlock', 3800);
     pushBacklogEntry({
       speaker: '机关记录',
       text: '铜狮烛台机关已扳动，红木书架滑开，露出烟道滑轮与 1896 密格。',
@@ -793,7 +793,7 @@ export function SnowstormManorGame({
       const target = MANOR_ROOMS[nextRoomId];
       if (target.lockedUntilUpperClues && !cellarUnlockedRef.current) {
         pushToast(
-          '🔒 先完成第 3 幕「104.2MHz短波电台」与第 4 幕「23:17落地钟拼证」，即可开启酒窖石闸！',
+          '先完成第 3 幕「104.2MHz短波电台」与第 4 幕「23:17落地钟拼证」，即可开启酒窖石闸！',
           'info',
           3400
         );
@@ -846,13 +846,13 @@ export function SnowstormManorGame({
         triggerCellarHatchReveal();
       } else if (escapedChase) {
         pushToast(
-          '💨 砰！你猛地甩上橡木房门，门外血眼诡异的嘶吼戛然而止——追逐已摆脱，壁炉诡异已重置！',
+          '砰！你猛地甩上橡木房门，门外血眼诡异的嘶吼戛然而止——追逐已摆脱，壁炉诡异已重置！',
           'unlock',
           3800
         );
       } else if (!opts.silent) {
         if (!muted) horrorAudio.playWoodDoorCreak();
-        pushToast(`❄️ 进入 ${target.fullTitle}`, 'info', 2200);
+        pushToast(`进入 ${target.fullTitle}`,'info', 2200);
       }
     },
     [applyBeatChoreography, muted, pushToast, triggerCellarHatchReveal]
@@ -929,7 +929,7 @@ export function SnowstormManorGame({
         setStageMode('explore');
         applyBeatChoreography(null);
         const resumeAct = computeCurrentAct(initialClues, initialMinigames);
-        pushToast(`📖 继续调查：${MANOR_ACTS[resumeAct].badge}`, 'info', 3000);
+        pushToast(`继续调查：${MANOR_ACTS[resumeAct].badge}`,'info', 3000);
       }
     },
     [applyBeatChoreography, clearBacklogEntries, clearTimers, launchCutscene, pushToast]
@@ -1020,7 +1020,7 @@ export function SnowstormManorGame({
           }
         }
         koiRef.current?.burst(0.45, 0.42, '#38bdf8', { count: 26, speed: 125 });
-        pushToast('📻 104.2 MHz 短波密电破译成功！高能反转触发！', 'unlock', 3800);
+        pushToast('104.2 MHz 短波密电破译成功！高能反转触发！','unlock', 3800);
         launchCutscene(RADIO_TWIST_BEATS, 'radio_twist', null);
         return;
       }
@@ -1038,8 +1038,8 @@ export function SnowstormManorGame({
         koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
         pushToast(
           firstSolve
-            ? '📜 童谣密匣解锁！+30 🍯 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」'
-            : '📜 童谣密匣已重温！泛黄手记：「雪夜童谣似在警示庄园各处的反常迹象——留心宴席余温、停摆钟声与冷风来处。」',
+            ?'童谣密匣解锁！+30 蜜罐币 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」'
+            :'童谣密匣已重温！泛黄手记：「雪夜童谣似在警示庄园各处的反常迹象——留心宴席余温、停摆钟声与冷风来处。」',
           'unlock',
           5600
         );
@@ -1076,7 +1076,7 @@ export function SnowstormManorGame({
           cellarHatchOpenRef.current = 0;
         }
         koiRef.current?.burst(0.42, 0.42, '#fbbf24', { count: 30, speed: 135 });
-        pushToast('🕰️ 23:17 时间诡计已撕穿！《雪山六兽童谣》应验，地下酒窖石闸轰然开启！', 'unlock', 4200);
+        pushToast('23:17 时间诡计已撕穿！《雪山六兽童谣》应验，地下酒窖石闸轰然开启！','unlock', 4200);
         launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', null);
       }
     },
@@ -1090,12 +1090,12 @@ export function SnowstormManorGame({
     hintPulseUntilRef.current = performance.now() + 5000;
 
     if (stageModeRef.current === 'cutscene') {
-      pushToast('💡 提示：当前正处于剧场演出中，点击画面或按 Space 继续剧情！', 'info', 3400);
+      pushToast('提示：当前正处于剧场演出中，点击画面或按 Space 继续剧情！','info', 3400);
       return;
     }
 
     if (sessionCluesRef.current.includes('clue_hollow_cask')) {
-      pushToast('💡 提示：1896 橡木桶已开启！点击右下角「🌅 终局反杀揭秘」按钮揭晓真相！', 'clue', 5000);
+      pushToast('提示：1896 橡木桶已开启！点击右下角「终局反杀揭秘」按钮揭晓真相！','clue', 5000);
       return;
     }
 
@@ -1108,7 +1108,7 @@ export function SnowstormManorGame({
     if (targetRoom && targetRoom !== curRoomId) {
       if (targetRoom === 'cellar' && curRoomId === 'hall' && cellarUnlockedRef.current) {
         pushToast(
-          '💡 提示（第 5/5 幕）：地窖暗门已在「壁炉暖厅」右侧开启！点击闪烁的「地下酒窖暗门」或右下角快捷按钮进入酒窖！',
+          '提示（第 5/5 幕）：地窖暗门已在「壁炉暖厅」右侧开启！点击闪烁的「地下酒窖暗门」或右下角快捷按钮进入酒窖！',
           'clue',
           5200
         );
@@ -1118,7 +1118,7 @@ export function SnowstormManorGame({
       const dirHint =
         side === 'left' ? '走左侧房门 ←' : side === 'right' ? '走右侧房门 →' : '沿走廊前往';
       pushToast(
-        `💡 提示（第 ${actNum}/5 幕）：下一关键线索在「${MANOR_ROOMS[targetRoom].fullTitle}」——请${dirHint}，或点击右下角「前往」快捷直达！`,
+        `提示（第 ${actNum}/5 幕）：下一关键线索在「${MANOR_ROOMS[targetRoom].fullTitle}」——请${dirHint}，或点击右下角「前往」快捷直达！`,
         'clue',
         5200
       );
@@ -1128,7 +1128,7 @@ export function SnowstormManorGame({
     switch (actNum) {
       case 1:
         pushToast(
-          '💡 提示（第 1/5 幕）：已在「壁炉暖厅」！点击中央「🔥 壁炉烟道刮痕」（或左往宴会厅查验黑莓酒渍）推进剧情！',
+          '提示（第 1/5 幕）：已在「壁炉暖厅」！点击中央「壁炉烟道刮痕」（或左往宴会厅查验黑莓酒渍）推进剧情！',
           'clue',
           5200
         );
@@ -1136,22 +1136,22 @@ export function SnowstormManorGame({
       case 2:
         pushToast(
           bookshelfPulledRef.current
-            ? '💡 提示（第 2/5 幕）：烟道暗刃已解除！点击中央「⌚ 内碎怀表与冷风壁炉」收录关键物证！'
-            : '💡 提示（第 2/5 幕）：点击桌前「⌚ 内碎怀表与冷风壁炉」推进主线；右侧「🕯️ 铜狮烛台」可先解除烟道陷阱！',
+            ?'提示（第 2/5 幕）：烟道暗刃已解除！点击中央「内碎怀表与冷风壁炉」收录关键物证！'
+            :'提示（第 2/5 幕）：点击桌前「内碎怀表与冷风壁炉」推进主线；右侧「铜狮烛台」可先解除烟道陷阱！',
           'clue',
           5200
         );
         break;
       case 3:
         pushToast(
-          '💡 提示（第 3/5 幕）：已在「电报观星阁楼」！点击中央「📻 修复短波电台」接通铜线并调频至 104.2 MHz！',
+          '提示（第 3/5 幕）：已在「电报观星阁楼」！点击中央「修复短波电台」接通铜线并调频至 104.2 MHz！',
           'clue',
           5200
         );
         break;
       case 4:
         pushToast(
-          '💡 提示（第 4/5 幕）：已在「二楼钟塔回廊」！点击左侧「🕰️ 23:17 落地钟机关」拔出金簪并拼证指认真凶！',
+          '提示（第 4/5 幕）：已在「二楼钟塔回廊」！点击左侧「23:17 落地钟机关」拔出金簪并拼证指认真凶！',
           'clue',
           5200
         );
@@ -1159,7 +1159,7 @@ export function SnowstormManorGame({
       case 5:
       default:
         pushToast(
-          '💡 提示（第 5/5 幕）：已在「地下橡木酒窖」！点击中央「🛢️ 推开 1896 橡木桶」（或先拉桶侧铜栓）触发终局反杀！',
+          '提示（第 5/5 幕）：已在「地下橡木酒窖」！点击中央「推开 1896 橡木桶」（或先拉桶侧铜栓）触发终局反杀！',
           'clue',
           5200
         );
@@ -1253,7 +1253,7 @@ export function SnowstormManorGame({
         if (afterAction === 'finale') {
           startDawnFinale();
         } else {
-          pushToast('🛢️ 1896 橡木桶密室已滑开，伯爵真影正守候在桶室前！', 'info', 2600);
+          pushToast('1896 橡木桶密室已滑开，伯爵真影正守候在桶室前！','info', 2600);
         }
         return;
       }
@@ -1365,7 +1365,7 @@ export function SnowstormManorGame({
     if (cutsceneOrigin === 'radio_twist') {
       setStageMode('explore');
       setActiveHotspot(null);
-      pushToast('📖 进入第 4/5 幕！速返「二楼 · 钟塔回廊」拆解 23:17 落地钟！', 'clue', 3800);
+      pushToast('进入第 4/5 幕！速返「二楼 · 钟塔回廊」拆解 23:17 落地钟！','clue', 3800);
       return;
     }
 
@@ -1373,10 +1373,10 @@ export function SnowstormManorGame({
       setActiveHotspot(null);
       if (pendingCellarHatchRevealRef.current) {
         enterRoom('hall', { silent: true });
-        pushToast('🗝️ 壁炉厅地窖暗门已轰然滑开！步入「地下 · 橡木酒窖密道」展开终局反杀！', 'unlock', 4500);
+        pushToast('壁炉厅地窖暗门已轰然滑开！步入「地下 · 橡木酒窖密道」展开终局反杀！','unlock', 4500);
       } else {
         setStageMode('explore');
-        pushToast('🗝️ 进入第 5/5 幕！直冲「地下 · 橡木酒窖密道」展开终局反杀！', 'unlock', 4200);
+        pushToast('进入第 5/5 幕！直冲「地下 · 橡木酒窖密道」展开终局反杀！','unlock', 4200);
       }
       return;
     }
@@ -1399,7 +1399,7 @@ export function SnowstormManorGame({
         setSave(recordSnowstormManorClue(finishedHs.clueId));
         const clueMeta = MANOR_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
-          pushToast(`🔍 案卷收录：${clueMeta.emoji} ${clueMeta.title}`, 'clue', 3200);
+          pushToast(`案卷收录：${clueMeta.emoji} ${clueMeta.title}`,'clue', 3200);
           pushBacklogEntry({
             speaker: '案卷物证',
             text: `案卷收录物证 #${clueMeta.index}「${clueMeta.title}」：${clueMeta.summary}`,
@@ -1419,7 +1419,7 @@ export function SnowstormManorGame({
         setSave(recordSnowstormManorTestimony(finishedHs.testimonyId));
         const tMeta = MANOR_TESTIMONIES.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
-          pushToast(`💬 已录供词：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          pushToast(`已录供词：${tMeta.name}（${tMeta.role}）`,'info', 2800);
           pushBacklogEntry({
             speaker: tMeta.name,
             text: `供词收录（${tMeta.role}）：${tMeta.testimony}`,
@@ -2260,7 +2260,7 @@ export function SnowstormManorGame({
 
       if (target.kind === 'mech_study_lever') {
         if (target.pulled) {
-          pushToast('🕯️ 铜狮烛台机关已扳动，红木书架暗道正敞开着。', 'info', 2400);
+          pushToast('铜狮烛台机关已扳动，红木书架暗道正敞开着。','info', 2400);
           return;
         }
         const targetX = Math.round(target.rect.x + target.rect.w / 2);
@@ -2278,7 +2278,7 @@ export function SnowstormManorGame({
 
       if (target.kind === 'mech_cask_spigot') {
         if (target.pulled) {
-          pushToast('🛢️ 1896 橡木桶铜栓已拉开，酒桶密室已敞开。', 'info', 2400);
+          pushToast('1896 橡木桶铜栓已拉开，酒桶密室已敞开。','info', 2400);
           return;
         }
         const targetX = Math.round(target.rect.x + target.rect.w / 2);
@@ -2329,9 +2329,9 @@ export function SnowstormManorGame({
           originY: 228,
           playerX: s.playerX,
           speed: 102,
-          bannerText: '🩸 血眼诡异从壁炉爬出！快逃向左右房门离开当前场景！',
+          bannerText:'血眼诡异从壁炉爬出！快逃向左右房门离开当前场景！',
         });
-        pushToast('🩸 壁炉火焰骤灭！一个眼睛流血的诡异正嘶吼着向你扑来——快逃出房间！', 'info', 3400);
+        pushToast('壁炉火焰骤灭！一个眼睛流血的诡异正嘶吼着向你扑来——快逃出房间！','info', 3400);
         pushBacklogEntry({
           speaker: '异象记录',
           text: '壁炉火焰骤灭，血眼诡异从壁炉爬出并在暖厅展开追逐。',
@@ -2395,7 +2395,7 @@ export function SnowstormManorGame({
             <div className="flex items-center gap-2">
               <PixelUiIcon name="book" size={16} />
               <span className="text-sm font-black tracking-wide">
-                雪松古堡密室卷宗 · {currentActMeta.badge.replace(/^📖\s*/, '')}
+                雪松古堡密室卷宗 · {currentActMeta.badge.replace(/^ \s*/,'')}
               </span>
             </div>
             <button
@@ -2557,12 +2557,12 @@ export function SnowstormManorGame({
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+            <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
               <img
                 src="./scenes/hd/mystery_snowstorm.webp"
                 alt="《暴风雪山庄 · 雪松孤堡》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+                className="h-28 w-full object-cover sm:h-34 [@media(max-height:460px)]:h-20"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
@@ -2576,8 +2576,38 @@ export function SnowstormManorGame({
               </div>
             </div>
 
+            {/* Primary CTA Buttons immediately above the fold on 1280×610! */}
+            <div className="mb-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startInvestigation(!hasInProgressRun)}
+                className="px-btn px-btn-accent !min-h-[36px] !py-1.5 !text-sm"
+              >
+                <Snowflake className="h-4 w-4" />
+                <span>
+                  {hasInProgressRun
+                    ? `继续第 ${savedAct}/5 幕调查`
+                    : save.cleared
+                      ? '重温五幕密室剧场'
+                      : '踏入雪松古堡 · 开启第 1 幕'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNotebookTab('clues');
+                  setShowNotebook(true);
+                }}
+                className="px-btn !min-h-[36px] !py-1.5 !text-xs"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>密室卷宗（第 {savedAct}/5 幕）</span>
+              </button>
+            </div>
+
             {/* Spoiler-Free Mystery Hook */}
-            <div className="px-card p-3 text-xs leading-relaxed">
+            <div className="px-card p-2.5 text-xs leading-relaxed">
               <p>{MANOR_LOBBY_META.premise}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {MANOR_LOBBY_META.tags.map((tag) => (
@@ -2593,7 +2623,7 @@ export function SnowstormManorGame({
             </div>
 
             {/* Spoiler-Free 5-Suspect Cast Roster */}
-            <div className="mt-3">
+            <div className="mt-2.5">
               <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
                 <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
                 <span>暴雪孤堡滞留宾客（5 位关键人物 · 零剧透档案）</span>
@@ -2614,36 +2644,6 @@ export function SnowstormManorGame({
                   </div>
                 ))}
               </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => startInvestigation(!hasInProgressRun)}
-                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
-              >
-                <Snowflake className="h-4 w-4" />
-                <span>
-                  {hasInProgressRun
-                    ? `继续第 ${savedAct}/5 幕调查`
-                    : save.cleared
-                      ? '重温五幕密室剧场'
-                      : '踏入雪松古堡 · 开启第 1 幕'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setNotebookTab('clues');
-                  setShowNotebook(true);
-                }}
-                className="px-btn !min-h-[38px] !py-2 !text-xs"
-              >
-                <BookOpen className="h-4 w-4" />
-                <span>密室卷宗（第 {savedAct}/5 幕）</span>
-              </button>
             </div>
 
             {/* 6 Interconnected Rooms Preview Strip */}
@@ -2823,7 +2823,7 @@ export function SnowstormManorGame({
             className="px-plate min-w-0 shrink cursor-pointer hover:brightness-110"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
-            <span className="truncate">{currentActMeta.badge.replace(/^📖\s*/, '')}</span>
+            <span className="truncate">{currentActMeta.badge.replace(/^ \s*/,'')}</span>
           </button>
 
           <span
@@ -3201,7 +3201,7 @@ export function SnowstormManorGame({
                 onClick={advanceBeat}
                 className="px-btn px-btn-accent"
               >
-                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                <span>{isTypewriterDone ?'继续':'显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
               </button>
             </div>
@@ -3378,7 +3378,7 @@ export function SnowstormManorGame({
             <span>返回</span>
           </button>
           <div className="px-plate truncate !py-1 !text-[11px]">
-            {currentActMeta.badge.replace(/^📖\s*/, '')} · {currentRoom.name}
+            {currentActMeta.badge.replace(/^ \s*/,'')} · {currentRoom.name}
           </div>
         </div>
 
@@ -3598,7 +3598,7 @@ export function SnowstormManorGame({
             onClick={advanceBeat}
             className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
           >
-            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+            <span>{isTypewriterDone ?'继续':'显示全文'}</span>
           </button>
         ) : (
           <>

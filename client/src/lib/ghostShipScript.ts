@@ -318,7 +318,7 @@ export const GHOST_SHIP_LOBBY_META = {
   subtitle: '五幕深海悬疑推理剧场 · 双实感航海机关互动',
   premise:
     '三十年前，满载珊瑚群岛镇海重宝「珍珠星盘」的三桅快船「星潮号」，在一场突如其来的剧烈哗变中撞毁于魔鬼暗礁，连同整船海员消失在无尽海雾里。今夜新月涨潮，它的幽蓝残帆悄然抛锚在珊瑚珍珠岛外——那位背负诅咒的虎鲸船长，至今仍死死守在卡死的黄铜舵轮前，等待一名局外人登上五层舱室，查清那夜沉船的真正元凶。',
-  tags: ['五幕航海悬疑剧场', '双实感机关互动', '双反转推理', '首通 +200 🍯'],
+  tags: ['五幕航海悬疑剧场','双实感机关互动','双反转推理','首通 +200 蜜罐币'],
   firstClearReward: 200,
 };
 
@@ -338,10 +338,10 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     index: 1,
     deckId: 'quarterdeck',
     deckLabel: '甲板一 · 星潮主甲板 · 舵楼',
-    emoji: '☸️',
+    emoji:'◆',
     title: '破界归位的星潮方向舵',
     tag: 'helm',
-    tagLabel: '⚓ 第三幕 · 冥海现形',
+    tagLabel:'第三幕 · 冥海现形',
     inscription: '「舵柄暗刻：真正的避礁航向为南偏西 S 24°——掰断死舵之刻，鬼雾结界尽裂，亡潮现形！」',
     summary: '被鬼雾锁死三十年的黄铜大舵轮在你手下挣脱铁锁，撕开鬼雾结界，露出笼罩幽暗冥海的百船幽灵舰队。',
     voyageNote: '「星潮号」认出的归航角正是大副赤尾拼死捍卫的方位——鬼雾背后绝非普通海难，而是真正的亡潮冥海！',
@@ -351,10 +351,10 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     index: 2,
     deckId: 'captain_cabin',
     deckLabel: '甲板二 · 船长油灯密室',
-    emoji: '📜',
+    emoji:'◆',
     title: '撕裂的火漆航海日志',
     tag: 'logbook',
-    tagLabel: '📖 第二幕 · 伪造航单',
+    tagLabel:'第二幕 · 伪造航单',
     inscription: '「九月廿四夜批注：航线页火漆曾被热刀撬开重封，N 12° 魔鬼暗礁坐标泛着腥冷血盐潮气。」',
     summary: '书案上摊开的皮面航海日志遭到暴力撕扯，残页边缘留着港口公会双鱼火漆蜡屑与渗血的篡改航向。',
     voyageNote: '无论船长墨潮还是大副赤尾都没有改航线——出港前夜，港口特使故意将整艘船引向魔鬼暗礁祭坛！',
@@ -364,10 +364,10 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     index: 3,
     deckId: 'captain_cabin',
     deckLabel: '甲板二 · 船长油灯密室',
-    emoji: '🔮',
+    emoji:'◆',
     title: '焦黑的亡潮冥海血契',
     tag: 'bottle',
-    tagLabel: '💌 第二幕 · 海契献祭',
+    tagLabel:'第二幕 · 海契献祭',
     inscription: '「血契残片：明面为三倍沉船保单，底层血盐真文却写着——『献星潮满船生魂予亡潮冥海，换公会商路百年无浪』！」',
     summary: '古董海箱暗格的珊瑚玻璃瓶里，半张烧焦的沉船保单背面赫然浮现以腥红血盐书写的古老冥海献祭契约。',
     voyageNote: '反转一：骗保只是掩人耳目的假账！港口特使真正签下的，是把全船海员献祭给亡潮冥海的真实灵异血契！',
@@ -377,10 +377,10 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     index: 4,
     deckId: 'chart_room',
     deckLabel: '甲板三 · 星图导航观测舱',
-    emoji: '⭐',
+    emoji:'◆',
     title: '血蚀归位的南十字星盘',
     tag: 'astrolabe',
-    tagLabel: '🔭 第四幕 · 血蚀解码',
+    tagLabel:'第四幕 · 血蚀解码',
     inscription: '「血蚀星码：三道金环齐指血月天顶时，底舱水密暗库的血盐封印将应声崩解。」',
     summary: '观测舱巨型黄铜星盘三环归位，穹顶投下赤红血蚀星图，还原了赤尾在灌水底舱中孤身抵挡冥海铁链的时刻。',
     voyageNote: '领航员星羽证实：特使在底舱点亮了冥海引魂阵，赤尾藏好珍珠星核后，用星盘天顶锁死了深渊通道。',
@@ -390,10 +390,10 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     index: 5,
     deckId: 'cargo_hold',
     deckLabel: '甲板四 · 底层橡木货舱',
-    emoji: '🔔',
+    emoji:'◆',
     title: '血盐反锁的水密门与铜铃',
     tag: 'bell',
-    tagLabel: '🔑 第四幕 · 以魂押契',
+    tagLabel:'第四幕 · 以魂押契',
     inscription: '「水密门内壁刻满深深的红狐爪痕与血盐反契——赤尾以己魂独押冥海，挡住百船亡灵铁链！」',
     summary: '水手长铁锚守着珍珠铜铃与变形的水密铁门，门板内侧血淋淋的爪痕与代签反契彻底粉碎了叛徒冤案。',
     voyageNote: '反转二：冥海铁链涌入船舱欲吞噬全员神智时，赤尾从内反锁铁门、咬破虎口代全船签下三十年魂契独自镇潮！',
@@ -403,10 +403,10 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     index: 6,
     deckId: 'compass_vault',
     deckLabel: '甲板五 · 船底珍珠罗盘祭台',
-    emoji: '🦪',
+    emoji:'◆',
     title: '珍珠星核与冥海血契原卷',
     tag: 'pearl_core',
-    tagLabel: '🌅 第五幕 · 撕契破晓',
+    tagLabel:'第五幕 · 撕契破晓',
     inscription: '「司潮铁证：防水铜匣内封存着亡潮血契原卷、特使双鱼印戒，以及令冥海退潮的珍珠星核。」',
     summary: '透明水下祭台中央，司潮古灵潮音守着珍珠星核与血契原卷——当年背约潜逃的恶徒特使反遭冥海铁链拖入深渊！',
     voyageNote: '海契作废，百船亡灵舰队鸣灯散去。三十年的怨恨与血潮诅咒灰飞烟灭，星潮号迎着珊瑚朝霞破晓启航！',
@@ -496,7 +496,7 @@ export function resolveGhostShipChapter(params: {
         act: 5,
         pill: '第 5/5 幕 · 珍珠祭台破晓',
         title: '水下珍珠祭台与全员破晓启航',
-        hint: '🌅 沉海铁证与珍珠星核已全数汇聚！点击右下角按钮，见证全员和解与「破晓星潮启航」大结局！',
+        hint:'沉海铁证与珍珠星核已全数汇聚！点击右下角按钮，见证全员和解与「破晓星潮启航」大结局！',
       };
     }
     if (deckId !== 'compass_vault') {
@@ -504,16 +504,16 @@ export function resolveGhostShipChapter(params: {
         act: 5,
         pill: '第 5/5 幕 · 撕契破晓',
         title: '冥海血契原卷与全员破晓启航',
-        hint: '🔑 血盐水密暗库已洞开！立刻步入「甲板五 · 船底珍珠罗盘祭台」，向司潮古灵揭晓亡潮血契原卷！',
+        hint:'血盐水密暗库已洞开！立刻步入「甲板五 · 船底珍珠罗盘祭台」，向司潮古灵揭晓亡潮血契原卷！',
         recommendedDeck: 'compass_vault',
-        recommendedCta: '🔑 步入船底珍珠祭台 →',
+        recommendedCta:'步入船底珍珠祭台 →',
       };
     }
     return {
       act: 5,
       pill: '第 5/5 幕 · 撕契破晓',
       title: '冥海血契原卷与全员破晓启航',
-      hint: '🦪 轻触中央祭台的「珍珠星核与冥海血契原卷」，当众撕毁三十年亡潮诅咒！',
+      hint:'轻触中央祭台的「珍珠星核与冥海血契原卷」，当众撕毁三十年亡潮诅咒！',
     };
   }
 
@@ -525,9 +525,9 @@ export function resolveGhostShipChapter(params: {
           act: 4,
           pill: '第 4/5 幕 · 血蚀星盘与底舱',
           title: '星盘三环归位 · 探寻底舱水密铁门真相',
-          hint: '⭐ 鬼雾结界已破，亡灵舰队现形！前往「甲板三 · 星图观测舱」校准黄铜星盘，并探查「甲板四 · 底层货舱」水密铁门！',
+          hint:'鬼雾结界已破，亡灵舰队现形！前往「甲板三 · 星图观测舱」校准黄铜星盘，并探查「甲板四 · 底层货舱」水密铁门！',
           recommendedDeck: 'chart_room',
-          recommendedCta: '⭐ 前往星图观测舱 →',
+          recommendedCta:'前往星图观测舱 →',
         };
       }
       return {
@@ -536,8 +536,8 @@ export function resolveGhostShipChapter(params: {
         title: '星盘三环归位 · 探寻底舱水密铁门真相',
         hint:
           deckId === 'chart_room'
-            ? '⭐ 点击「黄铜星盘」手转三道金环归位血蚀天顶，解锁通往船底暗库的暗码！'
-            : '🔔 查验货舱「水密铁门与铜铃」，向水手长铁锚问出沉船最后三分钟的真相！',
+            ?'点击「黄铜星盘」手转三道金环归位血蚀天顶，解锁通往船底暗库的暗码！'
+            :'查验货舱「水密铁门与铜铃」，向水手长铁锚问出沉船最后三分钟的真相！',
       };
     }
     if (!astrolabeAligned) {
@@ -547,10 +547,10 @@ export function resolveGhostShipChapter(params: {
         title: '星盘三环归位 · 探寻底舱水密铁门真相',
         hint:
           deckId === 'chart_room'
-            ? '⭐ 底舱水密门的真相已浮出水面！立刻点击「黄铜星盘」对齐三道金环，开启船底珍珠祭台！'
-            : '⭐ 底舱水密门的秘密已查明！前往「甲板三 · 星图观测舱」手转黄铜星盘对齐天顶，解锁船底暗库！',
+            ?'底舱水密门的真相已浮出水面！立刻点击「黄铜星盘」对齐三道金环，开启船底珍珠祭台！'
+            :'底舱水密门的秘密已查明！前往「甲板三 · 星图观测舱」手转黄铜星盘对齐天顶，解锁船底暗库！',
         recommendedDeck: deckId !== 'chart_room' ? 'chart_room' : undefined,
-        recommendedCta: deckId !== 'chart_room' ? '⭐ 前往观测舱校准星盘 →' : undefined,
+        recommendedCta: deckId !=='chart_room'?'前往观测舱校准星盘 →': undefined,
       };
     }
     return {
@@ -559,10 +559,10 @@ export function resolveGhostShipChapter(params: {
       title: '星盘三环归位 · 探寻底舱水密铁门真相',
       hint:
         deckId === 'cargo_hold'
-          ? '🔔 血蚀星盘三环已对齐！查验货舱「水密铁门与铜铃」，听铁锚讲述沉船最后三分钟的真相！'
-          : '🔔 血盐暗码已解开！前往「甲板四 · 底层橡木货舱」查验水密隔门与铜铃，开启船底祭台！',
+          ?'血蚀星盘三环已对齐！查验货舱「水密铁门与铜铃」，听铁锚讲述沉船最后三分钟的真相！'
+          :'血盐暗码已解开！前往「甲板四 · 底层橡木货舱」查验水密隔门与铜铃，开启船底祭台！',
       recommendedDeck: deckId !== 'cargo_hold' ? 'cargo_hold' : undefined,
-      recommendedCta: deckId !== 'cargo_hold' ? '🔔 前往底层橡木货舱 →' : undefined,
+      recommendedCta: deckId !=='cargo_hold'?'前往底层橡木货舱 →': undefined,
     };
   }
 
@@ -574,10 +574,10 @@ export function resolveGhostShipChapter(params: {
       title: '手划星潮舵 · 撕裂鬼雾结界',
       hint:
         deckId === 'quarterdeck'
-          ? '☸️ 亡潮血契暗谋已掌握！立刻点击主甲板「锁死的黄铜方向舵」，亲手扳转舵轮撕碎三十年鬼雾！'
-          : '☸️ 血契阴谋浮出水面！返回「甲板一 · 星潮主甲板」手划转动黄铜方向舵，证明 S 24° 才是真航线！',
+          ?'亡潮血契暗谋已掌握！立刻点击主甲板「锁死的黄铜方向舵」，亲手扳转舵轮撕碎三十年鬼雾！'
+          :'血契阴谋浮出水面！返回「甲板一 · 星潮主甲板」手划转动黄铜方向舵，证明 S 24° 才是真航线！',
       recommendedDeck: deckId !== 'quarterdeck' ? 'quarterdeck' : undefined,
-      recommendedCta: deckId !== 'quarterdeck' ? '☸️ 返回主甲板转动舵轮 →' : undefined,
+      recommendedCta: deckId !=='quarterdeck'?'返回主甲板转动舵轮 →': undefined,
     };
   }
 
@@ -590,10 +590,10 @@ export function resolveGhostShipChapter(params: {
         title: '船长室密信与暗礁阴谋',
         hint:
           deckId === 'captain_cabin'
-            ? '📜 翻查油灯书案上「撕裂的火漆航海日志」，核对魔鬼暗礁航向的笔迹与蜡封！'
-            : '📜 前往「甲板二 · 船长油灯密室」查验被撕毁的航海日志与古董海箱，戳穿沉船阴谋！',
+            ?'翻查油灯书案上「撕裂的火漆航海日志」，核对魔鬼暗礁航向的笔迹与蜡封！'
+            :'前往「甲板二 · 船长油灯密室」查验被撕毁的航海日志与古董海箱，戳穿沉船阴谋！',
         recommendedDeck: deckId !== 'captain_cabin' ? 'captain_cabin' : undefined,
-        recommendedCta: deckId !== 'captain_cabin' ? '📜 前往船长油灯密室 →' : undefined,
+        recommendedCta: deckId !=='captain_cabin'?'前往船长油灯密室 →': undefined,
       };
     }
     return {
@@ -602,10 +602,10 @@ export function resolveGhostShipChapter(params: {
       title: '船长室密信与暗礁阴谋',
       hint:
         deckId === 'captain_cabin'
-          ? '🔮 伪造火漆已现！打开古董海箱里的「珊瑚火漆瓶信」，揪出蓄意沉船背后的真正黑手！'
-          : '🔮 返回「甲板二 · 船长油灯密室」开启珊瑚火漆瓶信，查清魔鬼暗礁海难的真正动机！',
+          ?'伪造火漆已现！打开古董海箱里的「珊瑚火漆瓶信」，揪出蓄意沉船背后的真正黑手！'
+          :'返回「甲板二 · 船长油灯密室」开启珊瑚火漆瓶信，查清魔鬼暗礁海难的真正动机！',
       recommendedDeck: deckId !== 'captain_cabin' ? 'captain_cabin' : undefined,
-      recommendedCta: deckId !== 'captain_cabin' ? '🔮 返回船长密室查密信 →' : undefined,
+      recommendedCta: deckId !=='captain_cabin'?'返回船长密室查密信 →': undefined,
     };
   }
 
@@ -614,9 +614,9 @@ export function resolveGhostShipChapter(params: {
     act: 1,
     pill: '第 1/5 幕 · 幽帆靠岸',
     title: '幽帆靠岸与断舵诅咒',
-    hint: '⚓ 主甲板剑拔弩张！可先查探锁死的黄铜舵轮或询问船长墨潮，随后向右步入「甲板二 · 船长油灯密室」查清真相！',
+    hint:'主甲板剑拔弩张！可先查探锁死的黄铜舵轮或询问船长墨潮，随后向右步入「甲板二 · 船长油灯密室」查清真相！',
     recommendedDeck: 'captain_cabin',
-    recommendedCta: '📜 步入船长油灯密室 →',
+    recommendedCta:'步入船长油灯密室 →',
   };
 }
 
@@ -1142,7 +1142,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 204,
         w: 84,
         h: 78,
-        emoji: '☸️',
+        emoji:'◆',
         label: '星潮黄铜方向舵',
         shortHint: '查探被鬼雾锁死的黄铜方向舵，或手划转动舵轮强破暗礁航线',
         clueId: 'wheel_notch_clue',
@@ -1156,7 +1156,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 224,
         w: 66,
         h: 78,
-        emoji: '💬',
+        emoji:'◆',
         label: '对质 · 墨潮',
         shortHint: '向虎鲸船长墨潮追问三十年前魔鬼暗礁沉船之夜的经过',
         testimonyId: 'testimony_mochao',
@@ -1231,7 +1231,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 204,
         w: 82,
         h: 72,
-        emoji: '📜',
+        emoji:'◆',
         label: '撕裂的火漆航海日志',
         shortHint: '仔细勘验船长书案上被撕裂的皮面航海日志与火漆封蜡',
         clueId: 'torn_logbook_clue',
@@ -1286,7 +1286,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 230,
         w: 76,
         h: 64,
-        emoji: '🔮',
+        emoji:'◆',
         label: '古董海箱珊瑚密封瓶',
         shortHint: '拔开古董海箱暗格中封着珊瑚软木塞的玻璃瓶，检视烧焦密信',
         clueId: 'coral_bottle_clue',
@@ -1341,7 +1341,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 224,
         w: 64,
         h: 78,
-        emoji: '💬',
+        emoji:'◆',
         label: '追问 · 赤尾',
         shortHint: '质询红狐大副赤尾为何三十年来宁可背负骂名也不向船长辩白',
         testimonyId: 'testimony_chiwei',
@@ -1418,7 +1418,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 204,
         w: 88,
         h: 78,
-        emoji: '⭐',
+        emoji:'◆',
         label: '黄铜星盘三环机关',
         shortHint: '转动外、中、内三道黄金星环归位正北天顶，解开水密暗库密码',
         clueId: 'star_chart_pin',
@@ -1432,7 +1432,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 224,
         w: 64,
         h: 78,
-        emoji: '💬',
+        emoji:'◆',
         label: '询问 · 星羽',
         shortHint: '向雪鸮领航员星羽核实沉船前七分钟的星盘与传声管记录',
         testimonyId: 'testimony_xingyu',
@@ -1510,7 +1510,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 204,
         w: 86,
         h: 78,
-        emoji: '🔔',
+        emoji:'◆',
         label: '水密铁门与珍珠铜铃',
         shortHint: '勘验变形的水密隔门与悬挂铜铃，探明沉船最后三分钟究竟发生了什么',
         clueId: 'pearl_ship_bell',
@@ -1565,7 +1565,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 224,
         w: 66,
         h: 78,
-        emoji: '💬',
+        emoji:'◆',
         label: '询问 · 铁锚',
         shortHint: '听棕熊水手长铁锚说出赤尾沉船前隔着铁门喊出的最后一句话',
         testimonyId: 'testimony_tiemao',
@@ -1701,7 +1701,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 204,
         w: 94,
         h: 78,
-        emoji: '🦪',
+        emoji:'◆',
         label: '珍珠星核与沉海铁证',
         shortHint: '启封祭台中的珍珠星核与公会特使认罪账册，触发第五幕破晓大结局！',
         clueId: 'pearl_compass_core',
@@ -1752,7 +1752,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         y: 224,
         w: 64,
         h: 78,
-        emoji: '💬',
+        emoji:'◆',
         label: '询问 · 潮音',
         shortHint: '向守在水下玻璃祭台的司潮古灵潮音打听亡潮血契原卷的来历',
         testimonyId: 'testimony_chaoyin',
@@ -1946,7 +1946,7 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
 // ============================================================================
 
 export const GHOST_SHIP_ENDING_META = {
-  emoji: '🌅',
+  emoji:'◆',
   badge: '冥海撕契首席侦探',
   title: '金帆破晓大结局 · 血契焚毁，百船安息！',
   subtitle: '《星潮幽灵船 · 珍珠罗盘航海录》五幕灵异悬疑终章 · 双机关全破',

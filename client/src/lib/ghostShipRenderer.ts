@@ -108,6 +108,7 @@ export interface GhostShipHatchIndicator {
   label: string;
   highlight?: boolean;
   locked?: boolean;
+  hideLabel?: boolean;
 }
 
 export interface GhostShipRenderState {
@@ -3254,8 +3255,10 @@ function drawDeckHatches(
       3
     );
 
+    if (hatch.hideLabel) continue;
+
     const arrow = hatch.locked
-      ? `🔒 ${hatch.label}`
+      ? `[锁] ${hatch.label}`
       : isLeft
         ? `← ${hatch.label}`
         : `${hatch.label} →`;

@@ -89,12 +89,12 @@ type ActiveCoralPanel =
   | 'npc_dolphin';
 
 const PET_CORAL_LINES = [
-  '哇～泡泡跃出翡翠海面溅起好多亮晶晶的水花！🐬',
-  '彩羽调的冰镇青椰奶盖香香甜甜的，我也想喝一口🥥',
-  '夜晚潮水里飘着会发光的青蓝色小星星，好浪漫呀✨',
-  '青壳老爷爷的小木槌哒哒响，修过的栈桥稳稳当当🐢',
-  '巨型珍珠贝壳里面藏着彩虹一样的光芒呢🦪',
-  '扶桑花瓣被海风吹在鼻尖上软乎乎的🌺',
+  '哇～泡泡跃出翡翠海面溅起好多亮晶晶的水花！',
+  '彩羽调的冰镇青椰奶盖香香甜甜的，我也想喝一口',
+  '夜晚潮水里飘着会发光的青蓝色小星星，好浪漫呀',
+  '青壳老爷爷的小木槌哒哒响，修过的栈桥稳稳当当',
+  '巨型珍珠贝壳里面藏着彩虹一样的光芒呢',
+  '扶桑花瓣被海风吹在鼻尖上软乎乎的',
 ];
 
 const HIBISCUS_SHOWER_PALETTE: readonly [string, string][] = [
@@ -491,16 +491,16 @@ export function PixelCoralIsland({
 
         if (reward.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnFeedbackPill(214, 224, `🥥 冰镇海风椰汁！+${reward.coinsEarned}🍯`, '#fde047');
+          vfxRef.current.spawnFeedbackPill(214, 224,`冰镇海风椰汁！+${reward.coinsEarned} 蜜罐币`,'#fde047');
           koiRef.current?.burst(0.33, 0.72, '#38bdf8', { count: 22, withPaw: true });
           showToast(
-            `🦜 彩羽摇出一杯冰爽青椰特调！获得 +${reward.coinsEarned}🍯（今日海岛补贴 ${reward.usedToday}/${reward.dailyLimit}）`
+            `彩羽摇出一杯冰爽青椰特调！获得 +${reward.coinsEarned} 蜜罐币（今日海岛补贴 ${reward.usedToday}/${reward.dailyLimit}）`
           );
         } else {
           soundEngine.playHeal();
-          vfxRef.current.spawnFeedbackPill(214, 224, '🥥 现开冰镇青椰，清甜透凉～', '#67e8f9');
+          vfxRef.current.spawnFeedbackPill(214, 224,'现开冰镇青椰，清甜透凉～','#67e8f9');
           koiRef.current?.burst(0.33, 0.72, '#fb923c', { count: 14 });
-          showToast('🦜 彩羽：“嘎哈！再来一杯海风青椰特调解解暑吧～（今日海岛蜜罐币补贴已领完）”');
+          showToast('彩羽：“嘎哈！再来一杯海风青椰特调解解暑吧～（今日海岛蜜罐币补贴已领完）”');
         }
         return;
       }
@@ -518,7 +518,7 @@ export function PixelCoralIsland({
           secondaryLabel: '轻摇椰子树',
           propId: 'beachBench',
         });
-        vfxRef.current.spawnFeedbackPill(266, 272, '🌴 棕榈树荫下听涛吹风～', '#fde047');
+        vfxRef.current.spawnFeedbackPill(266, 272,'棕榈树荫下听涛吹风～','#fde047');
         return;
       }
 
@@ -536,12 +536,12 @@ export function PixelCoralIsland({
           label: '聆听珍珠贝壳星海回音',
           propId: 'pearlArch',
         });
-        vfxRef.current.spawnBellWave(384, 208, '🦪 珍珠贝壳洒下星海微光！✨');
+        vfxRef.current.spawnBellWave(384, 208,'珍珠贝壳洒下星海微光！');
         vfxRef.current.spawnSparkBurst(384, 206, '#f472b6', 18);
         koiRef.current?.burst(0.6, 0.56, '#fde047', { count: 24 });
         const blessing =
           CORAL_PEARL_BLESSINGS[Math.floor(Math.random() * CORAL_PEARL_BLESSINGS.length)];
-        showToast(`🦪 ${blessing}`);
+        showToast(`${blessing}`);
         return;
       }
 
@@ -554,8 +554,8 @@ export function PixelCoralIsland({
           ghostShipClearedRef.current ? '#fde047' : '#22d3ee',
           16,
           ghostShipClearedRef.current
-            ? '✨ 星潮黄金帆船金光轻漾…'
-            : '⛵ 幽灵帆船青光轻漾…'
+            ?'星潮黄金帆船金光轻漾…'
+            :'幽灵帆船青光轻漾…'
         );
         setActivePanel('ghost_ship_entrance');
       }
@@ -574,9 +574,9 @@ export function PixelCoralIsland({
     } else if (act.propId === 'beachBench') {
       soundEngine.playSecretUnlock();
       spawnHibiscusShower(266, 250, 26);
-      vfxRef.current.spawnSparkBurst(266, 246, '#fde047', 12, '🌺 扶桑花瓣与星光纷纷飘落！✨');
+      vfxRef.current.spawnSparkBurst(266, 246,'#fde047', 12,'扶桑花瓣与星光纷纷飘落！');
       koiRef.current?.burst(0.42, 0.72, '#f472b6', { count: 24, withPaw: true });
-      showToast('🥥 你轻摇棕榈树干，粉红扶桑花瓣与金色海岛微光纷纷扬扬洒满沙滩！');
+      showToast('你轻摇棕榈树干，粉红扶桑花瓣与金色海岛微光纷纷扬扬洒满沙滩！');
     }
   }, [showToast, spawnHibiscusShower]);
 
@@ -592,7 +592,7 @@ export function PixelCoralIsland({
     }
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % CORAL_NPCS.turtle_shipwright.quotes.length);
-    vfxRef.current.spawnSparkBurst(472, 238, '#34d399', 12, '🐢 青壳：慢工出细活，海潮正佳～');
+    vfxRef.current.spawnSparkBurst(472, 238,'#34d399', 12,'青壳：慢工出细活，海潮正佳～');
     setActivePanel('npc_turtle');
   }, []);
 
@@ -605,7 +605,7 @@ export function PixelCoralIsland({
     }
     soundEngine.playSecretUnlock();
     setNpcQuoteIdx((n) => (n + 1) % CORAL_NPCS.dolphin_guide.quotes.length);
-    vfxRef.current.spawnTideSplash(318, 224, '🐬 泡泡跃起溅起晶莹浪花！');
+    vfxRef.current.spawnTideSplash(318, 224,'泡泡跃起溅起晶莹浪花！');
     koiRef.current?.burst(0.5, 0.6, '#38bdf8', { count: 18 });
     setActivePanel('npc_dolphin');
   }, []);
@@ -1190,7 +1190,7 @@ export function PixelCoralIsland({
         text: PET_CORAL_LINES[Math.floor(Math.random() * PET_CORAL_LINES.length)],
         until: performance.now() + 3400,
       };
-      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '🌺 海岛漫步真开心～');
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6,'海岛漫步真开心～');
       koiRef.current?.burst(x / CORAL_W, y / CORAL_H, '#38bdf8', { count: 14, withPaw: true });
       return;
     }
@@ -1685,7 +1685,7 @@ export function PixelCoralIsland({
         </div>
       </div>
 
-      {/* ========== MODAL 1: 🥥 彩羽椰汁吧 · 热带鹦鹉调饮师「彩羽」 ========== */}
+      {/* ========== MODAL 1: 彩羽椰汁吧 · 热带鹦鹉调饮师「彩羽」 ========== */}
       {activePanel === 'coconut_bar_menu' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -1769,7 +1769,7 @@ export function PixelCoralIsland({
         </div>
       )}
 
-      {/* ========== MODAL 2: ⛵ 星潮幽灵帆船栈桥 (NON-SPOILER ENTRANCE CARD) ========== */}
+      {/* ========== MODAL 2: 星潮幽灵帆船栈桥 (NON-SPOILER ENTRANCE CARD) ========== */}
       {activePanel === 'ghost_ship_entrance' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -1869,7 +1869,7 @@ export function PixelCoralIsland({
         </div>
       )}
 
-      {/* ========== MODAL 3: 🚢 珊瑚帆船码头 RETURN CONFIRMATION ========== */}
+      {/* ========== MODAL 3: 珊瑚帆船码头 RETURN CONFIRMATION ========== */}
       {activePanel === 'dock_confirm' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"

@@ -233,51 +233,51 @@ function resolveGhostShipWayfinder(params: {
   let objectiveKey = 'finale';
   let targetDeckId: GhostShipDeckId | null = null;
   let prop: WayfinderPropTarget | null = null;
-  let hintTier1 = '🌅 所有铁证与珍珠星核已集齐，点击右下角「破晓星潮启航大结局」见证全员和解！';
-  let hintTier2 = '📍 点击右下角金色按钮「🌅 破晓星潮启航大结局」即可触发终章破晓演绎！';
+  let hintTier1 ='所有铁证与珍珠星核已集齐，点击右下角「破晓星潮启航大结局」见证全员和解！';
+  let hintTier2 ='点击右下角金色按钮「破晓星潮启航大结局」即可触发终章破晓演绎！';
 
   if (!hasLogbook) {
     objectiveKey = 'act2_logbook';
     targetDeckId = 'captain_cabin';
     prop = { x: 207, y: 180, label: '火漆航海日志', accentHex: '#fbbf24' };
-    hintTier1 = '💡 暗线提示：船长油灯密室的书案上摊着一本火漆被撬改过的皮面航海日志。';
-    hintTier2 = '📍 精准位置：前往【甲板二 · 船长油灯密室】左侧书案，点击「📜 撕裂的火漆航海日志」！';
+    hintTier1 ='暗线提示：船长油灯密室的书案上摊着一本火漆被撬改过的皮面航海日志。';
+    hintTier2 ='精准位置：前往【甲板二 · 船长油灯密室】左侧书案，点击「撕裂的火漆航海日志」！';
   } else if (!hasBottle) {
     objectiveKey = 'act2_bottle';
     targetDeckId = 'captain_cabin';
     prop = { x: 344, y: 190, label: '珊瑚瓶密约', accentHex: '#fbbf24' };
-    hintTier1 = '💡 暗线提示：古董海箱暗格里藏着一只珊瑚软木塞玻璃瓶，里面卷着半张焦黑保单。';
-    hintTier2 = '📍 精准位置：在【甲板二 · 船长油灯密室】中央古董海箱，点击「🔮 古董海箱珊瑚密封瓶」！';
+    hintTier1 ='暗线提示：古董海箱暗格里藏着一只珊瑚软木塞玻璃瓶，里面卷着半张焦黑保单。';
+    hintTier2 ='精准位置：在【甲板二 · 船长油灯密室】中央古董海箱，点击「古董海箱珊瑚密封瓶」！';
   } else if (!helmCalibrated) {
     objectiveKey = 'act3_helm';
     targetDeckId = 'quarterdeck';
     prop = { x: 286, y: 158, label: '星潮黄铜舵', accentHex: '#38bdf8' };
-    hintTier1 = '💡 暗线提示：血契阴谋已现！回到主甲板亲手转动卡死的黄铜方向舵，把航向扳回 S 24°。';
-    hintTier2 = '📍 精准位置：返回【甲板一 · 星潮主甲板】中央舵楼，点击「☸️ 星潮黄铜方向舵」完成转舵机关！';
+    hintTier1 ='暗线提示：血契阴谋已现！回到主甲板亲手转动卡死的黄铜方向舵，把航向扳回 S 24°。';
+    hintTier2 ='精准位置：返回【甲板一 · 星潮主甲板】中央舵楼，点击「星潮黄铜方向舵」完成转舵机关！';
   } else if (!astrolabeAligned && (deckId !== 'cargo_hold' || hasBell)) {
     objectiveKey = 'act4_astrolabe';
     targetDeckId = 'chart_room';
     prop = { x: 288, y: 88, label: '黄铜星盘三环', accentHex: '#fbbf24' };
-    hintTier1 = '💡 暗线提示：鬼雾散开后观测舱的巨型星盘卡榫已松动，对齐三道金环即可解码底舱封印。';
-    hintTier2 = '📍 精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「⭐ 黄铜星盘三环机关」对齐天顶！';
+    hintTier1 ='暗线提示：鬼雾散开后观测舱的巨型星盘卡榫已松动，对齐三道金环即可解码底舱封印。';
+    hintTier2 ='精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「黄铜星盘三环机关」对齐天顶！';
   } else if (!hasBell) {
     objectiveKey = 'act4_bell';
     targetDeckId = 'cargo_hold';
     prop = { x: 275, y: 137, label: '水密门与铜铃', accentHex: '#22d3ee' };
-    hintTier1 = '💡 暗线提示：底层货舱的水密铁门内侧留有异常划痕，查验铁门与铜铃可听铁锚讲述最后三分钟。';
-    hintTier2 = '📍 精准位置：前往【甲板四 · 底层橡木货舱】中央，点击「🔔 水密铁门与珍珠铜铃」！';
+    hintTier1 ='暗线提示：底层货舱的水密铁门内侧留有异常划痕，查验铁门与铜铃可听铁锚讲述最后三分钟。';
+    hintTier2 ='精准位置：前往【甲板四 · 底层橡木货舱】中央，点击「水密铁门与珍珠铜铃」！';
   } else if (!astrolabeAligned) {
     objectiveKey = 'act4_astrolabe';
     targetDeckId = 'chart_room';
     prop = { x: 288, y: 88, label: '黄铜星盘三环', accentHex: '#fbbf24' };
-    hintTier1 = '💡 暗线提示：底舱水密门的真相已浮出水面，还差对齐观测舱星盘三环来开启船底暗库。';
-    hintTier2 = '📍 精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「⭐ 黄铜星盘三环机关」！';
+    hintTier1 ='暗线提示：底舱水密门的真相已浮出水面，还差对齐观测舱星盘三环来开启船底暗库。';
+    hintTier2 ='精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「黄铜星盘三环机关」！';
   } else if (vaultUnlocked && !hasCore) {
     objectiveKey = 'act5_core';
     targetDeckId = 'compass_vault';
     prop = { x: 318, y: 153, label: '珍珠星核祭台', accentHex: '#fbbf24' };
-    hintTier1 = '💡 暗线提示：水密铁舱门已滑开，前往最右侧透明船底祭台启封珍珠星核与血契原卷。';
-    hintTier2 = '📍 精准位置：步入【甲板五 · 船底珍珠罗盘祭台】中央，点击「🦪 珍珠星核与沉海铁证」！';
+    hintTier1 ='暗线提示：水密铁舱门已滑开，前往最右侧透明船底祭台启封珍珠星核与血契原卷。';
+    hintTier2 ='精准位置：步入【甲板五 · 船底珍珠罗盘祭台】中央，点击「珍珠星核与沉海铁证」！';
   }
 
   const targetDeckName = targetDeckId ? COMPACT_DECK_LABELS[targetDeckId] : null;
@@ -334,14 +334,14 @@ const DECK_MECHANISM_BOUNDS: Partial<
   quarterdeck: {
     id: 'mech_sail_halyard',
     rect: { x: 310, y: 200, w: 36, h: 98 },
-    emoji: '⛵',
+    emoji:'◆',
     label: '拉起主桅扬帆索',
   },
   // cargo_hold: braided 铜钟暗索 cord & gleaming brass pull ring hanging directly below real HD bronze bell
   cargo_hold: {
     id: 'mech_bell_cord',
     rect: { x: 344, y: 174, w: 40, h: 98 },
-    emoji: '🔔',
+    emoji:'◆',
     label: '铜钟暗索拉绳',
   },
 };
@@ -364,7 +364,7 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
     id: 'trap_ship_cursed_chest',
     deathId: 'ship_cursed_chest',
     rect: { x: 446, y: 220, w: 58, h: 66 },
-    emoji: '⚠️',
+    emoji:'◆',
     label: '禁忌 · 血封红漆木箱',
   },
   // cargo_hold: red-rusted deck bilge wheel valve on left coiled anchor chains & wet deck (x=162..234, y=238..296)
@@ -372,7 +372,7 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
     id: 'trap_ship_abyssal_chains',
     deathId: 'ship_abyssal_chains',
     rect: { x: 162, y: 238, w: 72, h: 58 },
-    emoji: '⚠️',
+    emoji:'◆',
     label: '禁忌 · 锈蚀漏水暗阀',
   },
 };
@@ -999,7 +999,7 @@ export function GhostShipMysteryGame({
       if (!muted) {
         horrorAudio.playMetalClank();
       }
-      pushToast('⛵ 主桅金帆已满胀锁定，舵销早已彻底弹开！', 'info', 2600);
+      pushToast('主桅金帆已满胀锁定，舵销早已彻底弹开！','info', 2600);
       return;
     }
 
@@ -1023,7 +1023,7 @@ export function GhostShipMysteryGame({
       horrorAudio.playMetalClank();
     }
     koiRef.current?.burst(312 / SHIP_W, 170 / SHIP_H, '#fbbf24', { count: 28, speed: 145 });
-    pushToast('⛵ 主桅扬帆索已拉起！舵销解锁，三桅幽帆满胀转金！', 'unlock', 3400);
+    pushToast('主桅扬帆索已拉起！舵销解锁，三桅幽帆满胀转金！','unlock', 3400);
   }, [muted, pushToast]);
 
   const triggerCargoBellMechanism = useCallback(() => {
@@ -1038,7 +1038,7 @@ export function GhostShipMysteryGame({
       if (!muted) {
         horrorAudio.playMetalClank();
       }
-      pushToast('🔔 铜钟暗索已拉紧锁死，水密底舱的青铜共鸣早已开启！', 'info', 2400);
+      pushToast('铜钟暗索已拉紧锁死，水密底舱的青铜共鸣早已开启！','info', 2400);
       return;
     }
 
@@ -1063,7 +1063,7 @@ export function GhostShipMysteryGame({
       horrorAudio.playClockToll();
     }
     koiRef.current?.burst(274 / SHIP_W, 180 / SHIP_H, '#fbbf24', { count: 24, speed: 125 });
-    pushToast('🔔 铜钟暗索已拉响锁死！青铜声浪激起满舱星光共鸣！', 'clue', 3000);
+    pushToast('铜钟暗索已拉响锁死！青铜声浪激起满舱星光共鸣！','clue', 3000);
   }, [muted, pushToast]);
 
   const triggerVaultHatchRevealShot = useCallback(
@@ -1103,7 +1103,7 @@ export function GhostShipMysteryGame({
       const target = GHOST_SHIP_DECKS[nextDeckId];
       if (target.lockedUntilFiveClues && !vaultUnlockedRef.current) {
         if (!mutedRef.current) horrorAudio.playMetalClank();
-        pushToast('🔒 请先完成前四幕推理与双实感机关校准，开启船底水密祭台！', 'info', 3400);
+        pushToast('请先完成前四幕推理与双实感机关校准，开启船底水密祭台！','info', 3400);
         return;
       }
 
@@ -1158,7 +1158,7 @@ export function GhostShipMysteryGame({
 
       if (!opts.silent) {
         if (!mutedRef.current) horrorAudio.playWoodDoorCreak();
-        pushToast(`🏴‍☠️ 步入 ${target.fullTitle}`, 'info', 2400);
+        pushToast(`步入 ${target.fullTitle}`,'info', 2400);
       }
     },
     [applyBeatChoreography, pushToast, triggerVaultHatchRevealShot]
@@ -1264,7 +1264,7 @@ export function GhostShipMysteryGame({
             initialClues.includes('torn_logbook_clue') || initialClues.includes('coral_bottle_clue'),
           inIntro: false,
         });
-        pushToast(`📖 继续航程 · ${resumedChapter.pill}`, 'info', 3000);
+        pushToast(`继续航程 · ${resumedChapter.pill}`,'info', 3000);
       }
     },
     [applyBeatChoreography, backlog.clearEntries, clearTimers, launchCutscene, pushToast]
@@ -1440,8 +1440,8 @@ export function GhostShipMysteryGame({
         koiRef.current?.burst(0.24, 0.34, '#38bdf8', { count: 32, speed: 145 });
         pushToast(
           firstSolve
-            ? '🔦 船首摩斯信号应答成功！+30 🍯 —— 暗海深处百艘幽灵战舰齐闪惨白回电：「·-· -- ··· 冥海已认主，星潮静候破晓！」'
-            : '🔦 船首信号灯再度闪耀！暗海百艘幽灵舰齐齐回闪幽光：「·-· -- ··· 归航航道静默守望中……」',
+            ?'船首摩斯信号应答成功！+30 蜜罐币 —— 暗海深处百艘幽灵战舰齐闪惨白回电：「·-· -- ··· 冥海已认主，星潮静候破晓！」'
+            :'船首信号灯再度闪耀！暗海百艘幽灵舰齐齐回闪幽光：「·-· -- ··· 归航航道静默守望中……」',
           'unlock',
           4600
         );
@@ -1492,7 +1492,7 @@ export function GhostShipMysteryGame({
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.45, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('☸️ 星潮舵破雾归位！鬼雾散去，百艘幽灵舰队在暗海中现形！', 'unlock', 3800);
+        pushToast('星潮舵破雾归位！鬼雾散去，百艘幽灵舰队在暗海中现形！','unlock', 3800);
         launchCutscene('helm_postgame', HELM_STORM_BREAK_BEATS, null);
         return;
       }
@@ -1535,7 +1535,7 @@ export function GhostShipMysteryGame({
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.46, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('⭐ 血蚀星盘三环归位天顶！底舱血盐暗码已破解！', 'unlock', 3800);
+        pushToast('血蚀星盘三环归位天顶！底舱血盐暗码已破解！','unlock', 3800);
         launchCutscene('astrolabe_postgame', ASTROLABE_ALIGNED_BEATS, null);
       }
     },
@@ -1549,7 +1549,7 @@ export function GhostShipMysteryGame({
     stageModeRef.current = 'explore';
     setActiveMinigame(null);
     setStageMode('explore');
-    pushToast('⚙️ 已暂离机关操作，随时可再次点击该装置继续校准', 'info', 2800);
+    pushToast('已暂离机关操作，随时可再次点击该装置继续校准','info', 2800);
   }, [pushToast]);
 
   // ---- Advance Dialogue Beat (100% Ref-Authoritative & Soft-Lock-Proof!) ----
@@ -1687,7 +1687,7 @@ export function GhostShipMysteryGame({
     // Post-game Storm-Break 10-beat cutscene finished -> Act 4 opens!
     if (origin === 'helm_postgame') {
       pushToast(
-        '📖 第 4/5 幕开启！前往「星图观测舱」校准星盘，并探查「底层橡木货舱」水密铁门！',
+        '第 4/5 幕开启！前往「星图观测舱」校准星盘，并探查「底层橡木货舱」水密铁门！',
         'unlock',
         4200
       );
@@ -1719,7 +1719,7 @@ export function GhostShipMysteryGame({
         launchCutscene('vault_unlock', COMPASS_VAULT_UNLOCK_BEATS, null);
         return;
       }
-      pushToast('🔔 星盘暗码已破！前往「底层橡木货舱」查验水密隔门与珍珠铜铃！', 'clue', 3800);
+      pushToast('星盘暗码已破！前往「底层橡木货舱」查验水密隔门与珍珠铜铃！','clue', 3800);
       activeBeatsRef.current = [];
       beatIndexRef.current = 0;
       typedCharsRef.current = 0;
@@ -1745,7 +1745,7 @@ export function GhostShipMysteryGame({
         justFoundNewClue = true;
         const clueMeta = GHOST_SHIP_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
-          pushToast(`🧭 铁证收录 · ${clueMeta.title}`, 'clue', 3400);
+          pushToast(`铁证收录 · ${clueMeta.title}`,'clue', 3400);
           backlog.pushEntry({
             speaker: '航海铁证',
             text: `收录铁证【${clueMeta.title}】：${clueMeta.summary}`,
@@ -1762,7 +1762,7 @@ export function GhostShipMysteryGame({
         setSave(recordGhostShipTestimony(finishedHs.testimonyId));
         const tMeta = GHOST_SHIP_CREW_RECORDS.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
-          pushToast(`💬 证言已归档：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          pushToast(`证言已归档：${tMeta.name}（${tMeta.role}）`,'info', 2800);
           backlog.pushEntry({
             speaker: '船员证言归档',
             text: `已归档 ${tMeta.name}（${tMeta.role}）的关键证言。`,
@@ -1779,7 +1779,7 @@ export function GhostShipMysteryGame({
         ACT2_CABIN_CLUE_IDS.every((id) => nextClues.includes(id))
       ) {
         pushToast(
-          '📖 第 3/5 幕开启！亡潮血契暗谋已现——返回「甲板一 · 星潮主甲板」手划转动方向舵！',
+          '第 3/5 幕开启！亡潮血契暗谋已现——返回「甲板一 · 星潮主甲板」手划转动方向舵！',
           'unlock',
           4400
         );
@@ -1825,7 +1825,7 @@ export function GhostShipMysteryGame({
 
     if (origin === 'vault_unlock') {
       pushToast(
-        '🔑 第 5/5 幕开启！「甲板五 · 船底珍珠罗盘祭台」水密暗门已解锁！',
+        '第 5/5 幕开启！「甲板五 · 船底珍珠罗盘祭台」水密暗门已解锁！',
         'unlock',
         4400
       );
@@ -2184,6 +2184,11 @@ export function GhostShipMysteryGame({
             stageModeRef.current === 'cutscene' &&
             Boolean(liveBeat && liveBeat.speakerId === 'player');
 
+          const wfForHatches = wayfinderInfoRef.current;
+          const wayfinderActive =
+            stageModeRef.current === 'explore' &&
+            !s.cinematicCam.active &&
+            (showWayfinderRef.current || now < hintPulseUntilRef.current);
           const hatches: GhostShipHatchIndicator[] = deck.exits.map((ex) => {
             const locked = Boolean(ex.requiresVaultUnlock && !vaultUnlockedRef.current);
             return {
@@ -2191,6 +2196,7 @@ export function GhostShipMysteryGame({
               label: ex.label,
               locked,
               highlight: ex.targetDeck === 'compass_vault' && vaultUnlockedRef.current,
+              hideLabel: Boolean(wayfinderActive && wfForHatches.doorTarget?.side === ex.side),
             };
           });
 
@@ -2469,7 +2475,7 @@ export function GhostShipMysteryGame({
         const ex = best.exit;
         if (ex.requiresVaultUnlock && !vaultUnlockedRef.current) {
           if (!mutedRef.current) horrorAudio.playMetalClank();
-          pushToast('🔒 请先完成前四幕推理并校准方向舵与星盘，开启船底水密祭台！', 'info', 3200);
+          pushToast('请先完成前四幕推理并校准方向舵与星盘，开启船底水密祭台！','info', 3200);
           return;
         }
         const hatchX = ex.side === 'left' ? 68 : 572;
@@ -2510,7 +2516,7 @@ export function GhostShipMysteryGame({
             setActiveDeathId('ship_cursed_chest');
           } else {
             if (!mutedRef.current) horrorAudio.playMetalClank();
-            pushToast('🛡️ 方向舵已破雾归位，特使血封木箱上的沉船怨念已被星潮金光镇压！', 'info', 3200);
+            pushToast('方向舵已破雾归位，特使血封木箱上的沉船怨念已被星潮金光镇压！','info', 3200);
           }
         } else if (best.deathId === 'ship_abyssal_chains') {
           if (!astrolabeAlignedRef.current) {
@@ -2525,7 +2531,7 @@ export function GhostShipMysteryGame({
             setActiveDeathId('ship_abyssal_chains');
           } else {
             if (!mutedRef.current) horrorAudio.playMetalClank();
-            pushToast('🛡️ 星盘三环已对齐，底舱暗阀水压已安全泄除，深渊铁链不再蠢动！', 'info', 3200);
+            pushToast('星盘三环已对齐，底舱暗阀水压已安全泄除，深渊铁链不再蠢动！','info', 3200);
           }
         }
         return;
@@ -2739,12 +2745,12 @@ export function GhostShipMysteryGame({
 
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+            <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
               <img
                 src="./scenes/hd/mystery_ghostship.webp"
                 alt="《幽灵海盗船 · 星潮号》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+                className="h-28 w-full object-cover sm:h-34 [@media(max-height:460px)]:h-20"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
@@ -2758,8 +2764,38 @@ export function GhostShipMysteryGame({
               </div>
             </div>
 
+            {/* Primary CTA Buttons immediately above the fold on 1280×610! */}
+            <div className="mb-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startExploration(!hasMidRun)}
+                className="px-btn px-btn-accent !min-h-[36px] !py-1.5 !text-sm"
+              >
+                <Anchor className="h-4 w-4" />
+                <span>
+                  {hasMidRun
+                    ? '继续五幕深海调查'
+                    : save.cleared
+                      ? '重温星潮五幕悬疑剧场'
+                      : '踏上幽光舷梯 · 登船查案'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNotebookTab('clues');
+                  setShowNotebook(true);
+                }}
+                className="px-btn !min-h-[36px] !py-1.5 !text-xs"
+              >
+                <ScrollText className="h-4 w-4" />
+                <span>查阅珍珠航海手账</span>
+              </button>
+            </div>
+
             {/* Strictly Spoiler-Free High-Seas Suspense Premise */}
-            <div className="px-card p-3 text-xs leading-relaxed">
+            <div className="px-card p-2.5 text-xs leading-relaxed">
               <p>{GHOST_SHIP_LOBBY_META.premise}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {GHOST_SHIP_LOBBY_META.tags.map((tag) => (
@@ -2775,7 +2811,7 @@ export function GhostShipMysteryGame({
             </div>
 
             {/* Spoiler-Free 5 Bespoke Furry Crew Roster */}
-            <div className="mt-3">
+            <div className="mt-2.5">
               <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
                 <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
                 <span>星潮号涉案船员档案（5 位毛绒海员 · 零剧透档案）</span>
@@ -2796,36 +2832,6 @@ export function GhostShipMysteryGame({
                   </div>
                 ))}
               </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => startExploration(!hasMidRun)}
-                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
-              >
-                <Anchor className="h-4 w-4" />
-                <span>
-                  {hasMidRun
-                    ? '继续五幕深海调查'
-                    : save.cleared
-                      ? '重温星潮五幕悬疑剧场'
-                      : '踏上幽光舷梯 · 登船查案'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setNotebookTab('clues');
-                  setShowNotebook(true);
-                }}
-                className="px-btn !min-h-[38px] !py-2 !text-xs"
-              >
-                <ScrollText className="h-4 w-4" />
-                <span>查阅珍珠航海手账</span>
-              </button>
             </div>
 
             {/* 5 Interconnected Galleon Decks Preview Strip */}
@@ -3068,7 +3074,7 @@ export function GhostShipMysteryGame({
           })}
         </div>
 
-        {/* Right: 💀 X/2 + 🧭 指引 + 💡 提示 + 🔍 线索 + 手账 + Mute + 简介 */}
+        {/* Right: X/2 + 指引 + 提示 + 线索 + 手账 + Mute + 简介 */}
         <div className="flex shrink-0 items-center gap-1">
           <span
             title={`本副本已触发的 16+ 禁忌死局结局收录进度（${shipDeathCount}/2）`}
@@ -3703,7 +3709,7 @@ export function GhostShipMysteryGame({
             }}
             className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
           >
-            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+            <span>{isTypewriterDone ?'继续':'显示全文'}</span>
           </button>
         ) : (
           <>
@@ -3856,7 +3862,7 @@ export function GhostShipMysteryGame({
                 }}
                 className="px-btn px-btn-accent"
               >
-                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                <span>{isTypewriterDone ?'继续':'显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
               </button>
             </div>

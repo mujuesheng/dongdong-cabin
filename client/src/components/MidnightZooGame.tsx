@@ -310,9 +310,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
         accentHex: '#fbbf24',
       },
       tier1Hint:
-        '💡 线索提示：步入「五区 · 园长档案室」，装入黑匣子母带与原始台风总账，即可向滨海夜空公映真相！',
+        '线索提示：步入「五区 · 园长档案室」，装入黑匣子母带与原始台风总账，即可向滨海夜空公映真相！',
       tier2Hint:
-        '🎯 精确位置：在「五区 · 园长档案室」中央点击《黄铜天幕放映机》，开启天幕破雾黎明终章！',
+        '精确位置：在「五区 · 园长档案室」中央点击《黄铜天幕放映机》，开启天幕破雾黎明终章！',
     };
   }
   if (clues.includes('aquarium_log')) {
@@ -327,9 +327,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
         accentHex: '#a78bfa',
       },
       tier1Hint:
-        '💡 线索提示：四区白狮石像底座上的涂黑守则藏有紫外线暗纹，照穿伪令并拨开青铜密码锁即可破门！',
+        '线索提示：四区白狮石像底座上的涂黑守则藏有紫外线暗纹，照穿伪令并拨开青铜密码锁即可破门！',
       tier2Hint:
-        '🎯 精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出紫外线暗纹密码并拨开密码锁！',
+        '精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出紫外线暗纹密码并拨开密码锁！',
     };
   }
   if (clues.includes('altered_zoo_map') && clues.includes('pinecone_badge')) {
@@ -344,9 +344,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
         accentHex: '#38bdf8',
       },
       tier1Hint:
-        '💡 线索提示：带着银松果徽章闯入地图上被抹去的三区，调谐深海声呐频率即可唤醒七年前的蓝鲸黑匣子！',
+        '线索提示：带着银松果徽章闯入地图上被抹去的三区，调谐深海声呐频率即可唤醒七年前的蓝鲸黑匣子！',
       tier2Hint:
-        '🎯 精确位置：在「三区 · 幽蓝鲸鱼水族馆」中央点击《深海声呐黑匣子》，校准全息声呐波形！',
+        '精确位置：在「三区 · 幽蓝鲸鱼水族馆」中央点击《深海声呐黑匣子》，校准全息声呐波形！',
     };
   }
   if (clues.includes('visitor_rules_board')) {
@@ -362,9 +362,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
           accentHex: '#fbbf24',
         },
         tier1Hint:
-          '💡 线索提示：向右前往二区林荫小径，某块三区坐标被黑漆涂抹的木牌地图藏着两派守则暗战的内幕！',
+          '线索提示：向右前往二区林荫小径，某块三区坐标被黑漆涂抹的木牌地图藏着两派守则暗战的内幕！',
         tier2Hint:
-          '🎯 精确位置：在「二区 · 兔鹿林荫小径」左侧点击《被涂毁的园区地图》勘察！',
+          '精确位置：在「二区 · 兔鹿林荫小径」左侧点击《被涂毁的园区地图》勘察！',
       };
     }
     const r = ZOO_PROP_RECTS.hs_pinecone_badge;
@@ -378,9 +378,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
         accentHex: '#34d399',
       },
       tier1Hint:
-        '💡 线索提示：二区林荫道地图木牌后方的三叶草草坡里，藏着一枚被胶带封存的银色信物！',
+        '线索提示：二区林荫道地图木牌后方的三叶草草坡里，藏着一枚被胶带封存的银色信物！',
       tier2Hint:
-        '🎯 精确位置：在「二区 · 兔鹿林荫小径」中右侧草地点击发光的《银松果权限徽章》拾取！',
+        '精确位置：在「二区 · 兔鹿林荫小径」中右侧草地点击发光的《银松果权限徽章》拾取！',
     };
   }
   const r = ZOO_PROP_RECTS.hs_visitor_rules_board;
@@ -394,9 +394,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
       accentHex: '#fbbf24',
     },
     tier1Hint:
-      '💡 线索提示：检票大厅雾气中立着一块被暴力划毁的告示牌，留心黑红印刷字与页边蓝墨批注的矛盾。',
+      '线索提示：检票大厅雾气中立着一块被暴力划毁的告示牌，留心黑红印刷字与页边蓝墨批注的矛盾。',
     tier2Hint:
-      '🎯 精确位置：在「一区 · 午夜检票大厅」中央点击《矛盾守则告示牌》查验！',
+      '精确位置：在「一区 · 午夜检票大厅」中央点击《矛盾守则告示牌》查验！',
   };
 }
 
@@ -718,7 +718,7 @@ export function MidnightZooGame({
       if (target.lockedUntilFiveClues && !staffRoomUnlockedRef.current) {
         if (!muted) horrorAudio.playMetalClank();
         pushToast(
-          '🔒 档案室青铜锁尚未破除！请前往「四区 · 白狮石雕广场」完成紫外线验真并拨开密码锁！',
+          '档案室青铜锁尚未破除！请前往「四区 · 白狮石雕广场」完成紫外线验真并拨开密码锁！',
           'info',
           3600
         );
@@ -766,7 +766,7 @@ export function MidnightZooGame({
             horrorAudio.playMetalClank();
           }
         }
-        pushToast(`🌙 步入 ${target.fullTitle}`, 'info', 2400);
+        pushToast(`步入 ${target.fullTitle}`,'info', 2400);
       }
     },
     [applyBeatChoreography, muted, pushToast]
@@ -846,7 +846,7 @@ export function MidnightZooGame({
         setStageMode('explore');
         applyBeatChoreography(null);
         const resumedChapter = getActiveZooChapter(initialClues);
-        pushToast(`📖 继续调查 · ${resumedChapter.badge}`, 'info', 3200);
+        pushToast(`继续调查 · ${resumedChapter.badge}`,'info', 3200);
       }
     },
     [applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
@@ -1064,7 +1064,7 @@ export function MidnightZooGame({
         sonarBreakerOpenRef.current = true;
         setSonarBreakerOpenUI(true);
         if (!forcePull) {
-          pushToast('⚡ 青铜声呐总闸已锁死合拢，全息黑匣子穹壁持续展开中！', 'info', 2600);
+          pushToast('青铜声呐总闸已锁死合拢，全息黑匣子穹壁持续展开中！','info', 2600);
         }
         return;
       }
@@ -1095,7 +1095,7 @@ export function MidnightZooGame({
       }
       koiRef.current?.burst(0.58, 0.56, '#38bdf8', { count: 24, speed: 130 });
       if (!forcePull) {
-        pushToast('⚡ 青铜声呐总闸已永久合拢！星光蓝鲸全息数据幕墙展开，血藻里世界降临！', 'clue', 3600);
+        pushToast('青铜声呐总闸已永久合拢！星光蓝鲸全息数据幕墙展开，血藻里世界降临！','clue', 3600);
       }
     },
     [muted, pushToast, shiftZooOtherworld]
@@ -1115,7 +1115,7 @@ export function MidnightZooGame({
         lionPedestalOpenRef.current = true;
         setLionPedestalOpenUI(true);
         if (!forceOpen) {
-          pushToast('🐾 白狮石座暗屉已永久锁开，紫外验真原件与荧光暗纹清晰显影！', 'info', 2600);
+          pushToast('白狮石座暗屉已永久锁开，紫外验真原件与荧光暗纹清晰显影！','info', 2600);
         }
         return;
       }
@@ -1145,7 +1145,7 @@ export function MidnightZooGame({
         horrorAudio.playHeavyStoneSlide(1.6);
       }
       koiRef.current?.burst(0.45, 0.62, '#38bdf8', { count: 22, speed: 120 });
-      pushToast('🐾 白狮石爪暗钮已永久锁开！大理石底座暗屉滑出，血藻里世界异象撕裂夜空！', 'clue', 3600);
+      pushToast('白狮石爪暗钮已永久锁开！大理石底座暗屉滑出，血藻里世界异象撕裂夜空！','clue', 3600);
     },
     [muted, pushToast, shiftZooOtherworld]
   );
@@ -1155,7 +1155,7 @@ export function MidnightZooGame({
     if (allSixCluesFound) {
       if (!muted) soundEngine.playClick();
       pushToast(
-        '🌅 终极铁证已齐备！点击右下角「🌅 天幕破雾黎明终章」即可开启结局！',
+        '终极铁证已齐备！点击右下角「天幕破雾黎明终章」即可开启结局！',
         'unlock',
         4200
       );
@@ -1181,8 +1181,8 @@ export function MidnightZooGame({
       const destName = ZOO_ZONES[obj.zoneId].name;
       pushToast(
         nextTier === 1
-          ? `💡 目标位于「${destName}」——跟随金色门廊箭头或点底部「🧭 前往」按钮直达！`
-          : `${obj.tier2Hint}（可点底部「🧭 前往「${destName}」→」直达）`,
+          ?`目标位于「${destName}」——跟随金色门廊箭头或点底部「前往」按钮直达！`
+          :`${obj.tier2Hint}（可点底部「前往「${destName}」→」直达）`,
         'clue',
         4600
       );
@@ -1212,8 +1212,8 @@ export function MidnightZooGame({
         koiRef.current?.burst(0.5, 0.45, '#e879f9', { count: 28, speed: 135 });
         pushToast(
           firstSolve
-            ? '🔮 检票镜廊紫外光路贯通！解锁隐藏《老园长密档 · 04号封存备忘》并获赠 +30 🍯！'
-            : '🔮 检票镜廊紫外光路再次贯通！隐藏馆长密档已完整归档于档案袋！',
+            ?'检票镜廊紫外光路贯通！解锁隐藏《老园长密档 · 04号封存备忘》并获赠 +30 蜜罐币！'
+            :'检票镜廊紫外光路再次贯通！隐藏馆长密档已完整归档于档案袋！',
           'unlock',
           4600
         );
@@ -1287,7 +1287,7 @@ export function MidnightZooGame({
           bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
         });
         koiRef.current?.burst(0.5, 0.42, '#38bdf8', { count: 28, speed: 135 });
-        pushToast('🐋 深海声呐共振成功！黑匣子解封，血藻深渊里世界降临！', 'clue', 4000);
+        pushToast('深海声呐共振成功！黑匣子解封，血藻深渊里世界降临！','clue', 4000);
       } else if (completedGameId === 'zoo_uv_keypad') {
         const s = liveRef.current;
         const alreadyLifted = staffRoomUnlockedRef.current || s.archiveGateLift >= 0.92;
@@ -1321,7 +1321,7 @@ export function MidnightZooGame({
           bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
         });
         koiRef.current?.burst(0.84, 0.52, '#fbbf24', { count: 32, speed: 145 });
-        pushToast('🔓 紫外验真完成 & 0404 青铜锁开启！「五区 · 园长档案室」已解封！', 'unlock', 4200);
+        pushToast('紫外验真完成 & 0404 青铜锁开启！「五区 · 园长档案室」已解封！','unlock', 4200);
       }
 
       if (hasRevealBeats && revealBeats) {
@@ -1343,7 +1343,7 @@ export function MidnightZooGame({
     pendingMinigameHotspotRef.current = null;
     setActiveMinigameId(null);
     setStageMode('explore');
-    pushToast('⚙️ 已暂离机关校准，随时可再次点击机关继续！', 'info', 2600);
+    pushToast('已暂离机关校准，随时可再次点击机关继续！','info', 2600);
   }, [pushToast]);
 
   // ---- Advance Dialogue Beat ----
@@ -1406,7 +1406,7 @@ export function MidnightZooGame({
         const clueMeta = ZOO_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
           pushToast(
-            `📁 已归档铁证 #${clueMeta.index}：${clueMeta.title}`,
+            `已归档铁证 #${clueMeta.index}：${clueMeta.title}`,
             'clue',
             3400
           );
@@ -1426,7 +1426,7 @@ export function MidnightZooGame({
         setSave(recordMidnightZooTestimony(finishedHs.testimonyId));
         const tMeta = ZOO_STAFF_RECORDS.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
-          pushToast(`💬 已记录证词：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          pushToast(`已记录证词：${tMeta.name}（${tMeta.role}）`,'info', 2800);
           pushBacklogEntry({
             speaker: tMeta.name,
             text: `证言收录（${tMeta.role}）：${tMeta.testimony}`,
@@ -1479,13 +1479,13 @@ export function MidnightZooGame({
     if (cutsceneOrigin === 'minigame_reveal') {
       if (liveRef.current.zoneId === 'lion_statue_square' && staffRoomUnlockedRef.current) {
         pushToast(
-          '🔑 白鬃已亲手推开铁门！前往右侧「五区 · 园长档案室」开启终章破雾投影！',
+          '白鬃已亲手推开铁门！前往右侧「五区 · 园长档案室」开启终章破雾投影！',
           'unlock',
           4400
         );
       } else if (liveRef.current.zoneId === 'whale_aquarium') {
         pushToast(
-          '🔦 带着黑匣子母带与紫光灯前往「四区 · 白狮石雕广场」，当面撕穿伪守则！',
+          '带着黑匣子母带与紫光灯前往「四区 · 白狮石雕广场」，当面撕穿伪守则！',
           'clue',
           4000
         );
@@ -1495,7 +1495,7 @@ export function MidnightZooGame({
     }
 
     if (cutsceneOrigin === 'staff_unlock') {
-      pushToast('🔑 「五区 · 园长档案室」门禁已开！点击顶部园区栏或从白狮广场右侧进入', 'unlock', 4200);
+      pushToast('「五区 · 园长档案室」门禁已开！点击顶部园区栏或从白狮广场右侧进入','unlock', 4200);
       setStageMode('explore');
       return;
     }
@@ -2197,7 +2197,7 @@ export function MidnightZooGame({
             setActiveDeathId('zoo_whale_abyss');
           } else {
             if (!muted) horrorAudio.playMetalClank();
-            pushToast('🛡️ 蓝鲸声呐已校准稳压，紧急泄压阀处于安全锁止状态！', 'info', 2800);
+            pushToast('蓝鲸声呐已校准稳压，紧急泄压阀处于安全锁止状态！','info', 2800);
           }
         } else {
           if (!staffRoomUnlockedRef.current && !sessionCluesRef.current.includes('lion_pedestal_note')) {
@@ -2212,7 +2212,7 @@ export function MidnightZooGame({
             setActiveDeathId('zoo_black_cloak');
           } else {
             if (!muted) horrorAudio.playMetalClank();
-            pushToast('🛡️ 紫外验真已拆穿伪守则，禁闭铁门后的诡影早已消散！', 'info', 2800);
+            pushToast('紫外验真已拆穿伪守则，禁闭铁门后的诡影早已消散！','info', 2800);
           }
         }
         return;
@@ -2223,7 +2223,7 @@ export function MidnightZooGame({
         if (ex.requiresStaffUnlock && !staffRoomUnlockedRef.current) {
           if (!muted) horrorAudio.playMetalClank();
           pushToast(
-            '🔒 档案室青铜锁尚未破除！请查验四区白狮底座守则并拨开紫外线暗纹密码锁！',
+            '档案室青铜锁尚未破除！请查验四区白狮底座守则并拨开紫外线暗纹密码锁！',
             'info',
             3400
           );
@@ -2745,7 +2745,7 @@ export function MidnightZooGame({
           </div>
         </div>
 
-        {/* Right: 🩸 里世界 + 💀 死局 + 🧭 指引 + 💡 提示 + 🔍 线索 + 手账 + Mute + 简介 */}
+        {/* Right: 里世界 + 死局 + 指引 + 提示 + 线索 + 手账 + Mute + 简介 */}
         <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
           {otherworldUnlocked && (
             <button
@@ -3110,7 +3110,7 @@ export function MidnightZooGame({
                 onClick={advanceBeat}
                 className="px-btn px-btn-accent"
               >
-                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                <span>{isTypewriterDone ?'继续':'显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
               </button>
             </div>
@@ -3532,7 +3532,7 @@ export function MidnightZooGame({
             onClick={advanceBeat}
             className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
           >
-            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+            <span>{isTypewriterDone ?'继续':'显示全文'}</span>
           </button>
         ) : (
           <>

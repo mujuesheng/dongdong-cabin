@@ -135,9 +135,9 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
       shortLabel: '归途主灯 · 绘符',
       accentHex: '#f97316',
       tier1Hint:
-        '🖌️ 线索提示①：血月倒悬山巅，唯有亲执朱砂毛笔沿主灯星点一笔连缀「狐火归途符」，方能重锁九十九盏镇魂锚灯！',
+        '线索提示①：血月倒悬山巅，唯有亲执朱砂毛笔沿主灯星点一笔连缀「狐火归途符」，方能重锁九十九盏镇魂锚灯！',
       tier2Hint:
-        '🖌️ 精准定位②：前往「五境 · 山顶月见祭坛」，点击中央青铜古坛上的「归途主灯 · 朱砂绘符」完成终幕绘符！',
+        '精准定位②：前往「五境 · 山顶月见祭坛」，点击中央青铜古坛上的「归途主灯 · 朱砂绘符」完成终幕绘符！',
     };
   }
   if (discoveredRules.includes('red_umbrella_rule')) {
@@ -148,9 +148,9 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
       shortLabel: '狐镜青竹笛',
       accentHex: '#34d399',
       tier1Hint:
-        '🪈 线索提示①：秋雾可欺人眼，唯「狐镜五音古调」可震碎假月光、当众照出无影真身并升起通往山顶的云阶！',
+        '线索提示①：秋雾可欺人眼，唯「狐镜五音古调」可震碎假月光、当众照出无影真身并升起通往山顶的云阶！',
       tier2Hint:
-        '🪈 精准定位②：前往「四境 · 竹林狐面祠」，点击中央青石供案上的「狐镜青竹笛 · 吹奏照影」完成七音吹奏！',
+        '精准定位②：前往「四境 · 竹林狐面祠」，点击中央青石供案上的「狐镜青竹笛 · 吹奏照影」完成七音吹奏！',
     };
   }
   if (
@@ -164,9 +164,9 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
       shortLabel: '空心朱红伪伞',
       accentHex: '#fb7185',
       tier1Hint:
-        '☂️ 线索提示①：伞坊警铃骤响、空气满是焦竹与柿漆异味——烛光下有一柄朱红油纸伞的伞骨暗藏空心机关！',
+        '线索提示①：伞坊警铃骤响、空气满是焦竹与柿漆异味——烛光下有一柄朱红油纸伞的伞骨暗藏空心机关！',
       tier2Hint:
-        '☂️ 精准定位②：前往「三境 · 油纸伞画坊」，点击中央画架上的「空心朱红伪伞」与黑猫伞匠墨爪当面质证！',
+        '精准定位②：前往「三境 · 油纸伞画坊」，点击中央画架上的「空心朱红伪伞」与黑猫伞匠墨爪当面质证！',
     };
   }
   if (discoveredRules.includes('amber_tea_rule')) {
@@ -177,9 +177,9 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
       shortLabel: '百年灯籍签卷',
       accentHex: '#fbbf24',
       tier1Hint:
-        '🏮 线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓百灯守则之秘！',
+        '线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓百灯守则之秘！',
       tier2Hint:
-        '🏮 精准定位②：在「二境 · 枫影古茶屋」中央说书案点击「百年灯籍签卷」，查清九十九盏锚灯与第一百盏灯的秘密！',
+        '精准定位②：在「二境 · 枫影古茶屋」中央说书案点击「百年灯籍签卷」，查清九十九盏锚灯与第一百盏灯的秘密！',
     };
   }
   if (discoveredRules.includes('wind_chime_rule')) {
@@ -190,9 +190,9 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
       shortLabel: '无影白盏茶案',
       accentHex: '#fbbf24',
       tier1Hint:
-        '🍵 线索提示①：无影来客曾潜入古茶屋讨茶，细看暖灯下茶案上的瓷盏影子……（切忌误碰右桌角惨白毒茶！）',
+        '线索提示①：无影来客曾潜入古茶屋讨茶，细看暖灯下茶案上的瓷盏影子……（切忌误碰右桌角惨白毒茶！）',
       tier2Hint:
-        '🍵 精准定位②：前往「二境 · 枫影古茶屋」，点击左侧矮茶案上的「无影白盏茶案」（热琥珀焙茶处）试探阿狸！',
+        '精准定位②：前往「二境 · 枫影古茶屋」，点击左侧矮茶案上的「无影白盏茶案」（热琥珀焙茶处）试探阿狸！',
     };
   }
   return {
@@ -202,9 +202,9 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
     shortLabel: '逆响赤铜风铃',
     accentHex: '#fbbf24',
     tier1Hint:
-      '🎐 线索提示①：无风之夜鸟居铜铃竟逆向连响三声，留神鸟居正中垂落的赤铜风铃与朱砂铃签！（别碰左侧惨白鬼灯！）',
+      '线索提示①：无风之夜鸟居铜铃竟逆向连响三声，留神鸟居正中垂落的赤铜风铃与朱砂铃签！（别碰左侧惨白鬼灯！）',
     tier2Hint:
-      '🎐 精准定位②：在「一境 · 朱红鸟居石阶」正中上方点击「逆响赤铜风铃」，查验灯绳上的暗红柿漆痕迹！',
+      '精准定位②：在「一境 · 朱红鸟居石阶」正中上方点击「逆响赤铜风铃」，查验灯绳上的暗红柿漆痕迹！',
   };
 }
 
@@ -805,7 +805,7 @@ export function MapleNightParadeGame({
       const target = MAPLE_SCENES[nextSceneId];
       if (target.lockedUntilLowerRules && !altarUnlockedRef.current) {
         pushToast(
-          '🔒 先在「四境 · 竹林狐面祠」吹奏狐镜青竹笛照破无影真相，即可贯通山顶云阶！',
+          '先在「四境 · 竹林狐面祠」吹奏狐镜青竹笛照破无影真相，即可贯通山顶云阶！',
           'info',
           3400
         );
@@ -869,7 +869,7 @@ export function MapleNightParadeGame({
         if (!muted) {
           horrorAudio.playWoodDoorCreak();
         }
-        pushToast(`🏮 步入 ${target.fullTitle}`, 'info', 2400);
+        pushToast(`步入 ${target.fullTitle}`,'info', 2400);
       }
     },
     [activateMapleOtherworld, applyBeatChoreography, muted, pushToast]
@@ -945,7 +945,7 @@ export function MapleNightParadeGame({
         setActiveBeats([]);
         setStageMode('explore');
         applyBeatChoreography(null);
-        pushToast(`🏮 继续赤枫五幕奇案（已破获 ${initialRules.length}/6 条线索）`, 'info', 3000);
+        pushToast(`继续赤枫五幕奇案（已破获 ${initialRules.length}/6 条线索）`,'info', 3000);
       }
     },
     [applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
@@ -1028,7 +1028,7 @@ export function MapleNightParadeGame({
         horrorAudio.playMetalClank();
       }
       pushToast(
-        '🔔 左石狐铜铃机关已激活，双狐金瞳与逢魔符环正持续共鸣（可用顶栏按钮切换表里世界）',
+        '左石狐铜铃机关已激活，双狐金瞳与逢魔符环正持续共鸣（可用顶栏按钮切换表里世界）',
         'info',
         2800
       );
@@ -1054,7 +1054,7 @@ export function MapleNightParadeGame({
       shotKey: 'maple_fox_bell_switch',
     });
     activateMapleOtherworld(207, 224);
-    pushToast('🩸 石狐铜铃震碎现世！逢魔血枫里世界降临，双狐金瞳映出咒符真形！', 'unlock', 3400);
+    pushToast('石狐铜铃震碎现世！逢魔血枫里世界降临，双狐金瞳映出咒符真形！','unlock', 3400);
   }, [activateMapleOtherworld, muted, pushToast]);
 
   // ---- Bonus Folklore Puzzle (`maple_talisman_seal` — 鸟居四象镇魂印) & Progressive Hints ----
@@ -1080,13 +1080,13 @@ export function MapleNightParadeGame({
     if (!obj) {
       if (!talismanSealSolvedRef.current) {
         pushToast(
-          '☯ 主线已破局！还可前往「一境 · 朱红鸟居石阶」点亮额外机关「☯ 鸟居四象镇魂印」领取 +30 🍯 福报！',
+          '主线已破局！还可前往「一境 · 朱红鸟居石阶」点亮额外机关「鸟居四象镇魂印」领取 +30 蜜罐币 福报！',
           'info',
           4200
         );
       } else {
         pushToast(
-          '🌕 五幕奇案与鸟居四象镇魂印皆已圆满破局！点击右下角即可随时重温第 5 幕终章。',
+          '五幕奇案与鸟居四象镇魂印皆已圆满破局！点击右下角即可随时重温第 5 幕终章。',
           'unlock',
           3600
         );
@@ -1120,8 +1120,8 @@ export function MapleNightParadeGame({
         koiRef.current?.burst(0.83, 0.54, '#ef4444', { count: 22, speed: 115 });
         pushToast(
           firstSolve
-            ? '☯ 四象镇魂印归位！枫火·秋水·狐风·月土齐鸣镇守鸟居，赤狐神龛赐福 +30 🍯！'
-            : '☯ 鸟居四象镇魂印再度齐鸣！八卦阵眼清辉流转，护佑赤枫山道平安！',
+            ?'四象镇魂印归位！枫火·秋水·狐风·月土齐鸣镇守鸟居，赤狐神龛赐福 +30 蜜罐币！'
+            :'鸟居四象镇魂印再度齐鸣！八卦阵眼清辉流转，护佑赤枫山道平安！',
           'unlock',
           4200
         );
@@ -1195,7 +1195,7 @@ export function MapleNightParadeGame({
           setStageMode('cutscene');
           applyBeatChoreography(ALTAR_UNLOCK_BEATS[0]);
         } else {
-          pushToast('🪈 狐镜五音清辉再现！竹林月镜映彻山道，可随时登顶月见祭坛', 'unlock', 3600);
+          pushToast('狐镜五音清辉再现！竹林月镜映彻山道，可随时登顶月见祭坛','unlock', 3600);
           setStageMode('explore');
         }
         return;
@@ -1225,7 +1225,7 @@ export function MapleNightParadeGame({
           liveRef.current.lanternBloom = 0;
         }
         cancelCinematicShot(liveRef.current.cinematicCam);
-        pushToast('🖌️ 狐火归途符落成！九十九盏镇魂锚灯齐燃破界！', 'unlock', 3400);
+        pushToast('狐火归途符落成！九十九盏镇魂锚灯齐燃破界！','unlock', 3400);
         startMoonlitParadeFinale();
       }
     },
@@ -1276,11 +1276,11 @@ export function MapleNightParadeGame({
     setActiveMinigame(null);
     setStageMode('explore');
     if (closingId === 'maple_bamboo_flute') {
-      pushToast('🪈 随时再次点击「狐镜青竹笛」，继续吹奏五音古调照影破局', 'info', 2800);
+      pushToast('随时再次点击「狐镜青竹笛」，继续吹奏五音古调照影破局','info', 2800);
     } else if (closingId === 'maple_lantern_seal') {
-      pushToast('🖌️ 随时再次点击「归途主灯」，以朱砂毛笔一笔绘成狐火归途符', 'info', 2800);
+      pushToast('随时再次点击「归途主灯」，以朱砂毛笔一笔绘成狐火归途符','info', 2800);
     } else if (closingId === 'maple_talisman_seal') {
-      pushToast('☯ 随时点击「☯ 鸟居四象镇魂印」，转动四枚符石令四象归位镇魂（+30 🍯）', 'info', 2800);
+      pushToast('随时点击「鸟居四象镇魂印」，转动四枚符石令四象归位镇魂（+30 蜜罐币）','info', 2800);
     }
   }, [activeMinigame, pushToast]);
 
@@ -1409,7 +1409,7 @@ export function MapleNightParadeGame({
         setSave(recordMapleParadeRule(finishedHs.ruleId));
         const ruleMeta = MAPLE_RULES.find((r) => r.id === finishedHs.ruleId);
         if (ruleMeta) {
-          pushToast(`🏮 已破获线索：${ruleMeta.title}`, 'rule', 3600);
+          pushToast(`已破获线索：${ruleMeta.title}`,'rule', 3600);
           pushBacklogEntry({
             speaker: '案卷线索',
             text: `已破获线索「${ruleMeta.title}」：${ruleMeta.summary}`,
@@ -1426,7 +1426,7 @@ export function MapleNightParadeGame({
         setSave(recordMapleParadeNote(finishedHs.folkNoteId));
         const fMeta = MAPLE_FOLK_NOTES.find((f) => f.id === finishedHs.folkNoteId);
         if (fMeta) {
-          pushToast(`🦊 已记录证言：${fMeta.name}（${fMeta.role}）`, 'info', 2800);
+          pushToast(`已记录证言：${fMeta.name}（${fMeta.role}）`,'info', 2800);
           pushBacklogEntry({
             speaker: fMeta.name,
             text: `已记录证言（${fMeta.role}）：${fMeta.whisper}`,
@@ -1441,7 +1441,7 @@ export function MapleNightParadeGame({
     }
 
     if (cutsceneOrigin === 'altar_unlock') {
-      pushToast('🌕 「五境 · 山顶月见祭坛」已解锁！沿着竹林右侧云阶或顶部场景栏登顶', 'unlock', 4400);
+      pushToast('「五境 · 山顶月见祭坛」已解锁！沿着竹林右侧云阶或顶部场景栏登顶','unlock', 4400);
       setStageMode('explore');
       return;
     }
@@ -1853,7 +1853,7 @@ export function MapleNightParadeGame({
               id: 'taboo_100th_lantern',
               kind: 'taboo',
               ...MAPLE_MECHANISM_RECTS.taboo100thLantern,
-              emoji: '💀',
+              emoji:'◆',
               label: '禁忌 · 第100盏惨白鬼灯',
               completed: false,
             });
@@ -1861,7 +1861,7 @@ export function MapleNightParadeGame({
               id: 'mech_talisman_seal',
               kind: 'mech',
               ...MAPLE_MECHANISM_RECTS.talismanSealStone,
-              emoji: '☯',
+              emoji:'◆',
               label: talismanSealSolvedRef.current ? '四象镇印已成' : '鸟居四象镇魂印',
               completed: talismanSealSolvedRef.current,
             });
@@ -1870,7 +1870,7 @@ export function MapleNightParadeGame({
               id: 'taboo_shadowless_cup',
               kind: 'taboo',
               ...MAPLE_MECHANISM_RECTS.tabooShadowlessCup,
-              emoji: '💀',
+              emoji:'◆',
               label: '禁忌 · 无影白瓷毒茶',
               completed: false,
             });
@@ -1879,7 +1879,7 @@ export function MapleNightParadeGame({
               id: 'mech_left_fox_switch',
               kind: 'mech',
               ...MAPLE_MECHANISM_RECTS.leftFoxSwitch,
-              emoji: '🔔',
+              emoji:'◆',
               label: foxStatueActiveRef.current ? '左石狐铜铃 · 已启' : '转动左石狐铜铃机关',
               completed: foxStatueActiveRef.current,
             });
@@ -2206,7 +2206,7 @@ export function MapleNightParadeGame({
         const ex = best.exit;
         if (ex.requiresLowerRules && !altarUnlockedRef.current) {
           pushToast(
-            '🔒 先在「四境 · 竹林狐面祠」吹奏狐镜青竹笛照破无影真相，即可贯通山顶云阶！',
+            '先在「四境 · 竹林狐面祠」吹奏狐镜青竹笛照破无影真相，即可贯通山顶云阶！',
             'info',
             3200
           );
@@ -3122,7 +3122,7 @@ export function MapleNightParadeGame({
                 onClick={advanceBeat}
                 className="px-btn px-btn-accent"
               >
-                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                <span>{isTypewriterDone ?'继续':'显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
               </button>
             </div>
@@ -3540,7 +3540,7 @@ export function MapleNightParadeGame({
               onClick={advanceBeat}
               className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
             >
-              <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+              <span>{isTypewriterDone ?'继续':'显示全文'}</span>
               <span className="text-[10px] opacity-75">
                 {beatIndex + 1}/{Math.max(1, activeBeats.length)}
               </span>

@@ -50,6 +50,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const quest = useMemo(() => getSideQuestById(questId) ?? SIDE_QUESTS[0], [questId]);
   const [beatIndex, setBeatIndex] = useState(0);
   const [activeReply, setActiveReply] = useState<StoryChoice | null>(null);
+  const [replyFollowUpIdx, setReplyFollowUpIdx] = useState(-1);
   const [revealSignal, setRevealSignal] = useState(0);
   const [isTyping, setIsTyping] = useState(false);
   const [bubbleMode, setBubbleMode] = useState(true);
@@ -62,6 +63,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   } | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
+  const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
+  const lastCueKeyRef = useRef<string>('');
 
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
@@ -71,11 +74,14 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     if (!open) return;
     setBeatIndex(0);
     setActiveReply(null);
+    setReplyFollowUpIdx(-1);
     setRevealSignal(0);
     setPuzzleOpen(false);
     setPuzzleSolved(false);
     setResult(null);
     setBacklogOpen(false);
+    setBeatPulse('none');
+    lastCueKeyRef.current = '';
     completedRef.current = false;
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
@@ -87,22 +93,39 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     ? (quest.puzzleTriggerBeatIndex ?? Math.max(1, Math.floor(quest.beats.length * 0.5)))
     : -1;
   const currentBeat = quest.beats[Math.min(beatIndex, quest.beats.length - 1)];
+  const activeFollowUp =
+    activeReply && replyFollowUpIdx >= 0 && activeReply.followUpBeats
+      ? (activeReply.followUpBeats[replyFollowUpIdx] ?? null)
+      : null;
 
-  const activeSpeakerId: string | null = activeReply
-    ? activeReply.replySpeakerId
-    : (currentBeat?.speakerId ?? null);
-  const activeSpeakerName = activeReply
-    ? activeReply.replySpeakerName
-    : (currentBeat?.speakerName ?? '小镇奇闻');
-  const activeSpeakerTitle = activeReply
-    ? activeReply.replySpeakerTitle
-    : currentBeat?.speakerTitle;
-  const activeExpression: PortraitExpression | undefined = activeReply
-    ? activeReply.replyExpression
-    : currentBeat?.expression;
+  const activeSpeakerId: string | null = activeFollowUp
+    ? (activeFollowUp.speakerId ?? null)
+    : activeReply
+      ? activeReply.replySpeakerId
+      : (currentBeat?.speakerId ?? null);
+  const activeSpeakerName = activeFollowUp
+    ? activeFollowUp.speakerName
+    : activeReply
+      ? activeReply.replySpeakerName
+      : (currentBeat?.speakerName ?? '小镇奇闻');
+  const activeSpeakerTitle = activeFollowUp
+    ? activeFollowUp.speakerTitle
+    : activeReply
+      ? activeReply.replySpeakerTitle
+      : currentBeat?.speakerTitle;
+  const activeExpression: PortraitExpression | undefined = activeFollowUp
+    ? activeFollowUp.expression
+    : activeReply
+      ? activeReply.replyExpression
+      : currentBeat?.expression;
   const isNarratorBeat = !activeSpeakerId;
+  const activeMood = currentBeat?.mood ?? 'warm';
 
-  const rawText = activeReply ? activeReply.replyText : (currentBeat?.text ?? '');
+  const rawText = activeFollowUp
+    ? activeFollowUp.text
+    : activeReply
+      ? activeReply.replyText
+      : (currentBeat?.text ?? '');
   const formattedText = useMemo(
     () => formatStoryLine(rawText, playerName),
     [rawText, playerName],
@@ -110,6 +133,30 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const waitingForChoice = Boolean(
     !finished && !activeReply && currentBeat?.choices && currentBeat.choices.length > 0,
   );
+
+  // Trigger dramatic mood audio cues & micro-shake matching Main Story parity
+  useEffect(() => {
+    if (!open || finished || puzzleOpen || activeReply) return;
+    const cueKey = `${quest.id}:${beatIndex}`;
+    if (lastCueKeyRef.current === cueKey) return;
+    lastCueKeyRef.current = cueKey;
+    if (activeMood === 'tension' || activeMood === 'action') {
+      soundEngine.playStoryBeatCue(activeMood);
+      setBeatPulse('shake');
+    } else if (activeMood === 'mystery' && beatIndex === 0) {
+      soundEngine.playStoryBeatCue('mystery');
+    } else if (activeMood === 'sorrow' && beatIndex === 0) {
+      soundEngine.playStoryBeatCue('sorrow');
+    } else if (activeMood === 'festival' && beatIndex === 0) {
+      soundEngine.playStoryBeatCue('festival');
+    }
+  }, [open, finished, puzzleOpen, activeReply, quest.id, beatIndex, activeMood]);
+
+  useEffect(() => {
+    if (beatPulse === 'none') return;
+    const timer = window.setTimeout(() => setBeatPulse('none'), 360);
+    return () => window.clearTimeout(timer);
+  }, [beatPulse]);
 
   const castSpeakers = useMemo<CutsceneSpeakerRef[]>(() => {
     const seen = new Set<string>();
@@ -218,7 +265,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
-      soundEngine.playClick();
+      if (choice.isContradictionStrike) {
+        soundEngine.playStoryBeatCue('strike');
+        setBeatPulse('strike');
+      } else {
+        soundEngine.playClick();
+      }
       backlog.pushEntry({
         speaker: playerName || '你',
         speakerId: null,
@@ -227,6 +279,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         tag: 'choice',
       });
       setActiveReply(choice);
+      setReplyFollowUpIdx(-1);
       setRevealSignal(0);
     },
     [backlog, playerName, quest.title],
@@ -241,8 +294,16 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     }
     if (waitingForChoice) return;
     if (activeReply) {
+      const followUps = activeReply.followUpBeats ?? [];
+      if (replyFollowUpIdx + 1 < followUps.length) {
+        soundEngine.playPageTurn();
+        setReplyFollowUpIdx((i) => i + 1);
+        setRevealSignal(0);
+        return;
+      }
       soundEngine.playPageTurn();
       setActiveReply(null);
+      setReplyFollowUpIdx(-1);
       if (quest.puzzle && !puzzleSolved && beatIndex === puzzleTriggerIndex) {
         setPuzzleOpen(true);
         return;
@@ -272,6 +333,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     isTyping,
     waitingForChoice,
     activeReply,
+    replyFollowUpIdx,
     quest.puzzle,
     puzzleSolved,
     beatIndex,
@@ -293,6 +355,15 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (backlogOpen) {
         // StoryBacklogModal owns Escape & L while open (prevents double-toggle race!)
         return;
@@ -309,6 +380,14 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         setBacklogOpen(true);
         return;
       }
+      if (waitingForChoice && currentBeat?.choices && ['1', '2', '3', '4'].includes(ev.key)) {
+        const picked = currentBeat.choices[Number(ev.key) - 1];
+        if (picked) {
+          ev.preventDefault();
+          handleSelectChoice(picked);
+          return;
+        }
+      }
       if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {
         ev.preventDefault();
         handleAdvance();
@@ -316,7 +395,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, backlogOpen, finished, puzzleOpen, handleAdvance, onClose]);
+  }, [open, backlogOpen, finished, puzzleOpen, waitingForChoice, currentBeat, handleSelectChoice, handleAdvance, onClose]);
 
   if (!open) return null;
 
@@ -336,6 +415,24 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       aria-modal="false"
       aria-label={`支线实机气泡对话：${quest.title}`}
     >
+      {/* Subtle non-blocking atmospheric edge glow matching Main Story mood staging */}
+      {!finished && !puzzleOpen && activeMood !== 'warm' && (
+        <div
+          className="pointer-events-none fixed inset-0 z-10 transition-all duration-300"
+          aria-hidden="true"
+          style={{
+            boxShadow:
+              activeMood === 'tension' || activeMood === 'action'
+                ? 'inset 0 0 64px rgba(153, 27, 27, 0.30)'
+                : activeMood === 'sorrow'
+                  ? 'inset 0 0 60px rgba(30, 58, 138, 0.28)'
+                  : activeMood === 'mystery'
+                    ? 'inset 0 0 56px rgba(88, 28, 135, 0.28)'
+                    : 'inset 0 0 50px rgba(217, 119, 6, 0.22)',
+          }}
+        />
+      )}
+
       {!finished && !puzzleOpen && !backlogOpen && !waitingForChoice && (
         <div
           onClick={handleAdvance}
@@ -484,7 +581,13 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           }
         >
           <div
-            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
+            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
+              beatPulse === 'shake'
+                ? 'translate-x-1.5 -translate-y-0.5'
+                : beatPulse === 'strike'
+                  ? 'scale-[1.03]'
+                  : ''
+            } ${
               isNarratorBeat
                 ? 'border-purple-400/80 bg-[#1a1026]/95 text-purple-50'
                 : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'

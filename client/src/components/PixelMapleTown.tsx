@@ -92,12 +92,12 @@ type ActiveMaplePanel =
   | 'npc_raccoon';
 
 const PET_MAPLE_LINES = [
-  '哇～朱红拱桥下面有橙金小锦鲤在吐泡泡呢！🎏',
-  '团子丸烤的红豆鲷鱼烧香喷喷的，口水要流下来啦🍡',
-  '天灯飘到月亮旁边，像一盏盏会飞的小太阳🏮',
-  '绯樱姐姐的金铃叮当作响，真好听呀🦊',
-  '油纸君画的红枫油纸伞转起来像盛开的大红花☂️',
-  '飘落的红枫叶落在鼻尖上暖融融的🍁',
+  '哇～朱红拱桥下面有橙金小锦鲤在吐泡泡呢！',
+  '团子丸烤的红豆鲷鱼烧香喷喷的，口水要流下来啦',
+  '天灯飘到月亮旁边，像一盏盏会飞的小太阳',
+  '绯樱姐姐的金铃叮当作响，真好听呀',
+  '油纸君画的红枫油纸伞转起来像盛开的大红花',
+  '飘落的红枫叶落在鼻尖上暖融融的',
 ];
 
 const BURST_LEAF_PALETTE: readonly [string, string][] = [
@@ -499,16 +499,16 @@ export function PixelMapleTown({
 
         if (reward.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnFeedbackPill(210, 226, `🍡 热鲷鱼烧配抹茶！+${reward.coinsEarned}🍯`, '#fde047');
+          vfxRef.current.spawnFeedbackPill(210, 226,`热鲷鱼烧配抹茶！+${reward.coinsEarned} 蜜罐币`,'#fde047');
           koiRef.current?.burst(0.33, 0.72, '#f97316', { count: 22, withPaw: true });
           showToast(
-            `🐕 团子丸递来刚烤好的红豆鲷鱼烧与热抹茶！获得 +${reward.coinsEarned}🍯（今日秋日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
+            `团子丸递来刚烤好的红豆鲷鱼烧与热抹茶！获得 +${reward.coinsEarned} 蜜罐币（今日秋日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
           );
         } else {
           soundEngine.playHeal();
-          vfxRef.current.spawnFeedbackPill(210, 226, '🍵 现点热抹茶与鲷鱼烧，香气四溢～', '#86efac');
+          vfxRef.current.spawnFeedbackPill(210, 226,'现点热抹茶与鲷鱼烧，香气四溢～','#86efac');
           koiRef.current?.burst(0.33, 0.72, '#fb923c', { count: 14 });
-          showToast('🐕 团子丸：“汪！再来一尾酥脆鲷鱼烧配热抹茶吧～（今日秋日蜜罐币补贴已领完）”');
+          showToast('团子丸：“汪！再来一尾酥脆鲷鱼烧配热抹茶吧～（今日秋日蜜罐币补贴已领完）”');
         }
         return;
       }
@@ -526,7 +526,7 @@ export function PixelMapleTown({
           secondaryLabel: '轻摇红枫树',
           propId: 'mapleBench',
         });
-        vfxRef.current.spawnFeedbackPill(222, 276, '🍁 桥畔小坐，静观锦鲤戏溪～', '#fbbf24');
+        vfxRef.current.spawnFeedbackPill(222, 276,'桥畔小坐，静观锦鲤戏溪～','#fbbf24');
         return;
       }
 
@@ -540,7 +540,7 @@ export function PixelMapleTown({
         }
         soundEngine.playClick();
         spawnMapleLeafShower(402, 240, 14);
-        vfxRef.current.spawnPetalShower(402, 248, 12, '☂️ 油纸君：红枫油纸伞刚上完桐油！');
+        vfxRef.current.spawnPetalShower(402, 248, 12,'油纸君：红枫油纸伞刚上完桐油！');
         koiRef.current?.burst(0.62, 0.65, '#fb7185', { count: 18 });
         setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.raccoon_artisan.quotes.length);
         setActivePanel('npc_raccoon');
@@ -561,11 +561,11 @@ export function PixelMapleTown({
           label: '挂上心愿绘马祈福中',
           propId: 'emaRack',
         });
-        vfxRef.current.spawnBellWave(476, 218, '🎋 挂上心愿绘马！好运常伴✨');
+        vfxRef.current.spawnBellWave(476, 218,'挂上心愿绘马！好运常伴');
         vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
         koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
         const wish = MAPLE_EMA_WISHES[Math.floor(Math.random() * MAPLE_EMA_WISHES.length)];
-        showToast(`🎋 ${wish}`);
+        showToast(`${wish}`);
         return;
       }
 
@@ -578,8 +578,8 @@ export function PixelMapleTown({
           mapleParadeClearedRef.current ? '#fde047' : '#fb923c',
           14,
           mapleParadeClearedRef.current
-            ? '✨ 赤枫祈愿鸟居暖光轻漾…'
-            : '🏮 朱红鸟居灯火微明…'
+            ?'赤枫祈愿鸟居暖光轻漾…'
+            :'朱红鸟居灯火微明…'
         );
         setActivePanel('parade_entrance');
       }
@@ -598,9 +598,9 @@ export function PixelMapleTown({
     } else if (act.propId === 'mapleBench') {
       soundEngine.playSecretUnlock();
       spawnMapleLeafShower(226, 258, 24);
-      vfxRef.current.spawnFeedbackPill(226, 254, '🍁 24片赤金红枫纷纷飘落！✨', '#fb923c');
+      vfxRef.current.spawnFeedbackPill(226, 254,'24片赤金红枫纷纷飘落！','#fb923c');
       koiRef.current?.burst(0.35, 0.72, '#ef4444', { count: 24, withPaw: true });
-      showToast('🍁 你轻摇桥畔红枫枝，漫天赤红与金黄的枫叶旋舞着洒满拱桥与溪面！');
+      showToast('你轻摇桥畔红枫枝，漫天赤红与金黄的枫叶旋舞着洒满拱桥与溪面！');
     }
   }, [showToast, spawnMapleLeafShower]);
 
@@ -616,7 +616,7 @@ export function PixelMapleTown({
     }
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.fox_miko.quotes.length);
-    vfxRef.current.spawnSparkBurst(520, 240, '#fde047', 12, '🦊 绯樱：神乐金铃轻响，愿秋安～');
+    vfxRef.current.spawnSparkBurst(520, 240,'#fde047', 12,'绯樱：神乐金铃轻响，愿秋安～');
     setActivePanel('npc_fox_miko');
   }, []);
 
@@ -1231,7 +1231,7 @@ export function PixelMapleTown({
         text: PET_MAPLE_LINES[Math.floor(Math.random() * PET_MAPLE_LINES.length)],
         until: performance.now() + 3400,
       };
-      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '🍁 一起赏红枫～');
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6,'一起赏红枫～');
       koiRef.current?.burst(x / MAPLE_W, y / MAPLE_H, '#fb923c', { count: 14, withPaw: true });
       return;
     }
@@ -1676,7 +1676,7 @@ export function PixelMapleTown({
         </div>
       </div>
 
-      {/* ========== MODAL 1: 🍡 团子丸鲷鱼烧抹茶摊 · 柴犬师傅「团子丸」 ========== */}
+      {/* ========== MODAL 1: 团子丸鲷鱼烧抹茶摊 · 柴犬师傅「团子丸」 ========== */}
       {activePanel === 'taiyaki_menu' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
@@ -1760,7 +1760,7 @@ export function PixelMapleTown({
         </div>
       )}
 
-      {/* ========== MODAL 2: 🏮 赤枫百鬼夜行鸟居门 (NON-SPOILER ENTRANCE CARD) ========== */}
+      {/* ========== MODAL 2: 赤枫百鬼夜行鸟居门 (NON-SPOILER ENTRANCE CARD) ========== */}
       {activePanel === 'parade_entrance' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
@@ -1860,7 +1860,7 @@ export function PixelMapleTown({
         </div>
       )}
 
-      {/* ========== MODAL 3: 🚉 赤枫古巷车站 RETURN CONFIRMATION ========== */}
+      {/* ========== MODAL 3: 赤枫古巷车站 RETURN CONFIRMATION ========== */}
       {activePanel === 'station_confirm' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"

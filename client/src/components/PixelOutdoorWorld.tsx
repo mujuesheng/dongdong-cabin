@@ -1284,51 +1284,51 @@ const YARD_TREE_SEASON_META: Record<
   }
 > = {
   spring: {
-    tagText: '🌸 摇树赏花',
+    tagText:'摇树赏花',
     fill: '#fce7f3',
     stroke: '#9d174d',
     textColor: '#831843',
-    actionLabel: '🌸 轻摇樱花树干',
-    benchLabel: '🪑 在樱花树下长椅小憩',
-    benchTagText: '🪑 樱花长椅',
-    benchSecondary: '🌸 摇树赏花',
-    toastText: '🌸 花瓣纷纷扬扬飘落满院～',
+    actionLabel:'轻摇樱花树干',
+    benchLabel:'在樱花树下长椅小憩',
+    benchTagText:'樱花长椅',
+    benchSecondary:'摇树赏花',
+    toastText:'花瓣纷纷扬扬飘落满院～',
     pillColor: '#fbcfe8',
   },
   summer: {
-    tagText: '🍎 摇树摘夏果',
+    tagText:'摇树摘夏果',
     fill: '#dcfce7',
     stroke: '#166534',
     textColor: '#14532d',
-    actionLabel: '🍎 轻摇夏果绿荫树',
-    benchLabel: '🪑 在绿荫果树下小憩',
-    benchTagText: '🪑 树荫长椅',
-    benchSecondary: '🍎 摇树摘夏果',
-    toastText: '🍎 脆甜红苹果与翠绿树叶簌簌落下！',
+    actionLabel:'轻摇夏果绿荫树',
+    benchLabel:'在绿荫果树下小憩',
+    benchTagText:'树荫长椅',
+    benchSecondary:'摇树摘夏果',
+    toastText:'脆甜红苹果与翠绿树叶簌簌落下！',
     pillColor: '#bbf7d0',
   },
   autumn: {
-    tagText: '🍁 摇树赏红枫',
+    tagText:'摇树赏红枫',
     fill: '#ffedd5',
     stroke: '#9a3412',
     textColor: '#7c2d12',
-    actionLabel: '🍁 轻摇金秋红枫树',
-    benchLabel: '🪑 在红枫树下长椅小憩',
-    benchTagText: '🪑 红枫长椅',
-    benchSecondary: '🍁 摇树赏红枫',
-    toastText: '🍁 红枫与金叶打着旋儿铺满小院～',
+    actionLabel:'轻摇金秋红枫树',
+    benchLabel:'在红枫树下长椅小憩',
+    benchTagText:'红枫长椅',
+    benchSecondary:'摇树赏红枫',
+    toastText:'红枫与金叶打着旋儿铺满小院～',
     pillColor: '#fed7aa',
   },
   winter: {
-    tagText: '❄️ 轻摇雪枝',
+    tagText:'轻摇雪枝',
     fill: '#e0f2fe',
     stroke: '#0369a1',
     textColor: '#0c4a6e',
-    actionLabel: '❄️ 轻摇冬日雾凇雪枝',
-    benchLabel: '🪑 在雪枝树下长椅小憩',
-    benchTagText: '🪑 雪树长椅',
-    benchSecondary: '❄️ 轻摇雪枝',
-    toastText: '❄️ 晶莹雪花与冰晶簌簌漫天飞舞～',
+    actionLabel:'轻摇冬日雾凇雪枝',
+    benchLabel:'在雪枝树下长椅小憩',
+    benchTagText:'雪树长椅',
+    benchSecondary:'轻摇雪枝',
+    toastText:'晶莹雪花与冰晶簌簌漫天飞舞～',
     pillColor: '#bae6fd',
   },
 };
@@ -1546,7 +1546,7 @@ export function PixelOutdoorWorld({
     for (const ev of events) {
       const id = farmPopupSeqRef.current++;
       if (ev.type === 'harvested') {
-        const netLabel = ev.netCoins >= 0 ? `+${ev.netCoins}🍯` : `${ev.netCoins}🍯`;
+        const netLabel = ev.netCoins >= 0 ?`+${ev.netCoins} 蜜罐币`:`${ev.netCoins} 蜜罐币`;
         farmPopupsRef.current.push({
           id,
           plotIndex: ev.plotIndex,
@@ -1560,7 +1560,7 @@ export function PixelOutdoorWorld({
         farmPopupsRef.current.push({
           id,
           plotIndex: ev.plotIndex,
-          text: '💧 自动浇水',
+          text:'自动浇水',
           bg: '#e0f2fe',
           border: '#0369a1',
           fg: '#0c4a6e',
@@ -1756,7 +1756,7 @@ export function PixelOutdoorWorld({
       soundEngine.playSecretUnlock();
       setDialogue({
         speaker: `农场一键托管收益结算！+${autoRes.netCoinsDelta} 蜜罐币`,
-        emoji: '🌾',
+        emoji:'◆',
         text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 蜜罐币）！`,
       });
     } else if (zone === 'farm' && autoRes.events.length > 0) {
@@ -2354,13 +2354,13 @@ export function PixelOutdoorWorld({
               drawCharX,
               drawCharY - 14,
               6,
-              res.coinsEarned > 0 ? `+${res.coinsEarned}🍯` : undefined
+              res.coinsEarned >0 ?`+${res.coinsEarned} 蜜罐币`: undefined
             );
             if (clueRes.newlyFound) {
               setDialogue({
-                speaker: '🌸 樱花露天温泉 · 发现星穹线索①！',
-                emoji: '♨️',
-                text: `哗啦～ 步入热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部✨藏宝图！）`,
+                speaker:'樱花露天温泉 · 发现星穹线索①！',
+                emoji:'◆',
+                text:`哗啦～ 步入热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部 藏宝图！）`,
               });
             }
           } else {
@@ -2765,7 +2765,7 @@ export function PixelOutdoorWorld({
             facing: facingNpc,
             startedAt: nowMs,
             durationMs: 950,
-            label: '🐻 与大熊师傅热血击掌',
+            label:'与大熊师傅热血击掌',
             propId: 'bearMaster',
           });
           interactionVfxRef.current.spawnWarmEmbers(hitNpc.x, hitNpc.y - 6, 10);
@@ -2773,7 +2773,7 @@ export function PixelOutdoorWorld({
             hitNpc.x,
             hitNpc.y - 10,
             8,
-            '🐻 大熊师傅：哈哈！击掌松松筋骨～'
+            '大熊师傅：哈哈！击掌松松筋骨～'
           );
         } else if (hitNpc.id === 'fox_shopkeeper') {
           startPhysicalAction({
@@ -2783,14 +2783,14 @@ export function PixelOutdoorWorld({
             facing: facingNpc,
             startedAt: nowMs,
             durationMs: 900,
-            label: '🦊 与阿东元气击掌',
+            label:'与阿东元气击掌',
             propId: 'adong',
           });
           interactionVfxRef.current.spawnHeartBurst(
             hitNpc.x,
             hitNpc.y - 8,
             8,
-            '🦊 阿东：击掌！今天也要元气满满～'
+            '阿东：击掌！今天也要元气满满～'
           );
         } else {
           startPhysicalAction({
@@ -2800,7 +2800,7 @@ export function PixelOutdoorWorld({
             facing: facingNpc,
             startedAt: nowMs,
             durationMs: 900,
-            label: `👋 与${hitNpc.name}挥手打招呼`,
+            label:`与${hitNpc.name}挥手打招呼`,
             propId: hitNpc.id,
           });
           interactionVfxRef.current.spawnHeartBurst(
@@ -2835,7 +2835,7 @@ export function PixelOutdoorWorld({
             if (greetCount % 3 === 0) {
               const giftSuffix =
                 dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0
-                  ? ` ✨（每日初次问候奖励：+${dlg.dailyGiftCoins} 🍯 蜜罐币已送达！）`
+                  ?`（每日初次问候奖励：+${dlg.dailyGiftCoins} 蜜罐币 蜜罐币已送达！）`
                   : '';
               finalDialogueText = `${congratLine}${giftSuffix}`;
             }
@@ -2970,9 +2970,9 @@ export function PixelOutdoorWorld({
         facing: facingPet,
         startedAt: performance.now(),
         durationMs: 850,
-        label: `🐾 摸摸${pet.name}`,
+        label:`摸摸${pet.name}`,
       });
-      interactionVfxRef.current.spawnHeartBurst(petPos.x, petPos.y - 6, 6, `🐾 ${pet.name}开心蹭蹭！`);
+      interactionVfxRef.current.spawnHeartBurst(petPos.x, petPos.y - 6, 6,`${pet.name}开心蹭蹭！`);
       return;
     }
     // Empty floor click immediately stands up / clears active pose before walking!
@@ -2985,7 +2985,7 @@ export function PixelOutdoorWorld({
         soundEngine.playLampSwitch(false);
         setDialogue({
           speaker: '绒溪鱼塘',
-          emoji: '🌊',
+          emoji:'◆',
           text: '池塘水很深，不能直接踩进水里哦！可以沿着右边的木栈桥走上去小坐打水漂或钓鱼～',
         });
         return;
@@ -3168,7 +3168,7 @@ export function PixelOutdoorWorld({
         );
         setDialogue({
           speaker: '福瑞荣耀金像',
-          emoji: '✨',
+          emoji:'◆',
           text: `镀金底座镌刻着小镇建设者的荣誉徽章（已落成 ${builtCount}/5 座繁荣地标）。当前已永久激活【全地牢冒险 +1 生命上限 & +10% 金币掉落】祝福！`,
           actionLabel: onOpenPassport ? '查看城镇繁荣手账' : undefined,
           onAction: onOpenPassport
@@ -3269,7 +3269,7 @@ export function PixelOutdoorWorld({
         },
         handleShakeYardTree
       );
-      interactionVfxRef.current.spawnFeedbackPill(528, 232, '🪑 微风拂面，好惬意～', meta.pillColor);
+      interactionVfxRef.current.spawnFeedbackPill(528, 232,'微风拂面，好惬意～', meta.pillColor);
     });
   };
 
@@ -3286,24 +3286,24 @@ export function PixelOutdoorWorld({
           facing: 'right',
           startedAt: performance.now(),
           durationMs: 700,
-          label: '📮 查看红邮筒',
+          label:'查看红邮筒',
           propId: 'mailbox',
         });
-        interactionVfxRef.current.spawnSparkBurst(400, 244, '#fde047', 12, '📮 信箱闪烁暖光！');
+        interactionVfxRef.current.spawnSparkBurst(400, 244,'#fde047', 12,'信箱闪烁暖光！');
         if (openQuestsDirect && onOpenDailyQuests) {
           onOpenDailyQuests();
           return;
         }
         setDialogue({
           speaker: '门前小红邮筒',
-          emoji: '📮',
+          emoji:'◆',
           text: EDITION.hasStudyFeatures
             ? `叮咚！信箱里躺着新鲜来信～ 屋里共有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片。想翻看访客留言还是每日悬赏？`
             : '叮咚！信箱里躺着新鲜来信～ 来自福瑞小镇访客们的明信片与今日悬赏委托都在这里，想翻看访客留言还是每日悬赏？',
           actionLabel: onOpenGuestbook
-            ? '📮 打开访客留言板'
+            ?'打开访客留言板'
             : onOpenDailyQuests
-            ? '📜 查看今日悬赏'
+            ?'查看今日悬赏'
             : undefined,
           onAction: onOpenGuestbook
             ? () => {
@@ -3333,7 +3333,7 @@ export function PixelOutdoorWorld({
       facing: 'left',
       startedAt: performance.now(),
       durationMs: 950,
-      label: '🪨 池塘打水漂中',
+      label:'池塘打水漂中',
       propId: 'pondBench',
     });
     interactionVfxRef.current.spawnSkipStone(386, 276, -1);
@@ -3351,13 +3351,13 @@ export function PixelOutdoorWorld({
           y: 265,
           facing: 'left',
           startedAt: performance.now(),
-          label: '🪑 坐看锦鲤戏水',
+          label:'坐看锦鲤戏水',
           propId: 'pondBench',
-          secondaryLabel: '🪨 打水漂',
+          secondaryLabel:'打水漂',
         },
         handleSkipPondStone
       );
-      interactionVfxRef.current.spawnFeedbackPill(414, 232, '🐟 脚尖轻点清凉池水～', '#7dd3fc');
+      interactionVfxRef.current.spawnFeedbackPill(414, 232,'脚尖轻点清凉池水～','#7dd3fc');
     });
   };
 
@@ -3372,10 +3372,10 @@ export function PixelOutdoorWorld({
         y: 249,
         facing: 'left',
         startedAt: performance.now(),
-        label: '🪑 农场长椅看风车',
+        label:'农场长椅看风车',
         propId: 'farmBench',
       });
-      interactionVfxRef.current.spawnFeedbackPill(592, 218, '🌾 悠闲看着风车缓缓转动～', '#fef08a');
+      interactionVfxRef.current.spawnFeedbackPill(592, 218,'悠闲看着风车缓缓转动～','#fef08a');
     });
   };
 
@@ -3390,9 +3390,9 @@ export function PixelOutdoorWorld({
         facing: 'right',
         startedAt: performance.now(),
         durationMs: 850,
-        label: '🐔 逗逗农场小鸡',
+        label:'逗逗农场小鸡',
       });
-      interactionVfxRef.current.spawnHeartBurst(468, 260, 6, '🐔 咯咯哒！小鸡开心蹦起来啦～');
+      interactionVfxRef.current.spawnHeartBurst(468, 260, 6,'咯咯哒！小鸡开心蹦起来啦～');
     });
   };
 
@@ -3407,10 +3407,10 @@ export function PixelOutdoorWorld({
     const etaText = res.remainingToMatureMs ? formatDurationZh(res.remainingToMatureMs) : '';
     if (res.action === 'watered') {
       soundEngine.playClick();
-      interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy, '#38bdf8', 10, '💧 清甜山泉浇灌！');
+      interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy,'#38bdf8', 10,'清甜山泉浇灌！');
       setDialogue({
         speaker: `像素农场 · ${res.crop.name}`,
-        emoji: '💧',
+        emoji:'◆',
         text:
           res.plot.stage === 1
             ? `浇了清甜山泉水，「${res.crop.name}」顺利抽叶进入成长阶段啦！预计还需 ${etaText} 成熟（整批周期 8 小时）～`
@@ -3418,7 +3418,7 @@ export function PixelOutdoorWorld({
       });
     } else if (res.action === 'boosted') {
       soundEngine.playClick();
-      interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy, '#7dd3fc', 10, '💧 加速生长 -30分！');
+      interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy,'#7dd3fc', 10,'加速生长 -30分！');
       setDialogue({
         speaker: `像素农场 · 贴心浇水加速 (-30分)`,
         emoji: res.crop.emoji,
@@ -3426,10 +3426,10 @@ export function PixelOutdoorWorld({
       });
     } else if (res.action === 'already_watered') {
       soundEngine.playClick();
-      interactionVfxRef.current.spawnFeedbackPill(plotCx, plotCy - 12, '🌱 土壤湿润润的～', '#86efac');
+      interactionVfxRef.current.spawnFeedbackPill(plotCx, plotCy - 12,'土壤湿润润的～','#86efac');
       setDialogue({
         speaker: `像素农场 · ${res.crop.name}`,
-        emoji: '🌱',
+        emoji:'◆',
         text: `这块田本阶段已经浇过水啦～土壤湿润润的，距离成熟预计还需 ${etaText}（安装洒水器可提速 1.5× 哦）。`,
       });
     } else if (res.action === 'harvested') {
@@ -3439,7 +3439,7 @@ export function PixelOutdoorWorld({
         plotCy,
         '#fde047',
         14,
-        `${res.crop.emoji} 丰收 +${res.coinsEarned}🍯!`
+        `${res.crop.emoji} 丰收 +${res.coinsEarned} 蜜罐币!`
       );
       setDialogue({
         speaker: `农场丰收！+${res.coinsEarned} 蜜罐币`,
@@ -3468,14 +3468,14 @@ export function PixelOutdoorWorld({
           y: 269,
           facing: 'left',
           startedAt: performance.now(),
-          label: '🥛 泡完汤喝冰牛奶',
+          label:'泡完汤喝冰牛奶',
           propId: 'springBench',
           cupColor: '#fff7ed',
-          secondaryLabel: '♨️ 去泡温泉',
+          secondaryLabel:'去泡温泉',
         },
         handleToggleSoak
       );
-      interactionVfxRef.current.spawnFeedbackPill(444, 238, '🥛 冰镇果味牛奶好爽口！', '#fef08a');
+      interactionVfxRef.current.spawnFeedbackPill(444, 238,'冰镇果味牛奶好爽口！','#fef08a');
     });
   };
 
@@ -3509,9 +3509,9 @@ export function PixelOutdoorWorld({
             y: 242,
             facing: 'right',
             startedAt: performance.now(),
-            label: `🔭 观星中 · ${star.name}`,
+            label:`观星中 · ${star.name}`,
             propId: 'stargaze',
-            secondaryLabel: '✨ 换颗星看',
+            secondaryLabel:'换颗星看',
           },
           handleStargaze
         );
@@ -3520,7 +3520,7 @@ export function PixelOutdoorWorld({
           160,
           '#fde047',
           12,
-          `🔭 发现 ${star.name}！`
+          `发现 ${star.name}！`
         );
         setDialogue({
           speaker: `观星发现：${star.name}${res.isNew ? ` (NEW +${star.rewardCoins} 蜜罐币)` : ''}`,
@@ -3545,16 +3545,16 @@ export function PixelOutdoorWorld({
             y: 276,
             facing: 'right',
             startedAt: performance.now(),
-            label: '🔥 围炉暖手烤棉花糖',
+            label:'围炉暖手烤棉花糖',
             propId: 'campfire',
-            secondaryLabel: '🍡 翻面火候',
+            secondaryLabel:'翻面火候',
           },
           handleRoastMarshmallow
         );
         interactionVfxRef.current.spawnWarmEmbers(546, 264, 10);
         if (marshmallowState === 'idle') {
           setMarshmallowState('roasting');
-          interactionVfxRef.current.spawnFeedbackPill(546, 242, '🍡 滋滋烤制中…再点翻面！', '#fdba74');
+          interactionVfxRef.current.spawnFeedbackPill(546, 242,'滋滋烤制中…再点翻面！','#fdba74');
         } else if (marshmallowState === 'roasting') {
           soundEngine.playSecretUnlock();
           setMarshmallowState('golden');
@@ -3565,20 +3565,20 @@ export function PixelOutdoorWorld({
             252,
             '#fde047',
             12,
-            reward.granted ? `🍡 金黄棉花糖！+${reward.coinsEarned}🍯` : '🍡 金黄拉丝好香甜！'
+            reward.granted ?`金黄棉花糖！+${reward.coinsEarned} 蜜罐币`:'金黄拉丝好香甜！'
           );
           setDialogue({
             speaker: reward.granted
               ? `完美金黄烤棉花糖！+${reward.coinsEarned} 蜜罐币`
               : '完美金黄烤棉花糖！',
-            emoji: '🍡',
+            emoji:'◆',
             text: reward.granted
               ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 蜜罐币！`
               : `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦～（今日前 ${reward.dailyLimit} 次露营赏金已领完，随时可以继续免费烤棉花糖！）`,
           });
         } else {
           setMarshmallowState('idle');
-          interactionVfxRef.current.spawnFeedbackPill(546, 242, '🔥 烤盘收好啦，继续暖暖手～', '#fdba74');
+          interactionVfxRef.current.spawnFeedbackPill(546, 242,'烤盘收好啦，继续暖暖手～','#fdba74');
         }
       },
       34
@@ -3600,10 +3600,10 @@ export function PixelOutdoorWorld({
           facing: 'right',
           startedAt: performance.now(),
           durationMs: 850,
-          label: '🔔 敲响车站黄铜铃',
+          label:'敲响车站黄铜铃',
           propId: 'bell',
         });
-        interactionVfxRef.current.spawnBellWave(318, 206, '🔔 叮当——信号传向森林！');
+        interactionVfxRef.current.spawnBellWave(318, 206,'叮当——信号传向森林！');
         handleSummonTrain();
       },
       28
@@ -3621,13 +3621,13 @@ export function PixelOutdoorWorld({
           y: 239,
           facing: 'right',
           startedAt: performance.now(),
-          label: '🪑 月台候车听风中',
+          label:'月台候车听风中',
           propId: 'stationBench',
-          secondaryLabel: '🔔 摇铃招车',
+          secondaryLabel:'摇铃招车',
         },
         handleRingStationBell
       );
-      interactionVfxRef.current.spawnFeedbackPill(226, 208, '🚉 悠闲等车听林间清风～', '#bae6fd');
+      interactionVfxRef.current.spawnFeedbackPill(226, 208,'悠闲等车听林间清风～','#bae6fd');
     });
   };
 
@@ -3645,10 +3645,10 @@ export function PixelOutdoorWorld({
           facing: 'right',
           startedAt: performance.now(),
           durationMs: 800,
-          label: '🦉 与售票员阿彻打招呼',
+          label:'与售票员阿彻打招呼',
           propId: 'stationAgent',
         });
-        interactionVfxRef.current.spawnSparkBurst(232, 198, '#fde047', 12, '🎫 阿彻咔嚓盖好车票章！');
+        interactionVfxRef.current.spawnSparkBurst(232, 198,'#fde047', 12,'阿彻咔嚓盖好车票章！');
         setTrainSkin(getEquippedTrainSkin());
         setStationBoardOpen(true);
       },
@@ -3664,20 +3664,20 @@ export function PixelOutdoorWorld({
       () => {
         soundEngine.playSecretUnlock();
         const drinks: Array<{ name: string; color: string }> = [
-          { name: '🍓 冰镇草莓牛奶', color: '#fbcfe8' },
-          { name: '🍵 像素宇治抹茶', color: '#bbf7d0' },
-          { name: '🍋 气泡柠檬苏打', color: '#fef08a' },
-          { name: '☕ 热焦糖拿铁', color: '#fed7aa' },
+          { name:'冰镇草莓牛奶', color:'#fbcfe8'},
+          { name:'像素宇治抹茶', color:'#bbf7d0'},
+          { name:'气泡柠檬苏打', color:'#fef08a'},
+          { name:'热焦糖拿铁', color:'#fed7aa'},
         ];
         const picked = drinks[Math.floor(Math.random() * drinks.length)];
-        interactionVfxRef.current.spawnSparkBurst(417, 232, '#38bdf8', 12, `🥤 掉落 ${picked.name}！`);
+        interactionVfxRef.current.spawnSparkBurst(417, 232,'#38bdf8', 12,`掉落 ${picked.name}！`);
         startPhysicalAction({
           kind: 'sip_tea',
           x: 417,
           y: 266,
           facing: 'left',
           startedAt: performance.now(),
-          label: `🥤 畅饮 ${picked.name}`,
+          label:`畅饮 ${picked.name}`,
           cupColor: picked.color,
         });
       },
@@ -3703,13 +3703,13 @@ export function PixelOutdoorWorld({
           facing: faceDir,
           startedAt: performance.now(),
           durationMs: 1100,
-          label: '🪙 向星愿喷泉投币许愿',
+          label:'向星愿喷泉投币许愿',
           propId: 'fountain',
         });
         interactionVfxRef.current.spawnCoinToss(standX, standY, 378, 289);
         window.setTimeout(() => {
           soundEngine.playHeal();
-          interactionVfxRef.current.spawnFeedbackPill(378, 242, '🪙 许愿币入池！好运+1✨', '#7dd3fc');
+          interactionVfxRef.current.spawnFeedbackPill(378, 242,'许愿币入池！好运+1','#7dd3fc');
         }, 720);
       },
       30
@@ -3731,10 +3731,10 @@ export function PixelOutdoorWorld({
             y: 252,
             facing: 'right',
             startedAt: performance.now(),
-            label: '🧋 逛夜市嗦珍珠奶茶中',
+            label:'逛夜市嗦珍珠奶茶中',
             propId: 'marketStall',
             cupColor: '#fde68a',
-            secondaryLabel: onOpenKitchen ? '🍳 借灶台烹饪' : '🍜 再来一碗',
+            secondaryLabel: onOpenKitchen ?'借灶台烹饪':'再来一碗',
           },
           () => {
             if (onOpenKitchen) {
@@ -3742,16 +3742,16 @@ export function PixelOutdoorWorld({
               onOpenKitchen();
             } else {
               soundEngine.playHeal();
-              interactionVfxRef.current.spawnHeartBurst(135, 224, 6, '🍜 热气腾腾猪骨拉面加满！');
+              interactionVfxRef.current.spawnHeartBurst(135, 224, 6,'热气腾腾猪骨拉面加满！');
             }
           }
         );
-        interactionVfxRef.current.spawnHeartBurst(135, 224, 6, '🧋 夜市黑糖波霸好香甜！');
+        interactionVfxRef.current.spawnHeartBurst(135, 224, 6,'夜市黑糖波霸好香甜！');
         if (clueRes.newlyFound) {
           setDialogue({
-            speaker: '🏮 狐狸拉面铺 · 发现星穹线索③！',
-            emoji: '🦊',
-            text: `狐狸老板递给你一杯热腾腾的黑糖波霸奶茶，还在杯套上写着秘密：「${clueRes.clue?.clueText}」（已自动记入✨藏宝图！）`,
+            speaker:'狐狸拉面铺 · 发现星穹线索③！',
+            emoji:'◆',
+            text:`狐狸老板递给你一杯热腾腾的黑糖波霸奶茶，还在杯套上写着秘密：「${clueRes.clue?.clueText}」（已自动记入 藏宝图！）`,
           });
         }
       },
@@ -3773,17 +3773,17 @@ export function PixelOutdoorWorld({
             y: 304,
             facing: 'right',
             startedAt: performance.now(),
-            label: '🏮 夜市灯笼欢快起舞',
+            label:'夜市灯笼欢快起舞',
             propId: 'marketDance',
-            secondaryLabel: '🎆 放烟花助兴',
+            secondaryLabel:'放烟花助兴',
           },
           () => {
             soundEngine.playSecretUnlock();
             launchFireworkShow(6, !bgmStatus.muted);
-            interactionVfxRef.current.spawnSparkBurst(268, 274, '#fde047', 12, '🎆 夜市烟花秀绽放！');
+            interactionVfxRef.current.spawnSparkBurst(268, 274,'#fde047', 12,'夜市烟花秀绽放！');
           }
         );
-        interactionVfxRef.current.spawnSparkBurst(268, 276, '#f472b6', 12, '🎵 霓虹灯笼舞步开跳！');
+        interactionVfxRef.current.spawnSparkBurst(268, 276,'#f472b6', 12,'霓虹灯笼舞步开跳！');
       },
       28
     );
@@ -3815,8 +3815,8 @@ export function PixelOutdoorWorld({
     if (trainPhase === 'docked') {
       setTrainPhase('departing');
       setDialogue({
-        speaker: '🔔 森林车站 · 列车鸣笛离站',
-        emoji: '🚂',
+        speaker:'森林车站 · 列车鸣笛离站',
+        emoji:'◆',
         text: '呜——哐当哐当～ 停靠在站台的列车缓缓驶离车站啦！随时可以再次摇铃召唤下一班进站停靠～',
       });
       return;
@@ -3831,8 +3831,8 @@ export function PixelOutdoorWorld({
 
     if (!cleared && skyMode === 'night') {
       setDialogue({
-        speaker: '🕯️ 午夜森林车站 · K404 次列车进站停靠！',
-        emoji: '🚂',
+        speaker:'午夜森林车站 · K404 次列车进站停靠！',
+        emoji:'◆',
         text: clueRes.newlyFound
           ? `幽雾翻涌，蓝黑涂装的 K404 午夜列车正减速停靠站台！旧时刻表背面飘落星穹线索②：「${clueRes.clue?.clueText}」——列车停稳后直接点击车厢即可登车挑战规则怪谈支线！`
           : '铛——铛——夜雾中，诡异的「K404 次午夜列车」正缓缓减速停靠在站台右侧！车门亮灯后直接点击停靠的列车即可登车挑战（通关解锁超炫酷 404 星穹专列与豪华观景车厢！）。',
@@ -3841,8 +3841,8 @@ export function PixelOutdoorWorld({
     }
     if (cleared && curSkin === 'k404_express') {
       setDialogue({
-        speaker: '⚡ 森林车站 · K404 星穹幻影专列进站停靠！',
-        emoji: '✨',
+        speaker:'森林车站 · K404 星穹幻影专列进站停靠！',
+        emoji:'◆',
         text: '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后点击车厢即可自由选择目的地（海滨镇 / 极光雪松镇 / 赤枫古镇 / 珊瑚珍珠岛）或进入豪华观景车厢！',
       });
       return;
@@ -3851,12 +3851,12 @@ export function PixelOutdoorWorld({
       speaker: clueRes.newlyFound
         ? `${EDITION.isPureGame ? '福瑞森林车站' : '东东森林车站'} · 发现星穹线索②！`
         : `${EDITION.isPureGame ? '福瑞森林车站' : '东东森林车站'} · 联邦快线进站停靠`,
-      emoji: '🚂',
+      emoji:'◆',
       text: clueRes.newlyFound
-        ? `叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）列车停稳后点击车厢即可选择前往海滨镇、极光雪松镇、赤枫古镇或珊瑚珍珠岛！`
+        ?`叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入 藏宝图！）列车停稳后点击车厢即可选择前往海滨镇、极光雪松镇、赤枫古镇或珊瑚珍珠岛！`
         : !cleared
           ? '叮咚叮咚～ 联邦观光专列正减速停靠站台右侧！停稳打开车门后，点击停靠的列车或售票窗即可自由选择目的地（海滨镇 / 雪松镇 / 赤枫古镇 / 珊瑚岛）；把时间调成【星夜】再摇铃还能召来 K404 午夜列车！'
-          : '叮咚叮咚～ 联邦观光专列正平稳停靠站台右侧！点击车厢即可自由选择前往任意开放小镇；点击站牌还能随时切换成炫酷【⚡ K404 星穹专列】！',
+          :'叮咚叮咚～ 联邦观光专列正平稳停靠站台右侧！点击车厢即可自由选择前往任意开放小镇；点击站牌还能随时切换成炫酷【K404 星穹专列】！',
     });
   };
 
@@ -3867,24 +3867,24 @@ export function PixelOutdoorWorld({
       setEquippedTrainSkin(next);
       setTrainSkin(next);
       soundEngine.playSecretUnlock();
-      interactionVfxRef.current.spawnSparkBurst(279, 192, '#fde047', 10, next === 'k404_express' ? '⚡ 切换404专列！' : '🚂 切换观光列车！');
+      interactionVfxRef.current.spawnSparkBurst(279, 192,'#fde047', 10, next ==='k404_express'?'切换404专列！':'切换观光列车！');
       setDialogue({
-        speaker: '🪧 森林车站站牌 · 列车已切换',
-        emoji: next === 'k404_express' ? '⚡' : '🚂',
+        speaker:'森林车站站牌 · 列车已切换',
+        emoji: next ==='k404_express'?'✦':'✦',
         text:
           next === 'k404_express'
-            ? '已切换为【⚡ 超炫酷 K404 星穹幻影专列】！现在摇铃进站、前往潮汐海滨镇以及乘车窗景全部升级为星金紫霓虹炫酷涂装！'
-            : '已切换为【🚂 经典复古田园观光列车】！点击站牌随时可再换回炫酷 K404 星穹专列～',
+            ?'已切换为【超炫酷 K404 星穹幻影专列】！现在摇铃进站、前往潮汐海滨镇以及乘车窗景全部升级为星金紫霓虹炫酷涂装！'
+            :'已切换为【经典复古田园观光列车】！点击站牌随时可再换回炫酷 K404 星穹专列～',
       });
     } else {
       soundEngine.playClick();
       setDialogue({
-        speaker: '🪧 森林车站站牌 · 时刻表',
-        emoji: skyMode === 'night' ? '🕯️' : '📋',
+        speaker:'森林车站站牌 · 时刻表',
+        emoji: skyMode ==='night'?'✦':'✦',
         text:
           skyMode === 'night'
             ? '站牌在夜色下渗出微弱暗红字迹：「00:00 · K404 次午夜列车（此刻摇铃即可召唤）」。通关 K404 诡异支线后，即可点击此站牌自由切换炫酷 404 专列皮肤！'
-            : '当前班次：【🚂 普通观海列车（直达潮汐灯塔海滨镇）】。提示：把时间调到【星夜】并摇铃，将会召唤神秘的 K404 午夜列车支线；通关后可在此站牌自由切车！',
+            :'当前班次：【普通观海列车（直达潮汐灯塔海滨镇）】。提示：把时间调到【星夜】并摇铃，将会召唤神秘的 K404 午夜列车支线；通关后可在此站牌自由切车！',
       });
     }
   };
@@ -4180,7 +4180,7 @@ export function PixelOutdoorWorld({
                 id: 'cabin',
                 cx: 320,
                 y: 66,
-                text: '▶ 推门进屋',
+                text:'推门进屋',
                 onClick: handleEnterCabin,
               })}
               {/* Curved-Hood Red Pixel Mailbox (drawn x=776..824, y=462..544 -> 388..412, 231..272) */}
@@ -4199,7 +4199,7 @@ export function PixelOutdoorWorld({
                 id: 'dailyQuests',
                 cx: 400,
                 y: 214,
-                text: onOpenDailyQuests ? '📮 邮筒·悬赏' : '📮 门前邮筒',
+                text: onOpenDailyQuests ?'邮筒·悬赏':'门前邮筒',
                 stroke: '#7c2d12',
                 onClick: () => handleTapMailbox(Boolean(onOpenDailyQuests)),
               })}
@@ -4394,7 +4394,7 @@ export function PixelOutdoorWorld({
                 id: 'barnDoor',
                 cx: 112,
                 y: 146,
-                text: '🐄 推门进红谷仓',
+                text:'推门进红谷仓',
                 fill: '#fee2e2',
                 stroke: '#991b1b',
                 textColor: '#7f1d1d',
@@ -4436,7 +4436,7 @@ export function PixelOutdoorWorld({
                 id: 'windmillDoor',
                 cx: 510,
                 y: 146,
-                text: '⚙️ 进入风车塔',
+                text:'进入风车塔',
                 fill: '#fef3c7',
                 stroke: '#92400e',
                 textColor: '#78350f',
@@ -4468,7 +4468,7 @@ export function PixelOutdoorWorld({
                 id: 'farmBench',
                 cx: 592,
                 y: 219,
-                text: '🪑 观风车长椅',
+                text:'观风车长椅',
                 onClick: handleSitFarmBench,
               })}
               {/* Animated Pixel Hen & Chick (drawn x=452..480, y=253..274) */}
@@ -4487,7 +4487,7 @@ export function PixelOutdoorWorld({
                 id: 'farmChicken',
                 cx: 468,
                 y: 238,
-                text: '🐔 逗小鸡',
+                text:'逗小鸡',
                 onClick: handlePetFarmChicken,
               })}
             </>
@@ -4562,7 +4562,7 @@ export function PixelOutdoorWorld({
                 id: 'pondBench',
                 cx: 404,
                 y: 230,
-                text: '🪑 栈台小坐·打水漂',
+                text:'栈台小坐·打水漂',
                 fill: '#e0f2fe',
                 stroke: '#0369a1',
                 textColor: '#0c4a6e',
@@ -4572,7 +4572,7 @@ export function PixelOutdoorWorld({
                 id: 'pondFish',
                 cx: 468,
                 y: 176,
-                text: '🎣 开始垂钓',
+                text:'开始垂钓',
                 onClick: handleCastFishing,
               })}
               {onOpenAquarium &&
@@ -4580,7 +4580,7 @@ export function PixelOutdoorWorld({
                   id: 'aquarium',
                   cx: 192,
                   y: 184,
-                  text: '🐠 像素水族馆',
+                  text:'像素水族馆',
                   fill: '#cffafe',
                   stroke: '#0e7490',
                   textColor: '#164e63',
@@ -4612,10 +4612,10 @@ export function PixelOutdoorWorld({
                 cx: 232,
                 y: 162,
                 text: isRailwayUnlocked()
-                  ? '🦉 站长阿彻 · 专列售票'
+                  ?'站长阿彻 · 专列售票'
                   : skyMode === 'night'
-                    ? '🦉 诡异售票员 (K404)'
-                    : '🦉 售票员阿彻',
+                    ?'诡异售票员 (K404)'
+                    :'售票员阿彻',
                 onClick: handleVisitStationAgent,
               })}
 
@@ -4661,12 +4661,12 @@ export function PixelOutdoorWorld({
                 y: 170,
                 text:
                   trainPhase === 'docked'
-                    ? '🔔 摇铃发车离站'
+                    ?'摇铃发车离站'
                     : trainPhase === 'arriving'
-                      ? '🚂 列车进站中…'
+                      ?'列车进站中…'
                       : !isRailwayUnlocked() && skyMode === 'night'
-                        ? '🔔 摇铃招 K404'
-                        : '🔔 摇铃召唤列车',
+                        ?'摇铃招 K404'
+                        :'摇铃召唤列车',
                 onClick: handleRingStationBell,
               })}
 
@@ -4686,7 +4686,7 @@ export function PixelOutdoorWorld({
                 id: 'stationBench',
                 cx: 226,
                 y: 206,
-                text: '🪑 候车长椅',
+                text:'候车长椅',
                 onClick: handleSitStationBench,
               })}
 
@@ -4815,7 +4815,7 @@ export function PixelOutdoorWorld({
                 id: 'vending',
                 cx: 417,
                 y: 170,
-                text: '🥤 冰饮贩卖机',
+                text:'冰饮贩卖机',
                 onClick: handleUseVendingMachine,
               })}
             </>
@@ -4873,7 +4873,7 @@ export function PixelOutdoorWorld({
                 id: 'springBench',
                 cx: 444,
                 y: 240,
-                text: '🥛 休憩喝牛奶',
+                text:'休憩喝牛奶',
                 fill: '#fff7ed',
                 stroke: '#9a3412',
                 textColor: '#7c2d12',
@@ -4894,7 +4894,7 @@ export function PixelOutdoorWorld({
                 id: 'stargaze',
                 cx: 469,
                 y: 128,
-                text: '🔭 山顶观星',
+                text:'山顶观星',
                 onClick: handleStargaze,
               })}
               <rect
@@ -4912,7 +4912,7 @@ export function PixelOutdoorWorld({
                 id: 'marshmallow',
                 cx: 547,
                 y: 222,
-                text: '🔥 暖手烤棉花糖',
+                text:'暖手烤棉花糖',
                 onClick: handleRoastMarshmallow,
               })}
             </>
@@ -4936,10 +4936,10 @@ export function PixelOutdoorWorld({
                 id: 'marketKitchen',
                 cx: 130,
                 y: 106,
-                text: '🧋 嗦奶茶·厨房',
+                text:'嗦奶茶·厨房',
                 onClick: handleSipMarketBoba,
               })}
-              {/* Enterable Windwhisper Tavern (🍺 风语酒馆 — replaced old middle Gacha booth!) */}
+              {/* Enterable Windwhisper Tavern ( 风语酒馆 — replaced old middle Gacha booth!) */}
               <rect
                 x="242"
                 y="104"
@@ -4959,7 +4959,7 @@ export function PixelOutdoorWorld({
                 id: 'marketTavernDoor',
                 cx: 314,
                 y: 94,
-                text: '🍺 进风语酒馆',
+                text:'进风语酒馆',
                 fill: '#ccfbf1',
                 stroke: '#0f766e',
                 textColor: '#134e4a',
@@ -4989,7 +4989,7 @@ export function PixelOutdoorWorld({
                 id: 'marketMagicShopDoor',
                 cx: 500,
                 y: 94,
-                text: '🔮 进星弦魔法铺',
+                text:'进星弦魔法铺',
                 fill: '#e0e7ff',
                 stroke: '#3730a3',
                 textColor: '#1e1b4b',
@@ -4999,7 +4999,7 @@ export function PixelOutdoorWorld({
                   onChangeZone('magic_shop_interior');
                 },
               })}
-              {/* Koi-Density Wishing Fountain (✨ 星愿喷泉, drawn cx=378, groundY=300) */}
+              {/* Koi-Density Wishing Fountain ( 星愿喷泉, drawn cx=378, groundY=300) */}
               <rect
                 x="342"
                 y="250"
@@ -5015,7 +5015,7 @@ export function PixelOutdoorWorld({
                 id: 'marketFountain',
                 cx: 378,
                 y: 240,
-                text: '✨ 星愿喷泉·投币',
+                text:'星愿喷泉·投币',
                 fill: '#e0f2fe',
                 stroke: '#0369a1',
                 textColor: '#0c4a6e',
@@ -5037,7 +5037,7 @@ export function PixelOutdoorWorld({
                 id: 'marketDance',
                 cx: 268,
                 y: 274,
-                text: '🏮 灯笼舞步',
+                text:'灯笼舞步',
                 fill: '#fce7f3',
                 stroke: '#be185d',
                 textColor: '#831843',
@@ -5063,7 +5063,7 @@ export function PixelOutdoorWorld({
                 id: 'marketZoo',
                 cx: 604,
                 y: 208,
-                text: zooCleared ? '✨ 404星海动物园' : '🦁 404午夜动物园',
+                text: zooCleared ?'404星海动物园':'404午夜动物园',
                 fill: zooCleared ? '#fef3c7' : '#1e1b4b',
                 stroke: zooCleared ? '#d97706' : '#38bdf8',
                 textColor: zooCleared ? '#78350f' : '#e0f2fe',
@@ -5093,7 +5093,7 @@ export function PixelOutdoorWorld({
                 id: 'marketRamenDoor',
                 cx: 86,
                 y: 236,
-                text: '🍜 进拉面馆内',
+                text:'进拉面馆内',
                 fill: '#ffedd5',
                 stroke: '#9a3412',
                 textColor: '#7c2d12',
@@ -6119,7 +6119,7 @@ export function PixelOutdoorWorld({
                         targetNpc.x,
                         targetNpc.y - 22,
                         res.leveledUp ? 12 : 7,
-                        res.leveledUp ? `💖 羁绊 Lv.${res.newLevel}!` : '❤️ 开心收礼！'
+                        res.leveledUp ?`羁绊 Lv.${res.newLevel}!`:'开心收礼！'
                       );
                     }
                   }}
@@ -6229,7 +6229,7 @@ export function PixelOutdoorWorld({
               soundEngine.playSecretUnlock();
               setDialogue({
                 speaker: '自动山泉洒水器已安装！',
-                emoji: '✨',
+                emoji:'◆',
                 text: res.state.autoManaged
                   ? '洒水器已与「一键托管」联动生效，托管速度提升 1.5×，躺着赚蜜罐币更快啦！'
                   : '以后在农场里每 8 秒就会自动浇水催熟；搭配旁边的「一键托管」还能享 1.5× 极速全自动种收卖哦！',
@@ -6250,7 +6250,7 @@ export function PixelOutdoorWorld({
           setHoneyCoins(getTownHoneyCoins());
           setDialogue({
             speaker: `钓获 ${fishName}！+${coins} 蜜罐币`,
-            emoji: '🐟',
+            emoji:'◆',
             text: `太棒啦！成功钓起「${fishName}」并赚得 +${coins} 蜜罐币！可以继续挑战解锁全部 16 种鱼类图鉴～`,
           });
         }}

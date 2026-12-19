@@ -748,14 +748,14 @@ function drawMonumentalZooPlaza(
       ctx.globalAlpha = 0.55;
       ctx.font = 'bold 16px "Microsoft YaHei", monospace';
       ctx.fillStyle = '#f43f5e';
-      ctx.fillText('🦁 404 午夜动物园', 320 - jitterX - 2, 89);
+      ctx.fillText('404 午夜动物园', 320 - jitterX - 2, 89);
       p(ctx, 206, 84 + Math.abs(jitterX), 228, 2, 'rgba(56, 189, 248, 0.38)');
       p(ctx, 224, 96 - Math.abs(jitterX), 184, 1, 'rgba(244, 63, 94, 0.45)');
     }
     ctx.globalAlpha = flicker;
     ctx.font = 'bold 16px "Microsoft YaHei", monospace';
     ctx.fillStyle = '#38bdf8';
-    ctx.fillText('🦁 404 午夜动物园', 320 + jitterX, 89);
+    ctx.fillText('404 午夜动物园', 320 + jitterX, 89);
     ctx.font = 'bold 8px monospace';
     ctx.fillStyle = isGlitching ? '#fda4af' : '#fde68a';
     ctx.fillText('MIDNIGHT ZOO · GATE 0404', 320 - Math.round(jitterX * 0.5), 103);
@@ -780,7 +780,7 @@ function drawMonumentalZooPlaza(
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 16px "Microsoft YaHei", monospace';
     ctx.fillStyle = '#fef08a';
-    ctx.fillText('🦁 404 星海动物园', 320, 89);
+    ctx.fillText('404 星海动物园', 320, 89);
     ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#bae6fd';
     ctx.fillText('STARLIGHT ZOO · OPEN', 320, 103);
@@ -1611,8 +1611,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       soundEngine.playClick();
       showNotice(
         zooClearedRef.current
-          ? '🦊 售票员热情挥手：「欢迎光临 404 星海动物园！今天阳光超好，蓝鲸穹顶馆正在上演水雾彩虹秀哦～✨」'
-          : '🐻 售票熊低声提醒：「午夜过后请务必细读检票厅《游客守则》，别直视三区鲸鱼馆裂缝……」'
+          ?'售票员热情挥手：「欢迎光临 404 星海动物园！今天阳光超好，蓝鲸穹顶馆正在上演水雾彩虹秀哦～」'
+          :'售票熊低声提醒：「午夜过后请务必细读检票厅《游客守则》，别直视三区鲸鱼馆裂缝……」'
       );
       return;
     }
@@ -1621,8 +1621,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       soundEngine.playClick();
       showNotice(
         zooClearedRef.current
-          ? '📋 园区导览牌：「✨ 404 星海动物园已全面恢复正常开放！所有展区与晴空蓝鲸穹顶馆欢迎镇民随时参观！」'
-          : '📋 告示残页：「本园仅设四个正常展区，若您在玻璃后看见巨大蓝鲸，请立刻低头离开。」'
+          ?'园区导览牌：「404 星海动物园已全面恢复正常开放！所有展区与晴空蓝鲸穹顶馆欢迎镇民随时参观！」'
+          :'告示残页：「本园仅设四个正常展区，若您在玻璃后看见巨大蓝鲸，请立刻低头离开。」'
       );
       return;
     }
