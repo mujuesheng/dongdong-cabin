@@ -35,6 +35,7 @@ import {
   type MapleUmbrellaArt,
 } from '../lib/mapleTownScene';
 import {
+  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
   type DailyCozyActivityId,
@@ -91,6 +92,29 @@ type ActiveMaplePanel =
   | 'station_confirm'
   | 'npc_fox_miko'
   | 'npc_raccoon';
+
+const MAPLE_SHRINE_DAILY_KEY = 'dongdong_daily_easter_maple_shrine_v1';
+
+function getMapleTodayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function claimDailyMapleShrineGift(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getMapleTodayKey();
+    if (window.localStorage.getItem(MAPLE_SHRINE_DAILY_KEY) === today) return false;
+    window.localStorage.setItem(MAPLE_SHRINE_DAILY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeMapleTagText(text: string): string {
+  return text.replace(/🍯/g, ' 蜜罐币').replace(/✨/g, '✦');
+}
 
 const PET_MAPLE_LINES = [
   '哇～朱红拱桥下面有橙金小锦鲤在吐泡泡呢！',
@@ -549,9 +573,10 @@ export function PixelMapleTown({
       }
 
       if (spot.id === 'emaRack') {
-        // 🎋 古社绘马祈愿架: bell_ring + wish sparkle burst!
-        soundEngine.playSecretUnlock();
+        // 古社绘马祈愿架: gentle wind-chime SFX + autumn fortune + once-per-day +8 蜜罐币 maple leaf fortune!
+        soundEngine.playBellChime();
         emaWishAtRef.current = now;
+        const claimedDailyMaple = claimDailyMapleShrineGift();
         startPlayerAction({
           kind: 'bell_ring',
           x: 476,
@@ -562,11 +587,19 @@ export function PixelMapleTown({
           label: '挂上心愿绘马祈福中',
           propId: 'emaRack',
         });
-        vfxRef.current.spawnBellWave(476, 218,'挂上心愿绘马！好运常伴');
+        vfxRef.current.spawnBellWave(476, 218, '挂上心愿绘马！好运常伴');
         vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
-        koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
         const wish = MAPLE_EMA_WISHES[Math.floor(Math.random() * MAPLE_EMA_WISHES.length)];
-        showToast(`${wish}`);
+        if (claimedDailyMaple) {
+          const nextCoins = addTownHoneyCoins(8);
+          setCoins(nextCoins);
+          vfxRef.current.spawnFeedbackPill(476, 196, '赤枫祈愿赠礼 +8 蜜罐币！', '#fde047');
+          koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 26, withPaw: true });
+          showToast(`✦ ${wish}（今日赤枫落叶签赠礼 +8 蜜罐币！）`);
+        } else {
+          koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
+          showToast(`✦ ${wish}`);
+        }
         return;
       }
 
@@ -1387,7 +1420,7 @@ export function PixelMapleTown({
                 ? mapleParadeCleared
                   ? '已净化 · 重温《赤枫百鬼夜行》'
                   : '异象封印 · 进入《赤枫百鬼夜行》'
-                : sp.subLabel;
+                : sanitizeMapleTagText(sp.subLabel);
               const resolvedAccent = isTorii
                 ? mapleParadeCleared
                   ? '#fbbf24'
@@ -1691,7 +1724,7 @@ export function PixelMapleTown({
                       onClick={() => {
                         soundEngine.playHeal();
                         setSelectedTaiyaki(treat);
-                        vfxRef.current.spawnFeedbackPill(210, 226, `${treat.emoji} ${treat.name}！`, '#fdba74');
+                        vfxRef.current.spawnFeedbackPill(210, 226, `✦ ${treat.name}！`, '#fdba74');
                         koiRef.current?.burst(0.5, 0.5, '#f97316', { count: 16 });
                       }}
                       className={`px-card flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 ${
@@ -1838,6 +1871,7 @@ export function PixelMapleTown({
           onClick={() => setActivePanel(null)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >

@@ -2,7 +2,7 @@ import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelPortrait } from './PixelPortrait';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
@@ -98,6 +98,42 @@ import {
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
 import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
+
+const SEASIDE_BELL_DAILY_KEY = 'dongdong_daily_easter_seaside_bell_v1';
+const SEASIDE_BELL_BREEZE_LINES = [
+  '海港铜钟在咸甜海风中悠悠回响，海鸥贴着浪尖掠过灯塔湾～',
+  '清亮钟声惊起几道银白浪花，礁石间的贝壳泛出细碎星光～',
+  '听见海港铜钟的余韵了吗？据说每一声都在为远航的小船祈福～',
+];
+
+function getSeasideItemIcon(rarity: 'common' | 'rare' | 'epic' | 'legendary', kind: 'treasure' | 'fish'): PixelUiIconName {
+  if (rarity === 'legendary') return 'crown';
+  if (rarity === 'epic') return 'sparkle';
+  if (rarity === 'rare') return 'star';
+  return kind === 'fish' ? 'compass' : 'treasure';
+}
+
+function getSeasideDishIcon(dishId: string): PixelUiIconName {
+  if (dishId.includes('tea') || dishId.includes('drink') || dishId.includes('soda') || dishId.includes('latte')) {
+    return 'summer';
+  }
+  if (dishId.includes('star') || dishId.includes('pearl') || dishId.includes('pudding')) {
+    return 'sparkle';
+  }
+  return 'honey';
+}
+
+function claimDailySeasideBellBlessing(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getSeasideTodayKey();
+    if (window.localStorage.getItem(SEASIDE_BELL_DAILY_KEY) === today) return false;
+    window.localStorage.setItem(SEASIDE_BELL_DAILY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export interface PixelSeasideTownProps {
   skyMode: SkyMode;
@@ -808,8 +844,9 @@ export function PixelSeasideTown({
         });
         vfxRef.current.spawnFeedbackPill(416, 214,'栈桥吹海风，听浪花拍岸～','#7dd3fc');
       } else if (spot.action === 'lighthouse') {
-        // 星穹古灯塔: Physically ring the coastal brass bell + golden soundwaves + beacon sparkle burst!
-        soundEngine.playSecretUnlock();
+        // 星穹古灯塔 · 海港铜钟: Physically ring the coastal brass bell + daily +8 蜜罐币 harbor blessing!
+        soundEngine.playBellChime();
+        const claimedDailyBell = claimDailySeasideBellBlessing();
         startPlayerAction({
           kind: 'bell_ring',
           x: 582,
@@ -820,8 +857,20 @@ export function PixelSeasideTown({
           label:'敲响星穹灯塔海滨铜钟',
           propId: 'lighthouse',
         });
-        vfxRef.current.spawnBellWave(581, 244,'叮当——星穹铜钟响彻海湾！');
-        vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 14);
+        if (claimedDailyBell) {
+          const nextCoins = addTownHoneyCoins(8);
+          setCoins(nextCoins);
+          vfxRef.current.spawnBellWave(581, 244, '叮当——海港铜钟祝福 +8 蜜罐币！');
+          vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 18);
+          koiRef.current?.burst(0.91, 0.68, '#fde047', { count: 20, withPaw: true });
+          showToast('✦ 叮当——海港铜钟在海风中清鸣！潮汐送来今日海港祝福 +8 蜜罐币～');
+        } else {
+          vfxRef.current.spawnBellWave(581, 244, '叮当——星穹铜钟响彻海湾！');
+          vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 14);
+          const breezeLine =
+            SEASIDE_BELL_BREEZE_LINES[Math.floor(Math.random() * SEASIDE_BELL_BREEZE_LINES.length)];
+          showToast(`✦ ${breezeLine}`);
+        }
         pendingPanelTimerRef.current = window.setTimeout(() => {
           pendingPanelTimerRef.current = null;
           setActivePanel('lighthouse');
@@ -843,7 +892,7 @@ export function PixelSeasideTown({
         vfxRef.current.spawnFeedbackPill(552, 224,'海盐焦糖拿铁配海风，超治愈～','#fed7aa');
       }
     },
-    [clearPendingPanelTimer, startPlayerAction, triggerPoolDig]
+    [clearPendingPanelTimer, showToast, startPlayerAction, triggerPoolDig]
   );
 
   // Secondary button handler on bottom-center physical action pill
@@ -1650,9 +1699,9 @@ export function PixelSeasideTown({
               const tooltipText =
                 sp.id === 'lighthouse'
                   ? lighthouseCleared
-                    ?'星光灯塔（已净化）'
-                    :'雾海灯塔（迷雾异象）'
-                  : `${sp.emoji} ${sp.label}`;
+                    ? '星光灯塔（已净化）'
+                    : '雾海灯塔（迷雾异象）'
+                  : sp.label;
               return (
                 <rect
                   key={sp.id}
@@ -1709,7 +1758,9 @@ export function PixelSeasideTown({
                 const lhSpot = SEASIDE_HOTSPOTS.find((s) => s.id === 'lighthouse');
                 if (lhSpot) handleHotspotClick(lhSpot);
               }}
-            />
+            >
+              <title>海港铜钟 · 敲钟祈福</title>
+            </rect>
 
             {/* Compact Arcade-Hall-Style Floating Tags */}
             {visibleTags.map((sp) => {
@@ -1718,7 +1769,7 @@ export function PixelSeasideTown({
               const isFocused = isHover || (!hoveredId && isNear);
               const isLh = sp.id === 'lighthouse';
               const useDetail = isHover || (isFocused && !showAllTags);
-              const resolvedEmoji = isLh ? (lighthouseCleared ?'✦':'✦') : sp.emoji;
+              const resolvedEmoji = isLh ? '✦' : '◆';
               const resolvedLabel = isLh
                 ? lighthouseCleared
                   ? '星光灯塔（已净化）'
@@ -2174,6 +2225,7 @@ export function PixelSeasideTown({
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2215,6 +2267,7 @@ export function PixelSeasideTown({
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2292,7 +2345,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   const next = cycleTownSeason();
                   setSeason(next);
-                  showToast(`已切换海滨季节：${getTownSeasonMeta(next).emoji} ${getTownSeasonMeta(next).label}`);
+                  showToast(`✦ 已切换海滨季节：${getTownSeasonMeta(next).label}`);
                 }}
                 className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
@@ -2490,7 +2543,10 @@ export function PixelSeasideTown({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xl">{pool.emoji}</span>
+                        <PixelUiIcon
+                          name={pool.idx === 1 ? 'sparkle' : pool.idx === 2 ? 'star' : 'treasure'}
+                          size={18}
+                        />
                         <span className="px-plate shrink-0 text-[10px]">
                           {isDigging ? '翻找中…' : '点击挖掘'}
                         </span>
@@ -2507,7 +2563,7 @@ export function PixelSeasideTown({
                 <div className="px-card border-[var(--px-accent)] p-3">
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame)] bg-[var(--px-head-bg)] text-2xl">
-                      {lastTreasure.item.emoji}
+                      <PixelUiIcon name={getSeasideItemIcon(lastTreasure.item.rarity, 'treasure')} size={24} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -2556,8 +2612,12 @@ export function PixelSeasideTown({
                         className={`px-card p-2 ${owned ? '' : 'opacity-65'}`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-base">
-                            {owned ? item.emoji : <PixelUiIcon name="lock" size={13} />}
+                          <span className="inline-flex items-center">
+                            {owned ? (
+                              <PixelUiIcon name={getSeasideItemIcon(item.rarity, 'treasure')} size={15} />
+                            ) : (
+                              <PixelUiIcon name="lock" size={13} />
+                            )}
                           </span>
                           <span
                             className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-black"
@@ -2702,7 +2762,7 @@ export function PixelSeasideTown({
                       )}
                       {fishPhase === 'caught' && lastCatch && (
                         <div className="flex h-full items-center justify-center gap-2 text-sm font-black text-amber-200">
-                          <span>{lastCatch.fish.emoji}</span>
+                          <PixelUiIcon name={getSeasideItemIcon(lastCatch.fish.rarity, 'fish')} size={16} />
                           <span>
                             {lastCatch.fish.name} · {lastCatch.sizeCm} cm · +{lastCatch.fish.coins} 蜜罐币
                           </span>
@@ -2751,7 +2811,7 @@ export function PixelSeasideTown({
                     <div className="px-card border-[var(--px-accent)] p-3">
                       <div className="flex items-center gap-3">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame)] bg-[var(--px-head-bg)] text-2xl">
-                          {lastCatch.fish.emoji}
+                          <PixelUiIcon name={getSeasideItemIcon(lastCatch.fish.rarity, 'fish')} size={24} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -2804,8 +2864,12 @@ export function PixelSeasideTown({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="text-xl">
-                              {owned ? fish.emoji : <PixelUiIcon name="lock" size={14} />}
+                            <span className="inline-flex items-center">
+                              {owned ? (
+                                <PixelUiIcon name={getSeasideItemIcon(fish.rarity, 'fish')} size={16} />
+                              ) : (
+                                <PixelUiIcon name="lock" size={14} />
+                              )}
                             </span>
                             <div>
                               <div className="text-xs font-black text-[var(--px-fg)]">
@@ -3064,8 +3128,8 @@ export function PixelSeasideTown({
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-[3px] border border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-xl">
-                              {dish.emoji}
+                            <span className="flex h-9 w-9 items-center justify-center rounded-[3px] border border-[var(--px-card-border)] bg-[var(--px-bg-2)]">
+                              <PixelUiIcon name={getSeasideDishIcon(dish.id)} size={18} />
                             </span>
                             <div>
                               <div className="text-xs font-black text-[var(--px-fg)]">
@@ -3110,6 +3174,7 @@ export function PixelSeasideTown({
           onClick={() => setActivePanel(null)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >

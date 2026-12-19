@@ -1182,7 +1182,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         </div>
 
         {/* Difficulty Selector Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 px-3 sm:px-4 py-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 px-3 sm:px-4 py-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] shrink-0">
           {DIFFICULTIES.map((diff) => {
             const active = diff.id === difficultyId;
             const rec = bestSave.records[diff.id];
@@ -1251,10 +1251,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         </div>
 
         {/* Main Content Area: Board (left) + Control & Stats Sidebar (right) */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2.5 p-2.5 sm:p-3 overflow-y-auto md:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto md:overflow-hidden">
           {/* Card Board Arena */}
           <div
-            className={`relative flex-1 min-w-0 flex flex-col items-center justify-center border-2 bg-gradient-to-br p-2.5 sm:p-3 ${difficulty.boardTintClass}`}
+            className={`relative flex-1 min-w-0 flex flex-col items-center justify-center border-2 bg-gradient-to-br p-2 sm:p-2.5 ${difficulty.boardTintClass}`}
           >
             {/* Peek Active Banner */}
             {isPeeking && (
@@ -1523,23 +1523,23 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           </div>
 
           {/* Right HUD & Skill Panel */}
-          <div className="w-full md:w-[238px] shrink-0 flex flex-col gap-2.5">
+          <div className="w-full md:w-[238px] shrink-0 flex flex-col gap-2">
             {/* Live Match Stats */}
-            <div className="px-card p-3 space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="border-2 border-sky-400/40 bg-[#0d1f36] px-2.5 py-2">
+            <div className="px-card p-2.5 space-y-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="border-2 border-sky-400/40 bg-[#0d1f36] px-2 py-1.5">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-sky-300/85">
                     <Clock className="w-3 h-3" /> 用时
                   </div>
-                  <div className="text-base font-extrabold font-mono text-sky-100 mt-0.5">
+                  <div className="text-sm font-extrabold font-mono text-sky-100 mt-0.5">
                     {formatTime(elapsedSec)}
                   </div>
                 </div>
-                <div className="border-2 border-amber-400/40 bg-[#2a1909] px-2.5 py-2">
+                <div className="border-2 border-amber-400/40 bg-[#2a1909] px-2 py-1.5">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-amber-300/85">
                     <Zap className="w-3 h-3" /> 翻牌步数
                   </div>
-                  <div className="text-base font-extrabold font-mono text-amber-100 mt-0.5">
+                  <div className="text-sm font-extrabold font-mono text-amber-100 mt-0.5">
                     {moves}
                   </div>
                 </div>
@@ -1562,7 +1562,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               </div>
 
               {/* Combo Streak & Score */}
-              <div className="flex items-center justify-between border-2 border-fuchsia-400/40 bg-[#280f36] px-2.5 py-2">
+              <div className="flex items-center justify-between border-2 border-fuchsia-400/40 bg-[#280f36] px-2 py-1.5">
                 <div>
                   <div className="flex items-center gap-1 text-[10px] font-bold text-fuchsia-200/85">
                     <Flame className="w-3 h-3 text-orange-400" /> 连击倍率
@@ -1588,8 +1588,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             </div>
 
             {/* Peek Vision Skill Card */}
-            <div className="px-card border-cyan-400/50 bg-[#0d1f38] p-3">
-              <div className="flex items-center justify-between mb-1.5">
+            <div className="px-card border-cyan-400/50 bg-[#0d1f38] p-2.5">
+              <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-100">
                   <Eye className="w-3.5 h-3.5 text-cyan-300" />
                   <span>星光透视技能</span>
@@ -1604,7 +1604,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   剩余 {peekCharges} 次
                 </span>
               </div>
-              <p className="text-[11px] text-cyan-100/75 leading-relaxed mb-2">
+              <p className="text-[11px] text-cyan-100/75 leading-snug mb-1.5">
                 短暂翻开全部未配对卡牌 <span className="font-bold text-cyan-200">1.5 秒</span>
                 ，每局免费 1 次（快捷键 <kbd className="border border-slate-600 bg-slate-800 px-1 text-[10px]">P</kbd>）。
               </p>
@@ -1612,7 +1612,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                 type="button"
                 disabled={peekCharges <= 0 || isPeeking || isBusy || status === 'won'}
                 onClick={handleActivatePeek}
-                className={`w-full inline-flex items-center justify-center gap-1.5 border-2 px-3 py-2 text-xs font-extrabold transition cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 border-2 px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   isPeeking
                     ? 'border-cyan-300 bg-cyan-900 text-cyan-100'
                     : peekCharges > 0 && status !== 'won'
@@ -1630,7 +1630,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             </div>
 
             {/* Star Target & Difficulty Best Record */}
-            <div className="px-card p-3 space-y-2 text-[11px]">
+            <div className="px-card p-2.5 space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 font-extrabold text-amber-200">
                   <Star className="w-3.5 h-3.5 text-amber-300" />

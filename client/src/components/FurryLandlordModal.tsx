@@ -10,12 +10,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { EDITION } from '../lib/editionConfig';
 
@@ -28,7 +28,7 @@ export type ArenaId = 'teahouse' | 'parlor' | 'champion';
 export interface ArenaConfig {
   id: ArenaId;
   name: string;
-  emoji: string;
+  icon: PixelUiIconName;
   subtitle: string;
   baseStake: number;
   stars: number;
@@ -43,7 +43,7 @@ const ARENA_CONFIGS: readonly ArenaConfig[] = [
   {
     id: 'teahouse',
     name: '初级茶馆',
-    emoji: '🍵',
+    icon: 'star',
     subtitle: '轻松惬意 · 新手友好',
     baseStake: 10,
     stars: 1,
@@ -56,7 +56,7 @@ const ARENA_CONFIGS: readonly ArenaConfig[] = [
   {
     id: 'parlor',
     name: '精英牌局',
-    emoji: '🏮',
+    icon: 'trophy',
     subtitle: '策略博弈 · 农民协作',
     baseStake: 25,
     stars: 2,
@@ -69,7 +69,7 @@ const ARENA_CONFIGS: readonly ArenaConfig[] = [
   {
     id: 'champion',
     name: '雀神擂台',
-    emoji: '👑',
+    icon: 'crown',
     subtitle: '高倍狂欢 · 炸弹连天',
     baseStake: 45,
     stars: 3,
@@ -129,7 +129,6 @@ interface SeatMeta {
   seat: SeatIndex;
   name: string;
   title: string;
-  emoji: string;
   avatarBg: string;
 }
 
@@ -138,7 +137,7 @@ interface BannerVfx {
   kind: 'bomb' | 'rocket' | 'plane' | 'straight' | 'doubleStraight' | 'fourTwo' | 'spring';
   title: string;
   subtitle: string;
-  emoji: string;
+  icon: PixelUiIconName;
   actorName: string;
   shake: boolean;
 }
@@ -190,7 +189,6 @@ const AI_RIGHT_META: SeatMeta = {
   seat: 1,
   name: '豪爽棕熊·大壮',
   title: '铁掌牌豪',
-  emoji: '🐻',
   avatarBg: 'from-amber-700 to-amber-900',
 };
 
@@ -198,7 +196,6 @@ const AI_LEFT_META: SeatMeta = {
   seat: 2,
   name: '算盘狐·小九',
   title: '锦囊妙算',
-  emoji: '🦊',
   avatarBg: 'from-orange-600 to-rose-800',
 };
 
@@ -1220,7 +1217,7 @@ function PlayingCardView({
             <span className={`text-[10px] font-black leading-none ${colorClass}`}>
               {card.rank === 17 ? '大' : '小'}
             </span>
-            <span className="text-[11px] leading-none">{card.rank === 17 ? '👑' : '🃏'}</span>
+            <PixelUiIcon name={card.rank === 17 ? 'crown' : 'star'} size={11} />
           </>
         ) : (
           <>
@@ -1255,7 +1252,11 @@ function PlayingCardView({
           )}
         </div>
         <div className={`self-center text-xl leading-none ${colorClass}`}>
-          {isJoker ? (card.rank === 17 ? '👑' : '🎭') : card.suit}
+          {isJoker ? (
+            <PixelUiIcon name={card.rank === 17 ? 'crown' : 'star'} size={18} />
+          ) : (
+            card.suit
+          )}
         </div>
       </div>
     );
@@ -1305,8 +1306,8 @@ function PlayingCardView({
               card.rank === 17 ? 'text-rose-500' : 'text-slate-700'
             }`}
           >
-            <span className="text-2xl sm:text-3xl">{card.rank === 17 ? '👑' : '🃏'}</span>
-            <span className="text-[9px] font-bold tracking-widest opacity-80">JOKER</span>
+            <PixelUiIcon name={card.rank === 17 ? 'crown' : 'star'} size={26} />
+            <span className="mt-0.5 text-[9px] font-bold tracking-widest opacity-80">JOKER</span>
           </div>
         ) : (
           <span className={`text-2xl opacity-90 sm:text-3xl ${colorClass}`}>{card.suit}</span>
@@ -1335,8 +1336,8 @@ function CardBackMini({ count }: { count: number }) {
   return (
     <div className="flex items-center gap-1.5">
       <div className="relative flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 via-red-800 to-amber-900 shadow-[2px_2px_0_0_rgba(16,8,4,0.65)]">
-        <div className="flex h-8 w-5 items-center justify-center border border-amber-200/50 bg-red-950/50 text-xs">
-          🐾
+        <div className="flex h-8 w-5 items-center justify-center border border-amber-200/50 bg-red-950/50">
+          <PixelUiIcon name="paw" size={12} />
         </div>
       </div>
       <div className="flex flex-col">
@@ -1357,16 +1358,21 @@ function CardBackMini({ count }: { count: number }) {
   );
 }
 
-const VFX_PARTICLES = [
-  { left: '12%', top: '28%', delay: '0ms', emoji: '✨' },
-  { left: '24%', top: '65%', delay: '60ms', emoji: '💥' },
-  { left: '36%', top: '20%', delay: '120ms', emoji: '⭐' },
-  { left: '50%', top: '16%', delay: '40ms', emoji: '🔥' },
-  { left: '65%', top: '22%', delay: '90ms', emoji: '✨' },
-  { left: '78%', top: '62%', delay: '140ms', emoji: '💫' },
-  { left: '86%', top: '30%', delay: '70ms', emoji: '🌟' },
-  { left: '42%', top: '74%', delay: '110ms', emoji: '⚡' },
-  { left: '58%', top: '72%', delay: '50ms', emoji: '✨' },
+const VFX_PARTICLES: ReadonlyArray<{
+  left: string;
+  top: string;
+  delay: string;
+  icon: PixelUiIconName;
+}> = [
+  { left: '12%', top: '28%', delay: '0ms', icon: 'sparkle' },
+  { left: '24%', top: '65%', delay: '60ms', icon: 'firework' },
+  { left: '36%', top: '20%', delay: '120ms', icon: 'star' },
+  { left: '50%', top: '16%', delay: '40ms', icon: 'crown' },
+  { left: '65%', top: '22%', delay: '90ms', icon: 'sparkle' },
+  { left: '78%', top: '62%', delay: '140ms', icon: 'star' },
+  { left: '86%', top: '30%', delay: '70ms', icon: 'firework' },
+  { left: '42%', top: '74%', delay: '110ms', icon: 'sparkle' },
+  { left: '58%', top: '72%', delay: '50ms', icon: 'star' },
 ];
 
 function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
@@ -1396,22 +1402,27 @@ function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
       {VFX_PARTICLES.map((p, idx) => (
         <span
           key={idx}
-          className="landlord-particle absolute text-2xl sm:text-3xl"
+          className="landlord-particle absolute"
           style={{ left: p.left, top: p.top, animationDelay: p.delay }}
         >
-          {banner.kind === 'rocket'
-            ? idx % 2 === 0
-              ? '🚀'
-              : '🌟'
-            : banner.kind === 'bomb'
-              ? idx % 2 === 0
-                ? '💥'
-                : '🔥'
-              : banner.kind === 'plane'
+          <PixelUiIcon
+            name={
+              banner.kind === 'rocket'
                 ? idx % 2 === 0
-                  ? '✈️'
-                  : '💨'
-                : p.emoji}
+                  ? 'firework'
+                  : 'crown'
+                : banner.kind === 'bomb'
+                  ? idx % 2 === 0
+                    ? 'firework'
+                    : 'sword'
+                  : banner.kind === 'plane'
+                    ? idx % 2 === 0
+                      ? 'sparkle'
+                      : 'star'
+                    : p.icon
+            }
+            size={24}
+          />
         </span>
       ))}
 
@@ -1420,9 +1431,9 @@ function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
         className={`landlord-banner-pop relative flex flex-col items-center border-2 bg-gradient-to-r px-8 py-3.5 text-center shadow-[6px_6px_0_0_rgba(12,6,4,0.8)] ${themeMap[banner.kind]}`}
       >
         <div className="flex items-center gap-2 text-2xl font-black tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.85)] sm:text-3xl">
-          <span>{banner.emoji}</span>
+          <PixelUiIcon name={banner.icon} size={26} />
           <span>{banner.title}</span>
-          <span>{banner.emoji}</span>
+          <PixelUiIcon name={banner.icon} size={26} />
         </div>
         <div className="mt-1 border border-[#2a170b] bg-black/55 px-3 py-0.5 text-xs font-bold text-amber-100">
           {banner.actorName} · {banner.subtitle}
@@ -1501,23 +1512,18 @@ export function FurryLandlordModal({
     [arenaId]
   );
 
-  const playerSpeciesEmoji = useMemo(() => {
-    return SPECIES_OPTIONS.find((s) => s.id === character.species)?.emoji ?? '🦊';
-  }, [character.species]);
-
   const seatMetas = useMemo<[SeatMeta, SeatMeta, SeatMeta]>(
     () => [
       {
         seat: 0,
         name: character.nickname || '东东旅人',
         title: '牌桌主角',
-        emoji: playerSpeciesEmoji,
         avatarBg: 'from-emerald-600 to-teal-800',
       },
       AI_RIGHT_META,
       AI_LEFT_META,
     ],
-    [character.nickname, playerSpeciesEmoji]
+    [character.nickname]
   );
 
   const clearTimers = useCallback(() => {
@@ -1548,13 +1554,13 @@ export function FurryLandlordModal({
       kind: BannerVfx['kind'],
       title: string,
       subtitle: string,
-      emoji: string,
+      icon: PixelUiIconName,
       actorName: string,
       shake = false
     ) => {
       vfxIdRef.current += 1;
       const id = vfxIdRef.current;
-      setVfxBanner({ id, kind, title, subtitle, emoji, actorName, shake });
+      setVfxBanner({ id, kind, title, subtitle, icon, actorName, shake });
       if (shake) {
         setTableShaking(true);
         schedule(() => setTableShaking(false), 520);
@@ -1656,7 +1662,7 @@ export function FurryLandlordModal({
 
       soundEngine.playDoorOpen();
       const arenaObj = ARENA_CONFIGS.find((a) => a.id === activeArena) ?? ARENA_CONFIGS[0];
-      flashToast(`🃏 ${arenaObj.emoji} ${arenaObj.name} 发牌完成！请叫分抢地主`, 2400);
+      flashToast(`✦ ${arenaObj.name} 发牌完成！请叫分抢地主`, 2400);
     },
     [arenaId, clearTimers, flashToast]
   );
@@ -1689,11 +1695,11 @@ export function FurryLandlordModal({
       setPhase('playing');
 
       const bubbles: [string | null, string | null, string | null] = [null, null, null];
-      bubbles[winnerSeat] = `👑 拿下地主！(${finalBid}分)`;
+      bubbles[winnerSeat] = `★ 拿下地主！(${finalBid}分)`;
       setSeatBubbles(bubbles);
 
       soundEngine.playHeal();
-      flashToast(`👑 ${seatMetas[winnerSeat].name} 成为地主（${finalBid}分），获得 3 张底牌！`, 2600);
+      flashToast(`★ ${seatMetas[winnerSeat].name} 成为地主（${finalBid}分），获得 3 张底牌！`, 2600);
     },
     [flashToast, seatMetas]
   );
@@ -1826,9 +1832,9 @@ export function FurryLandlordModal({
       if (springType !== 'none') {
         triggerVfx(
           'spring',
-          springType === 'spring' ? '🌸 春天大满贯 ×2！' : '⚡ 绝地反春 ×2！',
+          springType === 'spring' ? '春天大满贯 ×2！' : '绝地反春 ×2！',
           '全场翻倍狂欢！',
-          springType === 'spring' ? '🌸' : '⚡',
+          springType === 'spring' ? 'spring' : 'firework',
           seatMetas[winnerSeat].name,
           true
         );
@@ -1889,14 +1895,14 @@ export function FurryLandlordModal({
       nextTablePlays[seat] = sortCardsDesc(cardsToPlay);
 
       const nextBubbles: [string | null, string | null, string | null] = [...seatBubbles];
-      if (ev.type === 'rocket') nextBubbles[seat] = '🚀 王炸！谁敢接招！';
-      else if (ev.type === 'bomb') nextBubbles[seat] = '💣 炸弹翻倍！';
+      if (ev.type === 'rocket') nextBubbles[seat] = '★ 王炸！谁敢接招！';
+      else if (ev.type === 'bomb') nextBubbles[seat] = '▲ 炸弹翻倍！';
       else if (ev.type === 'plane' || ev.type === 'planeSingle' || ev.type === 'planePair')
-        nextBubbles[seat] = '✈️ 飞机起飞咯！';
-      else if (ev.type === 'straight') nextBubbles[seat] = '🌈 顺子一条龙！';
-      else if (ev.type === 'doubleStraight') nextBubbles[seat] = '✨ 连对压境！';
-      else if (nextHands[seat].length === 1) nextBubbles[seat] = '⚠️ 只剩最后一张啦！';
-      else if (nextHands[seat].length === 2) nextBubbles[seat] = '⚡ 还剩两张牌！';
+        nextBubbles[seat] = '✦ 飞机起飞咯！';
+      else if (ev.type === 'straight') nextBubbles[seat] = '✦ 顺子一条龙！';
+      else if (ev.type === 'doubleStraight') nextBubbles[seat] = '✦ 连对压境！';
+      else if (nextHands[seat].length === 1) nextBubbles[seat] = '▲ 只剩最后一张啦！';
+      else if (nextHands[seat].length === 2) nextBubbles[seat] = '◆ 还剩两张牌！';
       else nextBubbles[seat] = ev.label;
 
       setHands(nextHands);
@@ -1917,31 +1923,31 @@ export function FurryLandlordModal({
       if (ev.type === 'rocket') {
         soundEngine.playHit();
         soundEngine.playSecretUnlock();
-        triggerVfx('rocket', '🚀 王炸降临！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, '🚀', actorName, true);
+        triggerVfx('rocket', '王炸降临！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, 'crown', actorName, true);
         koiRef.current?.explosion(0.5, 0.5, '#f97316', 1.35);
         koiRef.current?.electricHit(0.5, 0.48, '#38bdf8', 10);
       } else if (ev.type === 'bomb') {
         soundEngine.playHit();
         soundEngine.playDash();
-        triggerVfx('bomb', '💣 超级炸弹！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, '💣', actorName, true);
+        triggerVfx('bomb', '超级炸弹！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, 'firework', actorName, true);
         koiRef.current?.explosion(0.5, 0.5, '#f97316', 1.35);
         koiRef.current?.electricHit(0.5, 0.48, '#38bdf8', 10);
       } else if (ev.type === 'plane' || ev.type === 'planeSingle' || ev.type === 'planePair') {
         soundEngine.playJump();
         soundEngine.playDoorOpen();
-        triggerVfx('plane', '✈️ 飞机起飞！', ev.label, '✈️', actorName, false);
+        triggerVfx('plane', '飞机起飞！', ev.label, 'sparkle', actorName, false);
         koiRef.current?.burst(0.5, 0.52, '#facc15', { count: 16, kind: 'slashSpark', withPaw: true });
       } else if (ev.type === 'straight') {
         soundEngine.playJump();
-        triggerVfx('straight', '🌈 顺子出击！', ev.label, '🌈', actorName, false);
+        triggerVfx('straight', '顺子出击！', ev.label, 'star', actorName, false);
         koiRef.current?.burst(0.5, 0.52, '#facc15', { count: 16, kind: 'slashSpark', withPaw: true });
       } else if (ev.type === 'doubleStraight') {
         soundEngine.playJump();
-        triggerVfx('doubleStraight', '✨ 超级连对！', ev.label, '✨', actorName, false);
+        triggerVfx('doubleStraight', '超级连对！', ev.label, 'sparkle', actorName, false);
         koiRef.current?.burst(0.5, 0.52, '#facc15', { count: 16, kind: 'slashSpark', withPaw: true });
       } else if (ev.type === 'fourTwoSingle' || ev.type === 'fourTwoPair') {
         soundEngine.playDash();
-        triggerVfx('fourTwo', '⚡ 四带二连击！', ev.label, '⚡', actorName, false);
+        triggerVfx('fourTwo', '四带二连击！', ev.label, 'sword', actorName, false);
         koiRef.current?.burst(0.5, 0.55, '#38bdf8', { count: 7, kind: 'starGlint' });
       } else {
         soundEngine.playSlash();
@@ -2149,7 +2155,7 @@ export function FurryLandlordModal({
     setHintIndex(idx + 1);
     soundEngine.playClick();
     flashToast(
-      `💡 智能提示 (${idx + 1}/${playerHintOptions.length})：${suggestion.eval.label}`,
+      `✦ 智能提示 (${idx + 1}/${playerHintOptions.length})：${suggestion.eval.label}`,
       1600
     );
   };
@@ -2164,7 +2170,7 @@ export function FurryLandlordModal({
       soundEngine.playLampSwitch(false);
       flashToast(
         lastPlay
-          ? `所选牌型无法压过「${lastPlay.label}」，试试点「💡 提示」！`
+          ? `所选牌型无法压过「${lastPlay.label}」，试试点「智能提示」！`
           : '所选牌组合不符合斗地主牌型规则哦！',
         2000
       );
@@ -2261,7 +2267,10 @@ export function FurryLandlordModal({
             {/* Live Stake & Multiplier HUD */}
             {phase !== 'lobby' && (
               <div className="px-plate py-1 text-xs">
-                <span className="text-amber-200">底分 {arena.baseStake}🍯</span>
+                <span className="inline-flex items-center gap-0.5 text-amber-200">
+                  <span>底分 {arena.baseStake}</span>
+                  <PixelUiIcon name="honey" size={11} />
+                </span>
                 <span className="text-amber-500/70">|</span>
                 <span className="text-sky-200">叫分 {highestBid || '-'}分</span>
                 <span className="text-amber-500/70">|</span>
@@ -2335,21 +2344,30 @@ export function FurryLandlordModal({
             <div className="flex items-start justify-between gap-3">
               <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
-                  <div className="font-black text-amber-300">🃏 牌点大小</div>
+                  <div className="flex items-center gap-1 font-black text-amber-300">
+                    <PixelUiIcon name="star" size={12} />
+                    <span>牌点大小</span>
+                  </div>
                   <p className="mt-0.5 leading-relaxed text-amber-100/80">
                     大王 &gt; 小王 &gt; 2 &gt; A &gt; K &gt; Q &gt; J &gt; 10 ... &gt; 3。点击或拖动可多选牌面。
                   </p>
                 </div>
                 <div>
-                  <div className="font-black text-emerald-300">🔥 完整牌型</div>
+                  <div className="flex items-center gap-1 font-black text-emerald-300">
+                    <PixelUiIcon name="sparkle" size={12} />
+                    <span>完整牌型</span>
+                  </div>
                   <p className="mt-0.5 leading-relaxed text-amber-100/80">
                     单张、对子、三不带、三带一/对、顺子(5+)、连对(3+对)、飞机(不带/带单/带对)、四带二(单/对)、炸弹(×2)、王炸(×2)。
                   </p>
                 </div>
                 <div>
-                  <div className="font-black text-rose-300">🍯 结算公式</div>
+                  <div className="flex items-center gap-1 font-black text-rose-300">
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>结算公式</span>
+                  </div>
                   <p className="mt-0.5 leading-relaxed text-amber-100/80">
-                    底分 × 叫分 × 炸弹倍率(每个×2) × 春天(×2) × 身份(地主×2 / 农民×1)。随时可按「💡 智能提示」循环推荐最优出牌！
+                    底分 × 叫分 × 炸弹倍率(每个×2) × 春天(×2) × 身份(地主×2 / 农民×1)。随时可按「智能提示」循环推荐最优出牌！
                   </p>
                 </div>
               </div>
@@ -2368,9 +2386,9 @@ export function FurryLandlordModal({
         {/* MAIN BODY: LOBBY OR ACTIVE CARD TABLE                               */}
         {/* =================================================================== */}
         {phase === 'lobby' ? (
-          <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-5 sm:p-6">
+          <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-3.5 sm:p-4">
             {/* Welcome Banner */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-4 py-3 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3.5 py-2.5 shadow-[4px_4px_0_0_rgba(12,6,4,0.65)]">
               <div className="flex items-center gap-3">
                 <PixelArcadeCartridgeIcon id="landlord" size={32} className="!h-12 !w-12" />
                 <div>
@@ -2397,21 +2415,25 @@ export function FurryLandlordModal({
                 <div className="px-plate py-1.5 text-xs">
                   <span>今日战绩 {sessionStats.wins}/{sessionStats.games}胜</span>
                   {sessionStats.streak >= 2 && (
-                    <span className="text-amber-300">🔥 {sessionStats.streak}连胜</span>
+                    <span className="inline-flex items-center gap-0.5 text-amber-300">
+                      <Flame className="h-3.5 w-3.5" />
+                      <span>{sessionStats.streak}连胜</span>
+                    </span>
                   )}
                   <span
-                    className={
+                    className={`inline-flex items-center gap-0.5 ${
                       sessionStats.netCoins >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                    }
+                    }`}
                   >
-                    盈亏 {sessionStats.netCoins >= 0 ? `+${sessionStats.netCoins}` : sessionStats.netCoins}🍯
+                    <span>盈亏 {sessionStats.netCoins >= 0 ? `+${sessionStats.netCoins}` : sessionStats.netCoins}</span>
+                    <PixelUiIcon name="honey" size={11} />
                   </span>
                 </div>
               )}
             </div>
 
             {/* 3 Progressive Difficulty Arena Cards */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {ARENA_CONFIGS.map((item) => {
                 const isSelected = arenaId === item.id;
                 return (
@@ -2490,11 +2512,11 @@ export function FurryLandlordModal({
             </div>
 
             {/* Start CTA */}
-            <div className="mt-6 flex flex-col items-center gap-2">
+            <div className="mt-4 flex flex-col items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => startNewMatch(arenaId)}
-                className="stardew-btn flex items-center gap-2.5 px-10 py-3.5 text-base font-black tracking-wide sm:text-lg"
+                className="stardew-btn flex items-center gap-2.5 px-8 py-2.5 text-base font-black tracking-wide sm:text-lg"
               >
                 <PixelUiIcon
                   name={arena.id === 'champion' ? 'crown' : arena.id === 'parlor' ? 'trophy' : 'star'}
@@ -2518,16 +2540,16 @@ export function FurryLandlordModal({
           /* ================================================================= */
           /* ACTIVE FELT CARD TABLE                                            */
           /* ================================================================= */
-          <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-3 sm:p-4">
+          <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5">
             {/* Subtle decorative table felt border */}
-            <div className="pointer-events-none absolute inset-2.5 border-2 border-amber-300/20" />
+            <div className="pointer-events-none absolute inset-2 border-2 border-amber-300/20" />
 
             {/* Full-Table Dramatic VFX Banner Overlay */}
             <DramaticVfxOverlay banner={vfxBanner} />
 
             {/* Floating Toast Notification */}
             {toastMsg && (
-              <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1.5 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412]">
+              <div className="pointer-events-none absolute left-1/2 top-2.5 z-30 -translate-x-1/2 border-2 border-amber-300 bg-[#1a110a]/94 px-4 py-1 text-xs font-bold text-amber-100 shadow-[4px_4px_0_0_#070412]">
                 {toastMsg}
               </div>
             )}
@@ -2536,9 +2558,10 @@ export function FurryLandlordModal({
             {/* TOP ROW: 3 LANDLORD BOTTOM CARDS (底牌)                         */}
             {/* --------------------------------------------------------------- */}
             <div className="relative z-10 flex items-center justify-center">
-              <div className="flex items-center gap-3 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-4 py-1.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.6)]">
-                <span className="text-xs font-black text-amber-200/90">
-                  {bottomRevealed ? '👑 地主底牌' : '🎴 神秘底牌'}
+              <div className="flex items-center gap-2.5 border-2 border-[var(--px-ink)] bg-[#0b231b]/90 px-3.5 py-1 shadow-[3px_3px_0_0_rgba(10,6,4,0.6)]">
+                <span className="inline-flex items-center gap-1 text-xs font-black text-amber-200/90">
+                  <PixelUiIcon name={bottomRevealed ? 'crown' : 'lock'} size={13} />
+                  <span>{bottomRevealed ? '地主底牌' : '神秘底牌'}</span>
                 </span>
                 <div className="flex items-center gap-1.5">
                   {bottomCards.map((c, idx) =>
@@ -2547,9 +2570,9 @@ export function FurryLandlordModal({
                     ) : (
                       <div
                         key={idx}
-                        className="flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 to-amber-900 text-xs shadow-[2px_2px_0_0_rgba(12,6,4,0.6)]"
+                        className="flex h-11 w-8 items-center justify-center border-2 border-[#2a170b] bg-gradient-to-br from-rose-700 to-amber-900 shadow-[2px_2px_0_0_rgba(12,6,4,0.6)]"
                       >
-                        🐾
+                        <PixelUiIcon name="paw" size={14} />
                       </div>
                     )
                   )}
@@ -2567,11 +2590,11 @@ export function FurryLandlordModal({
             {/* --------------------------------------------------------------- */}
             {/* MIDDLE ROW: LEFT AI · CENTER TRICK ARENA · RIGHT AI             */}
             {/* --------------------------------------------------------------- */}
-            <div className="relative z-10 my-2 grid flex-1 grid-cols-12 items-center gap-2">
-              {/* LEFT AI: Seat 2 (🦊 算盘狐·小九) */}
+            <div className="relative z-10 my-1 grid flex-1 grid-cols-12 items-center gap-2 min-h-0">
+              {/* LEFT AI: Seat 2 (算盘狐·小九) */}
               <div className="col-span-4 flex flex-col items-start gap-2 sm:col-span-3">
                 <div
-                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 p-2.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
+                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 p-2 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 2 && phase !== 'settled'
                       ? 'border-amber-400 shadow-[4px_4px_0_0_#2a170b]'
                       : 'border-[var(--px-ink)]'
@@ -2595,12 +2618,20 @@ export function FurryLandlordModal({
                       <div className="truncate text-xs font-black text-amber-100">
                         {seatMetas[2].name}
                       </div>
-                      <div className="text-[10px] font-bold text-amber-300/80">
-                        {landlordSeat === null
-                          ? seatMetas[2].title
-                          : landlordSeat === 2
-                            ? '👑 地主'
-                            : '🌾 农民'}
+                      <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300/80">
+                        {landlordSeat === null ? (
+                          seatMetas[2].title
+                        ) : landlordSeat === 2 ? (
+                          <>
+                            <PixelUiIcon name="crown" size={10} />
+                            <span>地主</span>
+                          </>
+                        ) : (
+                          <>
+                            <PixelUiIcon name="spring" size={10} />
+                            <span>农民</span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2670,9 +2701,10 @@ export function FurryLandlordModal({
                 {/* Player's Last Played Cards (Bottom Center) */}
                 <div className="flex min-h-[76px] w-full items-center justify-center">
                   {phase === 'bidding' ? (
-                    <div className="border-2 border-amber-400/70 bg-[#0b231b]/92 px-4 py-2 text-center shadow-[3px_3px_0_0_#1a0f08]">
-                      <div className="text-xs font-black text-amber-200">
-                        📣 叫地主阶段 · 当前最高分：{highestBid} 分
+                    <div className="border-2 border-amber-400/70 bg-[#0b231b]/92 px-4 py-1.5 text-center shadow-[3px_3px_0_0_#1a0f08]">
+                      <div className="inline-flex items-center gap-1 text-xs font-black text-amber-200">
+                        <PixelUiIcon name="crown" size={12} />
+                        <span>叫地主阶段 · 当前最高分：{highestBid} 分</span>
                       </div>
                       <div className="mt-0.5 text-[11px] text-emerald-200/85">
                         {currentTurn === 0
@@ -2703,10 +2735,10 @@ export function FurryLandlordModal({
                 </div>
               </div>
 
-              {/* RIGHT AI: Seat 1 (🐻 豪爽棕熊·大壮) */}
+              {/* RIGHT AI: Seat 1 (豪爽棕熊·大壮) */}
               <div className="col-span-4 flex flex-col items-end gap-2 sm:col-span-3">
                 <div
-                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 p-2.5 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
+                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 border-2 bg-[#0a221a]/90 p-2 shadow-[3px_3px_0_0_rgba(10,6,4,0.65)] transition ${
                     currentTurn === 1 && phase !== 'settled'
                       ? 'border-amber-400 shadow-[4px_4px_0_0_#2a170b]'
                       : 'border-[var(--px-ink)]'
@@ -2730,12 +2762,20 @@ export function FurryLandlordModal({
                       <div className="truncate text-xs font-black text-amber-100">
                         {seatMetas[1].name}
                       </div>
-                      <div className="text-[10px] font-bold text-amber-300/80">
-                        {landlordSeat === null
-                          ? seatMetas[1].title
-                          : landlordSeat === 1
-                            ? '👑 地主'
-                            : '🌾 农民'}
+                      <div className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300/80">
+                        {landlordSeat === null ? (
+                          seatMetas[1].title
+                        ) : landlordSeat === 1 ? (
+                          <>
+                            <PixelUiIcon name="crown" size={10} />
+                            <span>地主</span>
+                          </>
+                        ) : (
+                          <>
+                            <PixelUiIcon name="spring" size={10} />
+                            <span>农民</span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2761,15 +2801,15 @@ export function FurryLandlordModal({
             {/* --------------------------------------------------------------- */}
             {/* BOTTOM SECTION: CONTROLS + PLAYER INFO + INTERACTIVE HAND       */}
             {/* --------------------------------------------------------------- */}
-            <div className="relative z-20 flex flex-col gap-2.5 pt-1">
+            <div className="relative z-20 flex flex-col gap-1.5 pt-0.5">
               {/* Action Controls Bar */}
-              <div className="flex min-h-[44px] flex-wrap items-center justify-center gap-2">
+              <div className="flex min-h-[38px] flex-wrap items-center justify-center gap-2">
                 {phase === 'bidding' && isPlayerTurn && (
                   <>
                     <button
                       type="button"
                       onClick={() => handleBidAction(0, 0)}
-                      className="px-btn px-4 py-2 text-sm"
+                      className="px-btn px-4 py-1.5 text-sm"
                     >
                       不叫
                     </button>
@@ -2781,7 +2821,7 @@ export function FurryLandlordModal({
                           type="button"
                           disabled={disabled}
                           onClick={() => handleBidAction(0, score)}
-                          className={`px-btn px-5 py-2 text-sm ${
+                          className={`px-btn px-4 py-1.5 text-sm ${
                             disabled
                               ? 'cursor-not-allowed opacity-35'
                               : score === 3
@@ -2789,7 +2829,14 @@ export function FurryLandlordModal({
                                 : ''
                           }`}
                         >
-                          {score === 3 ? '👑 叫 3 分' : `叫 ${score} 分`}
+                          {score === 3 ? (
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name="crown" size={13} />
+                              <span>叫 3 分</span>
+                            </span>
+                          ) : (
+                            `叫 ${score} 分`
+                          )}
                         </button>
                       );
                     })}
@@ -2803,7 +2850,7 @@ export function FurryLandlordModal({
                       type="button"
                       disabled={!canPass}
                       onClick={() => executePass(0)}
-                      className={`px-btn px-4 py-2 text-sm ${
+                      className={`px-btn px-4 py-1.5 text-sm ${
                         canPass
                           ? ''
                           : 'cursor-not-allowed opacity-35'
@@ -2816,7 +2863,7 @@ export function FurryLandlordModal({
                     <button
                       type="button"
                       onClick={handleSmartHint}
-                      className={`px-btn px-4 py-2 text-sm ${
+                      className={`px-btn px-4 py-1.5 text-sm ${
                         arena.hintHighlight ? 'px-btn-accent animate-pulse' : ''
                       }`}
                     >
@@ -2837,7 +2884,7 @@ export function FurryLandlordModal({
                           soundEngine.playClick();
                           setSelectedIds(new Set());
                         }}
-                        className="px-btn px-3 py-2 text-xs"
+                        className="px-btn px-3 py-1.5 text-xs"
                       >
                         重选
                       </button>
@@ -2848,7 +2895,7 @@ export function FurryLandlordModal({
                       type="button"
                       disabled={!selectedEval}
                       onClick={handlePlayerPlayClick}
-                      className={`px-btn px-5 py-2 text-sm ${
+                      className={`px-btn px-5 py-1.5 text-sm ${
                         selectedEval
                           ? selectedEval.isBombLike
                             ? 'bg-rose-600 text-white'
@@ -2859,7 +2906,7 @@ export function FurryLandlordModal({
                       {selectedEval?.isBombLike ? (
                         <Zap className="h-4 w-4" />
                       ) : (
-                        <span>🃏</span>
+                        <PixelUiIcon name="play" size={13} />
                       )}
                       <span>
                         {selectedEval ? `出牌 · ${selectedEval.label}` : '出牌'}
@@ -2869,8 +2916,9 @@ export function FurryLandlordModal({
                 )}
 
                 {phase === 'playing' && !isPlayerTurn && (
-                  <div className="px-plate px-4 py-1.5 text-xs text-amber-200">
-                    ⏳ 正在等待 {seatMetas[currentTurn].emoji} {seatMetas[currentTurn].name} 出牌...
+                  <div className="px-plate inline-flex items-center gap-1.5 px-4 py-1 text-xs text-amber-200">
+                    <PixelUiIcon name="clock" size={12} />
+                    <span>正在等待 {seatMetas[currentTurn].name} 出牌...</span>
                   </div>
                 )}
               </div>
@@ -2901,13 +2949,14 @@ export function FurryLandlordModal({
                     </span>
                     {landlordSeat !== null && (
                       <span
-                        className={`border border-[var(--px-ink)] px-2 py-0.5 text-[11px] font-black ${
+                        className={`inline-flex items-center gap-1 border border-[var(--px-ink)] px-2 py-0.5 text-[11px] font-black ${
                           landlordSeat === 0
                             ? 'bg-amber-500 text-[#3d2210]'
                             : 'bg-emerald-600 text-white'
                         }`}
                       >
-                        {landlordSeat === 0 ? '👑 地主 (×2)' : '🌾 农民'}
+                        <PixelUiIcon name={landlordSeat === 0 ? 'crown' : 'spring'} size={11} />
+                        <span>{landlordSeat === 0 ? '地主 (×2)' : '农民'}</span>
                       </span>
                     )}
                     <span className="px-plate text-xs text-amber-200">
@@ -2924,7 +2973,7 @@ export function FurryLandlordModal({
               </div>
 
               {/* Interactive Card Hand Fan */}
-              <div className="flex min-h-[126px] items-end justify-center overflow-x-auto pb-1 pt-4 sm:min-h-[136px]">
+              <div className="flex min-h-[118px] items-end justify-center overflow-x-auto pb-0.5 pt-3 sm:min-h-[126px]">
                 <div className="flex items-end justify-center px-3">
                   {playerHand.map((card, idx) => (
                     <PlayingCardView
@@ -2948,53 +2997,59 @@ export function FurryLandlordModal({
             {/* SETTLEMENT OVERLAY MODAL                                        */}
             {/* =============================================================== */}
             {phase === 'settled' && settlement && (
-              <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#090814]/88 p-4">
-                <div className="stardew-wood w-full max-w-lg p-5 text-[#3d2210]">
+              <div className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#090814]/88 p-3">
+                <div className="stardew-wood w-full max-w-lg p-4 text-[#3d2210]">
                   {/* Victory / Defeat Header */}
                   <div className="flex flex-col items-center text-center">
                     <div
-                      className={`flex h-14 w-14 items-center justify-center border-2 border-[#2a170b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.3),inset_-2px_-2px_0_rgba(12,6,4,0.45),3px_3px_0_0_#2a170b] ${
+                      className={`flex h-12 w-12 items-center justify-center border-2 border-[#2a170b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.3),inset_-2px_-2px_0_rgba(12,6,4,0.45),3px_3px_0_0_#2a170b] ${
                         settlement.playerWon
                           ? 'bg-gradient-to-br from-amber-300 to-yellow-500'
                           : 'bg-gradient-to-br from-stone-400 to-stone-600'
                       }`}
                     >
-                      <PixelUiIcon name={settlement.playerWon ? 'trophy' : 'skull'} size={32} />
+                      <PixelUiIcon name={settlement.playerWon ? 'trophy' : 'skull'} size={28} />
                     </div>
-                    <h3 className="mt-2.5 text-2xl font-black tracking-wide">
+                    <h3 className="mt-2 text-xl font-black tracking-wide">
                       {settlement.playerWon ? '大获全胜！' : '惜败一局，下把翻盘！'}
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs font-black">
-                      <span className="border-2 border-[#2a170b] bg-[#593318] px-3 py-0.5 text-amber-200">
-                        {settlement.winnerTeam === 'landlord' ? '👑 地主方胜出' : '🌾 农民方胜出'}
+                      <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#593318] px-2.5 py-0.5 text-amber-200">
+                        <PixelUiIcon name={settlement.winnerTeam === 'landlord' ? 'crown' : 'spring'} size={12} />
+                        <span>{settlement.winnerTeam === 'landlord' ? '地主方胜出' : '农民方胜出'}</span>
                       </span>
                       <span className="border-2 border-[#2a170b] bg-[#ebd1a1] px-2.5 py-0.5 text-[#593318]">
                         你的身份：{settlement.playerIsLandlord ? '地主' : '农民'}
                       </span>
                       {settlement.springType !== 'none' && (
-                        <span className="border-2 border-[#2a170b] bg-rose-600 px-2.5 py-0.5 text-white">
-                          {settlement.springType === 'spring' ? '🌸 春天 ×2' : '⚡ 反春 ×2'}
+                        <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-rose-600 px-2.5 py-0.5 text-white">
+                          <PixelUiIcon name={settlement.springType === 'spring' ? 'spring' : 'firework'} size={12} />
+                          <span>{settlement.springType === 'spring' ? '春天 ×2' : '反春 ×2'}</span>
                         </span>
                       )}
                     </div>
                   </div>
 
                   {/* Transparent Formula Breakdown */}
-                  <div className="px-card mt-4 p-3.5 text-xs">
-                    <div className="mb-2 flex items-center justify-between border-b-2 border-[#c89454] pb-1.5 font-black text-[#593318]">
+                  <div className="px-card mt-3 p-3 text-xs">
+                    <div className="mb-1.5 flex items-center justify-between border-b-2 border-[#c89454] pb-1.5 font-black text-[#593318]">
                       <span className="flex items-center gap-1">
                         <Trophy className="h-3.5 w-3.5 text-amber-600" />
                         蜜罐币结算明细
                       </span>
-                      <span>
-                        {arena.emoji} {arena.name}
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name={arena.icon} size={12} />
+                        <span>{arena.name}</span>
                       </span>
                     </div>
 
-                    <div className="space-y-1.5 font-bold">
+                    <div className="space-y-1 font-bold">
                       <div className="flex justify-between">
                         <span className="text-[#78512c]">场馆底分</span>
-                        <span>{settlement.baseStake} 🍯</span>
+                        <span className="inline-flex items-center gap-0.5">
+                          <span>{settlement.baseStake}</span>
+                          <PixelUiIcon name="honey" size={11} />
+                        </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[#78512c]">叫分倍率</span>
@@ -3022,33 +3077,36 @@ export function FurryLandlordModal({
                       </div>
                     </div>
 
-                    <div className="mt-2.5 flex items-center justify-between border-t-2 border-dashed border-[#c89454] pt-2.5 text-base font-black">
+                    <div className="mt-2 flex items-center justify-between border-t-2 border-dashed border-[#c89454] pt-2 text-base font-black">
                       <span className="text-xs font-bold text-[#78512c]">
                         {settlement.baseStake} × {settlement.bidScore} × {settlement.bombMultiplier}
                         {settlement.springMultiplier > 1 ? ` × ${settlement.springMultiplier}` : ''}
                         {settlement.roleMultiplier > 1 ? ` × ${settlement.roleMultiplier}` : ''}
                       </span>
                       <span
-                        className={
+                        className={`inline-flex items-center gap-1 ${
                           settlement.playerWon ? 'text-emerald-700' : 'text-rose-700'
-                        }
+                        }`}
                       >
-                        {settlement.actualDelta >= 0
-                          ? `+${settlement.actualDelta} 🍯`
-                          : `${settlement.actualDelta} 🍯`}
+                        <span>
+                          {settlement.actualDelta >= 0
+                            ? `+${settlement.actualDelta}`
+                            : `${settlement.actualDelta}`}
+                        </span>
+                        <PixelUiIcon name="honey" size={14} />
                       </span>
                     </div>
                   </div>
 
                   {/* Reveal Remaining AI Cards */}
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
                     {([2, 1] as SeatIndex[]).map((s) => (
                       <div
                         key={s}
                         className="border-2 border-[#2a170b] bg-[#f6e3ba] px-2.5 py-1.5"
                       >
                         <div className="font-black text-[#593318]">
-                          {seatMetas[s].emoji} {seatMetas[s].name}
+                          {seatMetas[s].name}
                           {hands[s].length === 0 ? ' (已出完)' : ` (剩${hands[s].length}张)`}
                         </div>
                         {hands[s].length > 0 && (
@@ -3070,10 +3128,13 @@ export function FurryLandlordModal({
                   </div>
 
                   {/* Current Wallet + Actions */}
-                  <div className="mt-4 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fff5db] px-3 py-2 text-xs font-black">
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fff5db] px-3 py-1.5 text-xs font-black">
                       <Crown className="h-4 w-4 text-amber-600" />
-                      <span>当前余额：{settlement.coinsAfter} 🍯</span>
+                      <span className="inline-flex items-center gap-1">
+                        <span>当前余额：{settlement.coinsAfter}</span>
+                        <PixelUiIcon name="honey" size={12} />
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -3084,16 +3145,17 @@ export function FurryLandlordModal({
                           setPhase('lobby');
                           setSettlement(null);
                         }}
-                        className="px-btn px-3.5 py-2 text-xs"
+                        className="px-btn px-3.5 py-1.5 text-xs"
                       >
                         换场馆
                       </button>
                       <button
                         type="button"
                         onClick={() => startNewMatch(arenaId)}
-                        className="stardew-btn px-5 py-2 text-sm font-black"
+                        className="stardew-btn inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-black"
                       >
-                        🃏 再来一局
+                        <PixelUiIcon name="play" size={13} />
+                        <span>再来一局</span>
                       </button>
                     </div>
                   </div>

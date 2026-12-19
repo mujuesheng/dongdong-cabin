@@ -32,6 +32,7 @@ import {
   type AuroraNpcProfile,
 } from '../lib/auroraTownScene';
 import {
+  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
   type DailyCozyActivityId,
@@ -88,6 +89,29 @@ type ActiveAuroraPanel =
   | 'npc_penguin'
   | 'npc_ranger'
   | 'npc_xiaoyu';
+
+const AURORA_BELL_DAILY_KEY = 'dongdong_daily_easter_aurora_bell_v1';
+
+function getAuroraTodayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function claimDailyAuroraBellGift(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getAuroraTodayKey();
+    if (window.localStorage.getItem(AURORA_BELL_DAILY_KEY) === today) return false;
+    window.localStorage.setItem(AURORA_BELL_DAILY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeAuroraTagText(text: string): string {
+  return text.replace(/🍯/g, ' 蜜罐币').replace(/✨/g, '✦');
+}
 
 const PET_AURORA_LINES = [
   '哇～天上的翡翠紫极光在跳舞呢！',
@@ -538,9 +562,10 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'auroraBell') {
-        // 🔔 雪松祈愿钟楼: ring the brass bell + golden acoustic waves + snow puffs falling from eaves!
-        soundEngine.playSecretUnlock();
+        // 雪松祈愿钟楼: starlight bell chime + aurora omen + once-per-day +8 蜜罐币 starlight dust gift!
+        soundEngine.playBellChime();
         bellRingAtRef.current = now;
+        const claimedDailyAurora = claimDailyAuroraBellGift();
         startPlayerAction({
           kind: 'bell_ring',
           x: 454,
@@ -551,12 +576,21 @@ export function PixelAuroraTown({
           label: '敲响雪松祈愿铜钟',
           propId: 'auroraBell',
         });
-        vfxRef.current.spawnBellWave(454, 166,'铛——雪松祈愿钟声回荡极光山谷！');
+        vfxRef.current.spawnBellWave(454, 166, '铛——雪松祈愿钟声回荡极光山谷！');
         vfxRef.current.spawnSparkBurst(454, 152, '#e0f2fe', 16);
-        koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 22 });
         const blessing =
           AURORA_BELL_BLESSINGS[Math.floor(Math.random() * AURORA_BELL_BLESSINGS.length)];
-        showToast(`${blessing}`);
+        if (claimedDailyAurora) {
+          soundEngine.playMagicSparkle();
+          const nextCoins = addTownHoneyCoins(8);
+          setCoins(nextCoins);
+          vfxRef.current.spawnFeedbackPill(454, 144, '极光星尘赠礼 +8 蜜罐币！', '#fde047');
+          koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 26, withPaw: true });
+          showToast(`✦ ${blessing}（今日极光星尘赠礼 +8 蜜罐币！）`);
+        } else {
+          koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 22 });
+          showToast(`✦ ${blessing}`);
+        }
         return;
       }
 
@@ -1562,7 +1596,7 @@ export function PixelAuroraTown({
               const isPurifiedManor = sp.id === 'snowstormManor' && manorCleared;
               const tagLabel = isPurifiedManor ? '雪松暖庄（已净化）' : sp.label;
               const tagShort = isPurifiedManor ? '雪松暖庄（已净化）' : sp.shortLabel;
-              const tagSub = isPurifiedManor ? '重温《雪松古堡密室录》' : sp.subLabel;
+              const tagSub = isPurifiedManor ? '重温《雪松古堡密室录》' : sanitizeAuroraTagText(sp.subLabel);
               const tagAccent = isPurifiedManor ? '#fbbf24' : sp.accent;
 
               const titleText = useDetail ? tagLabel : tagShort;
@@ -1911,7 +1945,7 @@ export function PixelAuroraTown({
                       onClick={() => {
                         soundEngine.playHeal();
                         setSelectedCocoa(treat);
-                        vfxRef.current.spawnFeedbackPill(216, 224, `${treat.emoji} ${treat.name}！`, '#fda4af');
+                        vfxRef.current.spawnFeedbackPill(216, 224, `✦ ${treat.name}！`, '#fda4af');
                         koiRef.current?.burst(0.5, 0.5, '#fb7185', { count: 16 });
                       }}
                       className={`px-card flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 ${
@@ -2058,6 +2092,7 @@ export function PixelAuroraTown({
           onClick={() => setActivePanel(null)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2112,6 +2147,7 @@ export function PixelAuroraTown({
           onClick={() => setActivePanel(null)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >

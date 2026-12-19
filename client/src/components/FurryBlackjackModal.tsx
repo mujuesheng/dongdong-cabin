@@ -8,12 +8,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
@@ -77,6 +77,7 @@ interface BlackjackPersistentStats {
 
 interface RoundOutcome {
   kind: OutcomeKind;
+  icon: PixelUiIconName;
   title: string;
   subtitle: string;
   netDelta: number;
@@ -90,10 +91,10 @@ const FULL_SHOE_SIZE = DECK_COUNT * 52; // 312 cards
 const RESHUFFLE_THRESHOLD = 45;
 
 const STAKE_OPTIONS: readonly { amount: number; label: string; tag: string }[] = [
-  { amount: 0, label: '免费练习局', tag: '0 🍯' },
-  { amount: 10, label: '茶点小注', tag: '10 🍯' },
-  { amount: 25, label: '雅座中注', tag: '25 🍯' },
-  { amount: 50, label: '掌柜大注', tag: '50 🍯' },
+  { amount: 0, label: '免费练习局', tag: '0 蜜罐币' },
+  { amount: 10, label: '茶点小注', tag: '10 蜜罐币' },
+  { amount: 25, label: '雅座中注', tag: '25 蜜罐币' },
+  { amount: 50, label: '掌柜大注', tag: '50 蜜罐币' },
 ];
 
 const SUITS: readonly Suit[] = ['♠', '♥', '♣', '♦'];
@@ -225,7 +226,7 @@ function pickLine(lines: readonly string[]): string {
 }
 
 // ============================================================================
-// 3. Adorable Dealer Reactions (🦊 狐狸荷官阿东)
+// 3. Adorable Dealer Reactions (狐狸荷官阿东)
 // ============================================================================
 
 const DEALER_LINES = {
@@ -452,15 +453,15 @@ function PixelPlayingCard({
   const inkColor = card.isRed ? 'text-[#dc2626]' : 'text-[#1e293b]';
   const subtleTint = card.isRed ? 'border-[#fecaca]' : 'border-[#cbd5e1]';
   const courtBadge =
-    card.rank === 'K'
-      ? '👑'
-      : card.rank === 'Q'
-        ? '🌸'
-        : card.rank === 'J'
-          ? '⚔️'
-          : card.rank === 'A'
-            ? '✦'
-            : null;
+    card.rank === 'K' ? (
+      <PixelUiIcon name="crown" size={11} />
+    ) : card.rank === 'Q' ? (
+      <PixelUiIcon name="spring" size={11} />
+    ) : card.rank === 'J' ? (
+      <PixelUiIcon name="sword" size={11} />
+    ) : card.rank === 'A' ? (
+      '✦'
+    ) : null;
 
   return (
     <div
@@ -536,12 +537,6 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const [stats, setStats] = useState<BlackjackPersistentStats>(() => loadStats());
   const [sessionNetProfit, setSessionNetProfit] = useState<number>(0);
   const [showRules, setShowRules] = useState<boolean>(false);
-
-  // Player display badge from CharacterConfig
-  const playerSpeciesEmoji = useMemo(() => {
-    const found = SPECIES_OPTIONS.find((s) => s.id === character.species);
-    return found?.emoji ?? '🐾';
-  }, [character.species]);
 
   const playerDisplayName = character.nickname?.trim() || '小镇访客';
 
@@ -661,6 +656,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       });
 
       // Audio & Dealer reaction + Outcome banner copy
+      let icon: PixelUiIconName = 'paw';
       let title = '';
       let subtitle = '';
       if (kind === 'blackjack') {
@@ -669,65 +665,73 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         koiRef.current?.burst(0.5, 0.45, '#facc15', { count: 18, kind: 'goldCoin', withPaw: true });
         setDealerMood('blackjack');
         setDealerLine(pickLine(DEALER_LINES.playerBlackjack));
-        title = '✨ 天生 21 点 · BLACKJACK! ✨';
+        icon = 'sparkle';
+        title = '天生 21 点 · BLACKJACK!';
         subtitle = isPractice
           ? '练习局也打出完美 3:2 大捷！手气旺到发烫！'
-          : `黄金 1.5× 净赚 +${netDelta} 🍯（返还 ${payout} 🍯）`;
+          : `黄金 1.5× 净赚 +${netDelta} 蜜罐币（返还 ${payout} 蜜罐币）`;
       } else if (kind === 'dealer_bust') {
         soundEngine.playHeal();
         koiRef.current?.burst(0.5, 0.5, '#facc15', { count: 16, kind: 'goldCoin', withPaw: true });
         setDealerMood('sweating');
         setDealerLine(pickLine(DEALER_LINES.dealerBust));
-        title = '🎉 荷官爆牌 · 你赢啦！';
+        icon = 'trophy';
+        title = '荷官爆牌 · 你赢啦！';
         subtitle = isPractice
           ? `你 ${pEval.total} 点 vs 阿东爆牌 ${dEval.total} 点（练习局）`
-          : `阿东爆牌 ${dEval.total} 点 · 净赚 +${netDelta} 🍯`;
+          : `阿东爆牌 ${dEval.total} 点 · 净赚 +${netDelta} 蜜罐币`;
       } else if (kind === 'win') {
         soundEngine.playHeal();
         koiRef.current?.burst(0.5, 0.5, '#facc15', { count: 16, kind: 'goldCoin', withPaw: true });
         setDealerMood('impressed');
         setDealerLine(pickLine(DEALER_LINES.playerWin));
-        title = '🏆 点数致胜 · 恭喜获胜！';
+        icon = 'crown';
+        title = '点数致胜 · 恭喜获胜！';
         subtitle = isPractice
           ? `你 ${pEval.total} 点 击败 阿东 ${dEval.total} 点（练习局）`
-          : `你 ${pEval.total} 点 > 阿东 ${dEval.total} 点 · 净赚 +${netDelta} 🍯`;
+          : `你 ${pEval.total} 点 > 阿东 ${dEval.total} 点 · 净赚 +${netDelta} 蜜罐币`;
       } else if (kind === 'push') {
         soundEngine.playLampSwitch(true);
         setDealerMood('thinking');
         setDealerLine(pickLine(DEALER_LINES.push));
-        title = '🤝 平局 · 退还筹码';
+        icon = 'shield';
+        title = '平局 · 退还筹码';
         subtitle = isPractice
           ? `双方同为 ${pEval.total} 点（练习局）`
-          : `双方同为 ${pEval.total} 点 · 原注 ${betAmount} 🍯 已完整退还`;
+          : `双方同为 ${pEval.total} 点 · 原注 ${betAmount} 蜜罐币已完整退还`;
       } else if (kind === 'bust') {
         soundEngine.playHurt();
         koiRef.current?.explosion(0.5, 0.58, '#ef4444', 0.85);
         setDealerMood('sympathy');
         setDealerLine(pickLine(DEALER_LINES.playerBust));
-        title = '💥 超过 21 点 · 爆牌了';
+        icon = 'warning';
+        title = '超过 21 点 · 爆牌了';
         subtitle = isPractice
           ? `手牌 ${pEval.total} 点爆牌（免费练习无损失）`
-          : `手牌 ${pEval.total} 点爆牌 · 损失 ${betAmount} 🍯`;
+          : `手牌 ${pEval.total} 点爆牌 · 损失 ${betAmount} 蜜罐币`;
       } else if (kind === 'dealer_blackjack') {
         soundEngine.playHurt();
         setDealerMood('happy');
         setDealerLine(pickLine(DEALER_LINES.dealerBlackjack));
-        title = '🦊 阿东天生 21 点';
+        icon = 'paw';
+        title = '阿东天生 21 点';
         subtitle = isPractice
           ? `阿东翻出 Blackjack（免费练习无损失）`
-          : `阿东天生 21 点 · 损失 ${betAmount} 🍯`;
+          : `阿东天生 21 点 · 损失 ${betAmount} 蜜罐币`;
       } else {
         soundEngine.playHurt();
         setDealerMood('happy');
         setDealerLine(pickLine(DEALER_LINES.dealerWin));
-        title = '🦊 阿东点数略高';
+        icon = 'paw';
+        title = '阿东点数略高';
         subtitle = isPractice
           ? `阿东 ${dEval.total} 点 > 你 ${pEval.total} 点（练习局）`
-          : `阿东 ${dEval.total} 点 > 你 ${pEval.total} 点 · 损失 ${betAmount} 🍯`;
+          : `阿东 ${dEval.total} 点 > 你 ${pEval.total} 点 · 损失 ${betAmount} 蜜罐币`;
       }
 
       setOutcome({
         kind,
+        icon,
         title,
         subtitle,
         netDelta,
@@ -1033,7 +1037,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       aria-modal="true"
       aria-label="福瑞幸运 21 点 · 小镇茶馆牌局"
     >
-      <div className="px-modal relative w-full max-w-4xl h-[min(94dvh,720px)] max-h-[96dvh] bg-[#2a150a] text-[#fef3c7]">
+      <div className="px-modal relative w-full max-w-4xl h-[min(95dvh,760px)] max-h-[96dvh] bg-[#2a150a] text-[#fef3c7]">
         <KoiParticleOverlay ref={koiRef} />
         {/* ================================================================ */}
         {/* 1. Cozy Tea-House Top Header Bar                                 */}
@@ -1127,9 +1131,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 2. Emerald-Felt Stardew Tea-House Blackjack Table                */}
         {/* ================================================================ */}
-        <main className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 bg-[#361a0c]">
+        <main className="flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 bg-[#361a0c]">
           <div
-            className="w-full h-full min-h-[395px] border-4 border-[#92400e] relative flex flex-col justify-between px-3.5 py-3 sm:px-5 sm:py-3.5 overflow-hidden shadow-[inset_0_0_0_2px_#221308]"
+            className="w-full h-full min-h-[340px] border-4 border-[#92400e] relative flex flex-col justify-between px-3 py-2 sm:px-4 sm:py-2.5 overflow-hidden shadow-[inset_0_0_0_2px_#221308]"
             style={{
               background:
                 'radial-gradient(ellipse at 50% 42%, #196b4d 0%, #0f4c36 58%, #093022 100%)',
@@ -1139,7 +1143,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             <div className="pointer-events-none absolute inset-2 border-2 border-[#fbbf24]/25" />
 
             {/* -------------------------------------------------------------- */}
-            {/* Top Zone: Dealer 🦊 狐狸荷官阿东 & Dealer Cards                  */}
+            {/* Top Zone: Dealer 狐狸荷官阿东 & Dealer Cards                     */}
             {/* -------------------------------------------------------------- */}
             <section className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3">
               {/* Dealer Portrait + Live Speech Bubble */}
@@ -1215,10 +1219,10 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
             {/* -------------------------------------------------------------- */}
             {/* Center Ribbon: Outcome Banner or Tea-House Felt Inscription    */}
             {/* -------------------------------------------------------------- */}
-            <section className="relative z-10 my-2 flex items-center justify-center min-h-[54px]">
+            <section className="relative z-10 my-1 flex items-center justify-center min-h-[46px]">
               {outcome ? (
                 <div
-                  className={`w-full max-w-xl border-2 px-4 py-2 text-center transition-all shadow-[3px_3px_0_rgba(0,0,0,0.55)] ${
+                  className={`w-full max-w-xl border-2 px-3.5 py-1.5 text-center transition-all shadow-[3px_3px_0_rgba(0,0,0,0.55)] ${
                     showBlackjackGold
                       ? 'bg-gradient-to-r from-[#78350f] via-[#b45309] to-[#78350f] border-[#fde047] text-[#fef9c3]'
                       : isWinOutcome
@@ -1229,7 +1233,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   }`}
                 >
                   <div className="flex items-center justify-center gap-1.5 text-sm sm:text-base font-black tracking-wide">
-                    {showBlackjackGold && <Sparkles className="w-4 h-4 text-[#fde047]" />}
+                    <PixelUiIcon name={outcome.icon} size={16} />
                     <span>{outcome.title}</span>
                     {showBlackjackGold && <Sparkles className="w-4 h-4 text-[#fde047]" />}
                   </div>
@@ -1346,7 +1350,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 3. Ante Selector & Blackjack Action Dock                         */}
         {/* ================================================================ */}
-        <section className="shrink-0 px-3.5 py-2.5 bg-[#3b1c0e] border-t-2 border-[var(--px-ink)]">
+        <section className="shrink-0 px-3.5 py-2 bg-[#3b1c0e] border-t-2 border-[var(--px-ink)]">
           {phase === 'player_turn' ? (
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
@@ -1377,7 +1381,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
                   playerHand.length !== 2
                     ? '仅限起手两张牌时双倍下注'
                     : activeBet > 0 && coins < activeBet
-                      ? `蜜罐币不足（需要额外 ${activeBet} 🍯）`
+                      ? `蜜罐币不足（需要额外 ${activeBet} 蜜罐币）`
                       : '注码翻倍，仅补 1 张牌后自动停牌'
                 }
                 className="flex-1 min-w-[160px] max-w-[240px] py-2.5 px-4 border-2 border-[#c084fc] bg-gradient-to-b from-[#9333ea] to-[#7e22ce] hover:from-[#a855f7] hover:to-[#9333ea] disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_3px_0_#2e1065] transition-transform active:translate-y-0.5 cursor-pointer"
@@ -1440,7 +1444,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         {/* ================================================================ */}
         {/* 4. Live Session Ledger, Streak Tracker & Keyboard Legend         */}
         {/* ================================================================ */}
-        <footer className="shrink-0 px-3.5 py-2 bg-[#231107] border-t border-[#78350f] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <footer className="shrink-0 px-3.5 py-1.5 bg-[#231107] border-t border-[#78350f] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-bold">
             <span className="flex items-center gap-1 text-[#fb923c]" title={`历史最高连胜：${stats.bestStreak}`}>
               <Flame className="w-3.5 h-3.5" />

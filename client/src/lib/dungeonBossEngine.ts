@@ -3066,13 +3066,78 @@ export function drawBossOrbitShieldAndAura(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // Phase 2 / Phase 3 Calamity pixel aura corners around boss
+  // Phase 2 / Phase 3 Calamity Enrage Aura Pulse (zero shadowBlur, zero per-frame allocations!)
   if (rt.phase >= 2 && rt.staggerMs <= 0) {
-    const auraCol = rt.phase === 3 ? '#f43f5e' : (en.biomeBoss?.accentColor ?? '#f59e0b');
+    const isP3 = rt.phase === 3;
+    const auraCol = isP3 ? '#f43f5e' : (en.biomeBoss?.accentColor ?? '#f59e0b');
+    const trimCol = isP3 ? '#facc15' : '#fb7185';
+    const breath = 0.5 + 0.5 * Math.sin(now * (isP3 ? 0.011 : 0.008));
     const pulse = Math.round(Math.sin(now * 0.012) * 3);
-    const rx = Math.round(en.w * 0.62) + pulse;
-    const ry = Math.round(en.h * 0.58) + pulse;
-    ctx.globalAlpha = rt.phase === 3 ? 0.72 : 0.45;
+    const rx = Math.round(en.w * 0.64) + pulse;
+    const ry = Math.round(en.h * 0.6) + pulse;
+
+    // 1. Breathing stepped-pixel octagonal enrage halo around the Boss
+    const haloSteps = isP3 ? 24 : 20;
+    const haloRx = Math.round(en.w * 0.68 + breath * 5);
+    const haloRy = Math.round(en.h * 0.58 + breath * 4);
+    const rotOff = now * (isP3 ? 0.0024 : 0.0015);
+    ctx.globalAlpha = (isP3 ? 0.34 : 0.24) + breath * (isP3 ? 0.28 : 0.22);
+    for (let i = 0; i < haloSteps; i++) {
+      const a = rotOff + (i / haloSteps) * Math.PI * 2;
+      const hx = Math.round(cx + Math.cos(a) * haloRx);
+      const hy = Math.round(cy + Math.sin(a) * haloRy);
+      const sz = i % 4 === 0 ? 3 : 2;
+      ctx.fillStyle = i % 2 === 0 ? auraCol : trimCol;
+      ctx.fillRect(hx - 1, hy - 1, sz, sz);
+    }
+
+    // 2. Grounded enrage pressure rim right beneath the Boss silhouette
+    const footW = Math.round(en.w * (0.95 + breath * 0.16));
+    const footY = Math.round(en.y - 2);
+    ctx.globalAlpha = (isP3 ? 0.48 : 0.34) + breath * 0.2;
+    ctx.fillStyle = auraCol;
+    ctx.fillRect(cx - Math.floor(footW / 2), footY, footW, 2);
+    ctx.fillStyle = trimCol;
+    ctx.fillRect(cx - Math.floor(footW * 0.3), footY - 1, Math.max(8, Math.floor(footW * 0.6)), 1);
+
+    // 3. Deterministic rising pixel enrage embers (zero array allocations!)
+    const emberCount = isP3 ? 10 : 6;
+    const riseSpan = Math.max(40, Math.round(en.h * 1.15));
+    const spreadX = Math.max(20, Math.round(en.w * 0.66));
+    for (let i = 0; i < emberCount; i++) {
+      const seed = i * 137.5;
+      const prog = ((now * (0.045 + (i % 3) * 0.012) + seed) % riseSpan) / riseSpan;
+      const sway = Math.sin(now * 0.006 + seed) * 5;
+      const ex = Math.round(cx + Math.sin(seed * 0.37) * spreadX + sway);
+      const ey = Math.round(en.y - 4 - prog * riseSpan);
+      const emberSz = i % 3 === 0 ? 3 : 2;
+      ctx.globalAlpha = Math.sin(prog * Math.PI) * (isP3 ? 0.85 : 0.65);
+      ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 2 === 0 ? trimCol : auraCol;
+      ctx.fillRect(ex - 1, ey - 1, emberSz, emberSz);
+    }
+
+    // 4. Phase-transition surge flare ring while Boss is mid-roar
+    if (rt.phaseTransitionMs > 0) {
+      const surgeProg = 1 - Math.min(1, rt.phaseTransitionMs / 520);
+      const surgeR = Math.round(en.w * 0.55 + surgeProg * 54);
+      ctx.globalAlpha = Math.max(0.15, (1 - surgeProg) * 0.9);
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const sx = Math.round(cx + Math.cos(a) * surgeR);
+        const sy = Math.round(cy + Math.sin(a) * surgeR);
+        ctx.fillStyle = i % 3 === 0 ? '#ffffff' : trimCol;
+        ctx.fillRect(sx - 1, sy - 1, 3, 3);
+      }
+    }
+
+    // 5. High-contrast Calamity pixel aura corner brackets (with dark 1px backing)
+    ctx.globalAlpha = isP3 ? 0.82 : 0.58;
+    ctx.fillStyle = '#09080f';
+    ctx.fillRect(cx - rx - 1, cy - ry - 1, 8, 4);
+    ctx.fillRect(cx + rx - 7, cy - ry - 1, 8, 4);
+    ctx.fillRect(cx - rx - 1, cy + ry - 3, 8, 4);
+    ctx.fillRect(cx + rx - 7, cy + ry - 3, 8, 4);
+
     ctx.fillStyle = auraCol;
     ctx.fillRect(cx - rx, cy - ry, 6, 2);
     ctx.fillRect(cx + rx - 6, cy - ry, 6, 2);

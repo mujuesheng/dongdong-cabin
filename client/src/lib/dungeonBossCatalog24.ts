@@ -858,3 +858,42 @@ export function resolveBossAIScript(
   if (bossVariant === 'crystalQueen') return BOSS_AI_CATALOG_24.crystal;
   return BOSS_AI_CATALOG_24.astral;
 }
+
+const BOSS_PHASE_ROARS_24: Readonly<Record<BiomeBackdropStyle, readonly [string, string]>> = {
+  forest: ['古藤狂啸 · 猎杀提速', '森灵怒放 · 荆棘终幕'],
+  temple: ['烈日圣辉 · 石轮暴走', '神庙天罚 · 圣矛降世'],
+  snow: ['霜风凛冽 · 冰雷封域', '极寒零度 · 暴雪吞天'],
+  fungal: ['幽孢沸腾 · 引力漩涡', '菌皇觉醒 · 毒雾弥天'],
+  swamp: ['腐沼翻涌 · 剧毒连环', '渊鳄狂噬 · 毒潮绝境'],
+  candy: ['糖霜过载 · 礼花爆绽', '甜心暴走 · 糖果狂欢'],
+  sakura: ['绯樱剑舞 · 瞬影绝杀', '落樱千刃 · 剑圣真境'],
+  toybox: ['发条超频 · 魔方狂乱', '积木暴君 · 终极合体'],
+  castle: ['暗影双刃 · 铁骑冲锋', '王座黑潮 · 绝影终章'],
+  crystal: ['棱镜折射 · 晶阵觉醒', '晶翼崩裂 · 极光倾泻'],
+  school: ['铃声急促 · 随堂加试', '期末暴走 · 全卷压顶'],
+  office: ['咖啡超载 · 紧急加班', '死线降临 · 终极答辩'],
+  prison: ['铁链崩断 · 重刑追猎', '狱兽暴走 · 绝命锁链'],
+  pyramid: ['沙暴骤起 · 法老咒印', '黄金圣甲 · 烈沙蔽日'],
+  steampunk: ['锅炉超压 · 齿轮全开', '蒸汽巨兽 · 极速冲撞'],
+  library: ['禁书翻涌 · 符文风暴', '真知凝视 · 秘典终章'],
+  volcano: ['熔核沸腾 · 炎狱狂袭', '黑龙咆哮 · 焚天灭地'],
+  alien: ['星舰充能 · 曲率锁敌', '母舰歼灭 · 轨道齐射'],
+  cyber: ['火墙击穿 · 超频入侵', '核心过载 · 霓虹终焉'],
+  ocean: ['深海暗流 · 巨鲨猎杀', '渊王怒涛 · 狂澜吞海'],
+  astral: ['星轨错位 · 虚空裂隙', '星穹终焉 · 群星陨落'],
+  graveyard: ['血月高悬 · 亡灵苏醒', '猩红伯爵 · 永夜降临'],
+  palace: ['苍白圣裁 · 剑阵齐发', '虚空君主 · 苍白终末'],
+  matrix: ['堆栈溢出 · 异常扩散', '架构重构 · 致命崩坏'],
+};
+
+/** Returns a crisp, emoji-free signature Phase II / Phase III enrage roar for any Boss. */
+export function getBossPhaseRoar(
+  biomeBossId?: string,
+  bossVariant?: BossVariant,
+  phase: 2 | 3 = 2
+): string {
+  const script = resolveBossAIScript(biomeBossId, bossVariant);
+  const pair = BOSS_PHASE_ROARS_24[script.biomeId];
+  if (!pair) return phase === 3 ? '灾厄全开 · 极限闪避' : '攻势提速 · 狂暴觉醒';
+  return phase === 3 ? pair[1] : pair[0];
+}

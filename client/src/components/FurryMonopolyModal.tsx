@@ -13,11 +13,11 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -49,7 +49,7 @@ interface DifficultyMeta {
   readonly id: DifficultyId;
   readonly label: string;
   readonly badge: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly rounds: number;
   readonly rewardHoney: number;
   readonly playerStartCash: number;
@@ -64,7 +64,7 @@ interface BoardTileDef {
   readonly col: number; // 0..5 in 6x6 grid
   readonly name: string;
   readonly shortName: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly kind: TileKind;
   readonly district: DistrictId;
   readonly bandColor: string;
@@ -84,7 +84,8 @@ interface PropertyState {
 interface PlayerState {
   readonly id: PlayerId;
   readonly name: string;
-  readonly emoji: string;
+  readonly shortTag: string;
+  readonly icon: PixelUiIconName;
   readonly isAI: boolean;
   readonly color: string;
   readonly ringClass: string;
@@ -99,7 +100,7 @@ interface PlayerState {
 interface LogEntry {
   readonly id: number;
   readonly round: number;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly text: string;
   readonly tone: 'neutral' | 'good' | 'bad' | 'event' | 'gold';
 }
@@ -115,7 +116,7 @@ interface PendingDecision {
 
 interface EventBanner {
   readonly id: number;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly title: string;
   readonly subtitle: string;
   readonly tone: 'gold' | 'emerald' | 'rose' | 'violet' | 'sky';
@@ -130,7 +131,7 @@ interface MonopolySaveData {
 interface FateChanceCard {
   readonly id: string;
   readonly deck: 'fate' | 'chance';
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly title: string;
   readonly desc: string;
   readonly effect:
@@ -178,15 +179,15 @@ const LEVEL_LABELS: Readonly<Record<1 | 2 | 3, string>> = {
 const LEVEL_STARS: Readonly<Record<1 | 2 | 3, string>> = {
   1: '★',
   2: '★★',
-  3: '👑',
+  3: '★★★',
 };
 
 const DIFFICULTIES: readonly DifficultyMeta[] = [
   {
     id: 'easy',
     label: '轻松街区',
-    badge: '12回合 · +35🍯',
-    emoji: '🌱',
+    badge: '12回合 · +35 蜜罐币',
+    icon: 'spring',
     rounds: 12,
     rewardHoney: 35,
     playerStartCash: 1450,
@@ -197,8 +198,8 @@ const DIFFICULTIES: readonly DifficultyMeta[] = [
   {
     id: 'classic',
     label: '经典商战',
-    badge: '16回合 · +60🍯',
-    emoji: '🏙️',
+    badge: '16回合 · +60 蜜罐币',
+    icon: 'trophy',
     rounds: 16,
     rewardHoney: 60,
     playerStartCash: 1300,
@@ -209,8 +210,8 @@ const DIFFICULTIES: readonly DifficultyMeta[] = [
   {
     id: 'tycoon',
     label: '大亨争霸',
-    badge: '20回合 · +100🍯',
-    emoji: '👑',
+    badge: '20回合 · +100 蜜罐币',
+    icon: 'crown',
     rounds: 20,
     rewardHoney: 100,
     playerStartCash: 1200,
@@ -228,7 +229,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '起点小屋',
     shortName: '起点小屋',
-    emoji: '🏡',
+    icon: 'door',
     kind: 'start',
     district: 'special',
     bandColor: '#f59e0b',
@@ -241,7 +242,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 1,
     name: '绒溪鱼塘',
     shortName: '绒溪鱼塘',
-    emoji: '🎣',
+    icon: 'rain',
     kind: 'property',
     district: 'lakeside',
     bandColor: '#10b981',
@@ -256,7 +257,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 2,
     name: '像素农场',
     shortName: '像素农场',
-    emoji: '🌾',
+    icon: 'sun',
     kind: 'property',
     district: 'lakeside',
     bandColor: '#10b981',
@@ -271,7 +272,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 3,
     name: '命运卡',
     shortName: '命运卡',
-    emoji: '❓',
+    icon: 'fortune',
     kind: 'fate',
     district: 'special',
     bandColor: '#a855f7',
@@ -284,7 +285,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 4,
     name: '森林车站',
     shortName: '森林车站',
-    emoji: '🚉',
+    icon: 'map',
     kind: 'property',
     district: 'station',
     bandColor: '#0ea5e9',
@@ -301,7 +302,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '樱花温泉',
     shortName: '樱花温泉',
-    emoji: '🌸',
+    icon: 'spring',
     kind: 'property',
     district: 'sakura',
     bandColor: '#ec4899',
@@ -317,7 +318,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '草莓甜品屋',
     shortName: '草莓甜品屋',
-    emoji: '🍓',
+    icon: 'summer',
     kind: 'property',
     district: 'sakura',
     bandColor: '#ec4899',
@@ -332,7 +333,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '机会卡',
     shortName: '机会卡',
-    emoji: '🍀',
+    icon: 'sparkle',
     kind: 'chance',
     district: 'special',
     bandColor: '#22c55e',
@@ -345,7 +346,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '狐狸拉面摊',
     shortName: '狐狸拉面摊',
-    emoji: '🍜',
+    icon: 'honey',
     kind: 'property',
     district: 'nightmarket',
     bandColor: '#f97316',
@@ -360,7 +361,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '夜市扭蛋屋',
     shortName: '夜市扭蛋屋',
-    emoji: '🎰',
+    icon: 'arcade',
     kind: 'property',
     district: 'nightmarket',
     bandColor: '#f97316',
@@ -376,7 +377,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 5,
     name: '温泉休息亭',
     shortName: '温泉休息亭',
-    emoji: '♨️',
+    icon: 'sunset',
     kind: 'rest',
     district: 'special',
     bandColor: '#14b8a6',
@@ -389,7 +390,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 4,
     name: '阳光花房',
     shortName: '阳光花房',
-    emoji: '🌺',
+    icon: 'decor',
     kind: 'property',
     district: 'garden',
     bandColor: '#84cc16',
@@ -404,7 +405,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 3,
     name: '八音盒工坊',
     shortName: '八音盒工坊',
-    emoji: '🎶',
+    icon: 'musicbox',
     kind: 'property',
     district: 'garden',
     bandColor: '#84cc16',
@@ -419,7 +420,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 2,
     name: '命运卡',
     shortName: '命运卡',
-    emoji: '❓',
+    icon: 'fortune',
     kind: 'fate',
     district: 'special',
     bandColor: '#a855f7',
@@ -432,7 +433,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 1,
     name: '地牢秘境门',
     shortName: '地牢秘境门',
-    emoji: '⚔️',
+    icon: 'sword',
     kind: 'property',
     district: 'cyber',
     bandColor: '#8b5cf6',
@@ -449,7 +450,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '午夜404塔',
     shortName: '午夜404塔',
-    emoji: '🌙',
+    icon: 'star',
     kind: 'property',
     district: 'cyber',
     bandColor: '#8b5cf6',
@@ -465,7 +466,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '赛博电竞馆',
     shortName: '赛博电竞馆',
-    emoji: '⚡',
+    icon: 'gamepad',
     kind: 'property',
     district: 'cyber',
     bandColor: '#8b5cf6',
@@ -480,7 +481,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '机会卡',
     shortName: '机会卡',
-    emoji: '🍀',
+    icon: 'sparkle',
     kind: 'chance',
     district: 'special',
     bandColor: '#22c55e',
@@ -493,7 +494,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '星穹观星台',
     shortName: '星穹观星台',
-    emoji: '🔭',
+    icon: 'compass',
     kind: 'property',
     district: 'royal',
     bandColor: '#eab308',
@@ -510,7 +511,7 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     col: 0,
     name: '东东黄金城堡',
     shortName: '东东黄金城堡',
-    emoji: '👑',
+    icon: 'crown',
     kind: 'property',
     district: 'royal',
     bandColor: '#eab308',
@@ -527,7 +528,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_fish',
     deck: 'fate',
-    emoji: '🎏',
+    icon: 'rain',
     title: '绒溪锦鲤大丰收',
     desc: '帮鱼塘捞起稀世锦鲤，获得小镇奖金 +180 金币！',
     effect: { kind: 'cash', delta: 180 },
@@ -535,7 +536,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_ramen',
     deck: 'fate',
-    emoji: '🍜',
+    icon: 'honey',
     title: '拉面摊试吃官',
     desc: '写下满分像素美食点评，收到稿费 +130 金币！',
     effect: { kind: 'cash', delta: 130 },
@@ -543,7 +544,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_mayor',
     deck: 'fate',
-    emoji: '🎁',
+    icon: 'chest',
     title: '东东镇长分红',
     desc: '小镇年度盈余普发福利，领取 +150 金币！',
     effect: { kind: 'cash', delta: 150 },
@@ -551,7 +552,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_cat',
     deck: 'fate',
-    emoji: '🐱',
+    icon: 'paw',
     title: '小橘打翻蜜糖罐',
     desc: '买一罐新蜂蜜赔给老板，支出 -90 金币。',
     effect: { kind: 'cash', delta: -90 },
@@ -559,7 +560,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_repair',
     deck: 'fate',
-    emoji: '🛠️',
+    icon: 'settings',
     title: '店铺春季翻新',
     desc: '每处名下店铺缴纳维护费 35 金币（最少 60，最高 160）。',
     effect: { kind: 'perProperty', deltaPerProp: -35, minAbs: 60, maxAbs: 160 },
@@ -567,7 +568,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_train',
     deck: 'fate',
-    emoji: '🚂',
+    icon: 'map',
     title: '森林快车直达起点',
     desc: '搭乘蒸汽小火车直奔起点小屋，立领 +300 金币！',
     effect: { kind: 'teleport', targetTile: 0, bonus: 300 },
@@ -575,7 +576,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_404',
     deck: 'fate',
-    emoji: '👻',
+    icon: 'skull',
     title: '午夜404小小恶作剧',
     desc: '像素路标被调皮幽灵转反了，后退 2 格！',
     effect: { kind: 'moveBack', steps: 2 },
@@ -583,7 +584,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'fate_festival',
     deck: 'fate',
-    emoji: '🎡',
+    icon: 'firework',
     title: '夜市摊主联欢',
     desc: '你主持小镇夜市抽奖，每位对手为你捧场 +60 金币！',
     effect: { kind: 'collectFromRivals', amount: 60 },
@@ -594,7 +595,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_gacha',
     deck: 'chance',
-    emoji: '🔮',
+    icon: 'treasure',
     title: '扭蛋抽出隐藏款！',
     desc: '收藏家高价求购多出的手办，大赚 +220 金币！',
     effect: { kind: 'cash', delta: 220 },
@@ -602,7 +603,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_double',
     deck: 'chance',
-    emoji: '🎲',
+    icon: 'sparkle',
     title: '幸运连击骰子！',
     desc: '福瑞欧气爆发！本回合结束后额外再掷一次骰子！',
     effect: { kind: 'extraTurn' },
@@ -610,7 +611,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_award',
     deck: 'chance',
-    emoji: '🏆',
+    icon: 'trophy',
     title: '金牌店主表彰',
     desc: '名下每处地产获颁 +55 金币补贴（保底 +100，上限 +280）！',
     effect: { kind: 'perProperty', deltaPerProp: 55, minAbs: 100, maxAbs: 280 },
@@ -618,7 +619,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_onsen',
     deck: 'chance',
-    emoji: '♨️',
+    icon: 'sunset',
     title: '温泉贵宾接送券',
     desc: '免费专车直达温泉休息亭，品尝热茶 +120 金币！',
     effect: { kind: 'teleport', targetTile: 10, bonus: 120 },
@@ -626,7 +627,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_berry',
     deck: 'chance',
-    emoji: '🍓',
+    icon: 'summer',
     title: '草莓圣代爆单',
     desc: '限定甜品登上小镇热搜，进账 +160 金币！',
     effect: { kind: 'cash', delta: 160 },
@@ -634,7 +635,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_tax',
     deck: 'chance',
-    emoji: '💸',
+    icon: 'coin',
     title: '繁华街区灯饰费',
     desc: '为夜市点亮暖黄霓虹彩灯，捐助 -110 金币。',
     effect: { kind: 'cash', delta: -110 },
@@ -642,7 +643,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_redpacket',
     deck: 'chance',
-    emoji: '🧧',
+    icon: 'mail',
     title: '毛茸茸邻里红包',
     desc: '每位活跃对手向你发送开业祝贺红包 +70 金币！',
     effect: { kind: 'collectFromRivals', amount: 70 },
@@ -650,7 +651,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
   {
     id: 'chance_castle',
     deck: 'chance',
-    emoji: '👑',
+    icon: 'crown',
     title: '星穹快线·黄金城堡',
     desc: '获得贵宾邀请函，立刻瞬移至 东东黄金城堡 并触发地块！',
     effect: { kind: 'teleport', targetTile: 19, bonus: 0 },
@@ -797,15 +798,14 @@ function createInitialPlayers(
   difficulty: DifficultyId
 ): PlayerState[] {
   const meta = getDifficultyMeta(difficulty);
-  const speciesMeta =
-    SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[1];
   const shortNick = (character.nickname || '小镇旅人').slice(0, 10);
 
   return [
     {
       id: 'player',
       name: shortNick,
-      emoji: speciesMeta.emoji,
+      shortTag: '你',
+      icon: 'paw',
       isAI: false,
       color: '#10b981',
       ringClass: 'ring-emerald-400',
@@ -819,7 +819,8 @@ function createInitialPlayers(
     {
       id: 'fox',
       name: '赤狐阿东',
-      emoji: '🦊',
+      shortTag: '狐',
+      icon: 'star',
       isAI: true,
       color: '#f97316',
       ringClass: 'ring-orange-400',
@@ -833,7 +834,8 @@ function createInitialPlayers(
     {
       id: 'corgi',
       name: '柯基教官',
-      emoji: '🐶',
+      shortTag: '柴',
+      icon: 'shield',
       isAI: true,
       color: '#a855f7',
       ringClass: 'ring-purple-400',
@@ -868,7 +870,7 @@ function createLobbyState(
       {
         id: 1,
         round: 1,
-        emoji: '🎲',
+        icon: 'sparkle',
         text: `欢迎来到${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记！选择难度开始福瑞大富翁对决吧~`,
         tone: 'gold',
       },
@@ -984,14 +986,14 @@ export function FurryMonopolyModal({
     (
       logs: LogEntry[],
       round: number,
-      emoji: string,
+      icon: PixelUiIconName,
       text: string,
       tone: LogEntry['tone'] = 'neutral'
     ): LogEntry[] => {
       const entry: LogEntry = {
         id: logIdRef.current++,
         round,
-        emoji,
+        icon,
         text,
         tone,
       };
@@ -1002,13 +1004,13 @@ export function FurryMonopolyModal({
 
   const makeBanner = useCallback(
     (
-      emoji: string,
+      icon: PixelUiIconName,
       title: string,
       subtitle: string,
       tone: EventBanner['tone']
     ): EventBanner => ({
       id: bannerIdRef.current++,
-      emoji,
+      icon,
       title,
       subtitle,
       tone,
@@ -1113,8 +1115,8 @@ export function FurryMonopolyModal({
         nextLogs = pushLogEntry(
           nextLogs,
           round,
-          '🏷️',
-          `${payer.emoji} ${payer.name} 变卖 ${BOARD_TILES[sell.index].name} 筹款 +${refund}`,
+          'coin',
+          `${payer.name} 变卖 ${BOARD_TILES[sell.index].name} 筹款 +${refund}`,
           'bad'
         );
       }
@@ -1146,8 +1148,8 @@ export function FurryMonopolyModal({
       nextLogs = pushLogEntry(
         nextLogs,
         round,
-        '💥',
-        `${payer.emoji} ${payer.name} 资金链断裂，遗憾破产退场！`,
+        'skull',
+        `${payer.name} 资金链断裂，遗憾破产退场！`,
         'bad'
       );
 
@@ -1205,16 +1207,16 @@ export function FurryMonopolyModal({
         rewardEarned: reward,
         placement,
         banner: makeBanner(
-          placement === 1 ? '🏆' : placement === 2 ? '🥈' : '🥉',
+          placement === 1 ? 'trophy' : 'star',
           placement === 1 ? `恭喜荣登${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富！` : `环游赛结束 · 第 ${placement} 名`,
-          `${reasonText} · 获得 +${reward} 🍯 蜜罐币`,
+          `${reasonText} · 获得 +${reward} 蜜罐币`,
           placement === 1 ? 'gold' : 'sky'
         ),
         logs: pushLogEntry(
           prev.logs,
           prev.round,
-          '🏁',
-          `${reasonText}！你获得第 ${placement} 名，奖励 +${reward} 🍯 蜜罐币！`,
+          'trophy',
+          `${reasonText}！你获得第 ${placement} 名，奖励 +${reward} 蜜罐币！`,
           'gold'
         ),
       }));
@@ -1251,8 +1253,8 @@ export function FurryMonopolyModal({
           pendingDecision: null,
           phase: 'ready_roll',
           banner: makeBanner(
-            '🎲',
-            `${activePlayer.emoji} ${activePlayer.name} 额外连掷！`,
+            'sparkle',
+            `${activePlayer.name} 额外连掷！`,
             activePlayer.isAI ? '对手准备再次掷骰...' : '幸运连击生效，点击再掷一次！',
             'violet'
           ),
@@ -1293,13 +1295,13 @@ export function FurryMonopolyModal({
         phase: 'ready_roll',
         banner: nextPlayer.isAI
           ? makeBanner(
-              nextPlayer.emoji,
+              nextPlayer.icon,
               `轮到 ${nextPlayer.name}`,
               `第 ${nextRound}/${prev.maxRounds} 回合 · 正在思考并掷骰...`,
               'sky'
             )
           : makeBanner(
-              nextPlayer.emoji,
+              nextPlayer.icon,
               '轮到你的回合啦！',
               `第 ${nextRound}/${prev.maxRounds} 回合 · 点击掷骰子（或按空格键）`,
               'emerald'
@@ -1333,8 +1335,8 @@ export function FurryMonopolyModal({
           ...prev,
           phase: 'resolving',
           banner: makeBanner(
-            '🏡',
-            `${activePlayer.emoji} 停在起点小屋！`,
+            'door',
+            `${activePlayer.name} 停在起点小屋！`,
             '温馨补给站：已领取 +300 金币环游津贴',
             'gold'
           ),
@@ -1343,8 +1345,8 @@ export function FurryMonopolyModal({
             : pushLogEntry(
                 prev.logs,
                 prev.round,
-                '🏡',
-                `${activePlayer.emoji} ${activePlayer.name} 恰好抵达起点小屋，元气满满！`,
+                'door',
+                `${activePlayer.name} 恰好抵达起点小屋，元气满满！`,
                 'good'
               ),
         }));
@@ -1365,16 +1367,16 @@ export function FurryMonopolyModal({
             phase: 'resolving',
             players: nextPlayers,
             banner: makeBanner(
-              '♨️',
-              `${activePlayer.emoji} 温泉休息亭`,
+              'sunset',
+              `${activePlayer.name} · 温泉休息亭`,
               '免费泡汤品热茶，收获茶歇补贴 +100 金币！',
               'emerald'
             ),
             logs: pushLogEntry(
               prev.logs,
               prev.round,
-              '♨️',
-              `${activePlayer.emoji} ${activePlayer.name} 在温泉休息亭惬意喝茶 +100 金币`,
+              'sunset',
+              `${activePlayer.name} 在温泉休息亭惬意喝茶 +100 金币`,
               'good'
             ),
           };
@@ -1402,16 +1404,16 @@ export function FurryMonopolyModal({
                 phase: 'resolving',
                 players: nextPlayers,
                 banner: makeBanner(
-                  card.emoji,
-                  `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                  card.icon,
+                  `${tile.kind === 'fate' ? '◆ 命运卡' : '✦ 机会卡'} · ${card.title}`,
                   card.desc,
                   'gold'
                 ),
                 logs: pushLogEntry(
                   prev.logs,
                   prev.round,
-                  card.emoji,
-                  `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」+${delta} 金币`,
+                  card.icon,
+                  `${activePlayer.name} 抽到「${card.title}」+${delta} 金币`,
                   'event'
                 ),
               };
@@ -1437,16 +1439,16 @@ export function FurryMonopolyModal({
                 properties: settled.properties,
                 bankruptCounter: settled.bankruptCounter,
                 banner: makeBanner(
-                  card.emoji,
-                  `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                  card.icon,
+                  `${tile.kind === 'fate' ? '◆ 命运卡' : '✦ 机会卡'} · ${card.title}`,
                   card.desc,
                   'rose'
                 ),
                 logs: pushLogEntry(
                   settled.logs,
                   prev.round,
-                  card.emoji,
-                  `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」-${settled.actuallyPaid} 金币`,
+                  card.icon,
+                  `${activePlayer.name} 抽到「${card.title}」-${settled.actuallyPaid} 金币`,
                   'bad'
                 ),
               };
@@ -1473,16 +1475,16 @@ export function FurryMonopolyModal({
                 phase: 'resolving',
                 players: nextPlayers,
                 banner: makeBanner(
-                  card.emoji,
-                  `🍀 机会卡 · ${card.title}`,
+                  card.icon,
+                  `✦ 机会卡 · ${card.title}`,
                   `名下 ${propCount} 处地产共获补贴 +${amt} 金币！`,
                   'gold'
                 ),
                 logs: pushLogEntry(
                   prev.logs,
                   prev.round,
-                  card.emoji,
-                  `${activePlayer.emoji} ${activePlayer.name} 获颁店主补贴 +${amt} 金币`,
+                  card.icon,
+                  `${activePlayer.name} 获颁店主补贴 +${amt} 金币`,
                   'good'
                 ),
               };
@@ -1507,16 +1509,16 @@ export function FurryMonopolyModal({
                 properties: settled.properties,
                 bankruptCounter: settled.bankruptCounter,
                 banner: makeBanner(
-                  card.emoji,
-                  `❓ 命运卡 · ${card.title}`,
+                  card.icon,
+                  `◆ 命运卡 · ${card.title}`,
                   `名下 ${propCount} 处地产共缴维护费 -${amt} 金币`,
                   'rose'
                 ),
                 logs: pushLogEntry(
                   settled.logs,
                   prev.round,
-                  card.emoji,
-                  `${activePlayer.emoji} ${activePlayer.name} 支付店铺翻新费 -${settled.actuallyPaid} 金币`,
+                  card.icon,
+                  `${activePlayer.name} 支付店铺翻新费 -${settled.actuallyPaid} 金币`,
                   'bad'
                 ),
               };
@@ -1562,16 +1564,16 @@ export function FurryMonopolyModal({
               properties: propsWork,
               bankruptCounter: bcWork,
               banner: makeBanner(
-                card.emoji,
-                `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                card.icon,
+                `${tile.kind === 'fate' ? '◆ 命运卡' : '✦ 机会卡'} · ${card.title}`,
                 `向活跃对手共募集 +${totalGain} 金币！`,
                 'gold'
               ),
               logs: pushLogEntry(
                 logsWork,
                 prev.round,
-                card.emoji,
-                `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」共收 +${totalGain} 金币`,
+                card.icon,
+                `${activePlayer.name} 抽到「${card.title}」共收 +${totalGain} 金币`,
                 'event'
               ),
             };
@@ -1588,16 +1590,16 @@ export function FurryMonopolyModal({
             phase: 'resolving',
             extraTurnQueued: true,
             banner: makeBanner(
-              card.emoji,
-              `🍀 机会卡 · ${card.title}`,
+              card.icon,
+              `✦ 机会卡 · ${card.title}`,
               card.desc,
               'violet'
             ),
             logs: pushLogEntry(
               prev.logs,
               prev.round,
-              card.emoji,
-              `${activePlayer.emoji} ${activePlayer.name} 触发「幸运连击骰子」，获得额外回合！`,
+              card.icon,
+              `${activePlayer.name} 触发「幸运连击骰子」，获得额外回合！`,
               'gold'
             ),
           }));
@@ -1618,16 +1620,16 @@ export function FurryMonopolyModal({
               phase: 'resolving',
               players: nextPlayers,
               banner: makeBanner(
-                card.emoji,
-                `❓ 命运卡 · ${card.title}`,
-                `倒退至 ${BOARD_TILES[nextPos].emoji} ${BOARD_TILES[nextPos].name}！`,
+                card.icon,
+                `◆ 命运卡 · ${card.title}`,
+                `倒退至 ${BOARD_TILES[nextPos].name}！`,
                 'violet'
               ),
               logs: pushLogEntry(
                 prev.logs,
                 prev.round,
-                card.emoji,
-                `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」后退至 ${BOARD_TILES[nextPos].name}`,
+                card.icon,
+                `${activePlayer.name} 抽到「${card.title}」后退至 ${BOARD_TILES[nextPos].name}`,
                 'event'
               ),
             };
@@ -1653,16 +1655,16 @@ export function FurryMonopolyModal({
               phase: 'resolving',
               players: nextPlayers,
               banner: makeBanner(
-                card.emoji,
-                `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                card.icon,
+                `${tile.kind === 'fate' ? '◆ 命运卡' : '✦ 机会卡'} · ${card.title}`,
                 card.desc,
                 'gold'
               ),
               logs: pushLogEntry(
                 prev.logs,
                 prev.round,
-                card.emoji,
-                `${activePlayer.emoji} ${activePlayer.name} 瞬移至 ${BOARD_TILES[targetTile].name}${
+                card.icon,
+                `${activePlayer.name} 瞬移至 ${BOARD_TILES[targetTile].name}${
                   bonus > 0 ? ` (+${bonus} 金币)` : ''
                 }`,
                 'event'
@@ -1703,7 +1705,7 @@ export function FurryMonopolyModal({
                 nextRent: rent1,
               },
               banner: makeBanner(
-                tile.emoji,
+                tile.icon,
                 `发现空置地产：${tile.name}`,
                 `售价 ${price} 金币 · 基础租金 ${rent1} 金币`,
                 'emerald'
@@ -1715,7 +1717,7 @@ export function FurryMonopolyModal({
             ...prev,
             phase: 'resolving',
             banner: makeBanner(
-              tile.emoji,
+              tile.icon,
               `路过 ${tile.name}`,
               `售价 ${price} 金币，当前现金不足（${activePlayer.cash}）`,
               'sky'
@@ -1723,8 +1725,8 @@ export function FurryMonopolyModal({
             logs: pushLogEntry(
               prev.logs,
               prev.round,
-              '👀',
-              `${activePlayer.emoji} ${activePlayer.name} 路过 ${tile.name}（现金不足暂未购买）`,
+              'paw',
+              `${activePlayer.name} 路过 ${tile.name}（现金不足暂未购买）`,
               'neutral'
             ),
           }));
@@ -1760,16 +1762,16 @@ export function FurryMonopolyModal({
               players: nextPlayers,
               properties: nextProps,
               banner: makeBanner(
-                tile.emoji,
-                `${activePlayer.emoji} ${activePlayer.name} 购入 ${tile.name}！`,
+                tile.icon,
+                `${activePlayer.name} 购入 ${tile.name}！`,
                 `花费 ${price} 金币 · 建起 Lv.1 小摊`,
                 'sky'
               ),
               logs: pushLogEntry(
                 prev.logs,
                 prev.round,
-                '🏠',
-                `${activePlayer.emoji} ${activePlayer.name} 花费 ${price} 购入 ${tile.emoji}${tile.name}`,
+                'hall',
+                `${activePlayer.name} 花费 ${price} 购入 ${tile.name}`,
                 'neutral'
               ),
             };
@@ -1779,16 +1781,16 @@ export function FurryMonopolyModal({
             ...prev,
             phase: 'resolving',
             banner: makeBanner(
-              tile.emoji,
-              `${activePlayer.emoji} ${activePlayer.name} 路过 ${tile.name}`,
+              tile.icon,
+              `${activePlayer.name} 路过 ${tile.name}`,
               '保留流动资金，暂不购入',
               'sky'
             ),
             logs: pushLogEntry(
               prev.logs,
               prev.round,
-              '🐾',
-              `${activePlayer.emoji} ${activePlayer.name} 路过 ${tile.name} 未出手`,
+              'paw',
+              `${activePlayer.name} 路过 ${tile.name} 未出手`,
               'neutral'
             ),
           }));
@@ -1819,7 +1821,7 @@ export function FurryMonopolyModal({
                   nextRent: nextRentInfo.rent,
                 },
                 banner: makeBanner(
-                  tile.emoji,
+                  tile.icon,
                   `可升级：${tile.name} → ${LEVEL_LABELS[nextLevel]}`,
                   `升级费 ${upCost} · 租金 ${curRentInfo.rent} → ${nextRentInfo.rent}`,
                   'gold'
@@ -1831,7 +1833,7 @@ export function FurryMonopolyModal({
               ...prev,
               phase: 'resolving',
               banner: makeBanner(
-                tile.emoji,
+                tile.icon,
                 `巡视自家 ${tile.name}`,
                 `升级需 ${upCost} 金币，现金暂不足`,
                 'sky'
@@ -1864,16 +1866,16 @@ export function FurryMonopolyModal({
                 players: nextPlayers,
                 properties: nextProps,
                 banner: makeBanner(
-                  '⬆️',
-                  `${activePlayer.emoji} 升级 ${tile.name}！`,
+                  'star',
+                  `${activePlayer.name} 升级 ${tile.name}！`,
                   `进阶为 ${LEVEL_LABELS[nextLevel]}（租金跃升至 ${nextRentInfo.rent}）`,
                   'violet'
                 ),
                 logs: pushLogEntry(
                   prev.logs,
                   prev.round,
-                  '🏗️',
-                  `${activePlayer.emoji} ${activePlayer.name} 升级 ${tile.name} 至 ${LEVEL_LABELS[nextLevel]}`,
+                  'star',
+                  `${activePlayer.name} 升级 ${tile.name} 至 ${LEVEL_LABELS[nextLevel]}`,
                   'event'
                 ),
               };
@@ -1883,8 +1885,8 @@ export function FurryMonopolyModal({
               ...prev,
               phase: 'resolving',
               banner: makeBanner(
-                tile.emoji,
-                `${activePlayer.emoji} 巡视自家 ${tile.name}`,
+                tile.icon,
+                `${activePlayer.name} 巡视自家 ${tile.name}`,
                 '生意兴隆，暂不扩建',
                 'sky'
               ),
@@ -1905,16 +1907,16 @@ export function FurryMonopolyModal({
             phase: 'resolving',
             players: nextPlayers,
             banner: makeBanner(
-              '👑',
-              `${activePlayer.emoji} 巡视满级地标 ${tile.name}`,
+              'crown',
+              `${activePlayer.name} 巡视满级地标 ${tile.name}`,
               '人气爆棚！收获游客打赏 +40 金币',
               'gold'
             ),
             logs: pushLogEntry(
               prev.logs,
               prev.round,
-              '👑',
-              `${activePlayer.emoji} ${activePlayer.name} 巡视满级 ${tile.name}，获打赏 +40`,
+              'crown',
+              `${activePlayer.name} 巡视满级 ${tile.name}，获打赏 +40`,
               'good'
             ),
           };
@@ -1962,9 +1964,9 @@ export function FurryMonopolyModal({
           properties: settled.properties,
           bankruptCounter: settled.bankruptCounter,
           banner: makeBanner(
-            '💸',
-            `${activePlayer.emoji} 向 ${owner.emoji} ${owner.name} 支付租金`,
-            `${tile.emoji}${tile.name} (${LEVEL_LABELS[existingProp.level]}${
+            'coin',
+            `${activePlayer.name} 向 ${owner.name} 支付租金`,
+            `${tile.name} (${LEVEL_LABELS[existingProp.level]}${
               bonusLabel ? ` · ${bonusLabel}` : ''
             }) -${settled.actuallyPaid} 金币`,
             activePlayer.id === 'player' ? 'rose' : owner.id === 'player' ? 'emerald' : 'sky'
@@ -1972,8 +1974,8 @@ export function FurryMonopolyModal({
           logs: pushLogEntry(
             settled.logs,
             prev.round,
-            '💸',
-            `${activePlayer.emoji} ${activePlayer.name} 在 ${tile.name} 向 ${owner.emoji} 付租 ${settled.actuallyPaid} 金币`,
+            'coin',
+            `${activePlayer.name} 在 ${tile.name} 向 ${owner.name} 付租 ${settled.actuallyPaid} 金币`,
             activePlayer.id === 'player' ? 'bad' : owner.id === 'player' ? 'good' : 'neutral'
           ),
         };
@@ -2001,8 +2003,8 @@ export function FurryMonopolyModal({
         phase: 'rolling',
         pendingDecision: null,
         banner: makeBanner(
-          '🎲',
-          `${activePlayer.emoji} ${activePlayer.name} 掷出骰子！`,
+          'sparkle',
+          `${activePlayer.name} 掷出骰子！`,
           '像素骰子飞速旋转中...',
           'sky'
         ),
@@ -2035,8 +2037,8 @@ export function FurryMonopolyModal({
             phase: 'moving',
             diceValue: finalRoll,
             banner: makeBanner(
-              '🎲',
-              `${activePlayer.emoji} 掷出了 ${finalRoll} 点！`,
+              'star',
+              `${activePlayer.name} 掷出了 ${finalRoll} 点！`,
               `向前跳跃 ${finalRoll} 格...`,
               'gold'
             ),
@@ -2074,8 +2076,8 @@ export function FurryMonopolyModal({
                       ? pushLogEntry(
                           prev.logs,
                           prev.round,
-                          '🏡',
-                          `${activePlayer.emoji} ${activePlayer.name} 经过起点小屋，领取 +300 金币津贴！`,
+                          'door',
+                          `${activePlayer.name} 经过起点小屋，领取 +300 金币津贴！`,
                           'good'
                         )
                       : prev.logs,
@@ -2137,9 +2139,9 @@ export function FurryMonopolyModal({
         players: nextPlayers,
         properties: nextProps,
         banner: makeBanner(
-          dec.type === 'buy' ? '🎉' : '🏗️',
+          dec.type === 'buy' ? 'trophy' : 'star',
           dec.type === 'buy'
-            ? `成功买下 ${tile.emoji} ${tile.name}！`
+            ? `成功买下 ${tile.name}！`
             : `升级成功 · ${LEVEL_LABELS[dec.nextLevel]}！`,
           `花费 ${dec.cost} 金币 · 过路费升至 ${dec.nextRent} 金币`,
           'emerald'
@@ -2147,10 +2149,10 @@ export function FurryMonopolyModal({
         logs: pushLogEntry(
           prev.logs,
           prev.round,
-          dec.type === 'buy' ? '🏠' : '⬆️',
+          dec.type === 'buy' ? 'hall' : 'star',
           dec.type === 'buy'
-            ? `${player.emoji} ${player.name} 花费 ${dec.cost} 买下 ${tile.emoji}${tile.name}！`
-            : `${player.emoji} ${player.name} 花费 ${dec.cost} 将 ${tile.name} 升至 ${LEVEL_LABELS[dec.nextLevel]}！`,
+            ? `${player.name} 花费 ${dec.cost} 买下 ${tile.name}！`
+            : `${player.name} 花费 ${dec.cost} 将 ${tile.name} 升至 ${LEVEL_LABELS[dec.nextLevel]}！`,
           'good'
         ),
       };
@@ -2173,7 +2175,7 @@ export function FurryMonopolyModal({
       phase: 'resolving',
       pendingDecision: null,
       banner: makeBanner(
-        '🐾',
+        'paw',
         dec.type === 'buy' ? `放弃购买 ${tile.name}` : `暂不升级 ${tile.name}`,
         '保留现金，等待更好商机',
         'sky'
@@ -2181,8 +2183,8 @@ export function FurryMonopolyModal({
       logs: pushLogEntry(
         prev.logs,
         prev.round,
-        '🐾',
-        `${player.emoji} ${player.name} 选择跳过 ${tile.name}`,
+        'paw',
+        `${player.name} 选择跳过 ${tile.name}`,
         'neutral'
       ),
     }));
@@ -2214,16 +2216,16 @@ export function FurryMonopolyModal({
         properties: {},
         pendingDecision: null,
         banner: makeBanner(
-          players[0].emoji,
+          players[0].icon,
           '比赛开始！轮到你先手掷骰',
-          `${meta.emoji} ${meta.label}（${meta.rounds} 回合）· 点击掷骰子或按空格键`,
+          `${meta.label}（${meta.rounds} 回合）· 点击掷骰子或按空格键`,
           'emerald'
         ),
         logs: [
           {
             id: logIdRef.current++,
             round: 1,
-            emoji: '🎉',
+            icon: 'firework',
             text: `开始「${meta.label}」对局（${meta.rounds} 回合），祝你成为${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富！`,
             tone: 'gold',
           },
@@ -2389,11 +2391,12 @@ export function FurryMonopolyModal({
         </div>
 
         {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 p-2.5 sm:p-3 overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden">
           {/* Left: 20-Tile Square Ring Board */}
-          <div className="flex-1 min-w-0 min-h-0 flex items-center justify-center">
+          <div className="px-arcade-stage min-h-[340px]">
             <div
-              className="relative w-full aspect-square max-w-[630px] max-h-[calc(92vh-82px)] grid grid-cols-6 grid-rows-6 gap-1 p-1.5 border-2 border-[var(--px-ink)] bg-[#120e1e] shadow-[inset_0_0_0_2px_var(--px-frame)]"
+              className="px-arcade-frame relative grid grid-cols-6 grid-rows-6 gap-1 p-1.5 border-2 border-[var(--px-ink)] bg-[#120e1e] shadow-[inset_0_0_0_2px_var(--px-frame)]"
+              style={{ ['--px-aspect' as string]: '1' }}
             >
               {/* 20 Perimeter Tiles */}
               {BOARD_TILES.map((tile) => {
@@ -2445,7 +2448,7 @@ export function FurryMonopolyModal({
                     >
                       <span className="truncate">
                         {owner
-                          ? `${owner.emoji}${LEVEL_STARS[prop!.level]}`
+                          ? `${owner.shortTag}${LEVEL_STARS[prop!.level]}`
                           : tile.isLandmark
                             ? '★地标'
                             : tile.kind === 'property'
@@ -2459,9 +2462,9 @@ export function FurryMonopolyModal({
                       <span className="opacity-75 shrink-0">#{tile.index}</span>
                     </div>
 
-                    {/* Center Emoji & Tile Name */}
+                    {/* Center Pixel Icon & Tile Name */}
                     <div className="flex flex-col items-center justify-center text-center my-auto px-0.5">
-                      <span className="text-base sm:text-lg leading-none">{tile.emoji}</span>
+                      <PixelUiIcon name={tile.icon} size={18} />
                       <span className="mt-0.5 text-[10px] sm:text-[11px] font-extrabold leading-tight text-amber-50 line-clamp-1">
                         {tile.shortName}
                       </span>
@@ -2497,12 +2500,12 @@ export function FurryMonopolyModal({
                             <span
                               key={p.id}
                               style={{ backgroundColor: p.color }}
-                              className={`flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full px-keep-circle border-2 border-white text-[11px] sm:text-xs shadow-md ${
+                              className={`flex h-5 w-5 sm:h-5 sm:w-5 items-center justify-center rounded-full px-keep-circle border-2 border-white text-[10px] font-black text-[#0f172a] shadow-md ${
                                 isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
                               }`}
                               title={p.name}
                             >
-                              {p.emoji}
+                              {p.shortTag}
                             </span>
                           );
                         })}
@@ -2515,19 +2518,19 @@ export function FurryMonopolyModal({
               {/* Center 4x4 Courtyard */}
               <div
                 style={{ gridRow: '2 / 6', gridColumn: '2 / 6' }}
-                className="relative flex flex-col justify-between overflow-hidden border-2 border-[var(--px-frame-hi)] bg-gradient-to-br from-[#231936] via-[#1b162d] to-[#131d2f] p-2.5 sm:p-3"
+                className="relative flex flex-col justify-between overflow-hidden border-2 border-[var(--px-frame-hi)] bg-gradient-to-br from-[#231936] via-[#1b162d] to-[#131d2f] p-2 sm:p-2.5"
               >
                 {/* Lobby Mode: Difficulty Selector Right Inside Courtyard */}
                 {game.phase === 'lobby' ? (
-                  <div className="flex flex-col justify-between h-full gap-2">
+                  <div className="flex flex-col justify-between h-full gap-1.5">
                     <div className="text-center">
-                      <div className="px-badge inline-flex items-center gap-1.5 text-[11px]">
-                        <Sparkles className="w-3.5 h-3.5" /> {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}大富翁巡回赛
+                      <div className="px-badge inline-flex items-center gap-1 text-[10px]">
+                        <Sparkles className="w-3 h-3" /> {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}大富翁巡回赛
                       </div>
-                      <h3 className="mt-1.5 text-base sm:text-lg font-extrabold text-amber-100">
+                      <h3 className="mt-1 text-sm sm:text-base font-extrabold text-amber-100">
                         选择赛制 · 开启环游之旅
                       </h3>
-                      <p className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300">
+                      <p className="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[10px] sm:text-[11px] text-slate-300">
                         <span>与</span>
                         <span className="inline-flex items-center gap-1 font-bold text-amber-200">
                           <StorySpeakerPortrait speakerId="adong" speakerName="赤狐阿东" size="xs" tone="amber" />
@@ -2542,7 +2545,7 @@ export function FurryMonopolyModal({
                       </p>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1">
                       {DIFFICULTIES.map((diff) => {
                         const active = selectedDifficulty === diff.id;
                         return (
@@ -2553,21 +2556,21 @@ export function FurryMonopolyModal({
                               soundEngine.playClick();
                               setSelectedDifficulty(diff.id);
                             }}
-                            className={`flex items-center justify-between gap-2 border-2 px-2.5 py-2 text-left transition-all cursor-pointer ${
+                            className={`flex items-center justify-between gap-2 border-2 px-2 py-1.5 text-left transition-all cursor-pointer ${
                               active
                                 ? 'border-amber-300 bg-[#35220e] text-amber-50'
                                 : 'border-[var(--px-ink)] bg-[#19122e] text-slate-300 hover:border-amber-400/60'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
                                 <PixelUiIcon
-                                  name={diff.id === 'tycoon' ? 'crown' : diff.id === 'classic' ? 'trophy' : 'spring'}
-                                  size={18}
+                                  name={diff.icon}
+                                  size={16}
                                 />
                               </span>
                               <div className="min-w-0">
-                                <div className="text-xs sm:text-sm font-extrabold truncate">
+                                <div className="text-xs font-extrabold truncate">
                                   {diff.label}
                                 </div>
                                 <div className="text-[10px] text-slate-300/85 truncate">
@@ -2575,9 +2578,9 @@ export function FurryMonopolyModal({
                                 </div>
                               </div>
                             </div>
-                            <span className="shrink-0 inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
+                            <span className="shrink-0 inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200">
                               <span>{diff.rounds}回合 · +{diff.rewardHoney}</span>
-                              <PixelUiIcon name="honey" size={11} />
+                              <PixelUiIcon name="honey" size={10} />
                             </span>
                           </button>
                         );
@@ -2587,7 +2590,7 @@ export function FurryMonopolyModal({
                     <button
                       type="button"
                       onClick={() => startNewGame(selectedDifficulty)}
-                      className="w-full flex items-center justify-center gap-2 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2.5 text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
+                      className="w-full flex items-center justify-center gap-2 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
                     >
                       <Dice5 className="w-4 h-4" />
                       <span>立即出发 · 开始环游！</span>
@@ -2595,12 +2598,12 @@ export function FurryMonopolyModal({
                   </div>
                 ) : game.phase === 'gameover' ? (
                   /* Game Over Podium Inside Courtyard */
-                  <div className="flex flex-col justify-between h-full gap-2">
+                  <div className="flex flex-col justify-between h-full gap-1.5">
                     <div className="text-center">
-                      <div className="text-3xl leading-none">
-                        {game.placement === 1 ? '🏆' : game.placement === 2 ? '🥈' : '🥉'}
+                      <div className="inline-flex h-10 w-10 items-center justify-center border-2 border-amber-300 bg-[#362208]">
+                        <PixelUiIcon name={game.placement === 1 ? 'trophy' : 'star'} size={24} />
                       </div>
-                      <h3 className="mt-1 text-base sm:text-lg font-black text-amber-100">
+                      <h3 className="mt-1 text-sm sm:text-base font-black text-amber-100">
                         {game.placement === 1
                           ? `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富诞生！`
                           : `环游商战结算 · 第 ${game.placement} 名`}
@@ -2611,24 +2614,29 @@ export function FurryMonopolyModal({
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1">
                       {rankings.map((p, idx) => {
                         const propVal = getPlayerPropertyValue(p.id, game.properties);
                         const netWorth = getPlayerNetWorth(p, game.properties);
                         return (
                           <div
                             key={p.id}
-                            className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1.5 ${
+                            className={`flex items-center justify-between gap-2 border-2 px-2 py-1 ${
                               idx === 0
                                 ? 'border-amber-300 bg-[#33200a]'
                                 : 'border-[var(--px-ink)] bg-[#19122e]'
                             }`}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-sm font-black w-5 text-center shrink-0">
-                                {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="inline-flex items-center justify-center text-xs font-black w-5 shrink-0 text-amber-200">
+                                {idx === 0 ? <PixelUiIcon name="crown" size={14} /> : `#${idx + 1}`}
                               </span>
-                              <span className="text-base shrink-0">{p.emoji}</span>
+                              <span
+                                style={{ backgroundColor: p.color }}
+                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[10px] font-black text-[#0f172a]"
+                              >
+                                {p.shortTag}
+                              </span>
                               <div className="min-w-0">
                                 <div className="text-xs font-extrabold text-amber-50 truncate">
                                   {p.name} {p.id === 'player' ? '(你)' : ''}
@@ -2654,7 +2662,7 @@ export function FurryMonopolyModal({
                       <button
                         type="button"
                         onClick={() => startNewGame(game.difficulty)}
-                        className="flex items-center justify-center gap-1.5 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-2 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>再来一局</span>
@@ -2662,7 +2670,7 @@ export function FurryMonopolyModal({
                       <button
                         type="button"
                         onClick={returnToLobby}
-                        className="px-btn py-2 text-xs sm:text-sm"
+                        className="px-btn py-1.5 text-xs sm:text-sm"
                       >
                         <span>切换赛制</span>
                       </button>
@@ -2670,15 +2678,15 @@ export function FurryMonopolyModal({
                   </div>
                 ) : (
                   /* Active Match Courtyard */
-                  <div className="flex flex-col justify-between h-full gap-2">
+                  <div className="flex flex-col justify-between h-full gap-1.5">
                     {/* Top Turn Status + Round Bar */}
                     <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#120d24] px-2.5 py-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           style={{ backgroundColor: currentPlayer.color }}
-                          className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-xs shrink-0"
+                          className="flex h-6 w-6 items-center justify-center rounded-full px-keep-circle border border-white text-[11px] font-black text-[#0f172a] shrink-0"
                         >
-                          {currentPlayer.emoji}
+                          {currentPlayer.shortTag}
                         </span>
                         <div className="min-w-0">
                           <div className="text-xs font-extrabold text-amber-100 truncate">
@@ -2710,8 +2718,8 @@ export function FurryMonopolyModal({
                         return (
                           <div className="flex-1 flex flex-col justify-between border-2 border-emerald-400 bg-gradient-to-b from-[#0b2b22] to-[#0e1526] p-2.5">
                             <div className="flex items-start gap-2">
-                              <span className="flex h-10 w-10 items-center justify-center border-2 border-amber-300/70 bg-slate-900 text-2xl shrink-0">
-                                {tile.emoji}
+                              <span className="flex h-9 w-9 items-center justify-center border-2 border-amber-300/70 bg-slate-900 shrink-0">
+                                <PixelUiIcon name={tile.icon} size={22} />
                               </span>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -2797,8 +2805,9 @@ export function FurryMonopolyModal({
                                       : 'border-sky-400 bg-[#0e2438] text-sky-100'
                             }`}
                           >
-                            <div className="text-xs sm:text-sm font-extrabold leading-tight">
-                              {game.banner.emoji} {game.banner.title}
+                            <div className="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold leading-tight">
+                              <PixelUiIcon name={game.banner.icon} size={14} />
+                              <span>{game.banner.title}</span>
                             </div>
                             <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug">
                               {game.banner.subtitle}
@@ -2848,14 +2857,14 @@ export function FurryMonopolyModal({
                     {inspectedTileDef ? (
                       <div className="flex items-center justify-between gap-2 border-2 border-sky-400/70 bg-[#0e2438] px-2.5 py-1.5 text-[11px]">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-base shrink-0">{inspectedTileDef.emoji}</span>
+                          <PixelUiIcon name={inspectedTileDef.icon} size={16} />
                           <div className="min-w-0">
                             <div className="font-extrabold text-sky-100 truncate">
                               #{inspectedTileDef.index} {inspectedTileDef.name}
                               {inspectedProp
                                 ? ` · ${
                                     game.players.find((p) => p.id === inspectedProp.ownerId)
-                                      ?.emoji ?? ''
+                                      ?.shortTag ?? ''
                                   }${LEVEL_LABELS[inspectedProp.level]}`
                                 : ''}
                             </div>
@@ -2882,7 +2891,7 @@ export function FurryMonopolyModal({
                           <span>经过起点 +300 · 温泉亭 +100 · 地标联运高额收租</span>
                         </span>
                         <span className="shrink-0 text-amber-200 font-bold">
-                          {game.players[0].emoji} ¥{game.players[0].cash}
+                          现金 ¥{game.players[0].cash}
                         </span>
                       </div>
                     )}
@@ -2960,7 +2969,7 @@ export function FurryMonopolyModal({
                           <div className="text-[10px] text-slate-400 truncate">
                             {p.bankrupt
                               ? '已破产'
-                              : `位置：${BOARD_TILES[p.pos].emoji}${BOARD_TILES[p.pos].shortName}`}
+                              : `位置：${BOARD_TILES[p.pos].shortName}`}
                           </div>
                         </div>
                       </div>
@@ -3026,7 +3035,7 @@ export function FurryMonopolyModal({
                     <span className="mr-1 text-[10px] text-slate-400 font-bold">
                       R{entry.round}
                     </span>
-                    <span className="mr-1">{entry.emoji}</span>
+                    <PixelUiIcon name={entry.icon} size={11} className="mr-1" />
                     <span>{entry.text}</span>
                   </div>
                 ))}

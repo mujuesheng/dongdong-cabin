@@ -20,7 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ============================================================================
 // Public Types & Exports
@@ -1049,7 +1049,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
       <svg
         ref={svgRef}
         viewBox="0 0 260 260"
-        className="w-[232px] h-[232px] sm:w-[244px] sm:h-[244px] touch-none select-none cursor-grab active:cursor-grabbing"
+        className="w-[min(220px,36vh)] h-[min(220px,36vh)] touch-none select-none cursor-grab active:cursor-grabbing"
         onPointerDown={handleSvgPointerDown}
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUp}
@@ -1454,13 +1454,14 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           <button
             type="button"
             onClick={handleEngageRatchet}
-            className={`px-7 py-2.5 rounded-none border-2 font-semibold text-sm transition-all active:scale-95 ${
+            className={`inline-flex items-center justify-center gap-1.5 px-7 py-2.5 rounded-none border-2 font-semibold text-sm transition-all active:scale-95 ${
               inPendulumZone
                 ? 'bg-emerald-500/35 border-emerald-300 text-emerald-50'
                 : 'bg-amber-600/30 border-amber-400/60 text-amber-100 hover:bg-amber-600/45'
             }`}
           >
-            ⚙ 咬合棘轮（或按空格）
+            <PixelUiIcon name="settings" size={14} />
+            <span>咬合棘轮（或按空格）</span>
           </button>
         </div>
       )}
@@ -2528,7 +2529,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
       <svg
         ref={svgRef}
         viewBox="0 0 280 260"
-        className="w-[248px] h-[230px] sm:w-[266px] sm:h-[246px] touch-none select-none cursor-crosshair"
+        className="w-[min(248px,40vh)] h-[min(230px,37vh)] touch-none select-none cursor-crosshair"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -3486,7 +3487,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
       <svg
         ref={svgRef}
         viewBox="0 0 260 276"
-        className="w-[238px] h-[252px] sm:w-[254px] sm:h-[268px] touch-none select-none cursor-grab active:cursor-grabbing"
+        className="w-[min(228px,36vh)] h-[min(242px,38vh)] touch-none select-none cursor-grab active:cursor-grabbing"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -4226,7 +4227,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
           <svg
             ref={omrSvgRef}
             viewBox="0 0 360 230"
-            className="w-full max-w-[404px] rounded-none border-2 border-violet-400/45 bg-[#12101f] touch-none select-none cursor-crosshair"
+            className="w-full max-w-[380px] rounded-none border-2 border-violet-400/45 bg-[#12101f] touch-none select-none cursor-crosshair"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingLens(true);
@@ -4374,7 +4375,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
           <svg
             ref={sealSvgRef}
             viewBox="0 0 360 230"
-            className="w-full max-w-[404px] rounded-none border-2 border-fuchsia-400/50 bg-[#141022] touch-none select-none cursor-grab active:cursor-grabbing"
+            className="w-full max-w-[380px] rounded-none border-2 border-fuchsia-400/50 bg-[#141022] touch-none select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => {
               if (completedRef.current) return;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -4709,7 +4710,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
           <svg
             ref={dialSvgRef}
             viewBox="0 0 260 260"
-            className="w-[228px] h-[228px] sm:w-[244px] sm:h-[244px] touch-none select-none cursor-grab active:cursor-grabbing"
+            className="w-[min(220px,36vh)] h-[min(220px,36vh)] touch-none select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               lastAngleRef.current = getDialAngle(e);
@@ -5009,10 +5010,10 @@ const BUNKER_BOLTS = [
   { id: 2, label: '下栓', y: 172 },
 ];
 
-const SOLAR_CHANNELS = [
-  { id: 0, label: '⚡ 电网', sub: '围墙电弧', init: 28 },
-  { id: 1, label: '🔥 供暖', sub: '地热恒温', init: 95 },
-  { id: 2, label: '💧 净水', sub: '深井过滤', init: 34 },
+const SOLAR_CHANNELS: ReadonlyArray<{ id: number; icon: PixelUiIconName; label: string; sub: string; init: number }> = [
+  { id: 0, icon: 'sparkle', label: '电网', sub: '围墙电弧', init: 28 },
+  { id: 1, icon: 'firework', label: '供暖', sub: '地热恒温', init: 95 },
+  { id: 2, icon: 'rain', label: '净水', sub: '深井过滤', init: 34 },
 ];
 
 export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
@@ -5170,7 +5171,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           <svg
             ref={doorSvgRef}
             viewBox="0 0 360 228"
-            className={`w-full max-w-[404px] rounded-none border-2 transition-transform duration-75 bg-[#121614] touch-none select-none cursor-ew-resize ${
+            className={`w-full max-w-[380px] rounded-none border-2 transition-transform duration-75 bg-[#121614] touch-none select-none cursor-ew-resize ${
               hordeBang ? 'border-red-400/80 translate-x-[2px]' : 'border-emerald-500/40'
             }`}
             onPointerDown={(e) => {
@@ -5325,7 +5326,10 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
               return (
                 <div key={ch.id} className="flex flex-col items-center gap-2">
                   <div className="text-center">
-                    <div className="text-xs font-bold text-emerald-100">{ch.label}</div>
+                    <div className="inline-flex items-center justify-center gap-1 text-xs font-bold text-emerald-100">
+                      <PixelUiIcon name={ch.icon} size={13} />
+                      <span>{ch.label}</span>
+                    </div>
                     <div className="text-[10px] text-slate-400">{ch.sub}</div>
                   </div>
 
@@ -5426,12 +5430,12 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 // 16. manor_rhyme_cipher — 暴风雪山庄：雪山童谣铜牌排序暗锁
 // ============================================================================
 
-const RHYME_PLAQUES = [
-  { id: 'wire', order: 3, icon: '🧵', verse: '「三兽寻丝壁炉暗，铜线牵闩闭寒门」', tag: '书房烟道' },
-  { id: 'wine', order: 1, icon: '🍷', verse: '「一兽贪杯黑莓紫，烛影摇红醉不归」', tag: '烛光宴会' },
-  { id: 'cellar', order: 4, icon: '🗝️', verse: '「四兽坠窖橡木空，雪夜钟鸣无人生」', tag: '寒窖暗道' },
-  { id: 'clock', order: 2, icon: '🕰️', verse: '「二兽听钟廿三七，金簪卡齿止流光」', tag: '二楼钟塔' },
-] as const;
+const RHYME_PLAQUES: ReadonlyArray<{ id: string; order: number; icon: PixelUiIconName; verse: string; tag: string }> = [
+  { id: 'wire', order: 3, icon: 'wand', verse: '「三兽寻丝壁炉暗，铜线牵闩闭寒门」', tag: '书房烟道' },
+  { id: 'wine', order: 1, icon: 'honey', verse: '「一兽贪杯黑莓紫，烛影摇红醉不归」', tag: '烛光宴会' },
+  { id: 'cellar', order: 4, icon: 'unlock', verse: '「四兽坠窖橡木空，雪夜钟鸣无人生」', tag: '寒窖暗道' },
+  { id: 'clock', order: 2, icon: 'clock', verse: '「二兽听钟廿三七，金簪卡齿止流光」', tag: '二楼钟塔' },
+];
 
 export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
   const [selected, setSelected] = useState<string[]>([]);
@@ -5497,7 +5501,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                  <span>{pl.icon}</span>
+                  <PixelUiIcon name={pl.icon} size={13} />
                   <span>{pl.tag}</span>
                 </span>
                 {isPicked && (
@@ -5707,16 +5711,18 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
         <button
           type="button"
           onClick={() => sendSignal('.')}
-          className="flex-1 py-2.5 rounded-none border-2 border-sky-400/70 bg-sky-950/70 hover:bg-sky-900/80 text-sm font-black text-sky-100 active:scale-95 transition cursor-pointer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-none border-2 border-sky-400/70 bg-sky-950/70 hover:bg-sky-900/80 text-sm font-black text-sky-100 active:scale-95 transition cursor-pointer"
         >
-          ⚡ 短闪 ( · )
+          <PixelUiIcon name="sparkle" size={14} />
+          <span>短闪 ( · )</span>
         </button>
         <button
           type="button"
           onClick={() => sendSignal('-')}
-          className="flex-1 py-2.5 rounded-none border-2 border-amber-400/75 bg-amber-950/70 hover:bg-amber-900/80 text-sm font-black text-amber-100 active:scale-95 transition cursor-pointer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-none border-2 border-amber-400/75 bg-amber-950/70 hover:bg-amber-900/80 text-sm font-black text-amber-100 active:scale-95 transition cursor-pointer"
         >
-          🔥 长闪 ( — )
+          <PixelUiIcon name="firework" size={14} />
+          <span>长闪 ( — )</span>
         </button>
       </div>
     </div>
@@ -5727,12 +5733,12 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 // 19. maple_talisman_seal — 枫夜百鬼行：鸟居四象咒符顺时针镇印
 // ============================================================================
 
-const TALISMAN_STONES = [
-  { name: '北·月土印', emoji: '🌕', targetDir: 2 }, // points South toward center
-  { name: '东·狐风印', emoji: '🦊', targetDir: 3 }, // points West toward center
-  { name: '南·枫火印', emoji: '🍁', targetDir: 0 }, // points North toward center
-  { name: '西·秋水印', emoji: '💧', targetDir: 1 }, // points East toward center
-] as const;
+const TALISMAN_STONES: ReadonlyArray<{ name: string; icon: PixelUiIconName; targetDir: number }> = [
+  { name: '北·月土印', icon: 'star', targetDir: 2 }, // points South toward center
+  { name: '东·狐风印', icon: 'paw', targetDir: 3 }, // points West toward center
+  { name: '南·枫火印', icon: 'autumn', targetDir: 0 }, // points North toward center
+  { name: '西·秋水印', icon: 'rain', targetDir: 1 }, // points East toward center
+];
 const DIR_ARROWS = ['▲ 北', '▶ 东', '▼ 南', '◀ 西'] as const;
 
 export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
@@ -5769,7 +5775,9 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
           }`}
         >
-          <div className="text-base">{TALISMAN_STONES[0].emoji}</div>
+          <div className="flex justify-center">
+            <PixelUiIcon name={TALISMAN_STONES[0].icon} size={18} />
+          </div>
           <div className="text-[10px] font-bold">{TALISMAN_STONES[0].name}</div>
           <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[0]]}</div>
         </button>
@@ -5785,15 +5793,17 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
           }`}
         >
-          <div className="text-base">{TALISMAN_STONES[3].emoji}</div>
+          <div className="flex justify-center">
+            <PixelUiIcon name={TALISMAN_STONES[3].icon} size={18} />
+          </div>
           <div className="text-[10px] font-bold">{TALISMAN_STONES[3].name}</div>
           <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[3]]}</div>
         </button>
 
         {/* Center Bagua Eye */}
         <div className="w-16 h-16 rounded-full border-2 border-amber-400/70 bg-amber-950/50 flex flex-col items-center justify-center text-amber-200">
-          <span className="text-lg">☯</span>
-          <span className="text-[9px] font-bold">阵眼</span>
+          <PixelUiIcon name="compass" size={18} />
+          <span className="text-[9px] font-bold mt-0.5">阵眼</span>
         </div>
 
         {/* East stone (idx 1) */}
@@ -5806,7 +5816,9 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
           }`}
         >
-          <div className="text-base">{TALISMAN_STONES[1].emoji}</div>
+          <div className="flex justify-center">
+            <PixelUiIcon name={TALISMAN_STONES[1].icon} size={18} />
+          </div>
           <div className="text-[10px] font-bold">{TALISMAN_STONES[1].name}</div>
           <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[1]]}</div>
         </button>
@@ -5822,7 +5834,9 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
           }`}
         >
-          <div className="text-base">{TALISMAN_STONES[2].emoji}</div>
+          <div className="flex justify-center">
+            <PixelUiIcon name={TALISMAN_STONES[2].icon} size={18} />
+          </div>
           <div className="text-[10px] font-bold">{TALISMAN_STONES[2].name}</div>
           <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[2]]}</div>
         </button>
@@ -5929,7 +5943,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   return (
     <div
       data-px-theme="mystery"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 [@media(min-height:520px)]:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 [@media(min-height:680px)]:p-4"
       style={
         {
           '--px-ink': '#090714',
@@ -5957,22 +5971,16 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       aria-label={meta.title}
     >
       <div
-        className="px-modal relative w-full max-w-xl max-h-[95vh] text-slate-100"
+        className="px-modal relative w-full max-w-xl max-h-[96dvh] text-slate-100"
       >
-        {/* Header */}
-        <div className="px-modal-head items-start gap-3 px-4 py-2 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:pt-3.5 [@media(min-height:520px)]:pb-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`px-2 py-0.5 border-2 text-[10px] [@media(min-height:520px)]:text-[11px] font-black ${meta.accentBadge}`}>
-                {meta.chapterTag}
-              </span>
-              <span className="text-[10px] [@media(min-height:520px)]:text-[11px] text-amber-300/90 flex items-center gap-1 font-bold">
-                <PixelUiIcon name="sparkle" size={12} />
-                实感互动机关
-              </span>
-            </div>
-            <h3 className="text-sm [@media(min-height:520px)]:text-lg font-black text-amber-50 mt-0.5 [@media(min-height:520px)]:mt-1 tracking-wide">{meta.title}</h3>
-            <p className="text-[11px] [@media(min-height:520px)]:text-xs text-slate-200/90 mt-0.5 leading-snug [@media(min-height:520px)]:leading-relaxed">{meta.subtitle}</p>
+        {/* Single-line Header */}
+        <div className="px-modal-head items-center gap-2 px-3.5 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className={`shrink-0 px-1.5 py-0.5 border-2 text-[10px] font-black leading-none ${meta.accentBadge}`}>
+              {meta.chapterTag}
+            </span>
+            <PixelUiIcon name="sparkle" size={13} />
+            <h3 className="truncate text-sm font-black tracking-wide text-amber-50">{meta.title}</h3>
           </div>
           <button
             type="button"
@@ -5988,12 +5996,15 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         </div>
 
         {/* Interactive Stage Body */}
-        <div className={`min-h-0 flex-1 overflow-y-auto bg-gradient-to-b ${meta.accentGlow} px-3 py-2 [@media(min-height:520px)]:px-6 [@media(min-height:520px)]:py-4`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto bg-gradient-to-b ${meta.accentGlow} px-3 py-2 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:py-2.5`}>
+          <div className="mb-2 text-center text-[11px] font-medium leading-snug text-slate-300/90">
+            {meta.subtitle}
+          </div>
           {renderGame()}
         </div>
 
         {/* Footer with gentle tip & delayed accessibility assist */}
-        <div className="shrink-0 px-4 py-1.5 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:py-2.5 border-t-2 border-[var(--px-ink)] bg-[#140f24] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="shrink-0 px-3.5 py-1.5 border-t-2 border-[var(--px-ink)] bg-[#140f24] flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
             onClick={() => setShowTip((v) => !v)}

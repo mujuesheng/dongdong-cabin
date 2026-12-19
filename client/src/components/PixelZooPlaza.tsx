@@ -23,6 +23,7 @@ import {
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import {
   matchActiveMainStoryNpc,
@@ -1292,6 +1293,37 @@ function drawMonumentalZooPlaza(
   applyPixelcoreSceneLighting(ctx, W, H, t, zooLighting);
 }
 
+const ZOO_TICKET_DAILY_KEY = 'dongdong_daily_easter_zoo_ticket_v1';
+
+const ZOO_CLEARED_TRIVIA: readonly string[] = [
+  '售票狐热情挥手：「欢迎光临 404 星海动物园！蓝鲸穹顶馆的彩虹水雾秀每整点上演哦～」',
+  '售票狐分享园内冷知识：「小熊猫最爱在下午三点晒太阳打盹，连尾巴都会卷成甜甜圈！」',
+  '售票狐眨眼笑道：「据说在星海馆对着蓝鲸哼轻柔旋律，玻璃上会浮现细碎星光波纹呢～」',
+];
+
+const ZOO_MYSTERY_TRIVIA: readonly string[] = [
+  '售票熊压低声音：「午夜过后请务必细读检票厅《游客守则》，别直视三区鲸鱼馆裂缝……」',
+  '售票熊递来一枚旧铜币：「记住，园内只有四个正常展区——若听见深海低鸣，先稳住呼吸。」',
+  '售票熊轻敲柜台：「带好这枚晴光纪念币当护身符吧，祝你平安揭开 404 动物园的真相！」',
+];
+
+function getZooTodayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function claimDailyZooTicketSouvenir(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getZooTodayKey();
+    if (window.localStorage.getItem(ZOO_TICKET_DAILY_KEY) === today) return false;
+    window.localStorage.setItem(ZOO_TICKET_DAILY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   character,
   pet,
@@ -1305,23 +1337,30 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   hoveredRef.current = hovered;
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const triviaIdxRef = useRef<number>(0);
   const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
   const zooClearedRef = useRef<boolean>(zooCleared);
   zooClearedRef.current = zooCleared;
 
   useEffect(() => {
-    const syncZooCleared = () => setZooCleared(isMidnightZooCleared());
+    const syncZooCleared = () => {
+      setZooCleared(isMidnightZooCleared());
+      setCoins(getTownHoneyCoins());
+    };
     const onVisibility = () => {
       if (!document.hidden) syncZooCleared();
     };
     syncZooCleared();
     window.addEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
+    window.addEventListener('dongdong:coins-changed', syncZooCleared);
     window.addEventListener('storage', syncZooCleared);
     window.addEventListener('focus', syncZooCleared);
     document.addEventListener('visibilitychange', onVisibility);
     const interval = window.setInterval(syncZooCleared, 2000);
     return () => {
       window.removeEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
+      window.removeEventListener('dongdong:coins-changed', syncZooCleared);
       window.removeEventListener('storage', syncZooCleared);
       window.removeEventListener('focus', syncZooCleared);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -1585,14 +1624,20 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       }
       return;
     }
-    // Right-Side HD Ticket Booth (x=504..616, y=132..276)
+    // Right-Side HD Ticket Booth (x=504..616, y=132..276) — Mascot Trivia + Daily +8 蜜罐币 Souvenir Coin!
     if (x >= 504 && x <= 616 && y >= 132 && y <= 276) {
-      soundEngine.playClick();
-      showNotice(
-        zooClearedRef.current
-          ?'售票员热情挥手：「欢迎光临 404 星海动物园！今天阳光超好，蓝鲸穹顶馆正在上演水雾彩虹秀哦～」'
-          :'售票熊低声提醒：「午夜过后请务必细读检票厅《游客守则》，别直视三区鲸鱼馆裂缝……」'
-      );
+      const pool = zooClearedRef.current ? ZOO_CLEARED_TRIVIA : ZOO_MYSTERY_TRIVIA;
+      const line = pool[triviaIdxRef.current % pool.length]!;
+      triviaIdxRef.current += 1;
+      if (claimDailyZooTicketSouvenir()) {
+        soundEngine.playBellChime();
+        const nextCoins = addTownHoneyCoins(8);
+        setCoins(nextCoins);
+        showNotice(`✦ ${line}（领取今日游客纪念币 +8 蜜罐币！）`);
+      } else {
+        soundEngine.playClick();
+        showNotice(`✦ ${line}`);
+      }
       return;
     }
     // Left Stone Pillar Plaque / Park Notice (x=106..190, y=132..270)
@@ -1667,7 +1712,11 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           </span>
         </div>
 
-        <div className="px-hud-bar pointer-events-auto shrink-0">
+        <div className="px-hud-bar pointer-events-auto flex shrink-0 items-center gap-1.5">
+          <span className="px-plate inline-flex items-center gap-1" title="蜜罐币">
+            <PixelUiIcon name="honey" size={12} />
+            <span>{coins}</span>
+          </span>
           <button
             type="button"
             onClick={() => {

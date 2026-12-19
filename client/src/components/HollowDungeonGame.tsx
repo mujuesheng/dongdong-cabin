@@ -117,7 +117,7 @@ const HallOfGodsModal = lazy(() =>
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { consumeAndResolveRunBonuses } from '../lib/townGameplayLoop';
 import { earshotAudio } from '../lib/earshotAudio';
-import { resolveBossAIScript } from '../lib/dungeonBossCatalog24';
+import { getBossPhaseRoar, resolveBossAIScript } from '../lib/dungeonBossCatalog24';
 import {
   drawBossArenaHazards,
   ensureBossRuntime,
@@ -1094,6 +1094,20 @@ function getComboStyleRank(combo: number): ComboStyleRankDef | null {
   return null;
 }
 
+interface ComboMilestoneDef {
+  hits: 10 | 25 | 50 | 100;
+  title: string;
+  accentHex: string;
+  secondaryHex: string;
+}
+
+const COMBO_MILESTONES: readonly ComboMilestoneDef[] = [
+  { hits: 10, title: '10 HIT · 迅捷连斩!', accentHex: '#34d399', secondaryHex: '#fef08a' },
+  { hits: 25, title: '25 HIT · 疾风无双!', accentHex: '#fbbf24', secondaryHex: '#fef08a' },
+  { hits: 50, title: '50 HIT · 星穹剑圣!', accentHex: '#fb7185', secondaryHex: '#fde047' },
+  { hits: 100, title: '100 HIT · 绝世传说!', accentHex: '#facc15', secondaryHex: '#38bdf8' },
+];
+
 /** Zero-allocation in-place array compaction preserving draw order for 144Hz/240Hz frame pacing. */
 function compactInPlace<T>(arr: T[], keep: (item: T) => boolean): void {
   if (arr.length === 0) return;
@@ -1649,6 +1663,24 @@ function createInitialSim() {
     comboCount: 0,
     comboTimerMs: 0,
     comboRankPopSeq: 0,
+    comboMilestoneReached: 0,
+    comboCallout: null as {
+      hits: 10 | 25 | 50 | 100;
+      title: string;
+      accentHex: string;
+      secondaryHex: string;
+      elapsedMs: number;
+      durationMs: number;
+    } | null,
+    bossPhaseCutIn: null as {
+      phase: 2 | 3;
+      bossName: string;
+      phaseTitle: string;
+      roarSub: string;
+      accentHex: string;
+      elapsedMs: number;
+      durationMs: number;
+    } | null,
     runElapsedMs: 0,
     enemiesDefeated: 0,
     maxCombo: 0,
@@ -1690,6 +1722,17 @@ function createInitialSim() {
     whipTags: [] as WhipTagVfx[],
     muzzleFlashes: [] as MuzzleFlash[],
     shockRings: [] as ShockRing[],
+    impactFlashRings: [] as Array<{
+      x: number;
+      y: number;
+      r: number;
+      maxR: number;
+      color: string;
+      coreColor: string;
+      kind: 'parry' | 'pogo';
+      life: number;
+      maxLife: number;
+    }>,
     perfectDodgeRings: [] as Array<{ x: number; y: number; r: number; maxR: number; life: number; maxLife: number }>,
     bossShockwaves: [] as Array<{ x: number; y: number; r: number; maxR: number; color: string; life: number; maxLife: number; width: number }>,
     hitStars: [] as HitStar[],
@@ -2153,12 +2196,6 @@ export function HollowDungeonGame({
   } | null>(null);
   const lastBossIntroSigRef = useRef<string>('');
   const bossIntroTimerRef = useRef<number | null>(null);
-  const [bossPhaseBanner, setBossPhaseBanner] = useState<{
-    key: number;
-    phase: 2 | 3;
-    title: string;
-    sub: string;
-  } | null>(null);
   const [bossDefeatBanner, setBossDefeatBanner] = useState<{
     key: number;
     title: string;
@@ -2184,7 +2221,6 @@ export function HollowDungeonGame({
       bossDefeatTimerRef.current = null;
     }, 1550);
   };
-  const bossPhaseTimerRef = useRef<number | null>(null);
   const bossPhaseTrackRef = useRef<{ bossId: string; phase: 1 | 2 | 3 }>({
     bossId: '',
     phase: 1,
@@ -2331,7 +2367,6 @@ export function HollowDungeonGame({
     return () => {
       if (bossShieldFlashTimerRef.current) window.clearTimeout(bossShieldFlashTimerRef.current);
       if (bossIntroTimerRef.current) window.clearTimeout(bossIntroTimerRef.current);
-      if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
       if (bossDefeatTimerRef.current) window.clearTimeout(bossDefeatTimerRef.current);
     };
   }, []);
@@ -3051,6 +3086,20 @@ export function HollowDungeonGame({
     simRef.current.shockRings.push({ x, y, radius: 4, maxRadius, color, life: maxLife, maxLife });
   };
 
+  const spawnImpactFlashRing = (
+    x: number,
+    y: number,
+    maxR: number,
+    color: string,
+    coreColor: string,
+    kind: 'parry' | 'pogo',
+    maxLife = 195
+  ) => {
+    const arr = simRef.current.impactFlashRings;
+    if (arr.length >= 16) arr.shift();
+    arr.push({ x, y, r: 5, maxR, color, coreColor, kind, life: maxLife, maxLife });
+  };
+
   const triggerPlayerSquash = (sx: number, sy: number, durMs = 165) => {
     const sim = simRef.current;
     sim.scaleStartX = sx;
@@ -3448,8 +3497,10 @@ export function HollowDungeonGame({
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
@@ -3699,8 +3750,10 @@ export function HollowDungeonGame({
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
@@ -4463,6 +4516,10 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
+    sim.bossPhaseCutIn = null;
+    sim.impactFlashRings = [];
     sim.clearedCombatRooms = clearedSet;
     sim.killedEnemyIds = new Set(
       Array.isArray(persisted.killedEnemyIds) ? persisted.killedEnemyIds : []
@@ -4671,12 +4728,16 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
     sim.perfectDodgeSlowMoMs = 0;
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -4833,12 +4894,16 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
     sim.perfectDodgeSlowMoMs = 0;
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5204,12 +5269,16 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
     sim.perfectDodgeSlowMoMs = 0;
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5395,6 +5464,10 @@ export function HollowDungeonGame({
     sim.critChance = 0.1;
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
+    sim.bossPhaseCutIn = null;
+    sim.impactFlashRings = [];
     sim.minions = [];
     sim.hiredMercenary = null;
     sim.droppedWeaponsByRoom = {};
@@ -5770,12 +5843,16 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
     sim.perfectDodgeSlowMoMs = 0;
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5853,6 +5930,8 @@ export function HollowDungeonGame({
     simRef.current.comboCount = 0;
     simRef.current.comboTimerMs = 0;
     simRef.current.comboRankPopSeq = 0;
+    simRef.current.comboMilestoneReached = 0;
+    simRef.current.comboCallout = null;
     setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
   };
 
@@ -6057,12 +6136,16 @@ export function HollowDungeonGame({
     sim.comboCount = 0;
     sim.comboTimerMs = 0;
     sim.comboRankPopSeq = 0;
+    sim.comboMilestoneReached = 0;
+    sim.comboCallout = null;
     sim.perfectDodgeSlowMoMs = 0;
     sim.perfectDodgeCooldownMs = 0;
     sim.perfectDodgeCounterMs = 0;
     sim.perfectDodgeRings = [];
+    sim.impactFlashRings = [];
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
+    sim.bossPhaseCutIn = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -6787,6 +6870,7 @@ export function HollowDungeonGame({
       weaponSfx.playWeaponHit(getFurryWeaponDef(pogoWId), false);
       sim.hitStars.push({ x: impactX, y: impactY, color: '#ffffff', life: 130, maxLife: 130 });
       spawnRing(impactX, impactY, 26, color, 200);
+      spawnImpactFlashRing(impactX, impactY, 34, color, '#fef08a', 'pogo', 195);
       spawnParticles(impactX, impactY, '#ffffff', 10, 3.0, 0.02);
       spawnParticles(impactX, impactY, color, 6, 2.4, 0.02);
       if (label) spawnText(impactX, impactY - 12, label, '#fef08a');
@@ -7040,14 +7124,17 @@ export function HollowDungeonGame({
       let effectiveDmg = rawDmg;
       if (!options?.rawExact && en.shieldFront && !options?.forceCrit && Math.sign(sim.px - en.x) === en.facing && !isDownPogo) {
         effectiveDmg = Math.max(0.4, Math.round(rawDmg * 0.45 * 10) / 10);
-        spawnParticles(en.x + en.facing * (en.w * 0.45), en.y - en.h * 0.5, '#e2e8f0', 4, 2.4, 0.04, 'spark', '#facc15');
+        const blockX = en.x + en.facing * (en.w * 0.45);
+        const blockY = en.y - en.h * 0.5;
+        spawnParticles(blockX, blockY, '#e2e8f0', 4, 2.4, 0.04, 'spark', '#facc15');
+        spawnImpactFlashRing(blockX, blockY, 22, '#cbd5e1', '#fef08a', 'parry', 155);
         const nowBlock = performance.now();
         if (nowBlock - lastSparkAtRef.current >= 65) {
           lastSparkAtRef.current = nowBlock;
           pixelFxRef.current.spawn(
             'shield_block',
-            en.x + en.facing * (en.w * 0.45),
-            en.y - en.h * 0.5,
+            blockX,
+            blockY,
             { scale: 0.54, flip: en.facing < 0, palette: 'metal', speed: 1.25 }
           );
         }
@@ -7126,7 +7213,7 @@ export function HollowDungeonGame({
         en.frostRelicSlowMs = Math.max(en.frostRelicSlowMs ?? 0, 1800);
       }
 
-      // Dead Cells / DMC Neon Combo Style Rank Momentum!
+      // Dead Cells / DMC Neon Combo Style Rank Momentum + 10 / 25 / 50 / 100 HIT Milestone Callouts!
       const prevStyleRank = getComboStyleRank(sim.comboCount);
       sim.comboCount += 1;
       sim.comboTimerMs = COMBO_TIMER_MAX_MS;
@@ -7138,6 +7225,39 @@ export function HollowDungeonGame({
             soundEngine.playSecretUnlock();
           } else {
             soundEngine.playHeal();
+          }
+        }
+      }
+      if (sim.comboCount > sim.comboMilestoneReached) {
+        for (let mi = 0; mi < COMBO_MILESTONES.length; mi++) {
+          const m = COMBO_MILESTONES[mi];
+          if (sim.comboCount === m.hits) {
+            sim.comboMilestoneReached = m.hits;
+            sim.comboCallout = {
+              hits: m.hits,
+              title: m.title,
+              accentHex: m.accentHex,
+              secondaryHex: m.secondaryHex,
+              elapsedMs: 0,
+              durationMs: 1450,
+            };
+            const burstX = sim.px;
+            const burstY = sim.py - 18;
+            spawnParticles(burstX, burstY, '#facc15', m.hits >= 50 ? 18 : 12, 3.6, -0.02, 'spark', '#ffffff');
+            spawnParticles(burstX, burstY, m.accentHex, 8, 2.8, -0.03, 'star', '#fef08a');
+            spawnRing(burstX, burstY, m.hits >= 50 ? 52 : 36, '#facc15', 260);
+            spawnText(sim.px, sim.py - 52, `✦ ${m.title}`, m.accentHex, true);
+            if (m.hits === 10) {
+              soundEngine.playBellChime();
+            } else if (m.hits === 25) {
+              soundEngine.playLevelUp();
+            } else if (m.hits === 50) {
+              soundEngine.playSecretUnlock();
+            } else {
+              soundEngine.playSecretUnlock();
+              soundEngine.playMagicSparkle();
+            }
+            break;
           }
         }
       }
@@ -8009,7 +8129,17 @@ export function HollowDungeonGame({
       }
       if (cleared > 0) {
         soundEngine.playClick();
+        triggerHitstop(reflected > 0 ? 34 : 24);
         addShake(sim.cam, Math.min(3.8, (canBatReflect ? 2.2 : 1.4) + cleared * 0.4), 75);
+        spawnImpactFlashRing(
+          lastX,
+          lastY,
+          reflected > 0 ? 44 : 36,
+          reflected > 0 ? '#facc15' : classRef.current === 'warrior' ? '#fbbf24' : '#38bdf8',
+          '#ffffff',
+          'parry',
+          210
+        );
         pixelFxRef.current.spawn('parry', lastX, lastY, {
           scale: reflected > 0 ? 0.64 : 0.56,
           palette: reflected > 0 ? 'gold' : 'holy',
@@ -8414,6 +8544,20 @@ export function HollowDungeonGame({
         }
       }
 
+      // Tick real-time canvas callout banners (animate smoothly right through hit-stop!)
+      if (sim.bossPhaseCutIn) {
+        sim.bossPhaseCutIn.elapsedMs += rawDt;
+        if (sim.bossPhaseCutIn.elapsedMs >= sim.bossPhaseCutIn.durationMs) {
+          sim.bossPhaseCutIn = null;
+        }
+      }
+      if (sim.comboCallout) {
+        sim.comboCallout.elapsedMs += rawDt;
+        if (sim.comboCallout.elapsedMs >= sim.comboCallout.durationMs) {
+          sim.comboCallout = null;
+        }
+      }
+
       if (sim.hitstopMs > 0) {
         sim.hitstopMs = Math.max(0, Math.min(MAX_HITSTOP_MS, sim.hitstopMs) - rawDt);
         // Buffer discrete player inputs THROUGH hit-stop so presses during impact never feel dropped!
@@ -8544,7 +8688,10 @@ export function HollowDungeonGame({
       }
       if (sim.comboTimerMs > 0) {
         sim.comboTimerMs -= dt;
-        if (sim.comboTimerMs <= 0) sim.comboCount = 0;
+        if (sim.comboTimerMs <= 0) {
+          sim.comboCount = 0;
+          sim.comboMilestoneReached = 0;
+        }
       }
       if (sim.summonTargetTimerMs > 0) {
         sim.summonTargetTimerMs -= dt;
@@ -14390,6 +14537,14 @@ export function HollowDungeonGame({
         }
         compactInPlace(sim.perfectDodgeRings, (dr) => dr.life > 0);
       }
+      if (sim.impactFlashRings.length > 0) {
+        for (const ir of sim.impactFlashRings) {
+          ir.life -= rawDt;
+          const p = 1 - Math.max(0, ir.life) / Math.max(1, ir.maxLife);
+          ir.r = 5 + (ir.maxR - 5) * (1 - Math.pow(1 - p, 2.4));
+        }
+        compactInPlace(sim.impactFlashRings, (ir) => ir.life > 0);
+      }
       if (sim.bossShockwaves.length > 0) {
         for (const bs of sim.bossShockwaves) {
           bs.life -= rawDt;
@@ -14420,16 +14575,20 @@ export function HollowDungeonGame({
             bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
           } else if (livePhase > prevTrack.phase && (livePhase === 2 || livePhase === 3)) {
             bossPhaseTrackRef.current = { bossId: liveBoss.id, phase: livePhase };
-            // Snappy 0.06s hit-stop punch + Trauma² camera shake burst + radial shockwaves + phase audio!
+            // Dramatic ~90ms hit-stop punch + Trauma² camera shake + directional shockwave + radial embers + roar/chord + canvas Cut-In!
             const phaseCx = liveBoss.x;
             const phaseCy = liveBoss.y - liveBoss.h * 0.55;
             soundEngine.playBossPhaseShockwave();
-            triggerHitstop(livePhase === 3 ? 72 : 60);
+            soundEngine.playCritImpact();
+            if (!liveBoss.bossRuntime) {
+              soundEngine.playBossRoar();
+            }
+            triggerHitstop(livePhase === 3 ? 102 : 90);
             const pushDir = Math.sign(sim.px - phaseCx) || 1;
             addShake(
               sim.cam,
-              livePhase === 3 ? 11.5 : 9.2,
-              livePhase === 3 ? 420 : 340,
+              livePhase === 3 ? 12.0 : 9.8,
+              livePhase === 3 ? 440 : 360,
               pushDir,
               -0.35
             );
@@ -14438,23 +14597,25 @@ export function HollowDungeonGame({
                 x: phaseCx,
                 y: phaseCy,
                 r: 14,
-                maxR: livePhase === 3 ? 195 : 160,
+                maxR: livePhase === 3 ? 205 : 170,
                 color: '#fbbf24',
-                life: 620,
-                maxLife: 620,
+                life: 640,
+                maxLife: 640,
                 width: 4,
               },
               {
                 x: phaseCx,
                 y: phaseCy,
                 r: 6,
-                maxR: livePhase === 3 ? 132 : 108,
+                maxR: livePhase === 3 ? 138 : 114,
                 color: '#f43f5e',
-                life: 520,
-                maxLife: 520,
+                life: 540,
+                maxLife: 540,
                 width: 3,
               }
             );
+            spawnParticles(phaseCx, phaseCy, '#f43f5e', 16, 4.6, 0.03, 'spark', '#fef08a');
+            spawnParticles(phaseCx, phaseCy, '#facc15', 12, 3.6, -0.02, 'star', '#ffffff');
             if (!reduceFlashRef.current) {
               liveBoss.hurtFlash = Math.max(liveBoss.hurtFlash, 220);
               if (sim.localFlashes.length < 6) {
@@ -14471,12 +14632,12 @@ export function HollowDungeonGame({
             spawnRing(
               phaseCx,
               phaseCy,
-              livePhase === 3 ? 136 : 112,
+              livePhase === 3 ? 142 : 116,
               livePhase === 3 ? '#facc15' : '#f43f5e',
               420
             );
             if (!reduceFlashRef.current) {
-              spawnRing(phaseCx, phaseCy, 64, '#ffffff', 240);
+              spawnRing(phaseCx, phaseCy, 66, '#ffffff', 240);
             }
             const emberColors =
               livePhase === 3
@@ -14495,22 +14656,20 @@ export function HollowDungeonGame({
               phase: livePhase,
               elapsedMs: 0,
               durationMs: 780,
-              maxRadius: livePhase === 3 ? 185 : 155,
+              maxRadius: livePhase === 3 ? 190 : 160,
               embers,
             });
-            setBossPhaseBanner({
-              key: Date.now(),
+            const bossCleanName = stripUiEmojis(liveBoss.biomeBoss?.name ?? liveBoss.displayName);
+            const roarLine = getBossPhaseRoar(liveBoss.biomeBoss?.id, liveBoss.bossVariant, livePhase);
+            sim.bossPhaseCutIn = {
               phase: livePhase,
-              title: livePhase === 3 ? 'PHASE III · 灾厄终章' : 'PHASE II · 狂暴觉醒',
-              sub: `${stripUiEmojis(liveBoss.biomeBoss?.name ?? liveBoss.displayName)} · ${
-                livePhase === 3 ? '全弹幕压境，把握极限闪避' : '攻势提速，留意破绽反击'
-              }`,
-            });
-            if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
-            bossPhaseTimerRef.current = window.setTimeout(() => {
-              setBossPhaseBanner(null);
-              bossPhaseTimerRef.current = null;
-            }, 1800);
+              bossName: bossCleanName || '灾厄领主',
+              phaseTitle: livePhase === 3 ? '✦ PHASE III · 灾厄终章 ✦' : '✦ PHASE II · 狂暴觉醒 ✦',
+              roarSub: roarLine,
+              accentHex: livePhase === 3 ? '#facc15' : '#f43f5e',
+              elapsedMs: 0,
+              durationMs: 1800,
+            };
           }
         }
       }
@@ -15883,6 +16042,48 @@ export function HollowDungeonGame({
         }
         ctx.restore();
       }
+      // Sharp Pixel Impact Ring Flash for Parry (斩弹/格挡) & Pogo Bounce (弹刀) contact frames (ZERO shadowBlur!)
+      if (sim.impactFlashRings.length > 0) {
+        ctx.save();
+        const rf = reduceFlashRef.current;
+        for (const ir of sim.impactFlashRings) {
+          const t = Math.max(0, ir.life / Math.max(1, ir.maxLife));
+          const cx = Math.round(ir.x);
+          const cy = Math.round(ir.y);
+          const steps = 20;
+          const pxSz = t > 0.5 ? 3 : 2;
+          ctx.globalAlpha = (rf ? 0.55 : 0.96) * Math.min(1, t * 1.35);
+          // Stepped pixel outer ring
+          for (let i = 0; i < steps; i++) {
+            const ang = (i / steps) * Math.PI * 2;
+            const rx = Math.round(cx + Math.cos(ang) * ir.r);
+            const ry = Math.round(cy + Math.sin(ang) * ir.r);
+            ctx.fillStyle = i % 2 === 0 ? ir.color : rf ? ir.color : ir.coreColor;
+            ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
+          }
+          // Contact-frame bright inner pixel flash (first 35% of ring life)
+          if (t > 0.65 && !rf) {
+            const coreR = Math.max(3, Math.round(ir.r * 0.48));
+            ctx.globalAlpha = (t - 0.65) * 2.4;
+            ctx.fillStyle = ir.coreColor;
+            ctx.fillRect(cx - coreR, cy - 1, coreR * 2, 2);
+            ctx.fillRect(cx - 1, cy - coreR, 2, coreR * 2);
+          }
+          // 4 directional pixel diamond spikes (+ for parry, × for pogo)
+          const spikeOffset = ir.kind === 'pogo' ? Math.PI * 0.25 : 0;
+          const sR = ir.r * 1.12;
+          ctx.globalAlpha = (rf ? 0.5 : 0.92) * t;
+          ctx.fillStyle = rf ? ir.color : ir.coreColor;
+          for (let s = 0; s < 4; s++) {
+            const sa = spikeOffset + (s * Math.PI) / 2;
+            const sx = Math.round(cx + Math.cos(sa) * sR);
+            const sy = Math.round(cy + Math.sin(sa) * sR);
+            ctx.fillRect(sx - 2, sy - 1, 4, 2);
+            ctx.fillRect(sx - 1, sy - 2, 2, 4);
+          }
+        }
+        ctx.restore();
+      }
       // Wave 13: Boss P2/P3 Phase Transition & Boss Kill Slow-Mo stepped pixel shockwaves (strictly respects reduceFlash!)
       if (sim.bossShockwaves.length > 0) {
         ctx.save();
@@ -16380,6 +16581,183 @@ export function HollowDungeonGame({
         ctx.restore();
       }
 
+      // ---- BOSS PHASE II / III DRAMATIC PIXEL-RPG HORIZONTAL LETTERBOX SLASH CUT-IN (~1.8s, NON-BLOCKING!) ----
+      if (sim.bossPhaseCutIn && !sim.floorTransition) {
+        const ci = sim.bossPhaseCutIn;
+        const rf = reduceFlashRef.current;
+        const isP3 = ci.phase === 3;
+        const inMs = 160;
+        const outMs = 240;
+        const remMs = ci.durationMs - ci.elapsedMs;
+        const enterProg = Math.min(1, ci.elapsedMs / inMs);
+        const exitProg = remMs < outMs ? Math.max(0, remMs / outMs) : 1;
+        const slideEase = 1 - Math.pow(1 - enterProg, 3);
+        const alpha = Math.min(slideEase, exitProg);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+
+        // Subtle stepped screen-edge crimson/gold danger vignette pulse (first 1.1s, strictly respects reduceFlash)
+        if (ci.elapsedMs < 1100) {
+          const vProg = 1 - ci.elapsedMs / 1100;
+          const vAlpha = vProg * (rf ? 0.22 : 0.46);
+          const edgeMain = isP3 ? '#ef4444' : '#be123c';
+          const edgeTrim = '#facc15';
+          ctx.globalAlpha = vAlpha;
+          ctx.fillStyle = edgeMain;
+          ctx.fillRect(0, 0, VIEW_W, 6);
+          ctx.fillRect(0, VIEW_H - 6, VIEW_W, 6);
+          ctx.fillRect(0, 6, 6, VIEW_H - 12);
+          ctx.fillRect(VIEW_W - 6, 6, 6, VIEW_H - 12);
+          ctx.globalAlpha = vAlpha * 0.65;
+          ctx.fillStyle = edgeTrim;
+          ctx.fillRect(6, 6, VIEW_W - 12, 2);
+          ctx.fillRect(6, VIEW_H - 8, VIEW_W - 12, 2);
+        }
+
+        // Horizontal crimson/gold letterbox slash across upper-mid screen (y=106..164)
+        const bandH = 58;
+        const bandY = 106;
+        const halfOpenH = Math.max(2, Math.round((bandH * 0.5) * Math.min(slideEase, exitProg)));
+        const topY = Math.round(bandY + bandH * 0.5 - halfOpenH);
+        const curH = halfOpenH * 2;
+        const slideShiftX = Math.round((1 - slideEase) * 90 - (1 - exitProg) * 70);
+
+        // Dark outer ink shadow backing
+        ctx.globalAlpha = 0.88 * alpha;
+        ctx.fillStyle = '#09050e';
+        ctx.fillRect(0, topY - 3, VIEW_W, curH + 6);
+
+        // Deep crimson-plum letterbox fill
+        ctx.globalAlpha = 0.92 * alpha;
+        ctx.fillStyle = isP3 ? '#2c0711' : '#210716';
+        ctx.fillRect(0, topY, VIEW_W, curH);
+
+        // Inner dark center gradient step (pure pixel bands)
+        if (curH > 16) {
+          ctx.fillStyle = isP3 ? '#3f0a17' : '#310a1f';
+          ctx.fillRect(0, topY + 6, VIEW_W, curH - 12);
+        }
+
+        // Fast horizontal crimson & gold pixel speedlines streaking across the slash strip
+        if (curH > 12) {
+          for (let i = 0; i < 14; i++) {
+            const spd = 0.55 + (i % 4) * 0.24;
+            const len = 34 + (i % 5) * 26;
+            const dir = i % 2 === 0 ? 1 : -1;
+            const rawX = (i * 97 + ci.elapsedMs * spd * dir) % (VIEW_W + len);
+            const sx = Math.round(rawX < -len ? rawX + VIEW_W + len : rawX - len * 0.5);
+            const sy = topY + 4 + ((i * 11) % Math.max(6, curH - 8));
+            ctx.globalAlpha = (i % 3 === 0 ? 0.34 : 0.18) * alpha;
+            ctx.fillStyle = i % 3 === 0 ? '#facc15' : '#f43f5e';
+            ctx.fillRect(sx, sy, len, i % 4 === 0 ? 2 : 1);
+          }
+        }
+
+        // Crisp golden & crimson top/bottom letterbox trim lines + diagonal slash accent chevrons
+        ctx.globalAlpha = 0.98 * alpha;
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, topY, VIEW_W, 2);
+        ctx.fillRect(0, topY + curH - 2, VIEW_W, 2);
+        ctx.fillStyle = isP3 ? '#ef4444' : '#f43f5e';
+        ctx.fillRect(0, topY + 2, VIEW_W, 2);
+        ctx.fillRect(0, topY + curH - 4, VIEW_W, 2);
+
+        // Left & right stepped diagonal slash bars flanking the center typography
+        const centerX = Math.round(VIEW_W * 0.5) + slideShiftX;
+        for (let k = 0; k < 3; k++) {
+          const offset = 216 + k * 14;
+          const barCol = k === 0 ? '#facc15' : '#f43f5e';
+          ctx.globalAlpha = (0.85 - k * 0.22) * alpha;
+          ctx.fillStyle = barCol;
+          for (let stepY = 0; stepY < curH - 8; stepY += 4) {
+            const skew = Math.round((stepY - curH * 0.5) * 0.35);
+            ctx.fillRect(centerX - offset + skew, topY + 4 + stepY, 4, 4);
+            ctx.fillRect(centerX + offset - skew - 4, topY + 4 + stepY, 4, 4);
+          }
+        }
+
+        // Crisp 1-2 frame golden impact sheen across the band on initial cut-in
+        if (!rf && ci.elapsedMs < 130) {
+          ctx.globalAlpha = (1 - ci.elapsedMs / 130) * 0.42;
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(0, topY + 2, VIEW_W, Math.max(2, curH - 4));
+        }
+
+        // Typography inside the slash strip (only when open enough to read cleanly)
+        if (curH >= 32) {
+          ctx.globalAlpha = alpha;
+          ctx.textAlign = 'center';
+          // Phase Header Line: ✦ PHASE II · 狂暴觉醒 ✦
+          ctx.font = '900 16px "Microsoft YaHei", monospace';
+          ctx.fillStyle = '#09050e';
+          ctx.fillText(ci.phaseTitle, centerX + 2, bandY + 26);
+          ctx.fillStyle = isP3 ? '#fef08a' : '#facc15';
+          ctx.fillText(ci.phaseTitle, centerX, bandY + 24);
+
+          // Boss Name + Signature Roar Line
+          const subLine = `${ci.bossName}  ◆  ${ci.roarSub}`;
+          ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = '#09050e';
+          ctx.fillText(subLine, centerX + 1, bandY + 46);
+          ctx.fillStyle = isP3 ? '#fecaca' : '#fde68a';
+          ctx.fillText(subLine, centerX, bandY + 45);
+        }
+
+        ctx.restore();
+      }
+
+      // ---- COMBO MILESTONE PIXEL CALLOUT BANNER (10 / 25 / 50 / 100 HIT) ----
+      if (sim.comboCallout && !sim.floorTransition) {
+        const cc = sim.comboCallout;
+        const inProg = Math.min(1, cc.elapsedMs / 140);
+        const remMs = cc.durationMs - cc.elapsedMs;
+        const outProg = remMs < 240 ? Math.max(0, remMs / 240) : 1;
+        const popScale = inProg < 1 ? 0.85 + 0.15 * easeOutBack(inProg) : 1;
+        const alpha = Math.min(inProg * 1.4, outProg);
+        // Yield vertically below Boss Phase Cut-In if both happen at once!
+        const bannerY = sim.bossPhaseCutIn ? 174 : 74;
+        const bannerW = cc.hits >= 100 ? 276 : 244;
+        const bannerH = 28;
+        const cx = Math.round(VIEW_W * 0.5);
+        const cy = Math.round(bannerY + bannerH * 0.5 - (1 - outProg) * 6);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.translate(cx, cy);
+        ctx.scale(popScale, popScale);
+
+        const x0 = -Math.round(bannerW / 2);
+        const y0 = -Math.round(bannerH / 2);
+
+        // Stepped ribbon wings on left & right
+        ctx.fillStyle = '#09080f';
+        ctx.fillRect(x0 - 8, y0 + 4, bannerW + 16, bannerH - 8);
+        ctx.fillStyle = cc.accentHex;
+        ctx.fillRect(x0 - 6, y0 + 6, bannerW + 12, bannerH - 12);
+
+        // Main dark pixel plaque + golden border
+        bevelRect(ctx, x0, y0, bannerW, bannerH, '#120d22', cc.accentHex);
+        rect(ctx, x0 + 3, y0 + 2, bannerW - 6, 2, cc.secondaryHex);
+        // 4 gold pixel corner rivets
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x0 - 1, y0 - 1, 3, 3);
+        ctx.fillRect(x0 + bannerW - 2, y0 - 1, 3, 3);
+        ctx.fillRect(x0 - 1, y0 + bannerH - 2, 3, 3);
+        ctx.fillRect(x0 + bannerW - 2, y0 + bannerH - 2, 3, 3);
+
+        // Label text
+        const label = `✦ ${cc.title} ✦`;
+        ctx.textAlign = 'center';
+        ctx.font = '900 13px "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#09080f';
+        ctx.fillText(label, 1, 6);
+        ctx.fillStyle = cc.secondaryHex;
+        ctx.fillText(label, 0, 5);
+        ctx.restore();
+      }
+
       // ---- FAST & CINEMATIC PORTAL-WARP FLOOR TRANSITION OVERLAY (WebGL2 Universal-Transition-Shader + 2D Fallback) ----
       if (sim.floorTransition) {
         const ft = sim.floorTransition;
@@ -16451,7 +16829,7 @@ export function HollowDungeonGame({
 
           ctx.fillStyle = '#ffffff';
           ctx.font = '900 24px monospace';
-          ctx.fillText(`${ft.fromCode}  ➔  ${ft.toCode}`, VIEW_W / 2, cardY + 56);
+          ctx.fillText(`${ft.fromCode}  →  ${ft.toCode}`, VIEW_W / 2, cardY + 56);
 
           ctx.fillStyle = ft.accentHex;
           ctx.font = 'bold 13px "Microsoft YaHei", sans-serif';
@@ -17208,7 +17586,7 @@ export function HollowDungeonGame({
                   />
                   <div
                     role="menu"
-                    className="px-float-drawer absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(350px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:p-2"
+                    className="px-float-drawer absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:680px)]:grid [@media(max-height:680px)]:w-[min(350px,calc(100vw-20px))] [@media(max-height:680px)]:grid-cols-2 [@media(max-height:680px)]:gap-1.5 [@media(max-height:680px)]:p-2"
                   >
                   <button
                     type="button"
@@ -17541,7 +17919,7 @@ export function HollowDungeonGame({
                     {adminUnlocked ? '调试台' : '管理员'}
                   </button>
 
-                  <div className="my-0.5 h-[2px] bg-[var(--px-ink)] [@media(max-height:540px)]:col-span-2" />
+                  <div className="my-0.5 h-[2px] bg-[var(--px-ink)] [@media(max-height:680px)]:col-span-2" />
 
                   <button
                     type="button"
@@ -17723,12 +18101,6 @@ export function HollowDungeonGame({
           76% { transform: scale(1); opacity: 1; }
           100% { transform: translateY(-8px) scale(0.98); opacity: 0; }
         }
-        @keyframes pxBossVignettePulse {
-          0% { opacity: 0; }
-          14% { opacity: 0.9; }
-          45% { opacity: 0.55; }
-          100% { opacity: 0; }
-        }
       `}</style>
 
       {/* Non-Blocking Hollow Knight / Dead Cells Style Boss Intro Pixel Letterbox Curtain (1.3s, NEVER locks input!) */}
@@ -17785,112 +18157,7 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Boss P2 (55% HP 灾厄觉醒) & P3 (25% HP 终局绝望) Awakening Banner + Screen-Edge Stepped Pixel Vignette Pulse (1.1s) */}
-      {selectedClass && bossPhaseBanner && (() => {
-        const isP3 = bossPhaseBanner.phase === 3;
-        const edgeColor = isP3 ? '#ef4444' : '#d946ef';
-        const innerEdge = isP3 ? '#facc15' : '#f43f5e';
-        return (
-          <div
-            key={bossPhaseBanner.key}
-            className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
-          >
-            {/* Brief Screen-Edge Stepped Pixel Vignette Pulse (ZERO blur, respects reduceFlash) */}
-            <div
-              className="absolute inset-0"
-              style={{
-                animation: 'pxBossVignettePulse 1.8s steps(12, end) forwards',
-                opacity: reduceFlash ? 0.35 : 0.9,
-              }}
-            >
-              <div
-                className="absolute inset-x-0 top-0 h-[8px]"
-                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
-              />
-              <div
-                className="absolute inset-x-0 top-[8px] h-[4px]"
-                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
-              />
-              <div
-                className="absolute inset-x-0 bottom-0 h-[8px]"
-                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
-              />
-              <div
-                className="absolute inset-x-0 bottom-[8px] h-[4px]"
-                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
-              />
-              <div
-                className="absolute inset-y-0 left-0 w-[8px]"
-                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
-              />
-              <div
-                className="absolute inset-y-0 left-[8px] w-[4px]"
-                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
-              />
-              <div
-                className="absolute inset-y-0 right-0 w-[8px]"
-                style={{ backgroundColor: edgeColor, opacity: reduceFlash ? 0.28 : 0.55 }}
-              />
-              <div
-                className="absolute inset-y-0 right-[8px] w-[4px]"
-                style={{ backgroundColor: innerEdge, opacity: reduceFlash ? 0.14 : 0.3 }}
-              />
-            </div>
-            {/* Crisp Phase Awakening Banner */}
-            <div
-              className="absolute inset-x-0 top-20 flex justify-center px-4 sm:top-24"
-              style={{ animation: 'pxBossPhaseBanner 1.8s ease-out forwards' }}
-            >
-              <div
-                className={`relative border-2 border-[#120b1e] px-5 py-2 text-center shadow-[0_4px_0_#07040d] ${
-                  isP3
-                    ? 'bg-[#2a0912]/95 ring-1 ring-inset ring-[#facc15]/80'
-                    : 'bg-[#230a29]/95 ring-1 ring-inset ring-[#f43f5e]/80'
-                }`}
-              >
-                <span
-                  className={`absolute -left-[2px] -top-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
-                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
-                  }`}
-                />
-                <span
-                  className={`absolute -right-[2px] -top-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
-                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
-                  }`}
-                />
-                <span
-                  className={`absolute -bottom-[2px] -left-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
-                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
-                  }`}
-                />
-                <span
-                  className={`absolute -bottom-[2px] -right-[2px] h-1.5 w-1.5 border border-[#120b1e] ${
-                    isP3 ? 'bg-[#facc15]' : 'bg-[#f43f5e]'
-                  }`}
-                />
-                <div className="flex items-center justify-center gap-2">
-                  <PixelUiIcon name={isP3 ? 'skull' : 'sword'} size={16} />
-                  <span
-                    className={`text-sm font-black tracking-[0.22em] sm:text-base ${
-                      isP3 ? 'text-[#fef08a]' : 'text-[#fda4af]'
-                    }`}
-                  >
-                    {bossPhaseBanner.title}
-                  </span>
-                  <PixelUiIcon name={isP3 ? 'skull' : 'sword'} size={16} />
-                </div>
-                <div
-                  className={`mt-0.5 text-[10px] font-bold tracking-[0.18em] ${
-                    isP3 ? 'text-[#fca5a5]' : 'text-[#f0abfc]'
-                  }`}
-                >
-                  {bossPhaseBanner.sub}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* Boss P2/P3 Dramatic Cut-In now renders directly on the 60fps dungeon canvas (sim.bossPhaseCutIn) */}
 
       {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape; yields cleanly while Boss Intro Curtain plays) */}
       {/* Boss Defeat Dramatic Golden Victory Ribbon (1.55s, non-blocking) */}
@@ -18106,14 +18373,14 @@ export function HollowDungeonGame({
           onClick={dismissPopup}
           className="fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/78 p-4"
         >
-          <div className="px-modal w-full max-w-md cursor-pointer text-center">
+          <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center">
             <div className="px-modal-head justify-center">
               <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="sparkle" size={16} />
                 <span>{stripUiEmojis(popup.title)}</span>
               </h3>
             </div>
-            <div className="p-5">
+            <div className="p-4">
               <div className="flex justify-center">
                 <PixelUiIcon name={getPopupPixelIcon(popup.emoji)} size={36} />
               </div>
@@ -18619,7 +18886,7 @@ export function HollowDungeonGame({
               </div>
             </div>
 
-            <div className="overflow-y-auto p-4 text-center sm:p-5">
+            <div className="overflow-y-auto p-3 text-center sm:p-4">
               <p className="text-xs font-bold text-[var(--px-muted)]">
                 {endlessIntermission.claimed ? (
                   <span className="inline-flex items-center justify-center gap-1">
@@ -18636,7 +18903,7 @@ export function HollowDungeonGame({
 
               {/* 3-Choice Relics */}
               {endlessIntermission.relicChoices.length > 0 && (
-                <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   {endlessIntermission.relicChoices.map((rel) => {
                     const rm = RELIC_RARITY_META[rel.rarity];
                     const synMeta = RELIC_SYNERGY_META[rel.synergy];
@@ -18690,13 +18957,13 @@ export function HollowDungeonGame({
                           setEndlessIntermission(updated);
                         }}
                         style={{ borderColor: rm.hex }}
-                        className={`px-card flex flex-col items-center p-3.5 text-center transition ${
+                        className={`px-card flex flex-col items-center p-2.5 text-center transition ${
                           endlessIntermission.claimed
                             ? 'cursor-not-allowed opacity-45'
                             : 'hover:-translate-y-1 hover:brightness-110'
                         }`}
                       >
-                        <PixelUiIcon name={getRelicPixelIcon(rel.rarity)} size={28} />
+                        <PixelUiIcon name={getRelicPixelIcon(rel.rarity)} size={24} />
                         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
                           <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                             {rm.label}
@@ -18836,14 +19103,14 @@ export function HollowDungeonGame({
               </div>
 
               {/* Advance to Floor X+1 CTA */}
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     soundEngine.playSecretUnlock();
                     advanceEndlessNextFloor(endlessIntermission.nextFloor);
                   }}
-                  className={`px-btn px-btn-accent px-6 py-2.5 text-sm ${
+                  className={`px-btn px-btn-accent px-6 py-2 text-sm ${
                     endlessIntermission.claimed ? 'animate-pulse' : ''
                   }`}
                 >
@@ -19054,10 +19321,10 @@ export function HollowDungeonGame({
                 </div>
               </div>
 
-              <div className="space-y-4 overflow-y-auto p-3.5 text-left sm:p-5">
+              <div className="space-y-2.5 overflow-y-auto p-3 text-left sm:p-3.5">
                 {/* SECTION 1: TALENT 3-CHOICE (Slot 0 GUARANTEED Class-Exclusive Mastery!) */}
                 <div>
-                  <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 sm:text-sm">
                       <PixelUiIcon name="sparkle" size={14} />
                       <span>一、天赋三选一</span>
@@ -19098,7 +19365,7 @@ export function HollowDungeonGame({
                           style={{
                             borderColor: picked ? '#4ade80' : isExclusive ? '#facc15' : meta.accentHex,
                           }}
-                          className={`px-card flex flex-col justify-between p-3 text-left transition ${
+                          className={`px-card flex flex-col justify-between p-2.5 text-left transition ${
                             picked
                               ? 'ring-2 ring-emerald-400 brightness-110'
                               : disabled
@@ -19108,7 +19375,7 @@ export function HollowDungeonGame({
                         >
                           <div>
                             <div className="flex items-center justify-between gap-1">
-                              <PixelUiIcon name={getTalentPixelIcon(tKey, selectedClass)} size={24} />
+                              <PixelUiIcon name={getTalentPixelIcon(tKey, selectedClass)} size={20} />
                               {isExclusive ? (
                                 <span className="px-badge inline-flex items-center gap-1 border-yellow-300 bg-amber-900/75 text-[10px] text-yellow-200">
                                   <PixelUiIcon name="star" size={10} />
@@ -19151,7 +19418,7 @@ export function HollowDungeonGame({
 
                 {/* SECTION 2: WEAPON 3-CHOICE (Slot 0 GUARANTEED Legendary 金武!) */}
                 <div>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-black text-amber-200 sm:text-sm">
                       <PixelUiIcon name="sword" size={14} />
                       <span>二、武器三选一</span>
@@ -19278,7 +19545,7 @@ export function HollowDungeonGame({
                               setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: w.id, replaceSlotIdx: equippedSlot } : prev));
                             }}
                             style={{ borderColor: picked ? '#4ade80' : rm.hex }}
-                            className={`px-card flex flex-col justify-between p-3 text-left transition ${
+                            className={`px-card flex flex-col justify-between p-2.5 text-left transition ${
                               picked
                                 ? 'ring-2 ring-emerald-400 brightness-110'
                                 : disabled
@@ -19288,7 +19555,7 @@ export function HollowDungeonGame({
                           >
                             <div>
                               <div className="flex items-center justify-between gap-1">
-                                <PixelUiIcon name={getWeaponPixelIcon(w)} size={24} />
+                                <PixelUiIcon name={getWeaponPixelIcon(w)} size={20} />
                                 <span className={`inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
                                   {isGold && wIdx === 0 ? (
                                     <>
@@ -19387,13 +19654,13 @@ export function HollowDungeonGame({
                 </span>
               </h3>
             </div>
-            <div className="overflow-y-auto p-4 sm:p-5">
+            <div className="overflow-y-auto p-3.5 sm:p-4">
               <p className="text-xs font-bold text-[var(--px-muted)]">
                 {bossRushInfo.active && bossRushInfo.round < BOSS_RUSH_TOTAL_ROUNDS
                   ? `选择一枚圣物后进入第 ${bossRushInfo.round + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战（已回复 +3 HP 与满魂）`
                   : '选择一枚圣物永久生效于本局探险'}
               </p>
-              <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {relicDraftChoices.map((rel) => {
                   const rm = RELIC_RARITY_META[rel.rarity];
                   const synMeta = RELIC_SYNERGY_META[rel.synergy];

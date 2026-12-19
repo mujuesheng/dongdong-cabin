@@ -33,6 +33,7 @@ import {
   type CoralShipwrightCraft,
 } from '../lib/coralIslandScene';
 import {
+  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
   type DailyCozyActivityId,
@@ -88,6 +89,29 @@ type ActiveCoralPanel =
   | 'dock_confirm'
   | 'npc_turtle'
   | 'npc_dolphin';
+
+const CORAL_PEARL_DAILY_KEY = 'dongdong_daily_easter_coral_pearl_v1';
+
+function getCoralTodayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function claimDailyCoralPearlGift(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const today = getCoralTodayKey();
+    if (window.localStorage.getItem(CORAL_PEARL_DAILY_KEY) === today) return false;
+    window.localStorage.setItem(CORAL_PEARL_DAILY_KEY, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeCoralTagText(text: string): string {
+  return text.replace(/🍯/g, ' 蜜罐币').replace(/✨/g, '✦');
+}
 
 const PET_CORAL_LINES = [
   '哇～泡泡跃出翡翠海面溅起好多亮晶晶的水花！',
@@ -524,9 +548,10 @@ export function PixelCoralIsland({
       }
 
       if (spot.id === 'pearlArch') {
-        // 🦪 巨型珍珠贝壳拱门: bell_ring + iridescent pearl shimmer burst!
-        soundEngine.playSecretUnlock();
+        // 巨型珍珠贝壳拱门: bell_ring + iridescent pearl shimmer burst + once-per-day +8 蜜罐币 pearl tide gift!
+        soundEngine.playMagicSparkle();
         pearlGlowAtRef.current = now;
+        const claimedDailyPearl = claimDailyCoralPearlGift();
         startPlayerAction({
           kind: 'bell_ring',
           x: 384,
@@ -537,12 +562,20 @@ export function PixelCoralIsland({
           label: '聆听珍珠贝壳星海回音',
           propId: 'pearlArch',
         });
-        vfxRef.current.spawnBellWave(384, 208,'珍珠贝壳洒下星海微光！');
+        vfxRef.current.spawnBellWave(384, 208, '珍珠贝壳洒下星海微光！');
         vfxRef.current.spawnSparkBurst(384, 206, '#f472b6', 18);
-        koiRef.current?.burst(0.6, 0.56, '#fde047', { count: 24 });
         const blessing =
           CORAL_PEARL_BLESSINGS[Math.floor(Math.random() * CORAL_PEARL_BLESSINGS.length)];
-        showToast(`${blessing}`);
+        if (claimedDailyPearl) {
+          const nextCoins = addTownHoneyCoins(8);
+          setCoins(nextCoins);
+          vfxRef.current.spawnFeedbackPill(384, 188, '珍珠潮汐赠礼 +8 蜜罐币！', '#fde047');
+          koiRef.current?.burst(0.6, 0.56, '#fde047', { count: 28, withPaw: true });
+          showToast(`✦ ${blessing}（今日珍珠潮汐赠礼 +8 蜜罐币！）`);
+        } else {
+          koiRef.current?.burst(0.6, 0.56, '#fde047', { count: 24 });
+          showToast(`✦ ${blessing}`);
+        }
         return;
       }
 
@@ -1396,7 +1429,7 @@ export function PixelCoralIsland({
                 ? ghostShipCleared
                   ? '已净化 · 重温《星潮幽灵船》'
                   : '迷雾幽影 · 登船《星潮幽灵船》'
-                : sp.subLabel;
+                : sanitizeCoralTagText(sp.subLabel);
               const resolvedAccent = isShip
                 ? ghostShipCleared
                   ? '#fbbf24'
@@ -1700,7 +1733,7 @@ export function PixelCoralIsland({
                       onClick={() => {
                         soundEngine.playHeal();
                         setSelectedDrink(drink);
-                        vfxRef.current.spawnFeedbackPill(214, 224, `${drink.emoji} ${drink.name}！`, '#67e8f9');
+                        vfxRef.current.spawnFeedbackPill(214, 224, `✦ ${drink.name}！`, '#67e8f9');
                         koiRef.current?.burst(0.5, 0.5, '#38bdf8', { count: 16 });
                       }}
                       className={`px-card flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 ${
@@ -1847,6 +1880,7 @@ export function PixelCoralIsland({
           onClick={() => setActivePanel(null)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
