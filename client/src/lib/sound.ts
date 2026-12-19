@@ -691,6 +691,47 @@ class PixelSoundEngine {
     this.bgmTimer = window.setInterval(tick, 420);
   }
 
+  /** Tasteful procedural dramatic audio cues for Main Story beats & live Cross-Examinations. */
+  public playStoryBeatCue(
+    cue: 'warm' | 'mystery' | 'tension' | 'sorrow' | 'action' | 'festival' | 'strike' | 'miss',
+  ) {
+    if (this.sfxVolume <= 0.001) return;
+    if (cue === 'strike') {
+      // Ace-Attorney style crisp contradiction strike stamp + bright triumph chord
+      this.playBountyStamp();
+      this.playTone(783.99, 0.14, 'triangle', 0.055, 0.03);
+      this.playTone(1046.5, 0.22, 'sine', 0.055, 0.075);
+      return;
+    }
+    if (cue === 'miss') {
+      // Blunt low pushback thud when witness counters a wrong strike
+      this.playPitchSweep(190, 110, 0.14, 'sawtooth', 0.048, 0);
+      this.playTone(138.59, 0.16, 'triangle', 0.045, 0.04);
+      return;
+    }
+    if (cue === 'tension' || cue === 'action') {
+      // Subtle low cinematic heartbeat double-thump
+      this.playPitchSweep(118, 54, 0.12, 'sine', 0.065, 0);
+      this.playPitchSweep(104, 48, 0.14, 'sine', 0.05, 0.16);
+      return;
+    }
+    if (cue === 'mystery') {
+      // Haunting high crystalline harmonic ping
+      this.playTone(987.77, 0.24, 'sine', 0.028, 0);
+      this.playTone(1479.98, 0.28, 'triangle', 0.022, 0.08);
+      return;
+    }
+    if (cue === 'sorrow') {
+      // Soft descending minor interval sigh
+      this.playTone(440.0, 0.3, 'sine', 0.034, 0);
+      this.playTone(392.0, 0.36, 'sine', 0.03, 0.18);
+      return;
+    }
+    if (cue === 'festival') {
+      this.playMagicSparkle();
+    }
+  }
+
   public stopBgm() {
     this.bgmPlaying = false;
     if (this.bgmTimer !== null) {

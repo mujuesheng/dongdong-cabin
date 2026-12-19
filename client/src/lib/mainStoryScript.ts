@@ -991,13 +991,44 @@ export function getMainStoryFriendLine(
   const state = loadMainStoryState();
   const active = getCurrentActiveStoryNode(state);
 
-  // Grand Finale Completed
+  // Grand Finale Completed — Dynamic 3-Ending World Epilogue Lines for All 7 Friends!
   if (!active || state.finaleTitleUnlocked) {
+    const flags = new Set(state.storyFlags);
+    const isDawnTruth = flags.has('ending_dawn_truth');
+    const isEternalShelter = flags.has('ending_eternal_shelter');
+
+    if (isDawnTruth) {
+      const dawnLines: Record<string, string> = {
+        dongdong: `${safeName}，今天早上我在森林车站外吹了整整十分钟真风——有点凉，但脚底下的铁轨终于不再烫手了。谢谢你陪我把真相摊在阳光下。`,
+        cuicuisha: `海风真直接灌进绒谷里了！${safeName}，虽然外头的新航线偶尔会刮雨，但能堂堂正正跟东东一起坐 K404 看海，值透了！`,
+        mingsu: `「破晓真相」后的风向比我想象得更清冽，${safeName}。那些七年前被压在抽屉底下的名字，今天全都被重新写进了镇志第一页。`,
+        xiaoyu: `没有虚假的恒温罩了，${safeName}——极光雪镇的寒流会吹进来，但大家一起点起来的炉火比任何封印都暖。`,
+        lingxun: `七年的秘密终于不用再替谁瞒着了。${safeName}，真相或许带刺，但我宁可握着带刺的真刃，也不愿再守一座玻璃花房。`,
+        ramian: `真风一吹进来，拉面摊的香气顺着铁道飘出二里地！${safeName}，刚才海滨的阿浪和赤枫的绯樱都闻着味坐早班车来了！`,
+        rf_cui: `所有频段的噪声都撤去了，${safeName}。没有温室滤镜的星空反而亮得惊人——你证明了这座小镇经得起真相。`,
+      };
+      return dawnLines[friendId] ?? null;
+    }
+
+    if (isEternalShelter) {
+      const shelterLines: Record<string, string> = {
+        dongdong: `${safeName}，昨晚我又梦见那场白雾了……不过醒来推开门，看见院子里的花还开着、大家都平平安安的，我就觉得这把伞撑得值。`,
+        cuicuisha: `${safeName}，虽说咱们选了先护住绒谷的恒温结界，但这次可不是让东东一个人扛！每天早中晚我都会盯着锚点读数，谁也别想偷偷逞强！`,
+        mingsu: `我知道「恒温庇护」是温柔的选择，${safeName}。只是偶尔深夜听见远处铁轨低鸣时，我还是会把那半张焦边车票收在胸口，随时准备迎接风起的那天。`,
+        xiaoyu: `五座外域的微弱共鸣都在替绒谷分担压力，${safeName}。哪怕暂时把风暴挡在门外，只要你和大家还在，这份安稳就不是牢笼。`,
+        lingxun: `既然你选择先守住眼前这片灯火，${safeName}，那这把刀就继续替你守在界碑外——等哪天你想推开门了，我照样第一个开路。`,
+        ramian: `外头的海风被结界滤得温温软软的，正好适合喝热汤！${safeName}，别有负担，能让大家都安安稳稳坐在一张桌上吃面，本身就是了不起的奇迹。`,
+        rf_cui: `示波器显示庇护场的负荷已经均匀摊到了五个外域节点，${safeName}。东东不再孤军奋战——这是我们用温柔换来的喘息之年。`,
+      };
+      return shelterLines[friendId] ?? null;
+    }
+
+    // Default / True Ending (`ending_true_404` 第四百零四拍 · 归航合弦)
     const finaleLines: Record<string, string> = {
       dongdong: `${safeName}，我刚才终于把脚迈出森林车站的铁栏杆外了——风吹在耳朵上一点也不刺痛！下次咱们一起坐 K404 去海滨看日出吧！`,
       cuicuisha: `星穹归航守望者 ${safeName}！404 现在意味着「四海零距离」啦，再也不用担心东东一个人偷偷躲在小屋里扛事了！`,
       mingsu: `七年来第一次，五座外域的风同时吹进了福瑞绒谷。谢谢你，${safeName}，让所有人的名字都被留在了星图上。`,
-      xiaoyu: `五枚星穹锚点现在正稳稳替小镇分担共鸣，${safeName}。随时可以去手账里重温我们走过的二十四幕归航纪事。`,
+      xiaoyu: `五枚星穹锚点现在正稳稳替小镇分担共鸣，${safeName}。随时可以去手账里重温我们走过的三十六幕归航纪事。`,
       lingxun: `七年的誓约终于卸下了。${safeName}，如果以后再有新的异象敢靠近福瑞小镇，我的刀依然第一个出鞘。`,
       ramian: `从海滨、珊瑚岛、赤枫镇到极光雪镇，大家全都坐着星轨专列来吃面啦！${safeName}，你和东东的专属双人座永远留着。`,
       rf_cui: `示波器上的 104.2MHz 和 404 节拍已经彻底合弦。${safeName}，这趟旅程本身，就是给小镇最好的奇迹。`,

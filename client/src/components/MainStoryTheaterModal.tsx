@@ -82,6 +82,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [titleEquipped, setTitleEquipped] = useState(false);
   const [backlogOpen, setBacklogOpen] = useState(false);
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
+  const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
+  const lastCueKeyRef = useRef<string>('');
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -169,6 +171,34 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     [rawText, playerName],
   );
   const chapterBanner = activeReply ? undefined : currentBeat?.chapterBanner;
+  const activeMood = currentBeat?.mood ?? 'warm';
+  const isStrikeReply = Boolean(activeReply?.isContradictionStrike);
+
+  // Trigger tasteful dramatic micro-shake & procedural audio cue on tension/plot-twist/sorrow beats
+  useEffect(() => {
+    if (!open || finished || puzzleOpen) return;
+    const cueKey = `${node.id}:${beatIndex}:${activeReply?.id ?? 'beat'}:${replyFollowUpIdx}`;
+    if (lastCueKeyRef.current === cueKey) return;
+    lastCueKeyRef.current = cueKey;
+
+    if (activeReply) return; // Choice cues are handled immediately in handleSelectChoice
+    if (chapterBanner || activeMood === 'tension' || activeMood === 'action') {
+      soundEngine.playStoryBeatCue(activeMood === 'action' ? 'action' : 'tension');
+      setBeatPulse('shake');
+    } else if (activeMood === 'mystery' && isCrossExamBeat) {
+      soundEngine.playStoryBeatCue('mystery');
+    } else if (activeMood === 'sorrow' && beatIndex === 0) {
+      soundEngine.playStoryBeatCue('sorrow');
+    } else if (activeMood === 'festival' && beatIndex === 0) {
+      soundEngine.playStoryBeatCue('festival');
+    }
+  }, [open, finished, puzzleOpen, node.id, beatIndex, activeReply, replyFollowUpIdx, chapterBanner, activeMood, isCrossExamBeat]);
+
+  useEffect(() => {
+    if (beatPulse === 'none') return;
+    const timer = window.setTimeout(() => setBeatPulse('none'), 380);
+    return () => window.clearTimeout(timer);
+  }, [beatPulse]);
 
   const waitingForChoice = Boolean(
     !finished &&
@@ -320,7 +350,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
       if (choice.isContradictionStrike) {
-        soundEngine.playSecretUnlock();
+        soundEngine.playStoryBeatCue('strike');
+        setBeatPulse('strike');
+      } else if (choice.retryOnMiss) {
+        soundEngine.playStoryBeatCue('miss');
+        setBeatPulse('shake');
       } else {
         soundEngine.playClick();
       }
@@ -472,6 +506,15 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         setBacklogOpen(true);
         return;
       }
+      if (waitingForChoice && currentBeat?.choices && ['1', '2', '3', '4'].includes(ev.key)) {
+        const idx = Number(ev.key) - 1;
+        const picked = currentBeat.choices[idx];
+        if (picked) {
+          ev.preventDefault();
+          handleSelectChoice(picked);
+          return;
+        }
+      }
       if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {
         ev.preventDefault();
         handleAdvance();
@@ -479,7 +522,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, backlogOpen, finished, puzzleOpen, handleAdvance, onClose]);
+  }, [open, backlogOpen, finished, puzzleOpen, waitingForChoice, currentBeat, handleSelectChoice, handleAdvance, onClose]);
 
   if (!open) return null;
 
@@ -495,6 +538,25 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       aria-modal="false"
       aria-label={`大世界实机主线对话：${node.title}`}
     >
+      {/* Subtle non-blocking atmospheric edge vignette keyed to active beat mood (zero full-screen scrim!) */}
+      {!finished && !puzzleOpen && (isCrossExamBeat || activeMood !== 'warm') && (
+        <div
+          className="pointer-events-none fixed inset-0 z-10 transition-all duration-300"
+          aria-hidden="true"
+          style={{
+            boxShadow: isStrikeReply
+              ? 'inset 0 0 72px rgba(250, 204, 21, 0.34)'
+              : isCrossExamBeat || activeMood === 'tension' || activeMood === 'action'
+                ? 'inset 0 0 68px rgba(153, 27, 27, 0.32)'
+                : activeMood === 'sorrow'
+                  ? 'inset 0 0 64px rgba(30, 58, 138, 0.30)'
+                  : activeMood === 'mystery'
+                    ? 'inset 0 0 58px rgba(49, 46, 129, 0.26)'
+                    : 'inset 0 0 52px rgba(217, 119, 6, 0.22)',
+          }}
+        />
+      )}
+
       {/* Invisible click-anywhere-to-advance catcher over the live overworld during bubble dialogue */}
       {!finished && !puzzleOpen && !backlogOpen && !waitingForChoice && (
         <div
@@ -798,14 +860,31 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           }
         >
           <div
-            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
-              isCrossExamBeat
-                ? 'border-[#dc2626] bg-[#fff7ed]/98 text-[#29170a]'
-                : isNarratorBeat
-                  ? 'border-amber-400/80 bg-[#0b182c]/94 text-amber-50'
-                  : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
+              beatPulse === 'shake'
+                ? 'translate-x-1.5 -translate-y-0.5'
+                : beatPulse === 'strike'
+                  ? 'scale-[1.03]'
+                  : ''
+            } ${
+              isStrikeReply
+                ? 'border-[#f59e0b] bg-[#fefce8]/98 text-[#29170a]'
+                : isCrossExamBeat
+                  ? 'border-[#dc2626] bg-[#fff7ed]/98 text-[#29170a]'
+                  : isNarratorBeat
+                    ? 'border-amber-400/80 bg-[#0b182c]/94 text-amber-50'
+                    : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
             }`}
           >
+            {isStrikeReply && (
+              <div className="mb-2 flex items-center justify-between gap-2 border-b-2 border-[#f59e0b]/60 bg-[#92400e] px-2 py-1 text-[10px] font-black tracking-wide text-[#fef08a]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sparkle" size={10} />
+                  <span>破绽指证成功 · 证言击穿！</span>
+                </span>
+                <span className="text-[#fde68a]">真相推进</span>
+              </div>
+            )}
             {isCrossExamBeat && (
               <div className="mb-2 flex items-center justify-between gap-2 border-b-2 border-[#dc2626]/40 bg-[#7f1d1d] px-2 py-1 text-[10px] font-black tracking-wide text-[#fef08a]">
                 <span className="inline-flex items-center gap-1">
