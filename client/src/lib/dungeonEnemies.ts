@@ -2319,6 +2319,7 @@ export function drawEnemy(
       biomeSpec?.skin.accent ??
       biomeSpec?.skin.glow ??
       (en.isElite ? '#facc15' : '#38bdf8');
+    const phaseSeed = en.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) & 0x3ff, 7);
     const monsterKinetic: ModularKineticOpts = {
       timeMs: now,
       aiState: en.aiState,
@@ -2328,6 +2329,8 @@ export function drawEnemy(
       hurtFlash: en.hurtFlash,
       accentColor,
       altitudePx: Math.max(0, en.homeFloorY - en.y),
+      phaseSeed,
+      aiTimerMs: en.aiTimer,
     };
     if (drawModularMonster(ctx, en.kind, x, y, Math.max(22, en.h), mobFrame, f, flash, 0, monsterKinetic)) {
       drawEnemyOverlays(ctx, en, now, true);
@@ -2849,6 +2852,7 @@ export function drawEnemy(
     const bossAltPx = Math.max(0, en.homeFloorY - en.y);
 
     if (en.biomeBoss) {
+      const bossSeed = en.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) & 0x3ff, 13);
       const biomeBossKinetic: ModularKineticOpts = {
         timeMs: now,
         aiState: en.aiState,
@@ -2859,6 +2863,8 @@ export function drawEnemy(
         enragedPhase,
         accentColor: en.biomeBoss.accentColor || en.biomeBoss.projectileColor || '#f59e0b',
         altitudePx: bossAltPx,
+        phaseSeed: bossSeed,
+        aiTimerMs: en.aiTimer,
       };
       if (drawModularBoss(ctx, en.biomeBoss.id, x, y, 58, bossFrame, f, flash, 0, biomeBossKinetic)) {
         drawBossOrbitShieldAndAura(ctx, en, now);
@@ -2890,6 +2896,7 @@ export function drawEnemy(
         : 'final_abyss_watcher';
     const fallbackAccent =
       bv === 'forestWolf' ? '#4ade80' : bv === 'crystalQueen' ? '#f472b6' : '#38bdf8';
+    const fallbackBossSeed = en.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) & 0x3ff, 19);
     const fallbackBossKinetic: ModularKineticOpts = {
       timeMs: now,
       aiState: en.aiState,
@@ -2900,6 +2907,8 @@ export function drawEnemy(
       enragedPhase,
       accentColor: fallbackAccent,
       altitudePx: bossAltPx,
+      phaseSeed: fallbackBossSeed,
+      aiTimerMs: en.aiTimer,
     };
     if (drawModularBoss(ctx, fallbackBossId, x, y, 58, bossFrame, f, flash, 0, fallbackBossKinetic)) {
       drawBossOrbitShieldAndAura(ctx, en, now);
