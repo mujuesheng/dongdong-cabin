@@ -229,7 +229,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'sun_high_priest',
-        name: '‍ 太阳大祭司',
+        name: '太阳大祭司',
         subtitle: '炽日神谕使 · 烈阳星环',
         archetype: 'priest',
         primaryColor: '#b45309',
@@ -715,7 +715,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'bell_mage_principal',
-        name: '⏰ 铃声魔导校长',
+        name: '铃声魔导校长',
         subtitle: '拖堂时间法师 · 钟声冲击波',
         archetype: 'priest',
         primaryColor: '#581c87',
@@ -3752,9 +3752,12 @@ export function drawBiomeParallaxBackdrop(
   }
 
   // 6. Live Mid-Layer Dynamic Elements (pixel-locked to cached housings at 60 FPS!)
+  const midScrollX = Math.round(wrap(midX, PARALLAX_TILE_W));
+  const stepTick = now >> 8;
   switch (style) {
     case 'forest': {
       for (let i = 0; i < 6; i += 2) {
+        const flicker = (stepTick + i) & 1;
         for (const mx of tileScreenX(i * 160 + 70, midX, 80)) {
           for (let v = 0; v < 3; v++) {
             const sway = Math.round(Math.sin(now * 0.002 + i + v) * 2);
@@ -3764,6 +3767,162 @@ export function drawBiomeParallaxBackdrop(
             rect(ctx, vx - 2, 44 + Math.round(vLen * 0.5) - clampedMidY, 6, 2, pal.farHi);
             rect(ctx, vx - 1, 44 + vLen - clampedMidY, 4, 4, pal.midAccent);
           }
+          // Gentle 2-step woodland oak lantern flicker pixel
+          rect(ctx, mx + 17 + flicker, 76 - clampedMidY - flicker, 2, 2, flicker === 0 ? '#fef08a' : '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'temple': {
+      // Crisp 2-step solar glint on carved sun-disc medallions & sanctuary hieroglyph sparkles
+      for (let i = 0; i < 6; i += 2) {
+        const phase = (stepTick + (i >> 1)) & 3;
+        const x0 = i * 160 + 126 - midScrollX;
+        for (let pass = 0; pass < 2; pass++) {
+          const sx = x0 + pass * PARALLAX_TILE_W;
+          if (sx < -40 || sx > W + 40) continue;
+          const sy = 96 - clampedMidY;
+          if ((phase & 1) === 0) {
+            rect(ctx, sx - 3, sy, 7, 1, '#fef9c3');
+            rect(ctx, sx, sy - 3, 1, 7, '#fef9c3');
+          } else {
+            rect(ctx, sx - 1, sy - 1, 3, 3, '#fde047');
+            rect(ctx, sx, sy, 1, 1, '#ffffff');
+          }
+          // Subtle 2-step gold rim catchlight pixel on adjacent pillar capital
+          rect(ctx, sx - 90 + (phase & 1) * 4, 21 - clampedMidY, 4, 1, '#fef08a');
+        }
+      }
+      break;
+    }
+
+    case 'snow': {
+      // Crisp 2-step frost-star pixel glints atop snow-capped mid conifer tips
+      for (let i = 0; i < 10; i += 3) {
+        const th = 76 + (i % 3) * 26;
+        const glint = (stepTick + i) & 1;
+        const x0 = i * 96 + 44 - midScrollX;
+        const ty = H - 14 - th - 4 - clampedMidY;
+        for (let pass = 0; pass < 2; pass++) {
+          const tx = x0 + pass * PARALLAX_TILE_W;
+          if (tx < -24 || tx > W + 24) continue;
+          if (glint === 0) {
+            rect(ctx, tx - 2, ty, 5, 1, '#ffffff');
+            rect(ctx, tx, ty - 2, 1, 5, '#ffffff');
+          } else {
+            rect(ctx, tx - 1, ty - 1, 3, 3, '#bae6fd');
+          }
+        }
+      }
+      break;
+    }
+
+    case 'candy': {
+      // Gentle 2-step sugar-glaze sparkle pixels on candy-cane hooks & gumdrop tips
+      for (let i = 0; i < 5; i++) {
+        const glint = (stepTick + i) & 1;
+        const x0 = i * 192 + 100 - midScrollX;
+        const gy = 52 - clampedMidY;
+        for (let pass = 0; pass < 2; pass++) {
+          const gx = x0 + pass * PARALLAX_TILE_W;
+          if (gx < -32 || gx > W + 32) continue;
+          rect(ctx, gx - 1, gy - 1 - glint, 2, 2, glint === 0 ? '#ffffff' : '#fef08a');
+          rect(ctx, gx - 27, 46 + ((i + glint) & 1) * 18 - clampedMidY, 2, 4, '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'sakura': {
+      // Gentle 2-step warm flame flicker inside hanging shrine lanterns under torii crossbeams
+      for (let i = 0; i < 6; i += 2) {
+        const flicker = (stepTick + (i >> 1)) & 1;
+        const x0 = i * 160 + 80 - midScrollX;
+        const ly = 158 - clampedMidY;
+        for (let pass = 0; pass < 2; pass++) {
+          const gx = x0 + pass * PARALLAX_TILE_W;
+          if (gx < -48 || gx > W + 48) continue;
+          rect(ctx, gx - 21, ly - 1 - flicker, 2, 3, flicker === 0 ? '#fef08a' : '#ffffff');
+          rect(ctx, gx + 19, ly - 2 + flicker, 2, 3, flicker === 1 ? '#fef08a' : '#ffffff');
+          // Subtle 1px golden crest glint on torii plaque
+          if (flicker === 0) {
+            rect(ctx, gx - 2, 134 - clampedMidY, 4, 1, '#fef9c3');
+          }
+        }
+      }
+      break;
+    }
+
+    case 'crystal': {
+      // Crisp 2-step alternating crystal spire facet glint crosses
+      for (let i = 0; i < 8; i++) {
+        const phase = (stepTick + i) & 3;
+        if ((phase & 1) !== 0) continue;
+        const x0 = i * 120 + 86 - midScrollX;
+        const cy = H - 70 - clampedMidY;
+        for (let pass = 0; pass < 2; pass++) {
+          const cx = x0 + pass * PARALLAX_TILE_W;
+          if (cx < -32 || cx > W + 32) continue;
+          const ox = phase === 0 ? 0 : -18;
+          const oy = phase === 0 ? 0 : 28;
+          rect(ctx, cx + ox - 2, cy + oy, 5, 1, '#ffffff');
+          rect(ctx, cx + ox, cy + oy - 2, 1, 5, '#ffffff');
+          rect(ctx, cx + ox - 1, cy + oy - 1, 3, 3, i % 2 === 0 ? '#f0abfc' : '#67e8f9');
+          rect(ctx, cx + ox, cy + oy, 1, 1, '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'school': {
+      // Subtle 2-step ticking classroom clock second hand & evening chalkboard glint
+      for (let i = 0; i < 4; i += 2) {
+        const tick = (stepTick + i) & 1;
+        const x0 = i * 240 + 100 - midScrollX;
+        const clockY = 74 - clampedMidY;
+        for (let pass = 0; pass < 2; pass++) {
+          const cx = x0 + pass * PARALLAX_TILE_W;
+          if (cx < -48 || cx > W + 48) continue;
+          rect(ctx, cx - 1, clockY - 1, 2, 2, '#0f172a');
+          rect(ctx, cx + (tick === 0 ? 2 : -4), clockY + (tick === 0 ? -3 : 2), 2, 2, '#ef4444');
+        }
+      }
+      break;
+    }
+
+    case 'pyramid': {
+      // Subtle 2-step arcane turquoise scarab-gem glint on sandstone hieroglyph pillars
+      for (let i = 0; i < 6; i += 2) {
+        const glint = (stepTick + (i >> 1)) & 1;
+        const x0 = i * 160 + 70 - midScrollX;
+        const gy = 108 - clampedMidY;
+        for (let pass = 0; pass < 2; pass++) {
+          const cx = x0 + pass * PARALLAX_TILE_W;
+          if (cx < -32 || cx > W + 32) continue;
+          if (glint === 0) {
+            rect(ctx, cx - 2, gy, 5, 1, '#e0f2fe');
+            rect(ctx, cx, gy - 2, 1, 5, '#e0f2fe');
+          } else {
+            rect(ctx, cx - 1, gy - 1, 2, 2, '#67e8f9');
+          }
+          rect(ctx, cx - 18 + glint * 6, 17 - clampedMidY, 4, 1, '#fef9c3');
+        }
+      }
+      break;
+    }
+
+    case 'graveyard': {
+      // Gentle 2-step ghostly teal wisp pixel rising softly above tombstone rune crosses
+      for (let i = 0; i < 6; i++) {
+        const flicker = (stepTick + i) & 1;
+        const gy = 216 + (i % 2) * 14 - clampedMidY;
+        const x0 = i * 160 + 64 - midScrollX;
+        for (let pass = 0; pass < 2; pass++) {
+          const gx = x0 + pass * PARALLAX_TILE_W;
+          if (gx < -24 || gx > W + 24) continue;
+          rect(ctx, gx - 1, gy + 14 - flicker, 2, 2, flicker === 0 ? '#ffffff' : '#5eead4');
+          rect(ctx, gx - 2 + flicker * 3, gy + 4 - flicker * 2, 2, 2, '#2dd4bf');
         }
       }
       break;
@@ -3827,11 +3986,15 @@ export function drawBiomeParallaxBackdrop(
     case 'castle': {
       for (let i = 0; i < 6; i++) {
         const sway = Math.round(Math.sin(now * 0.003 + i) * 2);
+        const flicker = (stepTick + i) & 1;
         for (const px of tileScreenX(i * 160 + 40, midX, 60)) {
           rect(ctx, px - 9, 92 - clampedMidY, 18, 44, '#9f1239');
           rect(ctx, px - 9 + sway, 136 - clampedMidY, 6, 12, '#be123c');
           rect(ctx, px + 3 + sway, 136 - clampedMidY, 6, 12, '#be123c');
           rect(ctx, px - 2, 104 - clampedMidY, 4, 20, '#facc15');
+          // Gentle 2-step wall torch sconce flame flicker pixel
+          rect(ctx, px + 17, 141 - clampedMidY - flicker, 2, 3 + flicker, '#f97316');
+          rect(ctx, px + 17 + flicker, 142 - clampedMidY - flicker, 1, 2, '#fef08a');
         }
       }
       break;
@@ -3853,10 +4016,14 @@ export function drawBiomeParallaxBackdrop(
     case 'prison': {
       for (let i = 0; i < 6; i++) {
         const sway = Math.round(Math.sin(now * 0.002 + i) * 2);
+        const flicker = (stepTick + i) & 1;
         for (const cx of tileScreenX(i * 160 + 40, midX, 60)) {
           for (let link = 0; link < 10; link++) {
             rect(ctx, cx + 22 + sway, link * 10, 4, 7, link % 2 === 0 ? '#64748b' : '#334155');
           }
+          // Gentle 2-step cell-pillar wall torch flame flicker pixel
+          rect(ctx, cx + 13, 147 - clampedMidY - flicker, 2, 3 + flicker, '#f97316');
+          rect(ctx, cx + 13 + flicker, 148 - clampedMidY - flicker, 1, 2, '#fef08a');
         }
       }
       break;

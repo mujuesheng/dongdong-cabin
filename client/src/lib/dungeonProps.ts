@@ -1265,9 +1265,12 @@ export function drawRoomProp(
   const y = Math.round(prop.y);
   const scale = prop.scale ?? 1;
   const phase = prop.x * 0.037 + prop.y * 0.019 + prop.variant * 1.7;
+  const step2 = ((now >> 8) + prop.variant + (x & 3)) & 1;
+  const step4 = ((now >> 8) + prop.variant + (x & 7)) & 3;
+  const isFront = prop.layer === 'front';
 
   ctx.save();
-  if (prop.layer === 'front') {
+  if (isFront) {
     ctx.globalAlpha = 0.92;
   }
 
@@ -1317,6 +1320,7 @@ export function drawRoomProp(
       // Wrought-iron lantern cap & finial
       rect(ctx, -2, ly - 3, 4, 3, '#64748b');
       bevelRect(ctx, -6, ly, 12, 3, '#475569', '#090d16');
+      rect(ctx, -5, ly, 10, 1, '#cbd5e1');
       // Cage body
       rect(ctx, -5, ly + 3, 10, 10, '#0f172a');
       // Glowing glass & flickering flame inside
@@ -1325,10 +1329,15 @@ export function drawRoomProp(
       const fy = Math.round(Math.sin(now * 0.02 + phase) * 0.8);
       rect(ctx, -1, ly + 6 + fy, 2, 4, pal.flameCore);
       rect(ctx, -1, ly + 7 + fy, 1, 2, '#ffffff');
-      // Vertical iron cage bars
+      // Gentle 2-step pure-integer flame tip flicker pixel
+      rect(ctx, step2 === 0 ? -1 : 0, ly + 5 + fy - step2, 1, 1, '#ffffff');
+      // Vertical iron cage bars + warm specular catchlight on flicker beat
       rect(ctx, -5, ly + 3, 1, 10, '#334155');
       rect(ctx, 4, ly + 3, 1, 10, '#334155');
       rect(ctx, 0, ly + 3, 1, 10, '#1e293b');
+      if (step2 === 1) {
+        rect(ctx, -5, ly + 6, 1, 3, pal.flameCore);
+      }
       // Lantern base & bottom finial
       bevelRect(ctx, -5, ly + 13, 10, 3, '#475569', '#090d16');
       rect(ctx, -1, ly + 16, 2, 2, '#64748b');
@@ -1365,7 +1374,10 @@ export function drawRoomProp(
         rect(ctx, -4, chainH - 1, 8, 6, '#0f172a');
         rect(ctx, -3, chainH, 6, 4, '#475569');
         rect(ctx, -2, chainH + 1, 4, 2, '#0f172a');
-        rect(ctx, -3, chainH, 2, 1, '#cbd5e1');
+        rect(ctx, -3, chainH, 2, 1, isFront ? '#f8fafc' : '#cbd5e1');
+      } else if (isFront) {
+        // Crisp foreground metallic specular pixel on lower chain tip
+        rect(ctx, -1, chainH - 5, 1, 2, '#f8fafc');
       }
       break;
     }
@@ -1400,9 +1412,12 @@ export function drawRoomProp(
             const side = seg % 4 === 0 ? -1 : 1;
             rect(ctx, vx + side * 2, vy + 1, 3, 2, vineHi);
             rect(ctx, vx + side * 3, vy + 2, 2, 1, pal.accent);
+            if (isFront && seg % 4 === 0) {
+              rect(ctx, vx + side * 2, vy + 1, 2, 1, pal.accentBright);
+            }
           }
 
-          // Glowing forest bud at tip with 3-tier stepped pixel halo
+          // Glowing forest bud at tip with 3-tier stepped pixel halo + 2-step dew glint pixel
           if (seg === segments - 1 && (s === 1 || prop.variant % 2 === 0)) {
             const glowPulse = 0.65 + 0.35 * Math.sin(now * 0.005 + phase + s);
             drawSteppedPixelHalo(
@@ -1418,6 +1433,7 @@ export function drawRoomProp(
             );
             rect(ctx, vx - 1, vy + 4, 3, 4, budCol);
             rect(ctx, vx, vy + 5, 1, 2, '#ffffff');
+            rect(ctx, vx - 1 + ((step2 + s) & 1), vy + 4 + ((step2 + s) & 1), 1, 1, '#ffffff');
           }
         }
       }
@@ -1519,13 +1535,14 @@ export function drawRoomProp(
         }
       }
 
-      // Woven pixel crest emblem in upper-center
+      // Woven pixel crest emblem in upper-center + subtle 2-step gold thread glint
       const crestWave = Math.round(Math.sin(now * 0.0032 + phase + 0.9) * 0.9);
       const cy = y + 18;
       rect(ctx, x - 3 + crestWave, cy, 6, 6, pal.bannerTrim);
       rect(ctx, x - 1 + crestWave, cy - 3, 2, 12, pal.bannerCrest);
       rect(ctx, x - 4 + crestWave, cy + 2, 8, 2, pal.bannerCrest);
       rect(ctx, x - 1 + crestWave, cy + 2, 2, 2, '#ffffff');
+      rect(ctx, step2 === 0 ? x - halfW - 4 : x + halfW + 2, y + 2, 1, 1, '#fef9c3');
       break;
     }
 
@@ -1568,13 +1585,16 @@ export function drawRoomProp(
       rect(ctx, x - 1, y - 10, 2, 10, '#1e293b');
       rect(ctx, x - 8, y - 6, 16, 2, '#334155');
 
-      // Forged iron fire bowl
+      // Forged iron fire bowl + warm firelight rim reflection
       bevelRect(ctx, x - 10, y - 19, 20, 8, '#334155', '#090d16');
       bevelRect(ctx, x - 12, y - 21, 24, 4, '#64748b', '#090d16');
-      // Glowing coal bed
+      rect(ctx, x - 10, y - 21, 20, 1, pal.flameMid);
+      // Glowing coal bed + 2-step ember twinkle pixels
       rect(ctx, x - 9, y - 21, 18, 2, pal.flameOuter);
+      rect(ctx, x - 6 + step2 * 2, y - 21, 2, 1, pal.flameCore);
+      rect(ctx, x + 4 - step2 * 2, y - 20, 2, 1, '#ffffff');
 
-      // Animated roaring layered pixel fire
+      // Animated roaring layered pixel fire + crisp 2-step flame tip flicker pixels
       const f1 = Math.round(Math.sin(now * 0.019 + phase) * 2);
       const f2 = Math.round(Math.cos(now * 0.023 + phase * 1.4) * 2);
       rect(ctx, x - 7, y - 28 - Math.max(0, f1), 14, 8 + Math.max(0, f1), pal.flameOuter);
@@ -1583,12 +1603,15 @@ export function drawRoomProp(
       rect(ctx, x - 3, y - 31 + f1, 6, 9, pal.flameMid);
       rect(ctx, x - 2, y - 27 + Math.round(f2 * 0.5), 4, 6, pal.flameCore);
       rect(ctx, x - 1, y - 25, 2, 3, '#ffffff');
+      // 2-step pure-integer alternating flame lick pixels
+      rect(ctx, step2 === 0 ? x - 4 : x + 2, y - 35 - Math.max(0, f2), 2, 2, pal.flameMid);
+      rect(ctx, step2 === 0 ? x + 1 : x - 2, y - 32 + f1, 1, 2, pal.flameCore);
 
-      // Rising glowing embers
+      // Rising glowing embers (pixel-snapped)
       for (let i = 0; i < 4; i++) {
         const p = (now * 0.0022 + i * 0.25 + phase * 0.1) % 1;
-        const ex = x + Math.sin(now * 0.006 + i * 2.1 + phase) * 8;
-        const ey = y - 26 - p * 26;
+        const ex = Math.round(x + Math.sin(now * 0.006 + i * 2.1 + phase) * 8);
+        const ey = Math.round(y - 26 - p * 26);
         rect(ctx, ex, ey, 2, 2, i % 2 === 0 ? pal.flameCore : pal.flameMid);
       }
       break;
@@ -1629,29 +1652,41 @@ export function drawRoomProp(
       if (prop.variant % 3 === 0) {
         bevelRect(ctx, x - 9, topY + 5, 18, 6, pal.stoneHi, pal.outline);
         bevelRect(ctx, x - 11, topY, 22, 6, pal.stoneBase, pal.outline);
+        rect(ctx, x - 10, topY + 1, 8, 1, theme === 'pathOfPain' ? '#ffffff' : pal.stoneHi);
       } else {
         // Broken diagonal weathered top
         rect(ctx, x - 8, topY + 4, 16, 7, pal.outline);
         rect(ctx, x - 7, topY + 5, 14, 5, pal.stoneBase);
         rect(ctx, x - 7, topY + 2, 7, 4, pal.stoneHi);
+        rect(ctx, x - 6, topY + 2, 4, 1, theme === 'pathOfPain' ? '#ffffff' : pal.accentBright);
         rect(ctx, x + 1, topY + 6, 5, 3, pal.stoneSh);
       }
 
-      // Theme detail: moss vines or glowing etched runes
+      // Theme detail: moss vines or glowing etched runes with animated crystal glint
       if (theme === 'forestRuins' || theme === 'fungal') {
         rect(ctx, x - 7, topY + 14, 5, 4, pal.topMain);
         rect(ctx, x - 6, topY + 18, 3, 10, pal.topMain);
         rect(ctx, x - 5, topY + 16, 2, 3, pal.accent);
         rect(ctx, x + 2, y - 16, 5, 4, pal.topMain);
+        // Subtle 2-step dew/spore glint pixel on hanging moss
+        rect(ctx, x - 5, topY + 16 + step2 * 6, 1, 1, pal.accentBright);
       } else if (theme === 'starSanctum' || theme === 'crystal') {
+        let runeIdx = 0;
         for (let ry = topY + 18; ry < y - 20; ry += 14) {
           rect(ctx, x - 1, ry, 2, 5, pal.accent);
           rect(ctx, x - 1, ry + 1, 1, 2, '#ffffff');
+          // Subtle traveling 4-step arcane crystal glint cross on active rune
+          if ((runeIdx & 3) === step4) {
+            rect(ctx, x - 2, ry + 2, 4, 1, pal.accentBright);
+            rect(ctx, x - 1, ry + 1, 2, 3, '#ffffff');
+          }
+          runeIdx++;
         }
       } else {
-        // pathOfPain silver collar bands
+        // pathOfPain silver collar bands + subtle marble glint
         rect(ctx, x - 7, topY + 18, 14, 2, '#e2e8f0');
         rect(ctx, x - 7, y - 18, 14, 2, '#e2e8f0');
+        rect(ctx, x - 5 + step2 * 6, topY + 18, 3, 1, '#ffffff');
       }
       break;
     }
@@ -1698,14 +1733,21 @@ export function drawRoomProp(
       drawToadstool(8, 9, 8, pal.mushCapA);
       drawToadstool(0, 18, 14, pal.mushCapA);
 
+      // Crisp 1px foreground dome rim catchlight + 2-step bioluminescent spot sparkle
+      if (isFront) {
+        rect(ctx, -4, -18, 8, 1, '#ffffff');
+        rect(ctx, -10, -12, 4, 1, pal.mushSpot);
+      }
+      rect(ctx, step2 === 0 ? -5 : 1, step2 === 0 ? -16 : -17, 1, 1, '#ffffff');
+
       // Tiny mossy base tuft
       rect(ctx, -10, -2, 20, 2, pal.topSh);
 
-      // Floating glowing spores
+      // Floating glowing spores (pixel-snapped)
       for (let i = 0; i < 3; i++) {
         const p = (now * 0.0016 + i * 0.34 + phase * 0.2) % 1;
-        const sx = Math.sin(now * 0.003 + i * 2.2 + phase) * 9;
-        const sy = -14 - p * 18;
+        const sx = Math.round(Math.sin(now * 0.003 + i * 2.2 + phase) * 9);
+        const sy = Math.round(-14 - p * 18);
         rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? pal.mushSpot : pal.bounceHi);
       }
       break;
@@ -1754,13 +1796,26 @@ export function drawRoomProp(
       // Rock base
       bevelRect(ctx, -11, -4, 22, 4, pal.stoneSh, pal.outline);
 
-      // Animated white specular sparkle cross
+      // Crisp 1px foreground rim catchlight along main crystal spire ridge
+      if (isFront) {
+        const rimTilt = prop.variant % 2 === 0 ? 1 : -1;
+        rect(ctx, -2 + rimTilt, -22, 1, 9, '#ffffff');
+        rect(ctx, -9, -13, 1, 4, pal.crystalCore);
+      }
+
+      // Animated white specular sparkle cross + subtle 4-step secondary side-shard glint
       const glint = Math.sin(now * 0.006 + phase * 2);
       if (glint > 0.1) {
         const gx = glint > 0.6 ? 0 : -7;
         const gy = glint > 0.6 ? -20 : -13;
         rect(ctx, gx - 2, gy, 5, 1, '#ffffff');
         rect(ctx, gx, gy - 2, 1, 5, '#ffffff');
+      }
+      if (step4 === 0 || step4 === 2) {
+        const sx = step4 === 0 ? -10 : 10;
+        const sy = step4 === 0 ? -15 : -13;
+        rect(ctx, sx, sy, 1, 1, '#ffffff');
+        rect(ctx, sx + (step4 === 0 ? 1 : -1), sy + 1, 1, 1, pal.crystalCore);
       }
       break;
     }
@@ -1778,9 +1833,10 @@ export function drawRoomProp(
         for (let d = 2; d < size - 3; d += 2) {
           rect(ctx, cx + d, cy - size + d, 2, 2, '#a16236');
         }
-        // Corner iron studs
-        rect(ctx, cx + 2, cy - size + 2, 2, 2, '#94a3b8');
-        rect(ctx, cx + size - 4, cy - size + 2, 2, 2, '#94a3b8');
+        // Corner iron studs + crisp top rim highlight (enhanced for foreground props)
+        rect(ctx, cx + 1, cy - size + 1, size - 2, 1, isFront ? '#e6a96b' : '#b8763e');
+        rect(ctx, cx + 2, cy - size + 2, 2, 2, isFront ? '#e2e8f0' : '#94a3b8');
+        rect(ctx, cx + size - 4, cy - size + 2, 2, 2, isFront ? '#e2e8f0' : '#94a3b8');
         rect(ctx, cx + 2, cy - 4, 2, 2, '#94a3b8');
         rect(ctx, cx + size - 4, cy - 4, 2, 2, '#94a3b8');
       };
@@ -1791,14 +1847,15 @@ export function drawRoomProp(
         rect(ctx, bx, by - bh + 2, bw, bh - 4, '#1a0f0a');
         rect(ctx, bx + 2, by - bh + 1, bw - 4, bh - 2, '#783f1d');
         rect(ctx, bx + 1, by - bh + 3, bw - 2, bh - 6, '#8f4d24');
-        // Vertical stave highlights
+        // Vertical stave highlights + crisp top wood rim
+        rect(ctx, bx + 3, by - bh + 1, bw - 6, 1, isFront ? '#e6a96b' : '#b36b3b');
         rect(ctx, bx + 3, by - bh + 2, 2, bh - 4, '#b36b3b');
         rect(ctx, bx + bw - 4, by - bh + 2, 2, bh - 4, '#542a12');
         // Twin forged iron hoops
         rect(ctx, bx + 1, by - bh + 4, bw - 2, 2, '#475569');
-        rect(ctx, bx + 2, by - bh + 4, 3, 1, '#cbd5e1');
+        rect(ctx, bx + 2, by - bh + 4, 3, 1, isFront ? '#f8fafc' : '#cbd5e1');
         rect(ctx, bx + 1, by - 6, bw - 2, 2, '#475569');
-        rect(ctx, bx + 2, by - 6, 3, 1, '#cbd5e1');
+        rect(ctx, bx + 2, by - 6, 3, 1, isFront ? '#f8fafc' : '#cbd5e1');
       };
 
       // Ground shadow
@@ -1842,13 +1899,15 @@ export function drawRoomProp(
       rect(ctx, x - 2, y - 25, 4, 6, pal.stoneHi);
       rect(ctx, x - 4, y - 23, 8, 2, pal.stoneHi);
 
-      // Furry-guardian wolf/fox ears (unmistakable pointed stone ears!)
+      // Furry-guardian wolf/fox ears (unmistakable pointed stone ears + crisp rim tips!)
       rect(ctx, x - 9, y - 47, 5, 8, pal.outline);
       rect(ctx, x - 8, y - 46, 3, 6, pal.stoneBase);
+      rect(ctx, x - 8, y - 46, 2, 1, pal.stoneHi);
       rect(ctx, x - 7, y - 44, 1, 3, pal.stoneSh);
 
       rect(ctx, x + 4, y - 47, 5, 8, pal.outline);
       rect(ctx, x + 5, y - 46, 3, 6, pal.stoneBase);
+      rect(ctx, x + 5, y - 46, 2, 1, pal.stoneHi);
       rect(ctx, x + 6, y - 44, 1, 3, pal.stoneSh);
 
       // Sculpted furry knight head & muzzle
@@ -1877,6 +1936,10 @@ export function drawRoomProp(
       const eyeCol = eyeGlow ? pal.accentBright : pal.stoneSh;
       rect(ctx, x - 5, y - 36, 2, 2, eyeCol);
       rect(ctx, x + 3, y - 36, 2, 2, eyeCol);
+      if (eyeGlow && step2 === 1) {
+        rect(ctx, x - 5, y - 36, 1, 1, '#ffffff');
+        rect(ctx, x + 3, y - 36, 1, 1, '#ffffff');
+      }
 
       // Weathered crack & moss overhang
       rect(ctx, x + 3, y - 27, 1, 5, pal.outline);
@@ -2059,8 +2122,11 @@ export function drawRoomProp(
 
       rect(ctx, cx - 2, top - 6, 4, 6, '#f8fafc');
       rect(ctx, cx + 1, top - 4, 1, 3, '#cbd5e1');
+      // Warm candlelight catchlight on top cornice rim
+      rect(ctx, cx - 4, top, 8, 1, step2 === 0 ? '#fde047' : '#f59e0b');
       rect(ctx, cx - 1, top - 9 + Math.round(flicker * 0.4), 2, 3, '#f59e0b');
       rect(ctx, cx - 1, top - 10 + Math.round(flicker * 0.4), 1, 2, '#fef08a');
+      rect(ctx, cx - 1 + step2, top - 11 + Math.round(flicker * 0.4), 1, 1, '#ffffff');
       break;
     }
   }

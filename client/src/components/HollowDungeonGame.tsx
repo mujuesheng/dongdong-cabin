@@ -1681,6 +1681,14 @@ function createInitialSim() {
       elapsedMs: number;
       durationMs: number;
     } | null,
+    secretBanner: null as {
+      title: string;
+      subtitle: string;
+      accentHex: string;
+      secondaryHex: string;
+      elapsedMs: number;
+      durationMs: number;
+    } | null,
     runElapsedMs: 0,
     enemiesDefeated: 0,
     maxCombo: 0,
@@ -1729,7 +1737,7 @@ function createInitialSim() {
       maxR: number;
       color: string;
       coreColor: string;
-      kind: 'parry' | 'pogo';
+      kind: 'parry' | 'pogo' | 'secret';
       life: number;
       maxLife: number;
     }>,
@@ -3092,12 +3100,46 @@ export function HollowDungeonGame({
     maxR: number,
     color: string,
     coreColor: string,
-    kind: 'parry' | 'pogo',
+    kind: 'parry' | 'pogo' | 'secret',
     maxLife = 195
   ) => {
     const arr = simRef.current.impactFlashRings;
     if (arr.length >= 16) arr.shift();
     arr.push({ x, y, r: 5, maxR, color, coreColor, kind, life: maxLife, maxLife });
+  };
+
+  const spawnDirectionalChips = (
+    x: number,
+    y: number,
+    dirX: -1 | 1,
+    color: string,
+    color2: string,
+    count: number,
+    speed = 2.8
+  ) => {
+    const arr = simRef.current.particles;
+    const roomLeft = Math.max(0, 240 - arr.length);
+    const actual = Math.min(count, roomLeft);
+    const baseAngle = dirX > 0 ? -0.38 : Math.PI + 0.38;
+    for (let i = 0; i < actual; i++) {
+      const spread = (Math.random() - 0.5) * 0.96;
+      const a = baseAngle + spread;
+      const sp = 1.1 + Math.random() * speed;
+      arr.push({
+        x: x + dirX * (2 + Math.random() * 4),
+        y: y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 0.65 - Math.random() * 0.85,
+        size: i % 3 === 0 ? 3 : 2,
+        color: i % 2 === 0 ? color : color2,
+        color2: i % 2 === 0 ? color2 : color,
+        life: 200 + Math.random() * 190,
+        maxLife: 390,
+        gravity: 0.13,
+        shape: i % 2 === 0 ? 'square' : 'shard',
+        spin: Math.random() * Math.PI * 2,
+      });
+    }
   };
 
   const triggerPlayerSquash = (sx: number, sy: number, durMs = 165) => {
@@ -3501,6 +3543,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
@@ -3754,6 +3797,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
@@ -4519,6 +4563,7 @@ export function HollowDungeonGame({
     sim.comboMilestoneReached = 0;
     sim.comboCallout = null;
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.impactFlashRings = [];
     sim.clearedCombatRooms = clearedSet;
     sim.killedEnemyIds = new Set(
@@ -4738,6 +4783,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -4904,6 +4950,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5279,6 +5326,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5467,6 +5515,7 @@ export function HollowDungeonGame({
     sim.comboMilestoneReached = 0;
     sim.comboCallout = null;
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.impactFlashRings = [];
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5853,6 +5902,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -6146,6 +6196,7 @@ export function HollowDungeonGame({
     sim.bossKillSlowMoMs = 0;
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
+    sim.secretBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -7798,47 +7849,52 @@ export function HollowDungeonGame({
       const midY = d.y - d.h * 0.5;
       const mat = getDestructibleMaterial(d.variant);
       const breakSfx = getDestructibleBreakSfx(d.variant);
+      const kickDir: -1 | 1 = d.x >= sim.px ? 1 : -1;
       const hitWId =
         inventoryRef.current[activeSlotRef.current] ??
         inventoryRef.current[0] ??
         getFurryClassDef(classRef.current).starterWeaponId;
       const hitW = getFurryWeaponDef(hitWId);
       if (d.hp > 0) {
-        // First crack on sturdy props (statues, crates, braziers): snappy partial crack SFX & chips!
-        spawnParticles(d.x, midY, c1, 5, 2.4, 0.09, 'shard', c2);
-        addShake(sim.cam, mat === 'stone' ? 1.4 : 0.9, 45);
+        // First crack on sturdy props (statues, crates, braziers): snappy partial crack SFX & directional micro-chips!
+        spawnParticles(d.x, midY, c1, 3, 2.2, 0.09, 'shard', c2);
+        spawnDirectionalChips(d.x, midY, kickDir, c1, c2, 4, 2.4);
+        addShake(sim.cam, mat === 'stone' ? 1.35 : 0.85, 45, kickDir, -0.35);
         if (!earshotAudio.play(breakSfx, 0.42)) {
           weaponSfx.playWeaponHit(hitW, false);
         }
         return;
       }
-      // Shatter destructible -> leave persistent broken rubble sprite + material-specific SFX & debris!
+      // Shatter destructible -> leave persistent broken rubble sprite + material-specific SFX, directional chips & micro-bump!
       d.broken = true;
       d.breakAnimMs = 220;
       sim.brokenDestructibleIds.add(d.id);
       if (!earshotAudio.play(breakSfx, 1.0)) {
         weaponSfx.playWeaponHit(hitW, true, { heavy: true });
       }
+      spawnDirectionalChips(d.x, midY, kickDir, c1, c2, 7, 3.1);
       if (mat === 'stone') {
-        addShake(sim.cam, 2.6, 95);
+        addShake(sim.cam, 2.5, 90, kickDir, -0.35);
         triggerHitstop(18);
         spawnRing(d.x, midY, 26, c2, 180);
-        spawnParticles(d.x, midY, c1, 10, 3.4, 0.14, 'square', c2);
-        spawnParticles(d.x, midY - 6, c2, 5, 2.8, 0.11, 'shard', '#ffffff');
+        spawnParticles(d.x, midY, c1, 8, 3.2, 0.14, 'square', c2);
+        spawnParticles(d.x, midY - 6, c2, 4, 2.6, 0.11, 'shard', '#ffffff');
       } else if (mat === 'glass') {
-        addShake(sim.cam, 1.7, 70);
+        addShake(sim.cam, 1.65, 68, kickDir, -0.35);
         spawnRing(d.x, midY, 24, c2, 165);
-        spawnParticles(d.x, midY, c2, 9, 3.5, 0.10, 'spark', '#ffffff');
-        spawnParticles(d.x, midY, c1, 5, 2.7, 0.09, 'shard', c2);
+        spawnParticles(d.x, midY, c2, 7, 3.3, 0.10, 'spark', '#ffffff');
+        spawnParticles(d.x, midY, c1, 4, 2.5, 0.09, 'shard', c2);
       } else if (mat === 'crystal') {
-        addShake(sim.cam, 2.0, 80);
+        addShake(sim.cam, 1.95, 76, kickDir, -0.35);
         spawnRing(d.x, midY, 28, c1, 190);
-        spawnParticles(d.x, midY, c1, 9, 3.4, 0.08, 'shard', '#ffffff');
-        spawnParticles(d.x, midY, c2, 5, 2.9, 0.05, 'spark', '#ffffff');
+        spawnParticles(d.x, midY, c1, 7, 3.2, 0.08, 'shard', '#ffffff');
+        spawnParticles(d.x, midY, c2, 4, 2.7, 0.05, 'spark', '#ffffff');
       } else {
-        addShake(sim.cam, 1.5, 65);
-        spawnParticles(d.x, midY, c1, 9, 3.2, 0.12, 'shard', c2);
-        spawnParticles(d.x, midY, c2, 4, 2.5, 0.09, 'square', '#ffffff');
+        // Crates, barrels, clay pots & urns: crisp pixel chip pop + light directional screen micro-bump
+        addShake(sim.cam, 1.45, 60, kickDir, -0.35);
+        spawnRing(d.x, midY, 18, c2, 135);
+        spawnParticles(d.x, midY, c1, 7, 3.0, 0.12, 'shard', c2);
+        spawnParticles(d.x, midY, c2, 3, 2.3, 0.09, 'square', '#ffffff');
       }
       const drop = rollDestructibleDrop();
       if (drop.kind === 'energy') {
@@ -7860,6 +7916,7 @@ export function HollowDungeonGame({
         const scaledCoins = Math.max(1, Math.round(drop.coins * destrGoldMult));
         spawnRing(d.x, midY, 24, '#facc15', 200);
         for (let i = 0; i < scaledCoins; i++) {
+          if (sim.goldCoins.length >= 60) break;
           const a = -Math.PI * 0.25 - Math.random() * Math.PI * 0.5;
           const sp = 2.0 + Math.random() * 2.2;
           sim.goldCoins.push({
@@ -7881,12 +7938,18 @@ export function HollowDungeonGame({
       sw.hitFlashMs = 200;
       const cx = sw.x + sw.w * 0.5;
       const cy = sw.y + sw.h * 0.5;
+      const outDir: -1 | 1 = sw.side === 'left' ? 1 : -1;
       weaponSfx.playWeaponHit(null, false, { heavy: true });
-      spawnParticles(cx, cy, '#cbd5e1', 8, 2.8, 0.08);
+      spawnParticles(cx, cy, '#cbd5e1', 6, 2.6, 0.08, 'shard', '#94a3b8');
+      spawnDirectionalChips(cx, cy, outDir, '#cbd5e1', '#fbbf24', 5, 2.7);
       if (sw.hp <= 0) {
         sw.broken = true;
         soundEngine.playSecretUnlock();
-        addShake(simRef.current.cam, 4.5, 180, sw.side === 'left' ? -1 : 1, 0);
+        triggerHitstop(45);
+        addShake(simRef.current.cam, 4.8, 190, -outDir, 0);
+        spawnImpactFlashRing(cx, cy, 62, '#f59e0b', '#fef08a', 'secret', 340);
+        spawnImpactFlashRing(cx, cy, 36, '#fbbf24', '#fffbeb', 'parry', 210);
+        spawnDirectionalChips(cx, cy, outDir, '#fde047', '#cbd5e1', 10, 3.6);
         spawnPixelfx('weaponExplosion', cx, cy, 0, '#fbbf24', '#fef08a', 1.15, 320);
         pixelFxRef.current.spawn('small_explosion', cx, cy, {
           scale: 0.48,
@@ -7895,7 +7958,15 @@ export function HollowDungeonGame({
           maxDuration: 0.5,
           sfx: false,
         });
-        spawnText(cx + (sw.side === 'left' ? 36 : -36), cy - 26, '发现隐藏秘室暗墙!', '#fde047', true);
+        simRef.current.secretBanner = {
+          title: '✦ 隐藏暗室发现! ✦',
+          subtitle: `隐藏宝藏已显露 · 走近拾取 +${sw.rewardGold}G & +${sw.rewardHoney}蜂蜜币`,
+          accentHex: '#f59e0b',
+          secondaryHex: '#fef08a',
+          elapsedMs: 0,
+          durationMs: 1600,
+        };
+        spawnText(cx + outDir * 36, cy - 26, '发现隐藏秘室暗墙!', '#fde047', true);
       }
     };
 
@@ -8555,6 +8626,12 @@ export function HollowDungeonGame({
         sim.comboCallout.elapsedMs += rawDt;
         if (sim.comboCallout.elapsedMs >= sim.comboCallout.durationMs) {
           sim.comboCallout = null;
+        }
+      }
+      if (sim.secretBanner) {
+        sim.secretBanner.elapsedMs += rawDt;
+        if (sim.secretBanner.elapsedMs >= sim.secretBanner.durationMs) {
+          sim.secretBanner = null;
         }
       }
 
@@ -16069,17 +16146,29 @@ export function HollowDungeonGame({
             ctx.fillRect(cx - coreR, cy - 1, coreR * 2, 2);
             ctx.fillRect(cx - 1, cy - coreR, 2, coreR * 2);
           }
-          // 4 directional pixel diamond spikes (+ for parry, × for pogo)
+          // 4 directional pixel diamond spikes (+ for parry, × for pogo, 8-point golden starburst for secret wall!)
           const spikeOffset = ir.kind === 'pogo' ? Math.PI * 0.25 : 0;
-          const sR = ir.r * 1.12;
+          const spikeCount = ir.kind === 'secret' ? 8 : 4;
+          const sR = ir.r * (ir.kind === 'secret' ? 1.16 : 1.12);
           ctx.globalAlpha = (rf ? 0.5 : 0.92) * t;
           ctx.fillStyle = rf ? ir.color : ir.coreColor;
-          for (let s = 0; s < 4; s++) {
-            const sa = spikeOffset + (s * Math.PI) / 2;
+          for (let s = 0; s < spikeCount; s++) {
+            const sa = spikeOffset + (s * Math.PI * 2) / spikeCount;
             const sx = Math.round(cx + Math.cos(sa) * sR);
             const sy = Math.round(cy + Math.sin(sa) * sR);
             ctx.fillRect(sx - 2, sy - 1, 4, 2);
             ctx.fillRect(sx - 1, sy - 2, 2, 4);
+          }
+          if (ir.kind === 'secret' && t > 0.2) {
+            const innerR = Math.max(4, Math.round(ir.r * 0.62));
+            ctx.globalAlpha = (rf ? 0.35 : 0.72) * t;
+            ctx.fillStyle = ir.color;
+            for (let i = 0; i < 12; i++) {
+              const ang = (i / 12) * Math.PI * 2 + (1 - t) * 0.55;
+              const rx = Math.round(cx + Math.cos(ang) * innerR);
+              const ry = Math.round(cy + Math.sin(ang) * innerR);
+              ctx.fillRect(rx - 1, ry - 1, 2, 2);
+            }
           }
         }
         ctx.restore();
@@ -16755,6 +16844,85 @@ export function HollowDungeonGame({
         ctx.fillText(label, 1, 6);
         ctx.fillStyle = cc.secondaryHex;
         ctx.fillText(label, 0, 5);
+        ctx.restore();
+      }
+
+      // ---- SECRET ROOM DISCOVERY CELEBRATION BANNER (Non-Blocking Pixel-RPG Plaque) ----
+      if (sim.secretBanner && !sim.floorTransition) {
+        const sb = sim.secretBanner;
+        const rf = reduceFlashRef.current;
+        const inProg = Math.min(1, sb.elapsedMs / 160);
+        const remMs = sb.durationMs - sb.elapsedMs;
+        const outProg = remMs < 280 ? Math.max(0, remMs / 280) : 1;
+        const popScale = inProg < 1 ? 0.84 + 0.16 * easeOutBack(inProg) : 1;
+        const alpha = Math.min(inProg * 1.45, outProg);
+        // Yield vertically below Boss Phase Cut-In and/or Combo Callout so banners never collide
+        const baseY = sim.bossPhaseCutIn ? 174 : 74;
+        const bannerY = sim.comboCallout ? baseY + 36 : baseY;
+        const bannerW = 296;
+        const bannerH = 42;
+        const cx = Math.round(VIEW_W * 0.5);
+        const cy = Math.round(bannerY + bannerH * 0.5 - (1 - outProg) * 7);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.translate(cx, cy);
+        ctx.scale(popScale, popScale);
+
+        const x0 = -Math.round(bannerW / 2);
+        const y0 = -Math.round(bannerH / 2);
+
+        // Stepped golden pixel ribbon wings
+        ctx.fillStyle = '#09070f';
+        ctx.fillRect(x0 - 12, y0 + 6, bannerW + 24, bannerH - 12);
+        ctx.fillStyle = sb.accentHex;
+        ctx.fillRect(x0 - 10, y0 + 8, bannerW + 20, bannerH - 16);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x0 - 8, y0 + 10, bannerW + 16, bannerH - 20);
+
+        // Main dark royal-amber pixel plaque + double trim
+        bevelRect(ctx, x0, y0, bannerW, bannerH, '#160f24', sb.accentHex);
+        rect(ctx, x0 + 3, y0 + 2, bannerW - 6, 2, sb.secondaryHex);
+        rect(ctx, x0 + 3, y0 + bannerH - 4, bannerW - 6, 2, '#b45309');
+
+        // 4 crisp golden corner rivets
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x0 - 1, y0 - 1, 3, 3);
+        ctx.fillRect(x0 + bannerW - 2, y0 - 1, 3, 3);
+        ctx.fillRect(x0 - 1, y0 + bannerH - 2, 3, 3);
+        ctx.fillRect(x0 + bannerW - 2, y0 + bannerH - 2, 3, 3);
+
+        // Twinkling 2px pixel sparkle glints flanking the wings (honors reduceFlash)
+        if (!rf) {
+          const glintOn = Math.floor(sb.elapsedMs / 140) % 2 === 0;
+          const gx = x0 - 16;
+          const gxR = x0 + bannerW + 14;
+          const gy = glintOn ? -4 : 2;
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(gx, gy, 2, 2);
+          ctx.fillRect(gxR, -gy, 2, 2);
+          ctx.fillStyle = sb.accentHex;
+          ctx.fillRect(gx - 2, gy, 2, 2);
+          ctx.fillRect(gx + 2, gy, 2, 2);
+          ctx.fillRect(gxR - 2, -gy, 2, 2);
+          ctx.fillRect(gxR + 2, -gy, 2, 2);
+        }
+
+        // Main discovery headline
+        ctx.textAlign = 'center';
+        ctx.font = '900 13px "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#09070f';
+        ctx.fillText(sb.title, 1, -2);
+        ctx.fillStyle = sb.secondaryHex;
+        ctx.fillText(sb.title, 0, -3);
+
+        // Crisp subtitle line
+        ctx.font = '700 10px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#09070f';
+        ctx.fillText(sb.subtitle, 1, 13);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(sb.subtitle, 0, 12);
         ctx.restore();
       }
 

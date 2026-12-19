@@ -182,6 +182,106 @@ function drawPixelSparkle(
   }
 }
 
+const COURSE_COLORS: readonly string[] = [
+  '#2d3547',
+  '#353e52',
+  '#2b3243',
+  '#384257',
+  '#2f3749',
+  '#262d3d',
+];
+const COURSE_HI: readonly string[] = [
+  '#47536b',
+  '#4f5d78',
+  '#424c63',
+  '#52607c',
+  '#48546d',
+  '#3b455b',
+];
+
+const BASE_CRACK_SEGS: readonly (readonly [number, number, number, number])[] = [
+  [2, 14, 4, 2],
+  [6, 16, 4, 2],
+  [8, 18, 2, 6],
+  [10, 24, 4, 2],
+  [12, 26, 2, 4],
+  // Lower subtle hairline crack
+  [2, 46, 4, 2],
+  [6, 48, 4, 2],
+  [8, 50, 2, 6],
+  [10, 56, 4, 2],
+];
+
+const MID_CRACK_SEGS: readonly (readonly [number, number, number, number])[] = [
+  [4, 20, 4, 4],
+  [8, 28, 6, 4],
+  [12, 32, 4, 6],
+  [6, 36, 6, 4],
+  [2, 38, 4, 4],
+  [14, 24, 4, 4],
+  [12, 54, 4, 6],
+];
+
+const SEVERE_CRACK_SEGS: readonly (readonly [number, number, number, number])[] = [
+  [2, 8, 6, 4],
+  [8, 12, 6, 4],
+  [14, 16, 4, 6],
+  [16, 28, 6, 4],
+  [14, 38, 6, 6],
+  [6, 42, 8, 4],
+  [4, 56, 6, 4],
+  [12, 60, 6, 4],
+];
+
+// Periodic crack glint anchor points [depthPx, offsetY] snapped to 2px grid
+const CRACK_GLINT_ANCHORS: readonly (readonly [number, number])[] = [
+  [4, 14],
+  [8, 20],
+  [6, 48],
+];
+
+// Golden-dust fissure spark origin points [depthPx, offsetY] when cracked (damageStage >= 1)
+const FISSURE_SPARK_ORIGINS: readonly (readonly [number, number])[] = [
+  [4, 20],
+  [6, 32],
+  [2, 38],
+  [6, 50],
+  [4, 12],
+  [6, 58],
+];
+
+/**
+ * Draws a crisp pure-integer-pixel compass rose inside the 20x18 relic badge.
+ * Zero fillText, zero OS emojis, zero shadowBlur.
+ */
+function drawPixelCompassGlyph(
+  ctx: CanvasRenderingContext2D,
+  badgeX: number,
+  badgeY: number,
+  isLeft: boolean,
+  tickFlip: boolean
+): void {
+  const cx = Math.round(badgeX + 10);
+  const cy = Math.round(badgeY + 8);
+  // Recessed dark dial well
+  pxRect(ctx, cx - 4, cy - 4, 8, 8, '#1c1104');
+  // Brass dial bezel pips (N, S, E, W)
+  pxRect(ctx, cx - 1, cy - 5, 2, 2, '#facc15');
+  pxRect(ctx, cx - 1, cy + 3, 2, 2, '#d97706');
+  pxRect(ctx, cx - 5, cy - 1, 2, 2, '#d97706');
+  pxRect(ctx, cx + 3, cy - 1, 2, 2, '#d97706');
+  // Animated compass needle pointing toward the secret wall
+  const tipDir = isLeft ? -1 : 1;
+  const wobbleY = tickFlip ? -1 : 0;
+  // Red magnetized tip pointing toward hidden alcove
+  pxRect(ctx, cx + tipDir * 2 - 1, cy - 1 + wobbleY, 2, 2, '#f43f5e');
+  pxRect(ctx, cx + tipDir * 4 - 1, cy - 1 + wobbleY, 2, 2, '#fda4af');
+  // Pale-gold tail pointing away
+  pxRect(ctx, cx - tipDir * 2 - 1, cy - 1 - wobbleY, 2, 2, '#fef08a');
+  // Center brass pivot pin
+  pxRect(ctx, cx - 1, cy - 1, 2, 2, '#fffbeb');
+}
+
 // ============================================================================
 // Intact Cracked Wall Renderer
 // ============================================================================
@@ -213,14 +313,11 @@ function drawIntactSecretWall(
   // 1. Base cracked stone masonry panel (6 courses of 12px high stone blocks)
   pxRect(ctx, ox, oy, w, h, '#171b26'); // Deep mortar backing
 
-  const courseColors = ['#2d3547', '#353e52', '#2b3243', '#384257', '#2f3749', '#262d3d'];
-  const courseHi = ['#47536b', '#4f5d78', '#424c63', '#52607c', '#48546d', '#3b455b'];
-
   for (let row = 0; row < 6; row++) {
     const ry = row * 12;
     const isStaggered = row % 2 === 1;
-    const baseCol = courseColors[row];
-    const hiCol = courseHi[row];
+    const baseCol = COURSE_COLORS[row];
+    const hiCol = COURSE_HI[row];
 
     // Subtle recessed lip on room-facing side (2px uneven chipped stone edge)
     const lipInset = (row === 1 || row === 4) && damageStage >= 1 ? 4 : row === 2 && damageStage >= 2 ? 6 : 2;
@@ -246,38 +343,60 @@ function drawIntactSecretWall(
     }
   }
 
+  // 1b. Subtle periodic hairline mortar pulse (Hollow Knight / Dead Cells observant-eye tell)
+  // Sweeps quietly down the 6 masonry courses every 3.2s so keen eyes can spot loose mortar.
+  const mortarCycleMs = 3200;
+  const mortarPhase = (now + (idHash % 23) * 137) % mortarCycleMs;
+  const mortarWindowMs = 960;
+  if (mortarPhase < mortarWindowMs) {
+    const waveFrac = mortarPhase / mortarWindowMs; // 0..1
+    const activeBand = waveFrac * 5.5;
+    const mortarPeakAlpha = damageStage === 0 ? 0.30 : damageStage === 1 ? 0.50 : 0.72;
+    const mortarCol = damageStage >= 1 ? '#fde68a' : '#cbd5e1';
+    const lipPulseCol = damageStage >= 1 ? '#fef08a' : '#fde68a';
+
+    ctx.save();
+    for (let row = 0; row < 6; row++) {
+      const dist = Math.abs(row - activeBand);
+      if (dist > 1.35) continue;
+      const bandEnv = Math.max(0, 1 - dist / 1.35);
+      const seamAlpha = bandEnv * bandEnv * mortarPeakAlpha;
+      const ry = row * 12;
+      const jointDepth = row % 2 === 1 ? 12 : 18;
+
+      // Subtle hairline pulse along horizontal mortar bed & vertical joint
+      ctx.globalAlpha = seamAlpha * 0.75;
+      wallPx(ctx, ox, oy, w, sw.side, 2, ry, Math.max(8, w - 6), 2, mortarCol);
+      if (jointDepth < w - 4) {
+        wallPx(ctx, ox, oy, w, sw.side, jointDepth, ry + 2, 2, 8, mortarCol);
+      }
+      // Faint warm mineral catch-light at the room-facing mortar seam edge
+      ctx.globalAlpha = seamAlpha;
+      wallPx(ctx, ox, oy, w, sw.side, 0, ry, 4, 2, lipPulseCol);
+    }
+    ctx.restore();
+  }
+
   // 2. Subtle warm golden gleam deep behind cracks (brighter as wall weakens)
   const breath = 0.5 + 0.5 * Math.sin(now * 0.0032 + (idHash % 17));
   const innerGlowAlpha =
     damageStage === 0
-      ? 0.14 + breath * 0.12
+      ? 0.16 + breath * 0.14
       : damageStage === 1
-        ? 0.38 + breath * 0.2
-        : 0.72 + breath * 0.24;
+        ? 0.42 + breath * 0.22
+        : 0.74 + breath * 0.24;
 
   // 3. Progressive Hollow Knight-style hairline-to-jagged masonry fractures
   const crackCore = hitFlash ? '#fffbeb' : '#0b0e16';
   const crackEdge = hitFlash ? '#fbbf24' : '#64748b';
 
   // Stage 0+ (hp <= 3): Subtle hairline zigzag cracks & mineral edges
-  const baseCrackSegs: Array<[number, number, number, number]> = [
-    [2, 14, 4, 2],
-    [6, 16, 4, 2],
-    [8, 18, 2, 6],
-    [10, 24, 4, 2],
-    [12, 26, 2, 4],
-    // Lower subtle hairline crack
-    [2, 46, 4, 2],
-    [6, 48, 4, 2],
-    [8, 50, 2, 6],
-    [10, 56, 4, 2],
-  ];
-
-  for (const [d, cy, cw, ch] of baseCrackSegs) {
+  for (let i = 0; i < BASE_CRACK_SEGS.length; i++) {
+    const seg = BASE_CRACK_SEGS[i];
     // Pale mineral stress highlight above the crack
-    wallPx(ctx, ox, oy, w, sw.side, d, cy - 2, cw, 2, crackEdge);
+    wallPx(ctx, ox, oy, w, sw.side, seg[0], seg[1] - 2, seg[2], 2, crackEdge);
     // Dark hairline fissure
-    wallPx(ctx, ox, oy, w, sw.side, d, cy, cw, ch, crackCore);
+    wallPx(ctx, ox, oy, w, sw.side, seg[0], seg[1], seg[2], seg[3], crackCore);
   }
 
   // Faint warm secret sliver peeking through the middle crack seam
@@ -297,37 +416,26 @@ function drawIntactSecretWall(
 
   // Stage 1+ (hp <= 2): Widened branching fractures + hollow cavity glimpses
   if (damageStage >= 1) {
-    const midCrackSegs: Array<[number, number, number, number]> = [
-      [4, 20, 4, 4],
-      [8, 28, 6, 4],
-      [12, 32, 4, 6],
-      [6, 36, 6, 4],
-      [2, 38, 4, 4],
-      [14, 24, 4, 4],
-      [12, 54, 4, 6],
-    ];
-    for (const [d, cy, cw, ch] of midCrackSegs) {
-      wallPx(ctx, ox, oy, w, sw.side, d, cy, cw, ch, crackCore);
+    for (let i = 0; i < MID_CRACK_SEGS.length; i++) {
+      const seg = MID_CRACK_SEGS[i];
+      wallPx(ctx, ox, oy, w, sw.side, seg[0], seg[1], seg[2], seg[3], crackCore);
     }
-    // Chipped stone edge highlights
+    // Chipped stone edge highlights + warm golden rim peeking out of freshly cracked lips
     wallPx(ctx, ox, oy, w, sw.side, 4, 34, 2, 2, '#94a3b8');
     wallPx(ctx, ox, oy, w, sw.side, 10, 22, 2, 2, '#94a3b8');
+    ctx.save();
+    ctx.globalAlpha = 0.55 + breath * 0.35;
+    wallPx(ctx, ox, oy, w, sw.side, 4, 20, 2, 2, '#fde047');
+    wallPx(ctx, ox, oy, w, sw.side, 8, 30, 4, 2, '#fef08a');
+    wallPx(ctx, ox, oy, w, sw.side, 2, 38, 2, 2, '#fbbf24');
+    ctx.restore();
   }
 
   // Stage 2 (hp === 1): Severe spiderweb fractures ready to shatter
   if (damageStage >= 2) {
-    const severeSegs: Array<[number, number, number, number]> = [
-      [2, 8, 6, 4],
-      [8, 12, 6, 4],
-      [14, 16, 4, 6],
-      [16, 28, 6, 4],
-      [14, 38, 6, 6],
-      [6, 42, 8, 4],
-      [4, 56, 6, 4],
-      [12, 60, 6, 4],
-    ];
-    for (const [d, cy, cw, ch] of severeSegs) {
-      wallPx(ctx, ox, oy, w, sw.side, d, cy, cw, ch, crackCore);
+    for (let i = 0; i < SEVERE_CRACK_SEGS.length; i++) {
+      const seg = SEVERE_CRACK_SEGS[i];
+      wallPx(ctx, ox, oy, w, sw.side, seg[0], seg[1], seg[2], seg[3], crackCore);
     }
     // Bright amber light rays seeping through fractured gaps
     ctx.save();
@@ -338,10 +446,80 @@ function drawIntactSecretWall(
     ctx.restore();
   }
 
+  // 3b. Periodic crisp integer-pixel crack glint (every ~2.6s when intact, faster when cracked)
+  const glintCycleMs = damageStage >= 1 ? 1500 : 2600;
+  const glintWindowMs = damageStage >= 1 ? 480 : 380;
+  const glintTime = now + (idHash % 31) * 193;
+  const glintCycleIdx = Math.floor(glintTime / glintCycleMs);
+  const glintLocalMs = ((glintTime % glintCycleMs) + glintCycleMs) % glintCycleMs;
+  if (glintLocalMs < glintWindowMs && !hitFlash) {
+    const gt = glintLocalMs / glintWindowMs; // 0..1
+    const gEnv = Math.sin(gt * Math.PI); // smooth 0 -> 1 -> 0
+    const anchor = CRACK_GLINT_ANCHORS[(glintCycleIdx + (idHash % 3)) % CRACK_GLINT_ANCHORS.length];
+    const gx = isLeft ? ox + w - anchor[0] - 2 : ox + anchor[0];
+    const gy = oy + anchor[1];
+
+    ctx.save();
+    // Crisp hairline glint running 2px along the fracture seam
+    ctx.globalAlpha = gEnv * (damageStage >= 1 ? 0.92 : 0.72);
+    wallPx(ctx, ox, oy, w, sw.side, anchor[0] - 2, anchor[1], 6, 2, '#fde68a');
+    // Snapped 2px sparkle cross peaking at the midpoint of the glint window
+    if (gEnv > 0.35) {
+      ctx.globalAlpha = Math.min(1, (gEnv - 0.2) * (damageStage >= 1 ? 1.15 : 0.85));
+      drawPixelSparkle(ctx, gx, gy, 1, '#fffbeb', damageStage >= 1 ? '#facc15' : '#fde68a');
+    }
+    ctx.restore();
+  }
+
+  // 3c. Cracked (hit once+) unmistakable golden-dust fissure sparks drifting from seams
+  const faceX = isLeft ? ox + w : ox - 2;
+  if (damageStage >= 1) {
+    const sparkCount = damageStage >= 2 ? 6 : 4;
+    const sparkCycleMs = damageStage >= 2 ? 960 : 1280;
+    const sparkLifeMs = 760;
+
+    ctx.save();
+    for (let i = 0; i < sparkCount; i++) {
+      const origin = FISSURE_SPARK_ORIGINS[i % FISSURE_SPARK_ORIGINS.length];
+      const phaseOffset = (idHash * 19 + i * 271) % sparkCycleMs;
+      const localMs = (now + phaseOffset) % sparkCycleMs;
+      if (localMs > sparkLifeMs) continue;
+
+      const t = localMs / sparkLifeMs; // 0..1
+      const env = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.82);
+      const startX = isLeft ? ox + w - origin[0] : ox + origin[0];
+      const startY = oy + origin[1];
+      // Pop outward into the room, then gently flutter upward like golden dust sparks
+      const burstOut = Math.round((t * 10 + (i % 3) * 2) * (damageStage >= 2 ? 1.25 : 1.0)) * roomDir;
+      const flutterY = Math.round(-t * (8 + (i % 3) * 3) + Math.sin(t * Math.PI * 2 + i) * 2);
+      const sx = startX + burstOut;
+      const sy = startY + flutterY;
+
+      ctx.globalAlpha = env * (damageStage >= 2 ? 0.98 : 0.88);
+      const sparkCol =
+        t < 0.28 ? '#fffbeb' : i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#fbbf24' : '#f59e0b';
+      pxRect(ctx, sx, sy, 2, 2, sparkCol);
+      // Occasional bright cross glint on leading fissure sparks
+      if (i % 2 === 0 && t > 0.12 && t < 0.42) {
+        ctx.globalAlpha = env * 0.65;
+        pxRect(ctx, sx - 2, sy, 2, 2, '#f59e0b');
+        pxRect(ctx, sx + 2, sy, 2, 2, '#f59e0b');
+      }
+    }
+
+    // Rhythmic golden fissure core sparkle right at the cracked wall lip
+    const coreTick = Math.floor(now / 260 + idHash) % 4;
+    if (coreTick === 0 || (damageStage >= 2 && coreTick === 2)) {
+      const spY = coreTick === 0 ? oy + 30 : oy + 48;
+      ctx.globalAlpha = 0.85;
+      drawPixelSparkle(ctx, faceX + 2 * roomDir, spY, 1, '#fffbeb', '#facc15');
+    }
+    ctx.restore();
+  }
+
   // 4. Faint drifting dust pebbles every ~1.8s
   const cycleMs = 1800;
   const pebbleCount = damageStage >= 1 ? 4 : 3;
-  const faceX = isLeft ? ox + w : ox - 2;
 
   ctx.save();
   for (let i = 0; i < pebbleCount; i++) {
@@ -382,7 +560,7 @@ function drawIntactSecretWall(
     ctx.restore();
   }
 
-  // 6. Secret Compass Relic Shimmer (🧭 秘境罗盘)
+  // 6. Secret Compass Relic Shimmer (秘境罗盘)
   if (hasCompassRelic) {
     const pulse = 0.5 + 0.5 * Math.sin(now * 0.0055);
     const scanY = Math.floor(((now * 0.045) % (h - 8)) / 2) * 2;
@@ -415,7 +593,7 @@ function drawIntactSecretWall(
       drawPixelSparkle(ctx, spX, oy + 56, 1, '#fffbeb', '#f59e0b');
     }
 
-    // Floating crisp pixel-framed 🧭 indicator pill right beside the secret wall
+    // Floating crisp pixel-framed compass indicator pill right beside the secret wall
     const bobY = Math.round(Math.sin(now * 0.005) * 2);
     const badgeW = 20;
     const badgeH = 18;
@@ -434,11 +612,8 @@ function drawIntactSecretWall(
     const arrowX = isLeft ? badgeX - 4 : badgeX + badgeW;
     pxRect(ctx, arrowX, badgeY + 8, 4, 2, '#fef08a');
 
-    ctx.font = '11px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fef08a';
-    ctx.fillText('🧭', Math.round(badgeX + badgeW * 0.5), Math.round(badgeY + badgeH * 0.5 + 1));
+    // Pure integer-pixel compass rose icon (zero OS emoji / zero fillText)
+    drawPixelCompassGlyph(ctx, badgeX, badgeY, isLeft, Math.floor(now / 320) % 2 === 0);
 
     ctx.restore();
   }

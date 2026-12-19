@@ -690,6 +690,70 @@ function drawCircle(
 }
 
 /**
+ * Draws a crisp pure-integer-pixel 1px high-contrast warning rim (full or corner brackets).
+ * Zero shadowBlur, zero per-frame allocations.
+ */
+function drawPixelWarningRim(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  cornerLen = 0
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.max(2, Math.round(w));
+  const rh = Math.max(2, Math.round(h));
+  ctx.fillStyle = color;
+  if (cornerLen <= 0 || cornerLen * 2 >= Math.min(rw, rh)) {
+    ctx.fillRect(rx, ry, rw, 1);
+    ctx.fillRect(rx, ry + rh - 1, rw, 1);
+    ctx.fillRect(rx, ry, 1, rh);
+    ctx.fillRect(rx + rw - 1, ry, 1, rh);
+    return;
+  }
+  const c = Math.max(2, Math.round(cornerLen));
+  // Top-left
+  ctx.fillRect(rx, ry, c, 1);
+  ctx.fillRect(rx, ry, 1, c);
+  // Top-right
+  ctx.fillRect(rx + rw - c, ry, c, 1);
+  ctx.fillRect(rx + rw - 1, ry, 1, c);
+  // Bottom-left
+  ctx.fillRect(rx, ry + rh - 1, c, 1);
+  ctx.fillRect(rx, ry + rh - c, 1, c);
+  // Bottom-right
+  ctx.fillRect(rx + rw - c, ry + rh - 1, c, 1);
+  ctx.fillRect(rx + rw - 1, ry + rh - c, 1, c);
+}
+
+/**
+ * Draws 8 crisp integer-pixel 2x2 warning ticks spaced evenly on a ring of `radius`.
+ * Zero shadowBlur, zero per-frame allocations.
+ */
+function drawPixelWarningRingTicks(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  phaseRad: number,
+  primaryCol: string,
+  altCol: string
+): void {
+  const rcx = Math.round(cx);
+  const rcy = Math.round(cy);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + phaseRad;
+    const tx = rcx + Math.round(Math.cos(a) * radius) - 1;
+    const ty = rcy + Math.round(Math.sin(a) * radius) - 1;
+    ctx.fillStyle = i % 2 === 0 ? primaryCol : altCol;
+    ctx.fillRect(tx, ty, 2, 2);
+  }
+}
+
+/**
  * Renders biome-skinned floor spikes (icicles, peppermint candy, neon plasma, thorny vines,
  * #2 pencil tips, molten obsidian, coral needles, golden spears, crystal shards, bone fangs, pale thorns).
  */
@@ -954,6 +1018,22 @@ export function drawBiomeSpikes(
     }
   }
 
+  // Universal crisp integer-pixel hazard crest rim & travelling metallic glint tick
+  // so spike hitboxes always pop cleanly against both dark caverns and bright floors
+  const glintIdx = Math.floor(now / 150) % count;
+  for (let i = 0; i < count; i++) {
+    const tcx = Math.round(x0 + (i + 0.5) * toothW);
+    if (i === glintIdx) {
+      rect(ctx, tcx - 1, y0 - 1, 2, 2, '#ffffff');
+      rect(ctx, tcx - 2, y0, 1, 1, skin.glow);
+      rect(ctx, tcx + 1, y0, 1, 1, skin.glow);
+    } else if (i % 2 === 0) {
+      ctx.globalAlpha = 0.65;
+      rect(ctx, tcx, y0, 1, 1, skin.glow);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   ctx.restore();
 }
 
@@ -979,9 +1059,17 @@ export function drawBiomeSawblade(
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Subtle non-rotating danger aura behind blade for high contrast
-  ctx.globalAlpha = 0.22 + 0.12 * pulse;
+  // Subtle non-rotating danger aura + crisp integer-pixel counter-rotating warning rim ticks
+  ctx.globalAlpha = 0.2 + 0.1 * pulse;
   drawCircle(ctx, 0, 0, r + 3, skin.glow);
+  ctx.globalAlpha = 0.85;
+  drawPixelWarningRingTicks(ctx, 0, 0, r + 3, -spin * 0.45, '#ffffff', skin.glow);
+  // 4 static cardinal 1px danger boundary bracket pips marking exact outer saw reach
+  ctx.globalAlpha = 0.55 + 0.35 * pulse;
+  rect(ctx, -1, -Math.round(r) - 4, 2, 1, '#ffffff');
+  rect(ctx, -1, Math.round(r) + 3, 2, 1, '#ffffff');
+  rect(ctx, -Math.round(r) - 4, -1, 1, 2, '#ffffff');
+  rect(ctx, Math.round(r) + 3, -1, 1, 2, '#ffffff');
   ctx.globalAlpha = 1;
 
   ctx.rotate(spin);
@@ -1205,11 +1293,49 @@ function drawPendulumTrap(
   const by = Math.round(pos.y);
   const r = Math.max(8, trap.ballRadius);
   const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+  const swingArg = now * 0.001 * trap.speed + trap.phase;
+  const velCos = Math.cos(swingArg);
+  const speedNorm = Math.abs(velCos); // 0 at apex turnaround, 1 at fastest bottom sweep
+  const nearApex = speedNorm < 0.34;
+  const highSpeed = speedNorm > 0.68;
 
-  // 1. Carved ceiling mount bracket
+  // 0. Subtle crisp integer-pixel swing arc trajectory & apex turnaround end-stop ticks
+  ctx.save();
+  const arcSteps = 6;
+  for (let i = 0; i <= arcSteps; i++) {
+    const frac = i / arcSteps; // 0..1
+    const a = -trap.maxAngle + frac * (trap.maxAngle * 2);
+    const ax = Math.round(trap.pivotX + Math.sin(a) * trap.armLength);
+    const ay = Math.round(trap.pivotY + Math.cos(a) * trap.armLength);
+    const isEnd = i === 0 || i === arcSteps;
+    if (isEnd) {
+      const approachingThisEnd =
+        nearApex && ((i === 0 && pos.angle < 0) || (i === arcSteps && pos.angle > 0));
+      ctx.globalAlpha = approachingThisEnd ? 0.92 : 0.42;
+      rect(ctx, ax - 1, ay - 2, 2, 4, approachingThisEnd ? '#ffffff' : skin.glow);
+      rect(ctx, ax - 2, ay - 1, 4, 2, approachingThisEnd ? skin.glow : skin.accent);
+    } else {
+      ctx.globalAlpha = 0.24;
+      rect(ctx, ax - 1, ay - 1, 2, 2, skin.glow);
+    }
+  }
+  ctx.restore();
+
+  // 1. Carved ceiling mount bracket + turnaround warning rim tick near apex
   bevelRect(ctx, trap.pivotX - 10, trap.pivotY - 5, 20, 10, skin.metalMid, OUTLINE);
   rect(ctx, trap.pivotX - 8, trap.pivotY - 3, 16, 2, skin.metalDark);
-  rect(ctx, trap.pivotX - 2, trap.pivotY - 2, 4, 4, skin.accent);
+  rect(ctx, trap.pivotX - 2, trap.pivotY - 2, 4, 4, nearApex ? '#ffffff' : skin.accent);
+  if (nearApex) {
+    drawPixelWarningRim(
+      ctx,
+      trap.pivotX - 11,
+      trap.pivotY - 6,
+      22,
+      12,
+      Math.floor(now / 60) % 2 === 0 ? '#ffffff' : skin.glow,
+      4
+    );
+  }
 
   // 2. Pixel chain links from pivot to wrecking ball
   drawPixelChain(ctx, trap.pivotX, trap.pivotY + 2, bx, by, skin);
@@ -1218,9 +1344,19 @@ function drawPendulumTrap(
   ctx.save();
   ctx.translate(bx, by);
 
-  // Danger aura rim
-  ctx.globalAlpha = 0.22 + 0.14 * pulse;
+  // Danger aura + crisp integer-pixel outer warning rim ticks (brightens on fast downswing)
+  ctx.globalAlpha = 0.2 + 0.12 * pulse + (highSpeed ? 0.1 : 0);
   drawCircle(ctx, 0, 0, r + 5, skin.glow);
+  ctx.globalAlpha = highSpeed ? 0.92 : 0.65;
+  drawPixelWarningRingTicks(
+    ctx,
+    0,
+    0,
+    r + 5,
+    -pos.angle * 0.5,
+    highSpeed ? '#ffffff' : skin.glow,
+    highSpeed ? skin.glow : skin.accent
+  );
   ctx.globalAlpha = 1;
 
   // Rotate slightly with swing angle so ball feels physically chained
@@ -1573,26 +1709,57 @@ function drawFlameVentTrap(
 
   ctx.save();
 
-  // 1. Telegraph charge glow & rising sparks before eruption
+  // 1. Telegraph charge glow, full-width corridor rails & 3-beat lock-in ticks before eruption
+  // Pure integer-pixel drawing — zero setLineDash array allocations, zero shadowBlur.
   if (st.telegraph) {
     const charge = st.ratio;
-    // Faint dashed warning corridor
-    ctx.strokeStyle = pal.mid;
-    ctx.globalAlpha = 0.25 + 0.45 * charge;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 4]);
-    ctx.lineDashOffset = -now * 0.04 * dirSign;
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.5, mouthY);
-    ctx.lineTo(x + w * 0.5, mouthY + dirSign * trap.jetHeight);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    const imminent = charge >= 0.78;
+    const strobe = Math.floor(now / 55) % 2 === 0;
+    const jetH = Math.max(12, Math.round(trap.jetHeight));
+    const tipY = mouthY + dirSign * jetH;
+    const midX = x + Math.round(w * 0.5);
 
-    // Bright charging glow at nozzle mouth
-    ctx.globalAlpha = 0.35 + 0.55 * charge;
-    drawCircle(ctx, x + w * 0.5, mouthY, 5 + charge * 7, pal.mid);
-    ctx.globalAlpha = 0.7 + 0.3 * charge;
-    drawCircle(ctx, x + w * 0.5, mouthY, 2 + charge * 4, pal.core);
+    // Crisp integer-pixel full-width danger corridor flank ticks (shows exact active hitbox)
+    const tickSpacing = 10;
+    const marchPx = Math.floor((now * (0.045 + charge * 0.055)) % tickSpacing);
+    const railCol = imminent && strobe ? '#ffffff' : charge > 0.45 ? pal.core : pal.mid;
+    ctx.globalAlpha = 0.32 + 0.58 * charge;
+    for (let d = marchPx; d <= jetH; d += tickSpacing) {
+      const ty = mouthY + dirSign * d;
+      rect(ctx, x, ty, 1, 3, railCol);
+      rect(ctx, x + w - 1, ty, 1, 3, railCol);
+      // Center marching telegraph tick
+      rect(ctx, midX - 1, ty, 2, 2, imminent ? '#ffffff' : pal.core);
+    }
+
+    // Crisp corner cap brackets marking exact jet tip reach
+    ctx.globalAlpha = imminent ? 0.96 : 0.45 + 0.45 * charge;
+    const capCol = imminent && strobe ? '#ffffff' : pal.core;
+    const capArmY = dirSign < 0 ? tipY + 1 : tipY - 3;
+    rect(ctx, x - 1, tipY, 4, 2, capCol);
+    rect(ctx, x + w - 3, tipY, 4, 2, capCol);
+    rect(ctx, x - 1, capArmY, 2, 3, capCol);
+    rect(ctx, x + w - 1, capArmY, 2, 3, capCol);
+    if (imminent) {
+      // Final-beat full-width lock-in crossbar across nozzle mouth & jet tip
+      rect(ctx, x, tipY, w, 1, strobe ? '#ffffff' : pal.mid);
+      rect(ctx, x - 1, mouthY - (dirSign > 0 ? 0 : 1), w + 2, 2, '#ffffff');
+    }
+
+    // Crisp charging glow + integer-pixel pressure ring at nozzle mouth
+    ctx.globalAlpha = 0.35 + 0.5 * charge;
+    drawCircle(ctx, midX, mouthY, 4 + charge * 6, pal.mid);
+    ctx.globalAlpha = 0.75 + 0.25 * charge;
+    drawCircle(ctx, midX, mouthY, 2 + charge * 3.5, imminent && strobe ? '#ffffff' : pal.core);
+    drawPixelWarningRingTicks(
+      ctx,
+      midX,
+      mouthY,
+      Math.round(5 + charge * 5),
+      now * 0.008,
+      imminent ? '#ffffff' : pal.core,
+      pal.mid
+    );
 
     // Pre-eruption embers shooting out slightly
     ctx.globalAlpha = 1;
@@ -1658,6 +1825,19 @@ function drawFlameVentTrap(
   for (let gx = x + 3; gx < x + w - 2; gx += 4) {
     rect(ctx, gx, nozzleY + 2, 2, nozzleH - 4, slitCol);
   }
+  // High-contrast warning rim & 3-beat countdown ticks on nozzle during wind-up telegraph
+  if (st.telegraph) {
+    const imminent = st.ratio >= 0.78;
+    const strobe = Math.floor(now / 55) % 2 === 0;
+    const rimCol = imminent && strobe ? '#ffffff' : st.ratio >= 0.5 ? pal.core : pal.mid;
+    drawPixelWarningRim(ctx, x - 3, nozzleY - 1, w + 6, nozzleH + 2, rimCol, imminent ? 0 : 4);
+    // 3 sequential charge pips along nozzle housing
+    const pipY = trap.dir === 'up' ? nozzleY + nozzleH - 2 : nozzleY;
+    const midX = x + Math.round(w * 0.5);
+    if (st.ratio >= 0.15) rect(ctx, midX - 5, pipY, 2, 2, '#fef08a');
+    if (st.ratio >= 0.5) rect(ctx, midX - 1, pipY, 2, 2, '#ffffff');
+    if (st.ratio >= 0.8) rect(ctx, midX + 3, pipY, 2, 2, '#ffffff');
+  }
   // Corner rivets
   rect(ctx, x - 1, nozzleY + 1, 1, 1, skin.metalHi);
   rect(ctx, x + w + 1, nozzleY + 1, 1, 1, skin.metalHi);
@@ -1679,27 +1859,60 @@ function drawLaserGateTrap(
 
   ctx.save();
 
-  // 1. Crisp 600ms dotted warning telegraph line
+  // 1. Crisp 600ms integer-pixel telegraph ticks & converging lock-in crosshairs
+  // Zero setLineDash array allocations, zero shadowBlur.
   if (st.telegraph) {
-    const pulse = 0.5 + 0.5 * Math.sin(now * 0.032);
-    ctx.strokeStyle = skin.glow;
-    ctx.globalAlpha = 0.25 + 0.55 * st.ratio;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([5, 5]);
-    ctx.lineDashOffset = -now * 0.05;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const nx = -uy; // perpendicular unit normal for beam-width ticks
+    const ny = ux;
+    const imminent = st.ratio >= 0.78;
+    const strobe = Math.floor(now / 50) % 2 === 0;
+    const step = 8;
+    const march = (now * (0.04 + st.ratio * 0.06)) % step;
 
-    ctx.strokeStyle = '#ffffff';
-    ctx.globalAlpha = 0.4 + 0.6 * pulse * st.ratio;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // Crisp marching integer-pixel sightline ticks along exact beam vector
+    ctx.globalAlpha = 0.35 + 0.6 * st.ratio;
+    for (let d = march; d < dist; d += step) {
+      const px = Math.round(x1 + ux * d);
+      const py = Math.round(y1 + uy * d);
+      rect(ctx, px - 1, py - 1, 2, 2, imminent && strobe ? '#ffffff' : skin.glow);
+      if (st.ratio >= 0.45) {
+        rect(ctx, px, py, 1, 1, '#ffffff');
+      }
+    }
+
+    // Converging twin lock-in ticks sliding from both emitters to center right as beam fires
+    const convDist = dist * 0.5 * st.ratio;
+    const c1x = Math.round(x1 + ux * convDist);
+    const c1y = Math.round(y1 + uy * convDist);
+    const c2x = Math.round(x2 - ux * convDist);
+    const c2y = Math.round(y2 - uy * convDist);
+    const perpSpan = imminent ? 4 : 3;
+    ctx.globalAlpha = 0.7 + 0.3 * st.ratio;
+    // Tick 1 perpendicular bar
+    rect(ctx, Math.round(c1x + nx * perpSpan) - 1, Math.round(c1y + ny * perpSpan) - 1, 2, 2, '#ffffff');
+    rect(ctx, Math.round(c1x - nx * perpSpan) - 1, Math.round(c1y - ny * perpSpan) - 1, 2, 2, '#ffffff');
+    rect(ctx, c1x - 1, c1y - 1, 2, 2, skin.accent);
+    // Tick 2 perpendicular bar
+    rect(ctx, Math.round(c2x + nx * perpSpan) - 1, Math.round(c2y + ny * perpSpan) - 1, 2, 2, '#ffffff');
+    rect(ctx, Math.round(c2x - nx * perpSpan) - 1, Math.round(c2y - ny * perpSpan) - 1, 2, 2, '#ffffff');
+    rect(ctx, c2x - 1, c2y - 1, 2, 2, skin.accent);
+
+    // Final imminent beat: crisp high-contrast continuous lock-in sightline
+    if (imminent) {
+      ctx.globalAlpha = strobe ? 0.95 : 0.65;
+      const fineStep = 3;
+      for (let d = 0; d <= dist; d += fineStep) {
+        const px = Math.round(x1 + ux * d);
+        const py = Math.round(y1 + uy * d);
+        rect(ctx, px, py, 1, 1, strobe ? '#ffffff' : skin.accent);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   // 2. Active blazing plasma beam
@@ -1746,16 +1959,33 @@ function drawLaserGateTrap(
 
   // 3. Twin mounted emitter pylons
   ctx.globalAlpha = 1;
+  const laserImminent = st.telegraph && st.ratio >= 0.78;
+  const laserStrobe = Math.floor(now / 50) % 2 === 0;
   const drawEmitter = (ex: number, ey: number) => {
     bevelRect(ctx, ex - 6, ey - 6, 12, 12, skin.metalMid, OUTLINE);
     rect(ctx, ex - 4, ey - 4, 8, 8, skin.metalDark);
-    const lensCol = st.active ? '#ffffff' : st.telegraph ? skin.glow : skin.accent;
+    const lensCol = st.active
+      ? '#ffffff'
+      : laserImminent && laserStrobe
+        ? '#ffffff'
+        : st.telegraph
+          ? skin.glow
+          : skin.accent;
     if (st.active || st.telegraph) {
       ctx.globalAlpha = st.active ? 0.55 : 0.35 * st.ratio;
       drawCircle(ctx, ex, ey, 7, skin.accent);
       ctx.globalAlpha = 1;
     }
     drawCircle(ctx, ex, ey, 3, lensCol);
+    // Crisp high-contrast outer telegraph warning rim on emitters
+    if (st.telegraph) {
+      const rimCol = laserImminent && laserStrobe ? '#ffffff' : st.ratio >= 0.5 ? skin.glow : skin.accent;
+      drawPixelWarningRim(ctx, ex - 7, ey - 7, 14, 14, rimCol, laserImminent ? 0 : 4);
+      // 3-beat charge ticks along top edge of emitter housing
+      if (st.ratio >= 0.15) rect(ctx, ex - 4, ey - 8, 2, 1, skin.glow);
+      if (st.ratio >= 0.5) rect(ctx, ex - 1, ey - 8, 2, 1, '#ffffff');
+      if (st.ratio >= 0.8) rect(ctx, ex + 2, ey - 8, 2, 1, '#ffffff');
+    }
     // Corner bolts
     rect(ctx, ex - 5, ey - 5, 1, 1, skin.metalHi);
     rect(ctx, ex + 4, ey - 5, 1, 1, skin.metalHi);
@@ -1776,7 +2006,15 @@ function drawCrusherTrap(
   now: number
 ) {
   const cr = getCrusherRect(trap, now);
-  const tremorX = cr.shudder ? Math.round(Math.sin(now * 0.12) * 2) : 0;
+  // Sync exact shudder progress (0..1 across t in [0.30, 0.44)) for 3-beat telegraph ticks
+  const period = Math.max(600, trap.periodMs);
+  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+  const phaseT = cycle / period;
+  const shudderRatio = cr.shudder ? Math.max(0, Math.min(1, (phaseT - 0.3) / 0.14)) : 0;
+  const crusherImminent = cr.shudder && shudderRatio >= 0.72;
+  const crusherStrobe = Math.floor(now / 50) % 2 === 0;
+
+  const tremorX = cr.shudder ? Math.round(Math.sin(now * 0.12) * (crusherImminent ? 3 : 2)) : 0;
   const bx = Math.round(cr.x) + tremorX;
   const by = Math.round(cr.y);
   const bw = Math.max(16, Math.round(cr.w));
@@ -1784,11 +2022,25 @@ function drawCrusherTrap(
 
   ctx.save();
 
-  // 1. Ceiling winch mount + twin retracting chains
+  // 1. Ceiling winch mount + twin retracting chains + 3-beat latch release ticks
   const mountX = Math.round(trap.x + bw * 0.5 - 12);
   const mountY = Math.round(trap.topY - 7);
   bevelRect(ctx, mountX, mountY, 24, 7, skin.metalDark, OUTLINE);
   rect(ctx, mountX + 3, mountY + 2, 18, 2, skin.metalMid);
+  if (cr.shudder) {
+    if (shudderRatio >= 0.15) rect(ctx, mountX + 4, mountY + 2, 4, 2, skin.glow);
+    if (shudderRatio >= 0.5) rect(ctx, mountX + 10, mountY + 2, 4, 2, '#fef08a');
+    if (shudderRatio >= 0.8) rect(ctx, mountX + 16, mountY + 2, 4, 2, '#ffffff');
+    drawPixelWarningRim(
+      ctx,
+      mountX - 1,
+      mountY - 1,
+      26,
+      9,
+      crusherImminent && crusherStrobe ? '#ffffff' : skin.glow,
+      4
+    );
+  }
 
   const leftChainX = Math.round(trap.x + bw * 0.25);
   const rightChainX = Math.round(trap.x + bw * 0.75);
@@ -1804,14 +2056,42 @@ function drawCrusherTrap(
     ctx.globalAlpha = 1;
   }
 
-  // 3. Warning dust/sparks below during shudder telegraph
-  if (cr.shudder) {
-    ctx.globalAlpha = 0.7;
-    for (let i = 0; i < 4; i++) {
-      const p = (now * 0.006 + i * 0.25) % 1;
-      const dx = bx + 4 + ((i * 11) % Math.max(4, bw - 8));
-      const dy = by + bh + 6 + p * 18;
-      rect(ctx, dx, dy, 2, 2, skin.glow);
+  // 3. Drop-zone floor target brackets, vertical guide ticks & warning sparks during shudder
+  if (cr.shudder || cr.slamming) {
+    const impactY = Math.round(trap.bottomY + bh + 7);
+    const guideStartY = by + bh + 8;
+    const targetX = Math.round(trap.x);
+    const guideCol =
+      cr.slamming || (crusherImminent && crusherStrobe) ? '#ffffff' : skin.glow;
+
+    // Vertical crisp drop-path guide pips along exact horizontal crush edges
+    ctx.globalAlpha = cr.slamming ? 0.55 : 0.35 + 0.55 * shudderRatio;
+    const dropMarch = Math.floor((now * 0.07) % 10);
+    for (let gy = guideStartY + dropMarch; gy < impactY - 2; gy += 10) {
+      rect(ctx, targetX, gy, 1, 3, guideCol);
+      rect(ctx, targetX + bw - 1, gy, 1, 3, guideCol);
+    }
+
+    // Crisp floor impact zone corner brackets & warning strip at exact crush footprint
+    ctx.globalAlpha = cr.slamming ? 0.85 : 0.45 + 0.5 * shudderRatio;
+    const bracketCol = crusherImminent && crusherStrobe ? '#ffffff' : cr.slamming ? '#ffffff' : skin.accent;
+    rect(ctx, targetX - 1, impactY - 1, 6, 2, bracketCol);
+    rect(ctx, targetX + bw - 5, impactY - 1, 6, 2, bracketCol);
+    rect(ctx, targetX - 1, impactY - 5, 2, 5, bracketCol);
+    rect(ctx, targetX + bw - 1, impactY - 5, 2, 5, bracketCol);
+    // Pulsing warning ticks across crush floor span
+    for (let fx = targetX + 7; fx < targetX + bw - 7; fx += 6) {
+      rect(ctx, fx, impactY - 1, 3, 2, guideCol);
+    }
+
+    if (cr.shudder) {
+      ctx.globalAlpha = 0.78;
+      for (let i = 0; i < 4; i++) {
+        const p = (now * 0.006 + i * 0.25) % 1;
+        const dx = bx + 4 + ((i * 11) % Math.max(4, bw - 8));
+        const dy = by + bh + 6 + p * 18;
+        rect(ctx, dx, dy, 2, 2, crusherImminent && i % 2 === 0 ? '#ffffff' : skin.glow);
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -1827,7 +2107,8 @@ function drawCrusherTrap(
     drawTriangle(ctx, sx, by + bh - 1, scx, by + bh + spikeLen + 1, sx + toothW, by + bh - 1, OUTLINE);
     drawTriangle(ctx, sx + 1, by + bh - 1, scx, by + bh + spikeLen, sx + toothW - 1, by + bh - 1, skin.metalMid);
     drawTriangle(ctx, sx + 1, by + bh - 1, scx, by + bh + spikeLen, scx, by + bh - 1, skin.metalHi);
-    rect(ctx, Math.round(scx), by + bh + spikeLen - 2, 1, 2, skin.accent);
+    const tipCol = cr.slamming || (crusherImminent && crusherStrobe) ? '#ffffff' : skin.accent;
+    rect(ctx, Math.round(scx), by + bh + spikeLen - 2, 1, 2, tipCol);
   }
 
   // 5. Carved biome smash block
@@ -1836,8 +2117,26 @@ function drawCrusherTrap(
   rect(ctx, bx + 4, by + 4, Math.max(4, bw - 8), Math.max(4, bh - 8), skin.metalDark);
   rect(ctx, bx + 5, by + 5, Math.max(2, bw - 10), 1, skin.metalHi);
 
+  // High-contrast crisp integer-pixel warning rim hugging the crusher block during telegraph / slam
+  if (cr.shudder || cr.slamming) {
+    const rimCol = cr.slamming
+      ? '#ffffff'
+      : crusherImminent && crusherStrobe
+        ? '#ffffff'
+        : shudderRatio >= 0.45
+          ? '#fef08a'
+          : skin.accent;
+    drawPixelWarningRim(ctx, bx - 1, by - 1, bw + 2, bh + 2, rimCol, cr.slamming || crusherImminent ? 0 : 6);
+  }
+
   // Glowing carved menacing eyes / biome rune in center
-  const eyeCol = cr.slamming ? '#ffffff' : cr.shudder ? skin.glow : skin.accent;
+  const eyeCol = cr.slamming
+    ? '#ffffff'
+    : crusherImminent && crusherStrobe
+      ? '#ffffff'
+      : cr.shudder
+        ? skin.glow
+        : skin.accent;
   const midY = by + Math.round(bh * 0.45);
   const eyeGap = Math.max(3, Math.round(bw * 0.16));
   const cx = bx + Math.round(bw * 0.5);

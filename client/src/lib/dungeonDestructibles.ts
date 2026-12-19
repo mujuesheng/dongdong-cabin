@@ -368,11 +368,19 @@ function drawBrokenDestructible(
   ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
   ctx.fillRect(cx - Math.round(d.w * 0.55) - 2, by - 2, Math.round(d.w * 1.1) + 4, 3);
 
-  // Brief dust puff right after shattering
+  // Brief crisp integer-pixel shatter flash & dust puff right after breaking
   if (settle > 0.05) {
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.25)';
-    ctx.globalAlpha = settle * 0.6;
     const spread = Math.round((1 - settle) * 10);
+    if (settle > 0.72) {
+      // Crisp 1-2 frame white shatter snap burst (zero shadowBlur)
+      const fy = by - 7;
+      rect(ctx, cx - 7, fy, 14, 2, '#ffffff');
+      rect(ctx, cx - 1, fy - 5, 2, 12, '#ffffff');
+      rect(ctx, cx - 6 - spread, fy - 3, 2, 2, '#fef08a');
+      rect(ctx, cx + 4 + spread, fy - 3, 2, 2, '#fef08a');
+    }
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+    ctx.globalAlpha = settle * 0.65;
     ctx.fillRect(cx - 12 - spread, by - 8, 6, 4);
     ctx.fillRect(cx + 6 + spread, by - 6, 6, 4);
     ctx.globalAlpha = 1;
@@ -418,7 +426,7 @@ function drawBrokenDestructible(
       // Snapped & bent iron lamp post stump
       bevelRect(ctx, cx - 5, by - 4, 10, 4, '#334155', ink);
       rect(ctx, cx - 2, by - 14, 4, 10, '#475569');
-      rect(ctx, cx - 1, by - 14, 1.5, 9, '#94a3b8');
+      rect(ctx, cx - 1, by - 14, 1, 9, '#94a3b8');
       // Fallen lamp head on the ground
       const lx = cx + dir * 10;
       bevelRect(ctx, lx - 5, by - 7, 10, 7, '#1e293b', ink);
@@ -568,6 +576,77 @@ function drawBrokenDestructible(
 }
 
 /**
+ * Draws crisp pure-integer-pixel stepped fracture lines over a damaged (1 HP remaining) prop.
+ * Zero anti-aliased strokes, zero shadowBlur.
+ */
+function drawPixelFractureOverlay(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  by: number,
+  h: number,
+  accentCol: string,
+  ink: string
+): void {
+  const topY = by - Math.round(h) + 5;
+  const midY = by - Math.round(h * 0.5);
+  const botY = by - 5;
+  const step1Y = Math.round((topY + midY) * 0.5);
+  const step2Y = Math.round((midY + botY) * 0.5);
+
+  // Dark stepped fracture core
+  rect(ctx, cx - 4, topY, 2, Math.max(2, step1Y - topY + 1), ink);
+  rect(ctx, cx - 2, step1Y, 3, Math.max(2, midY - step1Y + 1), ink);
+  rect(ctx, cx, midY, 2, Math.max(2, step2Y - midY + 1), ink);
+  rect(ctx, cx + 2, step2Y, 3, Math.max(2, botY - step2Y), ink);
+  // Secondary branch fracture
+  rect(ctx, cx - 5, midY + 1, 3, 2, ink);
+
+  // Crisp 1px chipped highlight rim catching dungeon light
+  rect(ctx, cx - 3, topY, 1, Math.max(2, step1Y - topY), accentCol);
+  rect(ctx, cx + 1, midY, 1, Math.max(2, step2Y - midY), accentCol);
+  rect(ctx, cx + 4, step2Y + 1, 1, 2, '#fef08a');
+}
+
+/**
+ * Draws a crisp 1-frame-style pure-white integer-pixel hit-flash impact cross & rim burst.
+ * Zero shadowBlur, zero per-frame allocations.
+ */
+function drawHitFlashImpactBurst(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  by: number,
+  w: number,
+  h: number,
+  peakFlash: boolean,
+  hitNorm: number
+): void {
+  const midY = by - Math.round(h * 0.52);
+  const halfW = Math.round(w * 0.5);
+
+  if (peakFlash) {
+    // Stark 1-frame white impact cross-flash right over strike center
+    rect(ctx, cx - 6, midY - 1, 12, 2, '#ffffff');
+    rect(ctx, cx - 1, midY - 6, 2, 12, '#ffffff');
+    // Crisp 1px top & flank white rim accents so flash pops on both dark & bright sprites
+    rect(ctx, cx - halfW + 1, by - Math.round(h), Math.max(4, Math.round(w) - 2), 2, '#ffffff');
+    rect(ctx, cx - halfW - 1, midY - 4, 2, 6, '#ffffff');
+    rect(ctx, cx + halfW - 1, midY - 4, 2, 6, '#ffffff');
+    // 4 crisp 2px radial impact chips
+    rect(ctx, cx - halfW - 4, midY - 5, 2, 2, '#ffffff');
+    rect(ctx, cx + halfW + 2, midY - 5, 2, 2, '#ffffff');
+    rect(ctx, cx - halfW - 3, midY + 3, 2, 2, '#fef08a');
+    rect(ctx, cx + halfW + 1, midY + 3, 2, 2, '#fef08a');
+  } else {
+    // Fast-decaying secondary glint pips
+    const spread = Math.round((1 - hitNorm) * 6);
+    ctx.globalAlpha = Math.min(0.85, hitNorm * 1.15);
+    rect(ctx, cx - 4 - spread, midY - 3, 2, 2, '#ffffff');
+    rect(ctx, cx + 2 + spread, midY - 2, 2, 2, '#ffffff');
+    ctx.globalAlpha = 1;
+  }
+}
+
+/**
  * Crisp 60-FPS pixel-art renderer for all 18 biome-skinned destructible prop variants
  * (both intact AND persistent broken-rubble aftermath states!).
  */
@@ -582,31 +661,55 @@ export function drawDestructible(
     return;
   }
 
-  const wobble = d.wobbleMs > 0 ? Math.sin(now * 0.085) * 2.5 : 0;
-  const cx = Math.round(d.x + wobble);
-  const by = Math.round(d.y);
+  const dir = d.flipDir ?? 1;
+  const wobNorm = d.wobbleMs > 0 ? Math.min(1, d.wobbleMs / 165) : 0;
+  const hitNorm = d.hurtFlash > 0 ? Math.min(1, d.hurtFlash / 115) : 0;
+  // Crisp 1-frame white hit-flash peak (~top 35ms of a 115ms flash, or any brief fresh hit)
   const flash = d.hurtFlash > 0;
+  const peakFlash = d.hurtFlash >= 78 || (d.hurtFlash > 0 && d.wobbleMs >= 135);
   const cracked = d.hp < d.maxHp;
+
+  const wobbleX = wobNorm > 0 ? Math.round(Math.sin(wobNorm * Math.PI * 4.5) * 2.5 * wobNorm) * dir : 0;
+  const baseX = Math.round(d.x);
+  const cx = baseX + wobbleX;
+  const by = Math.round(d.y);
   const ink = '#0f172a';
 
+  // Pivot-anchored micro-tilt wobble on hit + subtle settled lean on damaged (cracked) props
+  let tiltRad = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  if (wobNorm > 0) {
+    tiltRad = Math.sin(wobNorm * Math.PI * 3.5) * 0.14 * wobNorm * dir;
+    const sq = wobNorm * wobNorm;
+    scaleX = 1 + 0.09 * sq;
+    scaleY = 1 - 0.11 * sq;
+  } else if (cracked) {
+    const creak = Math.floor((now + (baseX & 15) * 19) / 140) % 16 === 0 ? 0.018 * dir : 0;
+    tiltRad = 0.042 * dir + creak;
+  }
+
   ctx.save();
-  // Grounded drop shadow
+  // Grounded drop shadow (expands 1px on impact squash, stays planted on surface)
+  const shPad = wobNorm > 0.4 ? 2 : 1;
   ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
-  ctx.fillRect(cx - Math.round(d.w * 0.5) - 1, by - 2, d.w + 2, 3);
+  ctx.fillRect(baseX - Math.round(d.w * 0.5) - shPad, by - 2, d.w + shPad * 2, 3);
+
+  // Apply bottom-center pivot micro-tilt & impact squash only when wobbling or damaged
+  if (tiltRad !== 0 || scaleX !== 1 || scaleY !== 1) {
+    ctx.translate(cx, by);
+    if (tiltRad !== 0) ctx.rotate(tiltRad);
+    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+    ctx.translate(-cx, -by);
+  }
 
   // Modular HD intact destructible sprite (falls back cleanly to procedural while loading)
-  if (drawModularDestructible(ctx, d.variant, cx, by, d.h, false, d.flipDir ?? 1, flash)) {
-    if (cracked && !flash) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(cx - 4, by - d.h + 5);
-      ctx.lineTo(cx, by - d.h * 0.5);
-      ctx.lineTo(cx + 5, by - 6);
-      ctx.stroke();
-      ctx.strokeStyle = biome.palette.midAccent;
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
+  if (drawModularDestructible(ctx, d.variant, cx, by, d.h, false, dir, peakFlash || flash)) {
+    if (cracked && !peakFlash) {
+      drawPixelFractureOverlay(ctx, cx, by, d.h, biome.palette.midAccent, ink);
+    }
+    if (flash) {
+      drawHitFlashImpactBurst(ctx, cx, by, d.w, d.h, peakFlash, hitNorm);
     }
     ctx.restore();
     return;
@@ -661,7 +764,7 @@ export function drawDestructible(
       // Cast-iron base & slender pole
       bevelRect(ctx, cx - 6, by - 5, 12, 5, flash ? '#ffffff' : '#334155', ink);
       rect(ctx, cx - 2, by - 26, 4, 21, flash ? '#ffffff' : '#475569');
-      if (!flash) rect(ctx, cx - 1, by - 25, 1.5, 20, '#94a3b8');
+      if (!flash) rect(ctx, cx - 1, by - 25, 1, 20, '#94a3b8');
       // Ornate lantern cage & glowing amber glass
       bevelRect(ctx, cx - 6, by - 36, 12, 11, flash ? '#ffffff' : '#1e293b', ink);
       if (!flash) {
@@ -813,7 +916,7 @@ export function drawDestructible(
         rect(ctx, cx - 2, by - 23, 3, 7, '#7dd3fc');
         rect(ctx, cx + 3, by - 21, 3, 5, '#fda4af');
         rect(ctx, cx - 6, by - 11, 12, 5, '#1e293b');
-        rect(ctx, cx - 4, by - 9, 8, 1.5, '#f8fafc');
+        rect(ctx, cx - 4, by - 9, 8, 2, '#f8fafc');
       }
       break;
     }
@@ -824,8 +927,8 @@ export function drawDestructible(
         rect(ctx, cx - 9, by - 18, 18, 16, '#f59e0b');
         rect(ctx, cx - 10, by - 13, 20, 2, '#92400e');
         rect(ctx, cx - 6, by - 10, 12, 6, '#f8fafc');
-        rect(ctx, cx - 4, by - 8, 8, 1.5, '#475569');
-        rect(ctx, cx - 4, by - 6, 6, 1.5, '#94a3b8');
+        rect(ctx, cx - 4, by - 8, 8, 1, '#475569');
+        rect(ctx, cx - 4, by - 6, 6, 1, '#94a3b8');
       }
       break;
     }
@@ -882,25 +985,21 @@ export function drawDestructible(
         rect(ctx, cx - 6, by - 17, 12, 15, '#94a3b8');
         rect(ctx, cx - 5, by - 22, 10, 4, '#cbd5e1');
         rect(ctx, cx - 3, by - 13, 6, 5, '#f8fafc');
-        rect(ctx, cx - 2, by - 11, 1.5, 1.5, ink);
-        rect(ctx, cx + 0.5, by - 11, 1.5, 1.5, ink);
+        rect(ctx, cx - 2, by - 11, 2, 2, ink);
+        rect(ctx, cx + 1, by - 11, 2, 2, ink);
       }
       break;
     }
   }
 
-  // Visible crack lines when damaged (1 HP remaining on 2-HP props like statues/crates/braziers)
-  if (cracked && !flash) {
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, by - d.h + 5);
-    ctx.lineTo(cx, by - d.h * 0.5);
-    ctx.lineTo(cx + 5, by - 6);
-    ctx.stroke();
-    ctx.strokeStyle = biome.palette.midAccent;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
+  // Crisp integer-pixel fracture lines when damaged (1 HP remaining on 2-HP props)
+  if (cracked && !peakFlash) {
+    drawPixelFractureOverlay(ctx, cx, by, d.h, biome.palette.midAccent, ink);
+  }
+
+  // Crisp 1-frame white hit-flash impact burst & rim highlight
+  if (flash) {
+    drawHitFlashImpactBurst(ctx, cx, by, d.w, d.h, peakFlash, hitNorm);
   }
 
   ctx.restore();
