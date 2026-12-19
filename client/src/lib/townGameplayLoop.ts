@@ -4,10 +4,11 @@
  * Connects all town life subsystems into one cohesive commercial RPG loop:
  *   1. Cooking -> Dungeon Pre-Run Bento Buffs (real HP / Crit / Shield / Gold combat buffs)
  *   2. 7 Core Friend Passive Perks (Lv.3 half-tier & Lv.5 full-tier real town/combat perks)
- *   3. Favorite Dish Gifting (give cooked dishes to friends for massive bond XP & custom replies)
+ *   3. Favorite Dish & Flower Bouquet Gifting (bond XP, custom replies & cross-system synergy)
  *   4. 5-Chapter Main Story Progression Tracker (clear goals + claimable chapter rewards)
  *   5. Town Prosperity Coin Sinks (high-value Honey Coin courtyard upgrades + permanent bonuses)
  *   6. Dynamic Achievement Headline News & Context-Aware Friend Congratulation Lines
+ *   7. Daily Loop Streak & Cross-System Combo Bonus (fishing, cooking, flowers, gifting, dungeon, arcade, quests)
  */
 
 import { EDITION } from './editionConfig';
@@ -376,6 +377,105 @@ export const TOWN_PROSPERITY_PROJECTS: readonly ProsperityProjectDef[] = [
 // 4. Persistent Gameplay Loop State
 // ============================================================================
 
+export type DailyLoopPillarId =
+  | 'fishing'
+  | 'cooking'
+  | 'flower'
+  | 'friend_gift'
+  | 'dungeon'
+  | 'arcade'
+  | 'explore'
+  | 'daily_quest';
+
+const VALID_DAILY_LOOP_PILLARS: ReadonlySet<string> = new Set<DailyLoopPillarId>([
+  'fishing',
+  'cooking',
+  'flower',
+  'friend_gift',
+  'dungeon',
+  'arcade',
+  'explore',
+  'daily_quest',
+]);
+
+export const DAILY_LOOP_PILLAR_LABELS: Readonly<Record<DailyLoopPillarId, string>> = {
+  fishing: '绒溪垂钓',
+  cooking: '铜锅料理',
+  flower: '花房育种',
+  friend_gift: '亲友赠礼',
+  dungeon: '地牢征途',
+  arcade: '游艺竞技',
+  explore: '外域巡礼',
+  daily_quest: '每日悬赏',
+};
+
+export interface DailyLoopComboTier {
+  readonly requiredPillars: number;
+  readonly label: string;
+  readonly title: string;
+  readonly bonusCoins: number;
+  readonly desc: string;
+}
+
+export const DAILY_LOOP_COMBO_TIERS: readonly DailyLoopComboTier[] = [
+  {
+    requiredPillars: 2,
+    label: '2 环连携',
+    title: '双轨日常连携',
+    bonusCoins: 25,
+    desc: '今日串联 2 项不同的小镇生活或冒险环节（如垂钓入厨、扎花赠友），领取连携赏金。',
+  },
+  {
+    requiredPillars: 3,
+    label: '3 环协奏',
+    title: '三栖烟火协奏',
+    bonusCoins: 45,
+    desc: '今日串联 3 项跨系统循环（农渔烹、花房羁绊、地牢备战或游艺巡游），领取进阶赏金。',
+  },
+  {
+    requiredPillars: 5,
+    label: '5 环满贯',
+    title: '全镇满贯巡礼',
+    bonusCoins: 90,
+    desc: '今日走遍 5 项小镇核心循环，点亮全镇繁荣烟火，领取最高档连携大赏。',
+  },
+] as const;
+
+export interface DailyLoopStreakSummary {
+  readonly date: string;
+  readonly streakDays: number;
+  readonly streakBonusMult: number;
+  readonly prosperityDailyMult: number;
+  readonly effectiveDailyMult: number;
+  readonly todayPillars: readonly DailyLoopPillarId[];
+  readonly comboCount: number;
+  readonly claimedTiers: readonly number[];
+  readonly claimableTiers: readonly DailyLoopComboTier[];
+  readonly nextTier: DailyLoopComboTier | null;
+  readonly headlineNote: string;
+}
+
+export interface ClaimDailyLoopComboResult {
+  readonly ok: boolean;
+  readonly reason?: 'invalid_tier' | 'not_reached' | 'already_claimed';
+  readonly tier?: DailyLoopComboTier;
+  readonly coinsEarned: number;
+  readonly coinsTotal: number;
+  readonly summary: DailyLoopStreakSummary;
+}
+
+function getLoopLocalDateKey(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getYesterdayLoopDateKey(now: Date = new Date()): string {
+  const prev = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return getLoopLocalDateKey(prev);
+}
+
 export interface GameplayLoopState {
   /** Pantry stock of cooked dish IDs available for Dungeon Meal Buffs or Friend Gifting. */
   dishPantry: Record<string, number>;
@@ -390,6 +490,16 @@ export interface GameplayLoopState {
   claimedChapters: number[];
   /** Whether legacy cooked recipes have been granted initial pantry rations. */
   migratedLegacyPantry: boolean;
+  /** Local date (`YYYY-MM-DD`) of the tracked daily loop pillars. */
+  dailyLoopDate?: string;
+  /** Distinct gameplay loop pillars touched on `dailyLoopDate`. */
+  dailyLoopCategories?: DailyLoopPillarId[];
+  /** Consecutive calendar days with at least one gameplay loop action completed. */
+  dailyLoopStreakDays?: number;
+  /** Most recent calendar date (`YYYY-MM-DD`) that contributed to the streak. */
+  lastLoopStreakDate?: string;
+  /** Combo tier thresholds (`requiredPillars`) claimed on `dailyLoopDate`. */
+  dailyComboClaimedTiers?: number[];
 }
 
 const DEFAULT_LOOP_STATE: GameplayLoopState = {
@@ -400,6 +510,11 @@ const DEFAULT_LOOP_STATE: GameplayLoopState = {
   builtProjects: [],
   claimedChapters: [],
   migratedLegacyPantry: false,
+  dailyLoopDate: '',
+  dailyLoopCategories: [],
+  dailyLoopStreakDays: 0,
+  lastLoopStreakDate: '',
+  dailyComboClaimedTiers: [],
 };
 
 function emitLoopChanged(): void {
@@ -408,9 +523,142 @@ function emitLoopChanged(): void {
   }
 }
 
+function sanitizeDailyPillars(raw: unknown): DailyLoopPillarId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<DailyLoopPillarId>();
+  for (const item of raw) {
+    if (typeof item === 'string' && VALID_DAILY_LOOP_PILLARS.has(item)) {
+      seen.add(item as DailyLoopPillarId);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeClaimedComboTiers(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const validThresholds = new Set(DAILY_LOOP_COMBO_TIERS.map((t) => t.requiredPillars));
+  const seen = new Set<number>();
+  for (const item of raw) {
+    if (typeof item === 'number' && validThresholds.has(item)) {
+      seen.add(item);
+    }
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
+function applyDailyLoopPillarOnState(
+  st: GameplayLoopState,
+  pillar: DailyLoopPillarId,
+  now: Date = new Date()
+): void {
+  const todayKey = getLoopLocalDateKey(now);
+  const yesterdayKey = getYesterdayLoopDateKey(now);
+
+  if (st.dailyLoopDate !== todayKey) {
+    st.dailyLoopDate = todayKey;
+    st.dailyLoopCategories = [];
+    st.dailyComboClaimedTiers = [];
+  }
+
+  const currentCategories = sanitizeDailyPillars(st.dailyLoopCategories);
+  if (!currentCategories.includes(pillar)) {
+    currentCategories.push(pillar);
+  }
+  st.dailyLoopCategories = currentCategories;
+
+  if (st.lastLoopStreakDate !== todayKey) {
+    const prevStreak =
+      typeof st.dailyLoopStreakDays === 'number' && Number.isFinite(st.dailyLoopStreakDays)
+        ? Math.max(0, Math.floor(st.dailyLoopStreakDays))
+        : 0;
+    st.dailyLoopStreakDays =
+      st.lastLoopStreakDate === yesterdayKey ? Math.max(1, prevStreak + 1) : 1;
+    st.lastLoopStreakDate = todayKey;
+  } else if (!st.dailyLoopStreakDays || st.dailyLoopStreakDays < 1) {
+    st.dailyLoopStreakDays = 1;
+  }
+}
+
+function computeDailyLoopSummaryFromState(
+  st: GameplayLoopState,
+  now: Date = new Date()
+): DailyLoopStreakSummary {
+  const todayKey = getLoopLocalDateKey(now);
+  const yesterdayKey = getYesterdayLoopDateKey(now);
+
+  const isSameDay = st.dailyLoopDate === todayKey;
+  const todayPillars: DailyLoopPillarId[] = isSameDay
+    ? sanitizeDailyPillars(st.dailyLoopCategories)
+    : [];
+  const claimedTiers: number[] = isSameDay
+    ? sanitizeClaimedComboTiers(st.dailyComboClaimedTiers)
+    : [];
+
+  const rawStreak =
+    typeof st.dailyLoopStreakDays === 'number' && Number.isFinite(st.dailyLoopStreakDays)
+      ? Math.max(0, Math.floor(st.dailyLoopStreakDays))
+      : 0;
+  const streakActive =
+    st.lastLoopStreakDate === todayKey || st.lastLoopStreakDate === yesterdayKey;
+  const streakDays = streakActive ? rawStreak : 0;
+
+  // Day 1 => 1.00x, Day 2 => 1.05x, ..., Day 6+ => 1.25x cap
+  const streakBonusMult =
+    streakDays >= 2
+      ? Number((1 + Math.min(0.25, (streakDays - 1) * 0.05)).toFixed(2))
+      : 1;
+  const prosperityDailyMult = st.builtProjects.includes('golden_fountain') ? 1.1 : 1;
+  const effectiveDailyMult = Number((streakBonusMult * prosperityDailyMult).toFixed(4));
+
+  const comboCount = todayPillars.length;
+  const claimedSet = new Set(claimedTiers);
+  const claimableTiers = DAILY_LOOP_COMBO_TIERS.filter(
+    (t) => comboCount >= t.requiredPillars && !claimedSet.has(t.requiredPillars)
+  );
+  const nextTier =
+    DAILY_LOOP_COMBO_TIERS.find((t) => comboCount < t.requiredPillars) ?? null;
+
+  let headlineNote: string;
+  if (claimableTiers.length > 0) {
+    const topReady = claimableTiers[claimableTiers.length - 1]!;
+    headlineNote = `已达成「${topReady.title}」（今日 ${comboCount} 环连携），快去领取额外蜜罐币赏金。`;
+  } else if (streakDays >= 2 && comboCount > 0) {
+    const bonusPct = Math.round((effectiveDailyMult - 1) * 100);
+    headlineNote = `连续第 ${streakDays} 天活跃在小镇，今日已串联 ${comboCount} 项循环${bonusPct > 0 ? `（日常收益 +${bonusPct}%）` : ''}。`;
+  } else if (comboCount > 0) {
+    const remain = nextTier ? Math.max(1, nextTier.requiredPillars - comboCount) : 0;
+    headlineNote = nextTier
+      ? `今日已点亮 ${comboCount} 项小镇循环，再完成 ${remain} 项不同活动即可触发「${nextTier.title}」。`
+      : `今日已达成全镇 ${comboCount} 环满贯巡礼，烟火气满满。`;
+  } else {
+    headlineNote = '从垂钓入厨、扎花赠友或深渊备战开始今日的小镇连携循环吧。';
+  }
+
+  return {
+    date: todayKey,
+    streakDays,
+    streakBonusMult,
+    prosperityDailyMult,
+    effectiveDailyMult,
+    todayPillars,
+    comboCount,
+    claimedTiers,
+    claimableTiers,
+    nextTier,
+    headlineNote,
+  };
+}
+
 export function loadGameplayLoopState(): GameplayLoopState {
   if (typeof window === 'undefined' || !window.localStorage) {
-    return { ...DEFAULT_LOOP_STATE, dishPantry: {}, builtProjects: [], claimedChapters: [] };
+    return {
+      ...DEFAULT_LOOP_STATE,
+      dishPantry: {},
+      builtProjects: [],
+      claimedChapters: [],
+      dailyLoopCategories: [],
+      dailyComboClaimedTiers: [],
+    };
   }
   try {
     const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
@@ -426,6 +674,15 @@ export function loadGameplayLoopState(): GameplayLoopState {
       builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
       claimedChapters: Array.isArray(parsed?.claimedChapters) ? [...parsed.claimedChapters] : [],
       migratedLegacyPantry: Boolean(parsed?.migratedLegacyPantry),
+      dailyLoopDate: typeof parsed?.dailyLoopDate === 'string' ? parsed.dailyLoopDate : '',
+      dailyLoopCategories: sanitizeDailyPillars(parsed?.dailyLoopCategories),
+      dailyLoopStreakDays:
+        typeof parsed?.dailyLoopStreakDays === 'number' && Number.isFinite(parsed.dailyLoopStreakDays)
+          ? Math.max(0, Math.floor(parsed.dailyLoopStreakDays))
+          : 0,
+      lastLoopStreakDate:
+        typeof parsed?.lastLoopStreakDate === 'string' ? parsed.lastLoopStreakDate : '',
+      dailyComboClaimedTiers: sanitizeClaimedComboTiers(parsed?.dailyComboClaimedTiers),
     };
 
     // One-time friendly backfill: players who already cooked dishes get 1 pantry bento per recipe
@@ -441,7 +698,14 @@ export function loadGameplayLoopState(): GameplayLoopState {
     }
     return state;
   } catch {
-    return { ...DEFAULT_LOOP_STATE, dishPantry: {}, builtProjects: [], claimedChapters: [] };
+    return {
+      ...DEFAULT_LOOP_STATE,
+      dishPantry: {},
+      builtProjects: [],
+      claimedChapters: [],
+      dailyLoopCategories: [],
+      dailyComboClaimedTiers: [],
+    };
   }
 }
 
@@ -453,6 +717,81 @@ export function saveGameplayLoopState(state: GameplayLoopState): void {
   } catch {
     // ignore storage quota errors
   }
+}
+
+/** Reads today's Daily Loop Streak & Cross-System Combo status without mutating state. */
+export function getDailyLoopStreakSummary(now: Date = new Date()): DailyLoopStreakSummary {
+  const st = loadGameplayLoopState();
+  return computeDailyLoopSummaryFromState(st, now);
+}
+
+/** Records a completed gameplay loop pillar for today and advances the consecutive-day streak. */
+export function recordDailyLoopPillar(
+  pillar: DailyLoopPillarId,
+  now: Date = new Date()
+): DailyLoopStreakSummary {
+  const st = loadGameplayLoopState();
+  applyDailyLoopPillarOnState(st, pillar, now);
+  saveGameplayLoopState(st);
+  return computeDailyLoopSummaryFromState(st, now);
+}
+
+/** Claims a reached Daily Loop Combo tier (2, 3, or 5 distinct pillars today) for Honey Coins. */
+export function claimDailyLoopComboBonus(
+  requiredPillars: number,
+  now: Date = new Date()
+): ClaimDailyLoopComboResult {
+  const tier = DAILY_LOOP_COMBO_TIERS.find((t) => t.requiredPillars === requiredPillars);
+  const st = loadGameplayLoopState();
+  const currentSummary = computeDailyLoopSummaryFromState(st, now);
+  if (!tier) {
+    return {
+      ok: false,
+      reason: 'invalid_tier',
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      summary: currentSummary,
+    };
+  }
+  if (currentSummary.claimedTiers.includes(tier.requiredPillars)) {
+    return {
+      ok: false,
+      reason: 'already_claimed',
+      tier,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      summary: currentSummary,
+    };
+  }
+  if (currentSummary.comboCount < tier.requiredPillars) {
+    return {
+      ok: false,
+      reason: 'not_reached',
+      tier,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      summary: currentSummary,
+    };
+  }
+
+  const todayKey = getLoopLocalDateKey(now);
+  st.dailyLoopDate = todayKey;
+  st.dailyComboClaimedTiers = Array.from(
+    new Set([...currentSummary.claimedTiers, tier.requiredPillars])
+  ).sort((a, b) => a - b);
+  saveGameplayLoopState(st);
+
+  const coinsEarned = Math.round(tier.bonusCoins * currentSummary.effectiveDailyMult);
+  const coinsTotal = addTownHoneyCoins(coinsEarned);
+  const nextSummary = computeDailyLoopSummaryFromState(st, now);
+
+  return {
+    ok: true,
+    tier,
+    coinsEarned,
+    coinsTotal,
+    summary: nextSummary,
+  };
 }
 
 /** Seafood recipes that can consume pond-caught fresh fish for free cooking + 25% wider Perfect zone. */
@@ -475,6 +814,7 @@ export function addFreshFishStock(qty = 1): number {
   const st = loadGameplayLoopState();
   if (safeQty <= 0) return st.freshFishStock;
   st.freshFishStock = Math.min(999, st.freshFishStock + safeQty);
+  applyDailyLoopPillarOnState(st, 'fishing');
   saveGameplayLoopState(st);
   return st.freshFishStock;
 }
@@ -484,6 +824,7 @@ export function consumeFreshFishForCooking(recipeId: string): boolean {
   const st = loadGameplayLoopState();
   if (st.freshFishStock <= 0) return false;
   st.freshFishStock -= 1;
+  applyDailyLoopPillarOnState(st, 'cooking');
   saveGameplayLoopState(st);
   return true;
 }
@@ -573,10 +914,14 @@ export function giftFlowerBouquetToFriend(
     window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT));
   }
 
+  applyDailyLoopPillarOnState(st, 'flower');
+  applyDailyLoopPillarOnState(st, 'friend_gift');
+  saveGameplayLoopState(st);
+
   const floralNote = FRIEND_FAVORITE_FLOWERS[friendId]?.flowerLanguage ?? '';
   const reply = isFavorite
-    ? `哇！！竟然是我最喜欢的「${speciesName}」！${floralNote}（偏爱花束 · 羁绊 +${xpGained}）`
-    : `谢谢你亲手在阳光花房培育的「${speciesName}」花束，香气好治愈！（羁绊 +${xpGained}）`;
+    ? `哇，竟然是我最钟意的「${speciesName}」！${floralNote}（偏爱花束 · 羁绊 +${xpGained}）`
+    : `谢谢你亲手在阳光花房培育的「${speciesName}」花束，香气清润又治愈！（羁绊 +${xpGained}）`;
 
   return {
     ok: true,
@@ -592,6 +937,7 @@ export function addDishToPantry(recipeId: string, qty = 1): GameplayLoopState {
   const st = loadGameplayLoopState();
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
   st.dishPantry[recipeId] = (st.dishPantry[recipeId] ?? 0) + Math.max(1, qty) + bonus;
+  applyDailyLoopPillarOnState(st, 'cooking');
   saveGameplayLoopState(st);
   return st;
 }
@@ -683,8 +1029,12 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
     if (consumeMeal) {
       st.equippedMealBuffId = null;
       st.equippedMealRecipeName = null;
-      saveGameplayLoopState(st);
     }
+  }
+
+  if (consumeMeal) {
+    applyDailyLoopPillarOnState(st, 'dungeon');
+    saveGameplayLoopState(st);
   }
 
   return {
@@ -727,6 +1077,7 @@ export function giftCookedDishToFriend(
 
   st.dishPantry[recipeId] = count - 1;
   if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
+  applyDailyLoopPillarOnState(st, 'friend_gift');
   saveGameplayLoopState(st);
 
   const bondState = loadFriendBondState();
@@ -748,8 +1099,8 @@ export function giftCookedDishToFriend(
 
   const profile = FRIEND_BOND_PROFILES[friendId];
   const reply = isFavorite
-    ? `天呐！！你竟然亲手做了我最爱的「${recipe.name}」！！这味道简直绝了，${profile.shortName}的专属被动特权都充满干劲啦！（羁绊 +${xpGained}）`
-    : `哇，是你亲手在像素厨房做的「${recipe.name}」！热乎乎的太用心了，谢谢你！（羁绊 +${xpGained}）`;
+    ? `天呐，你竟然亲手做了我最念叨的「${recipe.name}」！这火候与香气简直绝了，${profile.shortName}的专属被动特权都干劲十足！（羁绊 +${xpGained}）`
+    : `哇，是你亲手在像素厨房烹制的「${recipe.name}」！还带着锅气与暖意，谢谢你的用心！（羁绊 +${xpGained}）`;
 
   return { ok: true, isFavorite, xpGained, reply, recipeName: recipe.name };
 }
@@ -910,6 +1261,7 @@ export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly D
   const name = playerName.trim() || '小镇旅人';
   const townName = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
   const st = loadGameplayLoopState();
+  const loopSummary = computeDailyLoopSummaryFromState(st);
   const dungeonClears = loadDungeonClearRecords().length;
   const hallAttunedCount = readHallOfGodsAttunedCount();
   const cookState = loadCookingState();
@@ -919,14 +1271,14 @@ export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly D
   if (hallAttunedCount >= 5) {
     headlines.push({
       tag: '众神捷报',
-      title: `号外！${name}在众神殿堂连克 ${hallAttunedCount} 位首领！`,
-      body: `全镇亲友在拉面馆举杯庆祝，${townName}的英雄传说正在各大外域小镇广为流传！`,
+      title: `号外！${name}在众神殿堂连克 ${hallAttunedCount} 位首领`,
+      body: `全镇亲友齐聚拉面馆举杯庆贺，${townName}的英雄诗篇正在各处外域小镇传唱。`,
     });
   } else if (dungeonClears > 0) {
     headlines.push({
       tag: '地牢凯旋',
-      title: `深渊捷报：${name}已累计斩获 ${dungeonClears} 次地牢通关认证！`,
-      body: `出发前记得在像素厨房备好行前料理便当，进地牢即可触发强力增益哦。`,
+      title: `深渊捷报：${name}已斩获 ${dungeonClears} 次地牢通关认证`,
+      body: `出征前别忘在像素厨房备好行前料理便当，踏入深渊即可点亮强力战斗增益。`,
     });
   }
 
@@ -936,25 +1288,43 @@ export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly D
     if (proj) {
       headlines.push({
         tag: '小镇建设',
-        title: `新地标落成！「${proj.name}」正式点亮${townName}！`,
-        body: `${proj.visualEffect}——居民们纷纷表示：${proj.bonusSummary}！`,
+        title: `新地标落成！「${proj.name}」正式点亮${townName}`,
+        body: `${proj.visualEffect}——街坊们纷纷称赞：${proj.bonusSummary}。`,
       });
     }
+  }
+
+  if (loopSummary.streakDays >= 2 || loopSummary.comboCount >= 2) {
+    const bonusPct = Math.round((loopSummary.effectiveDailyMult - 1) * 100);
+    headlines.push({
+      tag: '每日连携',
+      title:
+        loopSummary.streakDays >= 2
+          ? `烟火连日！${name}已连续 ${loopSummary.streakDays} 天活跃在${townName}`
+          : `今日 ${loopSummary.comboCount} 环联动已点亮，小镇节奏正好`,
+      body: `${loopSummary.headlineNote}${bonusPct > 0 ? ` 当前日常与连携赏金享受 +${bonusPct}% 加成。` : ''}`,
+    });
   }
 
   if (perks.maxedCount > 0) {
     headlines.push({
       tag: '挚友羁绊',
-      title: `暖心羁绊：已有 ${perks.maxedCount} 位核心亲友为你点亮 Lv.5 终极特权！`,
-      body: `在亲友对话时赠送厨房自制料理，还能触发专属最爱点评与超高羁绊加成。`,
+      title: `暖心羁绊：已有 ${perks.maxedCount} 位核心亲友为你点亮 Lv.5 终极特权`,
+      body: `带上厨房自制佳肴或阳光花房鲜花束拜访亲友，还能触发专属偏爱点评与高额羁绊加成。`,
     });
   }
 
-  if (cookState.totalCooked >= 3) {
+  if (cookState.totalCooked >= 3 || st.freshFishStock >= 2) {
     headlines.push({
       tag: '美食专栏',
-      title: `像素厨房飘香！${name}已掌勺烹制 ${cookState.totalCooked} 道美味佳肴`,
-      body: `刚出锅的料理不仅能喂萌宠、送亲友，还能带进地牢变身行前战斗便当！`,
+      title:
+        st.freshFishStock >= 2
+          ? `渔灶鲜香！冰鲜库已备妥 ${st.freshFishStock} 份绒溪鲜鱼待下锅`
+          : `像素厨房飘香！${name}已掌勺烹制 ${cookState.totalCooked} 道美味佳肴`,
+      body:
+        st.freshFishStock >= 2
+          ? `用绒溪鲜鱼烹制海鲜料理免食材费且完美火候区更宽，出锅便当还能直接带下地牢。`
+          : `刚出锅的料理既能款待萌宠、赠予亲友，也能装进便当盒化作地牢行前战力增益。`,
     });
   }
 
@@ -962,7 +1332,7 @@ export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly D
     headlines.push({
       tag: '今日头条',
       title: `欢迎来到${townName}！五章主线手账与亲友特权已全面开启`,
-      body: `去像素厨房做一份行前便当、给亲友递茶送礼、或用蜜罐币点亮庭院星辉喷泉吧！`,
+      body: `去绒溪钓条鲜鱼下锅、在阳光花房扎束花送给亲友，或用蜜罐币点亮庭院星辉喷泉吧。`,
     });
   }
 
@@ -975,23 +1345,42 @@ export function getDynamicFriendCongratLine(
   playerName = '你'
 ): string | null {
   const st = loadGameplayLoopState();
+  const loopSummary = computeDailyLoopSummaryFromState(st);
   const hallAttunedCount = readHallOfGodsAttunedCount();
   const dungeonClears = loadDungeonClearRecords().length;
+  const townMeta = loadTownMeta();
+  const uniqueFishCount = Object.values(townMeta.caughtFish).filter((n) => n > 0).length;
 
   if (st.builtProjects.includes('furry_golden_monument')) {
-    return `刚才路过庭院中央的「福瑞荣耀金像」，闪闪发亮太有排面了！${playerName}真是小镇最靠谱的传奇～`;
+    return `刚才路过庭院中央的「福瑞荣耀金像」，在日光下熠熠生辉太有排面了——${playerName}真是小镇当之无愧的传奇。`;
   }
   if (hallAttunedCount >= 3 && (friendId === 'cuicuisha' || friendId === 'mingsu')) {
-    return `听说${playerName}在众神殿堂一口气击破了 ${hallAttunedCount} 位首领！不愧是咱小镇最强搭档，下次记得带上厨房便当再冲纪录！`;
+    return `听说${playerName}在众神殿堂一口气击破了 ${hallAttunedCount} 位首领！不愧是小镇最强搭档，下次记得带上厨房便当再刷纪录。`;
   }
   if (dungeonClears > 0 && friendId === 'ramian') {
-    return `刚从地牢凯旋回来吧？快坐下尝碗热汤面！厨房刚做好的料理可以直接装进便当盒带下地牢加属性哦～`;
+    return `刚从地牢凯旋回来吧？快坐下喝碗热汤面！厨房刚出锅的料理可以直接装进便当盒，带下深渊立享属性加持。`;
+  }
+  if (st.freshFishStock >= 2 && (friendId === 'lingxun' || friendId === 'ramian')) {
+    return friendId === 'lingxun'
+      ? `鱼篓里已经存了 ${st.freshFishStock} 份绒溪鲜鱼啦！拎去像素厨房做道海鲜锅，既省食材费火候还更趁手。`
+      : `闻到鲜味了——冰鲜库里那 ${st.freshFishStock} 份绒溪鲜鱼正新鲜，趁热来铜锅煎鲫鱼或炖海鲜锅最香。`;
+  }
+  if (uniqueFishCount >= 4 && friendId === 'lingxun') {
+    return `${playerName}的绒溪鱼类图鉴已经点亮 ${uniqueFishCount} 种了！海风和湖光都很眷顾耐心的垂钓者呢。`;
+  }
+  if ((loopSummary.streakDays >= 2 || loopSummary.comboCount >= 2) && friendId === 'xiaoyu') {
+    return loopSummary.streakDays >= 2
+      ? `连续 ${loopSummary.streakDays} 天都能在悬赏板和小镇街角见到${playerName}的身影，今日赏金和连携加成都在稳步攀升！`
+      : `今天已经串联起 ${loopSummary.comboCount} 项小镇日常啦！顺手把悬赏板和连携赏金一并收进钱袋吧。`;
+  }
+  if (st.builtProjects.length >= 1 && friendId === 'rf_cui') {
+    return `小镇已落成 ${st.builtProjects.length} 座繁荣地标，星辉与人气都在汇聚——常来聊聊，商盟贵宾折扣随时为你留着。`;
   }
   const seasideOpen =
     typeof window !== 'undefined' &&
     window.localStorage?.getItem('dongdong_seaside_unlocked_v1') === 'true';
   if (seasideOpen && friendId === 'dongdong') {
-    return `K404 午夜列车的雾已经散了，潮汐灯塔海滨镇的班车随时可以出发——顺便也看看小镇护照里的五章主线进度吧！`;
+    return `K404 午夜列车的雾已经散了，潮汐灯塔海滨镇的班车随时可以出发——顺便也翻翻小镇护照里的五章主线进度吧。`;
   }
   return null;
 }

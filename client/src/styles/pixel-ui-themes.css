@@ -1754,7 +1754,7 @@
   height: 28px;
   flex-shrink: 0;
   cursor: pointer;
-  color: var(--px-head-fg, #fff3d1);
+  color: var(--px-btn-fg, #fff3d1);
   background: var(--px-btn-bg, #5c3318);
   border: 2px solid var(--px-ink, #2a170b);
   box-shadow:

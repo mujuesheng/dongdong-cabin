@@ -117,7 +117,10 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
             {result.isFirstDiscovery && (
               <span className="inline-flex items-center gap-1 border border-[#15803d] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] font-black text-[#14532d]">
                 <PixelUiIcon name="honey" size={11} />
-                <span>首次发现 +{result.rewardCoins} 蜜罐币 ({result.totalDiscovered}/12)</span>
+                <span>
+                首次发现 +{result.rewardCoins} 蜜罐币
+                {result.rewardBondXp ? ` · +${result.rewardBondXp} 羁绊` : ''} ({result.totalDiscovered}/{result.totalCameos ?? 20})
+              </span>
               </span>
             )}
           </div>

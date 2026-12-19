@@ -32,12 +32,14 @@ import {
   getCuiCuiShaOutdoorRoamPlacement,
   getDongdongOutdoorRoamPlacement,
   getLingxunOutdoorRoamPlacement,
+  getLivingDialogueContext,
   getLivingWorldSnapshot,
   getMingSuOutdoorRoamPlacement,
   getXiaoYuOutdoorRoamPlacement,
   LINGXUN_PROFILE,
   MINGSU_PROFILE,
   XIAOYU_PROFILE,
+  type LivingDialogueContext,
   type LivingSkyMode,
 } from './livingNpcSchedule';
 
@@ -617,6 +619,7 @@ export function createZoneNpcs(
   options?: { hideDongdong?: boolean; hideMingsu?: boolean }
 ): TownNpcRuntime[] {
   const snapshot = getLivingWorldSnapshot(skyMode);
+  const liveCtx = snapshot.dialogueContext ?? getLivingDialogueContext(skyMode);
   const placements = ZONE_PLACEMENTS[zone].filter((p) => !snapshot.npcsInTavern.has(p.id));
   const colMap = OUTDOOR_COLLISIONS[zone];
 
@@ -648,7 +651,7 @@ export function createZoneNpcs(
       dir: p.initialDir,
       pauseTimer: 0.6 + idx * 0.75,
       stuckTime: 0,
-      greeting: profile.greeting,
+      greeting: resolveDynamicOutdoorGreeting(p.id, profile.greeting, liveCtx),
     };
   });
 
@@ -680,7 +683,7 @@ export function createZoneNpcs(
       dir: 1,
       pauseTimer: 0.9,
       stuckTime: 0,
-      greeting: profile.greeting,
+      greeting: resolveDynamicOutdoorGreeting('lingxun', profile.greeting, liveCtx),
     });
   }
 
@@ -712,7 +715,7 @@ export function createZoneNpcs(
       dir: 1,
       pauseTimer: 0.7,
       stuckTime: 0,
-      greeting: profile.greeting,
+      greeting: resolveDynamicOutdoorGreeting('cuicuisha', profile.greeting, liveCtx),
     });
 
     // 东东 is strictly inseparable from 脆脆鲨 (auto-hidden if player is currently playing as 东东!)
@@ -745,7 +748,7 @@ export function createZoneNpcs(
           dir: -1,
           pauseTimer: 0.5,
           stuckTime: 0,
-          greeting: ddProfile.greeting,
+          greeting: resolveDynamicOutdoorGreeting('dongdong', ddProfile.greeting, liveCtx),
         });
       }
     }
@@ -779,7 +782,7 @@ export function createZoneNpcs(
       dir: -1,
       pauseTimer: 1.0,
       stuckTime: 0,
-      greeting: profile.greeting,
+      greeting: resolveDynamicOutdoorGreeting('xiaoyu', profile.greeting, liveCtx),
     });
   }
 
@@ -812,7 +815,7 @@ export function createZoneNpcs(
         dir: 1,
         pauseTimer: 0.9,
         stuckTime: 0,
-        greeting: profile.greeting,
+        greeting: resolveDynamicOutdoorGreeting('mingsu', profile.greeting, liveCtx),
       });
     }
   }
@@ -1418,7 +1421,7 @@ function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] 
 }
 
 // =========================================================================
-// 1. YARD — FOX BUTLER ("🦊 狐狸管家·阿东")
+// 1. YARD — FOX BUTLER ("◆ 狐狸管家·阿东")
 // Red fox in emerald apron, mail pouch with letter, crimson neckerchief
 // =========================================================================
 function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -1719,7 +1722,7 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
 }
 
 // =========================================================================
-// 2. YARD — CALICO GARDENER ("🐱 三花猫园丁·阿橘")
+// 2. YARD — CALICO GARDENER ("◆ 三花猫园丁·阿橘")
 // Warm orange-and-cream calico cat with straw sunhat, denim overalls & flower sprig
 // =========================================================================
 function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -1976,7 +1979,7 @@ function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEle
 }
 
 // =========================================================================
-// 3. POND — BEAVER ANGLER ("🦫 河狸钓翁·老木")
+// 3. POND — BEAVER ANGLER ("◆ 河狸钓翁·老木")
 // Sturdy brown beaver with reed fishing hat, khaki multi-pocket vest & flat checkered tail
 // =========================================================================
 function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -2202,7 +2205,7 @@ function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 }
 
 // =========================================================================
-// 4. POND — OTTER PAINTER ("🦦 水獭画师·团子")
+// 4. POND — OTTER PAINTER ("◆ 水獭画师·团子")
 // Cute river otter with wine-red beret, paint-splashed cream smock & wooden paintbrush
 // =========================================================================
 function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -2409,7 +2412,7 @@ function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 }
 
 // =========================================================================
-// 5. FARM — CORGI FARMER ("🐶 柯基农夫·麦兜")
+// 5. FARM — CORGI FARMER ("◆ 柯基农夫·麦兜")
 // Plush golden corgi with blue denim farm overalls, red plaid kerchief & straw hat
 // =========================================================================
 function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -2641,7 +2644,7 @@ function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
 }
 
 // =========================================================================
-// 6. FARM — BORDER COLLIE HERDER ("🐕 牧羊犬小工·麦穗")
+// 6. FARM — BORDER COLLIE HERDER ("◆ 牧羊犬小工·麦穗")
 // Sleek black-and-white border collie with crimson bandana, leather grain satchel & cheerful grin
 // =========================================================================
 function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -2841,7 +2844,7 @@ function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 }
 
 // =========================================================================
-// 7. STATION — SHIBA/CORGI STATION GUARD ("🐕 柴犬站台警卫·旺财")
+// 7. STATION — SHIBA/CORGI STATION GUARD ("◆ 柴犬站台警卫·旺财")
 // Crisp navy officer cap, navy station-patrol jacket, gold epaulettes & whistle lanyard
 // =========================================================================
 function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -3103,7 +3106,7 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
 }
 
 // =========================================================================
-// 8. STATION — LOP-EARED BUNNY NEWSIE ("🐰 垂耳兔报童·雪球")
+// 8. STATION — LOP-EARED BUNNY NEWSIE ("◆ 垂耳兔报童·雪球")
 // Snowy lop-eared rabbit in tweed newsboy cap, suspenders & canvas newspaper bag
 // =========================================================================
 function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -3307,7 +3310,7 @@ function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
 }
 
 // =========================================================================
-// 9. HOTSPRING — BEAR SCRUB MASTER ("🐻 壮熊搓澡师·大熊师傅")
+// 9. HOTSPRING — BEAR SCRUB MASTER ("◆ 壮熊搓澡师·大熊师傅")
 // Broad-shouldered brown bear in spa headband, mini head towel, white wrap towel & scrub mitt
 // =========================================================================
 function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -3530,7 +3533,7 @@ function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
 }
 
 // =========================================================================
-// 10. HOTSPRING — RED FOX OKAMI ("🦊 温泉女将·红叶")
+// 10. HOTSPRING — RED FOX OKAMI ("◆ 温泉女将·红叶")
 // Graceful crimson-kimono fox hostess with gold obi sash, sakura hairpin & folding fan
 // =========================================================================
 function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -3744,7 +3747,7 @@ function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElemen
 }
 
 // =========================================================================
-// 11. MARKET — RACCOON GACHA KEEPER ("🦝 扭蛋店长·叮当")
+// 11. MARKET — RACCOON GACHA KEEPER ("◆ 扭蛋店长·叮当")
 // Masked raccoon with ringed tail in purple-gold starry vest holding a golden capsule
 // =========================================================================
 function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -3929,7 +3932,7 @@ function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasEleme
 }
 
 // =========================================================================
-// 12. MARKET — SNOW LEOPARD GAMER ("🐆 电玩少年·零度")
+// 12. MARKET — SNOW LEOPARD GAMER ("◆ 电玩少年·零度")
 // Pale-silver spotted snow leopard with cyan neon headphones & cyber hoodie
 // =========================================================================
 function buildSnowleopardGamerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
@@ -4366,7 +4369,1083 @@ interface DialogueTemplate {
   actionKey?: TownNpcActionKey;
 }
 
+function resolveDynamicOutdoorGreeting(
+  id: TownNpcId,
+  fallback: string,
+  ctx: LivingDialogueContext
+): string {
+  const { weather, timePhase, season } = ctx;
+  switch (id) {
+    case 'fox_shopkeeper':
+      if (weather === 'rain') return '下雨啦，我刚把信箱盖扣严实，回廊里给你温了壶热红茶，快进屋抖抖水汽～';
+      if (weather === 'snow') return '庭院落雪喽！刚清扫完门前台阶，进小屋暖暖手脚再出门吧～';
+      if (timePhase === 'sunset') return '夕阳把庭院木廊染成琥珀色啦，这会儿最适合坐长椅吹风收信～';
+      if (timePhase === 'late_night') return '夜深露重，院灯我一直替你亮着呢，逛完早点回屋歇息呀。';
+      return fallback;
+    case 'calico_gardener':
+      if (weather === 'rain') return '喵呜～绵绵细雨最省水壶啦！刚给娇嫩的花苗搭好小遮雨棚～';
+      if (weather === 'snow') return '下雪啦喵！别担心，花根我都盖好干草保暖了，雪停开春准保抽新芽～';
+      if (timePhase === 'dawn') return '早安喵～清晨露水还挂在花瓣上呢，这时候松土泥巴香得很！';
+      return fallback;
+    case 'beaver_angler':
+      if (weather === 'rain') return '咯吱咯吱～气压一降鱼群就爱靠岸找食！老木披上蓑衣照样守栈道！';
+      if (weather === 'snow') return '雪落绒溪鱼沉底，耐得住性子才钓得出冬日肥锦鲤，小友来陪老木坐会儿？';
+      if (timePhase === 'sunset') return '夕阳贴在水面上像洒了一层碎金，正是鱼儿傍晚开口的好钟点！';
+      return fallback;
+    case 'otter_painter':
+      if (weather === 'rain') return '雨点在水面上敲出一圈圈银环，水彩湿画法今天直接免费开外挂啦！';
+      if (weather === 'snow') return '白雪映着墨绿溪水，色温冷得超高级！我刚调出最绝的冰灰蓝颜料～';
+      if (timePhase === 'sunset') return '抓紧黄金一小时！这抹粉橘晚霞过十分钟就会溜走，我笔都要画冒烟啦！';
+      return fallback;
+    case 'corgi_farmer':
+      if (weather === 'rain') return '汪！老天爷亲自帮忙浇地，今天省了麦兜两大桶水！顺便钻红谷仓避避雨吧！';
+      if (weather === 'snow') return '瑞雪兆丰年汪！麦田盖上白棉被，明年的萝卜准保个个水灵脆甜！';
+      if (timePhase === 'dawn') return '早起巡田精神爽汪！晨雾还没散，风车塔就已经咯吱转起来啦！';
+      return fallback;
+    case 'collie_herder':
+      if (weather === 'snow') return '在雪地里绕着风车慢跑爪印一串串的超解压！要不要一起活动活动身子？';
+      if (timePhase === 'sunset') return '晚风顺着麦浪吹过来，连风车叶片转得都比中午轻快三分！';
+      return fallback;
+    case 'corgi_instructor':
+      if (weather === 'rain' || weather === 'snow') return '恶劣天气站台巡逻更不能松懈！道岔信号灯全部正常，冒险者放心通行！';
+      if (timePhase === 'late_night') return '深夜执勤中！站台铁轨安静得很，遇到任何异常班次记得第一时间保持冷静！';
+      return fallback;
+    case 'bunny_newsie':
+      if (weather === 'rain') return '油纸伞护着头版晨报！下雨天八卦和奇闻传得反而更快，快来看看今日特刊！';
+      if (timePhase === 'dawn') return '头班车配头版早报！油墨还带着热乎气呢，东东小镇第一手消息都在这儿！';
+      return fallback;
+    case 'bear_scrub_master':
+      if (weather === 'snow') return '哈哈！下雪天泡露天雪见温泉才是人间头等大事！头顶飘雪身子滚烫，快下池子！';
+      if (weather === 'rain') return '听着竹林雨声泡热汤，水汽蒸腾得像仙境一样，今天搓背力道我给你调温柔点！';
+      return fallback;
+    case 'redfox_okami':
+      if (weather === 'snow') return '初雪落入竹石汤池，正是难得的「雪见风吕」雅景，温好的清甜鲜奶已为您备妥。';
+      if (weather === 'rain') return '细雨敲打竹篱，汤屋热气愈发氤氲，此刻入池最能涤去一身倦意。';
+      if (season === 'autumn') return '红枫叶偶落汤面，秋风微凉而泉水正暖，欢迎慢慢小憩。';
+      return fallback;
+    case 'raccoon_gacha':
+      if (weather === 'rain') return '咔哒咔哒～雨天进风语酒馆躲雨的人多，连我的扭蛋机出金率都跟着水涨船高喔！';
+      if (weather === 'snow') return '下雪天手冷？进酒馆暖暖爪子顺手转颗幸运金蛋，保证欧气暖到心坎里！';
+      return fallback;
+    case 'snowleopard_gamer':
+      if (weather === 'snow') return '落雪天雪豹自带主场加成！反应速度感觉快了两帧，电玩城随时等你来踢馆～';
+      if (weather === 'rain') return '外面下雨正好零负罪感宅电玩城连刷三小时！今晚准备冲哪台机子的榜一？';
+      if (timePhase === 'late_night') return '深夜霓虹街最出片，电玩城机器屏幕亮得像灯塔一样，夜猫子集合！';
+      return fallback;
+    case 'lingxun':
+      if (weather === 'rain') return '起雨了，风里湿度一下子提上来了。稍微吹会儿雨风我就去风语酒馆躲着，别淋感冒了';
+      if (weather === 'snow') return '下雪天空气清冽得很，龙翼沾点碎雪倒挺提神。逛完这圈去酒馆喝杯热的吧';
+      if (timePhase === 'sunset') return '黄昏的风最舒服，不燥不冷。刚收尾一个小念头出来转转，晚霞挺耐看的';
+      if (timePhase === 'late_night') return '这么晚还在外头逛？夜深人静的时候思路确实清楚，不过歇会儿也挺重要';
+      return fallback;
+    case 'cuicuisha':
+      if (weather === 'rain') return '东东！下小雨啦，护目镜上都沾着小水珠呢～咱们逛完这小段就快跑回暖呼呼的小屋吧！';
+      if (weather === 'snow') return '下雪啦！看我鼻尖接住一片雪花——手有点凉，东东借我揣一下兜嘛！';
+      if (timePhase === 'sunset') return '傍晚的光把影子拉得好长呀，牵着东东慢慢逛小镇感觉像在电影画面里一样～';
+      return fallback;
+    case 'dongdong':
+      if (weather === 'rain') return '细雨沙沙的像黑胶唱片底噪一样温柔～我和脆脆鲨刚打算回小屋泡热茶听歌呢！';
+      if (weather === 'snow') return '下雪天出门必须跟脆脆鲨挨得更紧才暖和！雪踩起来咯吱咯吱像节拍器呢～';
+      if (timePhase === 'sunset') return '落日余晖洒在小镇屋顶上超有感觉！脑子里已经浮出一段适合黄昏散步的吉他和弦啦～';
+      return fallback;
+    case 'xiaoyu':
+      if (weather === 'snow') return '飘雪的时候东东小镇和极光雪镇像是连成了一片～冰风拂过羽翼，说不出的惬意';
+      if (weather === 'rain') return '细雨打湿羽毛飞起来会重一些，刚好放慢脚步在地面多逛逛东东小镇的街景';
+      if (timePhase === 'sunset') return '趁夕阳还没沉进山脊，在小镇上空盘旋了一圈才落下来，晚风暖得很温柔';
+      return fallback;
+    case 'mingsu':
+      if (weather === 'snow') return '外面飘雪正冷呢，红 M 帽檐都结霜了——走，现在去拉面馆嗦碗滚烫豚骨面绝对封神！';
+      if (weather === 'rain') return '下雨天逛街全靠一碗热汤拉面吊着魂！再走两步我就拐回夜市吧台找拉面开锅啦！';
+      if (timePhase === 'sunset') return '太阳一偏西，我这胃就自动导航去夜市拉面馆了，要不要一起顺路过去？';
+      return fallback;
+  }
+}
+
+/**
+ * Builds a witty, character-faithful line tailored to the current weather,
+ * season, or finer time-of-day (`dawn`, `sunset`, `late_night`).
+ */
+function buildAmbientLivingLine(
+  id: TownNpcId,
+  ctx: LivingDialogueContext
+): DialogueTemplate | null {
+  const { weather, season, timePhase } = ctx;
+  switch (id) {
+    case 'fox_shopkeeper':
+      if (weather === 'rain') {
+        return {
+          text: '一到雨天我就得满院子巡查信箱和木檐，生怕外域寄来的明信片受潮。趁屋里暖和，翻翻书架上的笔记顺便喝口热茶最稳妥～',
+          actionLabel: '翻阅技术笔记 & CS 问答',
+          actionKey: 'study',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '初雪落满庭院青石板，看着清净，扫起来可费了我半小时！想看更壮观的雪景与翡翠极光的话，直接展开地图去极光雪镇吧！',
+          actionLabel: '打开小镇全景地图',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '黄昏是庭院最出片的钟点——暖橘霞光铺满草坪，大熊师傅和木叔这会儿多半正往风语酒馆挪步呢。要不要先放一轮暮色礼花？',
+          actionLabel: '燃放黄昏像素烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早安！趁清晨凉爽把庭院信件理顺了，今天小镇各个角落都精神饱满。打算先去农场收菜，还是直接去鱼塘碰碰手气？',
+          actionLabel: '打开小镇全景地图',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '夜深啦，连树梢的风声都慢了半拍。这个点儿还清醒的除了咱俩，大概就剩风语酒馆里的凌巽和电玩城里的零度咯！',
+          actionLabel: '燃放深夜星空烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋风一起，扫完门前落叶回头又铺了一层红枫，干脆留着当天然地毯啦！赤枫古镇这会儿怕是整条街都燃成暖金色咯～',
+          actionLabel: '打开地图看赤枫古镇',
+          actionKey: 'map',
+        };
+      }
+      if (season === 'summer') {
+        return {
+          text: '仲夏午后蝉鸣震天，树荫底下摆张藤椅摇蒲扇最巴适～等入夜萤火虫飞起来，庭院就彻底变成避暑胜地啦！',
+          actionLabel: '查看小镇游玩指南',
+          actionKey: 'guide',
+        };
+      }
+      return null;
+
+    case 'calico_gardener':
+      if (weather === 'rain') {
+        return {
+          text: '喵呜～这场细雨下得恰到好处，泥土吸饱水气，连花瓣都被洗得透亮！平时浇水还得挑桶，今天总算能偷会儿懒听雨发呆喵～',
+          actionLabel: '查看庭院互动小贴士',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '下雪天草帽顶上积了一小撮白雪，抖一抖凉丝丝的喵！花坛里埋了防寒干草，等来年春风一吹，满院樱花会开得更盛！',
+          actionLabel: '打开地图去温泉暖暖身',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '夕阳斜斜照在花茎上，每片叶子边缘都镶了金边喵～这会儿给花坛松土最不晒，心情也跟着软绵绵的！',
+          actionLabel: '点亮黄昏樱花烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早起的猫儿有露水花看喵！清晨叶片上的水珠一晃就折射出小彩虹，趁空气清甜赶紧在庭院伸个懒腰吧！',
+          actionLabel: '查看庭院互动小贴士',
+          actionKey: 'guide',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋天把落叶堆在树根边发酵，来年就是最肥沃的腐殖土喵～自然界的循环讲究得很，急不得也偷懒不得！',
+        };
+      }
+      if (season === 'summer') {
+        return {
+          text: '夏天太阳毒，给花浇水得赶早晚，不然水珠当放大镜会把叶子晒蔫的喵——这可是园艺老手才知道的窍门！',
+        };
+      }
+      return null;
+
+    case 'beaver_angler':
+      if (weather === 'rain') {
+        return {
+          text: '老钓翁的经验你记好咯：落雨前气压微降，水里溶氧变化，大锦鲤和鲈鱼反而爱贴近浅水觅食！披件蓑衣甩两竿，保准比大晴天咬钩勤！',
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '冬雪天池水冷冽清透，杂鱼不闹窝，敢咬钩的往往是沉在深水里的大家伙！手冻僵了别硬扛，收竿去樱花温泉泡透再战！',
+          actionLabel: '打开地图去樱花温泉',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '夕阳沉水这半小时，水面浮虫最多，鱼儿接二连三打水花！老木刚眯着眼盯稳浮标，你要不要也在旁边支根竿？',
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '晨雾贴着绒溪水面还没散尽，这叫「早口黄金期」！水里静悄悄的，浮标轻轻一点就得屏住呼吸！',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '后半夜水边静得能听见鱼尾拍水声。夜钓最容易撞见磷光闪闪的月光水母和深渊星鳗——胆大心细就甩一竿试试！',
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋高气爽鱼贴膘！红枫飘在水面上别老当成浮标拉竿，哈哈，老木上周自己都看花眼空抽了两回！',
+        };
+      }
+      return null;
+
+    case 'otter_painter':
+      if (weather === 'rain') {
+        return {
+          text: '下雨天画水彩最考验水分控制啦——空气一潮，颜料在纸上自己晕出朦胧雨雾感，反倒画出了晴天绝对调不出来的诗意！',
+          actionLabel: '翻阅小镇风景指南',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '雪天的绒溪鱼塘像一幅淡墨青绿山水！只需留白宣纸底色，再在锦鲤背脊点一笔朱红，整张画瞬间就活起来啦！',
+          actionLabel: '打开世界地图去写生',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '晚霞把池塘染成紫罗兰混蜜桃橘，这就是画师梦寐以求的「黄金时刻」呀！再帮我添一轮像素烟花，构图直接封神！',
+          actionLabel: '为黄昏写生放烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '清晨的薄雾自带柔焦滤镜，岸边柳树和木栈道层次分明得不得了！早起架画板果然从不亏待人～',
+        };
+      }
+      if (season === 'summer') {
+        return {
+          text: '夏天的日光白亮刺眼，阴影却偏冷钴蓝——这高饱和度画起来特别爽快，傍晚还能顺手画一页流萤夜景！',
+        };
+      }
+      return null;
+
+    case 'corgi_farmer':
+      if (weather === 'rain') {
+        return {
+          text: '汪！下雨天泥土松软，萝卜缨子喝饱水蹭蹭往上蹿！麦兜今天不用扛水桶浇地，正好躲红谷仓里把农具擦得锃亮！',
+          actionLabel: '查看农场与谷仓指南',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '下雪不耽误农闲盘账汪！雪盖住冬麦能保暖又能冻跑地里虫子，咱们进红谷仓烘着干草香，顺便刷几道题充充电呗！',
+          actionLabel: '刷题充电赚蜜罐币',
+          actionKey: 'study',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '夕阳照着风车叶片慢慢转，金黄麦穗晃成一片海——每天干完农活看到这画面，麦兜觉得再累都值了汪！',
+          actionLabel: '燃放黄昏丰收烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早起的农夫先抢头茬露水菜汪！趁太阳还没晒热，把田垄松一遍土，下午就能舒舒服服躺草垛晒太阳啦！',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋天是农场的巅峰时刻汪！谷仓堆得满满当当，连风里都是烤红薯和熟麦子的香味，晚上必须去夜市犒劳自己！',
+          actionLabel: '打开小镇地图传送',
+          actionKey: 'map',
+        };
+      }
+      return null;
+
+    case 'collie_herder':
+      if (weather === 'rain') {
+        return {
+          text: '雨天田埂有点滑，跑起来得注意刹住爪子！不过雨一停空气里全是青草和泥土味，冲刺三圈绝对神清气爽！',
+          actionLabel: '出发挑战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '雪地阻力大，跑一圈抵平时两圈体能训练！风车塔里避风又暖和，跑完热身进去听木齿轮咔哒响最解压啦！',
+          actionLabel: '打开小镇游玩指南',
+          actionKey: 'guide',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '黄昏清点完最后一袋谷物收工！晚风凉飕飕的，待会儿去夜市电玩城拉上零度搓两局街机放松一下正好！',
+          actionLabel: '前往像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '农场入夜后安静得只能听见风车慢悠悠的木轴声，顺便抬头看看银河——明天又是精力满满的一天！',
+        };
+      }
+      return null;
+
+    case 'corgi_instructor':
+      if (weather === 'rain') {
+        return {
+          text: '雨天铁轨湿滑，站台进站制动距离变长，本教官必须盯着每一盏信号灯！冒险者出门也别忘了检查装备耐久！',
+          actionLabel: '出发挑战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '雪夜执勤最考验意志力！道岔防冻装置运转正常，通往极光雪镇的专线也一路绿灯，随时可以乘车出发！',
+          actionLabel: '打开世界地图传送',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '黄昏晚高峰班次密集，站台秩序井然！等天色完全黑下来，森林车站可就得打起十二分精神防范异常班次喽！',
+          actionLabel: '打开世界地图传送',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '午夜钟声敲过，站台广播偶有电流杂音……保持警觉！要是敢踏上那趟绿皮夜车，务必逐字读清每一条乘车守则！',
+          actionLabel: '发射站台信号烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '晨光破晓，首班列车准点鸣笛！熬过长夜的站台最让人踏实，今天也去像素地牢或外域大展身手吧！',
+          actionLabel: '出发挑战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      return null;
+
+    case 'bunny_newsie':
+      if (weather === 'rain') {
+        return {
+          text: '细雨版号外！为了防止油墨洇花，雪球特地给每份《小镇晨报》裹了防潮油纸——雨天躲在风语酒馆里看报喝热饮最配啦！',
+          actionLabel: '翻阅小镇游玩指南',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '雪季特刊新鲜出炉！大熊师傅力推「雪见温泉」，极光雪镇也迎来今年最亮的翡翠极光潮，头版照片美得像明信片！',
+          actionLabel: '打开地图直达各景点',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '晚报截稿倒计时！夕阳下的森林车站人来人往，刚才又抓拍到萧羽收起霜蓝羽翼路过站台的神仙镜头！',
+          actionLabel: '翻阅小镇游玩指南',
+          actionKey: 'guide',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '清晨头版还带着印刷机余温呢！刚送走早班列车，今天小镇风平浪静、适合出门收集新图鉴和刷两道 CS 问答！',
+          actionLabel: '打开技术笔记 & 问答',
+          actionKey: 'study',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '深夜暗访笔记中……这么晚还守在站台，难道你也在等传说中的午夜神秘专列？记得回头把第一手见闻授权给我发头条哦！',
+        };
+      }
+      return null;
+
+    case 'bear_scrub_master':
+      if (weather === 'snow') {
+        return {
+          text: '哈哈！一年四季大熊师傅最盼的就是下雪！雪花飘在发梢瞬间化开，脖子底下泡在四十二度滚烫泉水里，这「雪见温泉」神仙都不换！',
+          actionLabel: '查看温泉与小镇指南',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'rain') {
+        return {
+          text: '雨点敲着竹叶沙沙响，热泉白雾漫得老高，这会儿泡汤最祛湿气！别傻站在雨里淋着，赶紧下池子暖透！',
+          actionLabel: '查看温泉与小镇指南',
+          actionKey: 'guide',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '傍晚跑完一圈小镇回来泡汤的人最多！师傅这双熊掌刚活动开，泡完汤顺手搓个背，晚上再去风语酒馆碰杯冰麦芽！',
+          actionLabel: '打开世界地图',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早起泡个「朝汤」最提神！晨风凉爽，池面刚换过头茬清亮活泉，泡完浑身血脉通畅，下地牢都不带喘气的！',
+          actionLabel: '精神满满挑战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋风一吹肩颈最容易发紧，红枫飘进汤池里泡「枫叶汤」正好！来，躺平让大熊师傅给你把紧绷的筋结全揉散！',
+        };
+      }
+      return null;
+
+    case 'redfox_okami':
+      if (weather === 'snow') {
+        return {
+          text: '初雪轻落竹梢，白雪映着四十二度碧泉，正是樱花汤屋一年中最负盛名的「雪见风吕」。泡毕再饮一杯温热蜜乳，通体舒泰。',
+          actionLabel: '查看温泉与小镇指南',
+          actionKey: 'guide',
+        };
+      }
+      if (weather === 'rain') {
+        return {
+          text: '雨落竹篱，泉声与雨声相和，格外静心。此时池畔游人不多，最宜独享一池氤氲水汽，涤去连日奔波的倦意。',
+          actionLabel: '查看温泉与小镇指南',
+          actionKey: 'guide',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '薄暮时分，汤屋竹灯渐次点亮，水面映着茜色霞光，宛如一幅浮世绘。此刻放一轮樱花像素礼花，更添几分风雅。',
+          actionLabel: '绽放黄昏樱花烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '夜阑人静，泉汽袅袅直上星穹。若尚未有睡意，不妨在观星木台略坐片刻，听夜风穿过竹林。',
+          actionLabel: '绽放温泉樱花烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋深枫红，偶有几片丹叶随风飘落池面，随波轻旋。此番「红叶汤」景致难得，请务必多留片刻。',
+        };
+      }
+      return null;
+
+    case 'raccoon_gacha':
+      if (weather === 'rain') {
+        return {
+          text: '咔哒咔哒～雨天进风语酒馆躲雨的街坊挤满吧台，扭蛋机也被人气烘得热乎乎的！老顾客都说「雨落添财气」，不来试抽一颗？',
+          actionLabel: '去电玩城赢蜜罐币',
+          actionKey: 'arcade',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '外头雪花飘，屋里扭蛋摇！下雪天手气最清凉、不急躁，保底进度条看着都顺眼三分，快去风语酒馆角落试试欧气！',
+          actionLabel: '去电玩城赢蜜罐币',
+          actionKey: 'arcade',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '夕阳一收尾，夜市灯笼全亮起来的瞬间最有仪式感！趁晚高峰还没挤爆，先去电玩城赢两把蜜罐币备好弹药！',
+          actionLabel: '打开像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '深夜玄学时间到！传说零点前后在风语酒馆转扭蛋，金蛋滚出来的叮当声格外清脆——信不信由你，反正叮当从不拦财神！',
+          actionLabel: '燃放夜市欧气烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      return null;
+
+    case 'snowleopard_gamer':
+      if (weather === 'snow') {
+        return {
+          text: '落雪天就是雪豹的天然版本加强！空气清冷不手汗，摇杆和按键回弹都跟指尖贴合得严丝合缝——来电玩城拼一局音游或赛车？',
+          actionLabel: '启动像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      if (weather === 'rain') {
+        return {
+          text: '窗外下雨、屋里霓虹，简直是复古赛博街机厅的顶配氛围！这种天气根本不需要出门理由，刷穿 29 款小游戏就完事了！',
+          actionLabel: '启动像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '天刚擦黑，电玩城门口的青紫霓虹灯管嗡一声亮起来——我的每日速通黄金档正式开场！来热个手不？',
+          actionLabel: '进入电玩城热热身',
+          actionKey: 'arcade',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '后半夜没外人围观，最适合静下心来冲高难无伤纪录！刷累了顺道去风语酒馆找 0x 唠两句代码和地牢配装～',
+          actionLabel: '速通挑战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      return null;
+
+    case 'lingxun':
+      if (weather === 'rain') {
+        return {
+          text: '下雨前风向会微微打旋，龙族对气压变化挺敏感的。稍微感受一下雨气就准备撤去风语酒馆坐着——顺便，这种天气写代码很少被打扰',
+          actionLabel: '翻阅笔记 & 刷 CS 题',
+          actionKey: 'study',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '雪天走路脚底咯吱响，整座小镇一下子安静了下来。我挺喜欢这种清冷不喧闹的氛围，走完这圈大概就去酒馆烤壁炉喝一杯',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '傍晚的橘红色云层映在蓝金鬃毛上挺少见的。白天该忙的事都收尾了，待会儿顺路逛逛夜市，看看哪家摊子今晚出新菜',
+          actionLabel: '打开世界地图逛吃',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早。难得这个点出来吹晨风，路上几乎没人，脑子反倒比熬夜时更清醒——趁手感好去地牢试两套武器连招也不错',
+          actionLabel: '去地牢切磋全武器',
+          actionKey: 'dungeon',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '深夜的小镇只剩风铃和虫鸣，距离感刚刚好。不用赶委托也不必寒暄，听着耳机里的歌慢慢走回去挺自在的',
+        };
+      }
+      if (season === 'autumn') {
+        return {
+          text: '秋风干爽利落，最合风系龙的胃口。踩着红枫叶逛一圈再回风语酒馆看委托板，这假期节奏我给满分',
+        };
+      }
+      return null;
+
+    case 'cuicuisha':
+      if (weather === 'rain') {
+        return {
+          text: '小雨滴敲在护目镜镜片上像在弹钢琴一样～不过大尾巴要是淋湿了吹干好麻烦，咱们逛完这儿就快回东东的小屋贴贴避雨吧！',
+          actionLabel: '看看小镇地图去约会',
+          actionKey: 'map',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '雪花落在深蓝毛发上白白的一小片超显眼！东东你看，我的右耳小蓝铃铛都被冻得叮当声更脆了，快牵手暖一暖～',
+          actionLabel: '一起放场冬雪烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '黄昏时候的天空粉粉橘橘的，照得海盐蓝瞳孔都变温柔啦！趁晚霞还没谢幕，跟东东并肩多走一小段吧～',
+          actionLabel: '一起放场黄昏烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '这么晚还陪我出来吹风，东东超宠的～逛完这一圈就乖乖回家窝沙发喝热牛奶，不许偷偷熬夜哦！',
+        };
+      }
+      return null;
+
+    case 'dongdong':
+      if (weather === 'rain') {
+        return {
+          text: '雨点落在青石板上的节奏刚好是舒缓的 Lo-Fi 拍子！陪脆脆鲨走完这段就回小屋播黑胶唱片，要不要也顺路放场雨夜烟花？',
+          actionLabel: '一起放场浪漫烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (weather === 'snow') {
+        return {
+          text: '下雪天和脆脆鲨并肩踩出一排并排脚印超幸福！逛冷了就直接回东东的小屋，客厅暖灯和热茶随时准备着！',
+          actionLabel: '看看小镇地图去逛逛',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '夕阳余晖洒在蓝色十六分音符耳饰上亮晶晶的！黄昏的小镇像一张温柔的民谣专辑封面，跟脆脆鲨怎么逛都不腻～',
+          actionLabel: '一起放场黄昏烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早安呀！趁清晨微风跟脆脆鲨出来散散步、顺便给小屋通风换气，新的一天也要元气满满地按自己的节拍走！',
+        };
+      }
+      return null;
+
+    case 'xiaoyu':
+      if (weather === 'snow') {
+        return {
+          text: '落雪天让我觉得自己仿佛还没离开极光雪镇～碎雪掠过霜蓝羽翼完全不觉得冷，反而让飞行气流变得格外轻盈呢',
+          actionLabel: '打开大地图去极光雪镇',
+          actionKey: 'map',
+        };
+      }
+      if (weather === 'rain') {
+        return {
+          text: '雨丝打在羽尖会增加一点重量，正好趁着细雨收拢翅膀，用双脚慢慢丈量东东小镇的石板路与烟火气',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '黄昏云海映成金红时，从高空滑翔落进东东小镇是最美的风景。过会儿等星辰升起，说不定还会偶遇极光余晖呢',
+          actionLabel: '打开大地图去极光雪镇',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '深夜的晚风清冽安宁，远处的灯火像散落在地面的星群。这样的夜色里，不必急着奔赴下一站',
+        };
+      }
+      if (season === 'summer') {
+        return {
+          text: '夏夜的萤火虫像微缩版的绿色极光，在东东小镇的林间一明一灭，每次路过都忍不住停下来多看一会儿',
+        };
+      }
+      return null;
+
+    case 'mingsu':
+      if (weather === 'snow') {
+        return {
+          text: '下雪天出门全凭一股执念——走得越冷，推开夜市拉面馆帘子那瞬间扑面而来的豚骨汤香气就越像天堂！走，开嗦！',
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        };
+      }
+      if (weather === 'rain') {
+        return {
+          text: '下雨天红 M 帽檐正好挡雨丝！不过鞋底沾了水气总觉得缺点热乎劲，待会儿直接拐去拉面馆加份炙烤叉烧回回血！',
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'sunset') {
+        return {
+          text: '夕阳一落山，夜市灯笼点起来，拉面馆头锅浓汤也刚好熬出乳白胶质——这就是一天里最让人幸福的黄金半小时！',
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        };
+      }
+      if (timePhase === 'dawn') {
+        return {
+          text: '早呀！趁着清晨清风绕小镇散步消消昨晚的夜宵面，走完一圈刚好又能无缝衔接早午拉面，完美闭环！',
+        };
+      }
+      if (timePhase === 'late_night') {
+        return {
+          text: '半夜肚子咕咕叫的时候别硬扛，夜市拉面馆和风语酒馆都还亮着暖灯呢——深夜的一碗热汤面能治愈 99% 的烦恼！',
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        };
+      }
+      return null;
+  }
+}
+
+/**
+ * Builds an achievement-reactive dialogue line when the player has cleared
+ * major mysteries, conquered the roguelike dungeon, landed rare/legendary fish,
+ * or earned notable town milestones.
+ */
+function buildAchievementReactiveLine(
+  id: TownNpcId,
+  ctx: LivingDialogueContext
+): DialogueTemplate | null {
+  const ach = ctx.achievements;
+  switch (id) {
+    case 'fox_shopkeeper':
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 听说你把那趟让人毛骨悚然的「K404 午夜专列」给彻底破局啦！这几天连庭院夜风里听到的火车汽笛声都安稳了不少，阿东打心底佩服你！',
+          actionLabel: '打开小镇全景地图',
+          actionKey: 'map',
+        };
+      }
+      if (ach.ghostShipCleared) {
+        return {
+          text: '★ 珊瑚环礁岛的幽灵船传说居然真让你查了个水落石出！商船寄来庭院的信件里全都在夸咱们东东小镇出了位了不得的探案大师呢～',
+          actionLabel: '打开小镇全景地图',
+          actionKey: 'map',
+        };
+      }
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 潮汐海滨的老灯塔重燃光芒啦！来往信使都在传是你修通了灯塔钟表与棱镜谜局，庭院茶点今天任你续杯！',
+        };
+      }
+      return null;
+
+    case 'calico_gardener':
+      if (ach.farmHarvests >= 5) {
+        return {
+          text: `★ 听说你在像素农场已经丰收 ${ach.farmHarvests} 次啦喵！难怪看你手指间带着阳光和泥土的气息，跟花草特别有缘分呢～`,
+        };
+      }
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 海滨灯塔重新亮起来之后，从海边吹过来的风都暖洋洋的，连庭院里的花朵都多开了两茬喵！',
+        };
+      }
+      return null;
+
+    case 'beaver_angler':
+      if (ach.hasLegendaryFish) {
+        return {
+          text: `★ 哎哟喂！居然真有人在绒溪拽上了「${ach.legendaryFishName ?? '传说级鱼获'}」！！老木守了这么多年木栈道，今天总算见着青出于蓝的真钓神喽！`,
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        };
+      }
+      if (ach.hasEpicFish || ach.rareFishSpeciesCount >= 3) {
+        return {
+          text: `★ 听说你鱼篓里已经集齐 ${ach.rareFishSpeciesCount} 种稀有以上的靓鱼啦？那份看漂沉得住气的稳劲，老木给你竖双大拇指！`,
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        };
+      }
+      if (ach.ghostShipCleared) {
+        return {
+          text: '★ 珊瑚岛那艘幽灵船安息之后，顺流游进绒溪的鱼群都变踏实了！你这回可替全镇钓客办了件大好事！',
+        };
+      }
+      return null;
+
+    case 'otter_painter':
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 海滨灯塔重燃的那束金光穿过海雾太绝啦！听说全靠你解开谜团，我正打算画一整套《灯塔拂晓》明信片送你留念！',
+          actionLabel: '打开世界地图',
+          actionKey: 'map',
+        };
+      }
+      if (ach.hasLegendaryFish) {
+        return {
+          text: `★ 你钓到的「${ach.legendaryFishName ?? '传说大鱼'}」尾鳍泛着星尘光泽，我光听老木形容就手痒得不行——快让我去星穹展馆画几张速写吧！`,
+        };
+      }
+      if (ach.discoveredStarsCount >= 3) {
+        return {
+          text: `★ 听说星穹观星展馆已经点亮 ${ach.discoveredStarsCount} 座星座啦！每次画夜空水彩我都会偷偷参考你的星图配色呢～`,
+        };
+      }
+      return null;
+
+    case 'corgi_farmer':
+      if (ach.farmHarvests >= 5) {
+        return {
+          text: `★ 累计丰收 ${ach.farmHarvests} 次啦汪！这把好手艺放全镇都是响当当的金牌庄稼汉，麦兜愿称你为像素农场荣誉队长！`,
+          actionLabel: '燃放农场丰收烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (ach.hasLegendaryFish) {
+        return {
+          text: `★ 连鱼塘老木都在农场逢人就夸你钓上了「${ach.legendaryFishName ?? '传说大鱼'}」汪！田种得好鱼也钓得神，全能冒险家非你莫属！`,
+        };
+      }
+      return null;
+
+    case 'collie_herder':
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 像素地牢通关 ${ach.dungeonClears} 次啦！这身手和耐力比我绕风车跑十圈还夸张，下次热身赛我可要卯足劲追着你跑咯！`,
+          actionLabel: '再战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      if (ach.farmHarvests >= 5) {
+        return {
+          text: '★ 农场谷仓最近堆得冒尖，全靠你勤快照料田垄！风车叶片转起来都在替咱们欢呼呢！',
+        };
+      }
+      return null;
+
+    case 'corgi_instructor':
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 敬礼！！全站台向你致敬！你竟然单枪匹马通关了「K404 午夜规则怪谈列车」并稳住了午夜线秩序——站台警卫勋章必须颁给你！',
+          actionLabel: '发射站台胜利烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (ach.dungeonHasBindingClear) {
+        return {
+          text: '★ 报告！检测到硬核强者——你居然开启自限束缚打穿了像素地牢！这份纪律与操作精度，教官直接给你满分 S+ 评级！',
+          actionLabel: '再赴像素地牢试炼',
+          actionKey: 'dungeon',
+        };
+      }
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 干得漂亮！已有 ${ach.dungeonClears} 次像素地牢完整通关记录在案！走位利落、心态稳健，森林车站为你感到骄傲！`,
+          actionLabel: '出发挑战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      return null;
+
+    case 'bunny_newsie':
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 特大号外！！《K404 午夜专列真相大白》一刊出就卖断货啦！全镇都在打听这位冷静拆穿所有异常守则的神秘主角就是你！',
+          actionLabel: '翻阅小镇游玩指南',
+          actionKey: 'guide',
+        };
+      }
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 头版专栏刚发出去：《潮汐海滨古灯塔重燃之夜》！雪球在报道末尾偷偷给你留了个「小镇首席侦探」的称号哦～',
+          actionLabel: '打开地图直达各景点',
+          actionKey: 'map',
+        };
+      }
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 捷报速递！像素地牢通关榜刷新至 ${ach.dungeonClears} 胜！雪球已经把你的英勇战绩排进明日《小镇晨报》头版副栏啦！`,
+        };
+      }
+      return null;
+
+    case 'bear_scrub_master':
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 哈哈！听说你把像素地牢打通 ${ach.dungeonClears} 趟啦？难怪看你步伐沉稳、肩背全是实战练出来的硬肌肉——快躺下让大熊师傅免费加钟松松骨！`,
+          actionLabel: '再战像素地牢',
+          actionKey: 'dungeon',
+        };
+      }
+      if (ach.hotSpringSoaks >= 3) {
+        return {
+          text: `★ 算算你都来樱花温泉泡满 ${ach.hotSpringSoaks} 回咯，绝对是懂享福的汤池常客！今天泡完汤记得多喝两口冰鲜奶！`,
+          actionLabel: '查看温泉与小镇指南',
+          actionKey: 'guide',
+        };
+      }
+      return null;
+
+    case 'redfox_okami':
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 近日从潮汐海滨远道而来的汤客，皆在传颂古灯塔重燃金光之佳话。原来解开那桩陈年谜案的贵客正是您，今日请务必多饮一盏清茶。',
+          actionLabel: '打开小镇全景地图',
+          actionKey: 'map',
+        };
+      }
+      if (ach.hotSpringSoaks >= 3) {
+        return {
+          text: `★ 您已光临樱花汤屋 ${ach.hotSpringSoaks} 次，早是汤屋最挂念的知己常客。竹石池畔随时为您留着清静一隅。`,
+        };
+      }
+      return null;
+
+    case 'raccoon_gacha':
+      if (ach.hasLegendaryFish) {
+        return {
+          text: `★ 等等等等！你钓上「${ach.legendaryFishName ?? '传说大鱼'}」的那股逆天欧气是不是从我扭蛋机借走的？趁热打铁快去风语酒馆转颗金蛋，保准单抽出奇迹！`,
+          actionLabel: '去电玩城赢蜜罐币',
+          actionKey: 'arcade',
+        };
+      }
+      if (ach.gachaSpins >= 5) {
+        return {
+          text: `★ 累计开蛋 ${ach.gachaSpins} 次的尊贵 VIP 驾到！叮当早就记住你摇把手的节奏了，今天金蛋盒里藏着的好货都在冲你眨眼呢！`,
+          actionLabel: '打开像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      return null;
+
+    case 'snowleopard_gamer':
+      if (ach.dungeonHasBindingClear) {
+        return {
+          text: '★ 等等，挂着自限束缚都能把像素地牢通关？！零度正式宣布把「夜市操作天花板」称号分你一半，这手速不去街机厅屠榜太浪费了！',
+          actionLabel: '启动像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 你真把 K404 午夜规则列车打穿了？那种满车厢找细节、一错就心跳飙升的节奏，比恐怖速通游戏还顶，佩服佩服！',
+          actionLabel: '进入电玩城热热身',
+          actionKey: 'arcade',
+        };
+      }
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 地牢通关 ${ach.dungeonClears} 次达成！走位和闪避帧掐得这么准，来电玩城挑战弹珠台和音游 S 级肯定也是一遍过！`,
+          actionLabel: '启动像素电玩城',
+          actionKey: 'arcade',
+        };
+      }
+      return null;
+
+    case 'lingxun':
+      if (ach.dungeonHasBindingClear) {
+        return {
+          text: '★ 听说你顶着束缚把像素地牢打穿了？够狠。我平时挑武器都讲究容错和手感，你这水准真该找天切磋下全武器连招',
+          actionLabel: '去地牢切磋全武器',
+          actionKey: 'dungeon',
+        };
+      }
+      if (ach.k404Cleared) {
+        return {
+          text: '★ K404 午夜列车那套怪谈规则居然被你完整拆解了。面对互相冲突的约束还能冷静推导出唯一正解——写起复杂系统肯定也是一把好手',
+          actionLabel: '翻阅笔记 & 刷 CS 题',
+          actionKey: 'study',
+        };
+      }
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 海滨灯塔重新亮灯那天，连风向都清透了些。能把陈年机械和线索严丝合缝拼回原貌，这推理功底挺让人服气的',
+        };
+      }
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 地牢已经顺利通关 ${ach.dungeonClears} 回了吧？实战手感起来了，哪天在风语酒馆碰上顺便聊聊你最顺手的那把武器`,
+          actionLabel: '去地牢切磋全武器',
+          actionKey: 'dungeon',
+        };
+      }
+      return null;
+
+    case 'cuicuisha':
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 东东居然把 K404 午夜列车都平平安安闯过来啦！我之前听说那趟车怪吓人的，回来没事真是太好了——先奖励一个大大的贴贴！',
+          actionLabel: '一起放场庆祝烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (ach.hasLegendaryFish) {
+        return {
+          text: `★ 哇！！你钓到的「${ach.legendaryFishName ?? '传说大鱼'}」超级闪亮，摆在星穹观星展馆里像会游动的小银河一样，我都看呆啦！`,
+        };
+      }
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 通关像素地牢 ${ach.dungeonClears} 次的超级冒险家回小镇啦！打完架累不累呀？回小屋我给你准备双倍海盐牛奶！`,
+        };
+      }
+      return null;
+
+    case 'dongdong':
+      if (ach.k404Cleared || ach.lighthouseCleared) {
+        return {
+          text: '★ 无论是午夜专列还是古老灯塔，小镇的奇闻秘境全都被你温柔地解开了呢！等会儿回东东的小屋，我放一张最欢快的黑胶为你庆功！',
+          actionLabel: '一起放场庆功烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 地牢通关 ${ach.dungeonClears} 次啦！节奏感拉满，简直像把每一次闪避都踩在重拍上一样帅气，回来随时到小屋听歌歇脚！`,
+          actionLabel: '一起放场浪漫烟花',
+          actionKey: 'fireworks',
+        };
+      }
+      return null;
+
+    case 'xiaoyu':
+      if (ach.snowstormCleared) {
+        return {
+          text: '★ 暴风雪山庄的旧案竟然真被你拨云见日了……极光雪镇的旅人们都在感念你的勇气，下次飞回雪镇我请你喝最醇的热可可',
+          actionLabel: '打开大地图去极光雪镇',
+          actionKey: 'map',
+        };
+      }
+      if (ach.lighthouseCleared) {
+        return {
+          text: '★ 前几晚顺着海风滑翔时，远远就望见潮汐海滨的灯塔重新射出金色光柱——原来是你替夜航者点亮了归途呀，谢谢你',
+          actionLabel: '打开大地图去看看',
+          actionKey: 'map',
+        };
+      }
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 连穿行在松林夜雾里的 K404 列车都拦不住你。能看穿迷雾、守住本心的旅人，无论去到哪片天空都会被风温柔以待',
+        };
+      }
+      return null;
+
+    case 'mingsu':
+      if (ach.dungeonClears > 0) {
+        return {
+          text: `★ 听说你把像素地牢打穿 ${ach.dungeonClears} 次啦！硬核冒险完最耗元气，走走走，立刻去夜市拉面馆嗦碗加蛋招牌豚骨拉面补满能量！`,
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        };
+      }
+      if (ach.k404Cleared) {
+        return {
+          text: '★ 连 K404 午夜怪谈列车都能毫发无伤走下来，心态稳得一批！这种大场面结束后必须用一碗滚烫拉面配黑糖波霸压压惊！',
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        };
+      }
+      if (ach.hasLegendaryFish) {
+        return {
+          text: `★ 刚路过鱼塘听老木喊你钓上了「${ach.legendaryFishName ?? '传说大鱼'}」？运气爆棚啊兄弟！今天沾沾你的欧气，说不定去拉面馆还能蹭到拉面新研发的隐藏浇头！`,
+        };
+      }
+      return null;
+  }
+}
+
 function getNpcDialoguePool(
+  id: TownNpcId,
+  skyMode: 'day' | 'sunset' | 'night',
+  ctx?: LivingDialogueContext
+): DialogueTemplate[] {
+  const basePool = getBaseNpcDialoguePool(id, skyMode);
+  if (!ctx) return basePool;
+
+  const achievementLine = buildAchievementReactiveLine(id, ctx);
+  const ambientLine = buildAmbientLivingLine(id, ctx);
+  const prefix: DialogueTemplate[] = [];
+  if (achievementLine) prefix.push(achievementLine);
+  if (ambientLine) prefix.push(ambientLine);
+  if (prefix.length === 0) return basePool;
+  return [...prefix, ...basePool];
+}
+
+function getBaseNpcDialoguePool(
   id: TownNpcId,
   skyMode: 'day' | 'sunset' | 'night'
 ): DialogueTemplate[] {
@@ -4818,14 +5897,16 @@ function getNpcDialoguePool(
 
 /**
  * Returns the next charming contextual dialogue line for an NPC, cycling smoothly
- * through lore & gameplay tips. Grants a once-per-calendar-day `+10 🍯` greeting gift
+ * through achievement-reactive chatter, weather/season/time-of-day observations,
+ * and lore & gameplay tips. Grants a once-per-calendar-day `+10 蜜罐币` greeting gift
  * tracked via `localStorage` key `dongdong_npc_gift_v1`.
  */
 export function getNpcDialogue(
   npc: TownNpcRuntime,
   skyMode: 'day' | 'sunset' | 'night'
 ): TownNpcDialogue {
-  const pool = getNpcDialoguePool(npc.id, skyMode);
+  const liveCtx = getLivingDialogueContext(skyMode);
+  const pool = getNpcDialoguePool(npc.id, skyMode, liveCtx);
   const idx = dialogueCursor[npc.id] % pool.length;
   dialogueCursor[npc.id] = (idx + 1) % pool.length;
   const chosen = pool[idx]!;

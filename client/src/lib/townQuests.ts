@@ -1,16 +1,20 @@
 /**
- * Cozy Stardew-style Daily Guild Bounty Board system for 《东东的小屋》.
+ * Cozy Stardew-style Daily Guild Bounty Board system for 《东东的小屋》 / 《福瑞小镇》.
  *
  * Persists today's 4 deterministically-picked bounties, baseline counter
  * snapshots, claimed bounty IDs, and Grand Chest state in `localStorage`
  * under `'dongdong_daily_quests_v1'`, keyed by local calendar date `YYYY-MM-DD`.
  *
- * Rewards Honey Coins (`🍯 蜜罐币`) directly into the unified Town Wallet
- * via `addTownHoneyCoins()`.
+ * Rewards Honey Coins (蜜罐币) directly into the unified Town Wallet
+ * via `addTownHoneyCoins()`, and synergizes with Xiao Yu's passive perk,
+ * the Courtyard Golden Fountain, and the Daily Loop Streak & Combo system.
  */
 
+import { loadExplorationProgress } from './character';
+import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadFarmSave } from './farmState';
 import { loadFlowerGarden } from './flowerGarden';
+import { loadFriendBondState } from './friendBonding';
 import { getTodayDateKey, loadPetBondState } from './petBonding';
 import { loadCookingState } from './townCooking';
 import {
@@ -18,7 +22,13 @@ import {
   getTownHoneyCoins,
   loadTownMeta,
 } from './townEconomy';
-import { getActiveFriendPerks } from './townGameplayLoop';
+import {
+  SEAFOOD_RECIPE_IDS,
+  getActiveFriendPerks,
+  getDailyLoopStreakSummary,
+  loadGameplayLoopState,
+  recordDailyLoopPillar,
+} from './townGameplayLoop';
 import type { WorldZone } from './world';
 
 // ---------------------------------------------------------------------------
@@ -30,6 +40,27 @@ export const DAILY_QUEST_COUNT = 4;
 export const DAILY_GRAND_CHEST_REWARD = 60;
 
 const PHOTO_ALBUM_STORAGE_KEY = 'dongdong_photo_album_v1';
+const DAILY_ACTIVITY_REWARDS_STORAGE_KEY = 'dongdong_daily_activity_rewards_v1';
+const ARCADE_PROGRESS_KEYS = [
+  'dongdong_skyrunner3d_best_v1',
+  'dongdong_rhythm_best_v1',
+  'dongdong_breakout_best_v1',
+  'dongdong_spooky_pacman_best_v1',
+  'dongdong_furry2048_best_v1',
+  'dongdong_neonsnake_best_v1',
+  'dongdong_galaga_best_v1',
+  'dongdong_tetris_best_v1',
+  'dongdong_archery_best_v1',
+  'dongdong_whack_best_v1',
+  'dongdong_racer_best_v1',
+  'dongdong_bubble_best_v1',
+  'dongdong_gomoku_stats_v1',
+  'dongdong_monopoly_best_v1',
+  'dongdong_mahjong_best_v1',
+  'dongdong_minesweeper_best_v1',
+  'dongdong_lying_flat_v1',
+  'dongdong_anomaly_train_v1',
+] as const;
 
 export type DailyQuestAction =
   | 'pet'
@@ -61,6 +92,15 @@ export interface DailyQuestBaseline {
   flowerBouquets: number;
   photoAlbumCount: number;
   latestPhotoCreatedAt: number;
+  /** Optional cross-system baseline counters for enriched daily loop bounties. */
+  seafoodCooked?: number;
+  friendGifts?: number;
+  dungeonClears?: number;
+  equippedMealSnapshot?: number;
+  explorationMarks?: number;
+  discoveredStars?: number;
+  dailyActivityCount?: number;
+  arcadeRecordSignature?: number;
 }
 
 export interface DailyQuestDef {
@@ -128,8 +168,16 @@ interface StoredDailyQuestRecord {
   grandChestClaimed: boolean;
 }
 
+export interface DailyQuestBonusBreakdown {
+  readonly friendPerkMult: number;
+  readonly prosperityMult: number;
+  readonly streakMult: number;
+  readonly totalMult: number;
+  readonly streakDays: number;
+}
+
 // ---------------------------------------------------------------------------
-// 2. 8-Bounty Pool (4 Deterministically Selected Each Calendar Day)
+// 2. 12-Bounty Pool (4 Deterministically Selected Each Calendar Day)
 // ---------------------------------------------------------------------------
 
 export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
@@ -138,7 +186,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'fishCaught',
     emoji: '◆',
     title: '绒溪湖畔鲜鱼悬赏',
-    desc: '前往绒溪鱼塘挥竿垂钓，成功钓起 1 条像素小鱼交差。',
+    desc: '提竿前往绒溪鱼塘静候浮标点水，钓起 1 条活蹦乱跳的鲜鱼交差（鲜鱼还会自动入库像素厨房）。',
     requester: '老渔夫阿水',
     requesterEmoji: '',
     target: 1,
@@ -154,9 +202,9 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'farmHarvests',
     emoji: '◆',
     title: '田园晨露丰收令',
-    desc: '在像素农场照料菜地并采收 2 份成熟作物，装满丰收木篮。',
+    desc: '趁着晨露照料像素农场，采收 2 份饱满成熟的当季作物装满丰收木篮。',
     requester: '稻草人管家',
-    requesterEmoji: '‍',
+    requesterEmoji: '',
     target: 2,
     rewardCoins: 25,
     jumpZone: 'farm',
@@ -169,7 +217,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'petCare',
     emoji: '◆',
     title: '暖心萌宠贴贴委托',
-    desc: '陪伴你的同行小伙伴，温柔梳毛或投喂美味小零食 1 次。',
+    desc: '停下脚步陪同行萌宠聊聊天，温柔梳毛或递上美味小零食 1 次。',
     requester: '萌宠护理师',
     requesterEmoji: '',
     target: 1,
@@ -185,7 +233,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'cookedDishes',
     emoji: '◆',
     title: '铜锅暖炉今日特供',
-    desc: '走进像素厨房点燃暖炉，亲手烹饪出 1 道香气四溢的料理。',
+    desc: '回到小屋点亮铜锅暖炉，掌勺烹出 1 道热气腾腾的自制佳肴（可装盒带入地牢）。',
     requester: '狐狸拉面主厨',
     requesterEmoji: '',
     target: 1,
@@ -201,7 +249,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'hotSpringSoaks',
     emoji: '◆',
     title: '樱花汤泉舒心小憩',
-    desc: '漫步前往露天樱花温泉泡汤放松 1 次，洗去整日疲惫。',
+    desc: '循着落樱花瓣步入露天汤池，舒舒服服泡汤 1 次，洗去旅途尘霜。',
     requester: '汤泉鸭掌柜',
     requesterEmoji: '',
     target: 1,
@@ -216,7 +264,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'gachaSpins',
     emoji: '◆',
     title: '风语酒馆欧气扭蛋',
-    desc: '去热闹的福瑞夜市「风语酒馆」逛一逛，在酒馆角落转动幸运扭蛋机 1 次碰碰好运。',
+    desc: '夜幕降临时逛逛福瑞夜市「风语酒馆」，去角落转动幸运扭蛋机 1 次试试手气。',
     requester: '酒馆扭蛋掌柜·叮当',
     requesterEmoji: '',
     target: 1,
@@ -232,7 +280,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'flowerDiscoveries',
     emoji: '◆',
     title: '阳光花房育种手记',
-    desc: '在阳光花房培育解锁 1 种新花卉，或采摘制作 1 束鲜花束。',
+    desc: '走进玻璃阳光花房照拂花苗，解锁 1 种新花卉品种或采摘扎制 1 束鲜花。',
     requester: '温室花艺师',
     requesterEmoji: '',
     target: 1,
@@ -248,7 +296,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     metric: 'photoAlbum',
     emoji: '◆',
     title: '小镇时光明信片',
-    desc: '打开像素照相馆，为今天的冒险定格并收藏 1 张纪念照。',
+    desc: '打开像素照相馆取景留念，把今日小镇的光影与奇遇定格成 1 张明信片。',
     requester: '游历摄影师',
     requesterEmoji: '',
     target: 1,
@@ -258,6 +306,69 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     openAction: 'photo',
     accentColor: '#d97706',
     sealColor: '#b45309',
+  },
+  {
+    id: 'bounty_seafood_kitchen',
+    metric: 'cookedDishes',
+    emoji: '◆',
+    title: '鲜鱼入锅 · 渔灶连携',
+    desc: '在像素厨房烹制 1 道海鲜料理（香煎鲫鱼 / 锦鲤寿司 / 温泉海鲜锅），或先钓鲜鱼再开火掌勺。',
+    requester: '海味档主厨·拉面',
+    requesterEmoji: '',
+    target: 1,
+    rewardCoins: 35,
+    jumpZone: 'living',
+    jumpLabel: '像素厨房',
+    openAction: 'kitchen',
+    accentColor: '#0ea5e9',
+    sealColor: '#0369a1',
+  },
+  {
+    id: 'bounty_flower_bouquet_gift',
+    metric: 'flowerDiscoveries',
+    emoji: '◆',
+    title: '花语寄情 · 亲友赠礼',
+    desc: '在阳光花房扎束鲜花赠予小镇亲友，或亲自递上暖茶、佳肴与好礼 1 次，增进羁绊。',
+    requester: '花语邮差·东东',
+    requesterEmoji: '',
+    target: 1,
+    rewardCoins: 30,
+    jumpZone: 'sunroom',
+    jumpLabel: '阳光花房',
+    openAction: 'flower',
+    accentColor: '#ec4899',
+    sealColor: '#be185d',
+  },
+  {
+    id: 'bounty_dungeon_bento',
+    metric: 'cookedDishes',
+    emoji: '◆',
+    title: '行前便当 · 深渊整备',
+    desc: '在厨房为地牢行囊备好一份战斗便当，或踏入星穹深渊完成 1 次首领讨伐与冒险出征。',
+    requester: '深渊剑士·溟溯',
+    requesterEmoji: '',
+    target: 1,
+    rewardCoins: 35,
+    jumpZone: 'dungeon',
+    jumpLabel: '深渊地牢',
+    accentColor: '#7c3aed',
+    sealColor: '#5b21b6',
+  },
+  {
+    id: 'bounty_arcade_explore',
+    metric: 'gachaSpins',
+    emoji: '◆',
+    title: '星穹游艺 · 外域巡游',
+    desc: '去星穹游艺厅玩一局小游戏刷新纪录，或漫游外域、观星与庭院地标打卡 1 次。',
+    requester: '街机冠主·脆脆鲨',
+    requesterEmoji: '',
+    target: 1,
+    rewardCoins: 30,
+    jumpZone: 'arcade',
+    jumpLabel: '星穹游艺厅',
+    openAction: 'arcade',
+    accentColor: '#6366f1',
+    sealColor: '#4338ca',
   },
 ] as const;
 
@@ -319,10 +430,52 @@ function readPhotoAlbumSnapshot(todayKey: string): PhotoAlbumSnapshot {
   }
 }
 
-function readLiveCounters(todayKey: string): {
+function readDailyActivityCount(todayKey: string): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as {
+      date?: unknown;
+      counts?: Record<string, unknown>;
+    } | null;
+    if (!parsed || parsed.date !== todayKey || !parsed.counts || typeof parsed.counts !== 'object') {
+      return 0;
+    }
+    let total = 0;
+    for (const val of Object.values(parsed.counts)) {
+      total += toSafeNonNegInt(val, 0);
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+function readArcadeRecordSignature(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    let total = 0;
+    for (const key of ARCADE_PROGRESS_KEYS) {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      // Add key length + deterministic character sum so any new or improved score shifts signature
+      total += 1;
+      for (let i = 0; i < raw.length; i += 1) {
+        total = (total + raw.charCodeAt(i)) % 1_000_000_000;
+      }
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+function readLiveCounters(todayKey: string, now: Date = new Date()): {
   baseline: DailyQuestBaseline;
   todayBrushedAlready: boolean;
   todayPhotoCount: number;
+  todayLoopPillars: readonly string[];
 } {
   const townMeta = loadTownMeta();
   const farmSave = loadFarmSave();
@@ -330,6 +483,11 @@ function readLiveCounters(todayKey: string): {
   const cooking = loadCookingState();
   const garden = loadFlowerGarden();
   const photo = readPhotoAlbumSnapshot(todayKey);
+  const friendBond = loadFriendBondState();
+  const dungeonClears = loadDungeonClearRecords().length;
+  const explorationMarks = loadExplorationProgress().length;
+  const loopState = loadGameplayLoopState();
+  const loopSummary = getDailyLoopStreakSummary(now);
 
   const fishCaught = Object.values(townMeta.caughtFish).reduce(
     (sum, n) => sum + toSafeNonNegInt(n, 0),
@@ -343,10 +501,24 @@ function readLiveCounters(todayKey: string): {
     toSafeNonNegInt(petBond.brushesCount, 0) +
     toSafeNonNegInt(petBond.feedsCount, 0);
   const cookedDishes = toSafeNonNegInt(cooking.totalCooked, 0);
+  let seafoodCooked = 0;
+  for (const rid of SEAFOOD_RECIPE_IDS) {
+    seafoodCooked += toSafeNonNegInt(cooking.cookedCounts[rid], 0);
+  }
+  const friendGifts = Object.values(friendBond).reduce(
+    (sum, rec) => sum + toSafeNonNegInt(rec?.giftsGiven, 0),
+    0
+  );
   const hotSpringSoaks = toSafeNonNegInt(townMeta.hotSpringSoaks, 0);
   const gachaSpins = toSafeNonNegInt(townMeta.gachaSpins, 0);
   const flowerDiscoveries = garden.discovered.length;
   const flowerBouquets = toSafeNonNegInt(garden.bouquetsCrafted, 0);
+  const discoveredStars = Array.isArray(townMeta.discoveredStars)
+    ? townMeta.discoveredStars.length
+    : 0;
+  const equippedMealSnapshot = loopState.equippedMealBuffId ? 1 : 0;
+  const dailyActivityCount = readDailyActivityCount(todayKey);
+  const arcadeRecordSignature = readArcadeRecordSignature();
 
   return {
     baseline: {
@@ -360,9 +532,18 @@ function readLiveCounters(todayKey: string): {
       flowerBouquets,
       photoAlbumCount: photo.count,
       latestPhotoCreatedAt: photo.latestCreatedAt,
+      seafoodCooked,
+      friendGifts,
+      dungeonClears,
+      equippedMealSnapshot,
+      explorationMarks,
+      discoveredStars,
+      dailyActivityCount,
+      arcadeRecordSignature,
     },
     todayBrushedAlready: petBond.lastFreeBrushDate === todayKey,
     todayPhotoCount: photo.todayPhotoCount,
+    todayLoopPillars: loopSummary.todayPillars,
   };
 }
 
@@ -392,30 +573,49 @@ function createSeededRng(seed: number): () => number {
 }
 
 /**
- * Deterministically picks 4 unique bounty IDs for the given `YYYY-MM-DD` date.
+ * Deterministically picks 4 unique bounty IDs for the given `YYYY-MM-DD` date,
+ * preferring 4 distinct metric badges so daily slips span varied town activities.
  */
 export function pickDailyQuestIdsForDate(dateKey: string): string[] {
   const rng = createSeededRng(hashDateKey(`dongdong_bounty_${dateKey}`));
-  const poolIds = DAILY_QUEST_POOL.map((q) => q.id);
+  const pool = [...DAILY_QUEST_POOL];
 
   // Fisher-Yates shuffle driven by seeded PRNG
-  for (let i = poolIds.length - 1; i > 0; i -= 1) {
+  for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
-    const tmp = poolIds[i];
-    poolIds[i] = poolIds[j];
-    poolIds[j] = tmp;
+    const tmp = pool[i]!;
+    pool[i] = pool[j]!;
+    pool[j] = tmp;
   }
 
-  return poolIds.slice(0, DAILY_QUEST_COUNT);
+  const picked: string[] = [];
+  const usedMetrics = new Set<DailyQuestMetricKey>();
+
+  for (const def of pool) {
+    if (picked.length >= DAILY_QUEST_COUNT) break;
+    if (!usedMetrics.has(def.metric)) {
+      usedMetrics.add(def.metric);
+      picked.push(def.id);
+    }
+  }
+
+  for (const def of pool) {
+    if (picked.length >= DAILY_QUEST_COUNT) break;
+    if (!picked.includes(def.id)) {
+      picked.push(def.id);
+    }
+  }
+
+  return picked;
 }
 
 // ---------------------------------------------------------------------------
 // 4. Persistence & Sanitization
 // ---------------------------------------------------------------------------
 
-function createFreshDailyRecord(todayKey: string): StoredDailyQuestRecord {
+function createFreshDailyRecord(todayKey: string, now: Date = new Date()): StoredDailyQuestRecord {
   const { baseline, todayBrushedAlready, todayPhotoCount } =
-    readLiveCounters(todayKey);
+    readLiveCounters(todayKey, now);
 
   // Credit actions already completed earlier today before the board was opened
   const adjustedBaseline: DailyQuestBaseline = {
@@ -464,6 +664,29 @@ function sanitizeBaseline(
       obj.latestPhotoCreatedAt,
       fallback.latestPhotoCreatedAt
     ),
+    seafoodCooked: toSafeNonNegInt(obj.seafoodCooked, fallback.seafoodCooked ?? 0),
+    friendGifts: toSafeNonNegInt(obj.friendGifts, fallback.friendGifts ?? 0),
+    dungeonClears: toSafeNonNegInt(obj.dungeonClears, fallback.dungeonClears ?? 0),
+    equippedMealSnapshot: toSafeNonNegInt(
+      obj.equippedMealSnapshot,
+      fallback.equippedMealSnapshot ?? 0
+    ),
+    explorationMarks: toSafeNonNegInt(
+      obj.explorationMarks,
+      fallback.explorationMarks ?? 0
+    ),
+    discoveredStars: toSafeNonNegInt(
+      obj.discoveredStars,
+      fallback.discoveredStars ?? 0
+    ),
+    dailyActivityCount: toSafeNonNegInt(
+      obj.dailyActivityCount,
+      fallback.dailyActivityCount ?? 0
+    ),
+    arcadeRecordSignature: toSafeNonNegInt(
+      obj.arcadeRecordSignature,
+      fallback.arcadeRecordSignature ?? 0
+    ),
   };
 }
 
@@ -479,28 +702,28 @@ function saveDailyRecord(record: StoredDailyQuestRecord): void {
   }
 }
 
-function loadOrCreateTodayRecord(todayKey: string): StoredDailyQuestRecord {
+function loadOrCreateTodayRecord(todayKey: string, now: Date = new Date()): StoredDailyQuestRecord {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return createFreshDailyRecord(todayKey);
+      return createFreshDailyRecord(todayKey, now);
     }
     const raw = window.localStorage.getItem(DAILY_QUESTS_STORAGE_KEY);
     if (!raw) {
-      const fresh = createFreshDailyRecord(todayKey);
+      const fresh = createFreshDailyRecord(todayKey, now);
       saveDailyRecord(fresh);
       return fresh;
     }
 
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
-      const fresh = createFreshDailyRecord(todayKey);
+      const fresh = createFreshDailyRecord(todayKey, now);
       saveDailyRecord(fresh);
       return fresh;
     }
 
     const obj = parsed as Record<string, unknown>;
     if (obj.date !== todayKey) {
-      const fresh = createFreshDailyRecord(todayKey);
+      const fresh = createFreshDailyRecord(todayKey, now);
       saveDailyRecord(fresh);
       return fresh;
     }
@@ -521,7 +744,7 @@ function loadOrCreateTodayRecord(todayKey: string): StoredDailyQuestRecord {
         ? validQuestIds
         : deterministicIds;
 
-    const liveFallback = readLiveCounters(todayKey).baseline;
+    const liveFallback = readLiveCounters(todayKey, now).baseline;
     const baseline = sanitizeBaseline(obj.baseline, liveFallback);
 
     const questIdSet = new Set(questIds);
@@ -547,7 +770,7 @@ function loadOrCreateTodayRecord(todayKey: string): StoredDailyQuestRecord {
       grandChestClaimed,
     };
   } catch {
-    const fresh = createFreshDailyRecord(todayKey);
+    const fresh = createFreshDailyRecord(todayKey, now);
     saveDailyRecord(fresh);
     return fresh;
   }
@@ -557,11 +780,95 @@ function loadOrCreateTodayRecord(todayKey: string): StoredDailyQuestRecord {
 // 5. Progress Calculation & Public API
 // ---------------------------------------------------------------------------
 
+/** Returns the active multiplier breakdown for Daily Quest & Grand Chest Honey Coin payouts. */
+export function getDailyQuestBonusBreakdown(
+  now: Date = new Date()
+): DailyQuestBonusBreakdown {
+  const friendPerkMult = getActiveFriendPerks().dailyQuestRewardMult;
+  const loopSummary = getDailyLoopStreakSummary(now);
+  const prosperityMult = loopSummary.prosperityDailyMult;
+  const streakMult = loopSummary.streakBonusMult;
+  const totalMult = Number((friendPerkMult * prosperityMult * streakMult).toFixed(4));
+  return {
+    friendPerkMult,
+    prosperityMult,
+    streakMult,
+    totalMult,
+    streakDays: loopSummary.streakDays,
+  };
+}
+
 function computeQuestDelta(
   def: DailyQuestDef,
   baseline: DailyQuestBaseline,
-  live: DailyQuestBaseline
+  live: DailyQuestBaseline,
+  todayLoopPillars: readonly string[] = []
 ): number {
+  if (def.id === 'bounty_seafood_kitchen') {
+    const seafoodDelta = Math.max(
+      0,
+      (live.seafoodCooked ?? 0) - (baseline.seafoodCooked ?? 0)
+    );
+    const fishAndCookCombo =
+      live.fishCaught - baseline.fishCaught > 0 &&
+      live.cookedDishes - baseline.cookedDishes > 0
+        ? 1
+        : 0;
+    return Math.max(seafoodDelta, fishAndCookCombo);
+  }
+
+  if (def.id === 'bounty_flower_bouquet_gift') {
+    const giftDelta = Math.max(
+      0,
+      (live.friendGifts ?? 0) - (baseline.friendGifts ?? 0)
+    );
+    const bouquetDelta = Math.max(0, live.flowerBouquets - baseline.flowerBouquets);
+    return Math.max(giftDelta, bouquetDelta);
+  }
+
+  if (def.id === 'bounty_dungeon_bento') {
+    const clearDelta = Math.max(
+      0,
+      (live.dungeonClears ?? 0) - (baseline.dungeonClears ?? 0)
+    );
+    const mealEquippedNow =
+      (live.equippedMealSnapshot ?? 0) > (baseline.equippedMealSnapshot ?? 0)
+        ? 1
+        : 0;
+    const dungeonPillarToday = todayLoopPillars.includes('dungeon') ? 1 : 0;
+    return Math.max(clearDelta, mealEquippedNow, dungeonPillarToday);
+  }
+
+  if (def.id === 'bounty_arcade_explore') {
+    const arcadeDelta =
+      (live.arcadeRecordSignature ?? 0) !== (baseline.arcadeRecordSignature ?? 0)
+        ? 1
+        : 0;
+    const exploreDelta = Math.max(
+      0,
+      (live.explorationMarks ?? 0) - (baseline.explorationMarks ?? 0)
+    );
+    const starDelta = Math.max(
+      0,
+      (live.discoveredStars ?? 0) - (baseline.discoveredStars ?? 0)
+    );
+    const landmarkDelta = Math.max(
+      0,
+      (live.dailyActivityCount ?? 0) - (baseline.dailyActivityCount ?? 0)
+    );
+    const loopPillarToday =
+      todayLoopPillars.includes('arcade') || todayLoopPillars.includes('explore')
+        ? 1
+        : 0;
+    return Math.max(
+      arcadeDelta,
+      exploreDelta,
+      starDelta,
+      landmarkDelta,
+      loopPillarToday
+    );
+  }
+
   switch (def.metric) {
     case 'fishCaught':
       return Math.max(0, live.fishCaught - baseline.fishCaught);
@@ -600,10 +907,12 @@ function computeQuestDelta(
 
 function buildBoardState(
   record: StoredDailyQuestRecord,
-  live: DailyQuestBaseline
+  live: DailyQuestBaseline,
+  todayLoopPillars: readonly string[] = [],
+  now: Date = new Date()
 ): DailyQuestBoardState {
   const claimedSet = new Set(record.claimedIds);
-  const rewardMult = getActiveFriendPerks().dailyQuestRewardMult;
+  const rewardMult = getDailyQuestBonusBreakdown(now).totalMult;
 
   const quests: DailyQuestStatus[] = record.questIds
     .map((id) => DAILY_QUEST_MAP[id])
@@ -614,7 +923,7 @@ function buildBoardState(
           ? { ...baseDef, rewardCoins: Math.round(baseDef.rewardCoins * rewardMult) }
           : baseDef;
       const claimed = claimedSet.has(def.id);
-      const rawDelta = computeQuestDelta(def, record.baseline, live);
+      const rawDelta = computeQuestDelta(def, record.baseline, live, todayLoopPillars);
       const progress = claimed
         ? def.target
         : Math.min(def.target, Math.max(0, rawDelta));
@@ -666,23 +975,24 @@ export function loadDailyQuestBoard(
   now: Date = new Date()
 ): DailyQuestBoardState {
   const todayKey = getTodayDateKey(now);
-  const record = loadOrCreateTodayRecord(todayKey);
-  const { baseline: live } = readLiveCounters(todayKey);
-  return buildBoardState(record, live);
+  const record = loadOrCreateTodayRecord(todayKey, now);
+  const { baseline: live, todayLoopPillars } = readLiveCounters(todayKey, now);
+  return buildBoardState(record, live, todayLoopPillars, now);
 }
 
 /**
  * Claims an individual completed daily bounty and deposits its Honey Coins
- * (`+20` to `+30 🍯`) into the unified Town Wallet via `addTownHoneyCoins()`.
+ * (`+20` to `+35 蜜罐币`, scaled by friend perks, fountain & streak) into the
+ * unified Town Wallet via `addTownHoneyCoins()`.
  */
 export function claimDailyQuest(
   questId: string,
   now: Date = new Date()
 ): ClaimDailyQuestResult {
   const todayKey = getTodayDateKey(now);
-  const record = loadOrCreateTodayRecord(todayKey);
-  const { baseline: live } = readLiveCounters(todayKey);
-  const currentBoard = buildBoardState(record, live);
+  const record = loadOrCreateTodayRecord(todayKey, now);
+  const { baseline: live, todayLoopPillars } = readLiveCounters(todayKey, now);
+  const currentBoard = buildBoardState(record, live, todayLoopPillars, now);
 
   const targetQuest = currentBoard.quests.find((q) => q.id === questId);
   if (!targetQuest) {
@@ -723,12 +1033,12 @@ export function claimDailyQuest(
   };
   saveDailyRecord(nextRecord);
 
+  const rewardMult = getDailyQuestBonusBreakdown(now).totalMult;
   const baseReward = DAILY_QUEST_MAP[targetQuest.id]?.rewardCoins ?? targetQuest.def.rewardCoins;
-  const coinsEarned = Math.round(
-    baseReward * getActiveFriendPerks().dailyQuestRewardMult
-  );
+  const coinsEarned = Math.round(baseReward * rewardMult);
   const coinsTotal = addTownHoneyCoins(coinsEarned);
-  const nextBoard = buildBoardState(nextRecord, live);
+  const updatedSummary = recordDailyLoopPillar('daily_quest', now);
+  const nextBoard = buildBoardState(nextRecord, live, updatedSummary.todayPillars, now);
 
   return {
     ok: true,
@@ -740,16 +1050,16 @@ export function claimDailyQuest(
 }
 
 /**
- * Claims the Daily Grand Slam Chest (`👑 今日全勤大满贯宝箱`, `+60 🍯`)
+ * Claims the Daily Grand Slam Chest (今日全勤大满贯宝箱, `+60 蜜罐币` base)
  * once all 4 daily bounties have been claimed for today.
  */
 export function claimDailyGrandChest(
   now: Date = new Date()
 ): ClaimDailyGrandChestResult {
   const todayKey = getTodayDateKey(now);
-  const record = loadOrCreateTodayRecord(todayKey);
-  const { baseline: live } = readLiveCounters(todayKey);
-  const currentBoard = buildBoardState(record, live);
+  const record = loadOrCreateTodayRecord(todayKey, now);
+  const { baseline: live, todayLoopPillars } = readLiveCounters(todayKey, now);
+  const currentBoard = buildBoardState(record, live, todayLoopPillars, now);
 
   if (currentBoard.grandChestClaimed) {
     return {
@@ -778,10 +1088,11 @@ export function claimDailyGrandChest(
   saveDailyRecord(nextRecord);
 
   const coinsEarned = Math.round(
-    DAILY_GRAND_CHEST_REWARD * getActiveFriendPerks().dailyQuestRewardMult
+    DAILY_GRAND_CHEST_REWARD * getDailyQuestBonusBreakdown(now).totalMult
   );
   const coinsTotal = addTownHoneyCoins(coinsEarned);
-  const nextBoard = buildBoardState(nextRecord, live);
+  const updatedSummary = recordDailyLoopPillar('daily_quest', now);
+  const nextBoard = buildBoardState(nextRecord, live, updatedSummary.todayPillars, now);
 
   return {
     ok: true,

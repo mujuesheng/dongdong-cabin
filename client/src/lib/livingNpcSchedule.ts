@@ -18,8 +18,39 @@
 
 import type { TownNpcId, TownNpcZone } from './townNpcs';
 import type { Nb3ActionPose } from './nb3SpriteEngine';
+import { loadTownSeason, type TownSeason } from './townSeason';
 
 export type LivingSkyMode = 'day' | 'sunset' | 'night';
+
+export type LivingTimePhase = 'dawn' | 'day' | 'sunset' | 'night' | 'late_night';
+
+export type LivingWeatherKind = 'clear' | 'rain' | 'snow' | 'mist';
+
+export interface PlayerWorldAchievements {
+  readonly k404Cleared: boolean;
+  readonly k404AnomaliesFound: number;
+  readonly lighthouseCleared: boolean;
+  readonly snowstormCleared: boolean;
+  readonly ghostShipCleared: boolean;
+  readonly dungeonClears: number;
+  readonly dungeonHasBindingClear: boolean;
+  readonly rareFishSpeciesCount: number;
+  readonly hasEpicFish: boolean;
+  readonly hasLegendaryFish: boolean;
+  readonly legendaryFishName: string | null;
+  readonly discoveredStarsCount: number;
+  readonly farmHarvests: number;
+  readonly hotSpringSoaks: number;
+  readonly gachaSpins: number;
+}
+
+export interface LivingDialogueContext {
+  readonly skyMode: LivingSkyMode;
+  readonly timePhase: LivingTimePhase;
+  readonly season: TownSeason;
+  readonly weather: LivingWeatherKind;
+  readonly achievements: PlayerWorldAchievements;
+}
 
 export type LingxunLocation =
   | 'tavern_bar'
@@ -117,6 +148,174 @@ export interface LivingWorldSnapshot {
   tavernPatrons: readonly TavernDynamicPatron[];
   /** Full list of dynamic diners currently eating inside the Night Market Ramen Shop (e.g., 溟溯!) */
   ramenPatrons: readonly TavernDynamicPatron[];
+  /** Live atmospheric & achievement context used for reactive greetings and world chatter */
+  dialogueContext?: LivingDialogueContext;
+}
+
+// ============================================================================
+// Safe Living-World Atmosphere & Player Achievement Reader (Zero Circular Deps)
+// ============================================================================
+
+const RARE_AND_ABOVE_FISH_IDS: ReadonlySet<string> = new Set([
+  'stardew_koi',
+  'blue_moon_puffer',
+  'emerald_bass',
+  'coral_clownfish',
+  'amber_trout',
+  'rainbow_angelfish',
+  'moonlight_jelly',
+  'golden_arowana',
+  'crimson_sakura_eel',
+  'abyssal_star_eel',
+  'starry_kun_hatchling',
+]);
+
+const EPIC_FISH_IDS: ReadonlySet<string> = new Set([
+  'rainbow_angelfish',
+  'moonlight_jelly',
+  'golden_arowana',
+  'crimson_sakura_eel',
+]);
+
+function safeReadJson(key: string): unknown {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readPlayerWorldAchievements(): PlayerWorldAchievements {
+  const k404 = safeReadJson('dongdong_anomaly_train_v1') as Record<string, unknown> | null;
+  const k404Endings = Array.isArray(k404?.unlockedEndings) ? k404.unlockedEndings : [];
+  const k404Cleared = Boolean(
+    k404?.clearedTrueEnding ||
+      k404Endings.includes('dawn') ||
+      k404Endings.includes('conductor') ||
+      (typeof k404?.runsCleared === 'number' && k404.runsCleared > 0)
+  );
+  const k404AnomaliesFound = Array.isArray(k404?.discoveredAnomalies)
+    ? k404.discoveredAnomalies.length
+    : 0;
+
+  const lighthouse = safeReadJson('dongdong_lighthouse_mystery_v1') as Record<string, unknown> | null;
+  const lighthouseCleared = Boolean(
+    lighthouse?.cleared || (typeof lighthouse?.clearCount === 'number' && lighthouse.clearCount > 0)
+  );
+
+  const snowstorm = safeReadJson('dongdong_snowstorm_manor_v1') as Record<string, unknown> | null;
+  const snowstormCleared = Boolean(
+    snowstorm?.cleared || (typeof snowstorm?.clearCount === 'number' && snowstorm.clearCount > 0)
+  );
+
+  const ghostShip = safeReadJson('dongdong_ghost_ship_v1') as Record<string, unknown> | null;
+  const ghostShipCleared = Boolean(
+    ghostShip?.cleared || (typeof ghostShip?.clearCount === 'number' && ghostShip.clearCount > 0)
+  );
+
+  const dungeonRaw = safeReadJson('dongdong_dungeon_clear_records_v1');
+  const dungeonList = Array.isArray(dungeonRaw) ? dungeonRaw : [];
+  const dungeonClears = dungeonList.length;
+  const dungeonHasBindingClear = dungeonList.some(
+    (rec) =>
+      rec &&
+      typeof rec === 'object' &&
+      Array.isArray((rec as Record<string, unknown>).bindings) &&
+      ((rec as Record<string, unknown>).bindings as unknown[]).length > 0
+  );
+
+  const meta = safeReadJson('dongdong_town_meta_v1') as Record<string, unknown> | null;
+  const caughtFish =
+    meta?.caughtFish && typeof meta.caughtFish === 'object' && !Array.isArray(meta.caughtFish)
+      ? (meta.caughtFish as Record<string, unknown>)
+      : {};
+  let rareFishSpeciesCount = 0;
+  let hasEpicFish = false;
+  let hasLegendaryFish = false;
+  let legendaryFishName: string | null = null;
+  for (const [fishId, count] of Object.entries(caughtFish)) {
+    if (typeof count !== 'number' || count <= 0) continue;
+    if (RARE_AND_ABOVE_FISH_IDS.has(fishId)) rareFishSpeciesCount += 1;
+    if (EPIC_FISH_IDS.has(fishId)) hasEpicFish = true;
+    if (fishId === 'starry_kun_hatchling') {
+      hasLegendaryFish = true;
+      legendaryFishName = '传说·星穹鲲幼崽';
+    } else if (fishId === 'abyssal_star_eel') {
+      hasLegendaryFish = true;
+      if (!legendaryFishName) legendaryFishName = '深渊星鳗';
+    }
+  }
+
+  const discoveredStarsCount = Array.isArray(meta?.discoveredStars) ? meta.discoveredStars.length : 0;
+  const farmHarvests = typeof meta?.farmHarvests === 'number' ? Math.max(0, Math.floor(meta.farmHarvests)) : 0;
+  const hotSpringSoaks = typeof meta?.hotSpringSoaks === 'number' ? Math.max(0, Math.floor(meta.hotSpringSoaks)) : 0;
+  const gachaSpins = typeof meta?.gachaSpins === 'number' ? Math.max(0, Math.floor(meta.gachaSpins)) : 0;
+
+  return {
+    k404Cleared,
+    k404AnomaliesFound,
+    lighthouseCleared,
+    snowstormCleared,
+    ghostShipCleared,
+    dungeonClears,
+    dungeonHasBindingClear,
+    rareFishSpeciesCount,
+    hasEpicFish,
+    hasLegendaryFish,
+    legendaryFishName,
+    discoveredStarsCount,
+    farmHarvests,
+    hotSpringSoaks,
+    gachaSpins,
+  };
+}
+
+export function resolveLivingTimePhase(
+  skyMode: LivingSkyMode,
+  nowMs: number = Date.now()
+): LivingTimePhase {
+  const hour = new Date(nowMs).getHours();
+  if (skyMode === 'sunset') return 'sunset';
+  if (skyMode === 'night') {
+    return hour >= 23 || hour < 5 ? 'late_night' : 'night';
+  }
+  return hour >= 5 && hour < 11 ? 'dawn' : 'day';
+}
+
+export function resolveLivingWeatherKind(
+  season: TownSeason,
+  skyMode: LivingSkyMode,
+  nowMs: number = Date.now()
+): LivingWeatherKind {
+  if (season === 'winter') return 'snow';
+  const weatherEpoch = Math.floor(nowMs / 180000) + manualShuffleBump;
+  const roll = hash01(
+    SESSION_SALT * 17 +
+      weatherEpoch * 61 +
+      (season === 'spring' ? 11 : season === 'summer' ? 29 : 47) +
+      (skyMode === 'night' ? 7 : skyMode === 'sunset' ? 3 : 1)
+  );
+  const rainThreshold = season === 'spring' ? 0.30 : season === 'autumn' ? 0.28 : 0.24;
+  if (roll < rainThreshold) return 'rain';
+  const mistThreshold = skyMode === 'day' ? rainThreshold + 0.12 : rainThreshold + 0.24;
+  if (roll < mistThreshold) return 'mist';
+  return 'clear';
+}
+
+export function getLivingDialogueContext(
+  skyMode: LivingSkyMode,
+  nowMs: number = Date.now()
+): LivingDialogueContext {
+  const season = loadTownSeason();
+  return {
+    skyMode,
+    timePhase: resolveLivingTimePhase(skyMode, nowMs),
+    season,
+    weather: resolveLivingWeatherKind(season, skyMode, nowMs),
+    achievements: readPlayerWorldAchievements(),
+  };
 }
 
 // Per-session random salt so every visit feels genuinely alive and unpredictable!
@@ -469,6 +668,391 @@ export const TAVERN_COMMISSIONS = [
   },
 ] as const;
 
+// ============================================================================
+// Context-Aware Living Dialogue Enrichment (Time / Weather / Season / Feats)
+// ============================================================================
+
+function mergeUniqueLines(
+  priority: readonly (string | null | undefined)[],
+  base: readonly string[]
+): readonly string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const line of priority) {
+    if (line && !seen.has(line)) {
+      seen.add(line);
+      out.push(line);
+    }
+  }
+  for (const line of base) {
+    if (line && !seen.has(line)) {
+      seen.add(line);
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+function buildDynamicPatronDialogue(
+  patronId: string,
+  baseGreeting: string,
+  baseLines: readonly string[],
+  ctx: LivingDialogueContext
+): { greeting: string; lines: readonly string[] } {
+  const { timePhase, season, weather, achievements: ach } = ctx;
+  let greeting = baseGreeting;
+  const extra: string[] = [];
+
+  switch (patronId) {
+    case 'npc_lingxun': {
+      if (weather === 'rain') {
+        greeting = '外面雨丝刚落下来，酒馆里正好听雨喝风薄荷麦芽。这种天气写代码或者发会儿呆，节奏都很对味';
+      } else if (weather === 'snow') {
+        greeting = '落雪天进酒馆，推门那阵冷风混着壁炉暖气挺舒服的。喝完这杯风薄荷麦芽，再去雪地里走走也不错';
+      } else if (timePhase === 'late_night') {
+        greeting = '这么晚还没睡？风语酒馆后半夜最清静，少了吵闹声，刚好适合边喝麦芽酒边理清脑子里的怪点子';
+      } else if (timePhase === 'sunset') {
+        greeting = '傍晚斜阳打在吧台橡木上挺好看的。刚清完一单顺手委托，坐下来缓口气，你今天逛得怎么样？';
+      } else if (timePhase === 'dawn') {
+        greeting = '早。趁人少来酒馆翻一眼今天的悬赏板，顺手喝杯低度风薄荷麦芽提提神——早起的风确实更清透些';
+      }
+      if (ach.dungeonHasBindingClear) {
+        extra.push('听说你开着自限束缚把像素地牢打穿了？硬核。连我平时都得挑顺手武器，这操作和容错率确实够稳');
+      } else if (ach.dungeonClears > 0) {
+        extra.push(`地牢已经通关 ${ach.dungeonClears} 次了吧？实战手感练出来了，回头有空聊聊不同武器的连招配重也挺有意思`);
+      }
+      if (ach.k404Cleared) {
+        extra.push('K404 午夜专列的事我也听说了。一堆互相矛盾的守则还能把真相摸透，感觉比熬夜 debug 状态机还考验定力');
+      }
+      if (ach.lighthouseCleared) {
+        extra.push('海滨灯塔那套老钟表棱镜居然真被你修通了——昨晚在风里都能隐约瞥见远方的灯束，解谜思路挺利落');
+      }
+      if (season === 'autumn') {
+        extra.push('秋天傍晚的风带着枫叶干爽味，走完一圈夜市再回酒馆小酌一杯，一年里就属这阵子最舒服');
+      } else if (season === 'summer') {
+        extra.push('仲夏夜闷热的时候，这杯加了碎冰的风薄荷麦芽就是最优解，喝完出门看萤火虫刚好');
+      }
+      break;
+    }
+
+    case 'npc_mingsu': {
+      if (weather === 'snow') {
+        greeting = '外面飘雪呢！这种天不冲进拉面馆嗦一碗滚烫的叉烧豚骨拉面简直对不起冬天——快坐，头汤正香！';
+      } else if (weather === 'rain') {
+        greeting = '下雨天和拉面馆就是绝配！听着檐角雨声吹着热气嗦面，再来杯温热黑糖波霸，浑身湿气一扫而空！';
+      } else if (timePhase === 'late_night') {
+        greeting = '深夜食堂时间到！这时候人少汤浓，阿焰刚熬好的骨汤挂在面条上最绝，你也被香味勾进来了吧？';
+      } else if (timePhase === 'sunset') {
+        greeting = '夕阳刚落山肚子就准时抗议了～趁夜市晚高峰前抢占吧台头号座位，招牌豚骨加双份叉烧安排上！';
+      } else if (timePhase === 'dawn') {
+        greeting = '早呀！别笑我一大早就来拉面馆报道——早汤鲜得很，吃饱了才有力气绕东东小镇慢悠悠晃一天！';
+      }
+      if (ach.dungeonClears > 0) {
+        extra.push('听说你刚从像素地牢凯旋？打完硬仗必须用一碗滚烫豚骨拉面回满体力，今天这顿算我替你向拉面店长喊加面！');
+      }
+      if (ach.k404Cleared) {
+        extra.push('居然真敢坐 K404 午夜专列还平安回来啦？够胆！压压惊别客气，热汤配波霸奶茶包治一切半夜惊魂');
+      }
+      if (ach.hasLegendaryFish) {
+        extra.push(`连「${ach.legendaryFishName ?? '传说大鱼'}」都被你钓上来了？拉面刚才还开玩笑说想研究鱼骨汤底呢，放心，咱只敢画在菜单上瞻仰！`);
+      }
+      if (season === 'winter') {
+        extra.push('冬天下雪出门红 M 帽檐都会沾一层白霜，还是进拉面馆摘帽嗦热面最过瘾！');
+      } else if (season === 'summer') {
+        extra.push('夏天热归热，吹着风扇吃热汤拉面再猛吸一口冰波霸奶茶，那种冰火反差才是终极享受～');
+      }
+      break;
+    }
+
+    case 'npc_cuicuisha': {
+      if (weather === 'rain') {
+        greeting = '东东！外面淅淅沥沥在下雨，我和东东溜进风语酒馆避避雨～点杯海盐星蓝气泡饮听雨声，好惬意呀！';
+      } else if (weather === 'snow') {
+        greeting = '雪花落进酒馆门口的暖光里好好看！手有点凉凉的，喝完这杯特调就跟东东牵手回暖呼呼的小屋吧～';
+      } else if (timePhase === 'late_night') {
+        greeting = '这么晚还在酒馆偶遇啦～壁炉火光暖烘烘的，右耳的小蓝铃铛都不敢晃太大声，怕吵到打盹的客人呢';
+      } else if (timePhase === 'sunset') {
+        greeting = '黄昏的光洒进酒馆窗格子超温柔！刚逛完街进来歇歇脚，要不要坐我们旁边一起聊今天的小镇见闻？';
+      }
+      if (ach.k404Cleared) {
+        extra.push('听说你把 K404 午夜列车的谜团都解开啦？我之前听车站风声还有点紧张呢，平安回来太厉害了，必须夸夸！');
+      }
+      if (ach.hasLegendaryFish) {
+        extra.push(`星穹观星展馆里好像多了「${ach.legendaryFishName ?? '传说鱼获'}」的记录！亮晶晶的像把星海装进玻璃缸里一样，超级好看！`);
+      }
+      if (ach.lighthouseCleared) {
+        extra.push('海滨灯塔重新亮起来那天，我好像在窗边望见远方海面闪了一道金光，原来是你帮大家解开的谜题呀！');
+      }
+      break;
+    }
+
+    case 'npc_dongdong': {
+      if (weather === 'rain') {
+        greeting = '雨天来风语酒馆躲雨太对了！雨点敲着木窗像天然爵士鼓点，陪脆脆鲨喝杯橙香气泡饮刚好找找新歌灵感～';
+      } else if (weather === 'snow') {
+        greeting = '下雪天酒馆的吊灯显得特别暖！我和脆脆鲨刚从雪地里抖落一身碎雪进来，快过来一起烤烤壁炉吧！';
+      } else if (timePhase === 'late_night') {
+        greeting = '夜深啦，酒馆里只剩壁炉噼啪声和轻音乐～我和脆脆鲨待会儿就回家放一张舒缓黑胶，你也别熬太晚哦！';
+      } else if (timePhase === 'sunset') {
+        greeting = '傍晚的橘色晚霞配风语酒馆的暖灯刚好合拍！我和脆脆鲨刚点好特调，要不要一起来聊两句？';
+      }
+      if (ach.dungeonClears > 0) {
+        extra.push('听说你把像素地牢打通了！冒险回来随时回东东的小屋听唱片歇脚，英雄归来值得放一首最燃的胜利主题曲！');
+      }
+      if (ach.k404Cleared || ach.lighthouseCleared) {
+        extra.push('又是午夜列车又是海滨灯塔的，小镇的奇闻怪谈全被你一步步解开了——回头真该给你写进小屋纪念册里！');
+      }
+      break;
+    }
+
+    case 'npc_xiaoyu': {
+      if (weather === 'snow') {
+        greeting = '落雪的天气连风语酒馆门外都有点像极光雪镇了呢～不过这边壁炉更暖，捧一杯冰薄荷热可可刚好中和羽翼上的寒气';
+      } else if (weather === 'rain') {
+        greeting = '细雨沾在霜蓝羽毛上会沉甸甸的，所以先飞来风语酒馆避避雨、烘暖翅膀。听着檐下滴水喝热可可，倒也别有风味';
+      } else if (timePhase === 'late_night') {
+        greeting = '深夜的风语酒馆比极光雪镇多一分烟火暖意。歇够了我就顺着星夜气流滑翔回去，今晚的夜空很清朗呢';
+      } else if (timePhase === 'sunset') {
+        greeting = '夕阳染红云层的时候最适合收起翅膀落地歇脚～刚从高空俯瞰完小镇晚霞，进来喝杯热可可正好';
+      }
+      if (ach.snowstormCleared) {
+        extra.push('暴风雪山庄那桩尘封旧案竟然被你厘清了……雪镇的旅人们都在传颂你的名字，连极光下那阵寒风都显得温柔了些');
+      }
+      if (ach.lighthouseCleared) {
+        extra.push('前阵子夜航经过潮汐海滨，远远就看见古老灯塔的光柱重新划破海雾——那道光帮我省了不少辨认航向的力气呢');
+      }
+      if (season === 'winter') {
+        extra.push('初雪季的小镇和我常驻的极光雪镇气味很像，清冽又干净，只是这里多了拉面香和壁炉松木味～');
+      }
+      break;
+    }
+
+    case 'patron_bear_master': {
+      if (weather === 'snow') {
+        greeting = '哈哈！下雪天泡雪见温泉再溜来酒馆灌一口蜂蜜麦芽，冰火两重天，大熊师傅活了半辈子就图这口痛快！';
+      } else if (weather === 'rain') {
+        greeting = '外头下雨湿气重，来壁炉边烤烤火喝杯麦芽酒最祛寒！明天去温泉师傅给你多加两瓢艾草汤料！';
+      } else if (timePhase === 'late_night') {
+        greeting = '夜深了还来碰一杯？行，大熊师傅陪你唠两句！不过可别喝太晚，明早筋骨发僵我还得给你使劲揉开呢！';
+      } else if (timePhase === 'sunset') {
+        greeting = '傍晚交完班最舒坦！刚给客人们搓完一轮背，趁晚霞还没落干净先来风语酒馆占个吧台位！';
+      }
+      if (ach.dungeonClears > 0) {
+        extra.push('哟，瞧你这肩膀线条，刚在地牢里抡完家伙回来吧？下回进温泉师傅免费给你加钟松松斜方肌！');
+      }
+      if (ach.hotSpringSoaks >= 3) {
+        extra.push(`算算你都来樱花温泉泡过 ${ach.hotSpringSoaks} 回了，妥妥的金牌老主顾！今晚这杯冰蜂蜜麦芽算大熊师傅敬你！`);
+      }
+      break;
+    }
+
+    case 'patron_fox_adong': {
+      if (weather === 'rain') {
+        greeting = '雨天客人不爱出门，反倒把风语酒馆挤得暖烘烘的——情报交换效率翻倍，你也来听听今天的小镇新鲜事？';
+      } else if (weather === 'snow') {
+        greeting = '下雪天街上脚步声都轻了，只有酒馆里叮叮当当最热闹。快坐，柑橘风铃果酒温着喝也别有一番香气！';
+      } else if (timePhase === 'sunset') {
+        greeting = '黄昏盘完小屋账本就溜出来透气啦！风语酒馆刚点起吊灯的这半小时，气氛最微醺、聊起天来最松弛';
+      } else if (timePhase === 'late_night') {
+        greeting = '嘘，后半夜酒馆里流传的小镇秘闻才是最保真的！刚听路过旅人讲了不少外域城镇的趣闻呢';
+      }
+      if (ach.k404Cleared) {
+        extra.push('全镇都在传你把 K404 午夜专列给摸透并破局了——连森林车站半夜的汽笛声听着都安稳不少，真有你的！');
+      }
+      if (ach.lighthouseCleared) {
+        extra.push('海滨灯塔重燃的消息早就传回夜市啦！过路商旅都说现在夜航踏实多了，阿东替大伙儿敬你一杯柑橘果酒！');
+      }
+      if (ach.ghostShipCleared) {
+        extra.push('珊瑚环礁岛的幽灵船传说也让你给画上句号了？好家伙，咱们东东小镇现在名副其实出了位传奇探案家！');
+      }
+      break;
+    }
+
+    case 'patron_snowleopard': {
+      if (weather === 'snow') {
+        greeting = '外头下雪了？雪豹被动技能直接触发！趁手感冰凉精准，喝完这杯蓝莓气旋就回街机厅冲一轮新纪录！';
+      } else if (weather === 'rain') {
+        greeting = '下雨天最适合名正言顺窝在室内刷街机和逛酒馆了！外头雨声当白噪音，连连击节奏都稳了三分';
+      } else if (timePhase === 'late_night') {
+        greeting = '零点后的酒馆才是夜猫子主场～刚和 0x 聊完像素地牢的帧数判定，来杯蓝莓气旋续命不？';
+      } else if (timePhase === 'sunset') {
+        greeting = '夕阳一落，夜市霓虹马上就要亮起来啦！提前在酒馆喝口冰饮润润手，今晚电玩城不刷出 S 级不回家';
+      }
+      if (ach.dungeonHasBindingClear) {
+        extra.push('等下，你居然开着束缚把像素地牢打通了？！大神请受零度一拜，这操作搁街机厅排行榜绝对霸榜半年！');
+      } else if (ach.dungeonClears > 0) {
+        extra.push(`像素地牢都通关 ${ach.dungeonClears} 轮啦？难怪看你走位这么轻快，改天跟我交流下哪把武器清房最快！`);
+      }
+      if (ach.k404Cleared) {
+        extra.push('你把 K404 午夜列车推平了？那压迫感比恐怖解谜速通还刺激，今晚这杯蓝莓气旋算我请大佬！');
+      }
+      break;
+    }
+
+    case 'patron_beaver': {
+      if (weather === 'rain') {
+        greeting = '起雨喽！水边气压一低鱼口反而猛，不过老木这把老骨头怕受潮，收竿躲进酒馆喝口热姜汁苹果酒更稳妥';
+      } else if (weather === 'snow') {
+        greeting = '雪花落进溪水里滋滋化开，虽说好看，但握竿手僵得慌～还是酒馆壁炉配热姜汁苹果酒最懂老钓客！';
+      } else if (timePhase === 'sunset') {
+        greeting = '收竿收竿！夕阳斜照水面晃得浮标都看不清了，趁天色擦黑先来橡木桌暖暖手脚';
+      } else if (timePhase === 'late_night') {
+        greeting = '老木平时睡得早，今晚酒馆暖和、故事聊上头了才多坐了一会儿。小年轻也别夜钓太晚，小心受凉喽';
+      }
+      if (ach.hasLegendaryFish) {
+        extra.push(`听鱼塘那边传疯了，你居然真把「${ach.legendaryFishName ?? '传说大鱼'}」给拉出水了？！老木修了一辈子栈道都没见过几次，佩服佩服！`);
+      } else if (ach.rareFishSpeciesCount >= 3) {
+        extra.push(`你图鉴里少说也有 ${ach.rareFishSpeciesCount} 种稀罕鱼了吧？那沉住气听浮标的劲头，真有几分老钓翁的影子！`);
+      }
+      break;
+    }
+
+    case 'patron_otter': {
+      if (weather === 'rain') {
+        greeting = '下雨天水彩纸容易发潮起皱，干脆收起画架钻进风语酒馆画炭笔速写——雨滴顺着玻璃滑落的反光也超美！';
+      } else if (weather === 'snow') {
+        greeting = '雪天的冷蓝影调和酒馆里的暖琥珀灯光撞在一起，简直是教科书级的冷暖对比！我速写本都快画爆页啦';
+      } else if (timePhase === 'sunset') {
+        greeting = '刚才在河边抢画完黄金一小时的晚霞，颜料还没干透就跑来酒馆喝杯青柠苏打缓口气～';
+      } else if (timePhase === 'late_night') {
+        greeting = '深夜酒馆的吊灯明暗反差最迷人啦！我正在偷偷把壁炉火星子画进夜景水彩稿里呢';
+      }
+      if (ach.lighthouseCleared) {
+        extra.push('海滨灯塔重新亮起的那一束光我早就想去写生了！听说是你解开了灯塔的秘密，回头画完第一张明信片送你！');
+      }
+      if (ach.hasLegendaryFish) {
+        extra.push(`你钓到「${ach.legendaryFishName ?? '传说大鱼'}」的时候鳞片是不是泛着星光？拜托借我去展馆临摹两张色卡吧！`);
+      }
+      if (ach.discoveredStarsCount >= 3) {
+        extra.push(`听说星穹展馆已经点亮了 ${ach.discoveredStarsCount} 座星座，连夜空配色灵感都跟着丰富起来啦！`);
+      }
+      break;
+    }
+
+    case 'patron_ramian': {
+      if (weather === 'snow' || weather === 'rain') {
+        greeting = '这种湿冷天气拉面馆生意直接爆单！趁阿焰顶住这一波，我溜来隔壁灌一口冰柚子气泡解解油烟味～';
+      } else if (timePhase === 'late_night') {
+        greeting = '刚熬完最后一锅夜宵高汤！把灶火拧到保温档，溜过来找凌巽碰杯喘口气，顺便听听酒馆的深夜歌单';
+      } else if (timePhase === 'sunset') {
+        greeting = '晚市开锅前偷闲十分钟！溟溯估计过会儿就要踩点来嗦面了，我先喝口柚子气泡给味觉清清零～';
+      }
+      if (ach.dungeonClears > 0) {
+        extra.push('刚听说你地牢凯旋啦！硬核冒险完最耗碳水，等会儿回隔壁我给你多切两片厚切炙烤叉烧，管饱！');
+      }
+      if (ach.rareFishSpeciesCount >= 3) {
+        extra.push('看你钓了那么多稀罕鱼，我都差点手痒想试一款海鲜清汤拉面了——放心，珍稀观赏鱼咱绝不下锅，哈哈！');
+      }
+      break;
+    }
+
+    case 'patron_rf_cui': {
+      if (weather === 'rain') {
+        greeting = '雨声落在酒馆屋檐上自带三拍子律动，最适合点杯蓝莓星露热红酒，在心底悄悄谱一段温柔的雨夜小调';
+      } else if (weather === 'snow') {
+        greeting = '冬雪寂静时，琴弦的泛音会比平日更清亮。来壁炉边暖暖指尖，待会儿回魔法铺还能为你弹一首雪夜咏叹调';
+      } else if (timePhase === 'sunset') {
+        greeting = '暮色四合的时刻总像舞台幕布缓缓拉开～趁魔法铺晚场演出前，过来风语酒馆小酌半杯润润嗓子';
+      } else if (timePhase === 'late_night') {
+        greeting = '深夜是吟游诗人灵感最丰沛的钟点。风铃、壁炉与杯中星露，每一声都像是夜色递来的押韵';
+      }
+      if (ach.lighthouseCleared) {
+        extra.push('「海雾散尽，老灯塔重燃金光」——你解开海滨灯塔谜案的故事，已经被我谱进下一首星弦叙事诗的主歌里啦');
+      }
+      if (ach.k404Cleared) {
+        extra.push('敢在午夜踏上 K404 列车又带着真相归来的旅人可不多见，这份胆识绝对配得上一曲带管风琴伴奏的史诗吟唱！');
+      }
+      if (ach.discoveredStarsCount >= 3) {
+        extra.push(`星穹展馆已经点亮 ${ach.discoveredStarsCount} 座星辰了呢，星辉共鸣越强，我魔导琴上的蓝光就越明亮`);
+      }
+      break;
+    }
+  }
+
+  return {
+    greeting,
+    lines: mergeUniqueLines(extra, baseLines),
+  };
+}
+
+function resolveCabinRoomGreeting(
+  who: 'cuicuisha' | 'dongdong',
+  room: CuiCuiShaCabinRoom,
+  ctx?: LivingDialogueContext
+): string {
+  const base =
+    who === 'cuicuisha'
+      ? room === 'living'
+        ? CUICUISHA_PROFILE.livingGreeting
+        : room === 'loft'
+          ? CUICUISHA_PROFILE.loftGreeting
+          : CUICUISHA_PROFILE.sunroomGreeting
+      : room === 'living'
+        ? DONGDONG_PROFILE.livingGreeting
+        : room === 'loft'
+          ? DONGDONG_PROFILE.loftGreeting
+          : DONGDONG_PROFILE.sunroomGreeting;
+
+  if (!ctx) return base;
+  const { weather, timePhase, season, achievements: ach } = ctx;
+
+  if (who === 'cuicuisha') {
+    if (room === 'sunroom' && ach.hasLegendaryFish) {
+      return `星穹观星展馆今天闪闪发亮呢！你钓回来的「${ach.legendaryFishName ?? '传说鱼获'}」摆在光影里超梦幻，快来跟我一起看！`;
+    }
+    if (weather === 'rain') {
+      if (room === 'living') return '外面下起雨啦，还好我们窝在干爽暖和的一楼客厅～我把海盐热牛奶温好了，快过来一起听雨贴贴！';
+      if (room === 'loft') return '雨滴敲在二楼阁楼斜屋顶上沙沙响，超助眠！要不要一起在阁楼翻书或者打两局小游戏？';
+      return '雨丝顺着星穹展馆的玻璃顶滑下来，像一串串水晶珠子！坐在屋里看雨景一点都不会淋湿护目镜～';
+    }
+    if (weather === 'snow') {
+      if (room === 'living') return '窗外飘雪啦东东！我早早把客厅暖灯和抱枕都烘得软乎乎的，进门先让我抱一下暖暖爪子嘛～';
+      if (room === 'loft') return '下雪天的二楼阁楼特别安静，右耳的小蓝铃铛一响就像圣诞童话一样！快上来陪我逛逛收藏品！';
+      return '从星穹展馆往外看漫天初雪太绝了！屋里暖融融的、窗外雪花慢慢飘，真想一直和你这样待下去～';
+    }
+    if (timePhase === 'late_night') {
+      return room === 'living'
+        ? '这么晚才回来呀东东～客厅留着一盏小夜灯等你呢，忙完就别折腾了，快窝沙发歇会儿吧！'
+        : base;
+    }
+    if (timePhase === 'sunset') {
+      return room === 'sunroom'
+        ? '夕阳把整个星穹观星展馆染成了蜜糖金色！我刚才一直在等东东回来一起看这片晚霞呢～'
+        : base;
+    }
+    if (season === 'autumn' && room === 'living') {
+      return '秋风起啦，我刚把客厅的软毯铺好～空气里带着院子飘进来的枫叶味，回来歇脚正舒服！';
+    }
+    return base;
+  }
+
+  // Dongdong
+  if (room === 'sunroom' && ach.discoveredStarsCount >= 3) {
+    return `星穹展馆已经点亮 ${ach.discoveredStarsCount} 座星座啦！我和脆脆鲨正数着星图哼曲子，要不要一起来听？`;
+  }
+  if (weather === 'rain') {
+    if (room === 'living') return '下雨天和黑胶唱片简直是绝配！我挑了张温暖的雨声爵士碟，正跟脆脆鲨在客厅泡热茶等你呢～';
+    if (room === 'loft') return '雨点打在阁楼天窗上自带节拍器效果～我和脆脆鲨在楼上听雨发呆，你也一起来歇会儿吧！';
+    return '隔着星穹展馆的玻璃听雨好治愈，我和脆脆鲨一步都不想挪窝啦，要不要一起喝杯暖茶？';
+  }
+  if (weather === 'snow') {
+    if (room === 'living') return '外面飘雪啦！东东的小屋暖气和黑胶唱片都开好了，快进来烤烤手，我和脆脆鲨给你留了热饮～';
+    if (room === 'loft') return '雪夜的二楼阁楼像秘密基地一样安心～我和脆脆鲨在整理唱片和游戏卡带，快一起上来玩！';
+    return '雪花落在星穹展馆玻璃顶上亮晶晶的！配着屋里的暖光，感觉随时都能写出一段冬日旋律呢～';
+  }
+  if (timePhase === 'late_night') {
+    return room === 'living'
+      ? '夜深啦，黑胶唱机换成了轻柔的晚安曲～我和脆脆鲨在客厅等你回来，忙完冒险就好好休息吧！'
+      : base;
+  }
+  if (timePhase === 'sunset') {
+    return room === 'sunroom'
+      ? '黄昏的暖光照进星穹展馆，连耳边的蓝色十六分音符都在反光呢！陪脆脆鲨晒着落日余晖真舒服～'
+      : base;
+  }
+  return base;
+}
+
 /**
  * Computes the current living-world NPC snapshot.
  * Drifts organically every 55 seconds (plus session salt & manual reshuffles),
@@ -477,6 +1061,7 @@ export const TAVERN_COMMISSIONS = [
 export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = Date.now()): LivingWorldSnapshot {
   const epoch = Math.floor(nowMs / 55000) + manualShuffleBump;
   const baseSeed = SESSION_SALT * 31 + epoch * 97 + (skyMode === 'night' ? 701 : skyMode === 'sunset' ? 353 : 109);
+  const dialogueContext = getLivingDialogueContext(skyMode, nowMs);
 
   // 1. Roll Lingxun's living activity organically (he moves between Tavern Bar, Bounty Board, Market & Outdoor Scenery!)
   const lxRoll = hash01(baseSeed + 17);
@@ -661,6 +1246,12 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
   const ramenPatrons: TavernDynamicPatron[] = [];
 
   if (mingsuLocation === 'ramen_shop') {
+    const msDlg = buildDynamicPatronDialogue(
+      MINGSU_PROFILE.id,
+      MINGSU_PROFILE.ramenGreeting,
+      MINGSU_PROFILE.lines,
+      dialogueContext
+    );
     ramenPatrons.push({
       id: MINGSU_PROFILE.id,
       nb3SpriteId: MINGSU_PROFILE.nb3SpriteId,
@@ -675,14 +1266,20 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: 'hold_item',
       activityLabel: '吧台嗦叉烧豚骨拉面 + 波霸奶茶',
       drinkName: '招牌叉烧豚骨拉面',
-      greeting: MINGSU_PROFILE.ramenGreeting,
-      lines: MINGSU_PROFILE.lines,
+      greeting: msDlg.greeting,
+      lines: msDlg.lines,
       dailyGiftCoins: MINGSU_PROFILE.dailyGiftCoins,
     });
   }
 
   // Place Lingxun inside tavern if his current living activity is tavern_bar or tavern_board
   if (lingxunLocation === 'tavern_bar') {
+    const lxDlg = buildDynamicPatronDialogue(
+      LINGXUN_PROFILE.id,
+      LINGXUN_PROFILE.barGreeting,
+      LINGXUN_PROFILE.lines,
+      dialogueContext
+    );
     tavernPatrons.push({
       id: LINGXUN_PROFILE.id,
       nb3SpriteId: LINGXUN_PROFILE.nb3SpriteId,
@@ -697,11 +1294,17 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: 'hold_item',
       activityLabel: '吧台品饮风薄荷麦芽酒',
       drinkName: '风薄荷麦芽酒',
-      greeting: LINGXUN_PROFILE.barGreeting,
-      lines: LINGXUN_PROFILE.lines,
+      greeting: lxDlg.greeting,
+      lines: lxDlg.lines,
       dailyGiftCoins: LINGXUN_PROFILE.dailyGiftCoins,
     });
   } else if (lingxunLocation === 'tavern_board') {
+    const lxBoardDlg = buildDynamicPatronDialogue(
+      LINGXUN_PROFILE.id,
+      LINGXUN_PROFILE.boardGreeting,
+      LINGXUN_PROFILE.lines,
+      dialogueContext
+    );
     tavernPatrons.push({
       id: LINGXUN_PROFILE.id,
       nb3SpriteId: LINGXUN_PROFILE.nb3SpriteId,
@@ -716,14 +1319,20 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: 'idle',
       activityLabel: '端详委托悬赏板',
       drinkName: '风薄荷麦芽酒',
-      greeting: LINGXUN_PROFILE.boardGreeting,
-      lines: LINGXUN_PROFILE.lines,
+      greeting: lxBoardDlg.greeting,
+      lines: lxBoardDlg.lines,
       dailyGiftCoins: LINGXUN_PROFILE.dailyGiftCoins,
     });
   }
 
   // Place 脆脆鲨 inside Windwhisper Tavern whenever his living schedule brings him here!
   if (cuicuishaLocation === 'tavern_bar') {
+    const csDlg = buildDynamicPatronDialogue(
+      CUICUISHA_PROFILE.id,
+      CUICUISHA_PROFILE.tavernGreeting,
+      CUICUISHA_PROFILE.lines,
+      dialogueContext
+    );
     tavernPatrons.push({
       id: CUICUISHA_PROFILE.id,
       nb3SpriteId: CUICUISHA_PROFILE.nb3SpriteId,
@@ -738,11 +1347,17 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: 'hold_item',
       activityLabel: '啜饮海盐星蓝气泡特调',
       drinkName: '海盐星蓝气泡特调',
-      greeting: CUICUISHA_PROFILE.tavernGreeting,
-      lines: CUICUISHA_PROFILE.lines,
+      greeting: csDlg.greeting,
+      lines: csDlg.lines,
       dailyGiftCoins: CUICUISHA_PROFILE.dailyGiftCoins,
     });
     // 东东 is inseparable from 脆脆鲨 — sits/stands right beside him facing him!
+    const ddDlg = buildDynamicPatronDialogue(
+      DONGDONG_PROFILE.id,
+      DONGDONG_PROFILE.tavernGreeting,
+      DONGDONG_PROFILE.lines,
+      dialogueContext
+    );
     tavernPatrons.push({
       id: DONGDONG_PROFILE.id,
       nb3SpriteId: DONGDONG_PROFILE.nb3SpriteId,
@@ -757,14 +1372,20 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: 'hold_item',
       activityLabel: '陪脆脆鲨喝橙香音符气泡饮',
       drinkName: '橙香音符气泡饮',
-      greeting: DONGDONG_PROFILE.tavernGreeting,
-      lines: DONGDONG_PROFILE.lines,
+      greeting: ddDlg.greeting,
+      lines: ddDlg.lines,
       dailyGiftCoins: DONGDONG_PROFILE.dailyGiftCoins,
     });
   }
 
   // Place 萧羽 inside Windwhisper Tavern whenever his travel schedule stops here!
   if (xiaoyuLocation === 'tavern_bar') {
+    const xyDlg = buildDynamicPatronDialogue(
+      XIAOYU_PROFILE.id,
+      XIAOYU_PROFILE.tavernGreeting,
+      XIAOYU_PROFILE.lines,
+      dialogueContext
+    );
     tavernPatrons.push({
       id: XIAOYU_PROFILE.id,
       nb3SpriteId: XIAOYU_PROFILE.nb3SpriteId,
@@ -779,8 +1400,8 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: 'hold_item',
       activityLabel: '啜饮极光冰薄荷热可可',
       drinkName: '极光冰薄荷热可可',
-      greeting: XIAOYU_PROFILE.tavernGreeting,
-      lines: XIAOYU_PROFILE.lines,
+      greeting: xyDlg.greeting,
+      lines: xyDlg.lines,
       dailyGiftCoins: XIAOYU_PROFILE.dailyGiftCoins,
     });
   }
@@ -814,6 +1435,12 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     if (patron.interiorNpcId) {
       absentInteriorNpcs.add(patron.interiorNpcId);
     }
+    const patronDlg = buildDynamicPatronDialogue(
+      patron.id,
+      patron.greeting,
+      patron.lines,
+      dialogueContext
+    );
     tavernPatrons.push({
       id: patron.id,
       outdoorNpcId: patron.outdoorNpcId,
@@ -830,8 +1457,8 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
       pose: seat.pose,
       activityLabel: `${seat.area} · ${patron.drinkName}`,
       drinkName: patron.drinkName,
-      greeting: patron.greeting,
-      lines: patron.lines,
+      greeting: patronDlg.greeting,
+      lines: patronDlg.lines,
       dailyGiftCoins: patron.dailyGiftCoins,
     });
   });
@@ -852,6 +1479,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     absentInteriorNpcs,
     tavernPatrons,
     ramenPatrons,
+    dialogueContext,
   };
 }
 
@@ -933,7 +1561,7 @@ export function getCuiCuiShaCabinRoomPlacement(
       maxX: 486,
       minY: 236,
       maxY: 318,
-      greeting: CUICUISHA_PROFILE.livingGreeting,
+      greeting: resolveCabinRoomGreeting('cuicuisha', 'living', snapshot.dialogueContext),
     };
   }
   if (room === 'loft' && snapshot.cuicuishaLocation === 'cabin_loft') {
@@ -944,7 +1572,7 @@ export function getCuiCuiShaCabinRoomPlacement(
       maxX: 492,
       minY: 236,
       maxY: 318,
-      greeting: CUICUISHA_PROFILE.loftGreeting,
+      greeting: resolveCabinRoomGreeting('cuicuisha', 'loft', snapshot.dialogueContext),
     };
   }
   if (room === 'sunroom' && snapshot.cuicuishaLocation === 'cabin_sunroom') {
@@ -955,7 +1583,7 @@ export function getCuiCuiShaCabinRoomPlacement(
       maxX: 490,
       minY: 238,
       maxY: 318,
-      greeting: CUICUISHA_PROFILE.sunroomGreeting,
+      greeting: resolveCabinRoomGreeting('cuicuisha', 'sunroom', snapshot.dialogueContext),
     };
   }
   return null;
@@ -1006,12 +1634,7 @@ export function getDongdongCabinRoomPlacement(
 } | null {
   const cs = getCuiCuiShaCabinRoomPlacement(room, snapshot);
   if (!cs) return null;
-  const greeting =
-    room === 'living'
-      ? DONGDONG_PROFILE.livingGreeting
-      : room === 'loft'
-        ? DONGDONG_PROFILE.loftGreeting
-        : DONGDONG_PROFILE.sunroomGreeting;
+  const greeting = resolveCabinRoomGreeting('dongdong', room, snapshot.dialogueContext);
   return {
     ...cs,
     homeX: Math.min(cs.maxX, cs.homeX + 26),
