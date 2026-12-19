@@ -765,22 +765,17 @@ export function PixelCanvasStudioModal({
             <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="decor" size={20} />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                  {EDITION.isPureGame ? '福瑞小屋' : '东东小屋'}·像素画板与客厅挂画工坊
-                </h2>
-                {!firstRewardClaimed && (
-                  <span className="px-badge">
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>首画挂墙 +15</span>
-                    <PixelUiIcon name="honey" size={12} />
-                  </span>
-                )}
-              </div>
-              <p className="text-xs font-semibold text-[#fde59c]/90">
-                手绘专属 16×16 像素艺术，装裱挂上一楼客厅墙面，或一键导出 256×256 高清 PNG！
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+                像素画板工坊
+              </h2>
+              {!firstRewardClaimed && (
+                <span className="px-badge">
+                  <PixelUiIcon name="sparkle" size={12} />
+                  <span>首画 +15</span>
+                  <PixelUiIcon name="honey" size={12} />
+                </span>
+              )}
             </div>
           </div>
           <button

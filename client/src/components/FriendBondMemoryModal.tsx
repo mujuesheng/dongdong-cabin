@@ -916,19 +916,14 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         <div className="px-modal-head flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="book" size={16} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
-                  {profile.shortName} · {script.keepsake.sceneTitle}
-                </h2>
-                <span className="px-plate !py-0.5 text-[10px]">
-                  <PixelUiIcon name="crown" size={10} />
-                  <span>{profile.maxBondTitle}</span>
-                </span>
-              </div>
-              <p className="truncate text-[10px] font-bold text-[#f6e0b3]/90">
-                {script.chapterTag}
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
+                {profile.shortName} · {script.keepsake.sceneTitle}
+              </h2>
+              <span className="px-plate !py-0.5 text-xs">
+                <PixelUiIcon name="crown" size={11} />
+                <span>{profile.maxBondTitle}</span>
+              </span>
             </div>
           </div>
 

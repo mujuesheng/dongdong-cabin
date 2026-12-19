@@ -111,9 +111,8 @@ export function rarityToLegacyChestTier(rarity: ChestRarity): DungeonChest['tier
 export function formatChestLabel(kind: ChestKind, rarity: ChestRarity, suffix?: string): string {
   const colorName =
     rarity === 'legendary' ? '金' : rarity === 'epic' ? '紫' : rarity === 'fine' ? '蓝' : '白';
-  const kindPrefix = kind === 'weapon' ? '⚔️' : '🪙';
   const kindText = kind === 'weapon' ? '武器箱' : '金币箱';
-  return `${kindPrefix} ${colorName}${kindText}${suffix ? ` · ${suffix}` : ''}`;
+  return `${colorName}${kindText}${suffix ? ` · ${suffix}` : ''}`;
 }
 
 /**
@@ -350,12 +349,12 @@ const STAGE_CONFIGS: Record<DungeonStage, StageConfig> = {
     startName: '绒森秘境营地',
     startSubtitle: 'VERDANT RUINS SANCTUARY',
     bossVariant: 'forestWolf',
-    bossName: '👑 森林狼王 · 古藤守卫',
+    bossName: '森林狼王 · 古藤守卫',
     bossSubtitle: 'CANOPY ALPHA · ANCIENT VINE GUARDIAN',
     bossTheme: 'forestRuins',
     bossBaseHp: 34,
     bossChestLabel: '森王古藤秘匣',
-    nextStageLabel: '🌀 深入 2-1 · 紫晶绒宫秘窟',
+    nextStageLabel: '深入 2-1 · 紫晶绒宫秘窟',
     combatNames: [
       { name: '荧光菌林长廊', subtitle: 'LUMINOUS FUNGAL CORRIDOR', theme: 'fungal' },
       { name: '古藤遗迹中庭', subtitle: 'ANCIENT VINE COURTYARD', theme: 'forestRuins' },
@@ -364,16 +363,16 @@ const STAGE_CONFIGS: Record<DungeonStage, StageConfig> = {
       { name: '翠影断桥厅', subtitle: 'EMERALD ARCHWAY HALL', theme: 'forestRuins' },
     ],
     eliteNames: [
-      { name: '⚔ 荆棘守卫厅', subtitle: 'THORNBLOOD ELITE CHAMBER', theme: 'forestRuins' },
-      { name: '⚔ 毒孢禁卫长廊', subtitle: 'MYCELIUM WARDEN HALL', theme: 'fungal' },
+      { name: '荆棘守卫厅', subtitle: 'THORNBLOOD ELITE CHAMBER', theme: 'forestRuins' },
+      { name: '毒孢禁卫长廊', subtitle: 'MYCELIUM WARDEN HALL', theme: 'fungal' },
     ],
     treasureName: {
-      name: '💎 绒森藏宝阁',
+      name: '绒森藏宝阁',
       subtitle: 'VERDANT RELIC VAULT',
       theme: 'crystal',
     },
     portalName: {
-      name: '🌀 遗迹传送石阵',
+      name: '遗迹传送石阵',
       subtitle: 'ANCIENT WAYGATE HALL',
       theme: 'fungal',
     },
@@ -385,12 +384,12 @@ const STAGE_CONFIGS: Record<DungeonStage, StageConfig> = {
     startName: '紫晶绒宫前厅',
     startSubtitle: 'AMETHYST PALACE VESTIBULE',
     bossVariant: 'crystalQueen',
-    bossName: '👑 晶翼女皇 · 棱镜织者',
+    bossName: '晶翼女皇 · 棱镜织者',
     bossSubtitle: 'PRISM SOVEREIGN · CRYSTAL QUEEN',
     bossTheme: 'crystal',
     bossBaseHp: 52,
     bossChestLabel: '女皇棱镜王匣',
-    nextStageLabel: '🌀 深入 3-1 · 星穹深渊圣殿',
+    nextStageLabel: '深入 3-1 · 星穹深渊圣殿',
     combatNames: [
       { name: '紫晶矿脉回廊', subtitle: 'AMETHYST VEIN GALLERY', theme: 'crystal' },
       { name: '苍白钟楼长廊', subtitle: 'PALE CLOCKWORK CORRIDOR', theme: 'pathOfPain' },
@@ -399,16 +398,16 @@ const STAGE_CONFIGS: Record<DungeonStage, StageConfig> = {
       { name: '晶簇悬桥厅', subtitle: 'CRYSTAL SPIRE CROSSING', theme: 'crystal' },
     ],
     eliteNames: [
-      { name: '⚔ 晶甲骑士殿', subtitle: 'CRYSTAL KNIGHT GARRISON', theme: 'crystal' },
-      { name: '⚔ 绒宫皇家禁厅', subtitle: 'ROYAL PALACE ELITE SANCTUM', theme: 'pathOfPain' },
+      { name: '晶甲骑士殿', subtitle: 'CRYSTAL KNIGHT GARRISON', theme: 'crystal' },
+      { name: '绒宫皇家禁厅', subtitle: 'ROYAL PALACE ELITE SANCTUM', theme: 'pathOfPain' },
     ],
     treasureName: {
-      name: '💎 晶辉密藏宝库',
+      name: '晶辉密藏宝库',
       subtitle: 'AMETHYST TREASURE VAULT',
       theme: 'crystal',
     },
     portalName: {
-      name: '🌀 棱镜星门大厅',
+      name: '棱镜星门大厅',
       subtitle: 'PRISM WAYGATE CHAMBER',
       theme: 'crystal',
     },
@@ -420,12 +419,12 @@ const STAGE_CONFIGS: Record<DungeonStage, StageConfig> = {
     startName: '星穹圣殿入口',
     startSubtitle: 'ASTRAL ABYSS ANTECHAMBER',
     bossVariant: 'abyssOverlord',
-    bossName: '👑 终焉深渊守望者',
+    bossName: '终焉深渊守望者',
     bossSubtitle: 'ABYSSAL OVERLORD · END OF THE VOID',
     bossTheme: 'starSanctum',
     bossBaseHp: 72,
     bossChestLabel: '终焉星穹神匣',
-    nextStageLabel: '🏆 星穹凯旋之门（通关结算）',
+    nextStageLabel: '星穹凯旋之门（通关结算）',
     combatNames: [
       { name: '星穹回廊', subtitle: 'ASTRAL SANCTUM GALLERY', theme: 'starSanctum' },
       { name: '虚空裂隙圣廊', subtitle: 'VOID RIFT CLOISTER', theme: 'starSanctum' },
@@ -434,16 +433,16 @@ const STAGE_CONFIGS: Record<DungeonStage, StageConfig> = {
       { name: '深渊回声殿', subtitle: 'ECHOES OF THE ABYSS', theme: 'pathOfPain' },
     ],
     eliteNames: [
-      { name: '⚔ 深渊魔像禁殿', subtitle: 'ABYSSAL SENTINEL CHAMBER', theme: 'starSanctum' },
-      { name: '⚔ 星穹近卫试炼厅', subtitle: 'ASTRAL GUARD ELITE HALL', theme: 'pathOfPain' },
+      { name: '深渊魔像禁殿', subtitle: 'ABYSSAL SENTINEL CHAMBER', theme: 'starSanctum' },
+      { name: '星穹近卫试炼厅', subtitle: 'ASTRAL GUARD ELITE HALL', theme: 'pathOfPain' },
     ],
     treasureName: {
-      name: '💎 星穹王冠宝库',
+      name: '星穹王冠宝库',
       subtitle: 'CELESTIAL CROWN VAULT',
       theme: 'starSanctum',
     },
     portalName: {
-      name: '🌀 深渊星穹传送门',
+      name: '深渊星穹传送门',
       subtitle: 'ASTRAL WAYGATE SANCTUM',
       theme: 'starSanctum',
     },
@@ -455,51 +454,51 @@ const EVENT_SHRINE_TEMPLATES: Record<
   { roomName: string; subtitle: string; title: string; desc: string; theme: RoomTheme }
 > = {
   fountain: {
-    roomName: '💧 圣泉秘庭',
+    roomName: '圣泉秘庭',
     subtitle: 'WISHING FOUNTAIN SANCTUARY',
-    title: '💧 许愿圣泉',
+    title: '许愿圣泉',
     desc: '澄澈星泉涌动！祈愿可恢复生命并获得随机神圣祝福！',
     theme: 'forestRuins',
   },
   blacksmith: {
-    roomName: '🔨 棕熊熔火铁匠铺',
+    roomName: '棕熊熔火铁匠铺',
     subtitle: 'BEAR BLACKSMITH · SOUL FORGE',
-    title: '🐻 棕熊铁匠 · 武器淬炼',
+    title: '棕熊铁匠 · 武器淬炼',
     desc: '炽热星火锻砧！棕熊铁匠为你淬炼强化当前主武器，永久提升攻击威力！',
     theme: 'pathOfPain',
   },
   statue: {
-    roomName: '🗿 古神祈愿坛',
+    roomName: '古神祈愿坛',
     subtitle: 'CRIMSON STATUE ALTAR',
-    title: '🗿 猩红祭坛雕像',
+    title: '猩红祭坛雕像',
     desc: '向古老守望者雕像献礼，唤出强力赐福护佑或稀有战利品！',
     theme: 'starSanctum',
   },
   gacha: {
-    roomName: '🎰 幸运扭蛋小屋',
+    roomName: '幸运扭蛋小屋',
     subtitle: 'LUCKY CAPSULE ARCADE ROOM',
-    title: '🎰 幸运像素扭蛋机',
+    title: '幸运像素扭蛋机',
     desc: '摇动复古扭蛋机！随机爆出高阶武器、补给药水或神秘惊喜！',
     theme: 'crystal',
   },
   instructor: {
-    roomName: '🐕 柯基教官特训营',
+    roomName: '柯基教官特训营',
     subtitle: 'CORGI DRILL INSTRUCTOR · TALENT CAMP',
-    title: '🐕 柯基教官 · 天赋特训',
+    title: '柯基教官 · 天赋特训',
     desc: '消耗金币找柯基教官升级召唤上限、追踪距离与全职业战斗天赋！',
     theme: 'forestRuins',
   },
   tavern: {
-    roomName: '🍹 橘猫微醺酒馆',
+    roomName: '橘猫微醺酒馆',
     subtitle: 'TABBY CAT TAVERN · SPECIALTY DRINKS',
-    title: '🐱 橘猫微醺酒馆 · 特调饮品',
+    title: '橘猫微醺酒馆 · 特调饮品',
     desc: '花费金币畅饮橘猫店长的元气特调（浓缩咖啡/草莓牛奶/抹茶拿铁/血橙特调），获得本局永久增益！',
     theme: 'forestRuins',
   },
   mercenary: {
-    roomName: '⚔️ 狼刃雇佣兵营地',
+    roomName: '狼刃雇佣兵营地',
     subtitle: 'WOLF BLADE MERCENARY CAMP',
-    title: '🐺 狼刃雇佣兵 · 随行护卫',
+    title: '狼刃雇佣兵 · 随行护卫',
     desc: '花费金币雇佣一位强力银狼剑客雇佣兵随你并肩作战（不占召唤栏位）！',
     theme: 'pathOfPain',
   },
@@ -1254,7 +1253,7 @@ function buildRoomDef(
   // 4. PARKOUR GAUNTLET ROOM (Path of Pain — ZERO Bounce Under Shafts!)
   // --------------------------------------------------------------------------
   else if (node.kind === 'parkour') {
-    name = '🔥 绒锋试炼长廊 · PATH OF PAIN';
+    name = '绒锋试炼长廊 · PATH OF PAIN';
     subtitle = 'WHITE PALACE SAWBLADE GAUNTLET';
     theme = 'pathOfPain';
     bench = { x: 98, y: floorY };
@@ -1262,7 +1261,7 @@ function buildRoomDef(
       targetX: 960,
       targetY: floorY - 210,
       holdMs: 1200,
-      label: '⚙ 绒锋试炼长廊 · PATH OF PAIN',
+      label: '绒锋试炼长廊 · PATH OF PAIN',
     };
 
     const sawSpeedScale = (0.94 + rng.next() * 0.16) * (1 + (stage - 1) * 0.08);
@@ -1424,7 +1423,7 @@ function buildRoomDef(
     portal = {
       x: portalX,
       y: floorY,
-      label: `🌀 前往 ${nextFloorCode} 层`,
+      label: `前往 ${nextFloorCode} 层`,
     };
 
     const portalLayout = generateVariedRoomLayout({
@@ -2313,7 +2312,7 @@ export function generateFloorMap(
       def.name = `${biome.roomNamePrefix}首领圣殿`;
       def.subtitle = `${stageBoss.name} · ${stageBoss.subtitle}`;
       if (def.introCutscene) {
-        def.introCutscene.label = `👑 ${stageBoss.name} · ${stageBoss.subtitle}`;
+        def.introCutscene.label = ` ${stageBoss.name} · ${stageBoss.subtitle}`;
       }
     }
     rooms[def.id] = def;
@@ -2585,14 +2584,14 @@ export function generateParkourDungeon(seed?: number): FloorMap {
     portal: {
       x: 2410,
       y: floorY,
-      label: '🏆 苦痛通关 · 领取传奇神器',
+      label: '苦痛通关 · 领取传奇神器',
       isFinalVictory: true,
     },
     introCutscene: {
       targetX: 1294,
       targetY: floorY - 150,
       holdMs: 1150,
-      label: '🔥 终极五锯连弹试炼 · 抵达终点即可携传奇神器凯旋！',
+      label: '终极五锯连弹试炼 · 抵达终点即可携传奇神器凯旋！',
     },
     enemies: [],
     connections: { left: 'pop_stage2' },
@@ -4127,7 +4126,7 @@ export function drawFloorPortal(
         now
       );
     } else {
-      drawInteractPill(ctx, cx, cy - 68, '🔒 击败首领后开启', '#f87171', '#fee2e2', now);
+      drawInteractPill(ctx, cx, cy - 68, '击败首领后开启', '#f87171', '#fee2e2', now);
     }
   }
 }
@@ -4174,7 +4173,7 @@ export function generateVictoryHallFloor(biomeOverride?: BiomeDef): FloorMap {
     victoryTrophy: {
       x: centerX,
       y: floorY,
-      label: '🏆 举起星穹冠军奖杯 (通关结算)',
+      label: '举起星穹冠军奖杯 (通关结算)',
     },
     enemies: [],
     connections: {},
@@ -4185,7 +4184,7 @@ export function generateVictoryHallFloor(biomeOverride?: BiomeDef): FloorMap {
     stage: 3,
     subFloor: 5,
     floorDepth: 16,
-    stageName: '🏆 星穹荣耀殿堂',
+    stageName: '星穹荣耀殿堂',
     floorCode: '3-6',
     biome,
     stageBoss,

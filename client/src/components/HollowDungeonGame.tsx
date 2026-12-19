@@ -86,6 +86,8 @@ import {
 } from '../lib/dungeonClearRecords';
 import {
   RELIC_RARITY_META,
+  RELIC_SYNERGY_META,
+  computeActiveRelicSynergies,
   computeRelicBonuses,
   getRelicDef,
   markRelicDiscovered,
@@ -16731,6 +16733,26 @@ export function HollowDungeonGame({
                     <span>遗物 ×{ownedRelics.length}</span>
                   </span>
                 )}
+                {ownedRelics.length >= 2 &&
+                  computeActiveRelicSynergies(ownedRelics)
+                    .filter((s) => s.activeTier > 0)
+                    .map((syn) => (
+                      <span
+                        key={syn.id}
+                        title={`流派共鸣 · ${syn.meta.name} (${syn.activeTier}件)：${syn.activeDesc}`}
+                        style={{
+                          backgroundColor: syn.meta.badgeBg,
+                          borderColor: syn.meta.badgeBorder,
+                          color: syn.meta.badgeText,
+                        }}
+                        className="inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-black"
+                      >
+                        <PixelUiIcon name="sparkle" size={11} />
+                        <span>
+                          {syn.meta.shortName} {syn.activeTier === 4 ? 'IV' : 'II'}
+                        </span>
+                      </span>
+                    ))}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -18617,6 +18639,10 @@ export function HollowDungeonGame({
                 <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {endlessIntermission.relicChoices.map((rel) => {
                     const rm = RELIC_RARITY_META[rel.rarity];
+                    const synMeta = RELIC_SYNERGY_META[rel.synergy];
+                    const curSynCount = ownedRelics.filter((id) => getRelicDef(id).synergy === rel.synergy).length;
+                    const nextSynCount = curSynCount + 1;
+                    const willTriggerTier = nextSynCount === 2 ? 2 : nextSynCount === 4 ? 4 : 0;
                     return (
                       <button
                         key={rel.id}
@@ -18646,6 +18672,15 @@ export function HollowDungeonGame({
                             sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                           }
                           spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
+                          if (willTriggerTier > 0) {
+                            spawnText(
+                              sim.px,
+                              sim.py - 72,
+                              `流派共鸣 · ${synMeta.name} ${willTriggerTier}件激活!`,
+                              synMeta.hex,
+                              true
+                            );
+                          }
                           const updated: EndlessIntermissionState = {
                             ...endlessIntermission,
                             claimed: true,
@@ -18662,12 +18697,32 @@ export function HollowDungeonGame({
                         }`}
                       >
                         <PixelUiIcon name={getRelicPixelIcon(rel.rarity)} size={28} />
-                        <span className={`mt-1.5 border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                          圣物 · {rm.label}
-                        </span>
+                        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                          <span className={`border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                            {rm.label}
+                          </span>
+                          <span
+                            style={{
+                              backgroundColor: synMeta.badgeBg,
+                              borderColor: synMeta.badgeBorder,
+                              color: synMeta.badgeText,
+                            }}
+                            className="border px-1.5 py-0.5 text-[10px] font-black"
+                          >
+                            {synMeta.shortName} {nextSynCount}/{nextSynCount > 2 ? 4 : 2}
+                          </span>
+                        </div>
+                        {willTriggerTier > 0 && (
+                          <span
+                            style={{ color: synMeta.hex }}
+                            className="mt-1 text-[10px] font-black"
+                          >
+                            ★ 立即激活 {willTriggerTier} 件共鸣！
+                          </span>
+                        )}
                         <div className="mt-1 text-sm font-black text-[var(--px-head-fg)]">{rel.name}</div>
-                        <div className="mt-0.5 text-[11px] font-bold text-amber-300">{rel.shortStat}</div>
-                        <p className="mt-1 text-[10px] leading-relaxed text-[var(--px-fg)]/80">{rel.desc}</p>
+                        <div className="mt-0.5 text-xs font-bold text-amber-300">{rel.shortStat}</div>
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--px-fg)]/80">{rel.desc}</p>
                       </button>
                     );
                   })}
@@ -19341,6 +19396,10 @@ export function HollowDungeonGame({
               <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {relicDraftChoices.map((rel) => {
                   const rm = RELIC_RARITY_META[rel.rarity];
+                  const synMeta = RELIC_SYNERGY_META[rel.synergy];
+                  const curSynCount = ownedRelics.filter((id) => getRelicDef(id).synergy === rel.synergy).length;
+                  const nextSynCount = curSynCount + 1;
+                  const willTriggerTier = nextSynCount === 2 ? 2 : nextSynCount === 4 ? 4 : 0;
                   return (
                     <button
                       key={rel.id}
@@ -19369,6 +19428,15 @@ export function HollowDungeonGame({
                         }
                         setRelicDraftChoices(null);
                         spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
+                        if (willTriggerTier > 0) {
+                          spawnText(
+                            sim.px,
+                            sim.py - 72,
+                            `流派共鸣 · ${synMeta.name} ${willTriggerTier}件激活!`,
+                            synMeta.hex,
+                            true
+                          );
+                        }
                         if (bossRushRef.current.active && bossRushRef.current.round < BOSS_RUSH_TOTAL_ROUNDS) {
                           advanceBossRushNextRound();
                         } else {
@@ -19379,12 +19447,32 @@ export function HollowDungeonGame({
                       className="px-card flex flex-col items-center p-4 text-center transition hover:-translate-y-1 hover:brightness-110"
                     >
                       <PixelUiIcon name={getRelicPixelIcon(rel.rarity)} size={32} />
-                      <span className={`mt-2 border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                        {rm.label}
-                      </span>
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+                        <span className={`border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                          {rm.label}
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: synMeta.badgeBg,
+                            borderColor: synMeta.badgeBorder,
+                            color: synMeta.badgeText,
+                          }}
+                          className="border px-1.5 py-0.5 text-[10px] font-black"
+                        >
+                          {synMeta.shortName} {nextSynCount}/{nextSynCount > 2 ? 4 : 2}
+                        </span>
+                      </div>
+                      {willTriggerTier > 0 && (
+                        <span
+                          style={{ color: synMeta.hex }}
+                          className="mt-1 text-xs font-black"
+                        >
+                          ★ 激活 {willTriggerTier} 件共鸣 ({willTriggerTier === 4 ? synMeta.tier4Desc : synMeta.tier2Desc})
+                        </span>
+                      )}
                       <div className="mt-1.5 text-sm font-black text-[var(--px-head-fg)]">{rel.name}</div>
-                      <div className="mt-1 text-[11px] font-bold text-amber-300">{rel.shortStat}</div>
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--px-fg)]/80">{rel.desc}</p>
+                      <div className="mt-1 text-xs font-bold text-amber-300">{rel.shortStat}</div>
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--px-fg)]/80">{rel.desc}</p>
                     </button>
                   );
                 })}
@@ -19401,6 +19489,16 @@ export function HollowDungeonGame({
             currentRecord={victoryCertificate.current}
             allRecords={clearRecords}
             isFreshVictory={victoryCertificate.isFresh}
+            onQuickReplay={
+              selectedClass
+                ? () => {
+                    const cls = selectedClass;
+                    const binds = activeBindings;
+                    setVictoryCertificate(null);
+                    startNewRoguelikeRun(cls, binds);
+                  }
+                : undefined
+            }
             onReturnToCabin={() => handleExitToCabin(true, 'living')}
             onClose={() => setVictoryCertificate(null)}
           />

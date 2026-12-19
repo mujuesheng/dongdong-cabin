@@ -40,6 +40,8 @@ import {
 } from '../lib/friendBonding';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
+  getFreshFishStock,
+  isSeafoodRecipe,
   loadGameplayLoopState,
 } from '../lib/townGameplayLoop';
 
@@ -250,7 +252,8 @@ function drawBrickHearthScene(
   phase: KitchenPhase,
   lockedGrade: CookGrade | null,
   needlePos: number,
-  goldCenter: number
+  goldCenter: number,
+  effectiveGoldZoneWidth?: number
 ) {
   // 1. Warm brick hearth back wall
   ctx.fillStyle = '#532116';
@@ -483,8 +486,9 @@ function drawBrickHearthScene(
   ctx.fillStyle = '#c2410c';
   ctx.fillRect(BAR_X, BAR_Y + 2, BAR_W, BAR_H - 6);
 
+  const goldW = effectiveGoldZoneWidth ?? recipe.goldZoneWidth;
   // Inner zone: 美味区 (1.15×)
-  const goodW = getGoodZoneWidth(recipe.goldZoneWidth);
+  const goodW = getGoodZoneWidth(goldW);
   const goodLeftFrac = Math.max(0, goldCenter - goodW / 2);
   const goodRightFrac = Math.min(1, goldCenter + goodW / 2);
   const goodX = BAR_X + Math.round(goodLeftFrac * BAR_W);
@@ -494,9 +498,9 @@ function drawBrickHearthScene(
   ctx.fillStyle = '#fb923c';
   ctx.fillRect(goodX, BAR_Y + 2, goodPxW, BAR_H - 6);
 
-  // Core zone: ✨ 黄金完美火候区 (1.45×)
-  const goldLeftFrac = Math.max(0, goldCenter - recipe.goldZoneWidth / 2);
-  const goldRightFrac = Math.min(1, goldCenter + recipe.goldZoneWidth / 2);
+  // Core zone: 黄金完美火候区 (1.45×)
+  const goldLeftFrac = Math.max(0, goldCenter - goldW / 2);
+  const goldRightFrac = Math.min(1, goldCenter + goldW / 2);
   const goldX = BAR_X + Math.round(goldLeftFrac * BAR_W);
   const goldPxW = Math.max(6, Math.round((goldRightFrac - goldLeftFrac) * BAR_W));
   ctx.fillStyle = '#eab308';
@@ -570,12 +574,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [hasSakuraGazebo, setHasSakuraGazebo] = useState<boolean>(
     () => loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
   );
+  const [freshFishStock, setFreshFishStock] = useState<number>(() => getFreshFishStock());
   const [toast, setToast] = useState<KitchenToast | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
   const lockedGradeRef = useRef<CookGrade | null>(null);
   const recipeRef = useRef<CookingRecipeDef>(COOKING_RECIPES[0]);
+  const usedFreshFishRef = useRef<boolean>(false);
   const needlePosRef = useRef<number>(0.15);
   const needleDirRef = useRef<1 | -1>(1);
   const goldCenterRef = useRef<number>(0.5);
@@ -685,6 +691,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setHasSakuraGazebo(
         loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
       );
+      setFreshFishStock(getFreshFishStock());
     };
     syncAll();
     setPhase('idle');
@@ -715,7 +722,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   const handleClose = useCallback(() => {
     if (phaseRef.current === 'cooking' || phaseRef.current === 'cooked') {
-      refundCookingIngredients(recipeRef.current.id);
+      refundCookingIngredients(recipeRef.current.id, usedFreshFishRef.current);
+      usedFreshFishRef.current = false;
+      setFreshFishStock(getFreshFishStock());
       setCoins(getTownHoneyCoins());
       setPhase('idle');
       setLockedGrade(null);
@@ -728,6 +737,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     if (phaseRef.current !== 'idle') return;
     const result = startCookingRecipe(recipeRef.current.id);
     setCoins(result.coinsLeft);
+    setFreshFishStock(getFreshFishStock());
 
     if (!result.ok) {
       soundEngine.playHurt();
@@ -738,6 +748,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         `制作「${recipeRef.current.name}」还差 ${Math.max(1, needed)} 蜜罐币，去种田、钓鱼或先做道实惠小点心吧！`
       );
       return;
+    }
+
+    usedFreshFishRef.current = Boolean(result.usedFreshFish);
+    if (result.usedFreshFish) {
+      showToast(
+        'pantry',
+        '鲜鱼直供生效！',
+        `消耗 1 份鱼塘鲜鱼免除食材费，黄金完美火候区加宽 25%！`
+      );
     }
 
     // Place golden perfect zone smoothly within [0.34, 0.66] for engaging variety
@@ -753,10 +772,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   const handleLiftPot = useCallback(() => {
     if (phaseRef.current !== 'cooking') return;
+    const effectiveGoldW = usedFreshFishRef.current
+      ? Math.min(0.45, recipeRef.current.goldZoneWidth * 1.25)
+      : recipeRef.current.goldZoneWidth;
     const rawGrade = evaluateFireGrade(
       needlePosRef.current,
       goldCenterRef.current,
-      recipeRef.current.goldZoneWidth
+      effectiveGoldW
     );
     const hasRamianGuarantee = getFriendBondInfo('ramian').level >= 5;
     const upgradedByRamian = hasRamianGuarantee && rawGrade === 'ok';
@@ -793,6 +815,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setPhase('idle');
       setLockedGrade(null);
       setRamianUpgradedLastCook(false);
+      usedFreshFishRef.current = false;
 
       const titleTag = outcome.chefTitleUpgraded
         ? ` · 晋升「${outcome.nextChefTitle.title}」！`
@@ -932,6 +955,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
+          const effectiveGoldW = usedFreshFishRef.current
+            ? Math.min(0.45, currentRecipe.goldZoneWidth * 1.25)
+            : currentRecipe.goldZoneWidth;
           drawBrickHearthScene(
             ctx,
             now,
@@ -939,7 +965,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             currentPhase,
             lockedGradeRef.current,
             needlePosRef.current,
-            goldCenterRef.current
+            goldCenterRef.current,
+            effectiveGoldW
           );
 
           // Update & render crisp pixel particles
@@ -1140,15 +1167,22 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               )}
             </span>
 
-            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e0f2fe] px-2 py-0.5 font-bold text-[#0c4a6e]">
+            <span
+              className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e0f2fe] px-2 py-0.5 font-bold text-[#0c4a6e]"
+              title="钓获鱼类自动补充鲜鱼库存，制作海鲜菜谱时免食材费并加宽 25% 完美火候区"
+            >
               <PixelUiIcon name="sparkle" size={12} />
-              <span>鱼塘累计钓获</span>
-              <strong className="font-black tabular-nums">
-                {totalCaughtFish}
+              <span>鲜鱼食材</span>
+              <strong className="font-black tabular-nums text-[#0369a1]">
+                ×{freshFishStock}
               </strong>
-              <span>条</span>
-              <span className="text-[10px] font-bold text-[#0369a1]">
-                ({caughtFishSpeciesCount}/{FISH_SPECIES.length} 种)
+              {isSeafoodRecipe(selectedRecipe.id) && freshFishStock > 0 && (
+                <span className="ml-0.5 border border-[#0369a1] bg-[#0284c7] px-1 text-[10px] font-black text-white">
+                  本菜免单+金区25%
+                </span>
+              )}
+              <span className="hidden text-[10px] font-bold text-[#0369a1] sm:inline">
+                (鱼鉴 {caughtFishSpeciesCount}/{FISH_SPECIES.length})
               </span>
             </span>
           </div>

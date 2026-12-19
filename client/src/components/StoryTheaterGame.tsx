@@ -1575,13 +1575,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <span className="px-plate !h-8 !w-8 justify-center !p-0">
                 <PixelUiIcon name="skull" size={16} />
               </span>
-              <div>
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-black sm:text-base">
                   《{book.title}》死亡图鉴
                 </h3>
-                <p className="text-[11px] text-[var(--px-muted)]">
-                  已收录 {discoveredDeathIds.length} / {allDeaths.length} 种离谱死法（{pct}%）
-                </p>
+                <span className="px-plate !py-0.5 text-xs tabular-nums">
+                  {discoveredDeathIds.length}/{allDeaths.length} ({pct}%)
+                </span>
               </div>
             </div>
             <button

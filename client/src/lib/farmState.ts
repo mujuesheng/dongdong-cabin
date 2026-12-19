@@ -421,7 +421,7 @@ export function getFarmGrowthSummary(
   const safeEarliest = Number.isFinite(earliest) ? earliest : 0;
   const shortLabel =
     readyCount > 0
-      ? `✨ ${readyCount}块已成熟`
+      ?` ${readyCount}块已成熟`
       : `⏳ ${formatDurationZh(safeEarliest)}后熟`;
   return { readyCount, earliestMatureMs: safeEarliest, shortLabel };
 }

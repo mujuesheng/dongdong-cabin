@@ -13,6 +13,7 @@ import {
   crossPollinatePots,
   getFlowerSpeciesById,
   harvestFlowerPot,
+  harvestFlowerPotForFriend,
   loadFlowerGarden,
   plantFlowerInPot,
   previewCrossPollination,
@@ -22,6 +23,12 @@ import {
   type FlowerSpeciesDef,
   type FlowerStage,
 } from '../lib/flowerGarden';
+import {
+  FRIEND_BOND_IDS,
+  FRIEND_BOND_PROFILES,
+  type FriendBondId,
+} from '../lib/friendBonding';
+import { isFriendFavoriteFlower } from '../lib/townGameplayLoop';
 
 export interface FlowerGardenModalProps {
   open: boolean;
@@ -780,6 +787,35 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
     [pushToast]
   );
 
+  const [giftFriendPotIdx, setGiftFriendPotIdx] = useState<number | null>(null);
+
+  const handleGiftFriend = useCallback(
+    (potIdx: number, friendId: FriendBondId) => {
+      const res = harvestFlowerPotForFriend(potIdx, friendId);
+      setGarden(res.state);
+      setGiftFriendPotIdx(null);
+      if (!res.ok) {
+        soundEngine.playClick();
+        pushToast('warn', '暂时无法赠花', res.message);
+        return;
+      }
+      if (res.isFavorite) {
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playHeal();
+      }
+      pushToast(
+        'pet',
+        res.isFavorite
+          ? `${res.friendName}超爱这束花！羁绊 +${res.xpGained}`
+          : `已赠给${res.friendName} · 羁绊 +${res.xpGained}`,
+        res.message,
+        res.species?.rarity
+      );
+    },
+    [pushToast]
+  );
+
   const handleClearPot = useCallback(
     (potIdx: number) => {
       soundEngine.playClick();
@@ -1253,26 +1289,74 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-3 gap-1">
                           <button
                             type="button"
                             onClick={() => handleHarvest(pot.id, 'sell')}
-                            className="px-btn px-btn-accent !px-1.5 !text-[10.5px]"
+                            className="px-btn px-btn-accent !px-1 !text-[10.5px]"
                           >
-                            <PixelUiIcon name="coin" size={12} />
-                            <span>扎花束 +{species.sellCoins}</span>
+                            <PixelUiIcon name="coin" size={11} />
+                            <span>+{species.sellCoins}</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => handleHarvest(pot.id, 'giftPet')}
-                            className="px-btn !px-1.5 !text-[10.5px] !bg-[#e8587a] !bg-none !text-white"
-                            title={`送给萌宠获得 +${species.petXp} XP 与 +${Math.max(2, Math.floor(species.sellCoins * 0.4))} 蜜罐币回礼`}
+                            className="px-btn !px-1 !text-[10.5px] !bg-[#e8587a] !bg-none !text-white"
+                            title={`送给萌宠获得 +${species.petXp} XP`}
                           >
-                            <PixelUiIcon name="heart" size={12} />
-                            <span>赠宠 +{species.petXp}XP</span>
+                            <PixelUiIcon name="heart" size={11} />
+                            <span>赠宠</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setGiftFriendPotIdx((prev) => (prev === pot.id ? null : pot.id))
+                            }
+                            className="px-btn !px-1 !text-[10.5px] !bg-[#7c3aed] !bg-none !text-white"
+                            title="扎成鲜花束赠给 7 位核心亲友，送中偏爱花种获 1.6 倍羁绊 XP！"
+                          >
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>赠亲友</span>
                           </button>
                         </div>
+
+                        {giftFriendPotIdx === pot.id && (
+                          <div className="mt-1.5 border-2 border-[#4c1d95] bg-[#f5f3ff] p-1.5">
+                            <div className="mb-1 flex items-center justify-between text-[10px] font-black text-[#4c1d95]">
+                              <span>选择收花亲友（★ 为偏爱花种）</span>
+                              <button
+                                type="button"
+                                onClick={() => setGiftFriendPotIdx(null)}
+                                className="px-1 text-[#6d28d9] hover:text-black"
+                              >
+                                ×
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {FRIEND_BOND_IDS.map((fid) => {
+                                const fp = FRIEND_BOND_PROFILES[fid];
+                                const fav = isFriendFavoriteFlower(fid, species.id);
+                                return (
+                                  <button
+                                    key={fid}
+                                    type="button"
+                                    onClick={() => handleGiftFriend(pot.id, fid)}
+                                    className={`border px-1.5 py-0.5 text-[10px] font-black transition ${
+                                      fav
+                                        ? 'border-[#d97706] bg-[#fef3c7] text-[#92400e] hover:bg-[#fde68a]'
+                                        : 'border-[#c4b5fd] bg-white text-[#4c1d95] hover:bg-[#ede9fe]'
+                                    }`}
+                                  >
+                                    {fav ? '★ ' : ''}
+                                    {fp.shortName}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

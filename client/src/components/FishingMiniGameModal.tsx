@@ -38,6 +38,7 @@ interface CatchOutcome {
   isPerfect: boolean;
   coinsEarned: number;
   countOwned: number;
+  freshFishAdded: number;
 }
 
 interface WaterBubble {
@@ -900,6 +901,7 @@ export function FishingMiniGameModal({
           isPerfect,
           coinsEarned: res.coinsEarned,
           countOwned: res.meta.caughtFish[species.id] ?? 1,
+          freshFishAdded: res.freshFishAdded,
         });
         // Dazzling catch splash + koi victory shower (gold coins, sakura petals, paw prints, star glints)!
         const isHighRarity =
@@ -1026,14 +1028,9 @@ export function FishingMiniGameModal({
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59]">
               <PixelUiIcon name="compass" size={18} />
             </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                绒溪鱼塘 · 像素垂钓挑战
-              </h2>
-              <p className="text-[11px] font-semibold text-[var(--px-head-fg)]/80 sm:text-xs">
-                按住鼠标 / 空格键 / 触屏让绿条上浮，稳稳套住游动的小鱼即可收竿！
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+              绒溪鱼塘 · 像素垂钓
+            </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -1332,8 +1329,14 @@ export function FishingMiniGameModal({
                             <PixelUiIcon name="honey" size={13} />
                             <span>+{outcome.coinsEarned} 蜜罐币</span>
                           </span>
-                          <span className="text-[11px] font-bold text-[var(--px-muted)]">
-                            累计钓获 ×{outcome.countOwned}
+                          {outcome.freshFishAdded > 0 && (
+                            <span className="inline-flex items-center gap-1 border-2 border-[#0369a1] bg-[#e0f2fe] px-2 py-0.5 text-xs font-black text-[#0c4a6e]">
+                              <PixelUiIcon name="sparkle" size={12} />
+                              <span>+{outcome.freshFishAdded} 鲜鱼入厨</span>
+                            </span>
+                          )}
+                          <span className="text-xs font-bold text-[var(--px-muted)]">
+                            累计 ×{outcome.countOwned}
                           </span>
                         </div>
                       </div>

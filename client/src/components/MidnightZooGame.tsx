@@ -2689,7 +2689,7 @@ export function MidnightZooGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
-      <header className="px-stage-header no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1 overflow-x-auto px-2 py-1 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: 返回 + Single-Icon 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
@@ -2728,19 +2728,15 @@ export function MidnightZooGame({
           </div>
         </div>
 
-        {/* Right: 里世界 + 死局 + 指引 + 提示 + 线索 + 手账 + Mute + 简介 */}
-        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+        {/* Right: 里世界 + 提示 + 手账 + 回放 + 工具菜单 */}
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           {otherworldUnlocked && (
             <button
               type="button"
               onClick={handleToggleOtherworldView}
               aria-pressed={otherworldActive}
               className={`px-btn ${otherworldActive ? 'px-btn-accent' : ''}`}
-              title={
-                otherworldActive
-                  ? '当前处于血藻深渊里世界，点击切回表世界对比场景'
-                  : '当前处于表世界，点击切入血藻深渊里世界对比场景'
-              }
+              title={otherworldActive ? '切回表世界' : '切入血藻深渊里世界'}
             >
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name={otherworldActive ? 'warning' : 'sun'} size={13} />
@@ -2748,30 +2744,6 @@ export function MidnightZooGame({
               </span>
             </button>
           )}
-
-          <div
-            className={`px-plate !text-[10px] ${zooDeathCount > 0 ? '!text-rose-300' : 'opacity-80'}`}
-            title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
-          >
-            <span className="inline-flex items-center gap-1">
-              <PixelUiIcon name="skull" size={13} />
-              <span>{zooDeathCount}/2</span>
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowWayfinder((v) => !v)}
-            aria-pressed={showWayfinder}
-            data-active={showWayfinder}
-            className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
-            title={showWayfinder ? '隐藏画面寻路路标与门廊箭头' : '开启画面寻路路标与门廊箭头'}
-          >
-            <span className="inline-flex items-center gap-1">
-              <PixelUiIcon name="compass" size={13} />
-              <span>指引</span>
-            </span>
-          </button>
 
           <button
             type="button"
@@ -2782,20 +2754,6 @@ export function MidnightZooGame({
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={13} />
               <span>提示</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHints((v) => !v)}
-            aria-pressed={showHints}
-            data-active={showHints}
-            className="px-btn"
-            title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
-          >
-            <span className="inline-flex items-center gap-1">
-              <PixelUiIcon name="notes" size={13} />
-              <span>线索</span>
             </span>
           </button>
 
@@ -2815,30 +2773,61 @@ export function MidnightZooGame({
             variant="mystery"
           />
 
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            className="px-btn px-btn-icon shrink-0"
-            title={muted ? '开启音乐与音效' : '静音'}
-            aria-label={muted ? '开启声音' : '静音'}
-          >
-            {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              clearTimers();
-              cancelCinematicShot(liveRef.current.cinematicCam);
-              setActiveMinigameId(null);
-              pendingMinigameHotspotRef.current = null;
-              setShowBacklog(false);
-              setPhase('lobby');
-            }}
-            className="px-btn shrink-0"
-          >
-            简介
-          </button>
+          <details className="relative z-40">
+            <summary className="px-btn shrink-0 cursor-pointer list-none">
+              <PixelUiIcon name="settings" size={13} />
+              <span>工具</span>
+              <span className="text-[10px] opacity-75">▾</span>
+            </summary>
+            <div className="px-card absolute right-0 mt-1.5 flex w-44 flex-col gap-1 p-2 shadow-xl">
+              <div className="flex items-center justify-between border-b border-[var(--px-card-border)] px-1.5 pb-1.5 text-xs font-bold text-[var(--px-muted)]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="skull" size={12} />
+                  <span>死局收录</span>
+                </span>
+                <span className={zooDeathCount > 0 ? 'text-rose-300' : ''}>{zooDeathCount}/2</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWayfinder((v) => !v)}
+                className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
+              >
+                <span>路径指引</span>
+                <span>{showWayfinder ? '开' : '关'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowHints((v) => !v)}
+                className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
+              >
+                <span>线索框</span>
+                <span>{showHints ? '开' : '关'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMuted((m) => !m)}
+                className="px-btn !justify-start !text-xs"
+              >
+                {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
+                <span>{muted ? '开启声音' : '静音'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearTimers();
+                  cancelCinematicShot(liveRef.current.cinematicCam);
+                  setActiveMinigameId(null);
+                  pendingMinigameHotspotRef.current = null;
+                  setShowBacklog(false);
+                  setPhase('lobby');
+                }}
+                className="px-btn !justify-start !text-xs"
+              >
+                <PixelUiIcon name="guide" size={13} />
+                <span>返回大厅</span>
+              </button>
+            </div>
+          </details>
         </div>
       </header>
 

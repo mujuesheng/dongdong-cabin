@@ -2808,18 +2808,6 @@ export function SnowstormManorGame({
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
             <span className="truncate">{currentActMeta.badge.replace(/^ \s*/,'')}</span>
           </button>
-
-          <span
-            title="16+ 禁忌死局收录进度（宴会厅黑莓毒酒杯 / 书房烟道暗刃 / 壁炉血眼诡异追逐）"
-            className={`px-plate shrink-0 !text-[10px] ${
-              manorDeathCount > 0 ? '!text-rose-300' : 'opacity-80'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1">
-              <PixelUiIcon name="skull" size={13} />
-              <span>{manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
-            </span>
-          </span>
         </div>
 
         {/* Center: Quick 6-Room Interconnected Floor Map Strip (Desktop/Tablet) */}
@@ -2862,25 +2850,12 @@ export function SnowstormManorGame({
           })}
         </div>
 
-        {/* Right: Current Room Tag + Compact Case File + Mute + Lobby */}
-        <div className="flex shrink-0 items-center gap-1">
+        {/* Right: Current Room + 提示 + 手账 + 回放 + 工具菜单 */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <span className="px-plate hidden items-center gap-1 md:inline-flex">
             <PixelUiIcon name="winter" size={13} />
             <span>{currentRoom.name}</span>
           </span>
-
-          <button
-            type="button"
-            onClick={() => setShowWayfinder((v) => !v)}
-            data-active={showWayfinder}
-            className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
-            title={showWayfinder ? '隐藏画面路标与目标指引' : '显示画面路标与目标指引'}
-          >
-            <span className="inline-flex items-center gap-1">
-              <PixelUiIcon name="compass" size={13} />
-              <span>指引</span>
-            </span>
-          </button>
 
           <button
             type="button"
@@ -2891,19 +2866,6 @@ export function SnowstormManorGame({
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={13} />
               <span>提示</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHints((v) => !v)}
-            data-active={showHints}
-            className="px-btn"
-            title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
-          >
-            <span className="inline-flex items-center gap-1">
-              <PixelUiIcon name="notes" size={13} />
-              <span>线索</span>
             </span>
           </button>
 
@@ -2923,34 +2885,63 @@ export function SnowstormManorGame({
             variant="mystery"
           />
 
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            className="px-btn px-btn-icon"
-            title={muted ? '开启音乐与音效' : '静音'}
-            aria-label={muted ? '开启声音' : '静音'}
-          >
-            {muted ? (
-              <VolumeX className="h-3.5 w-3.5 text-rose-300" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              clearTimers();
-              cancelCinematicShot(liveRef.current.cinematicCam);
-              resetHorrorChase(liveRef.current.chase, false);
-              setActiveMinigame(null);
-              setShowBacklog(false);
-              setPhase('lobby');
-            }}
-            className="px-btn"
-          >
-            简介
-          </button>
+          <details className="relative z-40">
+            <summary className="px-btn shrink-0 cursor-pointer list-none">
+              <PixelUiIcon name="settings" size={13} />
+              <span>工具</span>
+              <span className="text-[10px] opacity-75">▾</span>
+            </summary>
+            <div className="px-card absolute right-0 mt-1.5 flex w-44 flex-col gap-1 p-2 shadow-xl">
+              <div className="flex items-center justify-between border-b border-[var(--px-card-border)] px-1.5 pb-1.5 text-xs font-bold text-[var(--px-muted)]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="skull" size={12} />
+                  <span>死局收录</span>
+                </span>
+                <span className={manorDeathCount > 0 ? 'text-rose-300' : ''}>
+                  {manorDeathCount}/{MANOR_DEATH_IDS.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWayfinder((v) => !v)}
+                className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
+              >
+                <span>路径指引</span>
+                <span>{showWayfinder ? '开' : '关'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowHints((v) => !v)}
+                className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
+              >
+                <span>线索框</span>
+                <span>{showHints ? '开' : '关'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMuted((m) => !m)}
+                className="px-btn !justify-start !text-xs"
+              >
+                {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
+                <span>{muted ? '开启声音' : '静音'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearTimers();
+                  cancelCinematicShot(liveRef.current.cinematicCam);
+                  resetHorrorChase(liveRef.current.chase, false);
+                  setActiveMinigame(null);
+                  setShowBacklog(false);
+                  setPhase('lobby');
+                }}
+                className="px-btn !justify-start !text-xs"
+              >
+                <PixelUiIcon name="guide" size={13} />
+                <span>返回大厅</span>
+              </button>
+            </div>
+          </details>
         </div>
       </header>
 

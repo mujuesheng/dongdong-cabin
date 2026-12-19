@@ -362,18 +362,13 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="mail" size={18} />
             </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                  东东小屋 · 像素明信片访客留言板
-                </h2>
-                <span className="px-plate text-xs">
-                  {entries.length} 张明信片
-                </span>
-              </div>
-              <p className="text-[11px] font-semibold text-[var(--px-head-fg)]/80 sm:text-xs">
-                写下一张温暖的像素明信片，用木图钉永久钉在东东小屋的软木墙上吧！
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+                访客留言板
+              </h2>
+              <span className="px-plate text-xs">
+                {entries.length} 张明信片
+              </span>
             </div>
           </div>
 

@@ -11,7 +11,7 @@
  */
 
 import { EDITION } from './editionConfig';
-import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta } from './townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta, type RarityTier } from './townEconomy';
 import { COOKING_RECIPES, loadCookingState, type CookingRecipeDef } from './townCooking';
 import {
   FRIEND_BOND_CHANGED_EVENT,
@@ -379,6 +379,8 @@ export const TOWN_PROSPERITY_PROJECTS: readonly ProsperityProjectDef[] = [
 export interface GameplayLoopState {
   /** Pantry stock of cooked dish IDs available for Dungeon Meal Buffs or Friend Gifting. */
   dishPantry: Record<string, number>;
+  /** Fresh fish ingredient count earned from pond fishing — waives seafood recipe cost & widens Perfect Fire zone! */
+  freshFishStock: number;
   /** Currently equipped Pre-Run Dungeon Meal Buff (consumed when starting a dungeon run). */
   equippedMealBuffId: DungeonMealBuffId | null;
   equippedMealRecipeName: string | null;
@@ -392,6 +394,7 @@ export interface GameplayLoopState {
 
 const DEFAULT_LOOP_STATE: GameplayLoopState = {
   dishPantry: {},
+  freshFishStock: 0,
   equippedMealBuffId: null,
   equippedMealRecipeName: null,
   builtProjects: [],
@@ -414,6 +417,10 @@ export function loadGameplayLoopState(): GameplayLoopState {
     const parsed = raw ? (JSON.parse(raw) as Partial<GameplayLoopState>) : null;
     const state: GameplayLoopState = {
       dishPantry: parsed?.dishPantry && typeof parsed.dishPantry === 'object' ? { ...parsed.dishPantry } : {},
+      freshFishStock:
+        typeof parsed?.freshFishStock === 'number' && Number.isFinite(parsed.freshFishStock)
+          ? Math.max(0, Math.floor(parsed.freshFishStock))
+          : 0,
       equippedMealBuffId: parsed?.equippedMealBuffId ?? null,
       equippedMealRecipeName: parsed?.equippedMealRecipeName ?? null,
       builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
@@ -446,6 +453,138 @@ export function saveGameplayLoopState(state: GameplayLoopState): void {
   } catch {
     // ignore storage quota errors
   }
+}
+
+/** Seafood recipes that can consume pond-caught fresh fish for free cooking + 25% wider Perfect zone. */
+export const SEAFOOD_RECIPE_IDS: ReadonlySet<string> = new Set([
+  'pan_fried_crucian',
+  'stardew_koi_sushi',
+  'onsen_seafood_hotpot',
+]);
+
+export function isSeafoodRecipe(recipeId: string): boolean {
+  return SEAFOOD_RECIPE_IDS.has(recipeId);
+}
+
+export function getFreshFishStock(): number {
+  return loadGameplayLoopState().freshFishStock;
+}
+
+export function addFreshFishStock(qty = 1): number {
+  const safeQty = Math.max(0, Math.floor(qty));
+  const st = loadGameplayLoopState();
+  if (safeQty <= 0) return st.freshFishStock;
+  st.freshFishStock = Math.min(999, st.freshFishStock + safeQty);
+  saveGameplayLoopState(st);
+  return st.freshFishStock;
+}
+
+export function consumeFreshFishForCooking(recipeId: string): boolean {
+  if (!SEAFOOD_RECIPE_IDS.has(recipeId)) return false;
+  const st = loadGameplayLoopState();
+  if (st.freshFishStock <= 0) return false;
+  st.freshFishStock -= 1;
+  saveGameplayLoopState(st);
+  return true;
+}
+
+/** 7 Core Friends' favorite flower species & custom floral replies. */
+export const FRIEND_FAVORITE_FLOWERS: Readonly<
+  Record<FriendBondId, { speciesIds: readonly string[]; flowerLanguage: string }>
+> = {
+  dongdong: {
+    speciesIds: ['amber_sunflower', 'celestial_crown'],
+    flowerLanguage: '向阳而生的暖光，正好摆在小屋客厅窗台最显眼的位置！',
+  },
+  cuicuisha: {
+    speciesIds: ['bluebell', 'crystal_orchid'],
+    flowerLanguage: '清凉剔透的海洋蓝！摆在游艺机台旁打榜手感都变丝滑了！',
+  },
+  mingsu: {
+    speciesIds: ['star_lavender', 'night_rose'],
+    flowerLanguage: '沉静又神秘的星夜香气……很适合深夜推演卷宗时提神。',
+  },
+  xiaoyu: {
+    speciesIds: ['tulip_red', 'rainbow_glass'],
+    flowerLanguage: '炽烈又耀眼的色彩！拿去酿成花露，酒馆今晚头牌就是它！',
+  },
+  ramian: {
+    speciesIds: ['daisy_sun', 'mint_clover'],
+    flowerLanguage: '清新又治愈的田园花香，连熬汤的锅气都变得更温柔啦！',
+  },
+  rf_cui: {
+    speciesIds: ['lily_moon', 'night_rose'],
+    flowerLanguage: '月光与星辉交织的魔力波动……用来做魔法阵媒介再合适不过！',
+  },
+  lingxun: {
+    speciesIds: ['sakura_lotus', 'bluebell'],
+    flowerLanguage: '像极了海风吹过樱花渡口的气息，我会把它夹进航海日志里珍藏。',
+  },
+};
+
+export function isFriendFavoriteFlower(friendId: FriendBondId, speciesId: string): boolean {
+  return FRIEND_FAVORITE_FLOWERS[friendId]?.speciesIds.includes(speciesId) ?? false;
+}
+
+/** Gift a freshly harvested greenhouse flower bouquet directly to one of the 7 core friends. */
+export function giftFlowerBouquetToFriend(
+  friendId: FriendBondId,
+  speciesId: string,
+  speciesName: string,
+  rarity: RarityTier
+): {
+  ok: boolean;
+  isFavorite: boolean;
+  xpGained: number;
+  reply: string;
+  friendName: string;
+} {
+  const profile = FRIEND_BOND_PROFILES[friendId];
+  if (!profile) {
+    return { ok: false, isFavorite: false, xpGained: 0, reply: '未找到对应的亲友。', friendName: '' };
+  }
+  const baseXpByRarity: Record<RarityTier, number> = {
+    common: 60,
+    rare: 95,
+    epic: 135,
+    legendary: 185,
+  };
+  const isFavorite = isFriendFavoriteFlower(friendId, speciesId);
+  const st = loadGameplayLoopState();
+  const garlandMult = st.builtProjects.includes('starlight_garland') ? 1.2 : 1;
+  const xpGained = Math.round(
+    (baseXpByRarity[rarity] ?? 60) * (isFavorite ? 1.6 : 1) * garlandMult
+  );
+
+  const bondState = loadFriendBondState();
+  const prevRec = bondState[friendId] ?? { xp: 0, giftsGiven: 0 };
+  bondState[friendId] = {
+    ...prevRec,
+    xp: prevRec.xp + xpGained,
+    giftsGiven: prevRec.giftsGiven + 1,
+    lastGiftAt: Date.now(),
+  };
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(FRIEND_BOND_STORAGE_KEY, JSON.stringify(bondState));
+    } catch {
+      // ignore storage quota errors
+    }
+    window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT));
+  }
+
+  const floralNote = FRIEND_FAVORITE_FLOWERS[friendId]?.flowerLanguage ?? '';
+  const reply = isFavorite
+    ? `哇！！竟然是我最喜欢的「${speciesName}」！${floralNote}（偏爱花束 · 羁绊 +${xpGained}）`
+    : `谢谢你亲手在阳光花房培育的「${speciesName}」花束，香气好治愈！（羁绊 +${xpGained}）`;
+
+  return {
+    ok: true,
+    isFavorite,
+    xpGained,
+    reply,
+    friendName: profile.shortName,
+  };
 }
 
 /** Called when cooking succeeds to add a shareable bento / gift dish into the pantry. */

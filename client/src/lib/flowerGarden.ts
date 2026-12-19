@@ -19,6 +19,8 @@ import {
   loadPetBondState,
   savePetBondState,
 } from './petBonding';
+import { giftFlowerBouquetToFriend } from './townGameplayLoop';
+import type { FriendBondId } from './friendBonding';
 
 // ---------------------------------------------------------------------------
 // 1. Storage Key & Core Types
@@ -1280,6 +1282,71 @@ export function harvestFlowerPot(
     message: petLeveledUp
       ? ` 萌宠收到「${species.emoji} ${species.name}」花束开心转圈！好感 +${species.petXp} XP，升至 Lv.${afterInfo.level}「${afterInfo.title}」！（附赠 +${totalCoinsEarned} 蜂蜜币）`
       : ` 萌宠嗅着「${species.emoji} ${species.name}」花束蹭了蹭你！好感 +${species.petXp} XP，并叼回 +${petThankCoins} 蜂蜜币 幸运币！`,
+  };
+}
+
+export interface HarvestFlowerForFriendResult {
+  readonly ok: boolean;
+  readonly state: FlowerGardenState;
+  readonly species?: FlowerSpeciesDef;
+  readonly friendName: string;
+  readonly isFavorite: boolean;
+  readonly xpGained: number;
+  readonly message: string;
+}
+
+/**
+ * Harvests a blooming pot (`stage === 3`) and gifts the bouquet directly to one of the 7 core friends
+ * for massive Bond XP (×1.6 if matching the friend's favorite flower) + custom floral reply!
+ */
+export function harvestFlowerPotForFriend(
+  potIdx: number,
+  friendId: FriendBondId
+): HarvestFlowerForFriendResult {
+  const state = loadFlowerGarden();
+  if (potIdx < 0 || potIdx >= FLOWER_POT_COUNT) {
+    return { ok: false, state, friendName: '', isFavorite: false, xpGained: 0, message: '花盆编号无效。' };
+  }
+  const pot = state.pots[potIdx];
+  const species = getFlowerSpeciesById(pot.speciesId);
+  if (!species || pot.stage !== 3) {
+    return {
+      ok: false,
+      state,
+      species,
+      friendName: '',
+      isFavorite: false,
+      xpGained: 0,
+      message: '请等花卉盛放后再扎束赠予亲友哦！',
+    };
+  }
+
+  const nextPots = state.pots.map((p, idx) =>
+    idx === potIdx ? createEmptyPot(idx) : p
+  );
+  const nextDiscovered = state.discovered.includes(species.id)
+    ? state.discovered
+    : [...state.discovered, species.id];
+
+  const nextState = saveFlowerGarden({
+    pots: nextPots,
+    discovered: nextDiscovered,
+    bouquetsCrafted: state.bouquetsCrafted + 1,
+    harvested: {
+      ...state.harvested,
+      [species.id]: (state.harvested[species.id] ?? 0) + 1,
+    },
+  });
+
+  const giftRes = giftFlowerBouquetToFriend(friendId, species.id, species.name, species.rarity);
+  return {
+    ok: giftRes.ok,
+    state: nextState,
+    species,
+    friendName: giftRes.friendName,
+    isFavorite: giftRes.isFavorite,
+    xpGained: giftRes.xpGained,
+    message: giftRes.reply,
   };
 }
 

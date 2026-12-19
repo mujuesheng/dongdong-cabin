@@ -22,6 +22,8 @@ import {
 } from './petBonding';
 import {
   addDishToPantry,
+  addFreshFishStock,
+  consumeFreshFishForCooking,
   getActiveFriendPerks,
   loadGameplayLoopState,
 } from './townGameplayLoop';
@@ -110,6 +112,8 @@ export interface StartCookingResult {
   readonly recipe?: CookingRecipeDef;
   readonly coinsSpent: number;
   readonly coinsLeft: number;
+  /** True when pond-caught fresh fish waived ingredient coins & widened Perfect Fire zone by 25%. */
+  readonly usedFreshFish?: boolean;
 }
 
 export interface CookOutcomeResult {
@@ -150,7 +154,7 @@ export interface CookOutcomeResult {
 export const COOK_GRADE_META: Readonly<Record<CookGrade, CookGradeMeta>> = {
   perfect: {
     grade: 'perfect',
-    label: '✨ 完美三星 1.45×',
+    label: '完美三星 1.45×',
     shortLabel: '完美三星',
     stars: 3,
     sellMultiplier: 1.45,
@@ -162,7 +166,7 @@ export const COOK_GRADE_META: Readonly<Record<CookGrade, CookGradeMeta>> = {
   },
   good: {
     grade: 'good',
-    label: '👍 美味二星 1.15×',
+    label: '美味二星 1.15×',
     shortLabel: '美味二星',
     stars: 2,
     sellMultiplier: 1.15,
@@ -174,7 +178,7 @@ export const COOK_GRADE_META: Readonly<Record<CookGrade, CookGradeMeta>> = {
   },
   ok: {
     grade: 'ok',
-    label: '🍲 合格一星 1.0×',
+    label: '合格一星 1.0×',
     shortLabel: '合格一星',
     stars: 1,
     sellMultiplier: 1.0,
@@ -196,7 +200,7 @@ const RARITY_CHEF_XP_BASE: Readonly<Record<RarityTier, number>> = {
 const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   {
     title: '暖炉见习厨师',
-    emoji: '🥄',
+    emoji: '◆',
     minCooked: 0,
     nextThreshold: 3,
     badgeBg: '#fef9c3',
@@ -205,7 +209,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '铜锅家常主厨',
-    emoji: '🍳',
+    emoji: '◆',
     minCooked: 3,
     nextThreshold: 8,
     badgeBg: '#ffedd5',
@@ -214,7 +218,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '绒谷风味名厨',
-    emoji: '🥘',
+    emoji: '◆',
     minCooked: 8,
     nextThreshold: 16,
     badgeBg: '#fce7f3',
@@ -223,7 +227,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '黄金火候大厨',
-    emoji: '👨‍🍳',
+    emoji: '‍',
     minCooked: 16,
     nextThreshold: 28,
     badgeBg: '#ede9fe',
@@ -232,7 +236,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '东东御膳食神',
-    emoji: '👑',
+    emoji: '◆',
     minCooked: 28,
     nextThreshold: null,
     badgeBg: '#fef3c7',
@@ -268,7 +272,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'strawberry_daifuku',
     name: '草莓奶油大福',
-    emoji: '🍓',
+    emoji: '◆',
     rarity: 'common',
     ingredientCost: 6,
     baseSellCoins: 14,
@@ -283,7 +287,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'tricolor_dango',
     name: '三色焦糖烤团子',
-    emoji: '🍡',
+    emoji: '◆',
     rarity: 'common',
     ingredientCost: 7,
     baseSellCoins: 16,
@@ -298,7 +302,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'pan_fried_crucian',
     name: '香煎小溪鲫鱼',
-    emoji: '🐟',
+    emoji: '◆',
     rarity: 'common',
     ingredientCost: 9,
     baseSellCoins: 20,
@@ -315,7 +319,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'honey_butter_croissant',
     name: '蜂蜜黄油可颂',
-    emoji: '🥐',
+    emoji: '◆',
     rarity: 'rare',
     ingredientCost: 11,
     baseSellCoins: 25,
@@ -330,7 +334,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'fox_tonkotsu_ramen',
     name: '狐狸秘制豚骨拉面',
-    emoji: '🍜',
+    emoji: '◆',
     rarity: 'rare',
     ingredientCost: 14,
     baseSellCoins: 32,
@@ -345,7 +349,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'golden_pumpkin_soup',
     name: '黄金南瓜奶油浓汤',
-    emoji: '🎃',
+    emoji: '◆',
     rarity: 'rare',
     ingredientCost: 15,
     baseSellCoins: 35,
@@ -360,7 +364,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'uji_matcha_sakura_cake',
     name: '宇治抹茶樱花糕',
-    emoji: '🍵',
+    emoji: '◆',
     rarity: 'rare',
     ingredientCost: 17,
     baseSellCoins: 39,
@@ -377,7 +381,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'stardew_koi_sushi',
     name: '绒溪锦鲤寿司拼盘',
-    emoji: '🍣',
+    emoji: '◆',
     rarity: 'epic',
     ingredientCost: 21,
     baseSellCoins: 48,
@@ -392,7 +396,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'moon_blueberry_pancake',
     name: '月光蓝莓松饼塔',
-    emoji: '🫐',
+    emoji: '◆',
     rarity: 'epic',
     ingredientCost: 24,
     baseSellCoins: 55,
@@ -407,7 +411,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'onsen_seafood_hotpot',
     name: '温泉极品海鲜锅',
-    emoji: '🍲',
+    emoji: '◆',
     rarity: 'epic',
     ingredientCost: 27,
     baseSellCoins: 62,
@@ -424,7 +428,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'rainbow_radish_souffle',
     name: '彩虹萝卜舒芙蕾',
-    emoji: '🌈',
+    emoji: '◆',
     rarity: 'legendary',
     ingredientCost: 31,
     baseSellCoins: 70,
@@ -439,7 +443,7 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
   {
     id: 'celestial_fox_bento',
     name: '星穹九尾御膳盒',
-    emoji: '👑',
+    emoji: '◆',
     rarity: 'legendary',
     ingredientCost: 35,
     baseSellCoins: 78,
@@ -624,6 +628,15 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
       coinsLeft: currentCoins,
     };
   }
+  if (consumeFreshFishForCooking(recipeId)) {
+    return {
+      ok: true,
+      recipe,
+      coinsSpent: 0,
+      coinsLeft: currentCoins,
+      usedFreshFish: true,
+    };
+  }
   if (currentCoins < recipe.ingredientCost) {
     return {
       ok: false,
@@ -639,15 +652,20 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
     recipe,
     coinsSpent: recipe.ingredientCost,
     coinsLeft,
+    usedFreshFish: false,
   };
 }
 
 /**
- * Refunds ingredient cost if the player cancels an active stove cook cleanly.
+ * Refunds ingredient cost (or fresh fish stock) if the player cancels an active stove cook cleanly.
  */
-export function refundCookingIngredients(recipeId: string): number {
+export function refundCookingIngredients(recipeId: string, usedFreshFish = false): number {
   const recipe = getCookingRecipeById(recipeId);
   if (!recipe) return getTownHoneyCoins();
+  if (usedFreshFish) {
+    addFreshFishStock(1);
+    return getTownHoneyCoins();
+  }
   return addTownHoneyCoins(recipe.ingredientCost);
 }
 

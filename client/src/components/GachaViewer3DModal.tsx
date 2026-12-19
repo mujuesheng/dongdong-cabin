@@ -2151,14 +2151,9 @@ export function GachaViewer3DModal({
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
               <PixelUiIcon name="cube3d" size={18} />
             </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-sm font-black tracking-wide text-amber-100 sm:text-base">
-                3D 福瑞手办 &amp; 角色展示台
-              </h2>
-              <p className="truncate text-[11px] text-purple-200/80">
-                WebGL 实时渲染 · 360° 交互转盘 · 灯光棚切换
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black tracking-wide text-amber-100 sm:text-lg">
+              3D 手办展示台
+            </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">

@@ -1086,10 +1086,34 @@ export interface FishCatchResult {
   isNew: boolean;
   coinsEarned: number;
   coinsTotal: number;
+  freshFishAdded: number;
+}
+
+function addFreshFishStockDirect(qty: number): number {
+  const safeQty = Math.max(0, Math.floor(qty));
+  if (safeQty <= 0 || typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    const raw = window.localStorage.getItem('furry_town_gameplay_loop_v1');
+    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    const cur =
+      typeof parsed?.freshFishStock === 'number' && Number.isFinite(parsed.freshFishStock)
+        ? Math.max(0, Math.floor(parsed.freshFishStock))
+        : 0;
+    const next = Math.min(999, cur + safeQty);
+    window.localStorage.setItem(
+      'furry_town_gameplay_loop_v1',
+      JSON.stringify({ ...parsed, freshFishStock: next })
+    );
+    window.dispatchEvent(new CustomEvent('furrytown:gameplay-loop-changed'));
+    return safeQty;
+  } catch {
+    return 0;
+  }
 }
 
 /**
- * Records a caught fish in the Town Codex and adds its Honey Coin reward (plus any `bonusCoins`).
+ * Records a caught fish in the Town Codex, stocks Fresh Fish for the Pixel Kitchen,
+ * and adds its Honey Coin reward (plus any `bonusCoins`).
  */
 export function recordFishCatch(fishId: string, bonusCoins = 0): FishCatchResult {
   const meta = loadTownMeta();
@@ -1103,6 +1127,10 @@ export function recordFishCatch(fishId: string, bonusCoins = 0): FishCatchResult
   };
   saveTownMeta(meta);
 
+  const freshFishQty =
+    species?.rarity === 'legendary' || species?.rarity === 'epic' ? 2 : 1;
+  const freshFishAdded = addFreshFishStockDirect(freshFishQty);
+
   const safeBonus = Number.isFinite(bonusCoins) ? Math.max(0, Math.floor(bonusCoins)) : 0;
   const coinsEarned = (species?.coins ?? 0) + safeBonus;
   const coinsTotal = addTownHoneyCoins(coinsEarned);
@@ -1113,6 +1141,7 @@ export function recordFishCatch(fishId: string, bonusCoins = 0): FishCatchResult
     isNew,
     coinsEarned,
     coinsTotal,
+    freshFishAdded,
   };
 }
 

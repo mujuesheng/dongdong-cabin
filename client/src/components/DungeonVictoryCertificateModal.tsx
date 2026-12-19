@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { RARITY_META } from '../lib/furryWeapons';
-import { getRelicDef } from '../lib/dungeonRelics';
+import { computeActiveRelicSynergies, getRelicDef } from '../lib/dungeonRelics';
 import { BINDING_MAP, resolveBindingRules } from '../lib/dungeonBindings';
 import type { TalentKey } from './InstructorUpgradeModal';
 import {
@@ -28,6 +28,8 @@ export interface DungeonVictoryCertificateModalProps {
   allRecords: DungeonClearRecord[];
   /** True when opened right after lifting the 3-6 trophy; false when browsing Hall of Fame */
   isFreshVictory?: boolean;
+  /** Instantly starts another run with the same class & bindings */
+  onQuickReplay?: () => void;
   /** Returns straight to the Cabin interior after celebration */
   onReturnToCabin?: () => void;
   /** Optional close handler when browsing historical clear certificates */
@@ -38,6 +40,7 @@ export function DungeonVictoryCertificateModal({
   currentRecord,
   allRecords,
   isFreshVictory = false,
+  onQuickReplay,
   onReturnToCabin,
   onClose,
 }: DungeonVictoryCertificateModalProps) {
@@ -342,22 +345,46 @@ export function DungeonVictoryCertificateModal({
                 羁绊圣物 ({activeRecord.relicIds.length})
               </div>
               {activeRecord.relicIds.length === 0 ? (
-                <div className="text-[11px] text-[var(--px-muted)]">本局未拾取圣物</div>
+                <div className="text-xs text-[var(--px-muted)]">本局未拾取圣物</div>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {activeRecord.relicIds.map((rid) => {
-                    const r = getRelicDef(rid);
-                    return (
-                      <span
-                        key={rid}
-                        title={r.desc}
-                        className="px-plate text-[10px] text-violet-200"
-                      >
-                        <span>{r.emoji}</span>
-                        <span>{r.name}</span>
-                      </span>
-                    );
-                  })}
+                <div className="space-y-2">
+                  {computeActiveRelicSynergies(activeRecord.relicIds).some((s) => s.activeTier > 0) && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {computeActiveRelicSynergies(activeRecord.relicIds)
+                        .filter((s) => s.activeTier > 0)
+                        .map((syn) => (
+                          <span
+                            key={syn.id}
+                            title={syn.activeDesc}
+                            style={{
+                              backgroundColor: syn.meta.badgeBg,
+                              borderColor: syn.meta.badgeBorder,
+                              color: syn.meta.badgeText,
+                            }}
+                            className="inline-flex items-center gap-1 border px-2 py-0.5 text-xs font-black"
+                          >
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>
+                              {syn.meta.name} {syn.activeTier}件
+                            </span>
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeRecord.relicIds.map((rid) => {
+                      const r = getRelicDef(rid);
+                      return (
+                        <span
+                          key={rid}
+                          title={r.desc}
+                          className="px-plate text-xs text-violet-200"
+                        >
+                          <span>{r.name}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -370,7 +397,20 @@ export function DungeonVictoryCertificateModal({
             <PixelUiIcon name="trophy" size={14} />
             <span>累计通关 {records.length} 次 · 已永久刻碑</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onQuickReplay && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSecretUnlock();
+                  onQuickReplay();
+                }}
+                className="px-btn px-btn-accent px-4 py-2 text-xs"
+              >
+                <PixelUiIcon name="play" size={14} />
+                <span>同职业再来一局</span>
+              </button>
+            )}
             {!isFreshVictory && onClose && (
               <button
                 type="button"
@@ -390,11 +430,11 @@ export function DungeonVictoryCertificateModal({
                   soundEngine.playClick();
                   onReturnToCabin();
                 }}
-                className="px-btn px-btn-accent px-4 py-2 text-xs"
+                className={`px-btn px-4 py-2 text-xs ${onQuickReplay ? '' : 'px-btn-accent'}`}
               >
                 <PixelUiIcon name="door" size={15} />
                 <span>
-                  {EDITION.isPureGame ? '举杯凯旋 · 返回福瑞小镇' : '举杯凯旋 · 返回东东的小屋'}
+                  {EDITION.isPureGame ? '返回福瑞小镇' : '返回东东的小屋'}
                 </span>
               </button>
             )}

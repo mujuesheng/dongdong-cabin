@@ -132,7 +132,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '绒森古林',
     enName: 'Fluffwood Glade',
-    emoji: '🌲',
+    emoji: '◆',
     backdropStyle: 'forest',
     legacyTheme: 'forestRuins',
     palette: {
@@ -156,7 +156,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'easter_rabbit_king',
-        name: '🐰 彩蛋兔王',
+        name: '彩蛋兔王',
         subtitle: '绒森庆典暴君 · 彩蛋轰炸',
         archetype: 'rabbit',
         primaryColor: '#f8fafc',
@@ -167,7 +167,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'furious_treant',
-        name: '🌳 狂暴古树精',
+        name: '狂暴古树精',
         subtitle: '千年圣木化身 · 荆棘重击',
         archetype: 'treant',
         primaryColor: '#5c3a21',
@@ -178,7 +178,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'forest_wolf_king',
-        name: '🐺 森林狼王',
+        name: '森林狼王',
         subtitle: '翡翠群狼之主 · 古藤战斧',
         archetype: 'beast',
         primaryColor: '#166534',
@@ -194,7 +194,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '遗忘古寺',
     enName: 'Forgotten Sun Temple',
-    emoji: '🏛️',
+    emoji: '◆',
     backdropStyle: 'temple',
     legacyTheme: 'forestRuins',
     palette: {
@@ -218,7 +218,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'ancient_stone_golem',
-        name: '🗿 远古石巨人',
+        name: '远古石巨人',
         subtitle: '铭文守卫巨像 · 震地巨拳',
         archetype: 'golem',
         primaryColor: '#78716c',
@@ -229,7 +229,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'sun_high_priest',
-        name: '🧙‍♂️ 太阳大祭司',
+        name: '‍ 太阳大祭司',
         subtitle: '炽日神谕使 · 烈阳星环',
         archetype: 'priest',
         primaryColor: '#b45309',
@@ -245,7 +245,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '极地雪原',
     enName: 'Frostbite Tundra',
-    emoji: '❄️',
+    emoji: '◆',
     backdropStyle: 'snow',
     legacyTheme: 'crystal',
     palette: {
@@ -269,7 +269,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'blizzard_yeti_king',
-        name: '⛄ 暴雪雪人王',
+        name: '暴雪雪人王',
         subtitle: '冻土巨兽之王 · 冰雹怒吼',
         archetype: 'beast',
         primaryColor: '#e2e8f0',
@@ -280,7 +280,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'frost_tail_fox_general',
-        name: '🦊 霜尾雪狐大将',
+        name: '霜尾雪狐大将',
         subtitle: '极地银狐统帅 · 霜刃冰雨',
         archetype: 'queen',
         primaryColor: '#bae6fd',
@@ -291,7 +291,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'glacier_sentinel_golem',
-        name: '🧊 冰晶哨兵巨像',
+        name: '冰晶哨兵巨像',
         subtitle: '永冻核能傀儡 · 极寒激光',
         archetype: 'golem',
         primaryColor: '#0284c7',
@@ -307,7 +307,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '荧光菌林',
     enName: 'Luminous Mycelium',
-    emoji: '🍄',
+    emoji: '◆',
     backdropStyle: 'fungal',
     legacyTheme: 'fungal',
     palette: {
@@ -331,7 +331,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'toxic_mega_shroom',
-        name: '🍄 剧毒巨菌王',
+        name: '剧毒巨菌王',
         subtitle: '深窟菌毯主宰 · 毒雾弹幕',
         archetype: 'treant',
         primaryColor: '#7e22ce',
@@ -342,7 +342,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'glowing_spore_queen',
-        name: '🦋 幽光孢子后',
+        name: '幽光孢子后',
         subtitle: '荧光飞蛾女皇 · 幻光蝶阵',
         archetype: 'queen',
         primaryColor: '#14b8a6',
@@ -358,7 +358,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '迷雾毒沼',
     enName: 'Miasma Mire',
-    emoji: '🌿',
+    emoji: '◆',
     backdropStyle: 'swamp',
     legacyTheme: 'fungal',
     palette: {
@@ -382,7 +382,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'swamp_giant_frog_king',
-        name: '🐸 沼泽巨蛙王',
+        name: '沼泽巨蛙王',
         subtitle: '毒液池塘霸主 · 飞舌毒爆',
         archetype: 'beast',
         primaryColor: '#4d7c0f',
@@ -393,7 +393,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'croc_armor_commander',
-        name: '🐊 鳄甲统领',
+        name: '鳄甲统领',
         subtitle: '沼泽铁鳞猎手 · 裂地尾斩',
         archetype: 'beast',
         primaryColor: '#166534',
@@ -409,7 +409,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '甜心糖果镇',
     enName: 'Sugarplum Town',
-    emoji: '🍬',
+    emoji: '◆',
     backdropStyle: 'candy',
     legacyTheme: 'crystal',
     palette: {
@@ -433,7 +433,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'cream_cake_golem',
-        name: '🍰 奶油蛋糕魔像',
+        name: '奶油蛋糕魔像',
         subtitle: '草莓糖霜巨怪 · 奶油重压',
         archetype: 'golem',
         primaryColor: '#fff1f2',
@@ -444,7 +444,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'gummy_bear_overlord',
-        name: '🐻 软糖熊霸主',
+        name: '软糖熊霸主',
         subtitle: '弹力糖果暴君 · 彩虹冲击',
         archetype: 'beast',
         primaryColor: '#f43f5e',
@@ -460,7 +460,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '樱花狐社',
     enName: 'Sakura Kitsune Shrine',
-    emoji: '🌸',
+    emoji: '◆',
     backdropStyle: 'sakura',
     legacyTheme: 'forestRuins',
     palette: {
@@ -484,7 +484,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'crimson_sakura_kitsune',
-        name: '🦊 绯樱九尾巫女',
+        name: '绯樱九尾巫女',
         subtitle: '狐社灵巫 · 樱吹雪狐火',
         archetype: 'queen',
         primaryColor: '#f43f5e',
@@ -495,7 +495,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'windchime_blade_saint',
-        name: '🎐 风铃剑圣',
+        name: '风铃剑圣',
         subtitle: '落樱流宗师 · 绯樱居合斩',
         archetype: 'overlord',
         primaryColor: '#be123c',
@@ -511,7 +511,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 1,
     name: '隐藏·像素积木屋',
     enName: 'Secret: Pixel Toybox',
-    emoji: '✨',
+    emoji: '◆',
     isSecret: true,
     backdropStyle: 'toybox',
     legacyTheme: 'pathOfPain',
@@ -536,7 +536,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'giant_teddy_mech',
-        name: '🧸 巨型泰迪机甲',
+        name: '巨型泰迪机甲',
         subtitle: '发条毛绒重装 · 纽扣导弹',
         archetype: 'golem',
         primaryColor: '#b45309',
@@ -547,7 +547,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'dice_magician',
-        name: '🎲 骰子魔术师',
+        name: '骰子魔术师',
         subtitle: '概率戏法大师 · 六面幻弹',
         archetype: 'priest',
         primaryColor: '#f8fafc',
@@ -567,7 +567,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '暗影骑士堡',
     enName: 'Shadowknight Citadel',
-    emoji: '🏰',
+    emoji: '◆',
     backdropStyle: 'castle',
     legacyTheme: 'pathOfPain',
     palette: {
@@ -591,7 +591,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'grand_knight_captain',
-        name: '⚔️ 大骑士长',
+        name: '大骑士长',
         subtitle: '暗影团长 · 十字裂空斩',
         archetype: 'overlord',
         primaryColor: '#475569',
@@ -602,7 +602,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'dark_twinblade_wolf',
-        name: '🛡️ 暗黑双刃狼卫',
+        name: '暗黑双刃狼卫',
         subtitle: '御前狂狼骑士 · 幽影旋刃',
         archetype: 'beast',
         primaryColor: '#1e293b',
@@ -613,7 +613,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'phantom_throne_lord',
-        name: '👑 幽灵王座领主',
+        name: '幽灵王座领主',
         subtitle: '古堡幽魂之王 · 苍焰箭雨',
         archetype: 'priest',
         primaryColor: '#312e81',
@@ -629,7 +629,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '紫晶矿窟',
     enName: 'Amethyst Crystal Cavern',
-    emoji: '💎',
+    emoji: '◆',
     backdropStyle: 'crystal',
     legacyTheme: 'crystal',
     palette: {
@@ -653,7 +653,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'crystal_giant_crab',
-        name: '🦀 水晶巨蟹王',
+        name: '水晶巨蟹王',
         subtitle: '矿脉甲壳霸主 · 晶刺连射',
         archetype: 'golem',
         primaryColor: '#9333ea',
@@ -664,7 +664,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'crystal_wing_queen',
-        name: '🦋 晶翼女皇',
+        name: '晶翼女皇',
         subtitle: '棱镜织梦圣母 · 虹光散射',
         archetype: 'queen',
         primaryColor: '#ec4899',
@@ -680,7 +680,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '奇幻学院·晚自习',
     enName: 'Arcane Academy: Night Study',
-    emoji: '🏫',
+    emoji: '◆',
     backdropStyle: 'school',
     legacyTheme: 'pathOfPain',
     palette: {
@@ -704,7 +704,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'chalk_storm_homeroom',
-        name: '📚 粉笔风暴班主任',
+        name: '粉笔风暴班主任',
         subtitle: '后窗凝视者 · 精准粉笔弹',
         archetype: 'priest',
         primaryColor: '#1e3a8a',
@@ -726,7 +726,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'final_exam_golem',
-        name: '📝 期末试卷魔像',
+        name: '期末试卷魔像',
         subtitle: '五年模拟集合体 · 红叉轰炸',
         archetype: 'golem',
         primaryColor: '#f1f5f9',
@@ -742,7 +742,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '深夜写字楼·996大厦',
     enName: 'Midnight 996 Tower',
-    emoji: '🏢',
+    emoji: '◆',
     backdropStyle: 'office',
     legacyTheme: 'pathOfPain',
     palette: {
@@ -766,7 +766,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'caffeine_berserk_director',
-        name: '☕ 咖啡因狂暴总监',
+        name: '咖啡因狂暴总监',
         subtitle: '美式浓缩驱动 · 需求连环轰炸',
         archetype: 'priest',
         primaryColor: '#334155',
@@ -777,7 +777,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'ppt_dragon_manager',
-        name: '📊 PPT巨龙经理',
+        name: 'PPT巨龙经理',
         subtitle: '赋能闭环大妖 · 饼图光束炮',
         archetype: 'beast',
         primaryColor: '#1d4ed8',
@@ -788,7 +788,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'jammed_printer_mech',
-        name: '🖨️ 暴走打印机机甲',
+        name: '暴走打印机机甲',
         subtitle: '卡纸怒火化身 · 激光墨粉弹',
         archetype: 'golem',
         primaryColor: '#cbd5e1',
@@ -804,7 +804,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '囚徒牢房',
     enName: 'Ironchain Dungeon',
-    emoji: '⛓️',
+    emoji: '◆',
     backdropStyle: 'prison',
     legacyTheme: 'pathOfPain',
     palette: {
@@ -828,7 +828,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'prison_warden_beast',
-        name: '🪓 牢狱看守巨兽',
+        name: '牢狱看守巨兽',
         subtitle: '重甲典狱魔狼 · 裂铁战斧',
         archetype: 'beast',
         primaryColor: '#334155',
@@ -839,7 +839,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'iron_chain_executioner',
-        name: '⛓️ 铁链刽子手',
+        name: '铁链刽子手',
         subtitle: '漆黑锁链行刑官 · 钩锁旋风',
         archetype: 'overlord',
         primaryColor: '#1e293b',
@@ -855,7 +855,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '黄金金字塔',
     enName: 'Golden Sand Pyramid',
-    emoji: '🏜️',
+    emoji: '◆',
     backdropStyle: 'pyramid',
     legacyTheme: 'forestRuins',
     palette: {
@@ -879,7 +879,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'sandstorm_pharaoh_cat',
-        name: '🐱 沙暴法老猫',
+        name: '沙暴法老猫',
         subtitle: '尼罗黄金猫神 · 圣光诅咒',
         archetype: 'rabbit',
         primaryColor: '#facc15',
@@ -890,7 +890,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'scarab_colossus',
-        name: '🪲 圣甲虫巨像',
+        name: '圣甲虫巨像',
         subtitle: '太阳甲壳神像 · 烈日滚球',
         archetype: 'golem',
         primaryColor: '#ca8a04',
@@ -906,7 +906,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '蒸汽齿轮工坊',
     enName: 'Clockwork Steamworks',
-    emoji: '⚙️',
+    emoji: '◆',
     backdropStyle: 'steampunk',
     legacyTheme: 'pathOfPain',
     palette: {
@@ -930,7 +930,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'steam_locomotive_colossus',
-        name: '🚂 蒸汽机车巨像',
+        name: '蒸汽机车巨像',
         subtitle: '钢铁轰鸣列车 · 高压蒸汽炮',
         archetype: 'golem',
         primaryColor: '#92400e',
@@ -941,7 +941,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'clockwork_inventor',
-        name: '🔧 齿轮发明家',
+        name: '齿轮发明家',
         subtitle: '发条疯狂技师 · 飞锯齿轮阵',
         archetype: 'priest',
         primaryColor: '#b45309',
@@ -957,7 +957,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 2,
     name: '隐藏·东东无限书库',
     enName: 'Secret: Infinite Library',
-    emoji: '✨',
+    emoji: '◆',
     isSecret: true,
     backdropStyle: 'library',
     legacyTheme: 'starSanctum',
@@ -982,7 +982,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'living_encyclopedia',
-        name: '📖 活体百科全书',
+        name: '活体百科全书',
         subtitle: '全知魔导巨典 · 符文书页风暴',
         archetype: 'priest',
         primaryColor: '#6d28d9',
@@ -993,7 +993,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'knowledge_guardian_owl',
-        name: '🦉 知识守护鸮',
+        name: '知识守护鸮',
         subtitle: '千年星图书馆长 · 羽毛星弹',
         archetype: 'queen',
         primaryColor: '#4c1d95',
@@ -1013,7 +1013,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '熔岩地狱',
     enName: 'Magma Inferno',
-    emoji: '🌋',
+    emoji: '◆',
     backdropStyle: 'volcano',
     legacyTheme: 'pathOfPain',
     palette: {
@@ -1037,7 +1037,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'magma_balrog_emperor',
-        name: '🔥 熔岩炎魔皇',
+        name: '熔岩炎魔皇',
         subtitle: '地核烈焰暴君 · 业火巨斧',
         archetype: 'beast',
         primaryColor: '#b91c1c',
@@ -1048,7 +1048,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'volcanic_black_dragon',
-        name: '🐉 火山黑龙王',
+        name: '火山黑龙王',
         subtitle: '焦土焚天古龙 · 龙息火雨',
         archetype: 'overlord',
         primaryColor: '#292524',
@@ -1059,7 +1059,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'molten_forge_colossus',
-        name: '🌋 熔核锻造魔像',
+        name: '熔核锻造魔像',
         subtitle: '黑曜熔炉巨人 · 熔岩冲击',
         archetype: 'golem',
         primaryColor: '#44403c',
@@ -1075,7 +1075,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '外星母舰空间站',
     enName: 'Varkolyn Mothership',
-    emoji: '🛸',
+    emoji: '◆',
     backdropStyle: 'alien',
     legacyTheme: 'starSanctum',
     palette: {
@@ -1099,7 +1099,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'varkolyn_star_lord',
-        name: '👽 瓦克恩星际领主',
+        name: '瓦克恩星际领主',
         subtitle: '星际毒能主宰 · 等离子扫射',
         archetype: 'ufo',
         primaryColor: '#059669',
@@ -1110,7 +1110,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'zulan_colossus_mothership',
-        name: '🛸 巨像祖兰母舰',
+        name: '巨像祖兰母舰',
         subtitle: '终极浮游武装 · 激光蜂群阵',
         archetype: 'ufo',
         primaryColor: '#64748b',
@@ -1126,7 +1126,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '赛博霓虹都市',
     enName: 'Cyber Neon Megacity',
-    emoji: '🌃',
+    emoji: '◆',
     backdropStyle: 'cyber',
     legacyTheme: 'starSanctum',
     palette: {
@@ -1150,7 +1150,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'neon_hacker_wolf_emperor',
-        name: '🤖 霓虹骇客狼皇',
+        name: '霓虹骇客狼皇',
         subtitle: '义体狼王 · 赛博脉冲刃',
         archetype: 'beast',
         primaryColor: '#1e1b4b',
@@ -1161,7 +1161,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'hologram_core_overmind',
-        name: '⚡ 全息核心主脑',
+        name: '全息核心主脑',
         subtitle: '城市AI中枢 · 全屏激光网',
         archetype: 'ufo',
         primaryColor: '#ec4899',
@@ -1172,7 +1172,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'drone_turret_matrix',
-        name: '🛰️ 浮游炮台矩阵',
+        name: '浮游炮台矩阵',
         subtitle: '安保重装卫星 · 离子齐射',
         archetype: 'ufo',
         primaryColor: '#3b82f6',
@@ -1188,7 +1188,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '亚特兰蒂斯深海',
     enName: 'Abyssal Atlantis',
-    emoji: '🌊',
+    emoji: '◆',
     backdropStyle: 'ocean',
     legacyTheme: 'crystal',
     palette: {
@@ -1212,7 +1212,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'abyss_iron_shark_captain',
-        name: '🦈 深渊铁鲨舰长',
+        name: '深渊铁鲨舰长',
         subtitle: '深海铁甲巨鲨 · 巨锚猛冲',
         archetype: 'beast',
         primaryColor: '#0369a1',
@@ -1223,7 +1223,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'deep_sea_kraken_king',
-        name: '🐙 沧海巨妖王',
+        name: '沧海巨妖王',
         subtitle: '海渊触手霸主 · 漩涡水弹',
         archetype: 'treant',
         primaryColor: '#7e22ce',
@@ -1239,7 +1239,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '星穹深渊圣殿',
     enName: 'Astral Abyss Sanctum',
-    emoji: '🌌',
+    emoji: '◆',
     backdropStyle: 'astral',
     legacyTheme: 'starSanctum',
     palette: {
@@ -1263,7 +1263,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'final_abyss_watcher',
-        name: '👑 终焉深渊守望者',
+        name: '终焉深渊守望者',
         subtitle: '星渊执剑王 · 虚空星斩',
         archetype: 'overlord',
         primaryColor: '#0f172a',
@@ -1274,7 +1274,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'astral_dreamweaver_dragon',
-        name: '🌠 星界织梦龙',
+        name: '星界织梦龙',
         subtitle: '银河星辉古龙 · 流星弹幕',
         archetype: 'queen',
         primaryColor: '#4338ca',
@@ -1290,7 +1290,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '幽灵古墓园',
     enName: 'Phantom Cryptyard',
-    emoji: '🪦',
+    emoji: '◆',
     backdropStyle: 'graveyard',
     legacyTheme: 'fungal',
     palette: {
@@ -1314,7 +1314,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'headless_knight_king',
-        name: '👻 无头骑士王',
+        name: '无头骑士王',
         subtitle: '幽火南瓜战将 · 灵焰冲锋',
         archetype: 'overlord',
         primaryColor: '#1e1b4b',
@@ -1325,7 +1325,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'blood_moon_count',
-        name: '🦇 血月伯爵',
+        name: '血月伯爵',
         subtitle: '猩红古堡贵族 · 血蝠狂潮',
         archetype: 'queen',
         primaryColor: '#881337',
@@ -1341,7 +1341,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '苍白圣殿',
     enName: 'White Pale Palace',
-    emoji: '⚪',
+    emoji: '◆',
     backdropStyle: 'palace',
     legacyTheme: 'starSanctum',
     palette: {
@@ -1365,7 +1365,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'pale_kingsmould_commander',
-        name: '⚔️ 苍白近卫统领',
+        name: '苍白近卫统领',
         subtitle: '白金禁军首领 · 回旋光刃',
         archetype: 'overlord',
         primaryColor: '#e2e8f0',
@@ -1376,7 +1376,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'void_pale_sovereign',
-        name: '👑 虚空圣君',
+        name: '虚空圣君',
         subtitle: '苍白至高王 · 辉光圣枪阵',
         archetype: 'overlord',
         primaryColor: '#f8fafc',
@@ -1392,7 +1392,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     stage: 3,
     name: '隐藏·0与1代码矩阵',
     enName: 'Secret: Binary Matrix',
-    emoji: '✨',
+    emoji: '◆',
     isSecret: true,
     backdropStyle: 'matrix',
     legacyTheme: 'starSanctum',
@@ -1417,7 +1417,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
     bossPool: [
       {
         id: 'ultimate_bug_behemoth',
-        name: '💻 终极BUG巨兽',
+        name: '终极BUG巨兽',
         subtitle: '空指针异常体 · 故障弹幕雨',
         archetype: 'overlord',
         primaryColor: '#052e16',
@@ -1428,7 +1428,7 @@ export const DUNGEON_BIOMES: BiomeDef[] = [
       },
       {
         id: 'pixel_architect',
-        name: '👾 像素架构师',
+        name: '像素架构师',
         subtitle: '世界源代码守护者 · 矩阵激光',
         archetype: 'ufo',
         primaryColor: '#15803d',
