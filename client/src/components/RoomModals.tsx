@@ -19,6 +19,7 @@ import { EDITION } from '../lib/editionConfig';
 import { useApp } from '../context/AppContext';
 import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 import { FileIcon } from './FileIcon';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { PreviewModal } from './PreviewModal';
 
 export type ActiveRoomModal = null | 'bookshelf' | 'desk' | 'games';
@@ -27,7 +28,7 @@ type GradeFilter = 'all' | 'grade3' | 'grade2' | 'grade1' | 'other';
 
 interface GradeFilterOption {
   id: GradeFilter;
-  icon: string;
+  icon: PixelUiIconName;
   bookshelfLabel: string;
   deskLabel: string;
   allCatLabel: string;
@@ -36,35 +37,35 @@ interface GradeFilterOption {
 const GRADE_FILTER_OPTIONS: GradeFilterOption[] = [
   {
     id: 'all',
-    icon: '📚',
+    icon: 'books',
     bookshelfLabel: '全部资料',
     deskLabel: '全部笔记',
     allCatLabel: '全部分类',
   },
   {
     id: 'grade3',
-    icon: '🎓',
+    icon: 'crown',
     bookshelfLabel: '大三核心课',
     deskLabel: '大三核心课',
     allCatLabel: '全部大三课程',
   },
   {
     id: 'grade2',
-    icon: '📘',
+    icon: 'book',
     bookshelfLabel: '大二核心课',
     deskLabel: '大二核心课',
     allCatLabel: '全部大二课程',
   },
   {
     id: 'grade1',
-    icon: '🌱',
+    icon: 'spring',
     bookshelfLabel: '大一基础课',
     deskLabel: '大一基础课',
     allCatLabel: '全部大一课程',
   },
   {
     id: 'other',
-    icon: '🗂️',
+    icon: 'notes',
     bookshelfLabel: '综合与归档',
     deskLabel: '综合与归档',
     allCatLabel: '全部综合归档',
@@ -80,12 +81,12 @@ function matchesGrade(categoryName: string | null | undefined, grade: GradeFilte
   return !name.startsWith('大三') && !name.startsWith('大二') && !name.startsWith('大一');
 }
 
-function getGradePrefixIcon(categoryName: string): string {
+function getGradePrefixIcon(categoryName: string): PixelUiIconName | null {
   const name = categoryName.trim();
-  if (name.startsWith('大三')) return '🎓 ';
-  if (name.startsWith('大二')) return '📘 ';
-  if (name.startsWith('大一')) return '🌱 ';
-  return '';
+  if (name.startsWith('大三')) return 'crown';
+  if (name.startsWith('大二')) return 'book';
+  if (name.startsWith('大一')) return 'spring';
+  return null;
 }
 
 interface RoomModalsProps {
@@ -311,11 +312,11 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         onClick={onClose}
       >
         <div
-          className="px-modal max-h-[92dvh] w-full max-w-4xl"
+          className="px-modal max-h-[96dvh] w-full max-w-4xl"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="px-modal-head flex-wrap">
+          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex items-center gap-2.5">
               <HeaderIcon className="h-4 w-4 shrink-0 text-[#f5cd6e]" />
               <h2 className="text-sm font-black sm:text-base">
@@ -333,7 +334,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   }}
                   className="px-btn"
                 >
-                  <span>🍅</span>
+                  <PixelUiIcon name="clock" size={14} />
                   <span>番茄钟</span>
                 </button>
               )}
@@ -348,7 +349,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   aria-label="刷题擂台 · 100 道计科期末真题"
                   className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border-2 border-indigo-600 bg-gradient-to-b from-indigo-500 to-indigo-700 px-2.5 py-1.5 text-xs font-black text-white shadow-xs transition hover:brightness-110"
                 >
-                  <span>🧠</span>
+                  <PixelUiIcon name="trophy" size={14} />
                   <span>刷题擂台 · 100 道计科期末真题</span>
                 </button>
               )}
@@ -365,16 +366,17 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-[#593318] hover:bg-[#593318]/10"
+                aria-label="关闭"
+                className="px-close"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
           {/* Search / Filter bar for bookshelf & desk */}
           {active !== 'games' && (
-            <div className="shrink-0 space-y-2 border-b border-[#d4a66a] bg-[#fbf0d6] px-4 py-2.5 sm:px-5 sm:py-3">
+            <div className="shrink-0 space-y-2 border-b border-[#d4a66a] bg-[#fbf0d6] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:py-2">
               {/* Grade Quick-Filter Chips (大三 / 大二 / 大一) */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {visibleGradeOptions.map((grade) => {
@@ -404,7 +406,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         isActive ? activeStyle : inactiveStyle
                       }`}
                     >
-                      <span>{grade.icon}</span>
+                      <PixelUiIcon name={grade.icon} size={13} />
                       <span>{label}</span>
                       <span
                         className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums ${
@@ -488,13 +490,16 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   <button
                     type="button"
                     onClick={() => setCategoryFilter('all')}
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
                       categoryFilter === 'all'
                         ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210]'
                         : 'border border-[#c89454] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fcecc9]'
                     }`}
                   >
-                    {currentGradeMeta.icon} {currentGradeMeta.allCatLabel} ({gradeCounts[gradeFilter]})
+                    <PixelUiIcon name={currentGradeMeta.icon} size={12} />
+                    <span>
+                      {currentGradeMeta.allCatLabel} ({gradeCounts[gradeFilter]})
+                    </span>
                   </button>
                   {visibleCategories.map((cat) => {
                     const count =
@@ -505,12 +510,13 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                     const isSophomore = cat.name.startsWith('大二');
                     const isFreshman = cat.name.startsWith('大一');
                     const isActive = categoryFilter === cat.id;
+                    const prefixIcon = getGradePrefixIcon(cat.name);
                     return (
                       <button
                         key={cat.id}
                         type="button"
                         onClick={() => setCategoryFilter(cat.id)}
-                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
                           isActive
                             ? 'border-2 border-[#593318] bg-[#f3b94c] text-[#3d2210]'
                             : isJunior
@@ -522,8 +528,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                                   : 'border border-[#c89454] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fcecc9]'
                         }`}
                       >
-                        {getGradePrefixIcon(cat.name)}
-                        {cat.name} ({count})
+                        {prefixIcon && <PixelUiIcon name={prefixIcon} size={12} />}
+                        <span>
+                          {cat.name} ({count})
+                        </span>
                       </button>
                     );
                   })}
@@ -533,7 +541,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
           )}
 
           {/* Scrollable Body */}
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fbf3df] p-4 text-[#3d2210] sm:p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fbf3df] p-4 text-[#3d2210] sm:p-5 [@media(max-height:660px)]:p-3">
             {loading ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -682,7 +690,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                           title="进入沉浸深度阅读器（目录导航 · 阅读进度 · 代码一键复制）"
                           className="stardew-btn inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-black"
                         >
-                          <span>📖</span>
+                          <PixelUiIcon name="guide" size={13} />
                           <span>深度阅读器</span>
                         </Link>
                       </div>

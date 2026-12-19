@@ -11,7 +11,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   ARCADE_H,
   ARCADE_STATIONS,
@@ -38,6 +38,7 @@ import {
   PLAYER_EMOTES,
   PLAYER_EMOTE_DURATION_MS,
   drawPlayerEmote,
+  getPlayerEmoteIconName,
   type ActivePlayerEmote,
   type PlayerEmoteId,
 } from '../lib/playerEmotes';
@@ -97,6 +98,101 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
     units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.58 : fontSize * 1.04;
   }
   return Math.max(54, Math.ceil(units + 16));
+}
+
+function getStationGlyph(st: ArcadeStationDef): string {
+  if (st.id === 'trophy_kiosk' || st.id === 'hub_kiosk') return '★';
+  if (st.tier === 'mid') return '★';
+  if (st.tier === 'front') return '✦';
+  return '◆';
+}
+
+function getArcadeStationIcon(stationId: string): PixelUiIconName {
+  switch (stationId) {
+    case 'exit_loft':
+      return 'door';
+    case 'dungeon':
+      return 'dungeon';
+    case 'pacman':
+      return 'skull';
+    case 'breakout':
+      return 'arcade';
+    case 'hub_kiosk':
+      return 'gamepad';
+    case 'tetris':
+      return 'cube3d';
+    case 'whack':
+      return 'sparkle';
+    case 'rhythm':
+      return 'music';
+    case 'archery':
+      return 'bow';
+    case 'dorm':
+      return 'shield';
+    case 'racer':
+      return 'compass';
+    case 'skyrunner3d':
+      return 'cube3d';
+    case 'pinball':
+      return 'star';
+    case 'cards_table':
+      return 'fortune';
+    case 'board_table':
+      return 'trophy';
+    case 'demidovich':
+      return 'notes';
+    case 'leetcode100':
+      return 'keyboard';
+    case 'csquiz':
+      return 'books';
+    case 'trophy_kiosk':
+      return 'crown';
+    default:
+      return 'arcade';
+  }
+}
+
+function getPickerOptionIcon(gameId: string): PixelUiIconName {
+  switch (gameId) {
+    case 'breakout':
+      return 'arcade';
+    case 'galaga':
+      return 'firework';
+    case 'tetris':
+      return 'cube3d';
+    case 'neonsnake':
+      return 'sparkle';
+    case 'whack':
+      return 'sword';
+    case 'bubble':
+      return 'star';
+    case 'landlord':
+      return 'fortune';
+    case 'blackjack':
+      return 'coin';
+    case 'liarsBar':
+      return 'paw';
+    case 'monopoly':
+      return 'map';
+    case 'mahjong':
+      return 'decor';
+    case 'gomoku':
+      return 'trophy';
+    case 'minesweeper':
+      return 'warning';
+    case 'furry2048':
+      return 'honey';
+    case 'memory':
+      return 'heart';
+    case 'cipher':
+      return 'lock';
+    case 'gaokao':
+      return 'books';
+    case 'csquiz':
+      return 'keyboard';
+    default:
+      return 'gamepad';
+  }
 }
 
 export function PixelArcadeHall({
@@ -822,9 +918,10 @@ export function PixelArcadeHall({
               const isFocused = isHovered || (!hoveredId && isNear);
               // Compact mode when showing all 18 tags; detailed compact pill when focused
               const useDetail = isFocused && !showAllTags;
+              const glyph = getStationGlyph(st);
               const titleText = useDetail
-                ? `${st.emoji} ${st.label}`
-                : `${st.emoji}${st.shortLabel}`;
+                ? `${glyph} ${st.label}`
+                : `${glyph} ${st.shortLabel}`;
               const hintText = isNear
                 ? '按 E / 点击游玩'
                 : st.pickerOptions
@@ -939,14 +1036,16 @@ export function PixelArcadeHall({
           {/* Crisp Floating Mini-Popover for Twin Cabinets & Multi-Game Tables (Desktop/Tablet tall viewports) */}
           {pickerStation && pickerStation.pickerOptions && (
             <div
+              data-no-fullscreen="true"
               style={getPickerPopoverStyle(pickerStation)}
               className="px-modal absolute z-30 hidden w-[276px] max-w-[90vw] md:flex [@media(max-height:520px)]:hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-modal-head">
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-black">
-                    {pickerStation.emoji} {pickerStation.label}
+                  <div className="flex items-center gap-1.5 text-xs font-black">
+                    <PixelUiIcon name={getArcadeStationIcon(pickerStation.id)} size={14} />
+                    <span className="truncate">{pickerStation.label}</span>
                   </div>
                   <div className="text-[10px] font-bold opacity-80">
                     点击任意游戏 · 立即开玩
@@ -978,8 +1077,8 @@ export function PixelArcadeHall({
                     className="px-card group flex cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:brightness-115"
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-card-border)] bg-black/35 text-base">
-                        {opt.emoji}
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-card-border)] bg-black/35">
+                        <PixelUiIcon name={getPickerOptionIcon(opt.gameId)} size={18} />
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black text-[var(--px-fg)]">
@@ -1011,13 +1110,15 @@ export function PixelArcadeHall({
           }}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal max-h-[calc(100dvh-24px)] w-full max-w-sm [@media(max-height:520px)]:max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
               <div className="min-w-0">
-                <div className="truncate text-xs font-black">
-                  {pickerStation.emoji} {pickerStation.label}
+                <div className="flex items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name={getArcadeStationIcon(pickerStation.id)} size={14} />
+                  <span className="truncate">{pickerStation.label}</span>
                 </div>
                 <div className="text-[10px] font-bold opacity-80">
                   点击任意游戏 · 立即开玩
@@ -1049,8 +1150,8 @@ export function PixelArcadeHall({
                   className="px-card group flex min-h-[46px] cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:brightness-115 active:scale-[0.99]"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-card-border)] bg-black/35 text-base">
-                      {opt.emoji}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-card-border)] bg-black/35">
+                      <PixelUiIcon name={getPickerOptionIcon(opt.gameId)} size={18} />
                     </span>
                     <div className="min-w-0">
                       <div className="truncate text-xs font-black text-[var(--px-fg)]">
@@ -1342,7 +1443,7 @@ export function PixelArcadeHall({
                     className="px-btn w-full justify-between px-2 py-1"
                   >
                     <span className="flex items-center gap-1.5">
-                      <span>{em.emoji}</span>
+                      <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
                       <span>{em.label}</span>
                     </span>
                     <span className="font-mono text-[10px] opacity-80">

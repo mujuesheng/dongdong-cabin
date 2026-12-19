@@ -83,8 +83,8 @@ function QuestPixelBadge({
   return (
     <svg
       viewBox="0 0 16 16"
-      width={30}
-      height={30}
+      width={26}
+      height={26}
       shapeRendering="crispEdges"
       className="shrink-0"
       style={{ opacity: dim }}
@@ -215,8 +215,8 @@ function PixelGrandChestSvg({
   return (
     <svg
       viewBox="0 0 20 20"
-      width={40}
-      height={40}
+      width={36}
+      height={36}
       shapeRendering="crispEdges"
       className="shrink-0"
       aria-hidden="true"
@@ -514,7 +514,7 @@ export function DailyQuestsModal({
       }}
     >
       {/* Handcrafted 16-Bit Warm-Oak Guild Notice Board Window */}
-      <div className="px-modal max-h-[96dvh] w-full max-w-4xl">
+      <div className="px-modal max-h-[97dvh] w-full max-w-4xl">
         {/* ==================== Single-line Guild Wooden Header ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
@@ -582,7 +582,7 @@ export function DailyQuestsModal({
 
         {/* ==================== Warm-Oak Corkboard Bounty Surface ==================== */}
         <div
-          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3 py-2.5 text-[#3b210e] sm:px-4 sm:py-3"
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[#3b210e] sm:px-4 sm:py-2"
           style={{
             backgroundColor: '#e9ce9c',
             backgroundImage:
@@ -610,7 +610,7 @@ export function DailyQuestsModal({
           {/* ==================== 小镇日常连击条 (Daily Loop Streak & 2/3/5-Pillar Combo) ==================== */}
           <section
             aria-label="小镇日常连击条"
-            className="border-2 border-[#2a170b] bg-[#462410] px-3 py-2 text-[#fde59c] shadow-[inset_0_0_0_1px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.38)]"
+            className="border-2 border-[#2a170b] bg-[#462410] px-3 py-1.5 text-[#fde59c] shadow-[inset_0_0_0_1px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.38)]"
           >
             {/* Row 1: Streak Badge + Combo Counter + 1-Click 2/3/5-Pillar Reward Buttons */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -695,7 +695,7 @@ export function DailyQuestsModal({
             </div>
 
             {/* Row 2: 8 Daily Loop Pillars Live Tracker */}
-            <div className="mt-1.5 grid grid-cols-4 gap-1 sm:grid-cols-8">
+            <div className="mt-1 grid grid-cols-4 gap-1 sm:grid-cols-8">
               {DAILY_LOOP_PILLARS.map((pillar) => {
                 const done = todayPillarSet.has(pillar.id);
                 const label = DAILY_LOOP_PILLAR_LABELS[pillar.id];
@@ -718,7 +718,7 @@ export function DailyQuestsModal({
           </section>
 
           {/* 4 Illustrated Parchment Bounty Slips */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {board.quests.map((quest, idx) => {
               const isFlashing = recentClaimId === quest.id;
               const isClaimable = quest.claimable;
@@ -727,7 +727,7 @@ export function DailyQuestsModal({
               return (
                 <article
                   key={quest.id}
-                  className={`px-card relative flex min-w-0 flex-col justify-between p-2.5 transition-transform sm:p-3 ${
+                  className={`px-card relative flex min-w-0 flex-col justify-between p-2 transition-transform sm:p-2.5 ${
                     isFlashing
                       ? '!bg-[#fae094] scale-[1.01]'
                       : isClaimable
@@ -758,7 +758,7 @@ export function DailyQuestsModal({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-start gap-2">
                         <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b]"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b]"
                           style={{
                             backgroundColor: isClaimed
                               ? '#dcfce7'
@@ -800,14 +800,14 @@ export function DailyQuestsModal({
                     </div>
 
                     {/* Parchment Description */}
-                    <p className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-snug text-[#593318]">
+                    <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-snug text-[#593318]">
                       {quest.def.desc}
                     </p>
                   </div>
 
                   {/* Progress Bar & Action Footer */}
-                  <div className="mt-2 border-t-2 border-dashed border-[#ba8447] pt-2">
-                    <div className="mb-1 flex items-center justify-between text-[10px] font-black">
+                  <div className="mt-1.5 border-t-2 border-dashed border-[#ba8447] pt-1.5">
+                    <div className="mb-0.5 flex items-center justify-between text-[10px] font-black">
                       <span className="inline-flex items-center gap-1 text-[#593318]">
                         {isClaimed ? (
                           <>
@@ -835,7 +835,7 @@ export function DailyQuestsModal({
                     </div>
 
                     {/* Crisp 16-Bit Segmented Pixel Progress Bar */}
-                    <div className="px-bar h-2.5 w-full">
+                    <div className="px-bar h-2 w-full">
                       <div
                         className="px-bar-fill transition-all duration-500 ease-out"
                         style={{
@@ -850,7 +850,7 @@ export function DailyQuestsModal({
                     </div>
 
                     {/* Dynamic Action Button */}
-                    <div className="mt-2">
+                    <div className="mt-1.5">
                       {isClaimed ? (
                         <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-2.5 py-1 text-xs font-black text-[#166534]">
                           <PixelUiIcon name="check" size={13} />
@@ -886,7 +886,7 @@ export function DailyQuestsModal({
 
           {/* ==================== 今日全勤大满贯宝箱 ==================== */}
           <div
-            className={`border-[3px] border-[#2a170b] px-3 py-2.5 transition-colors ${
+            className={`border-[3px] border-[#2a170b] px-3 py-2 transition-colors ${
               recentClaimId === '__grand_chest__' || grandChestState === 'ready'
                 ? 'bg-[#6b3d1e] text-[#fff4d6] shadow-[inset_0_0_0_2px_#f6cf70,4px_4px_0_0_rgba(10,6,4,0.5)]'
                 : grandChestState === 'claimed'
@@ -894,11 +894,11 @@ export function DailyQuestsModal({
                   : 'bg-[#462410] text-[#fde59c] shadow-[inset_0_0_0_2px_#b87c47,4px_4px_0_0_rgba(10,6,4,0.45)]'
             }`}
           >
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               {/* Pixel Chest Emblem + Info */}
-              <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#2a170b] ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#2a170b] ${
                     grandChestState === 'ready'
                       ? 'bg-[#fae094]'
                       : grandChestState === 'claimed'
@@ -933,8 +933,8 @@ export function DailyQuestsModal({
                   </p>
 
                   {/* 4-Step Segmented Pixel Progress Bar */}
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="px-bar h-2.5 flex-1">
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="px-bar h-2 flex-1">
                       <div
                         className="px-bar-fill transition-all duration-500 ease-out"
                         style={{

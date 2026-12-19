@@ -45,7 +45,6 @@ type CommandCategory = '地区传送' | '特色玩法' | '学习与资料' | '�
 
 interface BaseCommandEntry {
   id: string;
-  emoji: string;
   title: string;
   subtitle: string;
   category: CommandCategory;
@@ -236,7 +235,6 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({
   id: `zone:${z.id}`,
   kind: 'zone',
   zone: z.id,
-  emoji: z.emoji,
   title: z.name,
   subtitle: z.desc,
   category: '地区传送',
@@ -314,7 +312,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:dailynews',
     kind: 'action',
     actionId: 'dailynews',
-    emoji: '◆',
     title: EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选',
     subtitle: EDITION.hasStudyFeatures
       ? '查看今日主打游戏推荐、计科复习精选、每日打卡清单与小镇彩蛋'
@@ -327,7 +324,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:arcade',
     kind: 'action',
     actionId: 'arcade',
-    emoji: '◆',
     title: '福瑞像素电玩厅',
     subtitle: EDITION.hasStudyFeatures
       ? '29 款内置街机：6 室机关密室解谜、100 道计科刷题、物理弹珠台、泡泡龙、21点、像素赛车、大富翁、3D跑酷等'
@@ -342,7 +338,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:3dview',
     kind: 'action',
     actionId: '3dview',
-    emoji: '◆',
     title: '3D 手办与扭蛋展柜',
     subtitle: '360° 立体检视像素角色与 16 款限定收藏扭蛋手办',
     category: '特色玩法',
@@ -353,7 +348,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:aquarium',
     kind: 'action',
     actionId: 'aquarium',
-    emoji: '◆',
     title: '活体像素水族箱',
     subtitle: '观赏绒溪鱼塘钓获的珍稀鱼群、投喂互动与水草造景',
     category: '特色玩法',
@@ -363,7 +357,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:flower',
     kind: 'action',
     actionId: 'flower',
-    emoji: '◆',
     title: '阳光杂交花圃',
     subtitle: '12 色像素花卉杂交育种、浇水施肥与稀有花图鉴',
     category: '特色玩法',
@@ -373,7 +366,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:kitchen',
     kind: 'action',
     actionId: 'kitchen',
-    emoji: '◆',
     title: '像素料理厨房',
     subtitle: '用农场作物与渔获烹饪 12 道绒谷美味像素料理',
     category: '特色玩法',
@@ -383,7 +375,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:pet',
     kind: 'action',
     actionId: 'pet',
-    emoji: '◆',
     title: '电子宠物小屋',
     subtitle: '抚摸喂食互动、提升亲密度并照料随行像素萌宠',
     category: '特色玩法',
@@ -393,7 +384,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:musicbox',
     kind: 'action',
     actionId: 'musicbox',
-    emoji: '◆',
     title: '像素八音盒作曲台',
     subtitle: '8×16 音格自由编曲，实时合成清脆 8-bit 芯片旋律',
     category: '特色玩法',
@@ -403,7 +393,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:jukebox',
     kind: 'action',
     actionId: 'jukebox',
-    emoji: '◆',
     title: '小镇立体点唱机',
     subtitle: '自由切换全镇场景专属 BGM 曲目与独立音量混音',
     category: '特色玩法',
@@ -413,7 +402,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:fortune',
     kind: 'action',
     actionId: 'fortune',
-    emoji: '◆',
     title: '每日神社抽签',
     subtitle: '每日一签测吉凶运势，领取幸运金币与今日运程签文',
     category: '特色玩法',
@@ -423,7 +411,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:quests',
     kind: 'action',
     actionId: 'quests',
-    emoji: '◆',
     title: '小镇每日委托',
     subtitle: '完成探索、垂钓与小游戏日常任务，领取丰厚金币奖励',
     category: '特色玩法',
@@ -433,7 +420,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:treasure',
     kind: 'action',
     actionId: 'treasure',
-    emoji: '◆',
     title: '星穹寻宝奇遇',
     subtitle: '集齐散落全镇的星穹线索，解锁隐藏星辰宝藏奖励',
     category: '特色玩法',
@@ -443,7 +429,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:trophy',
     kind: 'action',
     actionId: 'trophy',
-    emoji: '◆',
     title: '小镇成就荣誉殿堂',
     subtitle: `查看 53 项全球成就（探索、垂钓、地牢、羁绊与 ${EDITION.hasStudyFeatures ? 29 : 25} 款街机）并一键领奖`,
     category: '特色玩法',
@@ -454,7 +439,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:passport',
     kind: 'action',
     actionId: 'passport',
-    emoji: '◆',
     title: EDITION.isPureGame ? '福瑞小镇居民护照' : '东东小镇居民护照',
     subtitle: '佩戴专属居民称号、收藏区域印章与冒险履历档案卡',
     category: '特色玩法',
@@ -464,7 +448,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:guestbook',
     kind: 'action',
     actionId: 'guestbook',
-    emoji: '◆',
     title: '像素涂鸦留言板',
     subtitle: '写下访客祝福、盖下像素印章并浏览小镇留言墙',
     category: '特色玩法',
@@ -476,7 +459,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:csquiz',
     kind: 'action',
     actionId: 'csquiz',
-    emoji: '◆',
     title: 'CS 计科期末 / 408 百题刷题挑战',
     subtitle: '100 道计科期末真题 · 10 大科目（OS/计网/计组/数据结构/C++/数字逻辑/离散/高数/线代/概率）',
     category: '学习与资料',
@@ -488,7 +470,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:pomodoro',
     kind: 'action',
     actionId: 'pomodoro',
-    emoji: '◆',
     title: '星穹番茄专注钟',
     subtitle: '25/5 番茄学习计时器，搭配氛围白噪音开启高效自习',
     category: '学习与资料',
@@ -499,7 +480,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:route_resources',
     kind: 'action',
     actionId: 'route_resources',
-    emoji: '◆',
     title: '书架资料库',
     subtitle: '前往 /resources · 公开课程资料与 PDF 下载，涵盖大一至大三',
     category: '学习与资料',
@@ -510,7 +490,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:route_notes',
     kind: 'action',
     actionId: 'route_notes',
-    emoji: '◆',
     title: '个人学习笔记',
     subtitle: '前往 /notes · 学习笔记 · Markdown 深度阅读器、知识整理与全文搜索',
     category: '学习与资料',
@@ -521,7 +500,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:route_games',
     kind: 'action',
     actionId: 'route_games',
-    emoji: '◆',
     title: '游戏机档案馆',
     subtitle: '前往 /games · 个人游玩清单、通关游戏名片墙与评分记录',
     category: '学习与资料',
@@ -532,7 +510,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:route_admin',
     kind: 'action',
     actionId: 'route_admin',
-    emoji: '◆',
     title: '站点管理后台',
     subtitle: '前往 /admin · 站长登录、笔记资料发布与站点全局设置',
     category: '学习与资料',
@@ -545,7 +522,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:map',
     kind: 'action',
     actionId: 'map',
-    emoji: '◆',
     title: '星穹全镇交互地图',
     subtitle: '俯瞰 11 大户外 / 室内 / 地下区域分布并一键瞬移',
     category: '系统工具',
@@ -555,7 +531,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:studio',
     kind: 'action',
     actionId: 'studio',
-    emoji: '◆',
     title: '角色与宠物捏脸工坊',
     subtitle: '自由定制角色与伙伴宠物，支持 256×256 像素头像导出 PNG 与随机盲盒造型',
     category: '系统工具',
@@ -565,7 +540,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:decorator',
     kind: 'action',
     actionId: 'decorator',
-    emoji: '◆',
     title: '百变小屋装修工坊',
     subtitle: '原木 / 糖果 / 宇宙 / 魔法 / 樱花 / 赛博 6 套主题家具随心混搭',
     category: '系统工具',
@@ -575,7 +549,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:photo',
     kind: 'action',
     actionId: 'photo',
-    emoji: '◆',
     title: '像素拍立得相馆',
     subtitle: '定格小镇此刻风景，套用复古拍立得相框与四季气候联动印章保存留念',
     category: '系统工具',
@@ -585,7 +558,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:backup',
     kind: 'action',
     actionId: 'backup',
-    emoji: '◆',
     title: '全站存档备份与迁移舱',
     subtitle: `一键导出 / 恢复全站角色、53 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
     category: '系统工具',
@@ -595,7 +567,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:mural',
     kind: 'action',
     actionId: 'mural',
-    emoji: '◆',
     title: '像素画板与客厅挂画工坊',
     subtitle: '手绘 16×16 像素艺术作品，直接装裱挂到一楼客厅墙上或导出 PNG',
     category: '特色玩法',
@@ -605,7 +576,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     id: 'action:guide',
     kind: 'action',
     actionId: 'guide',
-    emoji: '◆',
     title: EDITION.isPureGame ? '福瑞小镇百科指南' : '东东小镇百科指南',
     subtitle: '全镇区域导览、快捷键操作说明与隐藏彩蛋速查手册',
     category: '系统工具',
@@ -756,14 +726,48 @@ export function CommandPaletteModal({
     return scored.map((item) => item.entry);
   }, [query, categoryFilter]);
 
+  const showGrouped = query.trim() === '' && categoryFilter === 'all';
+
+  const { groupedSections, visualEntries } = useMemo(() => {
+    if (!showGrouped) {
+      return {
+        groupedSections: null,
+        visualEntries: filteredEntries,
+      };
+    }
+    const sections: { category: CommandCategory; items: { entry: CommandEntry; flatIndex: number }[] }[] = [];
+    const ordered: CommandEntry[] = [];
+    let flatIndex = 0;
+    for (const cat of CATEGORY_ORDER) {
+      const catItems: { entry: CommandEntry; flatIndex: number }[] = [];
+      for (const entry of filteredEntries) {
+        if (entry.category === cat) {
+          catItems.push({ entry, flatIndex });
+          ordered.push(entry);
+          flatIndex += 1;
+        }
+      }
+      if (catItems.length > 0) {
+        sections.push({ category: cat, items: catItems });
+      }
+    }
+    return {
+      groupedSections: sections,
+      visualEntries: ordered,
+    };
+  }, [showGrouped, filteredEntries]);
+
+  // Keep itemRefs array trimmed to current visual list length
+  itemRefs.current.length = visualEntries.length;
+
   // Clamp selected index when result list shrinks
   useEffect(() => {
-    if (filteredEntries.length === 0) {
+    if (visualEntries.length === 0) {
       setSelectedIndex(0);
-    } else if (selectedIndex >= filteredEntries.length) {
+    } else if (selectedIndex >= visualEntries.length) {
       setSelectedIndex(0);
     }
-  }, [filteredEntries.length, selectedIndex]);
+  }, [visualEntries.length, selectedIndex]);
 
   // Keep selected item scrolled into view
   useEffect(() => {
@@ -772,7 +776,7 @@ export function CommandPaletteModal({
     if (node) {
       node.scrollIntoView({ block: 'nearest' });
     }
-  }, [open, selectedIndex, filteredEntries]);
+  }, [open, selectedIndex, visualEntries]);
 
   const executeEntry = useCallback(
     (entry: CommandEntry) => {
@@ -792,7 +796,7 @@ export function CommandPaletteModal({
     [onJumpZone, onExecuteAction, onClose]
   );
 
-  // Keyboard navigation while modal is open
+  // Keyboard navigation while modal is open (↑/↓/Enter/Esc; Ctrl+K bubbles cleanly to host toggle)
   useEffect(() => {
     if (!open) return;
 
@@ -808,8 +812,8 @@ export function CommandPaletteModal({
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         e.stopPropagation();
-        if (filteredEntries.length > 0) {
-          setSelectedIndex((prev) => (prev + 1) % filteredEntries.length);
+        if (visualEntries.length > 0) {
+          setSelectedIndex((prev) => (prev + 1) % visualEntries.length);
         }
         return;
       }
@@ -817,8 +821,8 @@ export function CommandPaletteModal({
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopPropagation();
-        if (filteredEntries.length > 0) {
-          setSelectedIndex((prev) => (prev - 1 + filteredEntries.length) % filteredEntries.length);
+        if (visualEntries.length > 0) {
+          setSelectedIndex((prev) => (prev - 1 + visualEntries.length) % visualEntries.length);
         }
         return;
       }
@@ -826,7 +830,7 @@ export function CommandPaletteModal({
       if (e.key === 'Enter' && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
-        const current = filteredEntries[selectedIndex];
+        const current = visualEntries[selectedIndex];
         if (current) {
           executeEntry(current);
         }
@@ -835,28 +839,7 @@ export function CommandPaletteModal({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [open, filteredEntries, selectedIndex, executeEntry, onClose]);
-
-  const showGrouped = query.trim() === '' && categoryFilter === 'all';
-
-  const groupedSections = useMemo(() => {
-    if (!showGrouped) return null;
-    const sections: { category: CommandCategory; items: { entry: CommandEntry; flatIndex: number }[] }[] = [];
-    let flatIndex = 0;
-    for (const cat of CATEGORY_ORDER) {
-      const catItems: { entry: CommandEntry; flatIndex: number }[] = [];
-      for (const entry of filteredEntries) {
-        if (entry.category === cat) {
-          catItems.push({ entry, flatIndex });
-          flatIndex += 1;
-        }
-      }
-      if (catItems.length > 0) {
-        sections.push({ category: cat, items: catItems });
-      }
-    }
-    return sections;
-  }, [showGrouped, filteredEntries]);
+  }, [open, visualEntries, selectedIndex, executeEntry, onClose]);
 
   if (!open) return null;
 
@@ -871,6 +854,8 @@ export function CommandPaletteModal({
           itemRefs.current[index] = el;
         }}
         type="button"
+        role="option"
+        aria-selected={isSelected}
         onMouseEnter={() => setSelectedIndex(index)}
         onClick={() => executeEntry(entry)}
         className={`group flex w-full cursor-pointer items-center gap-3 border-2 px-3 py-2 text-left transition-colors ${
@@ -936,11 +921,12 @@ export function CommandPaletteModal({
         soundEngine.playClick();
         onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-10 sm:pt-14"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-6 sm:pt-9"
     >
       <div
+        data-no-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
-        className="px-modal max-h-[min(78vh,560px)] w-full max-w-xl"
+        className="px-modal max-h-[min(88dvh,540px)] w-full max-w-xl"
       >
         {/* Pixel RPG Ribbon Header */}
         <div className="px-modal-head px-4 py-2.5">
@@ -1051,8 +1037,12 @@ export function CommandPaletteModal({
         </div>
 
         {/* Scrollable command list */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 text-[var(--px-fg)]">
-          {filteredEntries.length === 0 ? (
+        <div
+          role="listbox"
+          aria-label="快捷指令列表"
+          className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 text-[var(--px-fg)]"
+        >
+          {visualEntries.length === 0 ? (
             <div className="px-card flex flex-col items-center justify-center px-4 py-8 text-center">
               <PixelUiIcon name="compass" size={26} className="mb-2" />
               <div className="text-sm font-black text-[var(--px-fg)]">
@@ -1103,7 +1093,7 @@ export function CommandPaletteModal({
             </div>
           ) : (
             <div className="space-y-1">
-              {filteredEntries.map((entry, idx) => renderEntryButton(entry, idx))}
+              {visualEntries.map((entry, idx) => renderEntryButton(entry, idx))}
             </div>
           )}
         </div>

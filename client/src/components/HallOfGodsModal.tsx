@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
-import { DUNGEON_BIOMES, type BiomeDef } from '../lib/dungeonBiomes';
+import { DUNGEON_BIOMES, type BiomeBackdropStyle, type BiomeDef } from '../lib/dungeonBiomes';
 import { BOSS_AI_CATALOG_24 } from '../lib/dungeonBossCatalog24';
 import {
   DUNGEON_BINDINGS,
@@ -44,6 +44,33 @@ const BINDING_ICON_MAP: Record<DungeonBindingId, PixelUiIconName> = {
   soul: 'wand',
   noRelics: 'lock',
   radiant: 'skull',
+};
+
+const BIOME_ICON_MAP: Record<BiomeBackdropStyle, PixelUiIconName> = {
+  forest: 'spring',
+  temple: 'hall',
+  snow: 'winter',
+  fungal: 'sparkle',
+  swamp: 'rain',
+  candy: 'honey',
+  sakura: 'spring',
+  toybox: 'cube3d',
+  castle: 'shield',
+  crystal: 'star',
+  school: 'books',
+  office: 'notes',
+  prison: 'lock',
+  pyramid: 'sun',
+  steampunk: 'settings',
+  library: 'book',
+  volcano: 'firework',
+  alien: 'wand',
+  cyber: 'arcade',
+  ocean: 'compass',
+  astral: 'star',
+  graveyard: 'skull',
+  palace: 'crown',
+  matrix: 'gamepad',
 };
 
 type StageFilter = 'all' | 'stage1' | 'stage2' | 'stage3' | 'secret';
@@ -151,17 +178,17 @@ export function HallOfGodsModal({
       aria-modal="true"
       aria-label="众神殿堂 24 Boss 雕像单挑"
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-4 [@media(max-height:540px)]:p-1.5"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-4 [@media(max-height:660px)]:p-1.5"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal my-auto flex max-h-[calc(100dvh-0.75rem)] w-full max-w-6xl flex-col outline-none sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
+        className="px-modal my-auto flex max-h-[96dvh] w-full max-w-6xl flex-col outline-none"
       >
         {/* Top Stone Header: Title + 3-Tier Medal Summary + Close */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:!py-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:660px)]:text-sm">
               <PixelUiIcon name="crown" size={19} />
               <span>众神殿堂</span>
             </h1>
@@ -196,7 +223,7 @@ export function HallOfGodsModal({
         </div>
 
         {/* Sticky Control Strip: 5 Class Pills + 6-Binding Compact Strip + Quick Radiant + Stage Filter Tabs */}
-        <div className="shrink-0 space-y-2 border-b-2 border-[var(--px-ink)] bg-[#140e1d] px-3 py-2 sm:px-5 sm:py-2.5 [@media(max-height:540px)]:space-y-1.5 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
+        <div className="shrink-0 space-y-2 border-b-2 border-[var(--px-ink)] bg-[#140e1d] px-3 py-2 sm:px-5 sm:py-2.5 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:py-1.5">
           {/* Row 1: Class Selector Pills + Quick Radiant Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -346,7 +373,7 @@ export function HallOfGodsModal({
         </div>
 
         {/* Scrollable 24 Boss Statue Cards Grid */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 [@media(max-height:660px)]:p-2.5">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredBiomes.map((biome) => {
               const repBoss = biome.bossPool[0];
@@ -387,8 +414,9 @@ export function HallOfGodsModal({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-sm font-black text-[var(--px-head-fg)]">
-                            {biome.emoji} {biome.name}
+                          <span className="inline-flex items-center gap-1 text-sm font-black text-[var(--px-head-fg)]">
+                            <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle] ?? 'dungeon'} size={14} />
+                            <span>{biome.name}</span>
                           </span>
                           <span
                             className={`rounded-[2px] border px-1 py-0.5 font-mono text-[9px] font-black ${

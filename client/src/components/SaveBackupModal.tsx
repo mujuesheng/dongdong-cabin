@@ -59,6 +59,15 @@ interface RestoreResult {
   sourceName: string;
 }
 
+interface PendingJsonImport {
+  rawText: string;
+  sourceName: string;
+  entryCount: number;
+  ignoredCount: number;
+  bytes: number;
+  exportedAt: string | null;
+}
+
 const BACKUP_APP_ID = 'dongdong-cabin';
 
 function isManagedSaveKey(key: string): boolean {
@@ -386,6 +395,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState('');
   const [showPasteArea, setShowPasteArea] = useState(false);
+  const [pendingJsonImport, setPendingJsonImport] = useState<PendingJsonImport | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
 
@@ -429,6 +439,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     refreshScan();
     setImportError(null);
     setRestoreResult(null);
+    setPendingJsonImport(null);
     setCopiedBadge(false);
     setSyncCopiedBadge(false);
     setExportNotice(null);
@@ -713,6 +724,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       }
 
       refreshScan();
+      refreshHonorCard();
       soundEngine.playSecretUnlock();
       setRestoreResult({
         restoredCount: validation.safeEntries.length,
@@ -721,11 +733,44 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         exportedAt: validation.exportedAt,
         sourceName,
       });
+      setPendingJsonImport(null);
       setPasteText('');
       setShowPasteArea(false);
     },
-    [refreshScan]
+    [refreshScan, refreshHonorCard]
   );
+
+  const stageValidatedJsonImport = useCallback((rawText: string, sourceName: string) => {
+    setImportError(null);
+    setRestoreResult(null);
+    const validation = validateBackupJson(rawText);
+    if (!validation.ok) {
+      setPendingJsonImport(null);
+      soundEngine.playHurt();
+      setImportError(validation.error);
+      return;
+    }
+
+    let bytes = 0;
+    for (const [k, v] of validation.safeEntries) {
+      bytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
+    }
+
+    soundEngine.playClick();
+    setPendingJsonImport({
+      rawText,
+      sourceName,
+      entryCount: validation.safeEntries.length,
+      ignoredCount: validation.ignoredCount,
+      bytes,
+      exportedAt: validation.exportedAt,
+    });
+  }, []);
+
+  const handleConfirmPendingJsonImport = useCallback(() => {
+    if (!pendingJsonImport) return;
+    applyValidatedImport(pendingJsonImport.rawText, pendingJsonImport.sourceName);
+  }, [pendingJsonImport, applyValidatedImport]);
 
   const handleFileSelected = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -737,7 +782,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       const reader = new FileReader();
       reader.onload = () => {
         const text = typeof reader.result === 'string' ? reader.result : '';
-        applyValidatedImport(text, file.name);
+        stageValidatedJsonImport(text, file.name);
       };
       reader.onerror = () => {
         soundEngine.playHurt();
@@ -745,19 +790,19 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       };
       reader.readAsText(file, 'utf-8');
     },
-    [applyValidatedImport]
+    [stageValidatedJsonImport]
   );
 
   const handlePasteRestore = useCallback(() => {
-    applyValidatedImport(pasteText, '粘贴的存档代码');
-  }, [applyValidatedImport, pasteText]);
+    stageValidatedJsonImport(pasteText, '粘贴的存档代码');
+  }, [stageValidatedJsonImport, pasteText]);
 
   if (!open) return null;
 
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
@@ -769,37 +814,41 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       }}
     >
       {/* 16-Bit Cabin Oak & Parchment Save Vault */}
-      <div className="px-modal w-full max-w-3xl max-h-[90vh]">
-        {/* ==================== Slim Oak Vault Header ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
+      <div className="px-modal w-full max-w-3xl max-h-[96dvh]">
+        {/* ==================== Slim Single-Line Oak Vault Header ==================== */}
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-3.5 !py-2">
+          <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="save" size={18} />
             <h2
               id="save-backup-vault-title"
-              className="truncate text-base font-black tracking-wide text-[#fef3c7]"
+              className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base"
             >
               存档备份与迁移
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onClose();
-            }}
-            className="px-close"
-            aria-label="关闭存档备份舱"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="px-win-controls shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="px-close"
+              aria-label="关闭存档备份舱"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* ==================== Clean Folder Tab Rail ==================== */}
-        <div className="shrink-0 border-b-2 border-[#b88246] bg-[#ebd6ad] px-4 py-2">
-          <div className="grid grid-cols-3 gap-2">
+        <div className="shrink-0 border-b-2 border-[#b88246] bg-[#ebd6ad] px-3.5 py-1.5">
+          <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="存档工具切换">
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'json'}
               data-active={activeTab === 'json' ? 'true' : 'false'}
               onClick={() => {
                 soundEngine.playClick();
@@ -815,6 +864,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'sync'}
               data-active={activeTab === 'sync' ? 'true' : 'false'}
               onClick={() => {
                 soundEngine.playClick();
@@ -830,6 +881,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'card'}
               data-active={activeTab === 'card' ? 'true' : 'false'}
               onClick={() => {
                 soundEngine.playClick();
@@ -847,7 +900,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         </div>
 
         {/* ==================== Parchment Vault Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-3.5 space-y-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-3.5">
           {/* Celebratory Restored Banner */}
           {restoreResult && (
             <div className="px-card !bg-[#ecfdf5] !border-[#14532d] p-3.5 text-emerald-950">
@@ -1074,7 +1127,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     }}
                   >
                     <PixelUiIcon name="backup" size={16} />
-                    <span>导入 JSON 存档恢复</span>
+                    <span>选择 JSON 备份文件（先校验再确认）</span>
                   </button>
 
                   <button
@@ -1087,7 +1140,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                     className="px-btn !py-2.5 !px-3.5 text-xs"
                   >
                     <PixelUiIcon name="notes" size={15} />
-                    <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码恢复'}</span>
+                    <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码'}</span>
                   </button>
                 </div>
 
@@ -1095,15 +1148,35 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   <div className="mt-2.5 flex flex-col gap-2 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-2.5">
                     <textarea
                       value={pasteText}
-                      onChange={(e) => setPasteText(e.target.value)}
+                      onChange={(e) => {
+                        setPasteText(e.target.value);
+                        setPendingJsonImport(null);
+                      }}
                       rows={4}
                       placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（例如 {"version":1,"app":"dongdong-cabin","exportedAt":...,"data":{...}}）`}
                       className="w-full resize-y border-2 border-[var(--px-ink)] bg-[#fffdf5] p-2 font-mono text-[11px] text-[#3b210e] placeholder:text-[#8c5a2b]/65 focus:outline-none"
                     />
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-bold text-[var(--px-muted)]">
-                        将严格校验 <code className="font-mono">app === &quot;dongdong-cabin&quot;</code> 与键名前缀
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10.5px] font-bold text-[var(--px-muted)]">
+                          先校验 <code className="font-mono">app === &quot;dongdong-cabin&quot;</code> 与受管键位，确认后再写入
+                        </span>
+                        {pasteText.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setPasteText('');
+                              setPendingJsonImport(null);
+                              setImportError(null);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-[var(--px-muted)] underline decoration-dashed underline-offset-2 hover:text-[var(--px-fg)]"
+                          >
+                            <PixelUiIcon name="trash" size={12} />
+                            <span>清空输入</span>
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
                         disabled={!pasteText.trim()}
@@ -1111,8 +1184,62 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                         className="px-btn px-btn-accent text-xs disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <PixelUiIcon name="shield" size={15} />
-                        校验并恢复存档
+                        校验待恢复存档
                       </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Two-step JSON Overwrite Confirmation Guard */}
+                {pendingJsonImport && (
+                  <div className="mt-2.5 border-2 border-[#b45309] bg-[#fef3c7] p-3 text-[#451a03]">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[#451a03]">
+                          <PixelUiIcon name="warning" size={15} />
+                          <span>
+                            校验通过：待恢复 {pendingJsonImport.entryCount} 项档案（{formatKb(pendingJsonImport.bytes)}）
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-bold text-[#78350f]">
+                          来源：{pendingJsonImport.sourceName}
+                          {formatIsoTimestamp(pendingJsonImport.exportedAt)
+                            ? ` · 备份时间 ${formatIsoTimestamp(pendingJsonImport.exportedAt)}`
+                            : ''}
+                          {pendingJsonImport.ignoredCount > 0
+                            ? ` · 已忽略 ${pendingJsonImport.ignoredCount} 项非受管键`
+                            : ''}
+                        </p>
+                        <p className="text-[10.5px] font-bold text-[#92400e]">
+                          确认后将覆盖当前浏览器的同名进度；建议先点击上方「导出 JSON 存档文件」备份当前存档。
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleConfirmPendingJsonImport}
+                          className="px-btn !py-2 !px-3.5 !text-[#f0fff6] text-xs"
+                          style={{
+                            backgroundColor: '#2fa866',
+                            backgroundImage:
+                              'linear-gradient(180deg, #3bb873 0%, #3bb873 56%, #1f7a47 56%, #1f7a47 100%)',
+                          }}
+                        >
+                          <PixelUiIcon name="check" size={14} />
+                          <span>确认覆盖恢复</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setPendingJsonImport(null);
+                          }}
+                          className="px-btn !py-2 !px-3 text-xs"
+                        >
+                          取消
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1301,7 +1428,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                           一键恢复存档
                         </button>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={handleApplySyncCodeRestore}
@@ -1321,7 +1448,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                               soundEngine.playClick();
                               setConfirmSyncRestore(false);
                             }}
-                            className="px-btn !min-h-[26px] text-[11px]"
+                            className="px-btn !py-2 !px-3 text-xs"
                           >
                             取消
                           </button>
@@ -1359,7 +1486,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   <img
                     src={honorCardUrl}
                     alt={EDITION.isPureGame ? '《福瑞小镇》深渊与小镇荣耀名片' : '《东东的小屋》深渊与小镇荣耀名片'}
-                    className="block h-auto w-full"
+                    className="mx-auto block h-auto w-full max-w-[460px] [[data-px-fullscreen=true]_&]:max-w-[840px]"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 ) : (

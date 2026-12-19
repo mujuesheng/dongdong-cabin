@@ -26,7 +26,7 @@ import {
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface K404LuxuryLoungeModalProps {
   open: boolean;
@@ -42,7 +42,7 @@ type LoungeSeatId = 'sofa' | 'chair' | null;
 
 interface LoungeHotspotDef {
   readonly id: 'gramophone' | 'sofa' | 'chair' | 'bar' | 'window';
-  readonly emoji: string;
+  readonly glyph: string;
   readonly label: string;
   readonly x: number;
   readonly y: number;
@@ -64,7 +64,7 @@ const LOUNGE_COLLISION: ZoneCollisionMap = {
 const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   {
     id: 'gramophone',
-    emoji: '◆',
+    glyph: '✦',
     label: '星辉留声机',
     x: 24,
     y: 184,
@@ -77,7 +77,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'sofa',
-    emoji: '◆',
+    glyph: '◆',
     label: '丝绒观景沙发',
     x: 98,
     y: 204,
@@ -90,7 +90,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'chair',
-    emoji: '◆',
+    glyph: '◆',
     label: '星夜卡座',
     x: 328,
     y: 210,
@@ -103,7 +103,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'bar',
-    emoji: '◆',
+    glyph: '★',
     label: '星穹特调吧台',
     x: 422,
     y: 148,
@@ -116,7 +116,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
   },
   {
     id: 'window',
-    emoji: '◆',
+    glyph: '✦',
     label: '切换全景窗景',
     x: 110,
     y: 52,
@@ -131,7 +131,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
 
 interface LoungeDrinkDef {
   readonly id: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly name: string;
   readonly tagline: string;
   readonly tasteNote: string;
@@ -143,16 +143,22 @@ interface LoungeDrinkDef {
 const LOUNGE_W = 640;
 const LOUNGE_H = 360;
 
-const WINDOW_SCENES: readonly { id: WindowSceneMode; emoji: string; label: string; desc: string }[] = [
-  { id: 'aurora', emoji: '◆', label: '极光星海', desc: '翡翠极光与银河倒映月夜深海' },
-  { id: 'rose_dawn', emoji: '◆', label: '玫瑰破晓', desc: '绯金晨曦点亮海面薄雾与云霞' },
-  { id: 'azure_sea', emoji: '◆', label: '碧海晴空', desc: '湛蓝浪花与海鸥掠过阳光海岸' },
+const WINDOW_SCENES: readonly {
+  id: WindowSceneMode;
+  icon: PixelUiIconName;
+  glyph: string;
+  label: string;
+  desc: string;
+}[] = [
+  { id: 'aurora', icon: 'sparkle', glyph: '✦', label: '极光星海', desc: '翡翠极光与银河倒映月夜深海' },
+  { id: 'rose_dawn', icon: 'sunset', glyph: '★', label: '玫瑰破晓', desc: '绯金晨曦点亮海面薄雾与云霞' },
+  { id: 'azure_sea', icon: 'sun', glyph: '◆', label: '碧海晴空', desc: '湛蓝浪花与海鸥掠过阳光海岸' },
 ];
 
 const K404_DRINKS: readonly LoungeDrinkDef[] = [
   {
     id: 'aurora_blueberry',
-    emoji: '◆',
+    icon: 'sparkle',
     name: '极光蓝莓星沙饮',
     tagline: '蓝莓蝶豆花 × 食用银星砂',
     tasteNote: '杯中流转着极光般的靛紫与青绿光晕，入口是清甜冰爽的蓝莓海盐微泡！',
@@ -162,7 +168,7 @@ const K404_DRINKS: readonly LoungeDrinkDef[] = [
   },
   {
     id: 'rose_gold_fizz',
-    emoji: '◆',
+    icon: 'spring',
     name: '玫瑰金晨曦气泡',
     tagline: '白桃玫瑰露 × 细密香槟气泡',
     tasteNote: '柔粉金泽的细密气泡在水晶杯沿轻跃，像把破晓时分的海风温柔捧在手心。',
@@ -172,7 +178,7 @@ const K404_DRINKS: readonly LoungeDrinkDef[] = [
   },
   {
     id: 'galaxy_caramel',
-    emoji: '◆',
+    icon: 'honey',
     name: '银河焦糖玛奇朵',
     tagline: '海盐焦糖 × 绵密云朵奶盖',
     tasteNote: '浓郁烘焙香伴着微咸焦糖与丝滑奶泡，在星穹列车缓缓摇曳中格外治愈暖心。',
@@ -1169,7 +1175,7 @@ export function K404LuxuryLoungeModal({
         const curIdx = WINDOW_SCENES.findIndex((s) => s.id === windowModeRef.current);
         const nextScene = WINDOW_SCENES[(curIdx + 1) % WINDOW_SCENES.length];
         handleSceneChange(nextScene.id);
-        pushToast(`已切换车窗星穹景观：${nextScene.emoji} ${nextScene.label}`);
+        pushToast(`已切换车窗星穹景观：${nextScene.glyph} ${nextScene.label}`);
       }
     },
     [handleOrderDrink, handleSceneChange, pushToast]
@@ -1509,33 +1515,28 @@ export function K404LuxuryLoungeModal({
   return (
     <div
       data-px-theme="lantern"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 [@media(max-height:660px)]:p-1.5"
       role="dialog"
       aria-modal="true"
       aria-label="K404 星穹豪华观景车厢"
       onClick={onClose}
     >
       <div
-        className="px-modal game-no-select relative max-h-[calc(100dvh-16px)] w-full max-w-4xl text-[var(--px-fg)]"
+        className="px-modal game-no-select relative max-h-[96dvh] w-full max-w-4xl text-[var(--px-fg)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi Stardust Particle Overlay */}
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* Header Bar */}
-        <div className="px-modal-head flex-wrap gap-2 px-3.5 py-2">
+        <div className="px-modal-head flex-wrap gap-2 px-3.5 py-2 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:!py-1.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#4a1013] shadow-[inset_0_2px_0_#c9473d,inset_0_-2px_0_#24090c]">
-              <PixelUiIcon name="sparkle" size={18} />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#4a1013] shadow-[inset_0_2px_0_#c9473d,inset_0_-2px_0_#24090c]">
+              <PixelUiIcon name="sparkle" size={16} />
             </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-xs font-black tracking-wide text-[var(--px-head-fg)] sm:text-sm">
-                K404 星穹豪华观景车厢 · VIP 净化专列
-              </h2>
-              <div className="truncate text-[10px] font-bold text-[#f7c98e]">
-                全景观星穹顶 · 留声机爵士旋律 · 每日特调吧台 +12 蜜罐币
-              </div>
-            </div>
+            <h2 className="truncate text-xs font-black tracking-wide text-[var(--px-head-fg)] sm:text-sm">
+              K404 星穹豪华观景车厢 · VIP 净化专列
+            </h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span className="px-plate text-xs">
@@ -1565,9 +1566,9 @@ export function K404LuxuryLoungeModal({
           </div>
         </div>
 
-        {/* Scrollable Body (Safe on 844x390 Mobile Landscape & Desktop) */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5">
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        {/* Scrollable Body (Safe on 844x390 Mobile Landscape, 1280x610 & Desktop) */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5 [@media(max-height:660px)]:p-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 [@media(max-height:660px)]:gap-2">
             {/* Left / Top: 640x360 Walkable Koi-Density Lounge Canvas + Interactive Hitboxes */}
             <div className="space-y-2 lg:col-span-7">
               <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#0c0718] shadow-[inset_0_0_0_2px_var(--px-frame-hi),3px_3px_0_rgba(10,6,4,0.55)]">
@@ -1624,10 +1625,10 @@ export function K404LuxuryLoungeModal({
                     const isNear = sp.id === nearbySpotId;
                     const seatLabel =
                       (sp.id === 'sofa' || sp.id === 'chair') && seatedSpot === sp.id
-                        ? `${sp.emoji} 点击起身`
+                        ? `${sp.glyph} 点击起身`
                         : sp.id === 'sofa' || sp.id === 'chair'
-                          ? `${sp.emoji} 坐下观景`
-                          : `${sp.emoji} ${sp.label}`;
+                          ? `${sp.glyph} 坐下观景`
+                          : `${sp.glyph} ${sp.label}`;
                     const text = isNear && sp.id !== 'window' ? `${seatLabel} [E]` : seatLabel;
                     const fs = 5.4;
                     const boxW = Math.max(48, text.length * 5.8 + 12);
@@ -1684,7 +1685,7 @@ export function K404LuxuryLoungeModal({
                 </svg>
 
                 <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#24090c]/92 px-2 py-0.5 text-[10px] font-black text-amber-200">
-                  <span>{activeSceneMeta.emoji}</span>
+                  <PixelUiIcon name={activeSceneMeta.icon} size={12} />
                   <span>窗景：{activeSceneMeta.label}</span>
                 </div>
                 {loungeToast ? (
@@ -1712,7 +1713,7 @@ export function K404LuxuryLoungeModal({
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向左走"
                   >
-                    
+                    ◀
                   </button>
                   <button
                     type="button"
@@ -1745,7 +1746,7 @@ export function K404LuxuryLoungeModal({
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向右走"
                   >
-                    
+                    ▶
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -1790,7 +1791,7 @@ export function K404LuxuryLoungeModal({
                         data-active={active ? 'true' : undefined}
                         className={`px-btn w-full py-1.5 text-xs ${active ? 'px-btn-accent' : ''}`}
                       >
-                        <span>{sc.emoji}</span>
+                        <PixelUiIcon name={sc.icon} size={13} />
                         <span>{sc.label}</span>
                       </button>
                     );
@@ -1805,7 +1806,7 @@ export function K404LuxuryLoungeModal({
               <div className="px-card p-2.5 sm:p-3">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
-                    <span></span>
+                    <PixelUiIcon name="honey" size={14} />
                     <span>星穹海盐特调吧台</span>
                   </div>
                   <span className="px-badge text-[10px]">
@@ -1829,13 +1830,13 @@ export function K404LuxuryLoungeModal({
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center border-2"
                             style={{
                               borderColor: `${drink.accent}cc`,
                               backgroundColor: `${drink.accent}28`,
                             }}
                           >
-                            {drink.emoji}
+                            <PixelUiIcon name={drink.icon} size={16} />
                           </span>
                           <div className="min-w-0">
                             <div className="truncate text-xs font-black text-[#ffefd4]">
@@ -1858,12 +1859,14 @@ export function K404LuxuryLoungeModal({
                 {drinkBanner ? (
                   <div className="mt-2 border-2 border-amber-400/70 bg-[#240b0e] p-2 text-[11px] leading-relaxed">
                     <div className="flex items-center justify-between gap-1 font-black text-amber-200">
-                      <span>
-                        {drinkBanner.drink.emoji} 已奉上「{drinkBanner.drink.name}」
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name={drinkBanner.drink.icon} size={13} />
+                        <span>已奉上「{drinkBanner.drink.name}」</span>
                       </span>
                       {drinkBanner.rewarded ? (
-                        <span className="border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
-                           +12 蜂蜜币
+                        <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
+                          <PixelUiIcon name="honey" size={11} />
+                          <span>+12 蜂蜜币</span>
                         </span>
                       ) : (
                         <span className="text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>
@@ -1873,7 +1876,7 @@ export function K404LuxuryLoungeModal({
                   </div>
                 ) : (
                   <div className="mt-2 border-2 border-[var(--px-ink)] bg-[#240b0e] px-2.5 py-2 text-[11px] font-semibold text-[#f0d0ba]">
-                     净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
+                    净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
                   </div>
                 )}
               </div>
@@ -1896,7 +1899,7 @@ export function K404LuxuryLoungeModal({
                       }}
                       className="px-btn flex-1 !bg-[#1d5e8a] !text-white"
                     >
-                      <span></span>
+                      <PixelUiIcon name="compass" size={13} />
                       <span>直达潮汐海滨镇</span>
                     </button>
                   )}
@@ -1911,7 +1914,7 @@ export function K404LuxuryLoungeModal({
                       }}
                       className="px-btn px-btn-accent flex-1"
                     >
-                      <span></span>
+                      <PixelUiIcon name="map" size={13} />
                       <span>返回森林车站</span>
                     </button>
                   )}

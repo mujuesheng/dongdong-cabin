@@ -8,39 +8,118 @@ import {
 import { soundEngine } from '../lib/sound';
 
 const FOCUSABLE_SELECTOR =
-  'button:not([disabled]):not([aria-hidden="true"]), [role="button"]:not([aria-disabled="true"]), a[href]';
+  'button:not([disabled]):not([aria-hidden="true"]), .px-fullscreen-btn:not([disabled]):not([aria-hidden="true"]), [role="button"]:not([aria-disabled="true"]):not([aria-hidden="true"]), a[href]:not([aria-hidden="true"])';
 
 const MODAL_SCOPE_SELECTOR = '.px-modal, [role="dialog"], [data-gamepad-scope="modal"]';
 
 function isElementVisible(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
+  if (el.closest('[aria-hidden="true"], [inert]')) return false;
   const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') {
+  if (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.pointerEvents === 'none' ||
+    Number.parseFloat(style.opacity || '1') <= 0.01
+  ) {
     return false;
   }
   const rect = el.getBoundingClientRect();
   return rect.width >= 10 && rect.height >= 10;
 }
 
-function findTopmostGamepadScope(): HTMLElement | null {
-  const candidates = Array.from(
-    document.querySelectorAll<HTMLElement>(MODAL_SCOPE_SELECTOR)
-  ).filter((el) => {
-    if (el.closest('[data-gamepad-owned="true"]')) return false;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 120 || rect.height < 60) return false;
-    const style = window.getComputedStyle(el);
-    return style.display !== 'none' && style.visibility !== 'hidden';
-  });
+function getEffectiveZIndex(el: HTMLElement): number {
+  let maxZ = el.matches('.px-modal[data-px-fullscreen="true"]') ? 80 : 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    if (style.position !== 'static' && style.zIndex !== 'auto') {
+      const parsed = Number.parseInt(style.zIndex, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
 
-  if (candidates.length === 0) return null;
-  // Last rendered visible modal in DOM order sits topmost in stacking context.
-  return candidates[candidates.length - 1] ?? null;
+function isValidModalCandidate(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  if (el.closest('[data-gamepad-owned="true"], [aria-hidden="true"], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.pointerEvents === 'none' ||
+    Number.parseFloat(style.opacity || '1') <= 0.01
+  ) {
+    return false;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width >= 120 && rect.height >= 60;
+}
+
+function findTopmostGamepadScope(): HTMLElement | null {
+  // 1. If any fullscreen .px-modal is open, lock focus strictly to the topmost fullscreen .px-modal.
+  const fullscreenModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
+  ).filter(isValidModalCandidate);
+
+  if (fullscreenModals.length > 0) {
+    let topFs = fullscreenModals[0];
+    let topZ = getEffectiveZIndex(topFs);
+    for (let i = 1; i < fullscreenModals.length; i++) {
+      const z = getEffectiveZIndex(fullscreenModals[i]);
+      if (z >= topZ) {
+        topZ = z;
+        topFs = fullscreenModals[i];
+      }
+    }
+    return topFs;
+  }
+
+  // 2. Otherwise collect all visible modal scopes and drop outer wrappers that contain an inner .px-modal/dialog.
+  const rawCandidates = Array.from(
+    document.querySelectorAll<HTMLElement>(MODAL_SCOPE_SELECTOR)
+  ).filter(isValidModalCandidate);
+
+  if (rawCandidates.length === 0) return null;
+
+  const leafCandidates = rawCandidates.filter(
+    (candidate) => !rawCandidates.some((other) => other !== candidate && candidate.contains(other))
+  );
+
+  let topmost = leafCandidates[0];
+  let topZ = getEffectiveZIndex(topmost);
+  for (let i = 1; i < leafCandidates.length; i++) {
+    const z = getEffectiveZIndex(leafCandidates[i]);
+    // Tie-break by later DOM order (topmost in same stacking context)
+    if (z >= topZ) {
+      topZ = z;
+      topmost = leafCandidates[i];
+    }
+  }
+  return topmost ?? null;
 }
 
 function getFocusableElements(scope: HTMLElement): HTMLElement[] {
-  return Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => isElementVisible(el) && !el.closest('[aria-hidden="true"]')
+  return Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (!scope.contains(el) || !isElementVisible(el)) return false;
+    const nearestScope = el.closest<HTMLElement>(MODAL_SCOPE_SELECTOR);
+    return !nearestScope || nearestScope === scope;
+  });
+}
+
+function pickPreferredInitialFocus(focusables: HTMLElement[]): HTMLElement | null {
+  return (
+    focusables.find(
+      (el) =>
+        !el.classList.contains('px-close') &&
+        !el.classList.contains('px-fullscreen-btn')
+    ) ??
+    focusables[0] ??
+    null
   );
 }
 
@@ -172,7 +251,8 @@ export function GlobalGamepadFocusNavigator() {
   useEffect(() => {
     if (!connected) return;
 
-    const applyFocus = (el: HTMLElement | null) => {
+    const applyFocus = (el: HTMLElement | null, scope?: HTMLElement | null) => {
+      if (el && scope && !scope.contains(el)) return;
       if (focusedRef.current && focusedRef.current !== el) {
         focusedRef.current.removeAttribute('data-gp-focus');
       }
@@ -180,9 +260,29 @@ export function GlobalGamepadFocusNavigator() {
       if (el) {
         el.setAttribute('data-gp-focus', 'true');
         el.focus({ preventScroll: true });
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (!el.closest('.px-modal-head')) {
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
       }
     };
+
+    // Guard against native focus drifting onto hidden background HUD buttons while a modal is open
+    const handleFocusIn = (e: FocusEvent) => {
+      const scope = findTopmostGamepadScope();
+      if (!scope) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && !scope.contains(target)) {
+        const focusables = getFocusableElements(scope);
+        const fallback =
+          focusedRef.current && scope.contains(focusedRef.current) && isElementVisible(focusedRef.current)
+            ? focusedRef.current
+            : pickPreferredInitialFocus(focusables);
+        if (fallback) {
+          applyFocus(fallback, scope);
+        }
+      }
+    };
+    document.addEventListener('focusin', handleFocusIn, true);
 
     const handleFrame = (snap: GamepadSnapshot) => {
       if (!snap.connected) return;
@@ -201,9 +301,8 @@ export function GlobalGamepadFocusNavigator() {
         lastScopeRef.current = scope;
         setHasModalScope(true);
         const focusables = getFocusableElements(scope);
-        const preferred =
-          focusables.find((el) => !el.classList.contains('px-close')) ?? focusables[0] ?? null;
-        applyFocus(preferred);
+        const preferred = pickPreferredInitialFocus(focusables);
+        applyFocus(preferred, scope);
         return;
       }
 
@@ -212,8 +311,15 @@ export function GlobalGamepadFocusNavigator() {
 
       let current = focusedRef.current;
       if (!current || !scope.contains(current) || !isElementVisible(current)) {
-        current = focusables.find((el) => !el.classList.contains('px-close')) ?? focusables[0] ?? null;
-        applyFocus(current);
+        current = pickPreferredInitialFocus(focusables);
+        applyFocus(current, scope);
+      } else if (
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body &&
+        !scope.contains(document.activeElement)
+      ) {
+        // Re-assert focus inside topmost modal so it never lingers on hidden background HUD controls
+        applyFocus(current, scope);
       }
 
       if (snap.justPressed.lb) {
@@ -237,7 +343,7 @@ export function GlobalGamepadFocusNavigator() {
         const next = pickSpatialNext(current, focusables, dir);
         if (next !== current) {
           soundEngine.playClick();
-          applyFocus(next);
+          applyFocus(next, scope);
         }
         return;
       }
@@ -249,6 +355,14 @@ export function GlobalGamepadFocusNavigator() {
       }
 
       if (snap.justPressed.cancel) {
+        // Match Escape ergonomics: exit fullscreen first before closing the modal
+        if (scope.getAttribute('data-px-fullscreen') === 'true') {
+          const fsBtn = scope.querySelector<HTMLElement>('.px-fullscreen-btn');
+          if (fsBtn && isElementVisible(fsBtn)) {
+            fsBtn.click();
+            return;
+          }
+        }
         soundEngine.playClick();
         const closeBtn = scope.querySelector<HTMLElement>('.px-close, [aria-label*="关闭"]');
         if (closeBtn && isElementVisible(closeBtn)) {
@@ -262,6 +376,7 @@ export function GlobalGamepadFocusNavigator() {
     const unsub = subscribeGamepadFrame(handleFrame);
     return () => {
       unsub();
+      document.removeEventListener('focusin', handleFocusIn, true);
       clearFocusRing();
       lastScopeRef.current = null;
       setHasModalScope(false);

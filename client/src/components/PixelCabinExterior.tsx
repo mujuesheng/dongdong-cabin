@@ -4,6 +4,7 @@ import { CloudRain, KeyRound, Music, Sparkles, Sun, Sunset, VolumeX } from 'luci
 import { soundEngine } from '../lib/sound';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { PixelCharacterSvg, PixelPetSvg } from './PixelSprites';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type SkyMode = 'day' | 'sunset' | 'night';
 
@@ -20,7 +21,7 @@ interface PixelCabinExteriorProps {
 
 interface FloatingDialogue {
   speaker: string;
-  emoji: string;
+  icon: PixelUiIconName;
   text: string;
 }
 
@@ -243,7 +244,7 @@ export function PixelCabinExterior({
             soundEngine.playClick();
             setDialogue({
               speaker: '门前小池塘',
-              emoji: '🦆',
+              icon: 'spring',
               text: '池水清澈见底，几条像素小鱼正在水草间游来游去……（以后可以在这里做一个像素钓鱼小游戏！）',
             });
           }}
@@ -305,7 +306,7 @@ export function PixelCabinExterior({
             setAppleShaken(n);
             setDialogue({
               speaker: '庭院苹果树',
-              emoji: '🍎',
+              icon: 'autumn',
               text: `沙沙沙～ 摇晃了树干，掉下一颗甜滋滋的像素红苹果！(已收获 ${n} 颗苹果)`,
             });
           }}
@@ -468,7 +469,7 @@ export function PixelCabinExterior({
             soundEngine.playClick();
             setDialogue({
               speaker: '门前小信箱',
-              emoji: '📮',
+              icon: 'mail',
               text: `欢迎来到${siteTitle || '东东的小屋'}！屋里目前收藏了 ${stats?.noteCount ?? 0} 篇学习笔记、${stats?.resourceCount ?? 0} 份可下载资料和 ${stats?.gameCount ?? 0} 张游戏好友名片，快推门进来逛逛吧！`,
             });
           }}
@@ -585,7 +586,7 @@ export function PixelCabinExterior({
             <rect x="176" y="102" width="46" height="10" fill="#593318" />
             <rect x="177" y="103" width="44" height="8" fill="#fef3c7" />
             <text x="199" y="108.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              📮 查看信箱纸条
+              ◆ 查看信箱纸条
             </text>
           </g>
         )}
@@ -594,7 +595,7 @@ export function PixelCabinExterior({
             <rect x="24" y="110" width="46" height="10" fill="#593318" />
             <rect x="25" y="111" width="44" height="8" fill="#fef3c7" />
             <text x="47" y="116.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              🦆 门前小池塘
+              ◆ 门前小池塘
             </text>
           </g>
         )}
@@ -603,7 +604,7 @@ export function PixelCabinExterior({
             <rect x="248" y="53" width="46" height="10" fill="#593318" />
             <rect x="249" y="54" width="44" height="8" fill="#fef3c7" />
             <text x="271" y="59.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              🍎 摇一摇苹果树
+              ★ 摇一摇苹果树
             </text>
           </g>
         )}
@@ -612,7 +613,7 @@ export function PixelCabinExterior({
             <rect x="108" y="112" width="52" height="10" fill="#593318" />
             <rect x="109" y="113" width="50" height="8" fill="#fef3c7" />
             <text x="134" y="118.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              🪞 点击换装 / 捏人
+              ✦ 点击换装 / 捏人
             </text>
           </g>
         )}
@@ -621,7 +622,7 @@ export function PixelCabinExterior({
             <rect x="88" y="122" width="48" height="10" fill="#593318" />
             <rect x="89" y="123" width="46" height="8" fill="#fef3c7" />
             <text x="112" y="128.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              🐾 {pet.name} · 换装
+              ★ {pet.name} · 换装
             </text>
           </g>
         )}
@@ -630,7 +631,7 @@ export function PixelCabinExterior({
             <rect x="234" y="34" width="42" height="10" fill="#593318" />
             <rect x="235" y="35" width="40" height="8" fill="#fef3c7" />
             <text x="255" y="40.5" textAnchor="middle" fontSize="4.5" fontWeight="bold" fill="#593318">
-              ✨ 切换天色
+              ✦ 切换天色
             </text>
           </g>
         )}
@@ -638,7 +639,7 @@ export function PixelCabinExterior({
 
       {/* ========== STARDEW-STYLE FLOATING TOP-LEFT SIGNBOARD ========== */}
       <div className="stardew-wood pointer-events-auto fixed top-4 left-4 z-20 flex items-center gap-2.5 rounded-xl px-3.5 py-2">
-        <span className="text-lg">🏡</span>
+        <PixelUiIcon name="door" size={20} />
         <div className="leading-tight">
           <div className="text-sm font-black tracking-wide">{siteTitle || '东东的小屋'}</div>
           <div className="text-[11px] font-bold opacity-80">点击小屋推门进入探索</div>
@@ -708,8 +709,8 @@ export function PixelCabinExterior({
           className="stardew-wood fixed right-4 bottom-5 left-4 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-4"
         >
           <div className="flex items-start gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-2xl shadow-inner">
-              {dialogue.emoji}
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] shadow-inner">
+              <PixelUiIcon name={dialogue.icon} size={26} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-xs font-black text-[#8c4a18]">{dialogue.speaker}</div>

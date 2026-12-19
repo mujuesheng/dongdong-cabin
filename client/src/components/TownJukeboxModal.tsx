@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { SkyMode } from './PixelCabinExterior';
 import { soundEngine } from '../lib/sound';
 import {
@@ -22,7 +22,7 @@ export interface TownJukeboxModalProps {
 }
 
 interface ZoneVisualTheme {
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly labelMain: string;
   readonly labelAccent: string;
   readonly labelRing: string;
@@ -30,9 +30,17 @@ interface ZoneVisualTheme {
   readonly badgeText: string;
 }
 
+const AMBIENCE_ICONS: Record<TownAmbienceId, PixelUiIconName> = {
+  off: 'mute',
+  rain: 'rain',
+  fireplace: 'sunset',
+  breeze: 'spring',
+  windchime: 'winter',
+};
+
 const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
   yard: {
-    emoji: '◆',
+    icon: 'door',
     labelMain: '#2f9e44',
     labelAccent: '#8ce99a',
     labelRing: '#1b5e20',
@@ -40,7 +48,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#166534',
   },
   living: {
-    emoji: '◆',
+    icon: 'decor',
     labelMain: '#d97706',
     labelAccent: '#fde68a',
     labelRing: '#78350f',
@@ -48,7 +56,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#92400e',
   },
   loft: {
-    emoji: '◆',
+    icon: 'gamepad',
     labelMain: '#6366f1',
     labelAccent: '#c7d2fe',
     labelRing: '#312e81',
@@ -56,7 +64,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#3730a3',
   },
   sunroom: {
-    emoji: '◆',
+    icon: 'star',
     labelMain: '#4f46e5',
     labelAccent: '#c7d2fe',
     labelRing: '#312e81',
@@ -64,7 +72,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#3730a3',
   },
   arcade: {
-    emoji: '◆',
+    icon: 'arcade',
     labelMain: '#ec4899',
     labelAccent: '#fde047',
     labelRing: '#831843',
@@ -72,7 +80,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#9d174d',
   },
   pond: {
-    emoji: '◆',
+    icon: 'rain',
     labelMain: '#0284c7',
     labelAccent: '#bae6fd',
     labelRing: '#0c4a6e',
@@ -80,7 +88,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#075985',
   },
   farm: {
-    emoji: '◆',
+    icon: 'autumn',
     labelMain: '#ca8a04',
     labelAccent: '#fef08a',
     labelRing: '#713f12',
@@ -88,7 +96,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#854d0e',
   },
   station: {
-    emoji: '◆',
+    icon: 'compass',
     labelMain: '#be123c',
     labelAccent: '#fecdd3',
     labelRing: '#881337',
@@ -96,7 +104,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#9f1239',
   },
   seaside: {
-    emoji: '◆',
+    icon: 'summer',
     labelMain: '#0284c7',
     labelAccent: '#7dd3fc',
     labelRing: '#0c4a6e',
@@ -104,7 +112,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#0369a1',
   },
   hotspring: {
-    emoji: '◆',
+    icon: 'spring',
     labelMain: '#ec4899',
     labelAccent: '#fbcfe8',
     labelRing: '#831843',
@@ -112,7 +120,7 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#9d174d',
   },
   market: {
-    emoji: '◆',
+    icon: 'honey',
     labelMain: '#ea580c',
     labelAccent: '#fed7aa',
     labelRing: '#7c2d12',
@@ -568,12 +576,28 @@ export function TownJukeboxModal({
         ctx.fillRect(tx + 4, ty + 4, 2, 6);
       }
 
-      // LCD Track Readout on top-left of amp strip
+      // LCD Track Readout on top-left of amp strip (pure pixel glyph + crisp ASCII)
+      const ledX = ampX + 10;
+      if (isSpinning) {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(ledX, 16, 2, 8);
+        ctx.fillRect(ledX + 2, 17, 2, 6);
+        ctx.fillRect(ledX + 4, 18, 2, 4);
+        ctx.fillRect(ledX + 6, 19, 2, 2);
+      } else if (status.muted) {
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(ledX, 16, 8, 8);
+      } else {
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(ledX, 16, 3, 8);
+        ctx.fillRect(ledX + 5, 16, 3, 8);
+      }
+
       ctx.fillStyle = isSpinning ? '#fde68a' : '#a8845c';
       ctx.font = 'bold 12px monospace';
       ctx.fillText(
-        isSpinning ? 'HI-FI STEREO' : status.muted ? '■ MUTED' : '❚❚ STANDBY',
-        ampX + 10,
+        isSpinning ? 'HI-FI STEREO' : status.muted ? 'MUTED' : 'STANDBY',
+        ampX + 22,
         24
       );
       ctx.fillStyle = '#d6b484';
@@ -783,7 +807,7 @@ export function TownJukeboxModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
@@ -793,25 +817,26 @@ export function TownJukeboxModal({
       aria-modal="true"
       aria-label="全局音量调音台与小镇黑胶点唱机"
     >
-      <div className="px-modal w-full max-w-[52rem] max-h-[92vh] select-none">
+      <div className="px-modal w-full max-w-[52rem] max-h-[96dvh] select-none">
         {/* ==================== Retro Oak & Brass Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)]">
-              <PixelUiIcon name="jukebox" size={20} />
+        <div className="px-modal-head flex-nowrap gap-2 !px-3.5 !py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)]">
+              <PixelUiIcon name="jukebox" size={18} />
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-black tracking-wide text-[#fef3c7] sm:text-lg">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base">
                 黑胶点唱机
               </h2>
               <span className="px-plate hidden max-w-[260px] truncate !py-0.5 text-xs sm:inline-flex">
-                《{bgmStatus.title}》
+                <PixelUiIcon name={activeTheme.icon} size={13} />
+                <span className="truncate">《{bgmStatus.title}》</span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handleToggleMute}
@@ -846,26 +871,28 @@ export function TownJukeboxModal({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-close"
-              aria-label="关闭黑胶点唱机"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="px-win-controls">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-close"
+                aria-label="关闭黑胶点唱机"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-2.5 space-y-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-4">
           {/* 1. Spinning Pixel Vinyl Record + 16-Bar Live Pixel Visualizer Deck */}
-          <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-2 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
+          <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-1.5 sm:p-2 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              className="w-full h-auto block"
+              className="mx-auto block h-auto w-full max-w-[640px] [[data-px-fullscreen=true]_&]:max-w-[780px]"
               style={{ imageRendering: 'pixelated' }}
               aria-label="旋转像素黑胶唱片与16段实时音频频谱"
             />
@@ -999,8 +1026,9 @@ export function TownJukeboxModal({
               </div>
 
               <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[var(--px-muted)]">
-                <span className="truncate">
-                  {activeAmbienceOption.emoji} {activeAmbienceOption.label}
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                  <PixelUiIcon name={AMBIENCE_ICONS[activeAmbienceOption.id]} size={13} />
+                  <span className="truncate">{activeAmbienceOption.label}</span>
                 </span>
                 <button
                   type="button"
@@ -1028,9 +1056,14 @@ export function TownJukeboxModal({
                       : '!bg-[#dcfce7] !text-[#14532d]'
                   }`}
                 >
-                  {bgmStatus.ambience === 'off'
-                    ? '未叠加 · 纯净原声'
-                    : `混音中 · ${activeAmbienceOption.emoji} ${activeAmbienceOption.label}`}
+                  {bgmStatus.ambience === 'off' ? (
+                    '未叠加 · 纯净原声'
+                  ) : (
+                    <>
+                      <PixelUiIcon name={AMBIENCE_ICONS[activeAmbienceOption.id]} size={12} />
+                      <span>混音中 · {activeAmbienceOption.label}</span>
+                    </>
+                  )}
                 </span>
               </div>
               <span className="text-[11px] font-bold text-[var(--px-muted)]">
@@ -1051,7 +1084,7 @@ export function TownJukeboxModal({
                     title={opt.desc}
                     className="px-tab text-xs"
                   >
-                    <span>{opt.emoji}</span>
+                    <PixelUiIcon name={AMBIENCE_ICONS[opt.id]} size={13} />
                     <span>{opt.label}</span>
                   </button>
                 );
@@ -1112,13 +1145,13 @@ export function TownJukeboxModal({
             </div>
           </div>
 
-          {/* 4. Full 9-Zone Town Vinyl Catalog */}
+          {/* 4. Full Town Vinyl Catalog */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="jukebox" size={17} />
-                  <span>全镇 9 大生态原声黑胶曲库</span>
+                  <span>全镇 {WORLD_BGM_CATALOG.length} 大生态原声黑胶曲库</span>
                 </h3>
                 {isLocked && lockedTrack ? (
                   <span className="px-badge !bg-[#b45309] !text-[#fef3c7]">
@@ -1145,7 +1178,7 @@ export function TownJukeboxModal({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 gap-2.5">
               {WORLD_BGM_CATALOG.map((track) => {
                 const theme = ZONE_THEMES[track.id];
                 const isTrackLocked = bgmStatus.lockedZone === track.id;
@@ -1181,7 +1214,7 @@ export function TownJukeboxModal({
                             />
                           </span>
                           <span
-                            className="px-1.5 py-0.5 border border-[var(--px-ink)] text-[10px] font-black truncate"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--px-ink)] text-[10px] font-black truncate"
                             style={
                               isTrackLocked
                                 ? {
@@ -1194,7 +1227,8 @@ export function TownJukeboxModal({
                                   }
                             }
                           >
-                            {theme.emoji} {track.zoneLabel}
+                            <PixelUiIcon name={theme.icon} size={12} />
+                            <span className="truncate">{track.zoneLabel}</span>
                           </span>
                         </div>
 
