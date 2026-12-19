@@ -70,6 +70,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 
 export interface PixelMapleTownProps {
   character: CharacterConfig;
@@ -1179,6 +1180,30 @@ export function PixelMapleTown({
                   );
                 }
               },
+            });
+          }
+
+          const mapleExisting = [
+            { id: 'npc_fox_miko', x: 520, y: 272 },
+            { id: 'npc_raccoon', x: 418, y: 268 },
+            { id: 'taiyaki', x: 162, y: 274 },
+            ...MAPLE_CAMEOS.filter((c) => isMapleCameoVisible(c, characterRef.current.species)).map((c) => ({
+              id: c.species,
+              x: c.x,
+              y: c.y,
+            })),
+          ];
+          for (const extra of buildCutsceneStageEntities({
+            colMap: MAPLE_COLLISION,
+            playerX: av.x,
+            playerY: av.y,
+            playerSpecies: characterRef.current.species,
+            existingActors: mapleExisting,
+            timeMs: now,
+          })) {
+            drawables.push({
+              y: extra.y,
+              draw: () => extra.draw(ctx),
             });
           }
 

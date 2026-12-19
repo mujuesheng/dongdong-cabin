@@ -102,67 +102,95 @@ export function renderCanvasWayfinder(
 
   ctx.save();
 
-  // 1. Cross-Room Doorway Signpost Arrow (solves "which door do I take?!")
+  // 1. Cross-Room Doorway Signpost Arrow (slim vertical edge plaque for left/right doors so it NEVER covers room hotspots!)
   if (opts.doorTarget) {
     const { side, targetRoomName } = opts.doorTarget;
-    const isLeft = side === 'left' || side === 'down';
     const arrowChar =
       side === 'left' ? '◀' : side === 'right' ? '▶' : side === 'up' ? '▲' : '▼';
-    const labelText =
-      side === 'left'
-        ? `${arrowChar} 往左·${targetRoomName}`
-        : side === 'right'
-          ? `${targetRoomName}·往右 ${arrowChar}`
-          : side === 'up'
-            ? `${arrowChar} 上楼·${targetRoomName}`
-            : `${arrowChar} 下楼·${targetRoomName}`;
 
-    ctx.font = 'bold 10px "Microsoft YaHei", monospace';
-    const textW = Math.ceil(ctx.measureText(labelText).width);
-    const pillW = Math.min(180, textW + 18);
-    const pillH = 22;
+    if (side === 'left' || side === 'right') {
+      // Condense "下一节·02餐车" -> "02餐车" for ultra-clean vertical typography hugged tight to the outer door frame
+      const rawShort = targetRoomName.includes('·')
+        ? (targetRoomName.split('·').pop() ?? targetRoomName)
+        : targetRoomName;
+      const cleanName = rawShort.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '').trim() || '下一区';
+      // Group ASCII digits/letters into compact 2-char lines (e.g. "02") and put CJK chars 1 per line
+      const tokens: string[] = [];
+      for (const part of cleanName.match(/[A-Za-z0-9]{1,2}|./g) ?? []) {
+        if (tokens.length < 6) tokens.push(part);
+      }
+      const lineH = 11;
+      const pillW = 22;
+      const pillH = Math.max(46, tokens.length * lineH + 22);
+      const slideX = Math.round(Math.sin(t * 5.2) * 1.5);
+      const pxPos =
+        side === 'left'
+          ? 4 + Math.max(0, slideX)
+          : w - pillW - 4 - Math.max(0, slideX);
+      const pyPos = Math.max(36, Math.min(h - pillH - 28, Math.round(h * 0.44 - pillH / 2)));
 
-    const pxPos =
-      side === 'left'
-        ? 10 + Math.abs(bob)
-        : side === 'right'
-          ? w - pillW - 10 - Math.abs(bob)
-          : side === 'up'
-            ? Math.round(w / 2 - pillW / 2)
-            : Math.round(w / 2 - pillW / 2);
+      // Slim vertical dark-amber pixel doorframe placard
+      ctx.fillStyle = 'rgba(20, 14, 6, 0.90)';
+      ctx.fillRect(pxPos, pyPos, pillW, pillH);
+      fillPixelBoxBorder(
+        ctx,
+        pxPos,
+        pyPos,
+        pillW,
+        pillH,
+        `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
+        2
+      );
 
-    const pyPos =
-      side === 'up'
-        ? 44 + bob
-        : side === 'down'
-          ? h - 46 - Math.abs(bob)
-          : Math.round(h * 0.44);
+      // Gold accent strip along outer doorway edge
+      ctx.fillStyle = '#fde047';
+      if (side === 'left') {
+        ctx.fillRect(pxPos + 2, pyPos + 3, 2, pillH - 6);
+      } else {
+        ctx.fillRect(pxPos + pillW - 4, pyPos + 3, 2, pillH - 6);
+      }
 
-    // Dark amber-gold diegetic signpost badge
-    ctx.fillStyle = 'rgba(20, 14, 6, 0.9)';
-    ctx.fillRect(pxPos, pyPos, pillW, pillH);
-    fillPixelBoxBorder(
-      ctx,
-      pxPos,
-      pyPos,
-      pillW,
-      pillH,
-      `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
-      2
-    );
+      // Top directional arrow inside vertical placard
+      ctx.font = 'bold 9px "Microsoft YaHei", monospace';
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(arrowChar, pxPos + pillW / 2, pyPos + 10);
 
-    // Animated gold accent bar on the pointing edge
-    ctx.fillStyle = '#fde047';
-    if (isLeft && side === 'left') {
-      ctx.fillRect(pxPos + 2, pyPos + 4, 3, pillH - 8);
-    } else if (side === 'right') {
-      ctx.fillRect(pxPos + pillW - 5, pyPos + 4, 3, pillH - 8);
+      // Vertical characters stacked crisply down the placard
+      ctx.font = 'bold 9.5px "Microsoft YaHei", monospace';
+      ctx.fillStyle = '#fef3c7';
+      tokens.forEach((tok, i) => {
+        ctx.fillText(tok, pxPos + pillW / 2, pyPos + 22 + i * lineH);
+      });
+    } else {
+      const labelText =
+        side === 'up'
+          ? `${arrowChar} 上楼·${targetRoomName}`
+          : `${arrowChar} 下楼·${targetRoomName}`;
+      ctx.font = 'bold 10px "Microsoft YaHei", monospace';
+      const textW = Math.ceil(ctx.measureText(labelText).width);
+      const pillW = Math.min(168, textW + 16);
+      const pillH = 20;
+      const pxPos = Math.round(w / 2 - pillW / 2);
+      const pyPos = side === 'up' ? 38 + bob : h - 42 - Math.abs(bob);
+
+      ctx.fillStyle = 'rgba(20, 14, 6, 0.9)';
+      ctx.fillRect(pxPos, pyPos, pillW, pillH);
+      fillPixelBoxBorder(
+        ctx,
+        pxPos,
+        pyPos,
+        pillW,
+        pillH,
+        `rgba(251, 191, 36, ${pulse.toFixed(2)})`,
+        2
+      );
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, pxPos + pillW / 2, pyPos + pillH / 2 + 0.5);
     }
-
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(labelText, pxPos + pillW / 2, pyPos + pillH / 2 + 0.5);
   }
 
   // 2. Same-Room Objective Floating Chevron Beacon (hovering cleanly above the target prop!)
@@ -171,9 +199,9 @@ export function renderCanvasWayfinder(
     const cx = Math.max(54, Math.min(w - 54, Math.round(x)));
     const topY = Math.max(36, Math.round(y) - 24 + bob);
 
-    // Compact label pill above chevron
+    // Compact label pill above chevron (zero OS emojis!)
     ctx.font = 'bold 9px "Microsoft YaHei", monospace';
-    const text = `🧭 ${label}`;
+    const text = `◆ ${label}`;
     const tw = Math.ceil(ctx.measureText(text).width);
     const bw = tw + 12;
     const bh = 16;

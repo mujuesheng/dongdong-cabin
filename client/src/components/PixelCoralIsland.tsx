@@ -68,6 +68,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 
 export interface PixelCoralIslandProps {
   character: CharacterConfig;
@@ -1165,6 +1166,30 @@ export function PixelCoralIsland({
                   );
                 }
               },
+            });
+          }
+
+          const coralExisting = [
+            { id: 'npc_turtle', x: 472, y: 272 },
+            { id: 'npc_dolphin', x: 318, y: 272 },
+            { id: 'coconut_bar', x: 174, y: 272 },
+            ...CORAL_CAMEOS.filter((c) => characterRef.current.species !== c.species).map((c) => ({
+              id: c.species,
+              x: c.x,
+              y: c.y,
+            })),
+          ];
+          for (const extra of buildCutsceneStageEntities({
+            colMap: CORAL_COLLISION,
+            playerX: av.x,
+            playerY: av.y,
+            playerSpecies: characterRef.current.species,
+            existingActors: coralExisting,
+            timeMs: now,
+          })) {
+            drawables.push({
+              y: extra.y,
+              draw: () => extra.draw(ctx),
             });
           }
 

@@ -98,6 +98,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 
 export interface PixelSeasideTownProps {
   skyMode: SkyMode;
@@ -1386,6 +1387,28 @@ export function PixelSeasideTown({
                   );
                 }
               },
+            });
+          }
+
+          const seasideExisting = [
+            { id: 'alang', x: 512, y: 266 },
+            ...SEASIDE_CAMEOS.filter((c) => characterRef.current.species !== c.species).map((c) => ({
+              id: c.species,
+              x: c.x,
+              y: c.y,
+            })),
+          ];
+          for (const extra of buildCutsceneStageEntities({
+            colMap: SEASIDE_COLLISION,
+            playerX: av.x,
+            playerY: av.y,
+            playerSpecies: characterRef.current.species,
+            existingActors: seasideExisting,
+            timeMs: now,
+          })) {
+            overlayDrawables.push({
+              y: extra.y,
+              draw: () => extra.draw(ctx),
             });
           }
 

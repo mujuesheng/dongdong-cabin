@@ -2223,21 +2223,21 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
     ctx.restore();
   }
 
-  // Unlocked Right-Side Exit Door Beacon when carriage chapter is complete (shown when showHints or hovered)
+  // Unlocked Right-Side Exit Door Beacon when carriage chapter is complete (clean pulsing arrow; hover-only compact tag, zero overlap with seat 44!)
   if (state.nextDoorBeacon && (showHints || state.hoveredSpecialId === 'exit_door')) {
     const b = state.nextDoorBeacon;
     const pulse = 0.68 + 0.32 * Math.sin(t * 4.6);
-    const slide = Math.round(Math.sin(t * 5.4) * 3);
+    const slide = Math.round(Math.sin(t * 5.4) * 2.5);
     const ax = Math.min(614, Math.round(b.x));
     const ay = Math.round(b.y);
 
     ctx.save();
     // Warm golden glow enveloping right bulkhead exit door
-    drawLayeredGlow(ctx, Math.max(598, ax), Math.max(168, ay), 36, 54, 251, 191, 36, 0.28 * pulse, 4);
+    drawLayeredGlow(ctx, Math.max(598, ax), Math.max(168, ay), 32, 52, 251, 191, 36, 0.28 * pulse, 4);
 
     // Pulsing warm golden pixel right-arrow pointing into the exit door
-    const arrowX = Math.min(606, ax - 4) + slide;
-    const arrowY = ay + 12;
+    const arrowX = Math.min(604, ax - 4) + slide;
+    const arrowY = ay + 18;
     // Outline
     rect(ctx, arrowX - 11, arrowY - 3, 12, 7, '#120b1e');
     rect(ctx, arrowX, arrowY - 7, 3, 15, '#120b1e');
@@ -2252,31 +2252,34 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
     rect(ctx, arrowX + 5, arrowY - 2, 2, 5, '#fef08a');
     rect(ctx, arrowX + 7, arrowY - 1, 2, 3, '#ffffff');
 
-    // Crisp `🚪 前往下一节` plaque cleanly anchored below wayfinder signpost band
-    const rawLabel = (b.label || '前往下一节').trim();
-    const plaqueText =
-      rawLabel.startsWith('🚪') || rawLabel.startsWith('🌅') ? rawLabel : `🚪 ${rawLabel}`;
-    ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-    const textW = Math.ceil(ctx.measureText(plaqueText).width);
-    const pillW = Math.max(78, Math.min(168, textW + 16));
-    const pillH = 18;
-    const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 6, Math.round(ax - pillW / 2)));
-    const pillY = Math.max(186, Math.min(TRAIN_FLOOR_Y - 40, ay - 16));
+    // Only show compact hover plaque high on the door panel when cursor actually hovers the exit door (never blocks seat 44!)
+    if (state.hoveredSpecialId === 'exit_door') {
+      const cleanLabel = (b.label || '前往下一节')
+        .replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '')
+        .trim();
+      const plaqueText = `${cleanLabel} ▶`;
+      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+      const textW = Math.ceil(ctx.measureText(plaqueText).width);
+      const pillW = Math.max(72, Math.min(152, textW + 14));
+      const pillH = 18;
+      const pillX = Math.max(8, TRAIN_W - pillW - 30);
+      const pillY = Math.max(54, ay - 62);
 
-    drawSteppedPill(
-      ctx,
-      pillX,
-      pillY,
-      pillW,
-      pillH,
-      'rgba(32, 20, 44, 0.94)',
-      pulse > 0.84 ? '#fef08a' : '#fbbf24',
-      'rgba(254, 249, 195, 0.85)'
-    );
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(plaqueText, pillX + Math.floor(pillW / 2), pillY + 9);
+      drawSteppedPill(
+        ctx,
+        pillX,
+        pillY,
+        pillW,
+        pillH,
+        'rgba(32, 20, 44, 0.94)',
+        pulse > 0.84 ? '#fef08a' : '#fbbf24',
+        'rgba(254, 249, 195, 0.85)'
+      );
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(plaqueText, pillX + Math.floor(pillW / 2), pillY + 9);
+    }
     ctx.restore();
   }
 }
@@ -2328,6 +2331,33 @@ function drawHotspotHighlights(ctx: CanvasRenderingContext2D, state: TrainRender
 // Darkness Mask, Directional Flashlight Beam, Dawn Rays, Eyes Closed, Low SAN
 // ============================================================================
 
+/**
+ * Single source of truth for the player's handheld brass flashlight & light-cone origin
+ * using the true dynamic HD `getTrainFloorY(carriageIndex)` and `playerScale`, so the
+ * beam always fires cleanly out of the flashlight lens at hand/waist height (never eyes!).
+ */
+function getTrainFlashlightOrigin(state: TrainRenderState): {
+  dir: 1 | -1;
+  handX: number;
+  handY: number;
+  lensX: number;
+  lensY: number;
+  playerCenterY: number;
+  playerScale: number;
+} {
+  const floorY = getTrainFloorY(state.carriageIndex);
+  const hopY = state.playerHopY ?? 0;
+  const playerScale =
+    state.storyActors !== undefined || state.storyClues !== undefined ? 1.52 : 1.0;
+  const dir: 1 | -1 = state.facing === 'right' ? 1 : -1;
+  const handX = Math.round(state.playerX + dir * Math.round(8 * playerScale));
+  const handY = Math.round(floorY - hopY - Math.round(21 * playerScale));
+  const lensX = handX + dir * 4;
+  const lensY = handY;
+  const playerCenterY = Math.round(floorY - hopY - Math.round(24 * playerScale));
+  return { dir, handX, handY, lensX, lensY, playerCenterY, playerScale };
+}
+
 function drawStageCueOverlay(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
   const cue = state.stageCue;
   if (!cue || cue === 'none') return;
@@ -2362,10 +2392,10 @@ function drawStageCueOverlay(ctx: CanvasRenderingContext2D, state: TrainRenderSt
         rect(ctx, sx + 4, 41, 8, 2, '#f59e0b');
         drawLayeredGlow(ctx, sx + 8, 42, 14, 7, 251, 191, 36, 0.16 * stripPulse, 2);
       }
-      // Warm cozy player lantern aura
-      const lanternY = TRAIN_FLOOR_Y - 22 - (state.playerHopY ?? 0);
-      drawLayeredGlow(ctx, state.playerX, lanternY, 82, 70, 253, 212, 118, 0.24, 5);
-      drawLayeredGlow(ctx, state.playerX, lanternY, 34, 30, 254, 240, 138, 0.18, 3);
+      // Warm cozy player lantern aura (aligned to true dynamic floorY hand/torso height)
+      const flOrigin = getTrainFlashlightOrigin(state);
+      drawLayeredGlow(ctx, state.playerX, flOrigin.playerCenterY, 82, 70, 253, 212, 118, 0.24, 5);
+      drawLayeredGlow(ctx, state.playerX, flOrigin.playerCenterY, 34, 30, 254, 240, 138, 0.18, 3);
       break;
     }
 
@@ -2602,7 +2632,8 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
       mCtx.globalCompositeOperation = 'destination-out';
 
       // Subtle visibility aura around the player so they are never lost in darkness
-      const playerCenterY = TRAIN_FLOOR_Y - 22 - (state.playerHopY ?? 0);
+      const flOrigin = getTrainFlashlightOrigin(state);
+      const playerCenterY = flOrigin.playerCenterY;
       if (isStoryMode) {
         const auraRx = briefBlackout ? 88 : 74;
         const auraRy = briefBlackout ? 76 : 64;
@@ -2650,25 +2681,23 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
         }
       }
 
-      // Directional Flashlight Beam Cutout
+      // Directional Flashlight Beam Cutout (anchored precisely at handheld brass flashlight lens!)
       if (state.flashlightOn && !state.eyesClosed && !state.hiding) {
-        const dir = state.facing === 'right' ? 1 : -1;
-        const ox = Math.round(state.playerX + dir * 10);
-        const oy = playerCenterY;
+        const { dir, lensX: ox, lensY: oy } = flOrigin;
         const reach = 232;
         const layers = [
-          { spread: 64, len: reach, alpha: 0.44 },
-          { spread: 48, len: reach * 0.92, alpha: 0.58 },
-          { spread: 34, len: reach * 0.80, alpha: 0.74 },
-          { spread: 20, len: reach * 0.64, alpha: 0.92 },
+          { spread: 56, len: reach, alpha: 0.44 },
+          { spread: 42, len: reach * 0.92, alpha: 0.58 },
+          { spread: 30, len: reach * 0.80, alpha: 0.74 },
+          { spread: 18, len: reach * 0.64, alpha: 0.92 },
         ];
         for (const l of layers) {
           mCtx.fillStyle = `rgba(0,0,0,${l.alpha})`;
           mCtx.beginPath();
-          mCtx.moveTo(ox, oy - 3);
+          mCtx.moveTo(ox, oy - 2);
           mCtx.lineTo(ox + dir * l.len, oy - l.spread);
           mCtx.lineTo(ox + dir * l.len, oy + l.spread * 0.72);
-          mCtx.lineTo(ox, oy + 3);
+          mCtx.lineTo(ox, oy + 2);
           mCtx.closePath();
           mCtx.fill();
         }
@@ -2679,23 +2708,21 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
     }
   }
 
-  // Subtle warm additive dust-beam overlay for active flashlight
+  // Subtle warm additive dust-beam overlay for active flashlight (exact same handheld lens origin!)
   if (state.flashlightOn && !state.eyesClosed && !state.hiding && dawn < 0.75) {
-    const dir = state.facing === 'right' ? 1 : -1;
-    const ox = Math.round(state.playerX + dir * 10);
-    const oy = TRAIN_FLOOR_Y - 22 - (state.playerHopY ?? 0);
+    const { dir, lensX: ox, lensY: oy } = getTrainFlashlightOrigin(state);
     const beamLayers = [
-      { spread: 56, len: 224, alpha: 0.06 },
-      { spread: 34, len: 184, alpha: 0.09 },
-      { spread: 16, len: 132, alpha: 0.11 },
+      { spread: 48, len: 220, alpha: 0.06 },
+      { spread: 30, len: 180, alpha: 0.09 },
+      { spread: 14, len: 128, alpha: 0.11 },
     ];
     for (const bl of beamLayers) {
       ctx.fillStyle = `rgba(255, 246, 200, ${bl.alpha})`;
       ctx.beginPath();
-      ctx.moveTo(ox, oy - 2);
+      ctx.moveTo(ox, oy - 1.5);
       ctx.lineTo(ox + dir * bl.len, oy - bl.spread);
       ctx.lineTo(ox + dir * bl.len, oy + bl.spread * 0.72);
-      ctx.lineTo(ox, oy + 2);
+      ctx.lineTo(ox, oy + 1.5);
       ctx.closePath();
       ctx.fill();
     }
@@ -3803,13 +3830,12 @@ export function renderAnomalyTrainCarriage(
       );
       ctx.restore();
 
-      // Tiny brass handheld flashlight sprite in hand when flashlightOn (scaled to player hand!)
+      // Tiny brass handheld flashlight sprite in hand when flashlightOn (exact shared origin with beam!)
       if (state.flashlightOn && !state.eyesClosed) {
-        const dir = state.facing === 'right' ? 1 : -1;
-        const fx = Math.round(state.playerX + dir * Math.round(8 * playerScale));
-        const fy = Math.round(floorY - hopY - Math.round(23 * playerScale));
+        const { dir, handX: fx, handY: fy } = getTrainFlashlightOrigin(state);
         bevelRect(ctx, fx - 3, fy - 2, 7, 4, '#64748b', '#0f172a');
         px(ctx, fx + dir * 3, fy - 1, '#fef08a');
+        px(ctx, fx + dir * 3, fy, '#fde047');
       }
     }
   }

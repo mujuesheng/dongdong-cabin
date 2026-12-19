@@ -66,6 +66,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 
 export interface PixelAuroraTownProps {
   character: CharacterConfig;
@@ -1383,6 +1384,29 @@ export function PixelAuroraTown({
                   );
                 }
               },
+            });
+          }
+
+          const auroraExisting = [
+            { id: 'npc_penguin', x: 356, y: 250 },
+            { id: 'npc_ranger', x: 488, y: 264 },
+            { id: 'cocoa_bar', x: 148, y: 272 },
+            ...(characterRef.current.species !== AURORA_RAMIAN_SPOT.species
+              ? [{ id: 'ramian', x: AURORA_RAMIAN_SPOT.x, y: AURORA_RAMIAN_SPOT.y }]
+              : []),
+            ...(xy.active ? [{ id: 'npc_xiaoyu', x: xy.x, y: xy.y }] : []),
+          ];
+          for (const extra of buildCutsceneStageEntities({
+            colMap: AURORA_COLLISION,
+            playerX: av.x,
+            playerY: av.y,
+            playerSpecies: characterRef.current.species,
+            existingActors: auroraExisting,
+            timeMs: now,
+          })) {
+            drawables.push({
+              y: extra.y,
+              draw: () => extra.draw(ctx),
             });
           }
 

@@ -29,6 +29,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 
@@ -1560,6 +1561,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
           if (gateQuest) {
             drawCanvasQuestBeacon(ctx, 320, 158, now / 1000, gateQuest.gateSatisfied);
+          }
+          for (const extra of buildCutsceneStageEntities({
+            colMap: ZOO_PLAZA_COLLISION,
+            playerX: s.playerX,
+            playerY: s.playerY,
+            playerSpecies: character.species,
+            existingActors: [],
+            timeMs: now,
+          })) {
+            extra.draw(ctx);
           }
           drawZoneStoryAndLoreOverlays(ctx, 'zoo_plaza', now / 1000);
           ctx.restore();

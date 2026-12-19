@@ -1484,14 +1484,15 @@
   -webkit-backdrop-filter: none !important;
 }
 
-/* 2. Crisp 4x4 pixel-dithered ink backdrop on modal scrims */
-:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']):not([data-title-screen]):not([aria-hidden='true']):where([role='dialog'], .justify-center),
-[data-px-theme].fixed.inset-0:not([data-title-screen]):where([role='dialog'], .justify-center) {
+/* 2. Crisp 4x4 pixel-dithered ink backdrop on modal scrims (skip transparent live-world bubble overlays!) */
+:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']):not([data-title-screen]):not([data-no-scrim='true']):not([aria-hidden='true']):where([role='dialog'], .justify-center),
+[data-px-theme].fixed.inset-0:not([data-title-screen]):not([data-no-scrim='true']):where([role='dialog'], .justify-center) {
   background-image: radial-gradient(rgba(6, 4, 10, 0.38) 1px, transparent 1px);
   background-size: 4px 4px;
 }
 
-.world-viewport [data-touch-controls-root='true'].fixed.inset-0 {
+.world-viewport [data-touch-controls-root='true'].fixed.inset-0,
+[data-no-scrim='true'].fixed.inset-0 {
   background-image: none;
 }
 
@@ -1538,7 +1539,7 @@
 }
 
 /* 5. Auto-upgrade legacy non-.px-modal dialog shells into chunky pixel RPG windows */
-:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']):not([data-title-screen]):not([aria-hidden='true']):where([role='dialog'], .justify-center) > div:not(.px-modal):not(.stardew-wood):not(.px-float-drawer):not([data-keep-plain='true']):not([aria-hidden='true']) {
+:where(.world-viewport, .pixel-ui-scope) .fixed.inset-0:not([data-touch-controls-root='true']):not([data-title-screen]):not([data-no-scrim='true']):not([aria-hidden='true']):where([role='dialog'], .justify-center) > div:not(.px-modal):not(.stardew-wood):not(.px-float-drawer):not([data-keep-plain='true']):not([aria-hidden='true']) {
   border-width: 3px;
   box-shadow:
     inset 0 3px 0 0 rgba(255, 255, 255, 0.18),

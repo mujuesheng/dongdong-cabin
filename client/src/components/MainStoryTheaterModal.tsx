@@ -22,7 +22,12 @@ import {
 } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
 import { MainStoryPuzzleStage } from './MainStoryPuzzleStage';
-import { setActiveStoryCutscene } from '../lib/storyArcs/cutsceneStaging';
+import {
+  getCutsceneSpeakerAnchor,
+  setActiveStoryCutscene,
+  STORY_SPEAKER_POSITIONS_EVENT,
+  type CutsceneSpeakerRef,
+} from '../lib/storyArcs/cutsceneStaging';
 import {
   StoryBacklogModal,
   StoryBacklogTriggerButton,
@@ -69,6 +74,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     useState<CompleteStoryNodeResult | null>(null);
   const [titleEquipped, setTitleEquipped] = useState(false);
   const [backlogOpen, setBacklogOpen] = useState(false);
+  const [speakerPosTick, setSpeakerPosTick] = useState(0);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -128,9 +134,46 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       currentBeat.choices.length > 0,
   );
 
-  // Compute live anchor for the floating speech bubble (anchored cleanly above world spot / speaker)
+  // Extract all distinct speaking cast members in this act so off-schedule speakers can step on-stage!
+  const castSpeakers = useMemo<CutsceneSpeakerRef[]>(() => {
+    const seen = new Set<string>();
+    const list: CutsceneSpeakerRef[] = [];
+    const add = (id?: string | null, name?: string | null) => {
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      list.push({ speakerId: id, name: name?.trim() || id });
+    };
+    for (const beat of node.beats) {
+      add(beat.speakerId, beat.speakerName);
+      if (beat.choices) {
+        for (const ch of beat.choices) {
+          add(ch.replySpeakerId, ch.replySpeakerName);
+        }
+      }
+    }
+    return list;
+  }, [node]);
+
+  // Listen for live speaker-coordinate updates reported by the active overworld canvas
+  useEffect(() => {
+    if (!open) return;
+    const onPos = () => setSpeakerPosTick((t) => t + 1);
+    window.addEventListener(STORY_SPEAKER_POSITIONS_EVENT, onPos);
+    return () => window.removeEventListener(STORY_SPEAKER_POSITIONS_EVENT, onPos);
+  }, [open]);
+
+  // Compute live anchor for the floating speech bubble (locks straight onto the active speaker's head!)
   const bubblePos = useMemo(() => {
+    void speakerPosTick;
     const worldSpot = STORY_NODE_WORLD_SPOTS[node.id];
+    const liveSpeaker = getCutsceneSpeakerAnchor(activeSpeakerId);
+    if (liveSpeaker) {
+      const boxLeftPct = Math.max(22, Math.min(78, liveSpeaker.xPct));
+      const bottomPct = Math.max(24, Math.min(58, 100 - liveSpeaker.yPct + 16));
+      const tailLeftPct = Math.max(12, Math.min(88, 50 + (liveSpeaker.xPct - boxLeftPct) * 3.1));
+      return { leftPct: boxLeftPct, bottomPct, tailLeftPct };
+    }
+
     const baseX = anchor?.xPct ?? (worldSpot ? (worldSpot.x / 640) * 100 : 50);
     const baseBottom = anchor
       ? Math.max(24, Math.min(54, 100 - anchor.yPct + 12))
@@ -139,7 +182,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         : 34;
 
     if (!activeSpeakerId) {
-      return { leftPct: 50, bottomPct: baseBottom };
+      return { leftPct: 50, bottomPct: baseBottom, tailLeftPct: 50 };
     }
     const map = speakerSideMapRef.current;
     let offset = map.get(activeSpeakerId);
@@ -149,8 +192,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       map.set(activeSpeakerId, offset);
     }
     const shiftedX = Math.max(24, Math.min(76, baseX + offset * 14));
-    return { leftPct: shiftedX, bottomPct: baseBottom };
-  }, [anchor, node.id, activeSpeakerId]);
+    return { leftPct: shiftedX, bottomPct: baseBottom, tailLeftPct: 50 };
+  }, [anchor, node.id, activeSpeakerId, speakerPosTick]);
 
   // Broadcast live Cutscene Actor Staging & AI Freeze state while main story dialogue is open
   useEffect(() => {
@@ -169,11 +212,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       triggerY,
       targetNpcIds: node.targetNpcIds,
       activeSpeakerId,
+      castSpeakers,
     });
     return () => {
       setActiveStoryCutscene(null);
     };
-  }, [open, node.id, node.targetZone, node.targetNpcIds, anchor, activeSpeakerId]);
+  }, [open, node.id, node.targetZone, node.targetNpcIds, anchor, activeSpeakerId, castSpeakers]);
 
   // Log spoken lines into Story Backlog
   useEffect(() => {
@@ -369,6 +413,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   return (
     <div
       data-px-theme="cabin"
+      data-no-scrim="true"
       className="pointer-events-none fixed inset-0 z-[58] select-none"
       role="dialog"
       aria-modal="false"
@@ -462,14 +507,20 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* ========== 1. EMBEDDED INTERACTIVE PUZZLE OVERLAY (Translucent scrim keeps world visible) ========== */}
       {puzzleOpen && node.puzzle && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3">
+        <div
+          data-no-scrim="true"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3"
+        >
           <MainStoryPuzzleStage puzzle={node.puzzle} onSolved={handlePuzzleSolved} />
         </div>
       )}
 
       {/* ========== 2. COMPACT COMPLETION & REGION-UNLOCK CARD OVER LIVE WORLD ========== */}
       {finished && completionResult && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3">
+        <div
+          data-no-scrim="true"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3"
+        >
           <div
             className="w-full max-w-[540px] border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
             style={{
@@ -678,9 +729,14 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             </div>
           </div>
 
-          {/* Crisp Guardian-Tales downward speech bubble tail pointer */}
+          {/* Crisp Guardian-Tales downward speech bubble tail pointer aimed straight at active speaker */}
           {!isNarratorBeat && (
-            <div className="mx-auto -mt-1.5 h-2.5 w-2.5 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+            <div className="relative h-1.5 w-full">
+              <div
+                style={{ left: `${bubblePos.tailLeftPct}%` }}
+                className="absolute -top-1.5 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
+              />
+            </div>
           )}
 
           {/* Compact floating interactive choice pills right beneath the speech bubble */}

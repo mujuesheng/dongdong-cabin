@@ -16,7 +16,12 @@ import {
 } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
 import { MainStoryPuzzleStage } from './MainStoryPuzzleStage';
-import { setActiveStoryCutscene } from '../lib/storyArcs/cutsceneStaging';
+import {
+  getCutsceneSpeakerAnchor,
+  setActiveStoryCutscene,
+  STORY_SPEAKER_POSITIONS_EVENT,
+  type CutsceneSpeakerRef,
+} from '../lib/storyArcs/cutsceneStaging';
 import {
   StoryBacklogModal,
   StoryBacklogTriggerButton,
@@ -56,6 +61,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     keepsakeName: string;
   } | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(false);
+  const [speakerPosTick, setSpeakerPosTick] = useState(0);
 
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
@@ -105,8 +111,42 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     !finished && !activeReply && currentBeat?.choices && currentBeat.choices.length > 0,
   );
 
-  const bubbleLeftPct = useMemo(() => {
-    if (!activeSpeakerId) return 50;
+  const castSpeakers = useMemo<CutsceneSpeakerRef[]>(() => {
+    const seen = new Set<string>();
+    const list: CutsceneSpeakerRef[] = [];
+    const add = (id?: string | null, name?: string | null) => {
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      list.push({ speakerId: id, name: name?.trim() || id });
+    };
+    for (const beat of quest.beats) {
+      add(beat.speakerId, beat.speakerName);
+      if (beat.choices) {
+        for (const ch of beat.choices) {
+          add(ch.replySpeakerId, ch.replySpeakerName);
+        }
+      }
+    }
+    return list;
+  }, [quest]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPos = () => setSpeakerPosTick((t) => t + 1);
+    window.addEventListener(STORY_SPEAKER_POSITIONS_EVENT, onPos);
+    return () => window.removeEventListener(STORY_SPEAKER_POSITIONS_EVENT, onPos);
+  }, [open]);
+
+  const bubblePos = useMemo(() => {
+    void speakerPosTick;
+    const liveSpeaker = getCutsceneSpeakerAnchor(activeSpeakerId);
+    if (liveSpeaker) {
+      const boxLeftPct = Math.max(22, Math.min(78, liveSpeaker.xPct));
+      const bottomPct = Math.max(24, Math.min(58, 100 - liveSpeaker.yPct + 16));
+      const tailLeftPct = Math.max(12, Math.min(88, 50 + (liveSpeaker.xPct - boxLeftPct) * 3.1));
+      return { leftPct: boxLeftPct, bottomPct, tailLeftPct };
+    }
+    if (!activeSpeakerId) return { leftPct: 50, bottomPct: 34, tailLeftPct: 50 };
     const map = speakerSideMapRef.current;
     let offset = map.get(activeSpeakerId);
     if (offset === undefined) {
@@ -114,8 +154,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       offset = idx === 0 ? 0 : idx % 2 === 1 ? -1 : 1;
       map.set(activeSpeakerId, offset);
     }
-    return Math.max(26, Math.min(74, 50 + offset * 14));
-  }, [activeSpeakerId]);
+    return { leftPct: Math.max(26, Math.min(74, 50 + offset * 14)), bottomPct: 34, tailLeftPct: 50 };
+  }, [activeSpeakerId, speakerPosTick]);
 
   // Broadcast Cutscene Lock while side-quest Guardian-Tales bubbles are open so town NPCs pause calmly
   useEffect(() => {
@@ -131,11 +171,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       triggerY: 274,
       targetNpcIds: activeSpeakerId ? [activeSpeakerId] : [],
       activeSpeakerId,
+      castSpeakers,
     });
     return () => {
       setActiveStoryCutscene(null);
     };
-  }, [open, quest.id, activeSpeakerId]);
+  }, [open, quest.id, activeSpeakerId, castSpeakers]);
 
   useEffect(() => {
     if (!open || finished || !formattedText) return;
@@ -288,6 +329,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   return (
     <div
       data-px-theme="cabin"
+      data-no-scrim="true"
       className="pointer-events-none fixed inset-0 z-[59] select-none"
       role="dialog"
       aria-modal="false"
@@ -359,14 +401,20 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
       {/* Puzzle Overlay */}
       {puzzleOpen && quest.puzzle && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3">
+        <div
+          data-no-scrim="true"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3"
+        >
           <MainStoryPuzzleStage puzzle={quest.puzzle} onSolved={handlePuzzleSolved} />
         </div>
       )}
 
       {/* Completion Keepsake Banner */}
       {finished && result && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3">
+        <div
+          data-no-scrim="true"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3"
+        >
           <div
             className="w-full max-w-[480px] border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
             style={{
@@ -427,8 +475,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                   width: 'min(460px, 86vw)',
                 }
               : {
-                  left: `${bubbleLeftPct}%`,
-                  bottom: '34%',
+                  left: `${bubblePos.leftPct}%`,
+                  bottom: `${bubblePos.bottomPct}%`,
                   transform: 'translateX(-50%)',
                   width: 'min(400px, 82vw)',
                 }
@@ -474,7 +522,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           </div>
 
           {!isNarratorBeat && (
-            <div className="mx-auto -mt-1.5 h-2.5 w-2.5 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+            <div className="relative h-1.5 w-full">
+              <div
+                style={{ left: `${bubblePos.tailLeftPct}%` }}
+                className="absolute -top-1.5 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
+              />
+            </div>
           )}
 
           {waitingForChoice && currentBeat.choices && (

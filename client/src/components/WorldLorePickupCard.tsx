@@ -50,6 +50,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
   return (
     <div
       data-px-theme="cabin"
+      data-no-scrim="true"
       className="fixed inset-0 z-[59] flex items-center justify-center bg-[#090604]/42 p-3"
       role="dialog"
       aria-modal="false"

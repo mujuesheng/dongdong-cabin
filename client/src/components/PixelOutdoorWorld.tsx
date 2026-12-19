@@ -111,6 +111,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 import {
   PixelPortrait,
   PixelTypewriterText,
@@ -2520,6 +2521,22 @@ export function PixelOutdoorWorld({
               }
             },
           });
+        }
+        if (!shot) {
+          const stageExtras = buildCutsceneStageEntities({
+            colMap,
+            playerX: av.x,
+            playerY: av.y,
+            playerSpecies: s.character.species,
+            existingActors: npcsRef.current.map((n) => ({ id: n.id, x: n.x, y: n.y })),
+            timeMs,
+          });
+          for (const extra of stageExtras) {
+            entities.push({
+              y: extra.y,
+              draw: () => extra.draw(ctx),
+            });
+          }
         }
         entities.sort((a, b) => a.y - b.y);
         for (const ent of entities) {
