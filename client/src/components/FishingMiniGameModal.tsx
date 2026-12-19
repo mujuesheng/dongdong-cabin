@@ -1019,11 +1019,11 @@ export function FishingMiniGameModal({
       aria-label="绒溪鱼塘 · 像素垂钓挑战"
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-3xl"
+        className="px-modal max-h-[96dvh] w-full max-w-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+        <div className="px-modal-head flex-wrap px-4 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59]">
               <PixelUiIcon name="compass" size={18} />
@@ -1064,7 +1064,7 @@ export function FishingMiniGameModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-1.5 sm:px-5">
           <div className="flex gap-2">
             <button
               type="button"
@@ -1100,11 +1100,11 @@ export function FishingMiniGameModal({
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 text-[var(--px-fg)] sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3.5">
           {tab === 'play' ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-[240px_1fr]">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-[240px_1fr]">
               {/* Left Column: Vertical Water Tank + Progress Column */}
-              <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-3.5">
+              <div className="px-card flex flex-col items-center bg-[var(--px-bg-2)] p-2.5">
                 {/* Status Banner */}
                 <div className="mb-2.5 flex h-7 w-full items-center justify-center">
                   {phase === 'idle' && (

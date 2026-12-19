@@ -2207,7 +2207,7 @@ export function FurryWhackMoleModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="px-modal max-h-[94vh] w-full max-w-4xl text-slate-100 lg:h-[min(94vh,720px)]">
+      <div className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]">
         {/* Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
@@ -2222,7 +2222,7 @@ export function FurryWhackMoleModal({
                   <span>{currentModeCfg.name}</span>
                 </span>
               </div>
-              <p className="inline-flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+              <p className="hidden inline-flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
                 <PixelUiIcon name="paw" size={12} />
                 <span>{character.nickname} · 3×3像素草地地洞 · 12连击开启 FEVER ×2</span>
               </p>
@@ -2295,7 +2295,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div
@@ -2305,7 +2305,7 @@ export function FurryWhackMoleModal({
               <div
                 className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
                 style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
                   aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
                 }}
               >

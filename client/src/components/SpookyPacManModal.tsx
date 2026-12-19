@@ -1589,7 +1589,7 @@ export function SpookyPacManModal({
               kind: 'starGlint',
               gravity: 40,
             });
-            spawnPopup(w, cx, cy - 10, '🌟 星光充能!', '#fef08a', 1.15);
+            spawnPopup(w, cx, cy - 10, '★ 星光充能!', '#fef08a', 1.15);
 
             for (const g of w.ghosts) {
               if (g.state === 'active') {
@@ -1634,7 +1634,7 @@ export function SpookyPacManModal({
             emitKoiVictoryShower(w.koiParticles, p.x, p.y, 34);
             emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.28, MAZE_H * 0.72, 22);
             emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.72, MAZE_H * 0.72, 22);
-            spawnPopup(w, p.x, p.y - 16, `通关 +${reward} 🍯`, '#fde047', 1.35);
+            spawnPopup(w, p.x, p.y - 16, `通关 +${reward} 蜜罐币`, '#fde047', 1.35);
             syncHudFromWorld(w);
           }
         }
@@ -1667,7 +1667,7 @@ export function SpookyPacManModal({
             kind: 'starGlint',
             gravity: 60,
           });
-          spawnPopup(w, w.bonusFruit.x, w.bonusFruit.y - 12, `🍒 +${bonusPts}`, '#fda4af', 1.25);
+          spawnPopup(w, w.bonusFruit.x, w.bonusFruit.y - 12, `✦ +${bonusPts}`, '#fda4af', 1.25);
           syncHudFromWorld(w);
         }
       }
@@ -2453,28 +2453,23 @@ export function SpookyPacManModal({
       aria-modal="true"
       aria-label="实时 2D 光追手电筒 · 恐怖吃豆人"
     >
-      <div className="px-modal w-full max-w-[920px] max-h-[96vh] text-slate-100">
+      <div className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100">
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="pacman" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-200">
-                  2D 光追手电筒 · 恐怖吃豆人
-                </h2>
-                <span className="px-plate text-[11px] text-violet-200">
-                  Stage {hud.stage} · {hud.stageName}
-                </span>
-              </div>
-              <p className="text-[11px] text-[var(--px-muted)]">{hud.stageSubtitle}</p>
-            </div>
+        <div className="px-modal-head flex-wrap px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="pacman" size={22} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate text-sm font-extrabold tracking-wide text-amber-200 sm:text-base">
+              光追吃豆人
+            </h2>
+            <span className="px-plate shrink-0 !py-0.5 text-xs text-violet-200">
+              S{hud.stage} · {hud.stageName}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="px-plate py-1 text-xs text-amber-200">
-              <span>🍯</span>
-              <span>{honeyCoins}</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate py-0.5 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={13} />
+              <span className="tabular-nums">{honeyCoins}</span>
             </div>
 
             <button
@@ -2510,21 +2505,21 @@ export function SpookyPacManModal({
           </div>
         </div>
 
-        {/* Live Telemetry Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 text-xs">
-          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+        {/* Compact Single-Row Live Telemetry Strip */}
+        <div className="grid shrink-0 grid-cols-5 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
+          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
             <span className="text-[var(--px-muted)]">得分</span>
             <span className="font-mono font-extrabold text-amber-300">{hud.score}</span>
           </div>
-          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
             <span className="flex items-center gap-1 text-[var(--px-muted)]">
-              <Trophy className="h-3.5 w-3.5 text-yellow-400" />
-              最高
+              <Trophy className="h-3 w-3 text-yellow-400" />
+              <span className="hidden sm:inline">最高</span>
             </span>
             <span className="font-mono font-bold text-yellow-200">{hud.bestScore}</span>
           </div>
-          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
-            <span className="text-[var(--px-muted)]">生命</span>
+          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
+            <span className="hidden text-[var(--px-muted)] sm:inline">生命</span>
             <span className="flex items-center gap-0.5">
               {[0, 1, 2].map((idx) => (
                 <Heart
@@ -2536,31 +2531,34 @@ export function SpookyPacManModal({
               ))}
             </span>
           </div>
-          <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
             <span className="flex items-center gap-1 text-[var(--px-muted)]">
-              <Flashlight className="h-3.5 w-3.5 text-amber-300" />
-              光锥
+              <Flashlight className="h-3 w-3 text-amber-300" />
+              <span className="hidden sm:inline">光锥</span>
             </span>
             <span className="font-mono font-bold text-sky-300">
-              {hud.beamDeg}°{hud.flickerEnabled ? ' ⚡' : ''}
+              {hud.beamDeg}°
             </span>
           </div>
-          <div className="col-span-2 sm:col-span-1 flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
-            <span className="text-[var(--px-muted)]">星豆</span>
+          <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
+            <span className="hidden text-[var(--px-muted)] sm:inline">星豆</span>
             <span className="font-mono font-bold text-emerald-300">
-              {pelletsCollected}/{hud.totalPellets} ({progressPct}%)
+              {pelletsCollected}/{hud.totalPellets}
             </span>
           </div>
         </div>
 
-        {/* Main 840x560 Ray-Traced Canvas Viewport */}
-        <div className="relative flex flex-1 items-center justify-center bg-[#04050d] p-2 sm:p-3 overflow-hidden">
-          <div className="relative w-full max-w-[840px] aspect-[3/2] overflow-hidden border-2 border-[var(--px-ink)] bg-[#05060f] shadow-[4px_4px_0_0_#070412]">
+        {/* Main 840x560 Ray-Traced Canvas Viewport (Zero-Scroll Proportional Fit in Windowed & Fullscreen!) */}
+        <div className="px-arcade-stage bg-[#04050d] p-1.5 sm:p-2">
+          <div
+            className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#05060f] shadow-[4px_4px_0_0_#070412]"
+            style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as React.CSSProperties}
+          >
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              className="h-full w-full block"
+              className="block h-full w-full"
               style={{ imageRendering: 'pixelated' }}
             />
 
@@ -2600,17 +2598,17 @@ export function SpookyPacManModal({
                   <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
                     带着你的专属像素手电筒潜入幽暗迷宫！墙壁会投下锐利实时阴影，
                     暗影中闪烁的<span className="text-rose-400 font-bold">红/紫鬼眼</span>正在悄悄靠近……
-                    吃掉 <span className="text-amber-300 font-bold">🌟 星光能量球</span> 点亮全图，反杀影鬼赢取连击高分与丰厚蜜罐币！
+                    吃掉 <span className="text-amber-300 font-bold">★ 星光能量球</span> 点亮全图，反杀影鬼赢取连击高分与丰厚蜜罐币！
                   </p>
 
                   {/* 5-Stage Reward Curve Preview */}
                   <div className="mt-3.5 grid grid-cols-5 gap-1.5 text-[10px] sm:text-[11px]">
                     {[
-                      { s: 'S1', name: '微光走廊', cone: '135°', coin: '+25🍯' },
-                      { s: 'S2', name: '迷雾回廊', cone: '118°', coin: '+40🍯' },
-                      { s: 'S3', name: '午夜迷宫', cone: '104°', coin: '+60🍯' },
-                      { s: 'S4', name: '猩红地窖', cone: '92°⚡', coin: '+85🍯' },
-                      { s: 'S5+', name: '暗影深渊', cone: '84°⚡', coin: '+110🍯' },
+                      { s: 'S1', name: '微光走廊', cone: '135°', coin: '+25 币' },
+                      { s: 'S2', name: '迷雾回廊', cone: '118°', coin: '+40 币' },
+                      { s: 'S3', name: '午夜迷宫', cone: '104°', coin: '+60 币' },
+                      { s: 'S4', name: '猩红地窖', cone: '92° 极速', coin: '+85 币' },
+                      { s: 'S5+', name: '暗影深渊', cone: '84° 极速', coin: '+110 币' },
                     ].map((item) => (
                       <div
                         key={item.s}
@@ -2692,7 +2690,10 @@ export function SpookyPacManModal({
                   </h3>
                   <div className="px-plate mt-3 inline-flex items-center gap-2 px-4 py-2 text-base text-amber-200">
                     <span>通关奖励已入账</span>
-                    <span className="text-amber-300">+{hud.lastStageReward} 🍯</span>
+                    <span className="inline-flex items-center gap-1 text-amber-300">
+                      <span>+{hud.lastStageReward}</span>
+                      <PixelUiIcon name="honey" size={14} />
+                    </span>
                   </div>
                   <p className="mt-2.5 text-xs text-slate-300">
                     下一关：<span className="font-bold text-violet-300">{getStageConfig(hud.stage + 1).name}</span> —{' '}
@@ -2743,8 +2744,9 @@ export function SpookyPacManModal({
                     </div>
                     <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2.5">
                       <div className="text-amber-200/80">本局蜜罐币</div>
-                      <div className="mt-0.5 font-mono text-base font-black text-amber-300">
-                        +{hud.coinsEarnedRun} 🍯
+                      <div className="mt-0.5 inline-flex items-center justify-center gap-1 font-mono text-base font-black text-amber-300">
+                        <span>+{hud.coinsEarnedRun}</span>
+                        <PixelUiIcon name="honey" size={14} />
                       </div>
                     </div>
                   </div>
@@ -2778,33 +2780,25 @@ export function SpookyPacManModal({
           </div>
         </div>
 
-        {/* Bottom Controls + Mobile / Clickable D-Pad */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
-          <div className="flex flex-col gap-1 text-[11px] text-[var(--px-muted)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
-                WASD / ↑↓←→
-              </span>
-              <span>丝滑预输入转向</span>
-              <span className="text-slate-600">•</span>
-              <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
-                Space
-              </span>
-              <span>暂停</span>
-              {hud.warpOpen && (
-                <>
-                  <span className="text-slate-600">•</span>
-                  <span className="font-bold text-violet-300">«» 左右时空隧道已连通</span>
-                </>
-              )}
-            </div>
-            <div className="text-slate-400">
-              🌟 吃下星光能量球后 7 秒内可反杀影鬼，连击奖励 +200 → +400 → +800 → +1600！
-            </div>
+        {/* Slim Bottom Controls Bar (D-Pad shown only on touch/small screens so desktop gets full maze!) */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--px-muted)]">
+            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
+              WASD / ↑↓←→
+            </span>
+            <span>移动</span>
+            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
+              Space
+            </span>
+            <span>暂停</span>
+            <span className="hidden text-amber-300/90 sm:inline">· 吃星光球 7 秒内反杀影鬼</span>
+            {hud.warpOpen && (
+              <span className="font-bold text-violet-300">· 左右隧道已通</span>
+            )}
           </div>
 
-          {/* Clickable / Touch On-Screen D-Pad */}
-          <div className="flex items-center gap-1.5 select-none">
+          {/* Clickable / Touch On-Screen D-Pad (Mobile / Tablet Only) */}
+          <div className="flex items-center gap-1 select-none md:hidden">
             <div className="grid grid-cols-3 gap-1">
               <div />
               <button
@@ -2814,9 +2808,9 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('up');
                 }}
-                className="px-btn h-9 w-9 p-0"
+                className="px-btn h-8 w-8 p-0"
               >
-                <ArrowUp className="h-4 w-4" />
+                <ArrowUp className="h-3.5 w-3.5" />
               </button>
               <div />
               <button
@@ -2826,9 +2820,9 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('left');
                 }}
-                className="px-btn h-9 w-9 p-0"
+                className="px-btn h-8 w-8 p-0"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
@@ -2837,9 +2831,9 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('down');
                 }}
-                className="px-btn h-9 w-9 p-0"
+                className="px-btn h-8 w-8 p-0"
               >
-                <ArrowDown className="h-4 w-4" />
+                <ArrowDown className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
@@ -2848,9 +2842,9 @@ export function SpookyPacManModal({
                   e.preventDefault();
                   queueDirection('right');
                 }}
-                className="px-btn h-9 w-9 p-0"
+                className="px-btn h-8 w-8 p-0"
               >
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

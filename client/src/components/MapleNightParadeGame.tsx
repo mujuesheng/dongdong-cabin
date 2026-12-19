@@ -2689,7 +2689,7 @@ export function MapleNightParadeGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (返回 + Scene Strip + Rule Notebook) */}
-      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: 返回 + Current Scene Badge */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button

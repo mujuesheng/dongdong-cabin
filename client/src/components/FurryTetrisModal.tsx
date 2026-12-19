@@ -2183,7 +2183,7 @@ export function FurryTetrisModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[94vh] lg:h-[min(94vh,700px)] w-full max-w-4xl text-slate-100"
+        className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-4xl text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
@@ -2202,7 +2202,7 @@ export function FurryTetrisModal({
                   Lv.{hud.level}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--px-muted)]">
+              <p className="hidden text-[11px] text-[var(--px-muted)]">
                 7-Bag 随机 · SRS 踢墙旋转 · 幽灵落点 · 4行 TETRIS 立即爆出 +8{' '}
                 <PixelUiIcon name="honey" size={12} className="align-[-2px]" />!
               </p>
@@ -2405,7 +2405,7 @@ export function FurryTetrisModal({
               <div
                 className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
                 style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
                   aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
                 }}
               >

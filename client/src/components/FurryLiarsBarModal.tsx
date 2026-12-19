@@ -1906,7 +1906,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       `}</style>
 
       {/* Main Dark-Wood Candlelit Tavern Frame */}
-      <div className="px-modal relative w-full max-w-5xl max-h-[94vh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50">
+      <div className="px-modal relative w-full max-w-5xl h-[min(95dvh,760px)] max-h-[96dvh] bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50">
         {/* Flickering ambient warm candlelight radial */}
         <div
           className="pointer-events-none absolute inset-0 liars-candle-glow"
@@ -1921,27 +1921,22 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Header Bar */}
-        <div className="px-modal-head relative z-20 gap-2 px-4 py-2.5">
+        <div className="px-modal-head relative z-20 gap-2 px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-9 !w-9" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black tracking-wide text-[var(--px-head-fg)] truncate">
-                  福瑞骗子酒馆
-                </h2>
-                <span className="px-badge hidden sm:inline-flex text-[10px]">
-                  LIAR&apos;S DECK
+            <PixelArcadeCartridgeIcon id="liarsBar" size={24} className="!h-8 !w-8" />
+            <div className="min-w-0 flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)] truncate">
+                福瑞骗子酒馆
+              </h2>
+              <span className="px-badge hidden sm:inline-flex text-[10px]">
+                LIAR&apos;S DECK
+              </span>
+              {phase !== 'lobby' && (
+                <span className="px-plate text-[11px]">
+                  {activeTable.title}
+                  {isFreePractice ? ' · 免费练习' : ''}
                 </span>
-                {phase !== 'lobby' && (
-                  <span className="px-plate text-[11px]">
-                    {activeTable.title}
-                    {isFreePractice ? ' · 免费练习' : ''}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-amber-200/85 truncate">
-                20张牌真假博弈 · 6格安全奶油派轮盘 · 赢取丰厚蜜罐币
-              </p>
+              )}
             </div>
           </div>
 

@@ -9,6 +9,7 @@ import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';
 import { PixelLoadingOverlay } from './components/PixelLoadingOverlay';
 import { SteamAchievementToast } from './components/SteamAchievementToast';
 import { GlobalGamepadFocusNavigator } from './components/GlobalGamepadFocusNavigator';
+import { GlobalModalFullscreenEnhancer } from './components/GlobalModalFullscreenEnhancer';
 import { CabinPage } from './pages/CabinPage';
 
 const HomePage = lazy(() =>
@@ -57,6 +58,7 @@ function AppShell() {
         </ErrorBoundary>
         <SteamAchievementToast />
         <GlobalGamepadFocusNavigator />
+        <GlobalModalFullscreenEnhancer />
         <GlobalWebGL2Runtime />
       </div>
     );
@@ -81,6 +83,7 @@ function AppShell() {
         </ErrorBoundary>
       </main>
       <Footer />
+      <GlobalModalFullscreenEnhancer />
       {location.pathname === '/games' && <GlobalWebGL2Runtime />}
     </div>
   );

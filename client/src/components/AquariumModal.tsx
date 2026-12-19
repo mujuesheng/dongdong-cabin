@@ -1917,9 +1917,9 @@ export function AquariumModal({
       }}
     >
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame */}
-      <div className="px-modal w-full max-w-4xl max-h-[92vh]">
+      <div className="px-modal w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh]">
         {/* ==================== Top Header Bar ==================== */}
-        <div className="px-modal-head flex-wrap gap-2">
+        <div className="px-modal-head flex-wrap gap-2 py-2">
           {/* Title & Progress */}
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
@@ -1989,28 +1989,31 @@ export function AquariumModal({
           </div>
         </div>
 
-        {/* ==================== Scrollable Main Content ==================== */}
-        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-3">
-          {/* (1) Live 720x380 Pixel Aquarium Tank */}
-          <div className="relative mx-auto w-full max-w-[720px]">
-            <div
-              className="relative overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
-              style={{
-                backgroundColor: activeTheme.waterStops[3],
-              }}
-            >
-              <canvas
-                ref={canvasRef}
-                width={CANVAS_W}
-                height={CANVAS_H}
-                onClick={handleCanvasClick}
-                onMouseMove={handleCanvasMouseMove}
-                onMouseLeave={handleCanvasMouseLeave}
-                style={{ imageRendering: 'pixelated' }}
-                className={`block w-full h-auto select-none ${
-                  isHoveringFish ? 'cursor-pointer' : 'cursor-crosshair'
-                }`}
-              />
+        {/* ==================== Viewport-Fit Main Content ==================== */}
+        <div className="flex-1 min-h-0 flex flex-col gap-2.5 px-3 py-2.5 overflow-y-auto lg:overflow-hidden">
+          {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch">
+            {/* (1) Live 720x380 Pixel Aquarium Tank */}
+            <div className="px-arcade-stage min-h-[210px]">
+              <div
+                className="px-arcade-frame overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
+                style={{
+                  ['--px-aspect' as string]: String(CANVAS_W / CANVAS_H),
+                  backgroundColor: activeTheme.waterStops[3],
+                }}
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  onClick={handleCanvasClick}
+                  onMouseMove={handleCanvasMouseMove}
+                  onMouseLeave={handleCanvasMouseLeave}
+                  style={{ imageRendering: 'pixelated' }}
+                  className={`block w-full h-full select-none ${
+                    isHoveringFish ? 'cursor-pointer' : 'cursor-crosshair'
+                  }`}
+                />
 
               {/* Crisp Non-Overlapping Fish Inspector Overlay Card (Top-Left) */}
               {inspectorVisible && selectedEntry && selectedRarity && (
@@ -2125,8 +2128,8 @@ export function AquariumModal({
             </div>
           </div>
 
-          {/* (2) Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="mx-auto w-full max-w-[820px] grid grid-cols-1 md:grid-cols-[276px_1fr] gap-2.5 items-stretch">
+          {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
+          <div className="w-full lg:w-[292px] shrink-0 flex flex-col gap-2 justify-between">
             {/* Feeding & Tank Controls Panel */}
             <div className="px-card p-2.5 flex flex-col justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -2191,9 +2194,9 @@ export function AquariumModal({
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div className="px-card p-3 flex items-center gap-3">
+              <div className="px-card p-2.5 flex flex-1 items-center gap-2.5">
                 <div
-                  className="w-16 h-14 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
+                  className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
                   style={{
                     backgroundColor: selectedRarity.bgColor,
                   }}
@@ -2202,20 +2205,20 @@ export function AquariumModal({
                     bodyColor={selectedEntry.bodyColor}
                     finColor={selectedEntry.finColor}
                     locked={!selectedEntry.isVisitor && selectedOwnedCount === 0}
-                    size={50}
+                    size={44}
                   />
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-base leading-none">{selectedEntry.emoji}</span>
-                    <h3 className="text-sm font-black text-[#102a40] truncate">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-sm leading-none">{selectedEntry.emoji}</span>
+                    <h3 className="text-xs font-black text-[#102a40] truncate">
                       {!selectedEntry.isVisitor && selectedOwnedCount === 0
                         ? `？？？ (${selectedEntry.name})`
                         : selectedEntry.name}
                     </h3>
                     <span
-                      className="border-2 border-[#0a1f30] px-1.5 py-0.5 text-[10px] font-black"
+                      className="border-2 border-[#0a1f30] px-1 py-0.5 text-[10px] font-black"
                       style={{
                         backgroundColor: selectedRarity.bgColor,
                         color: selectedRarity.textColor,
@@ -2230,14 +2233,8 @@ export function AquariumModal({
                         ? `已捕获 ×${selectedOwnedCount}`
                         : '尚未捕获'}
                     </span>
-                    {!selectedEntry.isVisitor && (
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        <PixelUiIcon name="coin" size={11} />
-                        <span>{selectedEntry.coins} 蜜罐币</span>
-                      </span>
-                    )}
                   </div>
-                  <p className="text-xs font-bold text-[#3c6582] mt-1.5 line-clamp-2 leading-relaxed">
+                  <p className="text-[11px] font-bold text-[#3c6582] mt-1 line-clamp-2 leading-snug">
                     {!selectedEntry.isVisitor && selectedOwnedCount === 0
                       ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
                       : selectedEntry.desc}
@@ -2246,21 +2243,22 @@ export function AquariumModal({
               </div>
             )}
           </div>
+          </div>
 
           {/* (3) Bottom Horizontal Species Strip */}
-          <div className="mx-auto w-full max-w-[820px]">
-            <div className="flex items-center justify-between mb-1.5 px-0.5">
+          <div className="w-full shrink-0">
+            <div className="flex items-center justify-between mb-1 px-0.5">
               <span className="text-[11px] font-black text-[#102a40] flex items-center gap-1.5">
                 <PixelUiIcon name="sparkle" size={13} />
                 <span>水族馆物种陈列条（点击高亮缸内对应鱼儿）</span>
               </span>
               <span className="px-plate !py-0.5 !text-[10px]">
                 <PixelUiIcon name="compass" size={12} />
-                <span>总计已投喂 {pelletsEaten} 颗鱼食</span>
+                <span>已投喂 {pelletsEaten} 颗</span>
               </span>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
               {sortedCodexStrip.map((fish) => {
                 const count = meta.caughtFish[fish.id] ?? 0;
                 const owned = count > 0;

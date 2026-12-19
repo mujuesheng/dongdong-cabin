@@ -1196,7 +1196,7 @@ function LaserPuzzleCanvas({
           onClick={handleClick}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          style={{ width: 396, height: 396 }}
+          style={{ width: 'min(396px, 56dvh, 88vw)', height: 'min(396px, 56dvh, 88vw)' }}
           className={`block ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
         />
       </div>
@@ -1759,29 +1759,23 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         }
       }}
     >
-      <div className="px-modal relative max-h-[92vh] w-[96vw] max-w-[980px] text-amber-50">
+      <div className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-[96vw] max-w-[980px] text-amber-50">
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="cipher" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                  福瑞星穹机关密室
-                </h2>
-                <span className="px-badge text-[11px]">
-                  已破译 {vaultSave.clearedIds.length}/6
-                </span>
-                <span className="px-plate hidden text-[11px] sm:inline-flex">
-                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
-                  {totalStarsEarned}/18
-                </span>
-              </div>
-              <p className="inline-flex items-center gap-1 text-[11px] text-amber-100/80">
-                <span>6 大手工星穹逻辑机关 · 全通加冕【星穹密室破解大师】+60</span>
-                <PixelUiIcon name="honey" size={11} />
-              </p>
+            <PixelArcadeCartridgeIcon id="cipher" size={24} className="!h-8 !w-8" />
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
+                福瑞星穹机关密室
+              </h2>
+              <span className="px-badge text-[11px]">
+                已破译 {vaultSave.clearedIds.length}/6
+              </span>
+              <span className="px-plate hidden text-[11px] sm:inline-flex">
+                <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                {totalStarsEarned}/18
+              </span>
             </div>
           </div>
 

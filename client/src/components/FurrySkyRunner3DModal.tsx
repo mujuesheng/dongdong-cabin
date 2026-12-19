@@ -2379,7 +2379,7 @@ export function FurrySkyRunner3DModal({
       aria-modal="true"
       aria-label="Three.js 3D 星穹滑翔跑酷"
     >
-      <div className="px-modal max-h-[94vh] lg:h-[min(94vh,700px)] w-full max-w-[920px] text-slate-100">
+      <div className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-[920px] text-slate-100">
         {/* Top Header HUD */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">

@@ -1749,24 +1749,19 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         }
       }}
     >
-      <div className="px-modal relative w-full max-w-[1060px] max-h-[92vh] text-amber-50">
+      <div className="px-modal relative w-full max-w-[1060px] h-[min(94dvh,740px)] max-h-[96dvh] text-amber-50">
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Header */}
-        <div className="px-modal-head gap-3 px-4 py-2.5">
+        <div className="px-modal-head gap-3 px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="gomoku" size={24} className="!h-9 !w-9" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                  福瑞星辰五子棋
-                </h2>
-                <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
-                  <Sparkles className="w-3 h-3" /> 15×15 暖木星盘
-                </span>
-              </div>
-              <p className="text-[11px] text-amber-200/85 truncate">
-                连成五子赢取蜜罐币 · 支持悔棋、棋圣提示与先/后手切换
-              </p>
+            <PixelArcadeCartridgeIcon id="gomoku" size={24} className="!h-8 !w-8" />
+            <div className="min-w-0 flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
+                福瑞星辰五子棋
+              </h2>
+              <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
+                <Sparkles className="w-3 h-3" /> 15×15 暖木星盘
+              </span>
             </div>
           </div>
 
@@ -1797,15 +1792,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         </div>
 
         {/* Main Content Grid */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-3.5 p-3 sm:p-4 overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch justify-center gap-3 p-2.5 sm:p-3 overflow-y-auto lg:overflow-hidden">
           {/* Left: Handcrafted 15x15 Wooden-Starlight Goban */}
-          <div className="flex flex-col items-center justify-center shrink-0">
+          <div className="px-arcade-stage min-h-[280px]">
             <div
-              className="relative p-1.5 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
-              style={{
-                width: 'min(568px, 69vh, calc(100vw - 36px))',
-                height: 'min(568px, 69vh, calc(100vw - 36px))',
-              }}
+              className="px-arcade-frame p-1.5 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
+              style={{ ['--px-aspect' as string]: '1' }}
             >
               <canvas
                 ref={canvasRef}

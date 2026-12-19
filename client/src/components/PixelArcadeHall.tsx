@@ -11,6 +11,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { PixelUiIcon } from './PixelUiIcons';
 import {
   ARCADE_H,
   ARCADE_STATIONS,
@@ -745,10 +746,10 @@ export function PixelArcadeHall({
   };
 
   const indoorTabs: readonly [WorldZone, string][] = [
-    ['living', '🛋️ 客厅'],
-    ['loft', '🎮 阁楼'],
-    ['sunroom', '🔭 展馆'],
-    ['arcade', '🕹️ 游艺厅'],
+    ['living', '客厅'],
+    ['loft', '阁楼'],
+    ['sunroom', '展馆'],
+    ['arcade', '游艺厅'],
   ];
 
   return (
@@ -1101,11 +1102,13 @@ export function PixelArcadeHall({
 
           <span
             title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
-            className="px-plate min-w-0"
+            className="px-plate min-w-0 inline-flex items-center gap-1"
           >
-            <span className="truncate">🕹️ 游艺厅</span>
+            <PixelUiIcon name="arcade" size={12} />
+            <span className="truncate">游艺厅</span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="shrink-0">🍯 {coins}</span>
+            <PixelUiIcon name="honey" size={12} />
+            <span className="shrink-0">{coins}</span>
           </span>
         </div>
 
@@ -1166,13 +1169,14 @@ export function PixelArcadeHall({
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
+            data-no-fullscreen="true"
             className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-sm font-black">
-                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
-                <span>🕹️ 东东像素游艺厅 · 快捷工具</span>
+                <PixelUiIcon name="arcade" size={15} />
+                <span>像素游艺厅 · 快捷工具</span>
               </div>
               <button
                 type="button"
@@ -1205,7 +1209,7 @@ export function PixelArcadeHall({
                 }}
                 className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
-                <span className="text-base">🏷️</span>
+                <PixelUiIcon name="compass" size={16} />
                 <span>{showAllTags ? '隐藏标签' : '全部标签'}</span>
               </button>
               {onOpenStudio && (
@@ -1218,7 +1222,7 @@ export function PixelArcadeHall({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
-                  <span className="text-base">✨</span>
+                  <PixelUiIcon name="sparkle" size={16} />
                   <span>角色换装</span>
                 </button>
               )}
@@ -1232,7 +1236,7 @@ export function PixelArcadeHall({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
-                  <span className="text-base">🐾</span>
+                  <PixelUiIcon name="paw" size={16} />
                   <span>萌宠互动</span>
                 </button>
               )}
@@ -1246,7 +1250,7 @@ export function PixelArcadeHall({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
-                  <span className="text-base">🏆</span>
+                  <PixelUiIcon name="trophy" size={16} />
                   <span>成就殿堂</span>
                 </button>
               )}
@@ -1256,11 +1260,11 @@ export function PixelArcadeHall({
                   onClick={() => {
                     setMoreMenuOpen(false);
                     soundEngine.playSecretUnlock();
-                    photo.request(canvasRef.current, '🕹️ 东东像素游艺厅', onTakePhoto);
+                    photo.request(canvasRef.current, '像素游艺厅', onTakePhoto);
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
-                  <span className="text-base">📸</span>
+                  <PixelUiIcon name="camera" size={16} />
                   <span>拍立得</span>
                 </button>
               )}
@@ -1278,7 +1282,7 @@ export function PixelArcadeHall({
                 }}
                 className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
-                <span className="text-base">{musicOn ? '🎵' : '🔇'}</span>
+                <PixelUiIcon name="music" size={16} />
                 <span>点唱机</span>
               </button>
               {onOpenGuide && (
@@ -1291,7 +1295,7 @@ export function PixelArcadeHall({
                   }}
                   className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
-                  <span className="text-base">📖</span>
+                  <PixelUiIcon name="books" size={16} />
                   <span>漫游指南</span>
                 </button>
               )}
@@ -1304,7 +1308,7 @@ export function PixelArcadeHall({
                 }}
                 className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
-                <span className="text-base">🏡</span>
+                <PixelUiIcon name="door" size={16} />
                 <span>去庭院</span>
               </button>
             </div>
@@ -1321,9 +1325,12 @@ export function PixelArcadeHall({
       <div className="fixed right-4 bottom-3 z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
         <div className="relative">
           {emotePickerOpen && (
-            <div className="px-modal absolute right-0 bottom-full mb-2 w-44">
+            <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">
               <div className="px-modal-head py-1.5 text-[10px]">
-                <span className="font-black">✨ 角色表情</span>
+                <span className="inline-flex items-center gap-1 font-black">
+                  <PixelUiIcon name="sparkle" size={11} />
+                  <span>角色表情</span>
+                </span>
                 <span className="font-mono opacity-75">1-5</span>
               </div>
               <div className="flex flex-col gap-1 p-1.5">
@@ -1356,7 +1363,7 @@ export function PixelArcadeHall({
             title="角色像素表情动作（快捷键 1–5）"
             className="px-btn px-btn-icon"
           >
-            <span>😊</span>
+            <PixelUiIcon name="emote" size={14} />
           </button>
         </div>
 

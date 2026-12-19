@@ -1113,7 +1113,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         role="dialog"
         aria-modal="true"
         aria-label="福瑞像素记忆翻牌大挑战"
-        className="px-modal relative w-full max-w-4xl max-h-[92vh] text-amber-50"
+        className="px-modal relative w-full max-w-4xl h-[min(94dvh,720px)] max-h-[96dvh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Combo / Skill Toast */}
@@ -1143,20 +1143,14 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         {/* Top Header Bar */}
         <div className="px-modal-head gap-2 px-3.5 sm:px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-9 !w-9" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                  福瑞像素记忆翻牌大挑战
-                </h2>
-                <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
-                  <Sparkles className="w-3 h-3" /> 18 组福瑞与小镇图鉴
-                </span>
-              </div>
-              <p className="flex items-center gap-1 text-[11px] text-amber-200/85 truncate">
-                <PixelUiIcon name="paw" size={12} />
-                <span className="truncate">{character.nickname} · 连击翻倍加分 · 通关赢取小镇统一蜜罐币</span>
-              </p>
+            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-8 !w-8" />
+            <div className="min-w-0 flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
+                福瑞像素记忆翻牌大挑战
+              </h2>
+              <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
+                <Sparkles className="w-3 h-3" /> 18 组福瑞与小镇图鉴
+              </span>
             </div>
           </div>
 
@@ -1257,7 +1251,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         </div>
 
         {/* Main Content Area: Board (left) + Control & Stats Sidebar (right) */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-3 p-3 sm:p-3.5 overflow-y-auto md:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2.5 p-2.5 sm:p-3 overflow-y-auto md:overflow-hidden">
           {/* Card Board Arena */}
           <div
             className={`relative flex-1 min-w-0 flex flex-col items-center justify-center border-2 bg-gradient-to-br p-2.5 sm:p-3 ${difficulty.boardTintClass}`}

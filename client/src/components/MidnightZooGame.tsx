@@ -2689,7 +2689,7 @@ export function MidnightZooGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
-      <header className="px-stage-header z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: 返回 + Single-Icon 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button

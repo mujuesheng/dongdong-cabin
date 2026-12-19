@@ -1451,7 +1451,7 @@ export function FurrySpaceInvadersModal({
 
     spawnPixelfx('magicNova', s.playerX, s.playerY, '#38bdf8', '#fde047', 1.8, 0.46);
     emitKoiElectricHit(s.koiParticles, s.playerX, s.playerY, '#38bdf8', 12);
-    spawnFloater(s.playerX, s.playerY - 26, '⚡ 星穹清屏星爆弹!', '#fef08a', 1.25);
+    spawnFloater(s.playerX, s.playerY - 26, '★ 星穹清屏星爆弹!', '#fef08a', 1.25);
 
     // Clear all enemy bullets -> convert to score sparks!
     const clearedBullets = s.enemyBullets.length;
@@ -1678,27 +1678,27 @@ export function FurrySpaceInvadersModal({
           playSfx('unlock');
           if (s.shotLevel < 3) {
             s.shotLevel += 1;
-            spawnFloater(s.playerX, s.playerY - 24, `🔱 散射升级 Lv.${s.shotLevel}!`, meta.light, 1.15);
+            spawnFloater(s.playerX, s.playerY - 24, `▲ 散射升级 Lv.${s.shotLevel}!`, meta.light, 1.15);
           } else {
             s.score += 300;
-            spawnFloater(s.playerX, s.playerY - 24, '🔱 满级散射 +300', meta.light, 1.1);
+            spawnFloater(s.playerX, s.playerY - 24, '▲ 满级散射 +300', meta.light, 1.1);
           }
           break;
         }
         case 'laser': {
           playSfx('dash');
           s.laserTimer = LASER_DURATION_SEC;
-          spawnFloater(s.playerX, s.playerY - 24, '⚡ 贯通脉冲 9s!', meta.light, 1.15);
+          spawnFloater(s.playerX, s.playerY - 24, '✦ 贯通脉冲 9s!', meta.light, 1.15);
           break;
         }
         case 'shield': {
           playSfx('heal');
           if (!s.hasShield) {
             s.hasShield = true;
-            spawnFloater(s.playerX, s.playerY - 24, '🛡️ 星光护盾就绪!', meta.light, 1.12);
+            spawnFloater(s.playerX, s.playerY - 24, '◆ 星光护盾就绪!', meta.light, 1.12);
           } else {
             s.score += 250;
-            spawnFloater(s.playerX, s.playerY - 24, '🛡️ 护盾充能 +250', meta.light, 1.05);
+            spawnFloater(s.playerX, s.playerY - 24, '◆ 护盾充能 +250', meta.light, 1.05);
           }
           break;
         }
@@ -1706,10 +1706,10 @@ export function FurrySpaceInvadersModal({
           playSfx('unlock');
           if (s.wingmen < 2) {
             s.wingmen += 1;
-            spawnFloater(s.playerX, s.playerY - 24, `🐾 福瑞僚机 x${s.wingmen}!`, meta.light, 1.15);
+            spawnFloater(s.playerX, s.playerY - 24, `★ 福瑞僚机 x${s.wingmen}!`, meta.light, 1.15);
           } else {
             s.score += 300;
-            spawnFloater(s.playerX, s.playerY - 24, '🐾 满编僚机 +300', meta.light, 1.05);
+            spawnFloater(s.playerX, s.playerY - 24, '★ 满编僚机 +300', meta.light, 1.05);
           }
           break;
         }
@@ -1738,7 +1738,7 @@ export function FurrySpaceInvadersModal({
           gravity: 0,
           ringRadius: 26,
         });
-        spawnFloater(s.playerX, s.playerY - 24, '🛡️ 护盾抵挡!', '#a7f3d0', 1.15);
+        spawnFloater(s.playerX, s.playerY - 24, '◆ 护盾抵挡!', '#a7f3d0', 1.15);
         // Clear bullets right around player for fairness
         s.enemyBullets = s.enemyBullets.filter(
           (b) => Math.hypot(b.x - s.playerX, b.y - s.playerY) > 78
@@ -1802,7 +1802,7 @@ export function FurrySpaceInvadersModal({
         emitKoiExplosion(s.koiParticles, enemy.x - 56, enemy.y + 8, '#a855f7', 1.25);
         emitKoiExplosion(s.koiParticles, enemy.x + 56, enemy.y + 8, '#f97316', 1.25);
         emitKoiVictoryShower(s.koiParticles, enemy.x, enemy.y, 34);
-        spawnFloater(enemy.x, enemy.y, `👑 BOSS击破 +${gained}`, '#fef08a', 1.3);
+        spawnFloater(enemy.x, enemy.y, `★ BOSS击破 +${gained}`, '#fef08a', 1.3);
         // Clear all boss bullets on defeat!
         for (const b of s.enemyBullets) {
           spawnSparks(b.x, b.y, ['#fde047', '#ffffff'], 2, 0.55);
@@ -2095,7 +2095,7 @@ export function FurrySpaceInvadersModal({
             spawnPixelfx('magicNova', e.x, e.y, '#ef4444', '#fef08a', 1.8, 0.5);
             emitKoiExplosion(s.koiParticles, e.x, e.y, '#f43f5e', 1.45);
             emitKoiElectricHit(s.koiParticles, e.x, e.y, '#fde047', 12);
-            spawnFloater(e.x, e.y + 44, '⚠️ 母体核心过载 · PHASE 2!', '#fda4af', 1.25);
+            spawnFloater(e.x, e.y + 44, '! 母体核心过载 · PHASE 2!', '#fda4af', 1.25);
             // Brief fair clear of stray bullets on phase shift
             s.enemyBullets = [];
             // Drop a helpful power-up on phase transition!
@@ -2506,7 +2506,7 @@ export function FurrySpaceInvadersModal({
         let bombMsg = '';
         if (clearedWave % 2 === 0 && s.bombs < MAX_BOMBS) {
           s.bombs += 1;
-          bombMsg = ' · +1⚡星爆弹';
+          bombMsg = ' · +1 星爆弹';
         }
 
         updateBestIfNeeded(s.score, clearedWave + 1);
@@ -2524,10 +2524,10 @@ export function FurrySpaceInvadersModal({
         } else {
           playSfx('heal');
           s.waveBannerTimer = 1.9;
-          s.waveBannerTitle = `✨ WAVE ${clearedWave} CLEAR!`;
-          s.waveBannerSub = `🍯 获得 +${reward} 蜜罐币${bombMsg}`;
+          s.waveBannerTitle = `★ WAVE ${clearedWave} CLEAR!`;
+          s.waveBannerSub = `获得 +${reward} 蜜罐币${bombMsg}`;
           emitKoiVictoryShower(s.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 26);
-          spawnFloater(CANVAS_W / 2, CANVAS_H * 0.44, `+${reward} 🍯 蜜罐币${bombMsg}`, '#fde047', 1.2);
+          spawnFloater(CANVAS_W / 2, CANVAS_H * 0.44, `+${reward} 蜜罐币${bombMsg}`, '#fde047', 1.2);
           syncHudNow();
         }
       }
@@ -2722,7 +2722,7 @@ export function FurrySpaceInvadersModal({
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#ffffff';
         ctx.fillText(
-          `👑 暗影巨舰母体 · PHASE ${boss.bossPhase} (${Math.ceil(pct * 100)}%)`,
+          `★ 暗影巨舰母体 · PHASE ${boss.bossPhase} (${Math.ceil(pct * 100)}%)`,
           CANVAS_W / 2,
           barY + 7
         );
@@ -2818,7 +2818,7 @@ export function FurrySpaceInvadersModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[94vh] w-full max-w-4xl text-slate-100 lg:h-[min(94vh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -2834,7 +2834,7 @@ export function FurrySpaceInvadersModal({
                   {hud.waveNumber > 5 ? `无尽 Wave ${hud.waveNumber}` : `Wave ${hud.waveNumber}/5`}
                 </span>
               </div>
-              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
                 <PixelUiIcon name={currentWaveMeta.icon} size={13} />
                 <span>
                   {currentWaveMeta.name} · {currentWaveMeta.subtitle}
@@ -2898,7 +2898,7 @@ export function FurrySpaceInvadersModal({
         </div>
 
         {/* Main Body: Vertical Arcade Canvas + Right HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div
@@ -2908,7 +2908,7 @@ export function FurrySpaceInvadersModal({
               <div
                 className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
                 style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
                   aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
                 }}
               >

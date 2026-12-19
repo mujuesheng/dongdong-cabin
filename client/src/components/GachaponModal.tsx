@@ -506,11 +506,11 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       `}</style>
 
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl"
+        className="px-modal max-h-[96dvh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+        <div className="px-modal-head flex-wrap px-4 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="treasure" size={18} />
@@ -556,11 +556,11 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         </div>
 
         {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3 text-[var(--px-fg)] sm:p-4">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3">
           {/* Top Stage: Pixel Machine + Prize Reveal */}
-          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[260px_1fr]">
+          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-[252px_1fr]">
             {/* Left: Illustrated Pixel Gachapon Machine & Spin Buttons */}
-            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-3 text-amber-50">
+            <div className="px-card flex flex-col items-center justify-between bg-gradient-to-b from-[#3b1c26] via-[#2c1522] to-[#1e101c] p-2.5 text-amber-50">
               <div className="px-badge mb-0.5 border-[#2a170b] bg-[#4a1013] text-[#fde59c]">
                 <PixelUiIcon name="sparkle" size={12} />
                 <span>夜市限定 · 100% 有奖</span>

@@ -2984,7 +2984,7 @@ export function GhostShipMysteryGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <header className="px-stage-header relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: 返回 + Dynamic 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button

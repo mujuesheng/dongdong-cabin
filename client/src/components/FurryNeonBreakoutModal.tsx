@@ -1497,42 +1497,42 @@ export function FurryNeonBreakoutModal({
               });
             }
           }
-          spawnFloater(drop.x, PADDLE_Y - 18, '⚡ 三球分裂!', meta.light, 1.15);
+          spawnFloater(drop.x, PADDLE_Y - 18, '✦ 三球分裂!', meta.light, 1.15);
           break;
         }
         case 'wide': {
           playSfx('heal');
           s.wideTimer = meta.durationSec;
           s.paddleTargetW = PADDLE_WIDE_W;
-          spawnFloater(drop.x, PADDLE_Y - 18, '📏 加宽滑板 12s', meta.light, 1.05);
+          spawnFloater(drop.x, PADDLE_Y - 18, '▲ 加宽滑板 12s', meta.light, 1.05);
           break;
         }
         case 'fire': {
           playSfx('dash');
           s.fireTimer = meta.durationSec;
-          spawnFloater(drop.x, PADDLE_Y - 18, '🔥 穿透火球 8s', meta.light, 1.1);
+          spawnFloater(drop.x, PADDLE_Y - 18, '★ 穿透火球 8s', meta.light, 1.1);
           break;
         }
         case 'laser': {
           playSfx('unlock');
           s.laserTimer = meta.durationSec;
-          spawnFloater(drop.x, PADDLE_Y - 18, '🔫 霓虹双炮 10s', meta.light, 1.1);
+          spawnFloater(drop.x, PADDLE_Y - 18, '◆ 霓虹双炮 10s', meta.light, 1.1);
           break;
         }
         case 'magnet': {
           playSfx('heal');
           s.magnetTimer = meta.durationSec;
-          spawnFloater(drop.x, PADDLE_Y - 18, '🧲 磁力接板 14s', meta.light, 1.05);
+          spawnFloater(drop.x, PADDLE_Y - 18, '◇ 磁力接板 14s', meta.light, 1.05);
           break;
         }
         case 'life': {
           playSfx('heal');
           if (s.lives < MAX_LIVES) {
             s.lives += 1;
-            spawnFloater(drop.x, PADDLE_Y - 18, '💖 生命 +1!', meta.light, 1.15);
+            spawnFloater(drop.x, PADDLE_Y - 18, '♥ 生命 +1!', meta.light, 1.15);
           } else {
             s.score += 350;
-            spawnFloater(drop.x, PADDLE_Y - 18, '💖 满命奖励 +350', meta.light, 1.1);
+            spawnFloater(drop.x, PADDLE_Y - 18, '♥ 满命奖励 +350', meta.light, 1.1);
           }
           break;
         }
@@ -1615,7 +1615,7 @@ export function FurryNeonBreakoutModal({
           withPaw: true,
         });
         emitKoiVictoryShower(s.koiParticles, cx, cy, 28);
-        spawnFloater(cx, cy, `👑 首领击破 +${earned}!`, '#fde047', 1.35);
+        spawnFloater(cx, cy, `★ 首领击破 +${earned}!`, '#fde047', 1.35);
 
         // Detonate remaining bricks in a victory sweep
         const leftover = [...s.bricks];
@@ -1655,7 +1655,7 @@ export function FurryNeonBreakoutModal({
           ringRadius: 28,
           withPaw: s.combo >= 3,
         });
-        spawnFloater(cx, cy - 4, `💥 BOOM +${earned}`, '#fde047', 1.2);
+        spawnFloater(cx, cy - 4, `✦ BOOM +${earned}`, '#fde047', 1.2);
         maybeDropPowerUp(brick);
 
         // Blast 3x3 neighbors!
@@ -1848,7 +1848,7 @@ export function FurryNeonBreakoutModal({
       spawnFloater(
         boss.x + boss.w / 2,
         boss.y + boss.h + 14,
-        '🛡️ 护盾展开!',
+        '◆ 护盾展开!',
         '#e9d5ff',
         1.0
       );
@@ -2420,7 +2420,7 @@ export function FurryNeonBreakoutModal({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(
-          `👑 暗影机甲首领核心  HP ${boss.hp}/${boss.maxHp}`,
+          `★ 暗影机甲首领核心  HP ${boss.hp}/${boss.maxHp}`,
           CANVAS_W / 2,
           barY + barH / 2 + 0.5
         );
@@ -2897,7 +2897,7 @@ export function FurryNeonBreakoutModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[94vh] w-full max-w-[960px] text-slate-100 lg:h-[min(94vh,720px)]"
+        className="px-modal max-h-[96dvh] w-full max-w-[960px] text-slate-100 h-[min(94dvh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -2913,7 +2913,7 @@ export function FurryNeonBreakoutModal({
                   {hud.loop > 0 ? `无尽 Loop+${hud.loop + 1}` : `第 ${currentStage.number}/5 关`}
                 </span>
               </div>
-              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
                 <PixelUiIcon name={currentStage.icon} size={13} />
                 <span>
                   {currentStage.name} · {currentStage.subtitle}
@@ -2965,7 +2965,7 @@ export function FurryNeonBreakoutModal({
         </div>
 
         {/* Main Body: Canvas + Compact Side HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:flex-row lg:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div
@@ -2975,7 +2975,7 @@ export function FurryNeonBreakoutModal({
               <div
                 className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#090b18] shadow-[4px_4px_0_0_#070412]"
                 style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
                   aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
                 }}
               >

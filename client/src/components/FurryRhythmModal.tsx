@@ -2930,7 +2930,7 @@ export function FurryRhythmModal({
       aria-modal="true"
       aria-label="福瑞像素节奏大师"
     >
-      <div className="px-modal h-[min(94vh,720px)] max-h-[94vh] w-full max-w-[820px] text-slate-100">
+      <div className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100">
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head flex-wrap px-4 py-2.5">
           <div className="flex items-center gap-2.5">
@@ -2950,7 +2950,7 @@ export function FurryRhythmModal({
                   </span>
                 )}
               </div>
-              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
+              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
                 <span>实时 Web Audio 合成节拍 · 像素星爆特效 · 通关赢取</span>
                 <PixelUiIcon name="honey" size={12} />
                 <span>蜜罐币</span>
@@ -3015,7 +3015,7 @@ export function FurryRhythmModal({
             <div
               className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]"
               style={{
-                width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
                 aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
               }}
             >

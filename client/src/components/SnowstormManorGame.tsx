@@ -2786,7 +2786,7 @@ export function SnowstormManorGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Exit + Dramatic 5-Act Chapter Progress Capsule + Floor Strip) */}
-      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: 返回 + 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button

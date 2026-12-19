@@ -1808,27 +1808,21 @@ export function FurryMahjongMatchModal({
 
       <div
         ref={modalCardRef}
-        className="px-modal relative w-full max-w-5xl max-h-[92vh] text-amber-50"
+        className="px-modal relative w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh] text-amber-50"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                  福瑞像素麻将连连看
-                </h2>
-                <span className="px-badge hidden sm:inline-flex text-[10px]">
-                  上海立体麻将 · 100%有解发牌
-                </span>
-              </div>
-              <p className="flex items-center gap-1 text-[11px] text-emerald-200/85">
-                <PixelUiIcon name="paw" size={12} />
-                <span>{character.nickname} · 消除成对自由麻将牌，赢取小镇蜜罐币！</span>
-              </p>
+            <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-8 !w-8" />
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+                福瑞像素麻将连连看
+              </h2>
+              <span className="px-badge hidden sm:inline-flex text-[10px]">
+                上海立体麻将 · 100%有解发牌
+              </span>
             </div>
           </div>
 

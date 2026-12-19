@@ -1120,7 +1120,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
       <div
         ref={modalCardRef}
-        className="px-modal relative max-h-[92vh] w-full max-w-[920px]"
+        className="px-modal relative max-h-[96dvh] w-full max-w-[920px]"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -1151,17 +1151,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         )}
 
         {/* Header */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5">
+        <div className="px-modal-head flex-wrap gap-2 px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="minesweeper" size={26} className="!h-10 !w-10" />
-            <div>
-              <h2 className="text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                福瑞像素扫雷
-              </h2>
-              <p className="text-[11px] font-semibold text-amber-200/90 sm:text-xs">
-                首击必开安全岛 · 点击数字快速连开 · 通关赢取真实蜜罐币！
-              </p>
-            </div>
+            <PixelArcadeCartridgeIcon id="minesweeper" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm sm:text-base font-black text-[var(--px-head-fg)]">
+              福瑞像素扫雷
+            </h2>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1185,9 +1180,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         </div>
 
         {/* Main Body */}
-        <div className="flex-1 space-y-3 overflow-y-auto bg-[#fbf3df] p-3.5 sm:p-4">
+        <div className="flex-1 min-h-0 space-y-2 overflow-y-auto bg-[#fbf3df] p-2.5 sm:p-3">
           {/* Difficulty Selector Row */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];

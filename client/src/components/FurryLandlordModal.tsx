@@ -2234,7 +2234,7 @@ export function FurryLandlordModal({
       `}</style>
 
       <div
-        className={`px-modal max-h-[95vh] w-full max-w-5xl text-amber-50 ${
+        className={`px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl text-amber-50 ${
           tableShaking ? 'landlord-table-shake' : ''
         }`}
       >
@@ -2242,23 +2242,18 @@ export function FurryLandlordModal({
         {/* =================================================================== */}
         {/* HEADER BAR                                                          */}
         {/* =================================================================== */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-4 py-2">
           <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="landlord" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                  福瑞欢乐斗地主
-                </h2>
-                {phase !== 'lobby' && (
-                  <span className="px-plate text-[11px] text-amber-200">
-                    {arena.emoji} {arena.name}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-amber-200/85">
-                54张正宗牌型 · 三家博弈 · 实时蜜罐币结算
-              </p>
+            <PixelArcadeCartridgeIcon id="landlord" size={24} className="!h-8 !w-8" />
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+                福瑞欢乐斗地主
+              </h2>
+              {phase !== 'lobby' && (
+                <span className="px-plate text-[11px] text-amber-200">
+                  {arena.name}
+                </span>
+              )}
             </div>
           </div>
 

@@ -648,11 +648,11 @@ export function PetCareModal({
       aria-label="萌宠亲密度养成与羁绊小屋"
     >
       <div
-        className="px-modal max-h-[94vh] w-full max-w-3xl"
+        className="px-modal max-h-[96dvh] w-full max-w-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head shrink-0 flex-wrap gap-2 py-2 sm:py-2.5">
+        <div className="px-modal-head shrink-0 flex-wrap gap-2 py-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="pet" size={20} />
@@ -682,7 +682,7 @@ export function PetCareModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3.5 py-3 text-[#3b210e] sm:space-y-3 sm:px-4">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-2.5 text-[#3b210e] sm:px-3.5">
           {/* Feedback Toast */}
           {toast && (
             <div

@@ -1267,12 +1267,12 @@ export function PixelMusicBoxModal({
       aria-modal="true"
       aria-label="东东像素八音盒作曲工坊"
     >
-      <div className="px-modal max-h-[92vh] w-full max-w-4xl select-none">
+      <div className="px-modal max-h-[96dvh] w-full max-w-4xl select-none">
         {/* ==================== Wooden Studio Header ==================== */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+        <div className="px-modal-head flex-wrap px-4 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             {/* Brass Music-Box Cylinder Icon */}
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon
                 name="musicbox"
                 size={18}
@@ -1280,23 +1280,18 @@ export function PixelMusicBoxModal({
               />
             </div>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                  东东像素八音盒作曲工坊
-                </h2>
-                <span className="px-badge text-[10px]">
-                  <PixelUiIcon name="sparkle" size={11} />
-                  <span>16步 × 8音阶</span>
-                </span>
-              </div>
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--px-head-fg)]/80">
-                <span>当前音色：</span>
-                <PixelUiIcon name={activeInstrumentDef.icon} size={12} />
-                <span>
-                  {activeInstrumentDef.label} · {activeInstrumentDef.desc}
-                </span>
-              </p>
+            <div className="min-w-0 flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+                像素八音盒作曲工坊
+              </h2>
+              <span className="px-badge text-[10px]">
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>16步 × 8音阶</span>
+              </span>
+              <span className="px-plate hidden md:inline-flex items-center gap-1 text-[10px]">
+                <PixelUiIcon name={activeInstrumentDef.icon} size={11} />
+                <span>{activeInstrumentDef.label}</span>
+              </span>
             </div>
           </div>
 

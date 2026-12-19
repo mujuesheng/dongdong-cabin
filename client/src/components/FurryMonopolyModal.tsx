@@ -2325,27 +2325,22 @@ export function FurryMonopolyModal({
         role="dialog"
         aria-modal="true"
         aria-label={`福瑞大富翁·${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记`}
-        className="px-modal relative w-full max-w-5xl max-h-[92vh] text-amber-50"
+        className="px-modal relative w-full max-w-5xl h-[min(95dvh,760px)] max-h-[96dvh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Compact Header Bar */}
         <div className="px-modal-head gap-2 px-3 sm:px-4 py-2">
           <div className="flex items-center gap-2 min-w-0">
-            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-9 !w-9" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                  福瑞大富翁 · {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记
-                </h2>
-                {game.phase !== 'lobby' && (
-                  <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0">
-                    {getDifficultyMeta(game.difficulty).emoji} 第 {game.round}/{game.maxRounds} 回合
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-amber-200/80 truncate">
-                20 格环城地产 · 三人商战 · 购地升级地标赢蜜罐币
-              </p>
+            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-8 !w-8" />
+            <div className="min-w-0 flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
+                福瑞大富翁 · {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记
+              </h2>
+              {game.phase !== 'lobby' && (
+                <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0">
+                  第 {game.round}/{game.maxRounds} 回合
+                </span>
+              )}
             </div>
           </div>
 

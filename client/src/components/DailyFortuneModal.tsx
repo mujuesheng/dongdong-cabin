@@ -1793,9 +1793,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       `}</style>
 
       {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window */}
-      <div className="px-modal max-h-[94vh] w-full max-w-4xl">
+      <div className="px-modal max-h-[96dvh] w-full max-w-4xl">
         {/* ==================== Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2.5">
+        <div className="px-modal-head flex-wrap gap-2 py-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="fortune" size={20} />
@@ -1834,10 +1834,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         </div>
 
         {/* ==================== Two-Column Cozy Content ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2.5 text-[#3b210e] sm:p-3">
-          <div className="grid grid-cols-1 items-stretch gap-2.5 md:grid-cols-2 sm:gap-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5">
+          <div className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-2 sm:gap-2.5">
             {/* ---------- LEFT PANEL: Daily Pixel Fortune Slip ---------- */}
-            <section className="px-card flex min-w-0 flex-col justify-between gap-2 p-3 sm:p-3.5">
+            <section className="px-card flex min-w-0 flex-col justify-between gap-1.5 p-2.5 sm:p-3">
               <div>
                 <div className="flex items-center justify-between gap-2 border-b-2 border-[#ba8447] pb-2">
                   <div className="flex items-center gap-1.5">

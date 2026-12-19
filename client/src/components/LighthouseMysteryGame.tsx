@@ -2864,7 +2864,7 @@ export function LighthouseMysteryGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP HUD — 返回 + 4-Floor Switcher + Case Dossier */}
-      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"

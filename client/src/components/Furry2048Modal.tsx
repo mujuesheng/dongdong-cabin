@@ -976,7 +976,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         role="dialog"
         aria-modal="true"
         aria-label="福瑞萌宠 2048 进化合成"
-        className="px-modal w-full max-w-4xl max-h-[92vh] text-amber-50"
+        className="px-modal w-full max-w-4xl h-[min(94dvh,720px)] max-h-[96dvh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Milestone / Coin Reward Toasts */}
@@ -1007,22 +1007,16 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-wrap px-3.5 sm:px-4 py-2.5">
+        <div className="px-modal-head flex-wrap px-3.5 sm:px-4 py-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-9 !w-9" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                  福瑞萌宠 2048 进化合成
-                </h2>
-                <span className="px-plate hidden sm:inline-flex text-[11px] text-amber-200">
-                  <Sparkles className="w-3 h-3" /> 11 阶萌宠进化
-                </span>
-              </div>
-              <p className="flex items-center gap-1 text-[11px] text-[var(--px-muted)] truncate">
-                <PixelUiIcon name="paw" size={12} />
-                <span className="truncate">{character.nickname} · 合成高阶萌宠解锁里程碑蜜罐币奖励</span>
-              </p>
+            <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-8 !w-8" />
+            <div className="min-w-0 flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
+                福瑞萌宠 2048 进化合成
+              </h2>
+              <span className="px-plate hidden sm:inline-flex text-[11px] text-amber-200">
+                <Sparkles className="w-3 h-3" /> 11 阶萌宠进化
+              </span>
             </div>
           </div>
 
@@ -1054,11 +1048,11 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row items-center md:items-stretch justify-center gap-3.5 p-3 sm:p-4 overflow-y-auto md:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row items-stretch justify-center gap-3 p-2.5 sm:p-3 overflow-y-auto md:overflow-hidden">
           {/* Left Column: HUD + 4x4 Board + D-Pad */}
-          <div className="flex-1 min-w-0 flex flex-col items-center justify-between gap-2.5 w-full">
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col items-center gap-2 w-full">
             {/* Compact HUD & Action Row */}
-            <div className="w-full max-w-[440px] flex items-center justify-between gap-2">
+            <div className="w-full max-w-[460px] shrink-0 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 {/* Score Card */}
                 <div className="relative border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-3 py-1.5 min-w-[84px]">
@@ -1128,13 +1122,13 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
 
             {/* 4x4 Warm Stardew-meets-Neon Wooden Game Board */}
+            <div className="px-arcade-stage w-full min-h-[260px]">
             <div
-              className={`relative p-2 sm:p-2.5 border-[3px] border-[#8b5a2b] bg-gradient-to-br from-[#4d2f1a] via-[#3c2313] to-[#2d1810] select-none touch-none ${
+              className={`px-arcade-frame p-2 sm:p-2.5 border-[3px] border-[#8b5a2b] bg-gradient-to-br from-[#4d2f1a] via-[#3c2313] to-[#2d1810] select-none touch-none ${
                 boardShake ? 'f2048-shake' : ''
               }`}
               style={{
-                width: 'min(432px, 54vh, calc(100vw - 36px))',
-                height: 'min(432px, 54vh, calc(100vw - 36px))',
+                ['--px-aspect' as string]: '1',
                 boxShadow:
                   'inset 0 0 0 2px rgba(251, 191, 36, 0.25), 5px 5px 0 0 rgba(8, 5, 4, 0.72)',
               }}
@@ -1374,20 +1368,19 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 )}
               </div>
             </div>
+            </div>
 
-            {/* Sleek On-Screen Directional Pad + Controls Hint */}
-            <div className="px-card w-full max-w-[440px] flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0 text-[11px] leading-snug text-[var(--px-muted)]">
-                <div className="font-bold text-amber-100">操作方式</div>
-                <div className="truncate">WASD / 方向键 / 触屏或鼠标滑动</div>
-                <div className="flex items-center gap-1 text-[10px] text-amber-300/80 truncate">
-                  <span>结算满 400 分起额外赠 1~30</span>
+            {/* Sleek On-Screen Directional Pad (mobile/touch) + Controls Hint */}
+            <div className="px-card w-full max-w-[460px] shrink-0 flex items-center justify-between gap-2 px-3 py-1.5">
+              <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-[var(--px-muted)]">
+                <span className="font-bold text-amber-100">WASD / 方向键 / 滑动</span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-amber-300/85">
+                  <span>400分起结算 +1~30</span>
                   <PixelUiIcon name="honey" size={11} />
-                  <span>· ESC 退出</span>
-                </div>
+                </span>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex md:hidden items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleMove('left')}
