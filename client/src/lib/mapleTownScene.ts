@@ -3933,7 +3933,7 @@ export function drawNPC_RaccoonArtisan(
 export function drawMapleTaiyakiStool(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
   beginHiRes(ctx);
   const cx = 420;
-  const y = 544;
+  const y = 524;
   ctx.save();
   ctx.globalAlpha = 0.28;
   fillPixelEllipse(ctx, cx, y + 7, 15, 4, '#1a0a0c');

@@ -135,13 +135,13 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     id: 'maple_mingsu_cap',
     spriteId: 'town_mingsu',
     species: 'mingsu',
-    keepWhenSameSpecies: true,
+    keepWhenSameSpecies: false,
     name: '溟溯',
     accent: '#facc15',
-    x: 174,
-    y: 288,
-    walkX: 158,
-    walkY: 288,
+    x: 182,
+    y: 306,
+    walkX: 168,
+    walkY: 306,
     facing: 'right',
   },
   {
@@ -488,7 +488,7 @@ export function PixelMapleTown({
         startPlayerAction({
           kind: 'sip_tea',
           x: 210,
-          y: 272,
+          y: 262,
           facing: 'left',
           startedAt: now,
           cupColor: '#15803d',
@@ -1085,7 +1085,7 @@ export function PixelMapleTown({
             },
             // Wooden stool beside Taiyaki & Matcha Stall
             {
-              y: 272,
+              y: 262,
               draw: () =>
                 drawMapleTaiyakiStool(
                   ctx,

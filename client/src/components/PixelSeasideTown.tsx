@@ -76,7 +76,6 @@ import {
   type TrainSkinId,
 } from '../lib/anomalyTrainData';
 import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
-import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
@@ -1257,29 +1256,6 @@ export function PixelSeasideTown({
 
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          // 7-FPS stepped pixel ocean surf & wet-sand swash cleanly layered over the open coastal water band
-          ctx.save();
-          ctx.globalAlpha = skyModeRef.current === 'night' ? 0.8 : 1.0;
-          ctx.beginPath();
-          ctx.rect(152, 160, 318, 72);
-          // Exclude beach umbrella canopy so surf foam never overlaps the dry umbrella
-          ctx.rect(148, 204, 58, 30);
-          ctx.clip('evenodd');
-          drawSteppedPixelWaterSurface(
-            ctx,
-            {
-              x: 152,
-              y: 160,
-              w: 318,
-              h: 72,
-              archetype: 'ocean',
-              swashHeight: 10,
-              pxSize: 2,
-              flowDir: 1,
-            },
-            now / 1000
-          );
-          ctx.restore();
 
           const playerSortY = activeAction ? activeAction.y : av.y;
           const overlayDrawables: Array<{ y: number; draw: () => void }> = [

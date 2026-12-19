@@ -503,7 +503,9 @@ export function drawHdSceneLiveMotion(
 
   // --- OUTER SEASIDE TOWN ---
   if (sceneId === 'outer_seaside' || sceneId === 'outer_seaside_cursed') {
-    drawWaterSparkles(ctx, { x: 140, y: 162, w: 340, h: 64 }, 22, timeMs, opts?.cursed ? '#67e8f9' : '#ffffff', 51);
+    // Split open ocean sparkles cleanly above wooden pier (y<=212) and west of pier
+    drawWaterSparkles(ctx, { x: 148, y: 162, w: 184, h: 64 }, 14, timeMs, opts?.cursed ? '#67e8f9' : '#ffffff', 51);
+    drawWaterSparkles(ctx, { x: 332, y: 162, w: 144, h: 48 }, 8, timeMs, opts?.cursed ? '#67e8f9' : '#ffffff', 59);
     drawWaterSparkles(ctx, { x: 166, y: 244, w: 156, h: 40 }, 8, timeMs, '#bae6fd', 77);
     return;
   }
@@ -526,7 +528,9 @@ export function drawHdSceneLiveMotion(
 
   // --- OUTER MAPLE TOWN ---
   if (sceneId === 'outer_maple' || sceneId === 'outer_maple_cursed') {
-    drawWaterSparkles(ctx, { x: 282, y: 204, w: 66, h: 144 }, 14, timeMs, opts?.cursed ? '#67e8f9' : '#fde68a', 61);
+    // Split koi creek sparkles cleanly above and below the Vermilion Drum Bridge (y=244..308 dry!)
+    drawWaterSparkles(ctx, { x: 288, y: 206, w: 54, h: 36 }, 7, timeMs, opts?.cursed ? '#67e8f9' : '#fde68a', 61);
+    drawWaterSparkles(ctx, { x: 288, y: 312, w: 54, h: 42 }, 7, timeMs, opts?.cursed ? '#67e8f9' : '#fde68a', 67);
     drawAmbientSceneParticles(ctx, 'maple', 16, timeMs, skyMode);
     return;
   }

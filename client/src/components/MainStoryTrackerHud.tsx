@@ -324,13 +324,16 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             >
               {/* Warm Oak Header */}
               <div className="flex items-center justify-between gap-1.5 border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2 py-1 text-[#fff3d1]">
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
                   <span className="truncate text-[10.5px] font-black tracking-wide">
-                    {allDone
-                      ? '主线 · 星穹归航'
-                      : `${regionArc?.regionName ?? '主线'} · ${activeNode?.order}/${totalCount}`}
+                    {allDone ? '主线 · 星穹归航' : (regionArc?.regionName ?? '主线')}
                   </span>
+                  {!allDone && (
+                    <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[9px] leading-none font-black text-[#2a170b]">
+                      {activeNode?.order}/{totalCount}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"

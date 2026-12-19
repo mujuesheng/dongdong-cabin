@@ -17,6 +17,7 @@ import {
   resolveCanonicalTrainVisuals,
 } from './hdSceneLiveMotion';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
@@ -3924,6 +3925,32 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
 
   if (hdSeasideDrawn) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE SEASIDE CLEAN PLATE ===
+    // L0.5: 7-FPS stepped pixel ocean surf & wet-sand swash rendered STRICTLY UNDER
+    //       the beach umbrella, station, harbor boat, and wooden pier railings (zero dry-bleed!).
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = state.skyMode === 'night' ? 0.8 : 0.94;
+    ctx.beginPath();
+    // Open coastal surf west of pier (x=144..332, y=160..230) + open ocean behind pier (x=332..476, y=160..216)
+    ctx.rect(144, 160, 188, 70);
+    ctx.rect(332, 160, 144, 56);
+    ctx.clip();
+    drawSteppedPixelWaterSurface(
+      ctx,
+      {
+        x: 144,
+        y: 160,
+        w: 332,
+        h: 70,
+        archetype: 'ocean',
+        swashHeight: 10,
+        pxSize: 2,
+        flowDir: 1,
+      },
+      t
+    );
+    ctx.restore();
+
     // L1: Canonical 3-livery parked express train flush on LOWER front steel rail (bottomY = 191)
     const trainVis = resolveCanonicalTrainVisuals(state.skyMode);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 24, 191, 67, 46);

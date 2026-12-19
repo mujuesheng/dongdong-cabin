@@ -3452,7 +3452,7 @@ export function drawNPC_PenguinCoach(
 export function drawAuroraCocoaStool(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
   beginHiRes(ctx);
   const cx = 216 * 2;
-  const y = 268 * 2;
+  const y = 260 * 2;
 
   fillPixelEllipse(ctx, cx, y + 8, 16, 5, 'rgba(15, 29, 54, 0.28)');
   // Turned cedar timber legs & footrest stretcher

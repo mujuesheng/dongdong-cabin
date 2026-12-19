@@ -296,15 +296,15 @@ export function PixelAuroraTown({
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const toastTimerRef = useRef<number | null>(null);
 
-  // Living frost-wing traveler: 萧羽 (XiaoYu) — roams Aurora Snow Town whenever his living schedule brings him here!
+  // Living frost-wing traveler: 萧羽 (XiaoYu) — roams open lakeside snow clear of snowman & stone wall!
   const xiaoyuRef = useRef({
     active: false,
-    x: 248,
-    y: 298,
-    facing: 'right' as 'left' | 'right',
+    x: 376,
+    y: 294,
+    facing: 'left' as 'left' | 'right',
     moving: false,
-    targetX: 248,
-    targetY: 298,
+    targetX: 376,
+    targetY: 294,
     pauseUntil: 0,
   });
 
@@ -314,7 +314,7 @@ export function PixelAuroraTown({
       const xy = xiaoyuRef.current;
       if (character.species !== 'xiaoyu') {
         if (!xy.active) {
-          const safe = findNearestWalkable(248, 298, AURORA_COLLISION, 80) ?? { x: 248, y: 298 };
+          const safe = findNearestWalkable(376, 294, AURORA_COLLISION, 80) ?? { x: 376, y: 294 };
           xy.x = safe.x;
           xy.y = safe.y;
           xy.targetX = safe.x;
@@ -478,7 +478,7 @@ export function PixelAuroraTown({
         startPlayerAction({
           kind: 'sip_tea',
           x: 216,
-          y: 268,
+          y: 260,
           facing: 'left',
           startedAt: now,
           cupColor: '#7c2d12',
@@ -1122,9 +1122,15 @@ export function PixelAuroraTown({
               xy.moving = false;
               xy.pauseUntil = nowMs + 1900 + Math.random() * 2600;
               for (let tries = 0; tries < 12; tries++) {
-                const rx = 120 + Math.random() * 340;
-                const ry = 266 + Math.random() * 68;
-                if (isPositionWalkable(rx, ry, AURORA_COLLISION) && Math.hypot(rx - xy.x, ry - xy.y) >= 36) {
+                // Keep XiaoYu strolling in open lakeside/east snow well clear of snowman (x=254) & stone wall
+                const rx = 348 + Math.random() * 144;
+                const ry = 286 + Math.random() * 44;
+                if (
+                  isPositionWalkable(rx, ry, AURORA_COLLISION) &&
+                  Math.hypot(rx - 254, ry - 314) >= 42 &&
+                  Math.hypot(rx - AURORA_RAMIAN_SPOT.x, ry - AURORA_RAMIAN_SPOT.y) >= 34 &&
+                  Math.hypot(rx - xy.x, ry - xy.y) >= 32
+                ) {
                   xy.targetX = rx;
                   xy.targetY = ry;
                   break;
@@ -1234,7 +1240,7 @@ export function PixelAuroraTown({
             },
             // Cocoa timber stall wooden snow-stool
             {
-              y: 268,
+              y: 260,
               draw: () =>
                 drawAuroraCocoaStool(
                   ctx,

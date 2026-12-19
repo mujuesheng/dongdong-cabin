@@ -57,9 +57,9 @@ export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = {
   lore_maple_01: { zone: 'maple_town', x: 476, y: 318, shortLabel: '借影钉锚考' },
   lore_maple_02: { zone: 'maple_town', x: 116, y: 316, shortLabel: '鲷鱼烧论文' },
   lore_aurora_01: { zone: 'aurora', x: 146, y: 322, shortLabel: '104.2MHz日志' },
-  lore_aurora_02: { zone: 'aurora', x: 368, y: 324, shortLabel: '冰湖防摔手册' },
+  lore_aurora_02: { zone: 'aurora', x: 458, y: 328, shortLabel: '冰湖防摔手册' },
   lore_zoo_01: { zone: 'zoo_plaza', x: 512, y: 296, shortLabel: '404 重定义卷' },
-  lore_zoo_02: { zone: 'zoo_plaza', x: 148, y: 296, shortLabel: '糖罐愿望清单' },
+  lore_zoo_02: { zone: 'zoo_plaza', x: 198, y: 306, shortLabel: '糖罐愿望清单' },
 };
 
 export interface ActiveZoneLorePickup {
