@@ -19,6 +19,7 @@ import {
 } from '../lib/character';
 import type { RoomDecorConfig, WorldZone } from '../lib/world';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
 import {
   buildEmotePhysicalAction,
   drawInteractiveWorldCharacter,
@@ -221,42 +222,59 @@ function measureSvgLabelWidth(text: string, fontSize = 5.0): number {
 }
 
 const LIVING_BOXES: HotspotBox[] = [
-  { id: 'door', label: '🚪 走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 56, walkX: 56, walkY: 234 },
-  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '📚 书架·资料' : '📚 书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
-  { id: 'mirror', label: '🪞 换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 20, walkX: 212, walkY: 226 },
-  { id: 'desk', label: EDITION.hasStudyFeatures ? '🖥️ 书桌·笔记' : '🖥️ 书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
-  { id: 'window', label: '🪟 切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 26, walkX: 298, walkY: 220 },
-  { id: 'board', label: '📋 布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 24, walkX: 384, walkY: 224 },
-  { id: 'fireplace', label: '🔥 暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
-  { id: 'toLoft', label: '🪜 上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
-  { id: 'lamp', label: '💡 台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 54, walkX: 508, walkY: 236 },
-  { id: 'mural', label: '🎨 像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 569, ty: 18, walkX: 512, walkY: 256 },
-  { id: 'bed', label: '🛏️ 躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
-  { id: 'vinyl', label: '🎵 唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
-  { id: 'toDungeon', label: '🐾 福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
-  { id: 'chest', label: '🧰 神秘木箱', x: 442, y: 278, w: 46, h: 34, tx: 465, ty: 258, walkX: 432, walkY: 296 },
-  { id: 'toSunroom', label: '🔭 去星穹展馆', x: 546, y: 294, w: 58, h: 42, tx: 565, ty: 274, walkX: 546, walkY: 304 },
+  { id: 'door', label: '走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 56, walkX: 56, walkY: 234 },
+  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '书架·资料' : '书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
+  { id: 'mirror', label: '换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 20, walkX: 212, walkY: 226 },
+  { id: 'desk', label: EDITION.hasStudyFeatures ? '书桌·笔记' : '书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
+  { id: 'window', label: '切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 26, walkX: 298, walkY: 220 },
+  { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 24, walkX: 384, walkY: 224 },
+  { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
+  { id: 'toLoft', label: '上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
+  { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 54, walkX: 508, walkY: 236 },
+  { id: 'mural', label: '像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 569, ty: 18, walkX: 512, walkY: 256 },
+  { id: 'bed', label: '躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
+  { id: 'vinyl', label: '唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
+  { id: 'toDungeon', label: '福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
+  { id: 'chest', label: '神秘木箱', x: 442, y: 278, w: 46, h: 34, tx: 465, ty: 258, walkX: 432, walkY: 296 },
+  { id: 'toSunroom', label: '去星穹展馆', x: 546, y: 294, w: 58, h: 42, tx: 565, ty: 274, walkX: 546, walkY: 304 },
 ];
 
 const LOFT_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '🪜 回一楼客厅', x: 36, y: 82, w: 74, h: 118, tx: 73, ty: 60, walkX: 80, walkY: 236 },
-  { id: 'toArcade', label: '🕹️ 像素游艺厅入口', x: 140, y: 74, w: 72, h: 130, tx: 176, ty: 56, walkX: 176, walkY: 236 },
-  { id: 'games', label: '🎮 复古游戏机', x: 218, y: 100, w: 88, h: 98, tx: 262, ty: 84, walkX: 262, walkY: 236 },
-  { id: 'telescope', label: '🔭 观星望远镜', x: 344, y: 40, w: 96, h: 158, tx: 392, ty: 94, walkX: 368, walkY: 226 },
-  { id: 'trophyCase', label: '🏆 探索成就柜', x: 444, y: 84, w: 82, h: 112, tx: 485, ty: 64, walkX: 482, walkY: 238 },
-  { id: 'toDorm', label: '🚪 404 诡异宿舍 · 躺平发育', x: 532, y: 80, w: 66, h: 120, tx: 565, ty: 58, walkX: 544, walkY: 238 },
+  { id: 'toLiving', label: '回一楼客厅', x: 36, y: 82, w: 74, h: 118, tx: 73, ty: 60, walkX: 80, walkY: 236 },
+  { id: 'toArcade', label: '像素游艺厅入口', x: 140, y: 74, w: 72, h: 130, tx: 176, ty: 56, walkX: 176, walkY: 236 },
+  { id: 'games', label: '复古游戏机', x: 218, y: 100, w: 88, h: 98, tx: 262, ty: 84, walkX: 262, walkY: 236 },
+  { id: 'telescope', label: '观星望远镜', x: 344, y: 40, w: 96, h: 158, tx: 392, ty: 94, walkX: 368, walkY: 226 },
+  { id: 'trophyCase', label: '探索成就柜', x: 444, y: 84, w: 82, h: 112, tx: 485, ty: 64, walkX: 482, walkY: 238 },
+  { id: 'toDorm', label: '404 诡异宿舍 · 躺平发育', x: 532, y: 80, w: 66, h: 120, tx: 565, ty: 58, walkX: 544, walkY: 238 },
 ];
 
 const SUNROOM_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '🚪 回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 60, walkX: 56, walkY: 236 },
-  { id: 'trophyCase', label: '⚔️ 传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 64, walkX: 134, walkY: 232 },
-  { id: 'specimenCase', label: '🐚 海洋贝壳与水族柜', x: 198, y: 88, w: 88, h: 114, tx: 242, ty: 70, walkX: 236, walkY: 234 },
-  { id: 'telescope', label: '🔭 穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 282, walkY: 236 },
-  { id: 'archiveWall', label: '🗂️ K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
-  { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 272 },
+  { id: 'toLiving', label: '回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 60, walkX: 56, walkY: 236 },
+  { id: 'trophyCase', label: '传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 64, walkX: 134, walkY: 232 },
+  { id: 'specimenCase', label: '海洋贝壳与水族柜', x: 198, y: 88, w: 88, h: 114, tx: 242, ty: 70, walkX: 236, walkY: 234 },
+  { id: 'telescope', label: '穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 282, walkY: 236 },
+  { id: 'archiveWall', label: 'K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
+  { id: 'starTea', label: '星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 272 },
 ];
 
+const indoorPixelcorePresetCache = new Map<string, PixelcoreLightingPreset>();
+
 function buildIndoorPixelcoreLighting(
+  room: IndoorRoom | 'arcade',
+  skyMode: SkyMode,
+  lampOn: boolean,
+  fireOn: boolean,
+  resting: boolean
+): PixelcoreLightingPreset {
+  const cacheKey = `${room}|${skyMode}|${lampOn ? 1 : 0}|${fireOn ? 1 : 0}|${resting ? 1 : 0}`;
+  const cached = indoorPixelcorePresetCache.get(cacheKey);
+  if (cached) return cached;
+  const preset = computeIndoorPixelcoreLighting(room, skyMode, lampOn, fireOn, resting);
+  indoorPixelcorePresetCache.set(cacheKey, preset);
+  return preset;
+}
+
+function computeIndoorPixelcoreLighting(
   room: IndoorRoom | 'arcade',
   skyMode: SkyMode,
   lampOn: boolean,
@@ -937,14 +955,14 @@ export function PixelRoomInterior({
       setFireOn(next);
       if (next) {
         soundEngine.playHeal();
-        interactionVfxRef.current.spawnWarmEmbers(388, 206, 12, '🔥 炉火重新燃旺啦～');
+        interactionVfxRef.current.spawnWarmEmbers(388, 206, 12, '炉火重新燃旺啦～');
       } else {
         soundEngine.playLampSwitch(false);
-        interactionVfxRef.current.spawnFeedbackPill(388, 196, '🪵 炉火已轻轻熄灭', '#cbd5e1');
+        interactionVfxRef.current.spawnFeedbackPill(388, 196, '炉火已轻轻熄灭', '#cbd5e1');
       }
       const updated: WorldPlayerActionState = {
         ...act,
-        secondaryLabel: next ? '🔥 熄灭炉火' : '🔥 点旺炉火',
+        secondaryLabel: next ? '熄灭炉火' : '点旺炉火',
       };
       setPlayerAction(updated);
     } else if (act.propId === 'vinyl') {
@@ -1081,10 +1099,10 @@ export function PixelRoomInterior({
           facing: face,
           startedAt: performance.now(),
           durationMs: 1100,
-          label: '📚 翻阅藏书中',
+          label: '翻阅藏书中',
           propId: 'bookshelf',
         });
-        interactionVfxRef.current.spawnSparkBurst(115, 134, '#fde047', 10, '📚 翻开书卷');
+        interactionVfxRef.current.spawnSparkBurst(115, 134, '#fde047', 10, '翻开书卷');
         if (EDITION.hasStudyFeatures) setActiveModal('bookshelf');
         else if (onOpenGuide) onOpenGuide();
         else setJournalOpen(true);
@@ -1116,11 +1134,11 @@ export function PixelRoomInterior({
             y: 202,
             facing: 'right',
             startedAt: performance.now(),
-            label: '🪑 正在书桌前小坐',
+            label: '正在书桌前小坐',
             propId: 'desk',
-            secondaryLabel: EDITION.hasStudyFeatures ? '📖 打开笔记' : '📖 冒险手账',
+            secondaryLabel: EDITION.hasStudyFeatures ? '打开笔记' : '冒险手账',
           });
-          interactionVfxRef.current.spawnSparkBurst(212, 168, '#fde047', 8, '🪑 落座书桌前');
+          interactionVfxRef.current.spawnSparkBurst(212, 168, '#fde047', 8, '落座书桌前');
         });
         break;
       }
@@ -1160,17 +1178,17 @@ export function PixelRoomInterior({
           facing: face,
           startedAt: performance.now(),
           durationMs: 1100,
-          label: '🎨 欣赏像素挂画',
+          label: '欣赏像素挂画',
           propId: 'mural',
         });
-        interactionVfxRef.current.spawnSparkBurst(569, 60, '#f472b6', 10, '🎨 像素挂画灵感✨');
+        interactionVfxRef.current.spawnSparkBurst(569, 60, '#f472b6', 10, '像素挂画灵感');
         if (onOpenMuralStudio) {
           setDialogue(null);
           onOpenMuralStudio();
         } else {
           setDialogue({
             speaker: '客厅像素挂画框',
-            emoji: '🎨',
+            emoji: '◆',
             text: '这面橡木画框用来展示你的专属 16×16 像素挂画！',
           });
         }
@@ -1185,11 +1203,11 @@ export function PixelRoomInterior({
           }
           setDialogue({
             speaker: isLit ? '暖心砖石壁炉 · 噼啪燃起暖意' : '暖心砖石壁炉 · 炉火已熄',
-            emoji: isLit ? '🔥' : '🪵',
+            emoji: '◆',
             text: isLit
               ? '噼啪噼啪～ 橙红炉火暖融融的！砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。趁着炉火正旺，也可以直接开火做像素料理哦！'
               : '壁炉里还留着一缕余温与宁静，随时可以点旺炉火取暖或做热乎乎的像素料理～',
-            actionLabel: onOpenKitchen ? '🍳 打开暖炉像素烹饪厨房 (12道料理)' : undefined,
+            actionLabel: onOpenKitchen ? '打开暖炉像素烹饪厨房 (12道料理)' : undefined,
             onAction: onOpenKitchen
               ? () => {
                   setDialogue(null);
@@ -1210,15 +1228,15 @@ export function PixelRoomInterior({
             y: 222,
             facing: 'right',
             startedAt: performance.now(),
-            label: '🔥 围炉烤手取暖中',
+            label: '围炉烤手取暖中',
             propId: 'fireplace',
-            secondaryLabel: isLit ? '🔥 熄灭炉火' : '🔥 点旺炉火',
+            secondaryLabel: isLit ? '熄灭炉火' : '点旺炉火',
           });
           interactionVfxRef.current.spawnWarmEmbers(
             388,
             206,
             10,
-            isLit ? '🔥 炉火暖烘烘的～' : '🪵 围炉小憩中'
+            isLit ? '炉火暖烘烘的～' : '围炉小憩中'
           );
         });
         break;
@@ -1237,18 +1255,18 @@ export function PixelRoomInterior({
           facing: face,
           startedAt: performance.now(),
           durationMs: 1100,
-          label: '📋 查看布告栏',
+          label: '查看布告栏',
           propId: 'board',
         });
-        interactionVfxRef.current.spawnSparkBurst(388, 72, '#fbbf24', 10, '📋 查看布告栏');
+        interactionVfxRef.current.spawnSparkBurst(388, 72, '#fbbf24', 10, '查看布告栏');
         setDialogue({
           speaker: '墙上木质布告栏 · 访客留言墙',
-          emoji: '📮',
+          emoji: '◆',
           text: EDITION.isPureGame
             ? '便利贴上写着：「欢迎来到福瑞小镇小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以钉一张像素明信片留言！'
             : '便利贴上写着：「欢迎来到东东的小屋！宝箱密码线索③：最后一位数字是 5」。点击下方可以给东东钉一张像素明信片留言！',
           actionLabel: onOpenGuestbook
-            ? '📮 打开像素明信片访客留言板'
+            ? '打开像素明信片访客留言板'
             : EDITION.hasAdminFeatures
               ? '进入屋主后台'
               : undefined,
@@ -1300,11 +1318,11 @@ export function PixelRoomInterior({
             y: 284,
             facing: 'left',
             startedAt: performance.now(),
-            label: '🎵 随黑胶节拍轻晃中',
+            label: '随黑胶节拍轻晃中',
             propId: 'vinyl',
-            secondaryLabel: onOpenMusicBox ? '🎹 打开八音盒' : '🎵 切换音乐',
+            secondaryLabel: onOpenMusicBox ? '打开八音盒' : '切换音乐',
           });
-          interactionVfxRef.current.spawnBellWave(72, 272, '🎵 黑胶旋律响起～');
+          interactionVfxRef.current.spawnBellWave(72, 272, '黑胶旋律响起～');
         });
         break;
       }
@@ -1330,16 +1348,16 @@ export function PixelRoomInterior({
             y: targetY,
             facing: 'right',
             startedAt: performance.now(),
-            label: '🔭 透过铜望远镜仰望星穹',
+            label: '透过铜望远镜仰望星穹',
             propId: 'telescope',
-            secondaryLabel: '✨ 打开观星台',
+            secondaryLabel: '打开观星台',
           });
           interactionVfxRef.current.spawnSparkBurst(
             isSunroom ? 336 : 396,
             isSunroom ? 168 : 146,
             '#7dd3fc',
             12,
-            '🔭 璀璨星河映入眼帘✨'
+            '璀璨星河映入眼帘'
           );
         });
         break;
@@ -1350,9 +1368,9 @@ export function PixelRoomInterior({
           const ach = getAchievementSummary();
           const storySave = loadStoryTheaterSave();
           const relicLabels = [
-            storySave.clearedBooks.includes('gaokao') ? '🏅 723分反杀状元匾' : null,
-            storySave.clearedBooks.includes('zhenjiaqianjin') ? '👑 昭盛控股金印' : null,
-            storySave.clearedBooks.includes('moshi') ? '🛡️ 曙光钢铁盾' : null,
+            storySave.clearedBooks.includes('gaokao') ? '723分反杀状元匾' : null,
+            storySave.clearedBooks.includes('zhenjiaqianjin') ? '昭盛控股金印' : null,
+            storySave.clearedBooks.includes('moshi') ? '曙光钢铁盾' : null,
           ].filter(Boolean);
           const relicHint =
             relicLabels.length > 0
@@ -1360,13 +1378,13 @@ export function PixelRoomInterior({
               : '展柜顶座预留了 3 座剧情副本荣誉金座（通关学园 / 昭盛 / 雾岭老宅即可点亮）！';
           const rewardHint =
             ach.unclaimedReady > 0
-              ? `当前还有 ${ach.unclaimedReady} 项成就赏金（共 +${ach.unclaimedCoins} 🍯）待领取！`
+              ? `当前还有 ${ach.unclaimedReady} 项成就赏金（共 +${ach.unclaimedCoins} 蜂蜜币）待领取！`
               : '每一件传奇兵器、金杯与副本荣誉都在丝绒灯光下熠熠生辉～';
           setDialogue({
-            speaker: `⚔️ 传奇兵器与奖杯红丝绒展柜 · 成就 ${ach.unlocked}/${ach.total}`,
-            emoji: '🏆',
+            speaker: `传奇兵器与奖杯红丝绒展柜 · 成就 ${ach.unlocked}/${ach.total}`,
+            emoji: '◆',
             text: `红丝绒展柜内陈列着星穹圣刃、冠军奖杯、深渊紫晶魔球与金龙雕像！${relicHint}${rewardHint}`,
-            actionLabel: onOpenTrophyHall ? '🏆 打开成就殿堂' : '🏆 查看小屋探索图鉴',
+            actionLabel: onOpenTrophyHall ? '打开成就殿堂' : '查看小屋探索图鉴',
             onAction: () => {
               setDialogue(null);
               if (onOpenTrophyHall) {
@@ -1375,7 +1393,7 @@ export function PixelRoomInterior({
                 setJournalOpen(true);
               }
             },
-            secondaryActionLabel: onOpen3DViewer ? '🧊 打开 3D 奇珍展柜' : undefined,
+            secondaryActionLabel: onOpen3DViewer ? '打开 3D 奇珍展柜' : undefined,
             onSecondaryAction: onOpen3DViewer
               ? () => {
                   setDialogue(null);
@@ -1398,13 +1416,13 @@ export function PixelRoomInterior({
         const caughtSpecies = Object.keys(meta.caughtFish).length;
         const totalCaught = Object.values(meta.caughtFish).reduce((sum, n) => sum + n, 0);
         setDialogue({
-          speaker: `🐚 海洋贝壳与水族标本展柜 · 图鉴 ${caughtSpecies}/${FISH_SPECIES.length}`,
-          emoji: '🐚',
+          speaker: `海洋贝壳与水族标本展柜 · 图鉴 ${caughtSpecies}/${FISH_SPECIES.length}`,
+          emoji: '◆',
           text: `碧蓝背光展柜里收藏着螺旋彩虹海螺、发光珊瑚海星、红珊瑚枝、珍珠巨贝与恒温生态锦鲤瓶！当前已收集 ${caughtSpecies}/${FISH_SPECIES.length} 种鱼类图鉴（累计钓获 ${totalCaught} 条），随时可打开像素水族箱近距离观赏游动的收藏鱼群～`,
           actionLabel: onOpenAquarium
-            ? '🐠 打开像素水族箱 · 海滨收藏馆'
+            ? '打开像素水族箱 · 海滨收藏馆'
             : onOpen3DViewer
-              ? '🧊 在 3D 展柜鉴赏奇珍'
+              ? '在 3D 展柜鉴赏奇珍'
               : undefined,
           onAction: onOpenAquarium
             ? () => {
@@ -1423,10 +1441,10 @@ export function PixelRoomInterior({
       case 'archiveWall': {
         soundEngine.playClick();
         setDialogue({
-          speaker: '🗂️ K404 怪谈密封档案柜与像素画廊墙',
-          emoji: '🗂️',
+          speaker: 'K404 怪谈密封档案柜与像素画廊墙',
+          emoji: '◆',
           text: '上方鎏金画廊墙并排挂着《星夜小屋》《锦鲤碧池》《404绯月尖塔》三幅微缩像素藏品；下方贴着黄色封条的铁皮柜收存着 K404 怪谈绝密卷宗与星象地球仪。你可以亲自创作像素挂画，或翻阅完整小镇漫游指南！',
-          actionLabel: onOpenMuralStudio ? '🎨 打开像素挂画工坊' : onOpenGuide ? '📖 打开小镇漫游指南' : undefined,
+          actionLabel: onOpenMuralStudio ? '打开像素挂画工坊' : onOpenGuide ? '打开小镇漫游指南' : undefined,
           onAction: onOpenMuralStudio
             ? () => {
                 setDialogue(null);
@@ -1438,7 +1456,7 @@ export function PixelRoomInterior({
                   onOpenGuide();
                 }
               : undefined,
-          secondaryActionLabel: onOpenMuralStudio && onOpenGuide ? '📖 翻阅小镇漫游指南' : undefined,
+          secondaryActionLabel: onOpenMuralStudio && onOpenGuide ? '翻阅小镇漫游指南' : undefined,
           onSecondaryAction:
             onOpenMuralStudio && onOpenGuide
               ? () => {
@@ -1464,17 +1482,17 @@ export function PixelRoomInterior({
             y: 244,
             facing: 'left',
             startedAt: performance.now(),
-            label: '🍵 品茶赏星中',
+            label: '品茶赏星中',
             propId: 'starTea',
             cupColor: '#fde68a',
           });
           const feedbackText = clueRes.newlyFound
             ? teaBonus.granted
-              ? `✨ 发现星穹线索④！+${teaBonus.bonus} 🍯`
-              : '✨ 发现星穹线索④！已入藏宝图'
+              ? `发现星穹线索④！+${teaBonus.bonus} 蜂蜜币`
+              : '发现星穹线索④！已入藏宝图'
             : teaBonus.granted
-              ? `🍵 暖茶入喉 +${teaBonus.bonus} 🍯`
-              : '🍵 星茶氤氲 · 悠然赏星～';
+              ? `暖茶入喉 +${teaBonus.bonus} 蜂蜜币`
+              : '星茶氤氲 · 悠然赏星～';
           interactionVfxRef.current.spawnHeartBurst(588, 232, 7, feedbackText);
         });
         break;
@@ -1502,10 +1520,10 @@ export function PixelRoomInterior({
           facing: cuddleFacing,
           startedAt: performance.now(),
           durationMs: 900,
-          label: '🐾 贴贴萌宠中',
+          label: '贴贴萌宠中',
           propId: 'cat',
         });
-        interactionVfxRef.current.spawnHeartBurst(petPos.x, petPos.y, 7, '❤️ 蹭蹭好开心～');
+        interactionVfxRef.current.spawnHeartBurst(petPos.x, petPos.y, 7, '蹭蹭好开心～');
 
         const spMeta = PET_SPECIES_OPTIONS.find((s) => s.id === pet.species) || PET_SPECIES_OPTIONS[0];
         const soundWord =
@@ -1527,13 +1545,13 @@ export function PixelRoomInterior({
           `${soundWord} 我是${pet.name}！无论在一楼客厅、二楼阁楼还是星穹观星展馆，我都会陪着你散步哦～`,
           `${soundWord} 偷偷告诉你一个秘密：「宝箱密码线索②：中间那位数字是 6」！`,
           `${soundWord} 点右上角的「装修」按钮，还可以一键换樱花风/星空风哦！`,
-          `${soundWord} 好喜欢被你摸头！(和${pet.name}的亲密度 Lv.${next} ♥)`,
+          `${soundWord} 好喜欢被你摸头！(和${pet.name}的亲密度 Lv.${next} )`,
         ];
         setDialogue({
           speaker: `${pet.name}（${spMeta.label}）· 亲密度 ${next}`,
           emoji: spMeta.emoji,
           text: lines[(next - 1) % lines.length],
-          actionLabel: onOpenPetCare ? '🐾 喂零食/梳毛 · 提升亲密度' : '🎀 给宠物换衣服 / 换品种',
+          actionLabel: onOpenPetCare ? '喂零食/梳毛 · 提升亲密度' : '给宠物换衣服 / 换品种',
           onAction: () => {
             setDialogue(null);
             if (onOpenPetCare) {
@@ -1556,10 +1574,10 @@ export function PixelRoomInterior({
           facing: 'right',
           startedAt: performance.now(),
           durationMs: 900,
-          label: '🧰 蹲身检视神秘木箱',
+          label: '蹲身检视神秘木箱',
           propId: 'chest',
         });
-        interactionVfxRef.current.spawnSparkBurst(465, 274, '#fde047', 10, '✨ 检查箱锁机关');
+        interactionVfxRef.current.spawnSparkBurst(465, 274, '#fde047', 10, '检查箱锁机关');
         setDialogue(null);
         setChestModalOpen(true);
         break;
@@ -1794,6 +1812,7 @@ export function PixelRoomInterior({
     let raf = 0;
     let lastNearbyCheck = 0;
     let lastTimeMs = 0;
+    const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (timeMs: number) => {
       const dt = lastTimeMs > 0 ? Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000)) : 1 / 60;
@@ -1889,7 +1908,7 @@ export function PixelRoomInterior({
       // Update physical interaction particles, rings & floating feedback pills
       interactionVfxRef.current.update(dt, activeActionRef.current);
 
-      // 2. Update Autonomous Roaming Pet AI with collision blocking
+      // 2. Update Autonomous Roaming Pet AI with collision blocking & delta-time anti-chatter follow
       if (!isPositionWalkable(pt.x, pt.y, colMap)) {
         const safePet = findNearestWalkable(pt.x, pt.y, colMap, 120);
         if (safePet) {
@@ -1902,22 +1921,27 @@ export function PixelRoomInterior({
       if (petCheering) {
         pt.state = 'happy';
       } else if (now < petFollowUntilRef.current) {
-        const rawGoalX = av.x + (pt.x < av.x ? -34 : 34);
-        const rawGoalY = Math.max(232, Math.min(326, av.y + 4));
-        const safeGoal = findNearestWalkable(rawGoalX, rawGoalY, colMap, 60) ?? { x: rawGoalX, y: rawGoalY };
-        const pdx = safeGoal.x - pt.x;
-        const pdy = safeGoal.y - pt.y;
-        const dist = Math.hypot(pdx, pdy);
-        if (dist > 8) {
-          const pres = moveWithCollision(pt.x, pt.y, (pdx / dist) * 1.8, (pdy / dist) * 1.8, colMap);
-          pt.x = pres.x;
-          pt.y = pres.y;
-          pt.facing = pdx < 0 ? 'left' : 'right';
-          pt.state = pres.moved ? 'walking' : 'happy';
-        } else {
-          pt.state = 'happy';
-        }
+        stepCompanionPetFollow(
+          pt,
+          { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 84 },
+          colMap,
+          petFollowMem,
+          {
+            offsetX: 32,
+            offsetY: 4,
+            yMin: 232,
+            yMax: 326,
+            maxSpeed: 108,
+            dtSec: dt,
+            nowMs: timeMs,
+            idleState: 'happy',
+            usePathfinding: true,
+            gridStep: 8,
+          }
+        );
       } else if (now >= petPauseUntilRef.current) {
+        petFollowMem.following = false;
+        petFollowMem.curSpeed = 0;
         if (!petTargetRef.current) {
           if (Math.random() < 0.25) {
             petPauseUntilRef.current = now + 2800 + Math.random() * 2400;
@@ -1939,10 +1963,11 @@ export function PixelRoomInterior({
             petPauseUntilRef.current = now + 1300 + Math.random() * 2000;
             pt.state = 'idle';
           } else {
-            const pres = moveWithCollision(pt.x, pt.y, (pdx / dist) * 1.0, (pdy / dist) * 1.0, colMap);
+            const stepLen = Math.min(dist, 58 * dt);
+            const pres = moveWithCollision(pt.x, pt.y, (pdx / dist) * stepLen, (pdy / dist) * stepLen, colMap);
             pt.x = pres.x;
             pt.y = pres.y;
-            pt.facing = pdx < 0 ? 'left' : 'right';
+            if (Math.abs(pdx) > 3.5) pt.facing = pdx < 0 ? 'left' : 'right';
             pt.state = pres.moved ? 'walking' : 'idle';
             if (!pres.moved) petTargetRef.current = null;
           }
@@ -2391,7 +2416,7 @@ export function PixelRoomInterior({
             : 1 - (petHeartUntilRef.current - perfNow) / 2000;
           ctx.fillStyle = '#f43f5e';
           ctx.font = 'bold 14px monospace';
-          ctx.fillText('♥', Math.round(pt.x - 5), Math.round(pt.y - 26 - hProg * 20));
+          ctx.fillText('', Math.round(pt.x - 5), Math.round(pt.y - 26 - hProg * 20));
         }
         const bubbleText = getActivePetBubbleText(
           {
@@ -2478,7 +2503,7 @@ export function PixelRoomInterior({
               ctx.fillStyle = '#92400e';
               ctx.font = 'bold 9px monospace';
               ctx.textAlign = 'center';
-              ctx.fillText('+8 🍯', 542, ty);
+              ctx.fillText('+8 蜂蜜币', 542, ty);
             }
             ctx.restore();
           }
@@ -2539,7 +2564,7 @@ export function PixelRoomInterior({
         dongdongRef.current.reactUntilMs = performance.now() + 2400;
       }
       soundEngine.playHeal();
-      interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 20, 8, '💙 贴贴脆脆鲨！');
+      interactionVfxRef.current.spawnHeartBurst(cs.x, cs.y - 20, 8, '贴贴脆脆鲨！');
       setCsLineIdx(-1);
       setCsCuddleNote(null);
       setCsDialogOpen(true);
@@ -2557,7 +2582,7 @@ export function PixelRoomInterior({
         cs.reactUntilMs = performance.now() + 2400;
       }
       soundEngine.playHeal();
-      interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 20, 8, '🧡 贴贴东东！');
+      interactionVfxRef.current.spawnHeartBurst(dd.x, dd.y - 20, 8, '贴贴东东！');
       setDdLineIdx(-1);
       setDdCuddleNote(null);
       setDdDialogOpen(true);
@@ -4080,7 +4105,7 @@ export function PixelRoomInterior({
                   cs.x,
                   cs.y - 22,
                   res.leveledUp ? 12 : 8,
-                  res.leveledUp ? `💖 羁绊 Lv.${res.newLevel}!` : '💙 收到礼物啦！'
+                  res.leveledUp ? `羁绊 Lv.${res.newLevel}!` : '收到礼物啦！'
                 );
               }}
             />
@@ -4188,7 +4213,7 @@ export function PixelRoomInterior({
                   dd.x,
                   dd.y - 22,
                   res.leveledUp ? 12 : 8,
-                  res.leveledUp ? `💖 羁绊 Lv.${res.newLevel}!` : '🧡 收到礼物啦！'
+                  res.leveledUp ? `羁绊 Lv.${res.newLevel}!` : '收到礼物啦！'
                 );
               }}
             />

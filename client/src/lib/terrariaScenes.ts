@@ -868,20 +868,85 @@ const LIVING_MIX_SLOT_RECTS: readonly (readonly [keyof RoomDecorConfig, number, 
   ['rug', 200, 236, 240, 86],
 ];
 
+const livingMixPlateCache = new Map<string, HTMLCanvasElement>();
+const MAX_LIVING_MIX_PLATES = 4;
+
 export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
   ctx.imageSmoothingEnabled = false;
   const targetSceneId: HdSceneId =
     s.room === 'living' ? getLivingThemeSceneId(s.decor.wallFloor) : ((`indoor_${s.room}`) as HdSceneId);
-  const hdIndoorDrawn =
-    drawHdSceneBackdrop(ctx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }) ||
-    (s.room === 'living' &&
-      targetSceneId !== 'indoor_living' &&
-      drawHdSceneBackdrop(ctx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }));
 
-  if (hdIndoorDrawn) {
-    if (s.room === 'living') {
-      // Seamless mix-and-match: because all 6 living-room theme plates share 100% identical furniture coordinates,
-      // any individually customized slot blits cleanly from its own theme's layout-locked HD room plate!
+  // Fast-path cached composite for customized living-room mix-and-match plates (1 blit instead of 7!)
+  let hdIndoorDrawn = false;
+  if (s.room === 'living' && typeof document !== 'undefined') {
+    const hasCustomSlots = LIVING_MIX_SLOT_RECTS.some(([slot]) => s.decor[slot] !== s.decor.wallFloor);
+    if (hasCustomSlots) {
+      const mixKey = `${targetSceneId}|${s.skyMode}|${LIVING_MIX_SLOT_RECTS.map(([slot]) => s.decor[slot]).join(',')}`;
+      const cachedMix = livingMixPlateCache.get(mixKey);
+      if (cachedMix) {
+        ctx.drawImage(cachedMix, 0, 0, WORLD_W, WORLD_H);
+        hdIndoorDrawn = true;
+      } else {
+        const baseImg = getLoadedHdSceneImage(targetSceneId);
+        let allSlotsReady = Boolean(baseImg);
+        if (allSlotsReady) {
+          for (const [slot] of LIVING_MIX_SLOT_RECTS) {
+            const slotTheme = s.decor[slot];
+            if (slotTheme === s.decor.wallFloor) continue;
+            const slotSceneId = getLivingThemeSceneId(slotTheme);
+            if (!getLoadedHdSceneImage(slotSceneId)) {
+              drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true });
+              allSlotsReady = false;
+            }
+          }
+        }
+        if (allSlotsReady) {
+          if (livingMixPlateCache.size >= MAX_LIVING_MIX_PLATES) {
+            const oldest = livingMixPlateCache.keys().next().value;
+            if (oldest !== undefined) livingMixPlateCache.delete(oldest);
+          }
+          const off = document.createElement('canvas');
+          off.width = WORLD_W * 2;
+          off.height = WORLD_H * 2;
+          const octx = off.getContext('2d');
+          if (octx) {
+            octx.setTransform(2, 0, 0, 2, 0, 0);
+            octx.imageSmoothingEnabled = false;
+            const drewBase =
+              drawHdSceneBackdrop(octx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }) ||
+              (targetSceneId !== 'indoor_living' &&
+                drawHdSceneBackdrop(octx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }));
+            if (drewBase) {
+              for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
+                const slotTheme = s.decor[slot];
+                if (slotTheme === s.decor.wallFloor) continue;
+                const slotImg = getLoadedHdSceneImage(getLivingThemeSceneId(slotTheme));
+                if (!slotImg) continue;
+                const sx = Math.round((rx / WORLD_W) * slotImg.naturalWidth);
+                const sy = Math.round((ry / WORLD_H) * slotImg.naturalHeight);
+                const sw = Math.round((rw / WORLD_W) * slotImg.naturalWidth);
+                const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
+                octx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
+              }
+              livingMixPlateCache.set(mixKey, off);
+              ctx.drawImage(off, 0, 0, WORLD_W, WORLD_H);
+              hdIndoorDrawn = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!hdIndoorDrawn) {
+    hdIndoorDrawn =
+      drawHdSceneBackdrop(ctx, targetSceneId, WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }) ||
+      (s.room === 'living' &&
+        targetSceneId !== 'indoor_living' &&
+        drawHdSceneBackdrop(ctx, 'indoor_living', WORLD_W, WORLD_H, s.skyMode, { isIndoor: true }));
+
+    if (hdIndoorDrawn && s.room === 'living') {
+      // Fallback per-slot blit while individual mix-and-match plates are still warming up
       for (const [slot, rx, ry, rw, rh] of LIVING_MIX_SLOT_RECTS) {
         const slotTheme = s.decor[slot];
         if (slotTheme === s.decor.wallFloor) continue;
@@ -895,11 +960,14 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
         } else {
-          // Warm preload in background so mix-and-match slot pops in instantly
           drawHdSceneBackdrop(ctx, slotSceneId, 0, 0, s.skyMode, { isIndoor: true });
         }
       }
+    }
+  }
 
+  if (hdIndoorDrawn) {
+    if (s.room === 'living') {
       // Live dancing fireplace hearth flames + flickering mantel candles (or dim firebox when extinguished!)
       if (s.fireOn) {
         drawHdSceneLiveMotion(ctx, targetSceneId, s.timeMs, s.skyMode, {

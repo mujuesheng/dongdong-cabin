@@ -376,11 +376,11 @@ function getTalentPixelIcon(key: TalentKey, classId: FurryClassId): PixelUiIconN
   return 'sparkle';
 }
 
-function getPopupPixelIcon(emoji: string): PixelUiIconName {
-  if (emoji.includes('🏆')) return 'trophy';
-  if (emoji.includes('🏛')) return 'hall';
-  if (emoji.includes('👑')) return 'crown';
-  if (emoji.includes('✨')) return 'sparkle';
+function getPopupPixelIcon(iconKey: string): PixelUiIconName {
+  if (iconKey === 'trophy' || iconKey.includes('奖杯') || iconKey.includes('殿堂')) return 'trophy';
+  if (iconKey === 'hall' || iconKey.includes('神殿')) return 'hall';
+  if (iconKey === 'crown' || iconKey.includes('首领') || iconKey.includes('王冠')) return 'crown';
+  if (iconKey === 'sparkle' || iconKey.includes('星') || iconKey.includes('耀')) return 'sparkle';
   return 'star';
 }
 
@@ -2811,13 +2811,13 @@ export function HollowDungeonGame({
   };
 
   const showBannerMsg = (title: string, sub: string) => {
-    setBanner({ title, sub });
+    setBanner({ title: stripUiEmojis(title), sub: stripUiEmojis(sub) });
     if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = window.setTimeout(() => setBanner(null), 2300);
   };
 
   const showLootBanner = (title: string, desc: string, weapon?: FurryWeaponDef) => {
-    setLootToast({ title, desc, weapon });
+    setLootToast({ title: stripUiEmojis(title), desc: stripUiEmojis(desc), weapon });
     if (lootTimerRef.current) window.clearTimeout(lootTimerRef.current);
     lootTimerRef.current = window.setTimeout(() => setLootToast(null), 3800);
   };
@@ -3059,7 +3059,9 @@ export function HollowDungeonGame({
     sim.scaleTimerMs = sim.scaleDurMs;
   };
 
-  const spawnText = (x: number, y: number, text: string, color: string, big = false) => {
+  const spawnText = (x: number, y: number, rawText: string, color: string, big = false) => {
+    const text = stripUiEmojis(rawText);
+    if (!text) return;
     const sim = simRef.current;
     const list = sim.floatingTexts;
 
@@ -3141,7 +3143,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     if (getBindingRules().lockStarterWeapon) {
       sim.gold += 25;
-      spawnText(fxX, fxY - 36, '⛓️ 锈刃之锁：武器已封印 (+25G)', '#f59e0b');
+      spawnText(fxX, fxY - 36, '锈刃之锁：武器已封印 (+25G)', '#f59e0b');
       return null;
     }
     const clsId = classRef.current;
@@ -3186,7 +3188,7 @@ export function HollowDungeonGame({
       activeSlotRef.current = newSlot;
 
       const rMeta = RARITY_META[rolled.rarity];
-      spawnText(fxX, fxY - 36, `✨ [${rMeta.label}] ${rolled.name}`, rMeta.hex);
+      spawnText(fxX, fxY - 36, `[${rMeta.label}] ${rolled.name}`, rMeta.hex);
       showLootBanner(
         `${sourceTitle} 获得【${rMeta.label}】${rolled.emoji} ${rolled.name}`,
         replacedOldDef
@@ -3206,7 +3208,7 @@ export function HollowDungeonGame({
       spawnText(
         fxX,
         fxY - 36,
-        bRules.noHeal || bRules.maxHpCap !== null ? '💖 满藏祝福：灵魂充能!' : '💖 满藏祝福：+1最大生命 & 满魂!',
+        bRules.noHeal || bRules.maxHpCap !== null ? '满藏祝福：灵魂充能!' : '满藏祝福：+1最大生命 & 满魂!',
         '#f472b6'
       );
       showLootBanner(
@@ -3240,7 +3242,7 @@ export function HollowDungeonGame({
     const sim = simRef.current;
     if (getBindingRules().lockStarterWeapon) {
       sim.gold += 25;
-      spawnText(fxX, fxY - 36, '⛓️ 锈刃之锁：仅限初始武器 (+25G)', '#f59e0b');
+      spawnText(fxX, fxY - 36, '锈刃之锁：仅限初始武器 (+25G)', '#f59e0b');
       return;
     }
     const owned = inventoryRef.current;
@@ -3277,7 +3279,7 @@ export function HollowDungeonGame({
     activeSlotRef.current = newSlot;
 
     const rMeta = RARITY_META[rolled.rarity];
-    spawnText(fxX, fxY - 36, `✨ [${rMeta.label}] ${rolled.name}`, rMeta.hex);
+    spawnText(fxX, fxY - 36, `[${rMeta.label}] ${rolled.name}`, rMeta.hex);
     showLootBanner(
       `${sourceTitle} 获得【${rMeta.label}】${rolled.emoji} ${rolled.name}`,
       replacedOldDef
@@ -3305,7 +3307,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🐾 灵契扩容 Lv.${lv}！上限 ${sim.maxSummonSlots} · 索敌 ${sim.minionTrackRange}px`,
+          `灵契扩容 Lv.${lv}！上限 ${sim.maxSummonSlots} · 索敌 ${sim.minionTrackRange}px`,
           '#34d399',
           true
         );
@@ -3313,7 +3315,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🏹 疾风连射 Lv.${lv}！攻速 +${lv * 18}% · 弹速 +${lv * 12}%`,
+          `疾风连射 Lv.${lv}！攻速 +${lv * 18}% · 弹速 +${lv * 12}%`,
           '#38bdf8',
           true
         );
@@ -3327,7 +3329,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🗡️ 狂刃横扫 Lv.${lv}！斩击范围 +${lv * 18}% · 剑伤 +${lv * 12}%${bRules.maxHpCap !== null ? '（⛓️ 血限已封）' : ' · +1♥'}`,
+          `狂刃横扫 Lv.${lv}！斩击范围 +${lv * 18}% · 剑伤 +${lv * 12}%${bRules.maxHpCap !== null ? '（血限已封）' : ' · +1最大生命'}`,
           '#fb923c',
           true
         );
@@ -3337,7 +3339,7 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🎓 全科状元 Lv.${lv}！攻速 +${lv * 12}% · 召唤栏 ${sim.maxSummonSlots} · 斩距 +${lv * 12}%`,
+          `全科状元 Lv.${lv}！攻速 +${lv * 12}% · 召唤栏 ${sim.maxSummonSlots} · 斩距 +${lv * 12}%`,
           '#fbbf24',
           true
         );
@@ -3345,16 +3347,16 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 44,
-          `🔮 奥术洪流 Lv.${lv}！施法攻速 +${lv * 15}% · 吸魂 +${lv * 35}%`,
+          `奥术洪流 Lv.${lv}！施法攻速 +${lv * 15}% · 吸魂 +${lv * 35}%`,
           '#c084fc',
           true
         );
       }
     } else if (key === 'weaponPower') {
-      spawnText(sim.px, sim.py - 44, `⚔️ 战技精进！全伤害 +${next.weaponPower * 15}%`, '#fb923c', true);
+      spawnText(sim.px, sim.py - 44, `战技精进！全伤害 +${next.weaponPower * 15}%`, '#fb923c', true);
     } else if (key === 'critFocus') {
       sim.critChance = Math.min(0.75, sim.critChance + 0.1);
-      spawnText(sim.px, sim.py - 44, `🎯 致命直觉！暴击率 +10% & 暴伤提升`, '#facc15', true);
+      spawnText(sim.px, sim.py - 44, `致命直觉！暴击率 +10% & 暴伤提升`, '#facc15', true);
     } else if (key === 'vitality') {
       const bRules = getBindingRules();
       const hpCap = bRules.maxHpCap ?? 12;
@@ -3366,13 +3368,13 @@ export function HollowDungeonGame({
         sim.px,
         sim.py - 44,
         bRules.maxHpCap !== null || bRules.noHeal
-          ? '⛓️ 束缚生效：体魄加血/回血已被封印'
-          : '💖 铁壁体魄！+1最大生命 & 回复2心',
+          ? '束缚生效：体魄加血/回血已被封印'
+          : '铁壁体魄！+1最大生命 & 回复2心',
         '#fb7185',
         true
       );
     } else if (key === 'agility') {
-      spawnText(sim.px, sim.py - 44, `⚡ 迅捷步法！冲刺冷却降低 & 移速提升`, '#38bdf8', true);
+      spawnText(sim.px, sim.py - 44, `迅捷步法！冲刺冷却降低 & 移速提升`, '#38bdf8', true);
     }
     spawnRing(sim.px, sim.py - 18, 44, '#facc15', 300);
     setHud((prev) => ({
@@ -3746,7 +3748,7 @@ export function HollowDungeonGame({
     const expiredNames = expireTrialWeapons();
     if (expiredNames.length > 0) {
       showLootBanner(
-        `⏳ 绒锋试炼神器【${expiredNames.join(' / ')}】已消散`,
+        `绒锋试炼神器【${expiredNames.join(' / ')}】已消散`,
         '绒锋试炼奖励武器仅在获得当层生效，步入新层后灵力散尽回归星海！'
       );
     }
@@ -3870,10 +3872,10 @@ export function HollowDungeonGame({
     setSavedFloorCode(curMap.floorCode);
 
     triggerFloorTransition({
-      headline: '🔥 踏入极难绒锋试炼 · PATH OF PAIN',
+      headline: '踏入极难绒锋试炼 · PATH OF PAIN',
       fromCode: curMap.floorCode,
       toCode: '苦痛',
-      toTitle: '⚔️ 绒锋试炼（3大难关）',
+      toTitle: '绒锋试炼（3大难关）',
       toSubtitle: `通关携本职业传奇神器凯旋 ${curMap.floorCode}（仅本层生效）`,
       accentHex: '#f59e0b',
       onSwap: () => {
@@ -3931,10 +3933,10 @@ export function HollowDungeonGame({
     ) => {
       if (getBindingRules().lockStarterWeapon) {
         sim.gold += 40;
-        spawnText(fxX, fxY - 36, '⛓️ 古钉之锁：试炼神器转化为 +40G', '#f59e0b', true);
+        spawnText(fxX, fxY - 36, '古钉之锁：试炼神器转化为 +40G', '#f59e0b', true);
         showLootBanner(
-          '🏆 绒锋试炼通关！',
-          '⛓️ 古钉之锁生效：临时传奇神器已折算为 +40 金币。'
+          '绒锋试炼通关！',
+          '古钉之锁生效：临时传奇神器已折算为 +40 金币。'
         );
         return;
       }
@@ -3952,8 +3954,8 @@ export function HollowDungeonGame({
       spawnRainbowConfetti(fxX, fxY - 20, 42, 4.6);
       spawnRing(fxX, fxY - 18, 86, '#facc15', 420);
       showLootBanner(
-        `🏆 绒锋试炼通关！获得临时传奇神器【${relic.emoji} ${relic.name}】`,
-        `⏳ 仅在当前层（${floorCode}）生效，通过传送门进入下一层后将自动消散！快去击败强敌吧！`,
+        `绒锋试炼通关！获得临时传奇神器【${relic.emoji} ${relic.name}】`,
+        `仅在当前层（${floorCode}）生效，通过传送门进入下一层后将自动消散！快去击败强敌吧！`,
         relic
       );
     };
@@ -3978,7 +3980,7 @@ export function HollowDungeonGame({
       const persisted = readPersistedRoguelikeRun();
       const targetCls = persisted ? persisted.classId : classRef.current;
       const targetCode = persisted ? `${persisted.stage}-${persisted.subFloor}` : '1-1';
-      const targetTitle = persisted ? `🏰 回到肉鸽第 ${targetCode} 层` : '🏰 肉鸽地牢 · 1-1 层';
+      const targetTitle = persisted ? `回到肉鸽第 ${targetCode} 层` : '肉鸽地牢 · 1-1 层';
       const rewardRelic = rollTrialRelicForClass(
         targetCls,
         persisted?.inventory ?? inventoryRef.current
@@ -3986,8 +3988,8 @@ export function HollowDungeonGame({
 
       triggerFloorTransition({
         headline: awardTrialRelic
-          ? '🏆 绒锋试炼通关！携传奇神器回归肉鸽'
-          : '↩ 退出试炼 · 返回肉鸽地牢',
+          ? '绒锋试炼通关！携传奇神器回归肉鸽'
+          : '退出试炼 · 返回肉鸽地牢',
         fromCode: '苦痛',
         toCode: targetCode,
         toTitle: targetTitle,
@@ -4016,7 +4018,7 @@ export function HollowDungeonGame({
     const rewardRelic = rollTrialRelicForClass(classRef.current, inventoryRef.current);
 
     triggerFloorTransition({
-      headline: awardTrialRelic ? '🏆 绒锋试炼通关！携传奇神器凯旋' : '↩ 返回原肉鸽关卡',
+      headline: awardTrialRelic ? '绒锋试炼通关！携传奇神器凯旋' : '返回原肉鸽关卡',
       fromCode: '苦痛',
       toCode: saved.floorMap.floorCode,
       toTitle: saved.floorMap.stageName,
@@ -4244,7 +4246,7 @@ export function HollowDungeonGame({
           spawnText(
             sim.px,
             sim.py - 56,
-            '💾 地牢进度已自动保存，下次可点「继续游戏」',
+            '地牢进度已自动保存，下次可点「继续游戏」',
             '#6ee7b7'
           );
         }
@@ -4578,8 +4580,8 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      `▶️ 已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.emoji} ${restoredMap.biome.name}`,
-      `${cls.emoji} ${cls.name} · ❤️ ${sim.hp}/${sim.maxHp} · 💰 ${sim.gold}G · 🗡️ ${restoredInv.length}把武器已完整恢复！`
+      `已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.emoji} ${restoredMap.biome.name}`,
+      `${cls.emoji} ${cls.name} · ${sim.hp}/${sim.maxHp} · ${sim.gold}G · ${restoredInv.length}把武器已完整恢复！`
     );
   };
 
@@ -4746,7 +4748,7 @@ export function HollowDungeonGame({
       if (runBonuses.bonusGoldMult > 1) perksParts.push(`+${Math.round((runBonuses.bonusGoldMult - 1) * 100)}% 金币`);
       if (runBonuses.bonusDashCdMult < 1) perksParts.push(`-${Math.round((1 - runBonuses.bonusDashCdMult) * 100)}% 冲刺CD`);
       showLootBanner(
-        `🍱 行前便当生效 · ${runBonuses.mealName}`,
+        `行前便当生效 · ${runBonuses.mealName}`,
         perksParts.length > 0 ? perksParts.join(' · ') : '城镇与料理增益已全额加载！'
       );
     }
@@ -5054,7 +5056,7 @@ export function HollowDungeonGame({
     const nextStage: DungeonStage = nextRound <= 2 ? 1 : nextRound <= 4 ? 2 : 3;
     const nextBiome = bossRushBiomesRef.current[nextRound - 1] ?? runBiomesRef.current[nextStage];
     triggerFloorTransition({
-      headline: `🔥 进入第 ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · BOSS RUSH`,
+      headline: `进入第 ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · BOSS RUSH`,
       fromCode: `BOSS ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
       toCode: `BOSS ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
       toTitle: `${nextBiome.emoji} ${nextBiome.name}`,
@@ -5264,9 +5266,9 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      `👑 Boss 车轮战 · 第 1/${BOSS_RUSH_TOTAL_ROUNDS} 战开启！`,
+      `Boss 车轮战 · 第 1/${BOSS_RUSH_TOTAL_ROUNDS} 战开启！`,
       bRules.lockStarterWeapon
-        ? `⛓️ 古钉之锁生效：仅携初始武器连战 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！`
+        ? `古钉之锁生效：仅携初始武器连战 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！`
         : `已配发满槽战备（1金·2紫·2蓝·1白）：${bonusLegendary ? `${bonusLegendary.emoji}${bonusLegendary.name}` : ''}${bonusEpics.length > 0 ? ` + ${bonusEpics.map((w) => `${w.emoji}${w.name}`).join('、')}` : ''}${bonusFines.length > 0 ? ` + 2蓝1白` : ''}（按 1-${rushInv.length} 自由切换）`,
       bonusLegendary ?? bonusEpics[0] ?? bonusFines[0] ?? undefined
     );
@@ -5339,7 +5341,7 @@ export function HollowDungeonGame({
     };
     const duelMap: FloorMap = {
       ...rawMap,
-      floorCode: `🏛️ 众神殿堂`,
+      floorCode: `众神殿堂`,
       startRoomId: arenaRoom.id,
       bossOrPortalRoomId: arenaRoom.id,
       rooms: { [arenaRoom.id]: arenaRoom },
@@ -5461,8 +5463,8 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      `🏛️ 众神殿堂单挑 · ${biome.emoji} ${duelMap.stageBoss.name}`,
-      `${bRules.isRadiant ? '💀 辐辉 1♥ 无伤挑战开启！' : bRules.count > 0 ? `⛓️ 已启 ${bRules.count} 枚神居束缚！` : '击败首领即可点亮雕像勋章！'}`
+      `众神殿堂单挑 · ${biome.emoji} ${duelMap.stageBoss.name}`,
+      `${bRules.isRadiant ? '辐辉 1血 无伤挑战开启！' : bRules.count > 0 ? `已启 ${bRules.count} 枚神居束缚！` : '击败首领即可点亮雕像勋章！'}`
     );
   };
 
@@ -5597,7 +5599,7 @@ export function HollowDungeonGame({
       stage: Math.min(3, Math.floor((floorNum - 1) / 4) + 1) as DungeonStage,
       subFloor: (((floorNum - 1) % 5) + 1) as DungeonSubFloor,
       floorDepth: spawnFloorDepth,
-      floorCode: `🗼 F${floorNum}`,
+      floorCode: `F${floorNum}`,
       stageName: `${biome.emoji} ${biome.name}`,
       startRoomId: arenaRoom.id,
       bossOrPortalRoomId: arenaRoom.id,
@@ -5672,10 +5674,10 @@ export function HollowDungeonGame({
     setEndlessIntermission(null);
     endlessIntermissionRef.current = null;
     triggerFloorTransition({
-      headline: `🗼 登临无尽深渊 · 第 ${nextFloor} 层`,
+      headline: `登临无尽深渊 · 第 ${nextFloor} 层`,
       fromCode: `F${curFloor}`,
       toCode: `F${nextFloor}`,
-      toTitle: nextFloor % 3 === 0 ? '👑 首领突袭层 · 生态 Boss 迎战！' : `⚡ 第 ${nextFloor} 层 · 随机生态与词缀`,
+      toTitle: nextFloor % 3 === 0 ? '首领突袭层 · 生态 Boss 迎战！' : `第 ${nextFloor} 层 · 随机生态与词缀`,
       toSubtitle: `敌人生命缩放 ×${(1 + (nextFloor - 1) * 0.22).toFixed(2)} · 准备迎战！`,
       accentHex: '#8b5cf6',
       onSwap: () => loadEndlessFloor(nextFloor),
@@ -5838,7 +5840,7 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      `🗼 无尽深渊爬塔开启！第 1 层 · ${endlessTowerRef.current.affixName}`,
+      `无尽深渊爬塔开启！第 1 层 · ${endlessTowerRef.current.affixName}`,
       `已配发开局稀有武器${bonusRare ? `【${bonusRare.emoji} ${bonusRare.name}】` : ''}！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！`,
       bonusRare ?? undefined
     );
@@ -5875,7 +5877,7 @@ export function HollowDungeonGame({
       activeSlotRef.current = 0;
     }
     const sim = simRef.current;
-    spawnText(sim.px, sim.py - 46, `🗡️ 已装备【${w.emoji} ${w.name}】`, RARITY_META[w.rarity].hex);
+    spawnText(sim.px, sim.py - 46, `已装备【${w.emoji} ${w.name}】`, RARITY_META[w.rarity].hex);
     if (pickerAutoClose) {
       setTrainingPickerOpen(false);
       trainingPickerOpenRef.current = false;
@@ -5911,7 +5913,7 @@ export function HollowDungeonGame({
       id: 'training_courtyard',
       name: '柯基教官靶场',
       enName: 'Corgi Training Courtyard',
-      emoji: '🎯',
+      emoji: '◆',
       isSecret: false,
       backdropStyle: 'forest',
       legacyTheme: 'forestRuins',
@@ -5936,7 +5938,7 @@ export function HollowDungeonGame({
 
     const courtyardRoom: RoguelikeRoomDef = {
       id: 'training_courtyard',
-      name: '🎯 柯基教官武器试炼靶场',
+      name: '柯基教官武器试炼靶场',
       subtitle: `自由切换 ${TOTAL_WEAPON_COUNT} 把武器 · 无限灵魂 · 10 召唤栏位 · 实时秒伤 DPS`,
       kind: 'start',
       theme: 'forestRuins',
@@ -5974,7 +5976,7 @@ export function HollowDungeonGame({
       subFloor: 1,
       floorDepth: 1,
       stageName: '武器试炼靶场',
-      floorCode: '🎯 靶场',
+      floorCode: '靶场',
       biome: trainingBiome,
       stageBoss: trainingBiome.bossPool[0],
       seed: 20260504,
@@ -6087,7 +6089,7 @@ export function HollowDungeonGame({
       {
         id: 'training_dummy_ground',
         kind: 'furryMerc',
-        displayName: '🐶 柯基木桩 · 地面',
+        displayName: '柯基木桩 · 地面',
         variant: 0,
         x: 615,
         y: 372,
@@ -6114,7 +6116,7 @@ export function HollowDungeonGame({
       {
         id: 'training_dummy_aerial',
         kind: 'furryMerc',
-        displayName: '🐶 柯基木桩 · 高台',
+        displayName: '柯基木桩 · 高台',
         variant: 1,
         x: 525,
         y: 232,
@@ -6165,8 +6167,8 @@ export function HollowDungeonGame({
     });
 
     showLootBanner(
-      '🎯 欢迎来到柯基教官武器试炼靶场！',
-      `点击上方「🗡️ 自由切换${TOTAL_WEAPON_COUNT}把武器」随时试玩任意职业神兵！无限灵魂 + ${MAX_SUMMON_SLOTS} 召唤栏位 + 实时3秒秒伤统计已就绪！`
+      '欢迎来到柯基教官武器试炼靶场！',
+      `点击上方「 自由切换${TOTAL_WEAPON_COUNT}把武器」随时试玩任意职业神兵！无限灵魂 + ${MAX_SUMMON_SLOTS} 召唤栏位 + 实时3秒秒伤统计已就绪！`
     );
   };
 
@@ -6245,7 +6247,7 @@ export function HollowDungeonGame({
     spawnText(
       sim.px,
       sim.py - 44,
-      `👾 已生成 ${count} 只 ${resolvedKind === 'boss' ? map.stageBoss.name : meta.displayName}`,
+      `已生成 ${count} 只 ${resolvedKind === 'boss' ? map.stageBoss.name : meta.displayName}`,
       '#fb7185'
     );
   };
@@ -6255,10 +6257,10 @@ export function HollowDungeonGame({
     const map = floorMapRef.current;
     const room = map.rooms[sim.roomId] ?? map.rooms[map.startRoomId];
     const titles: Record<EventKind, { title: string; desc: string }> = {
-      instructor: { title: '🐕 柯基教官 · 天赋特训', desc: '消耗金币找柯基教官升级召唤上限、追踪距离与全职业战斗天赋！' },
-      blacksmith: { title: '🐻 棕熊铁匠铺 · 武器锻造', desc: '棕熊铁匠免费锻造强化当前手持武器 +20% 伤害！' },
-      tavern: { title: '🐱 橘猫微醺酒馆 · 特调饮品', desc: '花费 15G 畅饮橘猫店长元气特调获得永久增益！' },
-      mercenary: { title: '🐺 狼刃雇佣兵 · 随行护卫', desc: '花费 25G 雇佣强力银狼剑客雇佣兵随行战斗！' },
+      instructor: { title: '柯基教官 · 天赋特训', desc: '消耗金币找柯基教官升级召唤上限、追踪距离与全职业战斗天赋！' },
+      blacksmith: { title: '棕熊铁匠铺 · 武器锻造', desc: '棕熊铁匠免费锻造强化当前手持武器 +20% 伤害！' },
+      tavern: { title: '橘猫微醺酒馆 · 特调饮品', desc: '花费 15G 畅饮橘猫店长元气特调获得永久增益！' },
+      mercenary: { title: '狼刃雇佣兵 · 随行护卫', desc: '花费 25G 雇佣强力银狼剑客雇佣兵随行战斗！' },
       fountain: { title: '许愿灵泉 · 圣泉回复', desc: '回复全部生命与灵魂！' },
       statue: { title: '神秘深渊雕像 · 祝福', desc: '获得雕像献祭与传奇武器！' },
       gacha: { title: '幸运盲盒扭蛋机', desc: '随机开出武器或属性祝福！' },
@@ -6273,7 +6275,7 @@ export function HollowDungeonGame({
       desc: meta.desc,
     };
     spawnRing(room.eventShrine.x, room.eventShrine.y - 24, 44, '#c084fc', 300);
-    spawnText(room.eventShrine.x, room.eventShrine.y - 48, `✨ 已召唤 ${meta.title}`, '#e879f9');
+    spawnText(room.eventShrine.x, room.eventShrine.y - 48, `已召唤 ${meta.title}`, '#e879f9');
   };
 
   // Global Keyboard + Mouse Listeners
@@ -6899,9 +6901,9 @@ export function HollowDungeonGame({
         spawnRing(leftX, cy - 16, 56, '#c084fc', 380);
         spawnRing(rightX, cy - 16, 56, '#facc15', 380);
         spawnRainbowConfetti(midX, cy - 22, 30, 4.0);
-        spawnText(midX, cy - 44, '⚔️+🪙 精英双宝箱已降临!', '#fef08a', true);
+        spawnText(midX, cy - 44, '精英双宝箱已降临!', '#fef08a', true);
         showLootBanner(
-          '💀 精英房肃清！武器箱 + 金币箱双双降临',
+          '精英房肃清！武器箱 + 金币箱双双降临',
           '左侧为本职业武器箱（按稀有度阶梯概率出货），右侧为金币宝箱（稀有度越高金币越丰厚）！'
         );
       } else {
@@ -6920,9 +6922,9 @@ export function HollowDungeonGame({
         soundEngine.playSecretUnlock();
         spawnRing(cx, cy - 16, 58, '#facc15', 380);
         spawnRainbowConfetti(cx, cy - 20, 22, 3.6);
-        spawnText(cx, cy - 42, '🪙 肃清金币箱已出现!', '#fef08a', true);
+        spawnText(cx, cy - 42, '肃清金币箱已出现!', '#fef08a', true);
         showLootBanner(
-          '🏆 区域肃清！金币宝箱已出现',
+          '区域肃清！金币宝箱已出现',
           '跟着屏幕边缘的宝箱箭头前往开启，稀有度越高开出的金币越丰厚！'
         );
       }
@@ -6937,13 +6939,13 @@ export function HollowDungeonGame({
         spawnText(
           sim.px,
           sim.py - 54,
-          `🍯 +${honeyReward} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+          `+${honeyReward} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
           '#fde047',
           true
         );
         if (bRules.noRelics) {
           sim.gold += 30;
-          spawnText(sim.px, sim.py - 36, '⛓️ 无符之锁：遗物已封印 (+30G)', '#c084fc');
+          spawnText(sim.px, sim.py - 36, '无符之锁：遗物已封印 (+30G)', '#c084fc');
         } else {
           const choices = rollRelicChoices(ownedRelicsRef.current, 3);
           if (choices.length > 0) {
@@ -7079,11 +7081,11 @@ export function HollowDungeonGame({
           spawnRing(en.x, en.y - en.h * 0.5, 78, '#38bdf8', 380);
           spawnRing(en.x, en.y - en.h * 0.5, 52, '#fde047', 300);
           spawnParticles(en.x, en.y - en.h * 0.5, '#38bdf8', 18, 4.4, 0.08, 'spark', '#fef08a');
-          spawnText(en.x, en.y - en.h - 22, '💥 破盾! 1.6×易伤', '#fde047', true);
+          spawnText(en.x, en.y - en.h - 22, '破盾! 1.6×易伤', '#fde047', true);
         } else if (shieldRes.shieldHit) {
           spawnParticles(en.x, en.y - en.h * 0.55, '#38bdf8', 4, 2.5, 0.04, 'spark', '#e0f2fe');
           if (!quietHit && Math.random() < 0.25) {
-            spawnText(en.x, en.y - en.h - 14, '🛡 星核护盾', '#38bdf8');
+            spawnText(en.x, en.y - en.h - 14, '星核护盾', '#38bdf8');
           }
         }
         // Phase-gate clamp: prevent single hit from skipping clean across P2 (55%) or P3 (25%)
@@ -7537,26 +7539,26 @@ export function HollowDungeonGame({
           const sec = (hogElapsed / 1000).toFixed(1);
           const medalLabel =
             hogResult.newlyUnlockedTier === 'radiant'
-              ? '✨ 解锁「辐辉无伤」金耀勋章！'
+              ? '解锁「辐辉无伤」金耀勋章！'
               : hogResult.newlyUnlockedTier === 'ascended'
-                ? '🥈 解锁「进阶束缚」银辉勋章！'
+                ? '解锁「进阶束缚」银辉勋章！'
                 : hogResult.newlyUnlockedTier === 'attuned'
-                  ? '🥉 雕像已点亮（普通勋章）！'
-                  : '🏆 首领讨伐成功！';
+                  ? '雕像已点亮（普通勋章）！'
+                  : '首领讨伐成功！';
           sim.keys.clear();
           sim.justPressed.clear();
           setPopup({
-            emoji: hogResult.record.radiant ? '✨' : '🏛️',
-            title: `🏛️ 众神殿堂讨伐成功 · ${en.biomeBoss?.name ?? en.displayName}`,
-            desc: `${medalLabel} 用时 ${sec}s · 获得 +${honeyReward} 🍯 蜜罐币！点击下方返回众神殿堂继续点亮其他雕像。`,
-            actionLabel: '🏛️ 返回众神殿堂',
+            emoji: hogResult.record.radiant ? 'crown' : 'hall',
+            title: `众神殿堂讨伐成功 · ${en.biomeBoss?.name ?? en.displayName}`,
+            desc: `${medalLabel} 用时 ${sec}s · 获得 +${honeyReward} 蜂蜜币 蜜罐币！点击下方返回众神殿堂继续点亮其他雕像。`,
+            actionLabel: '返回众神殿堂',
             onConfirm: () => {
               hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
               setHallOfGodsDraft({ classId: classRef.current, bindings: [...activeBindingsRef.current] });
               setHallOfGodsOpen(true);
             },
           });
-          showLootBanner(`🏛️ ${en.biomeBoss?.name ?? en.displayName} 已击败 (${sec}s)`, `${medalLabel}`);
+          showLootBanner(`${en.biomeBoss?.name ?? en.displayName} 已击败 (${sec}s)`, `${medalLabel}`);
           return;
         }
 
@@ -7570,7 +7572,7 @@ export function HollowDungeonGame({
           spawnText(
             sim.px,
             sim.py - 56,
-            `🍯 +${honeyReward} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            `+${honeyReward} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
             '#fde047',
             true
           );
@@ -7583,7 +7585,7 @@ export function HollowDungeonGame({
             spawnText(
               sim.px,
               sim.py - 36,
-              bRules.noHeal ? '⛓️ 断泉之锁：轮间回血已封印!' : '💚 +3♥ & 灵魂全满!',
+              bRules.noHeal ? '断泉之锁：轮间回血已封印!' : '+3生命 & 灵魂全满!',
               bRules.noHeal ? '#f87171' : '#4ade80',
               true
             );
@@ -7603,7 +7605,7 @@ export function HollowDungeonGame({
               honeyEarned: honeyReward,
             });
             showLootBanner(
-              `👑 第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${honeyReward} 🍯）`,
+              `第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${honeyReward} 蜂蜜币）`,
               `挑选【本职业专属天赋三选一】与【必出金武三选一】后迎战第 ${curRound + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战！`
             );
           } else {
@@ -7627,7 +7629,7 @@ export function HollowDungeonGame({
               totalHoneyEarned: prev.totalHoneyEarned + honeyReward,
             }));
             showLootBanner(
-              `👑 Boss 车轮战 ${BOSS_RUSH_TOTAL_ROUNDS}/${BOSS_RUSH_TOTAL_ROUNDS} 全通！`,
+              `Boss 车轮战 ${BOSS_RUSH_TOTAL_ROUNDS}/${BOSS_RUSH_TOTAL_ROUNDS} 全通！`,
               `你以惊人操作连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！点击弹窗再战一轮或返回职业选择！`
             );
           }
@@ -7636,7 +7638,7 @@ export function HollowDungeonGame({
           const bossName = en.biomeBoss?.name ?? en.displayName;
           triggerBossDefeatSpectacle(bossName, en.x, en.y);
           showLootBanner(
-            `🗼 无尽深渊第 ${endlessTowerRef.current.floor} 层 · 击溃首领 ${bossName}！`,
+            `无尽深渊第 ${endlessTowerRef.current.floor} 层 · 击溃首领 ${bossName}！`,
             '丰厚蜜罐币与战利品奖励已就绪，挑选强化后迈向更高层！'
           );
         } else {
@@ -7654,7 +7656,7 @@ export function HollowDungeonGame({
             });
           }
           showLootBanner(
-            `🏆 击败 ${bossName}！首领战利品三选一 & 传送门已解锁`,
+            `击败 ${bossName}！首领战利品三选一 & 传送门已解锁`,
             map.stage < 3
               ? `挑选【专属天赋 + 必出金武】并开启传奇宝箱，随后进入传送门迈向第 ${map.stage + 1}-1 层！`
               : '恭喜击溃最终 Boss！开启终极宝箱并踏入金色胜利传送门！'
@@ -7771,7 +7773,7 @@ export function HollowDungeonGame({
           maxDuration: 0.5,
           sfx: false,
         });
-        spawnText(cx + (sw.side === 'left' ? 36 : -36), cy - 26, '🧱 发现隐藏秘室暗墙!', '#fde047', true);
+        spawnText(cx + (sw.side === 'left' ? 36 : -36), cy - 26, '发现隐藏秘室暗墙!', '#fde047', true);
       }
     };
 
@@ -8021,8 +8023,8 @@ export function HollowDungeonGame({
             lastY - 12,
             reflected > 0
               ? reflected > 1
-                ? `⚾ 全垒打反弹 ×${reflected}!`
-                : '⚾ 全垒打反弹!'
+                ? `全垒打反弹 ×${reflected}!`
+                : '全垒打反弹!'
               : cleared > 1
               ? `✦ 斩弹 ×${cleared}`
               : classRef.current === 'warrior'
@@ -8099,11 +8101,11 @@ export function HollowDungeonGame({
         let heartMsg = '';
         if (!getBindingRules().noHeal && sim.hp < sim.maxHp && Math.random() < 0.3) {
           sim.hp = Math.min(sim.maxHp, sim.hp + 1);
-          heartMsg = ' 并回复 +1 ♥！';
+          heartMsg = ' 并回复 +1 ！';
         }
-        spawnText(chest.x, chest.y - 36, `🪙 +${goldAmount} 金币!`, fx.color, true);
+        spawnText(chest.x, chest.y - 36, `+${goldAmount} 金币!`, fx.color, true);
         showLootBanner(
-          `🪙 开启「${chest.label}」获得 ${goldAmount} 金币！`,
+          `开启「${chest.label}」获得 ${goldAmount} 金币！`,
           `可在特殊房「!」寻找柯基教官升级召唤上限、追踪距离与强力天赋${heartMsg}`
         );
       }
@@ -8172,7 +8174,7 @@ export function HollowDungeonGame({
         const drinkCost = 15;
         if (sim.gold < drinkCost) {
           soundEngine.playClick();
-          spawnText(shrine.x, shrine.y - 46, `🍺 特调需 ${drinkCost}G（当前 ${sim.gold}G）`, '#fbbf24');
+          spawnText(shrine.x, shrine.y - 46, `特调需 ${drinkCost}G（当前 ${sim.gold}G）`, '#fbbf24');
           return;
         }
         sim.gold -= drinkCost;
@@ -8180,7 +8182,7 @@ export function HollowDungeonGame({
         const hireCost = 25;
         if (sim.gold < hireCost) {
           soundEngine.playClick();
-          spawnText(shrine.x, shrine.y - 46, `🐺 雇佣需 ${hireCost}G（当前 ${sim.gold}G）`, '#fbbf24');
+          spawnText(shrine.x, shrine.y - 46, `雇佣需 ${hireCost}G（当前 ${sim.gold}G）`, '#fbbf24');
           return;
         }
         sim.gold -= hireCost;
@@ -8202,7 +8204,7 @@ export function HollowDungeonGame({
         spawnInteractAnim('tavern', shrine.x, shrine.y - 20, '#fbbf24', 1180);
         const drinks = [
           {
-            name: '☕ 浓缩咖啡',
+            name: '浓缩咖啡',
             apply: () => {
               const nextT = { ...talentsRef.current, agility: Math.min(3, talentsRef.current.agility + 1) };
               setTalents(nextT);
@@ -8212,7 +8214,7 @@ export function HollowDungeonGame({
             color: '#fbbf24',
           },
           {
-            name: '🥛 草莓牛奶',
+            name: '草莓牛奶',
             apply: () => {
               const bRules = getBindingRules();
               const hpCap = bRules.maxHpCap ?? 12;
@@ -8228,7 +8230,7 @@ export function HollowDungeonGame({
             color: '#fb7185',
           },
           {
-            name: '🍵 抹茶拿铁',
+            name: '抹茶拿铁',
             apply: () => {
               sim.critChance = Math.min(0.75, sim.critChance + 0.12);
             },
@@ -8236,7 +8238,7 @@ export function HollowDungeonGame({
             color: '#4ade80',
           },
           {
-            name: '🍷 血橙特调',
+            name: '血橙特调',
             apply: () => {
               const nextT = { ...talentsRef.current, weaponPower: talentsRef.current.weaponPower + 1 };
               setTalents(nextT);
@@ -8248,8 +8250,8 @@ export function HollowDungeonGame({
         ];
         const drink = drinks[Math.floor(Math.random() * drinks.length)];
         drink.apply();
-        spawnText(shrine.x, shrine.y - 46, `🍺 畅饮 ${drink.name}!`, drink.color, true);
-        showLootBanner(`🍺 福瑞酒馆特调：${drink.name}`, drink.desc);
+        spawnText(shrine.x, shrine.y - 46, `畅饮 ${drink.name}!`, drink.color, true);
+        showLootBanner(`福瑞酒馆特调：${drink.name}`, drink.desc);
       } else if (shrine.kind === 'mercenary') {
         spawnInteractAnim('mercenary', shrine.x, shrine.y - 18, '#38bdf8', 940);
         sim.hiredMercenary = {
@@ -8261,9 +8263,9 @@ export function HollowDungeonGame({
           attackCdMs: 0,
           swingMs: 0,
         };
-        spawnText(shrine.x, shrine.y - 46, '🐺 狼刃雇佣兵已加入队伍!', '#38bdf8', true);
+        spawnText(shrine.x, shrine.y - 46, '狼刃雇佣兵已加入队伍!', '#38bdf8', true);
         showLootBanner(
-          '🐺 雇佣成功：狼刃雇佣兵！',
+          '雇佣成功：狼刃雇佣兵！',
           '忠诚的装甲狼战士将随你跨房跨层并肩挥剑斩敌（不占用召唤师栏位）！'
         );
       } else if (shrine.kind === 'fountain') {
@@ -8281,25 +8283,25 @@ export function HollowDungeonGame({
         if (Math.random() < 0.45 && bRules.maxHpCap === null) {
           sim.maxHp = Math.min(10, sim.maxHp + 1);
           if (!bRules.noHeal) sim.hp = sim.maxHp;
-          spawnText(shrine.x, shrine.y - 46, '⛲ 灵泉赐福：+1最大生命 & 状态全满!', '#38bdf8');
-          showLootBanner('⛲ 许愿灵泉大吉！', '生命值与灵魂全满，并额外获得 +1 最大生命上限！');
+          spawnText(shrine.x, shrine.y - 46, '灵泉赐福：+1最大生命 & 状态全满!', '#38bdf8');
+          showLootBanner('许愿灵泉大吉！', '生命值与灵魂全满，并额外获得 +1 最大生命上限！');
         } else {
           spawnText(
             shrine.x,
             shrine.y - 46,
-            bRules.noHeal ? '⛓️ 断泉之锁：灵泉回血已封印（灵魂已充能）' : '⛲ 灵泉赐福：生命与灵魂全满!',
+            bRules.noHeal ? '断泉之锁：灵泉回血已封印（灵魂已充能）' : '灵泉赐福：生命与灵魂全满!',
             '#38bdf8'
           );
           showLootBanner(
-            '⛲ 饮下许愿灵泉',
-            bRules.noHeal ? '⛓️ 断泉之锁生效，仅恢复灵魂槽！' : '所有面具生命值与灵魂已完全恢复！'
+            '饮下许愿灵泉',
+            bRules.noHeal ? '断泉之锁生效，仅恢复灵魂槽！' : '所有面具生命值与灵魂已完全恢复！'
           );
         }
       } else if (shrine.kind === 'blacksmith') {
         spawnInteractAnim('blacksmith', shrine.x, shrine.y - 16, '#fb923c', 1200);
         if (getBindingRules().lockStarterWeapon) {
           sim.gold += 35;
-          spawnText(shrine.x, shrine.y - 46, '⛓️ 锈刃之锁：武器锻造已封印 (+35G)', '#f59e0b');
+          spawnText(shrine.x, shrine.y - 46, '锈刃之锁：武器锻造已封印 (+35G)', '#f59e0b');
         } else {
           const wid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
           const curLv = upgradesRef.current[wid] ?? 0;
@@ -8307,9 +8309,9 @@ export function HollowDungeonGame({
           setWeaponUpgrades(nextUp);
           upgradesRef.current = nextUp;
           const wDef = getFurryWeaponDef(wid);
-          spawnText(shrine.x, shrine.y - 46, `⚒️ ${wDef.name} +${curLv + 1} 锻造成功!`, '#fb923c');
+          spawnText(shrine.x, shrine.y - 46, `${wDef.name} +${curLv + 1} 锻造成功!`, '#fb923c');
           showLootBanner(
-            `⚒️ 棕熊铁匠锻造：${wDef.emoji} ${wDef.name} +${curLv + 1}`,
+            `棕熊铁匠锻造：${wDef.emoji} ${wDef.name} +${curLv + 1}`,
             '当前武器伤害永久提升 +20%！（可跨层叠加保留）',
             wDef
           );
@@ -8318,17 +8320,17 @@ export function HollowDungeonGame({
         spawnInteractAnim('statue', shrine.x, shrine.y - 8, '#f43f5e', 1180);
         if (sim.hp > 1) sim.hp -= 1;
         sim.critChance = Math.min(0.6, sim.critChance + 0.1);
-        grantClassWeapon('legendary', '🗿 深渊雕像献祭', shrine.x, shrine.y - 10);
+        grantClassWeapon('legendary', '深渊雕像献祭', shrine.x, shrine.y - 10);
       } else {
         // Lucky Gacha Machine!
         spawnInteractAnim('gacha', shrine.x, shrine.y - 18, '#facc15', 1260);
         const roll = Math.random();
         if (roll < 0.45) {
-          grantClassWeapon('elite', '🎰 幸运盲盒大奖', shrine.x, shrine.y - 10);
+          grantClassWeapon('elite', '幸运盲盒大奖', shrine.x, shrine.y - 10);
         } else if (roll < 0.72) {
           sim.critChance = Math.min(0.6, sim.critChance + 0.15);
-          spawnText(shrine.x, shrine.y - 46, '🎰 幸运暴击祝福 +15%!', '#facc15');
-          showLootBanner('🎰 幸运盲盒：暴击光环！', '本局所有武器暴击率永久 +15%（暴击造成 1.6 倍伤害）！');
+          spawnText(shrine.x, shrine.y - 46, '幸运暴击祝福 +15%!', '#facc15');
+          showLootBanner('幸运盲盒：暴击光环！', '本局所有武器暴击率永久 +15%（暴击造成 1.6 倍伤害）！');
         } else {
           const bRules = getBindingRules();
           if (bRules.maxHpCap === null) {
@@ -8341,11 +8343,11 @@ export function HollowDungeonGame({
             shrine.x,
             shrine.y - 46,
             bRules.maxHpCap !== null || bRules.noHeal
-              ? '⛓️ 束缚生效：幸运金心已被封印'
-              : '🎰 幸运金心：+1最大生命 & 满血!',
+              ? '束缚生效：幸运金心已被封印'
+              : '幸运金心：+1最大生命 & 满血!',
             '#f472b6'
           );
-          showLootBanner('🎰 幸运盲盒：福瑞金心！', '最大生命值 +1 并回复全部生命！');
+          showLootBanner('幸运盲盒：福瑞金心！', '最大生命值 +1 并回复全部生命！');
         }
       }
       persistRunFnRef.current(false);
@@ -11141,7 +11143,7 @@ export function HollowDungeonGame({
                   spawnText(
                     sim.px,
                     sim.py - 44,
-                    `🐉 ${curWeapon.name} 延长! (${targetSegs}/10节 · ${existingDragon.slotCost}/${slotCap}栏)`,
+                    `${curWeapon.name} 延长! (${targetSegs}/10节 · ${existingDragon.slotCost}/${slotCap}栏)`,
                     curWeapon.colorOuter
                   );
                 } else {
@@ -11454,7 +11456,7 @@ export function HollowDungeonGame({
                     });
                   } else {
                     spawnRing(en.x, en.y - en.h * 0.5, 34, '#38bdf8', 220);
-                    spawnText(en.x, en.y - en.h - 18, '🛡 霸体免控', '#38bdf8');
+                    spawnText(en.x, en.y - en.h - 18, '霸体免控', '#38bdf8');
                   }
                 }
               }
@@ -11467,7 +11469,7 @@ export function HollowDungeonGame({
             spawnText(
               sim.px + aimCos * 26,
               sim.py - 44,
-              frozenCount > 0 ? `📸 咔嚓定格 ×${frozenCount}!` : '📸 闪光快门!',
+              frozenCount > 0 ? `咔嚓定格 ×${frozenCount}!` : '闪光快门!',
               '#fef08a'
             );
           }
@@ -11519,7 +11521,7 @@ export function HollowDungeonGame({
       if (wantHeal && getBindingRules().noHeal) {
         sim.healBufferMs = 0;
         soundEngine.playClick();
-        spawnText(sim.px, sim.py - 38, '⛓️ 断泉之锁：禁止回血', '#f87171');
+        spawnText(sim.px, sim.py - 38, '断泉之锁：禁止回血', '#f87171');
       } else if (wantHeal && sim.soul >= 33 && sim.hp < sim.maxHp) {
         sim.healBufferMs = 0;
         sim.soul -= 33;
@@ -11551,10 +11553,10 @@ export function HollowDungeonGame({
               } else {
                 soundEngine.playSecretUnlock();
                 setPopup({
-                  emoji: '🏆',
+                  emoji: '◆',
                   title: '极难绒锋试炼 · 全三关通关！',
                   desc: '你以神级操作征服了绒锋锯齿回廊、苍白尖刺高塔与终极五锯连弹绝境！点击下方按钮即可携本职业传奇神器直接返回肉鸽地牢继续探险！',
-                  actionLabel: '🏆 携传奇神器返回肉鸽 ▼',
+                  actionLabel: '携传奇神器返回肉鸽 ▼',
                   onConfirm: () => returnFromParkour(true),
                 });
               }
@@ -11562,10 +11564,10 @@ export function HollowDungeonGame({
               // Step through 3-5 Boss Portal -> Enter bespoke 3-6 Victory Hall ("星穹荣耀殿堂")!
               const nextHall = generateVictoryHallFloor(getBiomeById('star_sanctum'));
               triggerFloorTransition({
-                headline: '🏆 荣耀降临 · 步入星穹殿堂 🏆',
+                headline: '荣耀降临 · 步入星穹殿堂',
                 fromCode: map.floorCode,
                 toCode: '3-6',
-                toTitle: '🏆 星穹荣耀殿堂',
+                toTitle: '星穹荣耀殿堂',
                 toSubtitle: 'HALL OF CHAMPIONS',
                 accentHex: '#facc15',
                 originScreenX: Math.max(40, Math.min(VIEW_W - 40, room.portal.x - sim.camRenderX)),
@@ -11589,7 +11591,7 @@ export function HollowDungeonGame({
                   sim.soul = 100;
                   enterRoom(hallRoom.id, 138, 356);
                   showLootBanner(
-                    '🏆 欢迎来到 3-6 · 星穹荣耀殿堂！',
+                    '欢迎来到 3-6 · 星穹荣耀殿堂！',
                     '走向殿堂正中央的黄金冠军奖杯，按互动键举起奖杯完成通关仪式！'
                   );
                 },
@@ -11603,10 +11605,10 @@ export function HollowDungeonGame({
               const nextBiome = runBiomesRef.current[nextStage];
               const expiredLabel =
                 trialWeaponIdsRef.current.length > 0
-                  ? `⏳ 绒锋试炼神器【${trialWeaponIdsRef.current.map((id) => getFurryWeaponDef(id).name).join('/')}】灵力已随本层消散`
+                  ? `绒锋试炼神器【${trialWeaponIdsRef.current.map((id) => getFurryWeaponDef(id).name).join('/')}】灵力已随本层消散`
                   : undefined;
               triggerFloorTransition({
-                headline: nextSub === 1 ? '✨ 阶段跃迁 · 迈入全新主题大层 ✨' : '🌀 次元传送门 · 深入下一层',
+                headline: nextSub === 1 ? '阶段跃迁 · 迈入全新主题大层' : '次元传送门 · 深入下一层',
                 fromCode: map.floorCode,
                 toCode: `${nextStage}-${nextSub}`,
                 toTitle: `${nextBiome.emoji} ${nextBiome.name}`,
@@ -11619,7 +11621,7 @@ export function HollowDungeonGame({
               });
             }
           } else {
-            spawnText(room.portal.x, room.portal.y - 68, '🔒 请先击败本层首领!', '#f87171');
+            spawnText(room.portal.x, room.portal.y - 68, '请先击败本层首领!', '#f87171');
             didInteract = true;
           }
         }
@@ -11646,7 +11648,7 @@ export function HollowDungeonGame({
           spawnRing(sim.px, sim.py - 32, 95, '#facc15', 520);
           spawnRing(sim.px, sim.py - 32, 58, '#fef08a', 380);
           spawnRainbowConfetti(sim.px, sim.py - 40, 48, 4.6);
-          spawnText(sim.px, sim.py - 72, '🏆 荣耀登顶 · 全三阶段通关！', '#fef08a', true);
+          spawnText(sim.px, sim.py - 72, '荣耀登顶 · 全三阶段通关！', '#fef08a', true);
 
           const clsDef = getFurryClassDef(classRef.current);
           const weaponSnapshots = inventoryRef.current.map((wid) => {
@@ -11707,7 +11709,7 @@ export function HollowDungeonGame({
                 roomDrops.splice(bestIdx, 1);
                 sim.gold += 20;
                 soundEngine.playClick();
-                spawnText(picked.x, picked.y - 28, '⛓️ 锈刃之锁：已折算 +20G', '#f59e0b');
+                spawnText(picked.x, picked.y - 28, '锈刃之锁：已折算 +20G', '#f59e0b');
                 didInteract = true;
               } else {
               const pickedDef = getFurryWeaponDef(picked.weaponId);
@@ -11762,7 +11764,7 @@ export function HollowDungeonGame({
               spawnText(
                 picked.x,
                 picked.y - 28,
-                `🔄 装备 [${rMeta.label}] ${pickedDef.name}`,
+                `装备 [${rMeta.label}] ${pickedDef.name}`,
                 rMeta.hex
               );
               persistRunFnRef.current(false);
@@ -11787,8 +11789,8 @@ export function HollowDungeonGame({
                 if (getBindingRules().lockStarterWeapon) {
                   sim.gold += 25;
                   soundEngine.playClick();
-                  spawnText(ped.x, ped.y - 36, '⛓️ 古钉之锁：武器祭坛折算 +25G', '#f59e0b', true);
-                  showLootBanner('⛓️ 古钉之锁生效', `无法装备「${chosenDef.name}」，已折算为 +25 金币。`);
+                  spawnText(ped.x, ped.y - 36, '古钉之锁：武器祭坛折算 +25G', '#f59e0b', true);
+                  showLootBanner('古钉之锁生效', `无法装备「${chosenDef.name}」，已折算为 +25 金币。`);
                   didInteract = true;
                   break;
                 }
@@ -11890,8 +11892,8 @@ export function HollowDungeonGame({
             room.bench.x,
             room.bench.y - 48,
             benchBind.noHeal
-              ? '🕯️ 长椅存档（⛓️ 断泉之锁：禁止回血）'
-              : '🕯️ 坐上长椅休憩 · 状态回满 & 存档',
+              ? '长椅存档（ 断泉之锁：禁止回血）'
+              : '坐上长椅休憩 · 状态回满 & 存档',
             '#fef08a'
           );
           persistRunFnRef.current(false);
@@ -12215,7 +12217,7 @@ export function HollowDungeonGame({
           soundEngine.playHeal();
           spawnRing(cp.x, cp.y - 30, 38, '#38bdf8', 320);
           spawnInteractAnim('checkpoint', cp.x, cp.y - 14, '#38bdf8', 880);
-          spawnText(cp.x, cp.y - 54, '🕯️ 跑酷存档点已激活', '#7dd3fc');
+          spawnText(cp.x, cp.y - 54, '跑酷存档点已激活', '#7dd3fc');
         }
       }
 
@@ -12355,7 +12357,7 @@ export function HollowDungeonGame({
         if (hasTag && en.firecrackerReady) {
           en.firecrackerReady = false;
           explodeAt(en.x, en.y - en.h / 2, 56, totalDmg * 1.45, '#f97316', true);
-          spawnText(en.x, en.y - en.h - 14, '🧨 炎爆引爆!', '#fb923c');
+          spawnText(en.x, en.y - en.h - 14, '炎爆引爆!', '#fb923c');
         }
         // Dark Harvest Whip Shadow Chain Cleave!
         if (hasTag && en.darkHarvestReady) {
@@ -13312,19 +13314,36 @@ export function HollowDungeonGame({
           }
         );
         soundEngine.playPerfectDodge();
+        triggerHitstop(42);
+        triggerPlayerSquash(1.24, 0.82, 165);
         if (screenShakeEnabledRef.current) {
-          addShake(sim.cam, 3.0, 110);
+          addShake(sim.cam, 3.8, 135, sim.facing, -0.14);
         }
-        spawnParticles(x, y, '#e0f2fe', 10, 3.2, 0, 'spark', '#38bdf8');
-        spawnText(sim.px, sim.py - 52, '极限闪避!', '#7dd3fc', true);
+        if (!reduceFlashRef.current && sim.localFlashes.length < 6) {
+          sim.localFlashes.push({
+            x: sim.px,
+            y: sim.py - 18,
+            radius: 44,
+            color: '#7dd3fc',
+            life: 140,
+            maxLife: 140,
+          });
+        }
+        spawnParticles(x, y, '#e0f2fe', 12, 3.5, 0, 'spark', '#38bdf8');
+        spawnText(sim.px, sim.py - 52, '极限闪避 · 反击就绪!', '#7dd3fc', true);
         return true;
       };
 
-      const triggerDashDodgeReward = (x: number, y: number, label = '⚡ 闪避!') => {
+      const triggerDashDodgeReward = (x: number, y: number, label = '闪避!') => {
         if (sim.didDodgeThisDash) return;
         sim.didDodgeThisDash = true;
         sim.soul = Math.min(100, sim.soul + 8);
         soundEngine.playClick();
+        triggerHitstop(24);
+        triggerPlayerSquash(1.16, 0.88, 120);
+        if (screenShakeEnabledRef.current) {
+          addShake(sim.cam, 2.0, 80, sim.facing, 0);
+        }
         pixelFxRef.current.spawn('shield_block', x, y, {
           scale: 0.56,
           flip: sim.facing < 0,
@@ -13349,7 +13368,7 @@ export function HollowDungeonGame({
           ) {
             triggerPerfectDodge(sim.px, sim.py - 18);
           } else {
-            triggerDashDodgeReward(sim.px, sim.py - 18, isParkourHazard ? '⚡ 闪避陷阱!' : '⚡ 闪避!');
+            triggerDashDodgeReward(sim.px, sim.py - 18, isParkourHazard ? '闪避陷阱!' : '闪避!');
           }
           return;
         }
@@ -13398,7 +13417,7 @@ export function HollowDungeonGame({
             maxDuration: 0.55,
           });
           spawnRing(sim.px, sim.py - 18, 92, '#f97316', 320);
-          spawnText(sim.px, sim.py - 48, '🔥 炽羽灰烬 · 浴火重生!', '#fde047', true);
+          spawnText(sim.px, sim.py - 48, '炽羽灰烬 · 浴火重生!', '#fde047', true);
           return;
         }
 
@@ -13410,15 +13429,15 @@ export function HollowDungeonGame({
             const duel = hallOfGodsRef.current;
             startHallOfGodsDuel(classRef.current, duel.biomeId, activeBindingsRef.current, duel.setup);
             if (deathCause) {
-              showLootBanner(`💀 致命一击：${deathCause.title}`, `💡 破招提示：${deathCause.tip}`);
+              showLootBanner(`致命一击：${deathCause.title}`, `破招提示：${deathCause.tip}`);
             }
           } else if (bossRushRef.current.active) {
             sim.soul = Math.min(getBindingRules().maxSoulCap, 100);
             loadBossRushRound(bossRushRef.current.round);
             spawnRing(sim.px, sim.py - 16, 48, '#f59e0b', 320);
-            spawnText(sim.px, sim.py - 46, '👑 车轮战重聚 · 满血再战当前首领!', '#fde047', true);
+            spawnText(sim.px, sim.py - 46, '车轮战重聚 · 满血再战当前首领!', '#fde047', true);
             if (deathCause) {
-              showLootBanner(`💀 致命一击：${deathCause.title}`, `💡 破招提示：${deathCause.tip}`);
+              showLootBanner(`致命一击：${deathCause.title}`, `破招提示：${deathCause.tip}`);
             }
           } else if (endlessTowerRef.current.active) {
             sim.hp = 0;
@@ -13446,11 +13465,11 @@ export function HollowDungeonGame({
             sim.bossKillSlowMoMs = 0;
             sim.bossShockwaves = [];
             spawnRing(sim.px, sim.py - 16, 44, '#f59e0b', 300);
-            spawnText(sim.px, sim.py - 44, '🔥 绒锋试炼重聚 · 满血再战!', '#fde047');
+            spawnText(sim.px, sim.py - 44, '绒锋试炼重聚 · 满血再战!', '#fde047');
           } else {
             sim.soul = Math.floor(sim.soul / 2);
             enterRoom(sim.checkpointRoom || map.startRoomId, sim.checkpointX, sim.checkpointY);
-            spawnText(sim.px, sim.py - 44, '🕯️ 灵魂在长椅旁重新凝聚', '#fef08a');
+            spawnText(sim.px, sim.py - 44, '灵魂在长椅旁重新凝聚', '#fef08a');
           }
         } else if (isParkourHazard && (room.kind === 'parkour' || sim.activeCheckpointId)) {
           sim.px = sim.parkourSafeX;
@@ -13458,7 +13477,7 @@ export function HollowDungeonGame({
           sim.vx = 0;
           sim.vy = -1.5;
           spawnRing(sim.px, sim.py - 16, 32, '#38bdf8', 260);
-          spawnText(sim.px, sim.py - 42, '🕯️ 返回最近跑酷点', '#7dd3fc');
+          spawnText(sim.px, sim.py - 42, '返回最近跑酷点', '#7dd3fc');
         } else {
           const poiseActive =
             curQuirk.kind === 'heavyPoise' && (sim.swingAnimMs > 35 || sim.diveSlamActive);
@@ -13909,7 +13928,7 @@ export function HollowDungeonGame({
                 knockScale: 1.35,
               });
               spawnRing(targetEn.x, targetEn.y - targetEn.h * 0.5, 38, hk.colorCore, 230);
-              spawnText(targetEn.x, targetEn.y - targetEn.h - 20, '🪝 钩爪突袭!', '#7dd3fc');
+              spawnText(targetEn.x, targetEn.y - targetEn.h - 20, '钩爪突袭!', '#7dd3fc');
               sim.vy = -4.2;
               sim.vx = (pdx >= 0 ? -1 : 1) * 2.5;
             }
@@ -13963,14 +13982,14 @@ export function HollowDungeonGame({
           spawnText(
             sim.px,
             sim.py - 58,
-            `🍯 +${totalHoney} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            `+${totalHoney} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
             '#fde047',
             true
           );
           spawnText(
             sim.px,
             sim.py - 36,
-            bRules.noHeal ? '⛓️ 断泉之锁：层间回血已封印!' : '💚 +2♥ & 灵魂全满!',
+            bRules.noHeal ? '断泉之锁：层间回血已封印!' : '+2生命 & 灵魂全满!',
             bRules.noHeal ? '#f87171' : '#4ade80',
             true
           );
@@ -14236,7 +14255,7 @@ export function HollowDungeonGame({
         } else if (projDist < forgivingHitR) {
           if (sim.dashInvulnMs > 0) {
             // Phase cleanly through enemy projectiles while Shadow Dashing!
-            triggerDashDodgeReward(pr.x, pr.y, '⚡ 闪避');
+            triggerDashDodgeReward(pr.x, pr.y, '闪避');
           } else {
             hurtPlayer(pr.x, false, 'projectile');
             if (pr.kind === 'bomb') {
@@ -14404,7 +14423,14 @@ export function HollowDungeonGame({
             const phaseCy = liveBoss.y - liveBoss.h * 0.55;
             soundEngine.playBossPhaseShockwave();
             triggerHitstop(livePhase === 3 ? 72 : 60);
-            addShake(sim.cam, livePhase === 3 ? 11.5 : 9.2, livePhase === 3 ? 420 : 340);
+            const pushDir = Math.sign(sim.px - phaseCx) || 1;
+            addShake(
+              sim.cam,
+              livePhase === 3 ? 11.5 : 9.2,
+              livePhase === 3 ? 420 : 340,
+              pushDir,
+              -0.35
+            );
             sim.bossShockwaves.push(
               {
                 x: phaseCx,
@@ -14474,7 +14500,9 @@ export function HollowDungeonGame({
               key: Date.now(),
               phase: livePhase,
               title: livePhase === 3 ? 'PHASE III · 灾厄终章' : 'PHASE II · 狂暴觉醒',
-              sub: stripUiEmojis(liveBoss.biomeBoss?.name ?? liveBoss.displayName),
+              sub: `${stripUiEmojis(liveBoss.biomeBoss?.name ?? liveBoss.displayName)} · ${
+                livePhase === 3 ? '全弹幕压境，把握极限闪避' : '攻势提速，留意破绽反击'
+              }`,
             });
             if (bossPhaseTimerRef.current) window.clearTimeout(bossPhaseTimerRef.current);
             bossPhaseTimerRef.current = window.setTimeout(() => {
@@ -14522,7 +14550,7 @@ export function HollowDungeonGame({
           spawnText(
             sw.x + (sw.side === 'left' ? 56 : -56),
             sw.y + 10,
-            `💎 隐藏宝藏 +${sw.rewardGold}G & +${sw.rewardHoney}🍯!`,
+            `隐藏宝藏 +${sw.rewardGold}G & +${sw.rewardHoney}蜂蜜币!`,
             '#fde047',
             true
           );
@@ -14953,7 +14981,7 @@ export function HollowDungeonGame({
           ctx.fillStyle = '#451a03';
           ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`🕯️ 休憩中 · 移动/跳跃/[${interactKey}] 起身`, bx, by - 61);
+          ctx.fillText(`休憩中 · 移动/跳跃/[${interactKey}] 起身`, bx, by - 61);
         } else if (Math.hypot(sim.px - bx, sim.py - by) < 52) {
           bevelRect(ctx, bx - 58, by - 70, 116, 18, '#fef3c7', '#451a03');
           ctx.fillStyle = '#451a03';
@@ -15130,14 +15158,14 @@ export function HollowDungeonGame({
         ctx.fillStyle = `rgba(125, 211, 252, ${(0.12 * pulseExit).toFixed(2)})`;
         ctx.fillRect(room.width - 28, (room.exits.right.minY ?? 520), 28, ((room.exits.right.maxY ?? 620) - (room.exits.right.minY ?? 520)));
         ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
-        ctx.fillText('▶', room.width - 14 + bobExit * 0.6, ey + 4);
+        ctx.fillText('→', room.width - 14 + bobExit * 0.6, ey + 4);
       }
       if (room.exits.left) {
         const ey = ((room.exits.left.minY ?? 520) + (room.exits.left.maxY ?? 620)) / 2;
         ctx.fillStyle = `rgba(125, 211, 252, ${(0.12 * pulseExit).toFixed(2)})`;
         ctx.fillRect(0, (room.exits.left.minY ?? 520), 28, ((room.exits.left.maxY ?? 620) - (room.exits.left.minY ?? 520)));
         ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
-        ctx.fillText('◀', 14 - bobExit * 0.6, ey + 4);
+        ctx.fillText('←', 14 - bobExit * 0.6, ey + 4);
       }
       if (room.exits.up) {
         const uMin = room.exits.up.minX ?? 580;
@@ -16276,7 +16304,7 @@ export function HollowDungeonGame({
         ctx.fillStyle = '#e0f2fe';
         ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(sim.cutsceneLabel || '🎬 过场运镜中…（按跳跃/点击跳过）', VIEW_W / 2, VIEW_H - 10);
+        ctx.fillText(sim.cutsceneLabel || '过场运镜中…（按跳跃/点击跳过）', VIEW_W / 2, VIEW_H - 10);
       }
 
       // Low-HP Heartbeat Corner Danger Pulse (triggers at 1 HP or <= 25% HP; subtle edge pulse in Radiant 1-HP binding; 28px border, unobstructed center)
@@ -16716,7 +16744,7 @@ export function HollowDungeonGame({
                           : 'border-[#09080f] bg-[#1a1626] text-[#3f3856] shadow-[inset_0_2px_0_rgba(0,0,0,0.5)]'
                       }`}
                     >
-                      <span className="text-[7px] leading-none font-black">▪▪</span>
+                      <span className="text-[7px] leading-none font-black"></span>
                     </div>
                   ))}
                   {hud.shields > 0 &&

@@ -42,6 +42,7 @@ import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldPet } from '../lib/pixelRenderer';
+import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
 import { drawKoiWoodBench } from '../lib/hiResOutdoorProps';
 import {
   buildEmotePhysicalAction,
@@ -2086,6 +2087,7 @@ export function PixelOutdoorWorld({
   // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
   useEffect(() => {
     let raf = 0;
+    const petFollowMem = createCompanionFollowMemory(-1);
     const loop = (timeMs: number) => {
       const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
       lastFrameMsRef.current = timeMs;
@@ -2250,30 +2252,26 @@ export function PixelOutdoorWorld({
         }
       }
 
-      // Pet trails playfully behind character outdoors while respecting pond & obstacle collisions!
-      if (!isPositionWalkable(pt.x, pt.y, colMap)) {
-        const safePet = findNearestWalkable(pt.x, pt.y, colMap, 120);
-        if (safePet) {
-          pt.x = safePet.x;
-          pt.y = safePet.y;
-        }
-      }
-      const desiredX = av.x + (pt.x <= av.x ? -38 : 38);
-      const desiredY = Math.max(262, Math.min(344, av.y + 4));
-      const pdx = desiredX - pt.x;
-      const pdy = desiredY - pt.y;
-      const pdist = Math.hypot(pdx, pdy);
+      // Pet trails playfully behind character outdoors with Schmitt-trigger hysteresis & speed matching!
       const petExcited = performance.now() < petHeartUntilRef.current;
-      if (pdist > 10) {
-        const petStep = Math.min(pdist, 120 * dtSec);
-        const pres = moveWithCollision(pt.x, pt.y, (pdx / pdist) * petStep, (pdy / pdist) * petStep, colMap);
-        pt.x = pres.x;
-        pt.y = pres.y;
-        pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = pres.moved ? 'walking' : petExcited ? 'happy' : 'idle';
-      } else {
-        pt.state = petExcited ? 'happy' : 'idle';
-      }
+      stepCompanionPetFollow(
+        pt,
+        { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 92 },
+        colMap,
+        petFollowMem,
+        {
+          offsetX: 36,
+          offsetY: 4,
+          yMin: 262,
+          yMax: 344,
+          maxSpeed: 120,
+          dtSec,
+          nowMs: timeMs,
+          idleState: petExcited ? 'happy' : 'idle',
+          usePathfinding: true,
+          gridStep: 10,
+        }
+      );
 
       // Draw crisp 2x HiDPI (1280x720) pixel frame + living micro-ecology & lighting overlay!
       const canvas = canvasRef.current;

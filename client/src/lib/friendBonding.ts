@@ -48,9 +48,9 @@ export interface FriendGiftDef {
 export const FRIEND_GIFTS: readonly FriendGiftDef[] = [
   {
     id: 'warm_tea',
-    label: '🍵 递一杯暖茶',
-    buttonLabel: '🍵 暖茶(免费)',
-    emoji: '🍵',
+    label: '递一杯暖茶',
+    buttonLabel: '暖茶(免费)',
+    emoji: '◆',
     cost: 0,
     bondXp: 15,
     reactionAction: 'sip_tea',
@@ -58,9 +58,9 @@ export const FRIEND_GIFTS: readonly FriendGiftDef[] = [
   },
   {
     id: 'ramen_bowl',
-    label: '🍜 请吃招牌拉面',
-    buttonLabel: '🍜 拉面(10🍯)',
-    emoji: '🍜',
+    label: '请吃招牌拉面',
+    buttonLabel: '拉面(10币)',
+    emoji: '◆',
     cost: 10,
     bondXp: 35,
     reactionAction: 'cheer_joy',
@@ -68,9 +68,9 @@ export const FRIEND_GIFTS: readonly FriendGiftDef[] = [
   },
   {
     id: 'honey_cake',
-    label: '🍰 送手作蜂蜜蛋糕',
-    buttonLabel: '🍰 蛋糕(20🍯)',
-    emoji: '🍰',
+    label: '送手作蜂蜜蛋糕',
+    buttonLabel: '蛋糕(20币)',
+    emoji: '◆',
     cost: 20,
     bondXp: 60,
     reactionAction: 'dance_groove',
@@ -103,22 +103,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'dongdong',
     name: '橙色小狐狸·东东',
     shortName: '东东',
-    emoji: '🦊',
+    emoji: '◆',
     accent: '#f59e0b',
     maxBondTitle: '永恒音律知己',
     maxBondQuote: '「小屋的暖灯、黑胶的旋律，还有和脆脆鲨以及你在小镇并肩走过的每一天，都是我最珍藏的乐章。」',
     giftReplies: {
       warm_tea: [
-        '呜哇，刚好润润嗓子！喝完这杯暖茶待会儿给你们多放两张私藏黑胶唱片～🦊🍵',
-        '热乎乎的茶香配音符耳饰刚好合拍！我顺手也帮脆脆鲨留半杯暖手～🎵🍵',
+        '呜哇，刚好润润嗓子！喝完这杯暖茶待会儿给你们多放两张私藏黑胶唱片～',
+        '热乎乎的茶香配音符耳饰刚好合拍！我顺手也帮脆脆鲨留半杯暖手～',
       ],
       ramen_bowl: [
-        '哇！热气腾腾的招牌豚骨拉面！拉面馆的头汤就是香，快叫脆脆鲨一起分溏心蛋～🍜🦊',
-        '这也太丰盛了吧！嗦一口面条感觉灵感直接满格，今晚小屋派对加演一首！✨🍜',
+        '哇！热气腾腾的招牌豚骨拉面！拉面馆的头汤就是香，快叫脆脆鲨一起分溏心蛋～',
+        '这也太丰盛了吧！嗦一口面条感觉灵感直接满格，今晚小屋派对加演一首！',
       ],
       honey_cake: [
-        '是我最爱的手作蜂蜜蛋糕！！甜度刚刚好，额头上的休止符都要跟着开心跳起舞啦～🍰🎵',
-        '天呐松松软软还带柑橘蜜香！切两大块，一块分给脆脆鲨，一块留给最暖心的你！🦊🍰',
+        '是我最爱的手作蜂蜜蛋糕！！甜度刚刚好，额头上的休止符都要跟着开心跳起舞啦～',
+        '天呐松松软软还带柑橘蜜香！切两大块，一块分给脆脆鲨，一块留给最暖心的你！',
       ],
     },
   },
@@ -126,22 +126,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'cuicuisha',
     name: '深蓝狐狸·脆脆鲨',
     shortName: '脆脆鲨',
-    emoji: '🦈',
+    emoji: '◆',
     accent: '#38bdf8',
     maxBondTitle: '星海贴贴挚爱',
     maxBondQuote: '「耳边的小蓝铃铛每次叮当响，都是因为你在身边呀——以后也要一直牵手逛遍东东的小屋和小镇！」',
     giftReplies: {
       warm_tea: [
-        '嘿嘿，暖呼呼的茶捧在爪心里好舒服呀～右耳的小蓝铃铛都在轻轻晃呢🦈🍵',
-        '刚好有点想喝热饮！喝完暖茶继续窝在小屋沙发上一起贴贴发呆吧～💙🍵',
+        '嘿嘿，暖呼呼的茶捧在爪心里好舒服呀～右耳的小蓝铃铛都在轻轻晃呢',
+        '刚好有点想喝热饮！喝完暖茶继续窝在小屋沙发上一起贴贴发呆吧～',
       ],
       ramen_bowl: [
-        '哇！！是夜市招牌叉烧拉面！热汤香味飘得老远，快跟东东一起趁热嗦光光🍜🦈',
-        '溏心蛋居然还是流心的！太懂我的口味啦，开心得大尾巴都甩出浪花咯～✨🍜',
+        '哇！！是夜市招牌叉烧拉面！热汤香味飘得老远，快跟东东一起趁热嗦光光',
+        '溏心蛋居然还是流心的！太懂我的口味啦，开心得大尾巴都甩出浪花咯～',
       ],
       honey_cake: [
-        '哇啊啊是金闪闪的手作蜂蜜蛋糕！甜甜的奶油沾到鼻梁创可贴上了啦，超幸福～🍰💙',
-        '这也太宠了吧！吃一口感觉整个人都要飘起来转圈圈，今晚海盐牛奶加双倍甜！🦈🍰',
+        '哇啊啊是金闪闪的手作蜂蜜蛋糕！甜甜的奶油沾到鼻梁创可贴上了啦，超幸福～',
+        '这也太宠了吧！吃一口感觉整个人都要飘起来转圈圈，今晚海盐牛奶加双倍甜！',
       ],
     },
   },
@@ -149,22 +149,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'mingsu',
     name: '流云狼·溟溯',
     shortName: '溟溯',
-    emoji: '🐺',
+    emoji: '◆',
     accent: '#facc15',
     maxBondTitle: '深夜拉面铁杆',
     maxBondQuote: '「红 M 帽檐下看过小镇无数晴雨，但最惬意的永远是和你一起逛完夜市、再去吧台并肩嗦一碗滚烫的豚骨面！」',
     giftReplies: {
       warm_tea: [
-        '谢啦！刚吹完晚风喝口暖茶正合适，感觉浑身金白流云纹都暖融融的🐺🍵',
-        '好香的焙茶～顺口解腻，刚好为待会儿去拉面馆加餐热个身！✨🍵',
+        '谢啦！刚吹完晚风喝口暖茶正合适，感觉浑身金白流云纹都暖融融的',
+        '好香的焙茶～顺口解腻，刚好为待会儿去拉面馆加餐热个身！',
       ],
       ramen_bowl: [
-        '好家伙，居然直接端来一碗招牌叉烧豚骨拉面！！这浓汤和笋干，绝对是拉面馆头牌水准，我直接狂喜开嗦！🍜🐺',
-        '你太懂我了！！没有什么烦恼是一碗加蛋招牌拉面解决不了的——再来杯波霸奶茶就封神啦！🧋🍜',
+        '好家伙，居然直接端来一碗招牌叉烧豚骨拉面！！这浓汤和笋干，绝对是拉面馆头牌水准，我直接狂喜开嗦！',
+        '你太懂我了！！没有什么烦恼是一碗加蛋招牌拉面解决不了的——再来杯波霸奶茶就封神啦！',
       ],
       honey_cake: [
-        '哟，手作蜂蜜蛋糕当餐后甜点？蓬松香甜完全不腻，拉面配蛋糕简直双倍快乐，忍不住晃起节拍啦！🍰🐺',
-        '哈哈今天是什么好日子，连蜂蜜蛋糕都安排上了！沾沾流云好运，下次宵夜算我请客！✨🍰',
+        '哟，手作蜂蜜蛋糕当餐后甜点？蓬松香甜完全不腻，拉面配蛋糕简直双倍快乐，忍不住晃起节拍啦！',
+        '哈哈今天是什么好日子，连蜂蜜蛋糕都安排上了！沾沾流云好运，下次宵夜算我请客！',
       ],
     },
   },
@@ -172,22 +172,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'xiaoyu',
     name: '霜翼旅者·萧羽',
     shortName: '萧羽',
-    emoji: '🪽',
+    emoji: '◆',
     accent: '#7dd3fc',
     maxBondTitle: '极光同行旅伴',
     maxBondQuote: '「飞越再多风雪与云海，只要想起东东小镇的灯火与你递来的暖意，霜蓝羽翼就永远有归处的方向。」',
     giftReplies: {
       warm_tea: [
-        '谢谢你的暖茶～微烫的茶气散在冰蓝羽毛边，比极光雪镇的热可可还治愈呢🪽🍵',
-        '旅途歇脚时能喝上一杯温茶，连远行带来的风霜都悄悄融化了❄️🍵',
+        '谢谢你的暖茶～微烫的茶气散在冰蓝羽毛边，比极光雪镇的热可可还治愈呢',
+        '旅途歇脚时能喝上一杯温茶，连远行带来的风霜都悄悄融化了',
       ],
       ramen_bowl: [
-        '哇，热腾腾的招牌拉面！刚从雪镇飞过来正饿着呢，这一口浓汤直接暖到翅膀尖啦🍜🪽',
-        '东东小镇的烟火气果然最迷人～谢谢你请客，吃完这碗面又能轻盈飞跃云端了✨🍜',
+        '哇，热腾腾的招牌拉面！刚从雪镇飞过来正饿着呢，这一口浓汤直接暖到翅膀尖啦',
+        '东东小镇的烟火气果然最迷人～谢谢你请客，吃完这碗面又能轻盈飞跃云端了',
       ],
       honey_cake: [
-        '是带着阳光气息的手作蜂蜜蛋糕！甜甜的香气像极了雪后初晴的晨光，忍不住想振翅转一圈～🍰🪽',
-        '这么精致的蜂蜜蛋糕，我都舍不得一口吃完了……谢谢你总把最温柔的旅途记忆留给我💙🍰',
+        '是带着阳光气息的手作蜂蜜蛋糕！甜甜的香气像极了雪后初晴的晨光，忍不住想振翅转一圈～',
+        '这么精致的蜂蜜蛋糕，我都舍不得一口吃完了……谢谢你总把最温柔的旅途记忆留给我',
       ],
     },
   },
@@ -195,22 +195,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'ramian',
     name: '蓝熊猫·拉面',
     shortName: '拉面',
-    emoji: '🍜',
+    emoji: '◆',
     accent: '#38bdf8',
     maxBondTitle: '沸汤节拍搭档',
     maxBondQuote: '「耳机里的鼓点、滚沸十二小时的豚骨高汤，还有你这个最懂味道的头号铁哥们——拉面馆的灯永远为你留着！」',
     giftReplies: {
       warm_tea: [
-        '哟，谢啦兄弟！颠勺站了一下午，喝口清香暖茶瞬间回血，耳机里的 BGM 都更带劲了🎧🍵',
-        '讲究！热茶正好漱漱口，待会儿试新汤底味觉灵敏度直接拉满🐼🍵',
+        '哟，谢啦兄弟！颠勺站了一下午，喝口清香暖茶瞬间回血，耳机里的 BGM 都更带劲了',
+        '讲究！热茶正好漱漱口，待会儿试新汤底味觉灵敏度直接拉满',
       ],
       ramen_bowl: [
-        '哈哈居然反过来请我吃招牌拉面！让我用异色瞳仔细品鉴下火候——嗯，面条筋道汤头够醇，有两把刷子！🍜⚡',
-        '绝了！平时都是我给大伙下厨，被朋友请吃一碗热乎拉面的感觉原来这么爽，干杯汤勺！🍜🎧',
+        '哈哈居然反过来请我吃招牌拉面！让我用异色瞳仔细品鉴下火候——嗯，面条筋道汤头够醇，有两把刷子！',
+        '绝了！平时都是我给大伙下厨，被朋友请吃一碗热乎拉面的感觉原来这么爽，干杯汤勺！',
       ],
       honey_cake: [
-        '卧槽手作蜂蜜蛋糕？！拉面店忙完宵夜正缺一口甜食续命，护目镜一推直接跟着节拍蹦起来！🍰🐼',
-        '香迷糊了！这蜂蜜焦香太顶了，回头我研发一款限定蜂蜜波霸奶茶专门纪念今天！✨🍰',
+        '卧槽手作蜂蜜蛋糕？！拉面店忙完宵夜正缺一口甜食续命，护目镜一推直接跟着节拍蹦起来！',
+        '香迷糊了！这蜂蜜焦香太顶了，回头我研发一款限定蜂蜜波霸奶茶专门纪念今天！',
       ],
     },
   },
@@ -218,22 +218,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'rf_cui',
     name: '魔导吟游狼·RF崔铭哲',
     shortName: 'RF崔铭哲',
-    emoji: '🔮',
+    emoji: '◆',
     accent: '#60a5fa',
     maxBondTitle: '星弦共鸣知音',
     maxBondQuote: '「聚光灯会熄灭，魔药会用尽，唯独与知音共鸣过的那段星弦旋律，会在每晚的风里轻轻回响。」',
     giftReplies: {
       warm_tea: [
-        '多谢这份暖茶～唱完一曲治愈吟游歌喝一口润喉，连星弦琴音都更清澈了🔮🍵',
-        '淡淡茶香配上星辉微光，此刻正适合放慢节奏，咱们随便聊聊近况吧🎵🍵',
+        '多谢这份暖茶～唱完一曲治愈吟游歌喝一口润喉，连星弦琴音都更清澈了',
+        '淡淡茶香配上星辉微光，此刻正适合放慢节奏，咱们随便聊聊近况吧',
       ],
       ramen_bowl: [
-        '哈哈，魔法铺闭店前能吃上一碗热乎招牌拉面，比任何高阶恢复魔药都管用！多谢款待🍜🔮',
-        '太惬意了！暖胃的豚骨汤下肚，连绕着书架飞的魔法书都兴奋地打起拍子了✨🍜',
+        '哈哈，魔法铺闭店前能吃上一碗热乎招牌拉面，比任何高阶恢复魔药都管用！多谢款待',
+        '太惬意了！暖胃的豚骨汤下肚，连绕着书架飞的魔法书都兴奋地打起拍子了',
       ],
       honey_cake: [
-        '居然是手作蜂蜜蛋糕！金黄光泽宛如浓缩的星露，今晚聚光灯舞台必须为你即兴弹一首欢快舞曲！🍰🎵',
-        '甜而不腻、余韵悠长——这份心意我收进星图手账里啦，来跟着旋律一起摇摆吧🔮🍰',
+        '居然是手作蜂蜜蛋糕！金黄光泽宛如浓缩的星露，今晚聚光灯舞台必须为你即兴弹一首欢快舞曲！',
+        '甜而不腻、余韵悠长——这份心意我收进星图手账里啦，来跟着旋律一起摇摆吧',
       ],
     },
   },
@@ -241,22 +241,22 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     id: 'lingxun',
     name: '风系龙·凌巽 (0x)',
     shortName: '凌巽',
-    emoji: '🐉',
+    emoji: '◆',
     accent: '#38bdf8',
     maxBondTitle: '风语微醺挚友',
     maxBondQuote: '「清风无拘，代码随心；交完委托回酒馆时，知道吧台边有你这位聊得来、懂分寸的老友，便是最自在的好时光。」',
     giftReplies: {
       warm_tea: [
-        '谢了。刚写完一段小工具顺便吹吹风，这杯暖茶温度拿捏得刚好，喝着很舒服🐉🍵',
-        '偶尔把麦芽酒换成热茶歇歇也不错，轻松坐会儿聊两句挺自在的🌬️🍵',
+        '谢了。刚写完一段小工具顺便吹吹风，这杯暖茶温度拿捏得刚好，喝着很舒服',
+        '偶尔把麦芽酒换成热茶歇歇也不错，轻松坐会儿聊两句挺自在的',
       ],
       ramen_bowl: [
-        '哟，拉面馆的招牌豚骨？探店雷达瞬间响了——这碗汤底确实扎实，谢你请客，回头请你喝风薄荷特调🍜🐉',
-        '干完悬赏委托正想找顿硬核宵夜，这碗拉面来得太及时了，满分探店体验！⚔️🍜',
+        '哟，拉面馆的招牌豚骨？探店雷达瞬间响了——这碗汤底确实扎实，谢你请客，回头请你喝风薄荷特调',
+        '干完悬赏委托正想找顿硬核宵夜，这碗拉面来得太及时了，满分探店体验！',
       ],
       honey_cake: [
-        '手作蜂蜜蛋糕啊，火候和甜度都调得很稳嘛——难得情绪高涨一回，跟着酒馆音乐晃两步庆祝下🍰🐉',
-        '平时我挺挑嘴的，但这块蜂蜜蛋糕确实惊艳，记进我的美食探店 S 级清单了✨🍰',
+        '手作蜂蜜蛋糕啊，火候和甜度都调得很稳嘛——难得情绪高涨一回，跟着酒馆音乐晃两步庆祝下',
+        '平时我挺挑嘴的，但这块蜂蜜蛋糕确实惊艳，记进我的美食探店 S 级清单了',
       ],
     },
   },
@@ -551,7 +551,7 @@ export function giveFriendGift(
   if (gift.cost > 0 && currentCoins < gift.cost) {
     return {
       ok: false,
-      error: `蜜罐币不足（需要 ${gift.cost} 🍯，当前 ${currentCoins} 🍯）`,
+      error: `蜜罐币不足（需要 ${gift.cost} 蜂蜜币，当前 ${currentCoins} 蜂蜜币）`,
       replyText: '',
       reactionAction: gift.reactionAction,
       leveledUp: false,
@@ -586,9 +586,9 @@ export function giveFriendGift(
   const replyPool = profile.giftReplies[giftId];
   const baseReply = replyPool[prev.giftsGiven % replyPool.length] ?? replyPool[0];
   const replyText = reachedMaxNow
-    ? `${baseReply} ✨【羁绊满级 Lv.5 · 解锁金色称号「${profile.maxBondTitle}」】${profile.maxBondQuote}`
+    ? `${baseReply} 【羁绊满级 Lv.5 · 解锁金色称号「${profile.maxBondTitle}」】${profile.maxBondQuote}`
     : leveledUp
-      ? `${baseReply} ✨（与${profile.shortName}的羁绊提升至 Lv.${nextLevelInfo.level}！）`
+      ? `${baseReply} （与${profile.shortName}的羁绊提升至 Lv.${nextLevelInfo.level}！）`
       : baseReply;
 
   return {

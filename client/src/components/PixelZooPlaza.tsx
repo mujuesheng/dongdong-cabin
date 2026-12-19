@@ -12,6 +12,11 @@ import {
   type WalkPoint,
   type ZoneCollisionMap,
 } from '../lib/collision';
+import {
+  createCompanionFollowMemory,
+  stepCompanionPetFollow,
+  type CompanionPetActor,
+} from '../lib/companionFollow';
 import { drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
 import {
   applyPixelcoreSceneLighting,
@@ -1384,6 +1389,13 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   useEffect(() => {
     let rafId = 0;
     let last = performance.now();
+    const petFollowMem = createCompanionFollowMemory(-1);
+    const petActor: CompanionPetActor = {
+      x: liveRef.current.petX,
+      y: liveRef.current.petY,
+      facing: liveRef.current.petFacing,
+      state: liveRef.current.petState,
+    };
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
@@ -1474,64 +1486,31 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         s.walking = false;
       }
 
-      // 2. Smooth 2D collision-safe companion pet follow
-      const rawPetX = s.playerX + (s.facing === 'right' ? -28 : 28);
-      const rawPetY = s.playerY + 5;
-      const petGoal = isPositionWalkable(rawPetX, rawPetY, ZOO_PLAZA_COLLISION)
-        ? { x: rawPetX, y: rawPetY }
-        : findNearestWalkable(rawPetX, rawPetY, ZOO_PLAZA_COLLISION, 64) ??
-          findNearestWalkable(s.playerX, s.playerY, ZOO_PLAZA_COLLISION, 80) ?? {
-            x: s.petX,
-            y: s.petY,
-          };
-      const pdx = petGoal.x - s.petX;
-      const pdy = petGoal.y - s.petY;
-      const pdist = Math.hypot(pdx, pdy);
-      if (pdist > 10) {
-        const pStep = Math.min(pdist, 108 * dt);
-        let pMoved = moveWithCollision(
-          s.petX,
-          s.petY,
-          (pdx / pdist) * pStep,
-          (pdy / pdist) * pStep,
-          ZOO_PLAZA_COLLISION
-        );
-        if (!pMoved.moved && pdist > 16) {
-          const petPath = computeWalkPath(
-            s.petX,
-            s.petY,
-            petGoal.x,
-            petGoal.y,
-            ZOO_PLAZA_COLLISION,
-            10
-          );
-          if (petPath.length > 0) {
-            const wdx = petPath[0]!.x - s.petX;
-            const wdy = petPath[0]!.y - s.petY;
-            const wdist = Math.hypot(wdx, wdy) || 1;
-            pMoved = moveWithCollision(
-              s.petX,
-              s.petY,
-              (wdx / wdist) * Math.min(wdist, pStep),
-              (wdy / wdist) * Math.min(wdist, pStep),
-              ZOO_PLAZA_COLLISION
-            );
-          }
+      // 2. Smooth 2D collision-safe companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
+      petActor.x = s.petX;
+      petActor.y = s.petY;
+      petActor.facing = s.petFacing;
+      petActor.state = s.petState;
+      stepCompanionPetFollow(
+        petActor,
+        { x: s.playerX, y: s.playerY, facing: s.facing, moving: s.walking, speed: 92 },
+        ZOO_PLAZA_COLLISION,
+        petFollowMem,
+        {
+          offsetX: 28,
+          offsetY: 5,
+          maxSpeed: 108,
+          dtSec: dt,
+          nowMs: now,
+          idleState: 'idle',
+          usePathfinding: true,
+          gridStep: 10,
         }
-        s.petX = pMoved.x;
-        s.petY = pMoved.y;
-        s.petFacing = pdx < 0 ? 'left' : 'right';
-        s.petState = pMoved.moved ? 'walking' : 'idle';
-      } else {
-        if (!isPositionWalkable(s.petX, s.petY, ZOO_PLAZA_COLLISION)) {
-          const safe = findNearestWalkable(s.petX, s.petY, ZOO_PLAZA_COLLISION, 60);
-          if (safe) {
-            s.petX = safe.x;
-            s.petY = safe.y;
-          }
-        }
-        s.petState = 'idle';
-      }
+      );
+      s.petX = petActor.x;
+      s.petY = petActor.y;
+      s.petFacing = petActor.facing;
+      s.petState = petActor.state === 'walking' ? 'walking' : 'idle';
 
       const canvas = canvasRef.current;
       if (canvas) {

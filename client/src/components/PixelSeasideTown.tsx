@@ -13,6 +13,7 @@ import {
   moveWithCollision,
   type WalkPoint,
 } from '../lib/collision';
+import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
 import {
   SEASIDE_CAFE_MAX_REWARDED_PER_DAY,
   SEASIDE_COLLISION,
@@ -1010,6 +1011,7 @@ export function PixelSeasideTown({
     let rafId = 0;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
+    const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
@@ -1150,54 +1152,23 @@ export function PixelSeasideTown({
         soundEngine.playFootstep(footSurface);
       }
 
-      // Smooth collision-aware companion pet follow (never walks through waves, umbrella, or café tables!)
-      const rawPetX = av.x + (av.facing === 'right' ? -26 : 26);
-      const rawPetY = av.y + 4;
-      const petGoal = isPositionWalkable(rawPetX, rawPetY, SEASIDE_COLLISION)
-        ? { x: rawPetX, y: rawPetY }
-        : findNearestWalkable(rawPetX, rawPetY, SEASIDE_COLLISION, 64) ??
-          findNearestWalkable(av.x, av.y, SEASIDE_COLLISION, 80) ?? { x: pt.x, y: pt.y };
-      const pdx = petGoal.x - pt.x;
-      const pdy = petGoal.y - pt.y;
-      const pdist = Math.hypot(pdx, pdy);
-      if (pdist > 10) {
-        const pStep = Math.min(pdist, 92 * dt);
-        let pMoved = moveWithCollision(
-          pt.x,
-          pt.y,
-          (pdx / pdist) * pStep,
-          (pdy / pdist) * pStep,
-          SEASIDE_COLLISION
-        );
-        if (!pMoved.moved && pdist > 16) {
-          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, SEASIDE_COLLISION, 10);
-          if (petPath.length > 0) {
-            const wdx = petPath[0].x - pt.x;
-            const wdy = petPath[0].y - pt.y;
-            const wdist = Math.hypot(wdx, wdy) || 1;
-            pMoved = moveWithCollision(
-              pt.x,
-              pt.y,
-              (wdx / wdist) * Math.min(wdist, pStep),
-              (wdy / wdist) * Math.min(wdist, pStep),
-              SEASIDE_COLLISION
-            );
-          }
+      // Smooth collision-aware companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
+      stepCompanionPetFollow(
+        pt,
+        { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 84 },
+        SEASIDE_COLLISION,
+        petFollowMem,
+        {
+          offsetX: 26,
+          offsetY: 4,
+          maxSpeed: 96,
+          dtSec: dt,
+          nowMs: now,
+          idleState: petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle',
+          usePathfinding: true,
+          gridStep: 10,
         }
-        pt.x = pMoved.x;
-        pt.y = pMoved.y;
-        pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = pMoved.moved ? 'walking' : 'idle';
-      } else {
-        if (!isPositionWalkable(pt.x, pt.y, SEASIDE_COLLISION)) {
-          const safe = findNearestWalkable(pt.x, pt.y, SEASIDE_COLLISION, 60);
-          if (safe) {
-            pt.x = safe.x;
-            pt.y = safe.y;
-          }
-        }
-        pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-      }
+      );
 
       // Periodic proximity check for tag highlight
       nearCheckAccum += dt;

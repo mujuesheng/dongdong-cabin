@@ -39,6 +39,8 @@ export interface MainStoryTrackerHudProps {
   hidden?: boolean;
   /** Suppress both tracker HUD and Welcome Card while Title Screen is open. */
   suppressed?: boolean;
+  /** Default to compact 1-line collapsed pill inside indoor rooms so door/bookshelf hotspots stay unobstructed. */
+  compactIndoor?: boolean;
 }
 
 function detectTitleScreenOpen(): boolean {
@@ -98,12 +100,15 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   onOpenGuide,
   hidden = false,
   suppressed = false,
+  compactIndoor = false,
 }) => {
   const [storyState, setStoryState] = useState<MainStorySaveState>(() =>
     loadMainStoryState(),
   );
   const [, setSyncTick] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed());
+  const [indoorExpanded, setIndoorExpanded] = useState<boolean>(false);
+  const effectiveCollapsed = compactIndoor ? !indoorExpanded : collapsed;
   const [titleScreenActive, setTitleScreenActive] = useState<boolean>(() =>
     detectTitleScreenOpen(),
   );
@@ -161,8 +166,18 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     };
   }, [refreshState]);
 
+  useEffect(() => {
+    if (!compactIndoor) {
+      setIndoorExpanded(false);
+    }
+  }, [compactIndoor, currentZone]);
+
   const handleToggleCollapsed = () => {
     soundEngine.playClick();
+    if (compactIndoor) {
+      setIndoorExpanded((prev) => !prev);
+      return;
+    }
     setCollapsed((prev) => {
       const next = !prev;
       try {
@@ -273,7 +288,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           data-px-theme="cabin"
           className="fixed top-[58px] left-2.5 z-20 select-none [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
         >
-          {collapsed ? (
+          {effectiveCollapsed ? (
             <button
               type="button"
               onClick={handleToggleCollapsed}

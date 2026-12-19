@@ -11,6 +11,7 @@ import {
   moveWithCollision,
   type WalkPoint,
 } from '../lib/collision';
+import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
 import {
   BUILDING_INTERIOR_COLLISIONS,
   BUILDING_INTERIOR_HOTSPOTS,
@@ -476,10 +477,10 @@ export function PixelBuildingInterior({
           facing: facingNpc,
           startedAt: now,
           durationMs: 760,
-          label: `${npc.emoji} 与${npc.shortName}挥手打招呼`,
+          label: `与${npc.shortName}挥手打招呼`,
           propId: npc.id,
         });
-        vfxRef.current.spawnHeartBurst(npc.x, npc.y - 16, 7, `${npc.emoji} ${npc.shortName}：欢迎光临～`);
+        vfxRef.current.spawnHeartBurst(npc.x, npc.y - 16, 7, `${npc.shortName}：欢迎光临～`);
         koiRef.current?.burst(npc.x / INTERIOR_W, (npc.y - 20) / INTERIOR_H, npc.accent, {
           count: 14,
           withPaw: true,
@@ -489,7 +490,7 @@ export function PixelBuildingInterior({
         setCoins(gift.coinsTotal);
         if (gift.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnSparkBurst(npc.x, npc.y - 26, '#fde047', 12, `🍯 +${gift.coinsEarned} 问候见面礼！`);
+          vfxRef.current.spawnSparkBurst(npc.x, npc.y - 26, '#fde047', 12, `蜂蜜币 +${gift.coinsEarned} 问候见面礼！`);
         }
 
         const prevCursor = npcLineCursorRef.current[npc.id] ?? -1;
@@ -521,10 +522,10 @@ export function PixelBuildingInterior({
             y: 258,
             facing: 'right',
             startedAt: now,
-            label: '🌾 坐软绵绵干草垛小憩',
+            label: '坐软绵绵干草垛小憩',
             propId: 'hayBale',
           });
-          vfxRef.current.spawnSparkBurst(96, 236, '#facc15', 10, '🌾 软绵绵的干草散发太阳香气～');
+          vfxRef.current.spawnSparkBurst(96, 236, '#facc15', 10, '软绵绵的干草散发太阳香气～');
           return;
         }
         if (spot.id === 'milkBucket') {
@@ -538,12 +539,12 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 900,
-            label: '🥛 挤鲜奶与手打奶油中！',
+            label: '挤鲜奶与手打奶油中！',
             propId: 'milkBucket',
           });
           const pill = res.granted
-            ? `🥛 鲜奶奶油打好啦！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-            : '🥛 香浓奶油打好啦！（今日奖励已领完）';
+            ? `鲜奶奶油打好啦！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            : '香浓奶油打好啦！（今日奖励已领完）';
           vfxRef.current.spawnSparkBurst(548, 224, '#e0f2fe', 14, pill);
           if (res.granted) {
             koiRef.current?.burst(548 / INTERIOR_W, 224 / INTERIOR_H, '#fde047', { count: 16 });
@@ -559,10 +560,10 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 850,
-            label: '🐮 摸摸黑白花牛与小绵羊',
+            label: '摸摸黑白花牛与小绵羊',
             propId: 'barnCow',
           });
-          vfxRef.current.spawnHeartBurst(246, 184, 10, '🐮 哞～🐑 咩～开心甩尾巴！');
+          vfxRef.current.spawnHeartBurst(246, 184, 10, '哞～ 咩～开心甩尾巴！');
           return;
         }
       }
@@ -579,12 +580,12 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 920,
-            label: '⚙️ 推动青石磨盘研磨金小麦！',
+            label: '推动青石磨盘研磨金小麦！',
             propId: 'millstone',
           });
           const pill = res.granted
-            ? `🌾 磨出香喷喷金面粉！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-            : '🌾 石磨轰隆转动，麦香四溢！（今日奖励已领完）';
+            ? `磨出香喷喷金面粉！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            : '石磨轰隆转动，麦香四溢！（今日奖励已领完）';
           vfxRef.current.spawnSparkBurst(228, 218, '#fde047', 16, pill);
           if (res.granted) {
             koiRef.current?.burst(228 / INTERIOR_W, 218 / INTERIOR_H, '#facc15', { count: 18 });
@@ -599,10 +600,10 @@ export function PixelBuildingInterior({
             y: 234,
             facing: 'right',
             startedAt: now,
-            label: '🪟 凭窗远眺绒谷田野与旋转风帆',
+            label: '凭窗远眺绒谷田野与旋转风帆',
             propId: 'lookoutWindow',
           });
-          vfxRef.current.spawnFeedbackPill(388, 174, '🌬️ 清风拂面，满目绒谷翠野～', '#7dd3fc');
+          vfxRef.current.spawnFeedbackPill(388, 174, '清风拂面，满目绒谷翠野～', '#7dd3fc');
           return;
         }
         if (spot.id === 'millBench') {
@@ -613,10 +614,10 @@ export function PixelBuildingInterior({
             y: 282,
             facing: 'right',
             startedAt: now,
-            label: '🪑 坐面粉袋旁长凳听齿轮滴答',
+            label: '坐面粉袋旁长凳听齿轮滴答',
             propId: 'millBench',
           });
-          vfxRef.current.spawnFeedbackPill(98, 240, '⚙️ 咔哒、咔哒……齿轮节拍好解压～', '#fde047');
+          vfxRef.current.spawnFeedbackPill(98, 240, '咔哒、咔哒……齿轮节拍好解压～', '#fde047');
           return;
         }
       }
@@ -630,11 +631,11 @@ export function PixelBuildingInterior({
             y: 272,
             facing: 'right',
             startedAt: now,
-            label: '📖 坐进课桌静心温习功课',
-            secondaryLabel: onTriggerSpecial ? '📖 重温学园副本' : undefined,
+            label: '坐进课桌静心温习功课',
+            secondaryLabel: onTriggerSpecial ? '重温学园副本' : undefined,
             propId: 'studentDesk',
           });
-          vfxRef.current.spawnFeedbackPill(286, 232, '✏️ 翻开笔记，午后自习专注力 +100%！', '#7dd3fc');
+          vfxRef.current.spawnFeedbackPill(286, 232, '翻开笔记，午后自习专注力 +100%！', '#7dd3fc');
           return;
         }
         if (spot.id === 'chalkboard') {
@@ -647,10 +648,10 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 850,
-            label: '🖍️ 在黑板画一只小狐狸简笔画！',
+            label: '在黑板画一只小狐狸简笔画！',
             propId: 'chalkboard',
           });
-          vfxRef.current.spawnSparkBurst(368, 144, '#fef08a', 14, '🦊 嚓嚓～黑板角落多了一只可爱小狐狸！');
+          vfxRef.current.spawnSparkBurst(368, 144, '#fef08a', 14, '嚓嚓～黑板角落多了一只可爱小狐狸！');
           return;
         }
         if (spot.id === 'waterDispenser') {
@@ -661,11 +662,11 @@ export function PixelBuildingInterior({
             y: 244,
             facing: 'left',
             startedAt: now,
-            label: '💧 接一杯温开水润润喉',
+            label: '接一杯温开水润润喉',
             propId: 'waterDispenser',
             cupColor: '#e0f2fe',
           });
-          vfxRef.current.spawnFeedbackPill(484, 204, '💧 咕噜咕噜～课间补充水分真舒服！', '#67e8f9');
+          vfxRef.current.spawnFeedbackPill(484, 204, '咕噜咕噜～课间补充水分真舒服！', '#67e8f9');
           return;
         }
       }
@@ -679,11 +680,11 @@ export function PixelBuildingInterior({
             y: 282,
             facing: 'right',
             startedAt: now,
-            label: '🛋️ 落座晶辉大堂丝绒沙发',
-            secondaryLabel: onTriggerSpecial ? '🎬 进入昭盛剧情' : undefined,
+            label: '落座晶辉大堂丝绒沙发',
+            secondaryLabel: onTriggerSpecial ? '进入昭盛剧情' : undefined,
             propId: 'velvetSofa',
           });
-          vfxRef.current.spawnFeedbackPill(98, 240, '✨ 水晶吊灯光影轻拂，从容优雅～', '#e9d5ff');
+          vfxRef.current.spawnFeedbackPill(98, 240, '水晶吊灯光影轻拂，从容优雅～', '#e9d5ff');
           return;
         }
         if (spot.id === 'espressoBar') {
@@ -694,11 +695,11 @@ export function PixelBuildingInterior({
             y: 274,
             facing: 'right',
             startedAt: now,
-            label: '☕ 品尝现磨黑巧美式咖啡',
+            label: '品尝现磨黑巧美式咖啡',
             propId: 'espressoBar',
             cupColor: '#451a03',
           });
-          vfxRef.current.spawnFeedbackPill(486, 232, '☕ 丝滑微苦带黑巧回甘，精神焕发！', '#fde68a');
+          vfxRef.current.spawnFeedbackPill(486, 232, '丝滑微苦带黑巧回甘，精神焕发！', '#fde68a');
           return;
         }
         if (spot.id === 'holoCrest') {
@@ -710,10 +711,10 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 850,
-            label: '💠 轻触全息集团徽章底座！',
+            label: '轻触全息集团徽章底座！',
             propId: 'holoCrest',
           });
-          vfxRef.current.spawnSparkBurst(320, 214, '#38bdf8', 16, '💠 青金全息星芒绚丽绽放！');
+          vfxRef.current.spawnSparkBurst(320, 214, '#38bdf8', 16, '青金全息星芒绚丽绽放！');
           koiRef.current?.burst(320 / INTERIOR_W, 214 / INTERIOR_H, '#38bdf8', { count: 16 });
           return;
         }
@@ -730,13 +731,13 @@ export function PixelBuildingInterior({
             y: 260,
             facing: 'right',
             startedAt: now,
-            label: '☕ 吧台细品海盐焦糖拿铁',
+            label: '吧台细品海盐焦糖拿铁',
             propId: 'cafeStool',
             cupColor: '#fef3c7',
           });
           const pill = res.granted
-            ? `☕ 海盐焦糖拿铁真治愈！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-            : '☕ 绵密奶泡配窗外海浪，太惬意啦～';
+            ? `海盐焦糖拿铁真治愈！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            : '绵密奶泡配窗外海浪，太惬意啦～';
           vfxRef.current.spawnFeedbackPill(144, 218, pill, '#7dd3fc');
           if (res.granted) {
             koiRef.current?.burst(144 / INTERIOR_W, 238 / INTERIOR_H, '#22d3ee', { count: 16 });
@@ -751,10 +752,10 @@ export function PixelBuildingInterior({
             y: 274,
             facing: 'right',
             startedAt: now,
-            label: '🎵 伴着海风爵士黑胶轻松摇摆',
+            label: '伴着海风爵士黑胶轻松摇摆',
             propId: 'cafeVinyl',
           });
-          vfxRef.current.spawnFeedbackPill(496, 224, '🎷 慵懒海岸爵士响起，跟着节拍摇摆～', '#f472b6');
+          vfxRef.current.spawnFeedbackPill(496, 224, '慵懒海岸爵士响起，跟着节拍摇摆～', '#f472b6');
           return;
         }
         if (spot.id === 'pastryCase') {
@@ -766,10 +767,10 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 850,
-            label: '🥐 闻一闻刚出炉的黄油可颂',
+            label: '闻一闻刚出炉的黄油可颂',
             propId: 'pastryCase',
           });
-          vfxRef.current.spawnSparkBurst(302, 194, '#fbbf24', 14, '🥐 酥脆黄油与浆果挞香气扑鼻而来✨');
+          vfxRef.current.spawnSparkBurst(302, 194, '#fbbf24', 14, '酥脆黄油与浆果挞香气扑鼻而来');
           return;
         }
       }
@@ -783,10 +784,10 @@ export function PixelBuildingInterior({
             y: 278,
             facing: 'right',
             startedAt: now,
-            label: '🪑 坐灯塔守夜扶手椅听海涛',
+            label: '坐灯塔守夜扶手椅听海涛',
             propId: 'keeperChair',
           });
-          vfxRef.current.spawnFeedbackPill(96, 236, '🌊 提灯暖光摇曳，听远海潮汐声～', '#fda4af');
+          vfxRef.current.spawnFeedbackPill(96, 236, '提灯暖光摇曳，听远海潮汐声～', '#fda4af');
           return;
         }
         if (spot.id === 'lighthouseTelescope') {
@@ -797,10 +798,10 @@ export function PixelBuildingInterior({
             y: 236,
             facing: 'left',
             startedAt: now,
-            label: '🔭 透过黄铜望远镜眺望雾海航线',
+            label: '透过黄铜望远镜眺望雾海航线',
             propId: 'lighthouseTelescope',
           });
-          vfxRef.current.spawnSparkBurst(210, 174, '#7dd3fc', 12, '🔭 雾海深处闪过一抹金色航标微光✨');
+          vfxRef.current.spawnSparkBurst(210, 174, '#7dd3fc', 12, '雾海深处闪过一抹金色航标微光');
           return;
         }
         if (spot.id === 'nauticalTable') {
@@ -812,10 +813,10 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 720,
-            label: '🧭 翻阅《雾海守夜人航海志》',
+            label: '翻阅《雾海守夜人航海志》',
             propId: 'nauticalTable',
           });
-          vfxRef.current.spawnSparkBurst(356, 244, '#fde047', 16, '🧭 泛黄海图泛起星穹金辉！');
+          vfxRef.current.spawnSparkBurst(356, 244, '#fde047', 16, '泛黄海图泛起星穹金辉！');
           pendingDialogTimerRef.current = window.setTimeout(() => {
             pendingDialogTimerRef.current = null;
             setLogbookModalOpen(true);
@@ -834,12 +835,12 @@ export function PixelBuildingInterior({
             y: 274,
             facing: 'right',
             startedAt: now,
-            label: '🔥 铁炉烤手煮热汤',
+            label: '铁炉烤手煮热汤',
             propId: 'bunkerStove',
           });
           const pill = res.granted
-            ? `🍲 铜壶热汤暖进心坎！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-            : '🔥 铸铁炉火噼啪作响，双手暖烘烘～';
+            ? `铜壶热汤暖进心坎！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            : '铸铁炉火噼啪作响，双手暖烘烘～';
           vfxRef.current.spawnSparkBurst(534, 224, '#fb923c', 14, pill);
           if (res.granted) {
             koiRef.current?.burst(534 / INTERIOR_W, 224 / INTERIOR_H, '#fb923c', { count: 16 });
@@ -854,11 +855,11 @@ export function PixelBuildingInterior({
             y: 238,
             facing: 'right',
             startedAt: now,
-            label: '📡 检查外围警戒雷达',
-            secondaryLabel: onTriggerSpecial ? '🛡️ 进入末世剧情' : undefined,
+            label: '检查外围警戒雷达',
+            secondaryLabel: onTriggerSpecial ? '进入末世剧情' : undefined,
             propId: 'radarMonitor',
           });
-          vfxRef.current.spawnSparkBurst(292, 146, '#34d399', 16, '📡 警戒雷达扫描正常，太阳能蓄电满格！');
+          vfxRef.current.spawnSparkBurst(292, 146, '#34d399', 16, '警戒雷达扫描正常，太阳能蓄电满格！');
           koiRef.current?.burst(292 / INTERIOR_W, 146 / INTERIOR_H, '#34d399', { count: 16 });
           return;
         }
@@ -870,10 +871,10 @@ export function PixelBuildingInterior({
             y: 278,
             facing: 'right',
             startedAt: now,
-            label: '🛋️ 坐毛毯长凳整理物资清单',
+            label: '坐毛毯长凳整理物资清单',
             propId: 'bunkerBench',
           });
-          vfxRef.current.spawnFeedbackPill(104, 236, '📋 桃子罐头与净水齐备，安全感满满～', '#a7f3d0');
+          vfxRef.current.spawnFeedbackPill(104, 236, '桃子罐头与净水齐备，安全感满满～', '#a7f3d0');
           return;
         }
       }
@@ -889,13 +890,13 @@ export function PixelBuildingInterior({
             y: 260,
             facing: 'right',
             startedAt: now,
-            label: '🍜 吧台嗦热腾腾豚骨拉面',
+            label: '吧台嗦热腾腾豚骨拉面',
             propId: 'ramenStool',
             cupColor: '#fef3c7',
           });
           const pill = res.granted
-            ? `🍜 豚骨浓汤配溏心蛋太香啦！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-            : '🍜 热腾腾的豚骨拉面暖胃又治愈～';
+            ? `豚骨浓汤配溏心蛋太香啦！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            : '热腾腾的豚骨拉面暖胃又治愈～';
           vfxRef.current.spawnFeedbackPill(152, 218, pill, '#fde68a');
           if (res.granted) {
             koiRef.current?.burst(152 / INTERIOR_W, 238 / INTERIOR_H, '#fb923c', { count: 16 });
@@ -911,10 +912,10 @@ export function PixelBuildingInterior({
             facing: 'right',
             startedAt: now,
             durationMs: 880,
-            label: '🧋 摇一杯黑糖波霸珍珠奶茶！',
+            label: '摇一杯黑糖波霸珍珠奶茶！',
             propId: 'bobaCounter',
           });
-          vfxRef.current.spawnSparkBurst(336, 194, '#f59e0b', 16, '🧋 沙沙摇匀！琥珀黑糖波霸奶茶出杯✨');
+          vfxRef.current.spawnSparkBurst(336, 194, '#f59e0b', 16, '沙沙摇匀！琥珀黑糖波霸奶茶出杯');
           koiRef.current?.burst(336 / INTERIOR_W, 194 / INTERIOR_H, '#fbbf24', { count: 16 });
           return;
         }
@@ -926,10 +927,10 @@ export function PixelBuildingInterior({
             y: 274,
             facing: 'right',
             startedAt: now,
-            label: '🎵 听着夜市轻音乐随节拍摇摆',
+            label: '听着夜市轻音乐随节拍摇摆',
             propId: 'lanternCorner',
           });
-          vfxRef.current.spawnFeedbackPill(492, 224, '🏮 红灯笼轻晃配夜市旋律，心情飞扬～', '#f472b6');
+          vfxRef.current.spawnFeedbackPill(492, 224, '红灯笼轻晃配夜市旋律，心情飞扬～', '#f472b6');
           return;
         }
       }
@@ -938,15 +939,15 @@ export function PixelBuildingInterior({
         if (spot.id === 'magicCounter') {
           soundEngine.playMagicSparkle();
           setMagicShopModalTab('shop');
-          vfxRef.current.spawnSparkBurst(118, 184, '#60a5fa', 16, '🔮 翻开星弦魔法小物清单✨');
+          vfxRef.current.spawnSparkBurst(118, 184, '#60a5fa', 16, '翻开星弦魔法小物清单');
           return;
         }
         if (spot.id === 'fortuneOrb') {
           soundEngine.playMagicSparkle();
           const fortunes = [
-            '🔮 水晶球闪耀蓝金星芒：「今日大吉！冒险爆率与心情双丰收✨」',
-            '🔮 星尘缓缓聚成狼耳轮廓：「温柔的旋律会为你挡去所有小烦恼🎵」',
-            '🔮 球心浮现一朵翠绿幸运草：「今天适合逛夜市、泡温泉和交新朋友🍀」',
+            '水晶球闪耀蓝金星芒：「今日大吉！冒险爆率与心情双丰收」',
+            '星尘缓缓聚成狼耳轮廓：「温柔的旋律会为你挡去所有小烦恼」',
+            '球心浮现一朵翠绿幸运草：「今天适合逛夜市、泡温泉和交新朋友」',
           ];
           const msg = fortunes[Math.floor(now / 137) % fortunes.length]!;
           vfxRef.current.spawnSparkBurst(518, 182, '#c084fc', 18, msg);
@@ -961,11 +962,11 @@ export function PixelBuildingInterior({
             y: 284,
             facing: 'right',
             startedAt: now,
-            label: '🎵 在聚光灯舞台前聆听 RF崔铭哲 治愈弹唱',
+            label: '在聚光灯舞台前聆听 RF崔铭哲 治愈弹唱',
             propId: 'bardStage',
           });
           setMagicShopModalTab('bard');
-          vfxRef.current.spawnSparkBurst(320, 212, '#34d399', 22, '🎵 聚光灯亮起，找 RF崔铭哲 切换吟唱曲吧💚');
+          vfxRef.current.spawnSparkBurst(320, 212, '#34d399', 22, '聚光灯亮起，找 RF崔铭哲 切换吟唱曲吧');
           koiRef.current?.burst(320 / INTERIOR_W, 212 / INTERIOR_H, '#34d399', { count: 24 });
           return;
         }
@@ -980,11 +981,11 @@ export function PixelBuildingInterior({
             y: 262,
             facing: 'right',
             startedAt: now,
-            label: '🍺 在风语橡木吧台品饮风薄荷麦芽酒',
+            label: '在风语橡木吧台品饮风薄荷麦芽酒',
             propId: 'tavernBar',
             cupColor: '#2dd4bf',
           });
-          vfxRef.current.spawnSparkBurst(224, 214, '#2dd4bf', 14, '🍺 冰爽风薄荷麦芽酒满杯！微醺好惬意～');
+          vfxRef.current.spawnSparkBurst(224, 214, '#2dd4bf', 14, '冰爽风薄荷麦芽酒满杯！微醺好惬意～');
           return;
         }
         if (spot.id === 'tavernHearth') {
@@ -995,10 +996,10 @@ export function PixelBuildingInterior({
             y: 266,
             facing: 'left',
             startedAt: now,
-            label: '🔥 在风语酒馆石砌壁炉前暖手',
+            label: '在风语酒馆石砌壁炉前暖手',
             propId: 'tavernHearth',
           });
-          vfxRef.current.spawnWarmEmbers(84, 218, 12, '🔥 暖炉噼啪作响，酒馆里暖烘烘的～');
+          vfxRef.current.spawnWarmEmbers(84, 218, 12, '暖炉噼啪作响，酒馆里暖烘烘的～');
           return;
         }
         if (spot.id === 'tavernTable') {
@@ -1009,22 +1010,22 @@ export function PixelBuildingInterior({
             y: 298,
             facing: 'right',
             startedAt: now,
-            label: '🪑 落座烛光橡木酒桌小憩',
+            label: '落座烛光橡木酒桌小憩',
             propId: 'tavernTable',
           });
-          vfxRef.current.spawnFeedbackPill(368, 258, '🪑 听着酒馆风铃与欢笑声歇歇脚～', '#fde047');
+          vfxRef.current.spawnFeedbackPill(368, 258, '听着酒馆风铃与欢笑声歇歇脚～', '#fde047');
           return;
         }
         if (spot.id === 'tavernGacha') {
           soundEngine.playGachaCrank();
           setTavernGachaOpen(true);
-          vfxRef.current.spawnSparkBurst(439, 198, '#fbbf24', 14, '✨ 转动酒馆角落的幸运扭蛋机！');
+          vfxRef.current.spawnSparkBurst(439, 198, '#fbbf24', 14, '转动酒馆角落的幸运扭蛋机！');
           return;
         }
         if (spot.id === 'tavernBoard') {
           soundEngine.playBountyStamp();
           setTavernBoardOpen(true);
-          vfxRef.current.spawnSparkBurst(548, 166, '#2dd4bf', 14, '📜 展开凌巽的冒险者委托板 & 活态客簿！');
+          vfxRef.current.spawnSparkBurst(548, 166, '#2dd4bf', 14, '展开凌巽的冒险者委托板 & 活态客簿！');
           return;
         }
       }
@@ -1130,6 +1131,7 @@ export function PixelBuildingInterior({
     let rafId = 0;
     let lastTs = performance.now();
     let nearAccum = 0;
+    const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
@@ -1232,89 +1234,24 @@ export function PixelBuildingInterior({
         soundEngine.playFootstep('wood');
       }
 
-      // Smooth collision-aware companion pet follow (never clips through furniture or walls)
-      if (!isPositionWalkable(pt.x, pt.y, curCol)) {
-        const escapedPet = findNearestWalkable(pt.x, pt.y, curCol, 120);
-        if (escapedPet) {
-          pt.x = escapedPet.x;
-          pt.y = escapedPet.y;
+      // Smooth collision-aware companion pet follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
+      stepCompanionPetFollow(
+        pt,
+        { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 84 },
+        curCol,
+        petFollowMem,
+        {
+          offsetX: 26,
+          offsetY: 4,
+          maxSpeed: 96,
+          dtSec: dt,
+          nowMs: now,
+          idleState: petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle',
+          usePathfinding: true,
+          gridStep: 8,
+          fallback: { x: curMeta.petSpawnX, y: curMeta.petSpawnY },
         }
-      }
-      const targetPetX = av.x + (av.facing === 'right' ? -26 : 26);
-      const targetPetY = av.y + 4;
-      const safePetTarget =
-        findNearestWalkable(targetPetX, targetPetY, curCol, 120) ??
-        findNearestWalkable(av.x, av.y, curCol, 120) ?? {
-          x: curMeta.petSpawnX,
-          y: curMeta.petSpawnY,
-        };
-      const goalDist = Math.hypot(safePetTarget.x - pt.x, safePetTarget.y - pt.y);
-      if (goalDist > 10) {
-        const petQueue = petPathQueueRef.current;
-        if (petQueue.length > 0) {
-          const tail = petQueue[petQueue.length - 1]!;
-          if (Math.hypot(tail.x - safePetTarget.x, tail.y - safePetTarget.y) > 28 && now >= petRepathAtRef.current) {
-            petPathQueueRef.current = hasLineOfSight(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 6)
-              ? []
-              : computeWalkPath(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 8);
-            petRepathAtRef.current = now + 260;
-          }
-        } else if (
-          goalDist > 36 &&
-          now >= petRepathAtRef.current &&
-          !hasLineOfSight(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 6)
-        ) {
-          petPathQueueRef.current = computeWalkPath(pt.x, pt.y, safePetTarget.x, safePetTarget.y, curCol, 8);
-          petRepathAtRef.current = now + 260;
-        }
-
-        const activeTarget = petPathQueueRef.current.length > 0 ? petPathQueueRef.current[0]! : safePetTarget;
-        const pdx = activeTarget.x - pt.x;
-        const pdy = activeTarget.y - pt.y;
-        const pdist = Math.hypot(pdx, pdy);
-
-        if (petPathQueueRef.current.length > 0 && pdist < 5) {
-          pt.x = activeTarget.x;
-          pt.y = activeTarget.y;
-          petPathQueueRef.current.shift();
-          pt.state = 'walking';
-        } else if (pdist > 0.5) {
-          const pStep = Math.min(pdist, 92 * dt);
-          const pmoved = moveWithCollision(
-            pt.x,
-            pt.y,
-            (pdx / pdist) * pStep,
-            (pdy / pdist) * pStep,
-            curCol
-          );
-          pt.x = pmoved.x;
-          pt.y = pmoved.y;
-          if (Math.abs(pdx) > 0.5) pt.facing = pdx < 0 ? 'left' : 'right';
-          if (pmoved.moved) {
-            pt.state = 'walking';
-          } else {
-            if (now >= petRepathAtRef.current) {
-              petPathQueueRef.current = computeWalkPath(
-                pt.x,
-                pt.y,
-                safePetTarget.x,
-                safePetTarget.y,
-                curCol,
-                8
-              );
-              petRepathAtRef.current = now + 280;
-            } else if (petPathQueueRef.current.length > 0) {
-              petPathQueueRef.current.shift();
-            }
-            pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-          }
-        } else {
-          pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-        }
-      } else {
-        petPathQueueRef.current = [];
-        pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-      }
+      );
 
       // Periodic nearby hotspot highlight check
       nearAccum += dt;
@@ -1400,7 +1337,7 @@ export function PixelBuildingInterior({
         text: lines[Math.floor(Math.random() * lines.length)]!,
         until: performance.now() + 3400,
       };
-      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '💕 摸摸头～');
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '摸摸头～');
       koiRef.current?.burst(x / INTERIOR_W, y / INTERIOR_H, '#f472b6', { count: 14, withPaw: true });
       return;
     }

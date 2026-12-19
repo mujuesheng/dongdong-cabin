@@ -2047,6 +2047,16 @@ export function CabinPage() {
         onOpenPassport={() => setPassportOpen(true)}
         onOpenGuide={() => setGuideOpen(true)}
         suppressed={showTitleScreen}
+        compactIndoor={
+          zone === 'living' ||
+          zone === 'loft' ||
+          zone === 'sunroom' ||
+          zone === 'arcade' ||
+          zone === 'barn' ||
+          zone === 'windmill' ||
+          zone === 'seaside_cafe' ||
+          zone.endsWith('_interior')
+        }
         hidden={
           storyTheaterState !== null ||
           sideQuestId !== null ||

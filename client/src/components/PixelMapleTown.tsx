@@ -11,6 +11,7 @@ import {
   moveWithCollision,
   type WalkPoint,
 } from '../lib/collision';
+import { createCompanionFollowMemory, stepCompanionPetFollow } from '../lib/companionFollow';
 import {
   MAPLE_COLLISION,
   MAPLE_EMA_WISHES,
@@ -793,6 +794,7 @@ export function PixelMapleTown({
     let rafId = 0;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
+    const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
@@ -926,54 +928,23 @@ export function PixelMapleTown({
         soundEngine.playFootstep('stone');
       }
 
-      // Collision-aware companion pet autumn follow (crosses drum bridge over koi stream cleanly!)
-      const rawPetX = av.x + (av.facing === 'right' ? -24 : 24);
-      const rawPetY = av.y + 3;
-      const petGoal = isPositionWalkable(rawPetX, rawPetY, MAPLE_COLLISION)
-        ? { x: rawPetX, y: rawPetY }
-        : findNearestWalkable(rawPetX, rawPetY, MAPLE_COLLISION, 64) ??
-          findNearestWalkable(av.x, av.y, MAPLE_COLLISION, 80) ?? { x: pt.x, y: pt.y };
-      const pdx = petGoal.x - pt.x;
-      const pdy = petGoal.y - pt.y;
-      const pdist = Math.hypot(pdx, pdy);
-      if (pdist > 10) {
-        const pStep = Math.min(pdist, 96 * dt);
-        let pMoved = moveWithCollision(
-          pt.x,
-          pt.y,
-          (pdx / pdist) * pStep,
-          (pdy / pdist) * pStep,
-          MAPLE_COLLISION
-        );
-        if (!pMoved.moved && pdist > 16) {
-          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, MAPLE_COLLISION, 10);
-          if (petPath.length > 0) {
-            const wdx = petPath[0].x - pt.x;
-            const wdy = petPath[0].y - pt.y;
-            const wdist = Math.hypot(wdx, wdy) || 1;
-            pMoved = moveWithCollision(
-              pt.x,
-              pt.y,
-              (wdx / wdist) * Math.min(wdist, pStep),
-              (wdy / wdist) * Math.min(wdist, pStep),
-              MAPLE_COLLISION
-            );
-          }
+      // Collision-aware companion pet autumn follow (Schmitt-trigger hysteresis + speed matching + throttled A*)
+      stepCompanionPetFollow(
+        pt,
+        { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 86 },
+        MAPLE_COLLISION,
+        petFollowMem,
+        {
+          offsetX: 24,
+          offsetY: 3,
+          maxSpeed: 98,
+          dtSec: dt,
+          nowMs: now,
+          idleState: petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle',
+          usePathfinding: true,
+          gridStep: 10,
         }
-        pt.x = pMoved.x;
-        pt.y = pMoved.y;
-        pt.facing = pdx < 0 ? 'left' : 'right';
-        pt.state = pMoved.moved ? 'walking' : 'idle';
-      } else {
-        if (!isPositionWalkable(pt.x, pt.y, MAPLE_COLLISION)) {
-          const safe = findNearestWalkable(pt.x, pt.y, MAPLE_COLLISION, 60);
-          if (safe) {
-            pt.x = safe.x;
-            pt.y = safe.y;
-          }
-        }
-        pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-      }
+      );
 
       // Update tree-shake maple leaf burst particles
       const leaves = burstLeavesRef.current;
