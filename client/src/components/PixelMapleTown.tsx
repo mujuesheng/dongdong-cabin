@@ -61,7 +61,6 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
-  drawCanvasQuestBeacon,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -1075,10 +1074,6 @@ export function PixelMapleTown({
               y: 260,
               draw: () => {
                 drawNPC_RaccoonArtisan(ctx, 418, 260, tSec);
-                const racQ = matchActiveMainStoryNpc('maple_town', 'npc_raccoon');
-                if (racQ) {
-                  drawCanvasQuestBeacon(ctx, 418, 210, tSec, racQ.gateSatisfied);
-                }
               },
             },
             // Exclusive NPC #1: 赤狐巫女「绯樱」 standing beside the Grand Vermilion Torii
@@ -1086,15 +1081,6 @@ export function PixelMapleTown({
               y: 266,
               draw: () => {
                 drawNPC_FoxMiko(ctx, 520, 266, tSec, skyModeRef.current);
-                const mikoQ = matchActiveMainStoryNpc('maple_town', 'npc_fox_miko');
-                if (mikoQ) {
-                  drawCanvasQuestBeacon(ctx, 520, 214, tSec, mikoQ.gateSatisfied);
-                }
-                const toriiQ = matchActiveMainStoryNpc('maple_town', 'torii');
-                if (toriiQ && !mikoQ) {
-                  drawCanvasQuestBeacon(ctx, 540, 146, tSec, toriiQ.gateSatisfied);
-                }
-                drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
               },
             },
             // Wooden stool beside Taiyaki & Matcha Stall
@@ -1211,6 +1197,7 @@ export function PixelMapleTown({
           for (const d of drawables) {
             d.draw();
           }
+          drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
 
           // 3. Foreground drifting crimson & gold maple leaves, tree-shake shower, amber fireflies & VFX
           renderMapleForegroundParticles(ctx, now, skyModeRef.current, burstLeavesRef.current);

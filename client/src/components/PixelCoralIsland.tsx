@@ -59,7 +59,6 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
-  drawCanvasQuestBeacon,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -1073,19 +1072,6 @@ export function PixelCoralIsland({
               y: 266,
               draw: () => {
                 drawNPC_TurtleShipwright(ctx, 472, 266, tSec, skyModeRef.current);
-                const turtleQ = matchActiveMainStoryNpc('coral_island', 'npc_turtle');
-                if (turtleQ) {
-                  drawCanvasQuestBeacon(ctx, 472, 214, tSec, turtleQ.gateSatisfied);
-                }
-                const dolphinQ = matchActiveMainStoryNpc('coral_island', 'npc_dolphin');
-                if (dolphinQ) {
-                  drawCanvasQuestBeacon(ctx, 318, 198, tSec, dolphinQ.gateSatisfied);
-                }
-                const shipQ = matchActiveMainStoryNpc('coral_island', 'ship');
-                if (shipQ && !turtleQ) {
-                  drawCanvasQuestBeacon(ctx, 548, 148, tSec, shipQ.gateSatisfied);
-                }
-                drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
               },
             },
             // Bamboo barstool beside 「彩羽椰汁吧」
@@ -1197,6 +1183,7 @@ export function PixelCoralIsland({
           for (const d of drawables) {
             d.draw();
           }
+          drawZoneStoryAndLoreOverlays(ctx, 'coral_island', tSec);
 
           // 3. Foreground drifting hibiscus petals, palm-shake shower, bioluminescent motes & VFX
           renderCoralForegroundParticles(ctx, now, skyModeRef.current, burstPetalsRef.current);

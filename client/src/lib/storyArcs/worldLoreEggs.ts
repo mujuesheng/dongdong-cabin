@@ -48,18 +48,18 @@ export interface WorldLoreSpotDef {
 
 /** Exact walkable 640x360 overworld coordinates for all 12 collectible Lore Scrolls & Easter Eggs */
 export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = {
-  lore_valley_01: { zone: 'yard', x: 206, y: 278, shortLabel: '气象志残页' },
-  lore_valley_02: { zone: 'market', x: 218, y: 268, shortLabel: '拉面记账本' },
-  lore_seaside_01: { zone: 'seaside', x: 208, y: 274, shortLabel: '404° 气压带' },
-  lore_seaside_02: { zone: 'seaside', x: 470, y: 268, shortLabel: '防海鸥守则' },
-  lore_coral_01: { zone: 'coral_island', x: 238, y: 292, shortLabel: '大副航海志' },
-  lore_coral_02: { zone: 'coral_island', x: 196, y: 270, shortLabel: '彩羽八卦录' },
-  lore_maple_01: { zone: 'maple_town', x: 470, y: 278, shortLabel: '借影钉锚考' },
-  lore_maple_02: { zone: 'maple_town', x: 186, y: 274, shortLabel: '鲷鱼烧论文' },
-  lore_aurora_01: { zone: 'aurora', x: 436, y: 274, shortLabel: '104.2MHz日志' },
-  lore_aurora_02: { zone: 'aurora', x: 312, y: 290, shortLabel: '冰湖防摔手册' },
-  lore_zoo_01: { zone: 'zoo_plaza', x: 516, y: 280, shortLabel: '404 重定义卷' },
-  lore_zoo_02: { zone: 'zoo_plaza', x: 146, y: 282, shortLabel: '糖罐愿望清单' },
+  lore_valley_01: { zone: 'yard', x: 186, y: 296, shortLabel: '气象志残页' },
+  lore_valley_02: { zone: 'market', x: 218, y: 274, shortLabel: '拉面记账本' },
+  lore_seaside_01: { zone: 'seaside', x: 106, y: 318, shortLabel: '404° 气压带' },
+  lore_seaside_02: { zone: 'seaside', x: 538, y: 326, shortLabel: '防海鸥守则' },
+  lore_coral_01: { zone: 'coral_island', x: 412, y: 318, shortLabel: '大副航海志' },
+  lore_coral_02: { zone: 'coral_island', x: 148, y: 312, shortLabel: '彩羽八卦录' },
+  lore_maple_01: { zone: 'maple_town', x: 476, y: 318, shortLabel: '借影钉锚考' },
+  lore_maple_02: { zone: 'maple_town', x: 116, y: 316, shortLabel: '鲷鱼烧论文' },
+  lore_aurora_01: { zone: 'aurora', x: 146, y: 322, shortLabel: '104.2MHz日志' },
+  lore_aurora_02: { zone: 'aurora', x: 368, y: 324, shortLabel: '冰湖防摔手册' },
+  lore_zoo_01: { zone: 'zoo_plaza', x: 512, y: 296, shortLabel: '404 重定义卷' },
+  lore_zoo_02: { zone: 'zoo_plaza', x: 148, y: 296, shortLabel: '糖罐愿望清单' },
 };
 
 export interface ActiveZoneLorePickup {

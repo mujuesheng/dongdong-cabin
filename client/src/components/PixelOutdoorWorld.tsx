@@ -100,7 +100,6 @@ import {
   type ProsperityProjectId,
 } from '../lib/townGameplayLoop';
 import {
-  drawCanvasQuestBeacon,
   getActiveStoryGroundSpotForZone,
   getMainStoryFriendLine,
   matchActiveMainStoryNpc,
@@ -2499,26 +2498,12 @@ export function PixelOutdoorWorld({
           });
         }
 
-        const zoneStorySpot = getActiveStoryGroundSpotForZone(zone);
         for (const npc of npcsRef.current) {
           entities.push({
             y: npc.y,
             actor: NAMED_8F_NPC_SPECIES[npc.id],
             draw: () => {
               drawTownNpc(ctx, npc, timeMs, hoveredNpcIdRef.current === npc.id);
-              const questMarker = matchActiveMainStoryNpc(zone, npc.id);
-              const alreadyUnderGroundSpot = Boolean(
-                zoneStorySpot && Math.hypot(npc.x - zoneStorySpot.x, npc.y - zoneStorySpot.y) <= 28,
-              );
-              if (questMarker && !alreadyUnderGroundSpot) {
-                drawCanvasQuestBeacon(
-                  ctx,
-                  npc.x,
-                  npc.y - 46,
-                  timeMs / 1000,
-                  questMarker.gateSatisfied,
-                );
-              }
             },
           });
         }

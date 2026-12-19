@@ -89,7 +89,6 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
-  drawCanvasQuestBeacon,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -1301,17 +1300,6 @@ export function PixelSeasideTown({
                   ctx,
                   hoveredIdRef.current === 'cafe' || activeAction?.propId === 'otter_cafe'
                 );
-                const cafeQuest = matchActiveMainStoryNpc('seaside', 'cafe');
-                if (cafeQuest) {
-                  drawCanvasQuestBeacon(ctx, 512, 184, now / 1000, cafeQuest.gateSatisfied);
-                }
-                const lhQuest = matchActiveMainStoryNpc('seaside', 'lighthouse');
-                if (lhQuest) {
-                  drawCanvasQuestBeacon(ctx, 578, 128, now / 1000, lhQuest.gateSatisfied);
-                }
-                if (!shot) {
-                  drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000);
-                }
               },
             },
             {
@@ -1364,16 +1352,6 @@ export function PixelSeasideTown({
                   shadowHalfW: 11,
                   isHovered: isHover,
                 });
-                const cameoQuest = matchActiveMainStoryNpc('seaside', cameo.species);
-                if (cameoQuest) {
-                  drawCanvasQuestBeacon(
-                    ctx,
-                    cameo.x,
-                    cameo.y - 52,
-                    now / 1000,
-                    cameoQuest.gateSatisfied,
-                  );
-                }
                 if (!activeAction) {
                   drawCameoNamePill(
                     ctx,
@@ -1415,6 +1393,9 @@ export function PixelSeasideTown({
           overlayDrawables.sort((a, b) => a.y - b.y);
           for (const item of overlayDrawables) {
             item.draw();
+          }
+          if (!shot) {
+            drawZoneStoryAndLoreOverlays(ctx, 'seaside', now / 1000);
           }
           vfxRef.current.render(ctx, now / 1000);
           ctx.restore();

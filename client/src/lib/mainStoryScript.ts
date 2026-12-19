@@ -741,47 +741,47 @@ export interface StoryWorldSpotDef {
  */
 export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorldSpotDef>> = {
   // Region 1: 福瑞绒谷
-  q01_1: { x: 356, y: 274, shortLabel: '小屋庭院 · 东东' },
+  q01_1: { x: 332, y: 286, shortLabel: '小屋庭院 · 东东' },
   q01_2: { x: 224, y: 296, shortLabel: '像素农场 · 麦兜' },
   q01_3: { x: 438, y: 262, shortLabel: '绒溪鱼塘 · 老木' },
   q01_4: { x: 446, y: 312, shortLabel: '樱花温泉 · 凌巽' },
   q01_5: { x: 316, y: 292, shortLabel: '森林车站 · 崔铭哲' },
   q01_6: { x: 344, y: 288, shortLabel: 'K404 启程站台' },
-  // Region 2: 潮汐灯塔海滨镇
-  q02_1: { x: 492, y: 266, shortLabel: '浪花小馆 · 阿浪' },
-  q02_2: { x: 306, y: 286, shortLabel: '潮汐滩 · 海难线索' },
-  q02_3: { x: 446, y: 268, shortLabel: '海滨栈桥 · 凌巽' },
-  q02_4: { x: 562, y: 264, shortLabel: '雾海灯塔守夜门' },
-  q02_5: { x: 562, y: 264, shortLabel: '灯塔百年铜齿室' },
-  q02_6: { x: 562, y: 264, shortLabel: '星光灯塔穹顶' },
-  // Region 3: 珊瑚珍珠岛
-  q03_1: { x: 318, y: 272, shortLabel: '珊瑚码头 · 泡泡' },
-  q03_2: { x: 174, y: 272, shortLabel: '椰汁吧 · 彩羽' },
-  q03_3: { x: 472, y: 272, shortLabel: '珊瑚船坞 · 青壳' },
-  q03_4: { x: 472, y: 272, shortLabel: '沉船卷宗勘验台' },
-  q03_5: { x: 536, y: 274, shortLabel: '星潮幽灵船码头' },
-  q03_6: { x: 536, y: 274, shortLabel: '星潮号破晓栈桥' },
-  // Region 4: 赤枫古镇
-  q04_1: { x: 518, y: 272, shortLabel: '红枫鸟居 · 绯樱' },
-  q04_2: { x: 162, y: 274, shortLabel: '赤枫茶屋 · 团子丸' },
-  q04_3: { x: 418, y: 268, shortLabel: '油纸伞坊 · 油纸君' },
-  q04_4: { x: 518, y: 272, shortLabel: '竹林赤狐古社' },
-  q04_5: { x: 534, y: 270, shortLabel: '逢魔时刻鸟居口' },
-  q04_6: { x: 534, y: 270, shortLabel: '红枫古钟破晓台' },
-  // Region 5: 极光雪松镇
-  q05_1: { x: 148, y: 272, shortLabel: '热可可木屋 · 霜糖' },
-  q05_2: { x: 356, y: 268, shortLabel: '星光冰湖 · 示波器' },
-  q05_3: { x: 392, y: 274, shortLabel: '冰湖畔 · 萧羽' },
-  q05_4: { x: 486, y: 270, shortLabel: '祈愿钟楼 · 冰岩' },
-  q05_5: { x: 544, y: 268, shortLabel: '雪岭古堡石门' },
-  q05_6: { x: 544, y: 268, shortLabel: '雪霁极光急电台' },
+  // Region 2: 潮汐灯塔海滨镇 (strictly on dry wooden boardwalk or walkable pier)
+  q02_1: { x: 464, y: 316, shortLabel: '浪花小馆 · 阿浪' },
+  q02_2: { x: 286, y: 318, shortLabel: '潮汐滩 · 海难线索' },
+  q02_3: { x: 430, y: 244, shortLabel: '海滨栈桥 · 凌巽' },
+  q02_4: { x: 576, y: 314, shortLabel: '雾海灯塔守夜门' },
+  q02_5: { x: 576, y: 314, shortLabel: '灯塔百年铜齿室' },
+  q02_6: { x: 576, y: 314, shortLabel: '星光灯塔穹顶' },
+  // Region 3: 珊瑚珍珠岛 (strictly on open walkable beach sand)
+  q03_1: { x: 312, y: 288, shortLabel: '珊瑚码头 · 泡泡' },
+  q03_2: { x: 172, y: 288, shortLabel: '椰汁吧 · 彩羽' },
+  q03_3: { x: 462, y: 290, shortLabel: '珊瑚船坞 · 青壳' },
+  q03_4: { x: 462, y: 290, shortLabel: '沉船卷宗勘验台' },
+  q03_5: { x: 552, y: 290, shortLabel: '星潮幽灵船码头' },
+  q03_6: { x: 552, y: 290, shortLabel: '星潮号破晓栈桥' },
+  // Region 4: 赤枫古镇 (strictly on open stone street / shrine terrace)
+  q04_1: { x: 516, y: 288, shortLabel: '红枫鸟居 · 绯樱' },
+  q04_2: { x: 142, y: 288, shortLabel: '赤枫茶屋 · 团子丸' },
+  q04_3: { x: 408, y: 286, shortLabel: '油纸伞坊 · 油纸君' },
+  q04_4: { x: 516, y: 288, shortLabel: '竹林赤狐古社' },
+  q04_5: { x: 558, y: 290, shortLabel: '逢魔时刻鸟居口' },
+  q04_6: { x: 558, y: 290, shortLabel: '红枫古钟破晓台' },
+  // Region 5: 极光雪松镇 (strictly on open snow path outside frozen lake)
+  q05_1: { x: 154, y: 288, shortLabel: '热可可木屋 · 霜糖' },
+  q05_2: { x: 356, y: 290, shortLabel: '星光冰湖 · 示波器' },
+  q05_3: { x: 424, y: 288, shortLabel: '冰湖畔 · 萧羽' },
+  q05_4: { x: 488, y: 288, shortLabel: '祈愿钟楼 · 冰岩' },
+  q05_5: { x: 556, y: 288, shortLabel: '雪岭古堡石门' },
+  q05_6: { x: 556, y: 288, shortLabel: '雪霁极光急电台' },
   // Region 6: 404 星海动物园 & 终章
-  q06_1: { x: 320, y: 266, shortLabel: '404 动物园正门' },
-  q06_2: { x: 320, y: 266, shortLabel: '动物园检票守则碑' },
-  q06_3: { x: 320, y: 266, shortLabel: '蓝鲸星海馆入口' },
-  q06_4: { x: 320, y: 282, shortLabel: '地底道岔隧道口' },
-  q06_5: { x: 356, y: 276, shortLabel: '庭院晨光篱笆线' },
-  q06_6: { x: 320, y: 282, shortLabel: '夜市终审长桌' },
+  q06_1: { x: 320, y: 272, shortLabel: '404 动物园正门' },
+  q06_2: { x: 320, y: 272, shortLabel: '动物园检票守则碑' },
+  q06_3: { x: 320, y: 272, shortLabel: '蓝鲸星海馆入口' },
+  q06_4: { x: 310, y: 292, shortLabel: '地底道岔隧道口' },
+  q06_5: { x: 332, y: 288, shortLabel: '庭院晨光篱笆线' },
+  q06_6: { x: 310, y: 292, shortLabel: '夜市终审长桌' },
 };
 
 export interface ActiveStoryGroundSpot {

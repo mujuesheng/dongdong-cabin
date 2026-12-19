@@ -56,7 +56,6 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
-  drawCanvasQuestBeacon,
   getActiveStoryGroundSpotForZone,
   matchActiveMainStoryNpc,
   openMainStoryNode,
@@ -1224,14 +1223,6 @@ export function PixelAuroraTown({
               y: 252,
               draw: () => {
                 drawNPC_PenguinCoach(ctx, 356, 250, tSec);
-                const pengQ = matchActiveMainStoryNpc('aurora', 'npc_penguin');
-                if (pengQ) {
-                  drawCanvasQuestBeacon(ctx, 356, 204, tSec, pengQ.gateSatisfied);
-                }
-                const cocoaQ = matchActiveMainStoryNpc('aurora', 'cocoa');
-                if (cocoaQ && !pengQ) {
-                  drawCanvasQuestBeacon(ctx, 134, 188, tSec, cocoaQ.gateSatisfied);
-                }
               },
             },
             // Exclusive NPC #2: 北极熊守望「冰岩」 guarding Alpine Bell Tower with warm brass lantern
@@ -1239,15 +1230,6 @@ export function PixelAuroraTown({
               y: 264,
               draw: () => {
                 drawNPC_PolarRanger(ctx, 488, 264, tSec, skyModeRef.current);
-                const rangerQ = matchActiveMainStoryNpc('aurora', 'npc_ranger');
-                if (rangerQ) {
-                  drawCanvasQuestBeacon(ctx, 488, 212, tSec, rangerQ.gateSatisfied);
-                }
-                const manorQ = matchActiveMainStoryNpc('aurora', 'manor');
-                if (manorQ && !rangerQ) {
-                  drawCanvasQuestBeacon(ctx, 552, 132, tSec, manorQ.gateSatisfied);
-                }
-                drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
               },
             },
             // Cocoa timber stall wooden snow-stool
@@ -1414,6 +1396,7 @@ export function PixelAuroraTown({
           for (const d of drawables) {
             d.draw();
           }
+          drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
 
           // 3. Foreground falling snowflakes, glittering frost dust & physical VFX
           renderAuroraForegroundParticles(ctx, now, skyModeRef.current);

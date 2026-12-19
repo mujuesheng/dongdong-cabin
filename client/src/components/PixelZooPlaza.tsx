@@ -20,7 +20,6 @@ import {
 import { soundEngine } from '../lib/sound';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import {
-  drawCanvasQuestBeacon,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -1558,10 +1557,6 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             hoveredRef.current,
             zooClearedRef.current
           );
-          const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
-          if (gateQuest) {
-            drawCanvasQuestBeacon(ctx, 320, 158, now / 1000, gateQuest.gateSatisfied);
-          }
           for (const extra of buildCutsceneStageEntities({
             colMap: ZOO_PLAZA_COLLISION,
             playerX: s.playerX,
