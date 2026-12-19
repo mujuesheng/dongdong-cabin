@@ -1489,7 +1489,7 @@ function drawMascotPanel(
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px monospace';
   ctx.fillStyle = isFever ? '#fde047' : '#e2e8f0';
-  ctx.fillText(isFever ? '★ FEVER DANCER ★' : '🐾 舞台领舞', px + pw / 2, py + 24);
+  ctx.fillText(isFever ? '★ FEVER DANCER ★' : '✦ 舞台领舞', px + pw / 2, py + 24);
 
   // Spotlight beams behind dancing Furry mascot
   const stageCenterX = px + pw / 2;
@@ -1635,7 +1635,7 @@ function drawMascotPanel(
   ctx.textAlign = 'left';
   ctx.font = 'bold 10px monospace';
   ctx.fillStyle = isFever ? '#fde047' : '#94a3b8';
-  ctx.fillText(isFever ? '🔥 FEVER ×2 激活中!' : `FEVER 充能 (${Math.min(rt.combo, FEVER_COMBO_THRESHOLD)}/${FEVER_COMBO_THRESHOLD})`, meterX, meterY);
+  ctx.fillText(isFever ? '★ FEVER ×2 激活中!' : `FEVER 充能 (${Math.min(rt.combo, FEVER_COMBO_THRESHOLD)}/${FEVER_COMBO_THRESHOLD})`, meterX, meterY);
 
   rect(ctx, meterX, meterY + 6, meterW, 14, '#0f172a');
   ctx.strokeStyle = isFever ? '#f472b6' : '#334155';
@@ -1668,7 +1668,7 @@ function drawMascotPanel(
   ctx.fillText(`${rt.song.bpm} BPM · ${rt.song.difficulty}`, stageCenterX, py + 424);
   ctx.font = '10px monospace';
   ctx.fillStyle = '#fde68a';
-  ctx.fillText(`通关奖励 +${rt.song.clearBonus} 🍯`, stageCenterX, py + 444);
+  ctx.fillText(`通关奖励 +${rt.song.clearBonus} 蜜罐币`, stageCenterX, py + 444);
 }
 
 function drawNeonHighway(
@@ -2678,7 +2678,7 @@ export function FurryRhythmModal({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -2925,37 +2925,28 @@ export function FurryRhythmModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素节奏大师"
     >
       <div className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100">
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
-                  福瑞像素节奏大师
-                </h2>
-                <span className="px-plate text-[11px] text-sky-200">
-                  4-Key · D F J K
-                </span>
-                {hud.fever && hud.phase === 'playing' && (
-                  <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-pink-600/80 to-amber-600/80 px-2 py-0.5 text-[11px] font-black text-yellow-200">
-                    <Flame className="h-3 w-3 text-amber-300" />
-                    FEVER ×2
-                  </span>
-                )}
-              </div>
-              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
-                <span>实时 Web Audio 合成节拍 · 像素星爆特效 · 通关赢取</span>
-                <PixelUiIcon name="honey" size={12} />
-                <span>蜜罐币</span>
-              </p>
-            </div>
+        <div className="px-modal-head flex-wrap px-3.5 py-2">
+          <div className="flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
+              福瑞像素节奏大师
+            </h2>
+            <span className="px-plate text-[11px] text-sky-200">
+              4-Key · D F J K
+            </span>
+            {hud.fever && hud.phase === 'playing' && (
+              <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-pink-600/80 to-amber-600/80 px-2 py-0.5 text-[11px] font-black text-yellow-200">
+                <Flame className="h-3 w-3 text-amber-300" />
+                FEVER ×2
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -3007,7 +2998,7 @@ export function FurryRhythmModal({
         </div>
 
         {/* Main 720x520 Canvas Stage */}
-        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2 sm:p-3">
+        <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2">
           <div
             className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
             style={{ containerType: 'size' }}
@@ -3049,7 +3040,7 @@ export function FurryRhythmModal({
                         <span className="font-mono font-bold text-amber-300">J</span>{' '}
                         <span className="font-mono font-bold text-rose-300">K</span>
                       </div>
-                      <div className="text-[10px] text-slate-400">支持键盘或点击下方发光琴键</div>
+                      <div className="text-[10px] text-slate-400">支持键盘 D/F/J/K 或直接点击轨道</div>
                     </div>
                   </div>
 
@@ -3314,8 +3305,8 @@ export function FurryRhythmModal({
             </div>
           </div>
 
-          {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas */}
-          <div className="grid w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none">
+          {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas (Mobile/Touch Only) */}
+          <div className="grid w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none md:hidden">
             {LANES.map((lane) => {
               const isDown = activePadVisual[lane.lane];
               return (

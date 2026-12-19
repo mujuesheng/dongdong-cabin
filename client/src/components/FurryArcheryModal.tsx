@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   Crosshair,
@@ -527,7 +527,7 @@ function spawnRoundEntities(state: EngineState, roundIndex: number): void {
       hitCooldown: 0,
     });
   } else if (roundIndex === 2) {
-    // Round 3: Carnival balloon clusters + Golden Honey Jar (+5 🍯!)
+    // Round 3: Carnival balloon clusters + Golden Honey Jar (+5 coins!)
     const balloonColors: ReadonlyArray<[string, string]> = [
       ['#f43f5e', '#fda4af'],
       ['#38bdf8', '#bae6fd'],
@@ -570,7 +570,7 @@ function spawnRoundEntities(state: EngineState, roundIndex: number): void {
       });
     });
 
-    // Golden Honey Jar suspended in the carnival sky (+5 🍯 instant!)
+    // Golden Honey Jar suspended in the carnival sky (+5 coins instant!)
     state.props.push({
       id: nextId(),
       kind: 'honeyJar',
@@ -1358,7 +1358,7 @@ function drawBonusProp(
     // Knot
     rect(ctx, cx - 3, cy + p.radius, 6, 4, shadeHex(p.color, -0.25));
   } else if (p.kind === 'honeyJar') {
-    // Festive golden balloon lifting a plump pixel Honey Jar (+5 🍯)
+    // Festive golden balloon lifting a plump pixel Honey Jar (+5 coins)
     drawSteppedLine(ctx, cx, cy - 12, cx, cy - 26, 2, '#fef08a');
     drawPixelCircle(ctx, cx, cy - 34, 10, '#23140e', 2);
     drawPixelCircle(ctx, cx, cy - 34, 8, '#facc15', 2);
@@ -1374,12 +1374,12 @@ function drawBonusProp(
     rect(ctx, cx + 3, cy - 4, 4, 7, '#fde047');
     rect(ctx, cx - 5, cy + 2, 4, 4, '#fef9c3');
 
-    // Sparkling +5 🍯 badge
+    // Sparkling +5 coin badge
     const pulse = Math.sin(elapsed * 7) > 0;
     ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = pulse ? '#ffffff' : '#fde047';
-    ctx.fillText('+5🍯', cx, cy + 27);
+    ctx.fillText('★+5币', cx, cy + 27);
   } else if (p.kind === 'crownRing') {
     // Golden starlight bonus hoop with pixel crown on top!
     const pulse = Math.sin(elapsed * 6) * 2;
@@ -1758,6 +1758,8 @@ export function FurryArcheryModal({
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -2034,7 +2036,7 @@ export function FurryArcheryModal({
               st.instantCoins += p.instantCoins;
               addTownHoneyCoins(p.instantCoins);
               st.lastCallout = `穿透星穹皇冠环！+${pts} 分 · +${p.instantCoins} 蜜罐币 · 箭矢星光增幅×1.5`;
-              pushPopup(st, p.x, p.y - 12, `👑 星环增幅 +${pts}`, '#fde047', `+${p.instantCoins} 🍯 蜜罐币`);
+              pushPopup(st, p.x, p.y - 12, `★ 星环增幅 +${pts}`, '#fde047', `+${p.instantCoins} 蜜罐币`);
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.35, 0.52);
               pushParticles(st, p.x, p.y, ['#fde047', '#ffffff', '#38bdf8'], 14, 150);
               emitKoiBurst(st.koiParticles, p.x, p.y, '#fbbf24', {
@@ -2057,7 +2059,7 @@ export function FurryArcheryModal({
               st.shakeTimer = 0.22;
               st.shakeIntensity = 4;
               st.lastCallout = `击中黄金蜜罐！立得 +${p.instantCoins} 蜜罐币 (+${pts} 分)`;
-              pushPopup(st, p.x, p.y - 12, `🍯 +${p.instantCoins} 蜜罐币!`, '#fde047', `+${pts} 分`);
+              pushPopup(st, p.x, p.y - 12, `★ +${p.instantCoins} 蜜罐币!`, '#fde047', `+${pts} 分`);
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.45, 0.55);
               pushVfx(st, 'critImpact', p.x, p.y, '#fbbf24', '#ffffff', 1.15, 0.36, arrow.angle);
               pushParticles(st, p.x, p.y, ['#f59e0b', '#fde047', '#ffffff'], 18, 170);
@@ -2080,7 +2082,7 @@ export function FurryArcheryModal({
               st.instantCoins += p.instantCoins;
               addTownHoneyCoins(p.instantCoins);
               st.lastCallout = `穿射红苹果！+${pts} 分 · +${p.instantCoins} 蜜罐币`;
-              pushPopup(st, p.x, p.y - 10, `🍎 穿果 +${pts}`, '#fca5a5', `+${p.instantCoins} 🍯`);
+              pushPopup(st, p.x, p.y - 10, `◆ 穿果 +${pts}`, '#fca5a5', `+${p.instantCoins} 蜜罐币`);
               pushVfx(st, 'critImpact', p.x, p.y, '#ef4444', '#fef08a', 1.0, 0.34, arrow.angle);
               pushParticles(st, p.x, p.y, ['#ef4444', '#fef2f2', '#4ade80'], 12, 130);
               emitKoiBurst(st.koiParticles, p.x, p.y, '#ef4444', {
@@ -2105,7 +2107,7 @@ export function FurryArcheryModal({
                 st,
                 p.x,
                 p.y - 8,
-                arrow.pierceCount > 1 ? `🎈 ${arrow.pierceCount}连穿 +${pts}` : `🎈 +${pts}`,
+                arrow.pierceCount > 1 ? `✦ ${arrow.pierceCount}连穿 +${pts}` : `✦ +${pts}`,
                 p.accent
               );
               pushVfx(st, 'critImpact', p.x, p.y, p.color, '#ffffff', 0.9, 0.3, arrow.angle);
@@ -2132,7 +2134,7 @@ export function FurryArcheryModal({
             st.score += 150;
             st.roundScore += 150;
             st.lastCallout = '气球狂欢清场大满贯！+150 分 · 追加黄金奖励气球！';
-            pushPopup(st, 480, 170, '🎉 清场大满贯 +150!', '#fde047');
+            pushPopup(st, 480, 170, '★ 清场大满贯 +150!', '#fde047');
             pushVfx(st, 'magicNova', 480, 180, '#f97316', '#fde047', 1.4, 0.55);
             emitKoiVictoryShower(st.koiParticles, 480, 190, 22);
             playSfx(() => soundEngine.playSecretUnlock());
@@ -2219,7 +2221,7 @@ export function FurryArcheryModal({
             const streakTag =
               st.streak >= 2 ? `连中十环 ×${streakMult.toFixed(1)}` : undefined;
             st.lastCallout = `正中十环 BULLSEYE +${pts}${streakTag ? ` (${streakTag})` : ''}`;
-            pushPopup(st, hitX, hitY - 14, `🎯 十环 +${pts}`, '#fde047', streakTag);
+            pushPopup(st, hitX, hitY - 14, `★ 十环 +${pts}`, '#fde047', streakTag);
             pushVfx(st, 'magicNova', hitX, hitY, '#f59e0b', '#fef08a', 1.35, 0.52, arrow.angle);
             pushVfx(st, 'critImpact', hitX, hitY, '#f43f5e', '#ffffff', 1.25, 0.38, arrow.angle);
             pushParticles(st, hitX, hitY, ['#fde047', '#f97316', '#ffffff', '#38bdf8'], 18, 175);
@@ -2476,7 +2478,7 @@ export function FurryArcheryModal({
             bevelRect(ctx, 216, 10, 128, 24, '#7c2d12', '#f59e0b');
             ctx.font = 'bold 11px monospace';
             ctx.fillStyle = '#fde047';
-            ctx.fillText(`🔥 连中十环 ×${mult.toFixed(1)}`, 224, 26);
+            ctx.fillText(`★ 连中十环 ×${mult.toFixed(1)}`, 224, 26);
           }
 
           // Top-right remaining arrows icons
@@ -2560,7 +2562,7 @@ export function FurryArcheryModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
       <div
@@ -2568,23 +2570,16 @@ export function FurryArcheryModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="archery" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
-                  福瑞像素箭术标靶大赛
-                </h2>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
-                  <PixelUiIcon name="paw" size={12} />
-                  <span>{character.nickname}</span>
-                </span>
-              </div>
-              <p className="hidden text-[11px] text-[var(--px-muted)]">
-                Furry Starlight Archery · 5 轮风力物理靶场 · 精准十环赢蜜罐币
-              </p>
-            </div>
+        <div className="px-modal-head flex-wrap px-3.5 py-2">
+          <div className="flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="archery" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
+              福瑞像素箭术标靶大赛
+            </h2>
+            <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
+              <PixelUiIcon name="paw" size={11} />
+              <span>{character.nickname}</span>
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -2627,16 +2622,10 @@ export function FurryArcheryModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[220px] w-full">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -2806,21 +2795,21 @@ export function FurryArcheryModal({
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="flex w-full max-w-[680px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
+            <div className="px-fs-expand flex w-full max-w-[680px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px]">
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
-                <PixelUiIcon name="bow" size={13} className="shrink-0" />
+                <PixelUiIcon name="bow" size={12} className="shrink-0" />
                 <span className="truncate">{hud.lastCallout}</span>
               </span>
-              <span className="shrink-0 pl-2 text-[11px] text-[var(--px-muted)]">
+              <span className="shrink-0 pl-2 text-[10px] text-[var(--px-muted)]">
                 右键取消蓄力 · ↑↓ 微调角度
               </span>
             </div>
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:min-h-0 lg:w-[224px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[228px]">
             {/* Score & Best Record */}
-            <div className="px-card p-3">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前总分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
@@ -2828,24 +2817,24 @@ export function FurryArcheryModal({
                   最高 {best.bestScore}
                 </span>
               </div>
-              <div className="mt-0.5 font-mono text-2xl font-black tracking-tight text-white">
+              <div className="mt-0.5 font-mono text-xl font-black leading-tight tracking-tight text-white">
                 {hud.score.toLocaleString()}
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-2 text-[11px]">
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="text-[10px] text-[var(--px-muted)]">十环 Bullseye</div>
-                  <div className="inline-flex items-center gap-1 font-mono font-black text-amber-300">
-                    <PixelUiIcon name="bow" size={12} />
+              <div className="mt-1.5 grid grid-cols-2 gap-1 border-t-2 border-[var(--px-ink)] pt-1.5 text-[10px]">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
+                  <div className="text-[9px] text-[var(--px-muted)]">十环 Bullseye</div>
+                  <div className="inline-flex items-center gap-0.5 font-mono font-black text-amber-300">
+                    <PixelUiIcon name="bow" size={11} />
                     <span>{hud.bullseyes}</span>
-                    <span className="text-[10px] font-normal text-slate-400">
-                      (最高{best.bestBullseyes})
+                    <span className="text-[9px] font-normal text-slate-400">
+                      (最{best.bestBullseyes})
                     </span>
                   </div>
                 </div>
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="text-[10px] text-[var(--px-muted)]">十环连击</div>
-                  <div className="inline-flex items-center gap-1 font-mono font-black text-orange-300">
-                    <PixelUiIcon name="firework" size={12} />
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
+                  <div className="text-[9px] text-[var(--px-muted)]">十环连击</div>
+                  <div className="inline-flex items-center gap-0.5 font-mono font-black text-orange-300">
+                    <PixelUiIcon name="firework" size={11} />
                     <span>
                       {hud.streak} (×{getStreakMultiplier(hud.streak).toFixed(1)})
                     </span>
@@ -2855,27 +2844,27 @@ export function FurryArcheryModal({
             </div>
 
             {/* Live Wind & Draw Power Meter */}
-            <div className="px-card p-3">
-              <div className="flex items-center justify-between text-[11px] font-bold">
+            <div className="px-card p-2">
+              <div className="flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Wind className="h-3.5 w-3.5 text-sky-300" />
+                  <Wind className="h-3 w-3 text-sky-300" />
                   实时风力
                 </span>
                 <span className="inline-flex items-center gap-1" style={{ color: windInfo.color }}>
-                  <PixelUiIcon name={windInfo.icon} size={12} />
+                  <PixelUiIcon name={windInfo.icon} size={11} />
                   <span>{windInfo.text}</span>
                 </span>
               </div>
-              <div className="mt-2 flex items-center justify-between text-[11px] font-bold">
+              <div className="mt-1 flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Crosshair className="h-3.5 w-3.5 text-amber-300" />
+                  <Crosshair className="h-3 w-3 text-amber-300" />
                   拉弓蓄力
                 </span>
                 <span className="font-mono text-amber-200">
                   {hud.isCharging ? `${Math.round(hud.drawPower * 100)}%` : '待命'}
                 </span>
               </div>
-              <div className="px-bar mt-1 h-2.5">
+              <div className="px-bar mt-0.5 h-2">
                 <div
                   className="px-bar-fill transition-all duration-75"
                   style={{
@@ -2889,32 +2878,32 @@ export function FurryArcheryModal({
                   }}
                 />
               </div>
-              <div className="mt-2 flex items-center justify-between text-[10px] text-[var(--px-muted)]">
+              <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--px-muted)]">
                 <span>剩余箭矢</span>
                 <span className="inline-flex items-center gap-1 font-mono font-bold text-amber-200">
-                  <PixelUiIcon name="bow" size={12} />
+                  <PixelUiIcon name="bow" size={11} />
                   <span>{hud.arrowsLeft} / {ARROWS_PER_ROUND}</span>
                 </span>
               </div>
             </div>
 
             {/* 5-Round Roadmap */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <Target className="h-3.5 w-3.5 text-emerald-300" />
+                  <Target className="h-3 w-3 text-emerald-300" />
                   5 轮赛程进度
                 </span>
                 <span className="text-[10px] text-amber-300">共 30 箭</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {ROUNDS.map((r) => {
                   const isCurrent = r.index === hud.roundIndex && hud.phase !== 'finished';
                   const isDone = r.index < hud.roundIndex || hud.phase === 'finished';
                   return (
                     <div
                       key={r.index}
-                      className={`flex items-center justify-between border px-2 py-1 text-[10px] font-bold ${
+                      className={`flex items-center justify-between border px-1.5 py-0.5 text-[10px] font-bold ${
                         isCurrent
                           ? 'border-amber-400 bg-amber-950/60 text-white'
                           : isDone
@@ -2936,12 +2925,12 @@ export function FurryArcheryModal({
             </div>
 
             {/* Scoring Legend */}
-            <div className="px-card px-3 py-2 text-[10px] text-slate-300">
+            <div className="px-card p-2 text-[10px] leading-snug text-slate-300">
               <div className="inline-flex items-center gap-1 font-bold text-amber-200">
-                <PixelUiIcon name="bow" size={12} />
+                <PixelUiIcon name="bow" size={11} />
                 <span>环数计分规则</span>
               </div>
-              <div className="mt-1 flex items-center justify-between">
+              <div className="mt-0.5 flex items-center justify-between">
                 <span>10环十环</span>
                 <span className="font-mono font-bold text-amber-300">+100 (连中×2.0)</span>
               </div>

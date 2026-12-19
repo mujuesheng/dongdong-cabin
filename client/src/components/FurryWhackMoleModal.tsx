@@ -750,7 +750,7 @@ function drawBackdrop(
     ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fef08a';
-    ctx.fillText('🔥 FEVER ×2!', 130, HORIZON_Y - 34);
+    ctx.fillText('★ FEVER ×2!', 130, HORIZON_Y - 34);
   } else if (combo >= 5) {
     bevelRect(ctx, 84, HORIZON_Y - 44, 78, 16, '#0f172a', '#38bdf8');
     ctx.font = 'bold 10px monospace';
@@ -872,7 +872,7 @@ function drawCritterSprite(
   const flashWhite = hitFlash > 0.04;
 
   if (critter === 'slime') {
-    // 🟢 调皮草史莱姆
+    // 调皮草史莱姆
     const body = flashWhite ? '#ffffff' : '#22c55e';
     const hi = flashWhite ? '#ffffff' : '#86efac';
     const sh = flashWhite ? '#e2e8f0' : '#15803d';
@@ -915,7 +915,7 @@ function drawCritterSprite(
       rect(ctx, -4, 10, 8, 2, '#0f172a');
     }
   } else if (critter === 'golden_fox') {
-    // 🦊 黄金宝藏狐 (fast golden furry fox!)
+    // 黄金宝藏狐 (fast golden furry fox!)
     const fur = flashWhite ? '#ffffff' : '#f59e0b';
     const furHi = flashWhite ? '#ffffff' : '#fde047';
     const furSh = flashWhite ? '#e2e8f0' : '#b45309';
@@ -965,7 +965,7 @@ function drawCritterSprite(
       rect(ctx, 22, -4, 4, 4, '#fde047');
     }
   } else if (critter === 'clock_bunny') {
-    // ⏱️ 发条时钟兔
+    // 发条时钟兔
     const fur = flashWhite ? '#ffffff' : '#e0f2fe';
     const furHi = '#ffffff';
     const furSh = '#7dd3fc';
@@ -1011,7 +1011,7 @@ function drawCritterSprite(
     rect(ctx, -1, 18, 2, 4, '#0f172a');
     rect(ctx, 0, 20, 4, 2, '#ef4444');
   } else if (critter === 'bomb_goblin') {
-    // 💣 炸弹哥布林 (unmistakable red hazard!)
+    // 炸弹哥布林 (unmistakable red hazard!)
     const pulse = Math.floor(elapsed * 14) % 2 === 0;
     const shell = flashWhite ? '#ffffff' : '#1e293b';
     const rim = pulse ? '#ef4444' : '#991b1b';
@@ -1051,7 +1051,7 @@ function drawCritterSprite(
     rect(ctx, -2, 14, 4, 4, '#fca5a5');
     rect(ctx, 4, 14, 4, 4, '#fca5a5');
   } else if (critter === 'king_slime') {
-    // 👑 彩虹史莱姆王 (3 HP rainbow royal slime!)
+    // 彩虹史莱姆王 (3 HP rainbow royal slime!)
     const colorIdx = Math.floor(elapsed * 6) % RAINBOW_COLORS.length;
     const body = flashWhite ? '#ffffff' : RAINBOW_COLORS[colorIdx];
     const bodyNext = flashWhite ? '#ffffff' : RAINBOW_COLORS[(colorIdx + 2) % RAINBOW_COLORS.length];
@@ -1105,7 +1105,7 @@ function drawCritterSprite(
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('⚠ 别敲!', x, wy + 11);
+    ctx.fillText('▲ 别敲!', x, wy + 11);
   } else if (critter === 'king_slime' && !isWhacked && pop > 0.25) {
     const barW = 46;
     const bx = x - barW / 2;
@@ -1285,7 +1285,7 @@ function drawFeverFrameAndBanner(
     ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fef08a';
-    ctx.fillText('🔥 FEVER ×2 狂热连击! 🔥', CANVAS_W / 2, by + 21);
+    ctx.fillText('★ FEVER ×2 狂热连击! ★', CANVAS_W / 2, by + 21);
   }
 }
 
@@ -1297,7 +1297,7 @@ function drawTopCanvasHudStrip(ctx: CanvasRenderingContext2D, eng: EngineState):
   ctx.font = 'bold 11px monospace';
   ctx.textAlign = 'left';
   ctx.fillStyle = isLow ? '#fca5a5' : '#fde68a';
-  ctx.fillText(`⏱ ${timeStr}`, CANVAS_W - 148, 24);
+  ctx.fillText(`◆ ${timeStr}`, CANVAS_W - 148, 24);
   ctx.textAlign = 'right';
   ctx.fillStyle = eng.combo >= FEVER_THRESHOLD ? '#f0abfc' : '#4ade80';
   ctx.fillText(`SCORE ${eng.score}`, CANVAS_W - 18, 24);
@@ -1561,7 +1561,7 @@ export function FurryWhackMoleModal({
           eng.shakeIntensity = 5;
           spawnBurstParticles(CANVAS_W / 2, 72, RAINBOW_COLORS, 20, 190);
           emitKoiVictoryShower(eng.koiParticles, CANVAS_W / 2, 92, 32);
-          pushPopup(CANVAS_W / 2, 118, '🔥 FEVER ×2!', '#fef08a', '12连击双倍得分', true);
+          pushPopup(CANVAS_W / 2, 118, '★ FEVER ×2!', '#fef08a', '12连击双倍得分', true);
           playSfx(() => soundEngine.playSecretUnlock());
         }
 
@@ -1624,7 +1624,7 @@ export function FurryWhackMoleModal({
               b.y - 48,
               `KING +${pts}!`,
               '#fde047',
-              `+${spec.instantCoins} 🍯${nowFever ? ' · FEVER×2' : ''}`,
+              `+${spec.instantCoins} 蜜罐币${nowFever ? ' · FEVER×2' : ''}`,
               true
             );
             playSfx(() => soundEngine.playSecretUnlock());
@@ -1688,7 +1688,7 @@ export function FurryWhackMoleModal({
             b.y - 42,
             `+${pts}${nowFever ? ' ×2' : ''}`,
             '#fde047',
-            `+${spec.instantCoins} 🍯`,
+            `+${spec.instantCoins} 蜜罐币`,
             true
           );
           playSfx(() => soundEngine.playCatMeow());
@@ -1719,7 +1719,7 @@ export function FurryWhackMoleModal({
             b.y - 42,
             `+${pts}${nowFever ? ' ×2' : ''}`,
             '#7dd3fc',
-            `+${spec.bonusTime}秒 ⏱️`,
+            `▲ +${spec.bonusTime}秒`,
             true
           );
           playSfx(() => soundEngine.playHeal());
@@ -1819,6 +1819,7 @@ export function FurryWhackMoleModal({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -2209,24 +2210,16 @@ export function FurryWhackMoleModal({
     >
       <div className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]">
         {/* Header Bar */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
-                  福瑞像素疾风打地鼠
-                </h2>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
-                  <PixelUiIcon name={currentModeCfg.icon} size={12} />
-                  <span>{currentModeCfg.name}</span>
-                </span>
-              </div>
-              <p className="hidden inline-flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
-                <PixelUiIcon name="paw" size={12} />
-                <span>{character.nickname} · 3×3像素草地地洞 · 12连击开启 FEVER ×2</span>
-              </p>
-            </div>
+        <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate text-sm font-black tracking-wide text-amber-200 sm:text-base">
+              福瑞像素疾风打地鼠
+            </h2>
+            <span className="px-plate hidden shrink-0 items-center gap-1 text-[10px] text-emerald-200 sm:inline-flex">
+              <PixelUiIcon name={currentModeCfg.icon} size={11} />
+              <span>{currentModeCfg.name}</span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -2262,7 +2255,7 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* 3 Progressive Modes Selector Bar */}
-        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-2 sm:grid-cols-3">
+        <div className="grid shrink-0 grid-cols-1 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1.5 sm:grid-cols-3">
           {MODE_ORDER.map((modeId) => {
             const m = MODE_CONFIGS[modeId];
             const active = hud.mode === modeId;
@@ -2271,7 +2264,7 @@ export function FurryWhackMoleModal({
                 key={modeId}
                 type="button"
                 onClick={() => selectMode(modeId)}
-                className={`flex items-center justify-between border-2 px-2.5 py-1.5 text-left transition ${
+                className={`flex items-center justify-between border-2 px-2 py-1 text-left transition ${
                   active
                     ? 'border-amber-400 bg-amber-950/75 text-white'
                     : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-slate-300 hover:border-slate-400'
@@ -2295,11 +2288,11 @@ export function FurryWhackMoleModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center md:min-h-0"
               style={{ containerType: 'size' }}
             >
               <div
@@ -2445,7 +2438,7 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Live Callout Bar directly under canvas */}
-            <div className="flex w-full max-w-[580px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
+            <div className="flex w-full max-w-[580px] shrink-0 items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] [[data-px-fullscreen=true]_&]:max-w-[780px]">
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
                 <PixelUiIcon name={currentModeCfg.icon} size={13} className="shrink-0" />
                 <span className="truncate">{hud.lastCallout}</span>
@@ -2457,18 +2450,18 @@ export function FurryWhackMoleModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2 lg:min-h-0 lg:w-[244px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 md:min-h-0 md:w-[244px] md:overflow-y-auto md:pr-0.5 [[data-px-fullscreen=true]_&]:md:w-[268px]">
             {/* Score & Personal Best */}
-            <div className="px-card p-2.5">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
+                <span className="text-[10px] font-bold text-[var(--px-muted)]">当前得分</span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
                   <Trophy className="h-3 w-3" />
                   最高 {best.bestScore}
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="font-mono text-2xl font-black tracking-tight text-white">
+                <span className="font-mono text-xl font-black leading-tight tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
                 {hud.isFever && (
@@ -2478,29 +2471,29 @@ export function FurryWhackMoleModal({
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-1.5 text-[11px]">
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="text-[10px] text-[var(--px-muted)]">当前连击</div>
-                  <div className="font-mono font-black text-orange-300">
-                    <Flame className="mr-0.5 inline h-3 w-3" />
+              <div className="mt-1 grid grid-cols-2 gap-1 border-t-2 border-[var(--px-ink)] pt-1 text-[10px]">
+                <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
+                  <span className="text-[var(--px-muted)]">连击</span>
+                  <span className="inline-flex items-center gap-0.5 font-mono font-black text-orange-300">
+                    <Flame className="h-3 w-3" />
                     {hud.combo}
-                  </div>
+                  </span>
                 </div>
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                  <div className="text-[10px] text-[var(--px-muted)]">历史最高连击</div>
-                  <div className="inline-flex items-center gap-0.5 font-mono font-black text-amber-300">
+                <div className="flex items-center justify-between border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
+                  <span className="text-[var(--px-muted)]">最高</span>
+                  <span className="inline-flex items-center gap-0.5 font-mono font-black text-amber-300">
                     <Zap className="h-3 w-3" />
-                    <span>{Math.max(best.bestCombo, hud.maxCombo)}</span>
-                  </div>
+                    {Math.max(best.bestCombo, hud.maxCombo)}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Timer & Fever Gauge */}
-            <div className="px-card p-2.5">
-              <div className="flex items-center justify-between text-[11px] font-bold">
+            <div className="px-card p-2">
+              <div className="flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Timer className="h-3.5 w-3.5 text-sky-300" />
+                  <Timer className="h-3 w-3 text-sky-300" />
                   剩余时间
                 </span>
                 <span
@@ -2511,7 +2504,7 @@ export function FurryWhackMoleModal({
                   {hud.timeLeft.toFixed(1)}s
                 </span>
               </div>
-              <div className="px-bar mt-1 h-2.5">
+              <div className="px-bar mt-0.5 h-2">
                 <div
                   className="px-bar-fill transition-all duration-75"
                   style={{
@@ -2522,16 +2515,16 @@ export function FurryWhackMoleModal({
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-[11px] font-bold">
+              <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Zap className="h-3.5 w-3.5 text-fuchsia-300" />
+                  <Zap className="h-3 w-3 text-fuchsia-300" />
                   FEVER 狂热槽
                 </span>
                 <span className="font-mono text-fuchsia-200">
                   {hud.isFever ? 'MAX ×2!' : `${hud.combo} / ${FEVER_THRESHOLD}`}
                 </span>
               </div>
-              <div className="px-bar mt-1 h-2.5">
+              <div className="px-bar mt-0.5 h-2">
                 <div
                   className="px-bar-fill transition-all duration-75"
                   style={{
@@ -2543,10 +2536,10 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* 5 Critters Field Guide */}
-            <div className="px-card p-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-amber-200">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-amber-200">
                 <span className="inline-flex items-center gap-1">
-                  <Hammer className="h-3.5 w-3.5 text-amber-300" />
+                  <Hammer className="h-3 w-3 text-amber-300" />
                   5 种像素萌物图鉴
                 </span>
                 <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-300">
@@ -2554,17 +2547,17 @@ export function FurryWhackMoleModal({
                   <PixelUiIcon name="honey" size={11} />
                 </span>
               </div>
-              <div className="space-y-1 text-[10px]">
+              <div className="space-y-0.5 text-[10px]">
                 {(['slime', 'golden_fox', 'clock_bunny', 'bomb_goblin', 'king_slime'] as const).map(
                   (kind) => {
                     const spec = CRITTER_SPECS[kind];
                     return (
                       <div
                         key={kind}
-                        className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1"
+                        className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5 leading-tight"
                       >
                         <span className="inline-flex items-center gap-1 truncate font-bold text-slate-200">
-                          <PixelUiIcon name={spec.icon} size={12} />
+                          <PixelUiIcon name={spec.icon} size={11} />
                           <span className="truncate">{spec.name}</span>
                         </span>
                         <span
@@ -2581,16 +2574,16 @@ export function FurryWhackMoleModal({
             </div>
 
             {/* Keyboard Quick Map */}
-            <div className="px-card px-2.5 py-2 text-[10px] text-slate-300">
+            <div className="px-card p-2 text-[10px] text-slate-300">
               <div className="inline-flex items-center gap-1 font-bold text-sky-200">
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>键盘九宫格直敲</span>
               </div>
-              <div className="mt-1 grid grid-cols-3 gap-1 text-center font-mono text-[10px]">
+              <div className="mt-1 grid grid-cols-3 gap-0.5 text-center font-mono text-[9px] leading-tight">
                 {BURROW_LAYOUT.map((b) => (
                   <span
                     key={b.keyLabel}
-                    className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-0.5 text-amber-200"
+                    className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-0.5 text-amber-200"
                   >
                     {b.keyLabel} / {b.digitLabel}
                   </span>

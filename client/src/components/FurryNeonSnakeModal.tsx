@@ -986,6 +986,7 @@ export function FurryNeonSnakeModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const code = e.code;
       if (code === 'Escape') {
         e.preventDefault();
@@ -1408,7 +1409,7 @@ export function FurryNeonSnakeModal({
               drag: 0.955,
             });
           }
-          spawnFloater(fxX, fxY - 12, `+${pts} · +3🍯`, '#fde047', 1.18);
+          spawnFloater(fxX, fxY - 12, `+${pts} · +3 蜜罐币`, '#fde047', 1.18);
           playSfx('honey');
         } else if (eatenFood.kind === 'star') {
           s.starsEaten += 1;
@@ -1469,8 +1470,8 @@ export function FurryNeonSnakeModal({
               drag: 0.955,
             });
           }
-          spawnFloater(fxX, fxY - 12, `⚡ FEVER ×2! +${pts}`, '#67e8f9', 1.22);
-          s.bannerText = '⚡ 加速星果狂热！5秒 ×2 双倍积分！';
+          spawnFloater(fxX, fxY - 12, `✦ FEVER ×2! +${pts}`, '#67e8f9', 1.22);
+          s.bannerText = '✦ 加速星果狂热！5秒 ×2 双倍积分！';
           s.bannerTimer = 2.4;
           playSfx('star');
         }
@@ -1482,9 +1483,9 @@ export function FurryNeonSnakeModal({
             s.milestonesClaimed.add(ms.length);
             const bonus = Math.round(ms.baseCoins * arena.coinMult);
             depositCoins(bonus);
-            s.bannerText = `🏆 ${ms.label} 达成！+${bonus} 🍯`;
+            s.bannerText = `★ ${ms.label} 达成！+${bonus} 蜜罐币`;
             s.bannerTimer = 2.6;
-            spawnFloater(fxX, fxY - 24, `🏆 +${bonus}🍯`, '#34d399', 1.25);
+            spawnFloater(fxX, fxY - 24, `★ +${bonus} 蜜罐币`, '#34d399', 1.25);
             emitKoiVictoryShower(s.koiParticles, fxX, fxY, 22);
             playSfx('milestone');
           }
@@ -1515,7 +1516,7 @@ export function FurryNeonSnakeModal({
           if (arena.id === 'abyss') {
             spawnFood('star', arena);
           }
-          s.bannerText = '🍯 黄金蜜罐爆发！限时冲刺收割！';
+          s.bannerText = '★ 黄金蜜罐爆发！限时冲刺收割！';
           s.bannerTimer = 2.3;
           s.flashAlpha = 0.16;
           s.flashColor = '#fbbf24';
@@ -1834,7 +1835,7 @@ export function FurryNeonSnakeModal({
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(-4, -1, 2, 3);
       } else {
-        // ⚡ Star Fruit (Fever x2)
+        // Star Fruit (Fever x2)
         const spin = now * 0.0045;
         ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
         ctx.beginPath();
@@ -2471,23 +2472,16 @@ export function FurryNeonSnakeModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="neonsnake" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-                  霓虹星穹福瑞贪吃蛇
-                </h2>
-                <span className="px-plate text-[10px]">
-                  {currentArena.badge}
-                </span>
-              </div>
-              <p className="hidden inline-flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
-                <PixelUiIcon name={currentArena.icon} size={12} />
-                <span>{currentArena.name}</span>
-              </p>
-            </div>
+        <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="neonsnake" size={24} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              霓虹星穹福瑞贪吃蛇
+            </h2>
+            <span className="px-plate hidden shrink-0 items-center gap-1 text-[10px] sm:inline-flex">
+              <PixelUiIcon name={currentArena.icon} size={11} />
+              <span>{currentArena.badge}</span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -2533,11 +2527,11 @@ export function FurryNeonSnakeModal({
         </div>
 
         {/* Main Body: 600x440 Canvas + Compact Side HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
+              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center md:min-h-0"
               style={{ containerType: 'size' }}
             >
               <div
@@ -2738,9 +2732,9 @@ export function FurryNeonSnakeModal({
           </div>
 
           {/* Right Compact Side Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2 lg:min-h-0 lg:w-[244px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 md:min-h-0 md:w-[238px] md:overflow-y-auto md:pr-0.5 [[data-px-fullscreen=true]_&]:md:w-[264px]">
             {/* Score, Length, Stamina & Fever Card */}
-            <div className="px-card p-2.5">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
@@ -2749,7 +2743,7 @@ export function FurryNeonSnakeModal({
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="font-mono text-2xl font-black tracking-tight text-white">
+                <span className="font-mono text-xl font-black tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
                 <span className="text-xs font-black text-emerald-300">
@@ -2761,7 +2755,7 @@ export function FurryNeonSnakeModal({
               </div>
 
               {/* Stamina / Turbo Dash Bar */}
-              <div className="mt-2 border-t-2 border-[var(--px-ink)] pt-2">
+              <div className="mt-1.5 border-t-2 border-[var(--px-ink)] pt-1.5">
                 <div className="flex items-center justify-between text-[10px] font-bold">
                   <span className={`inline-flex items-center gap-1 ${hud.boosting ? 'text-cyan-300' : 'text-slate-300'}`}>
                     <Zap className="h-3 w-3 text-amber-300" />
@@ -2769,7 +2763,7 @@ export function FurryNeonSnakeModal({
                   </span>
                   <span className="font-mono text-cyan-200">{hud.stamina}%</span>
                 </div>
-                <div className="px-bar mt-1 h-2.5">
+                <div className="px-bar mt-1 h-2">
                   <div
                     className={`px-bar-fill transition-all duration-75 ${
                       hud.boosting
@@ -2782,7 +2776,7 @@ export function FurryNeonSnakeModal({
               </div>
 
               {/* Fever & Combo Badges */}
-              <div className="mt-2 flex items-center justify-between gap-1 text-[10px] font-bold">
+              <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold">
                 <span
                   className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 ${
                     hud.feverTime > 0
@@ -2807,8 +2801,8 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* 4 Arena Quick Switcher */}
-            <div className="px-card p-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
                   <PixelUiIcon name="map" size={12} />
                   <span>4大渐进赛场</span>
@@ -2823,7 +2817,7 @@ export function FurryNeonSnakeModal({
                       key={ar.id}
                       type="button"
                       onClick={() => prepareArena(ar.id, hud.phase === 'playing')}
-                      className={`border-2 px-2 py-1 text-left transition ${
+                      className={`border-2 px-1.5 py-1 text-left transition ${
                         active
                           ? 'border-emerald-400 bg-emerald-950/75 text-white'
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-400 hover:border-slate-500 hover:text-slate-200'
@@ -2843,12 +2837,12 @@ export function FurryNeonSnakeModal({
             </div>
 
             {/* Special Fruits Legend */}
-            <div className="px-card p-2.5">
+            <div className="px-card p-2">
               <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-bold text-slate-300">
                 <PixelUiIcon name="treasure" size={12} />
                 <span>特殊果实与奖励</span>
               </div>
-              <div className="space-y-1 text-[10px]">
+              <div className="space-y-0.5 text-[10px]">
                 <div className="flex items-center justify-between text-rose-200">
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="heart" size={11} />
@@ -2877,8 +2871,17 @@ export function FurryNeonSnakeModal({
               </div>
             </div>
 
-            {/* Compact Touch / Click D-Pad + Turbo */}
-            <div className="px-card p-2">
+            {/* Desktop Clean 1-Line Keyboard Hint */}
+            <div className="px-card hidden items-center justify-between gap-1 px-2 py-1.5 text-[10px] text-slate-300 md:flex">
+              <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
+                <PixelUiIcon name="keyboard" size={12} />
+                <span>WASD / 方向键转向</span>
+              </span>
+              <span className="font-mono text-[9px] font-bold text-amber-300">Shift/Space 冲刺</span>
+            </div>
+
+            {/* Compact Touch / Click D-Pad + Turbo (Mobile / Touch Only) */}
+            <div className="px-card p-2 md:hidden">
               <div className="flex items-center justify-between gap-2">
                 <div className="grid grid-cols-3 gap-1">
                   <div />

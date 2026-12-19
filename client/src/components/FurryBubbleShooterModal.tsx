@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Infinity as InfinityIcon,
   Pause,
@@ -1326,6 +1326,8 @@ export function FurryBubbleShooterModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -2394,28 +2396,19 @@ export function FurryBubbleShooterModal({
       >
         {/* Top Header Bar */}
         <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="bubble" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-                  福瑞星光泡泡龙
-                </h2>
-                <span className="px-plate text-[10px]">
-                  {hud.mode === 'endless'
-                    ? `无尽波次 #${hud.endlessWave}`
-                    : `Stage ${activeStage.number}/4`}
-                </span>
-              </div>
-              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
-                <PixelUiIcon name={hud.mode === 'endless' ? ENDLESS_META.icon : activeStage.icon} size={12} />
-                <span>
-                  {hud.mode === 'endless'
-                    ? `${ENDLESS_META.name} · ${ENDLESS_META.subtitle}`
-                    : `${activeStage.name} · ${activeStage.subtitle}`}
-                </span>
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="bubble" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              福瑞星光泡泡龙
+            </h2>
+            <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+              <PixelUiIcon name={hud.mode === 'endless' ? ENDLESS_META.icon : activeStage.icon} size={11} />
+              <span>
+                {hud.mode === 'endless'
+                  ? `无尽波次 #${hud.endlessWave}`
+                  : `Stage ${activeStage.number}/4`}
+              </span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -2479,16 +2472,10 @@ export function FurryBubbleShooterModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[220px] w-full">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#09071a] shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#09071a] shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -2776,9 +2763,9 @@ export function FurryBubbleShooterModal({
           </div>
 
           {/* Right Compact Arcade HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:min-h-0 lg:w-[272px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[256px]">
             {/* Score & Record Card */}
-            <div className="px-card p-3">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
@@ -2787,22 +2774,22 @@ export function FurryBubbleShooterModal({
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="font-mono text-2xl font-black tracking-tight text-white">
+                <span className="font-mono text-xl font-black leading-tight tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-bold text-pink-300">连击 {hud.combo}x</span>
               </div>
 
-              <div className="mt-2 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-2 text-[10px]">
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+              <div className="mt-1.5 grid grid-cols-2 gap-1 border-t-2 border-[var(--px-ink)] pt-1.5 text-[10px]">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
                   <div className="text-[var(--px-muted)]">剩余泡泡</div>
-                  <div className="font-mono text-sm font-black text-cyan-200">
+                  <div className="font-mono text-xs font-black text-cyan-200">
                     {hud.remainingBubbles}
                   </div>
                 </div>
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
                   <div className="text-[var(--px-muted)]">连锁坠落</div>
-                  <div className="font-mono text-sm font-black text-amber-300">
+                  <div className="font-mono text-xs font-black text-amber-300">
                     {hud.droppedTotal} 球
                   </div>
                 </div>
@@ -2810,48 +2797,48 @@ export function FurryBubbleShooterModal({
             </div>
 
             {/* Current / Next Bubble & Ceiling Press Countdown */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="compass" size={13} />
+                  <PixelUiIcon name="compass" size={12} />
                   <span>炮膛装填</span>
                 </span>
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing'}
                   onClick={swapBubbles}
-                  className="px-btn min-h-[22px] px-2 py-0.5 text-[10px] disabled:opacity-40"
+                  className="px-btn min-h-[20px] px-1.5 py-0.5 text-[10px] disabled:opacity-40"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>换球 (Space)</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-2 border-2 border-pink-400/70 bg-[var(--px-bg-2)] px-2 py-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex items-center gap-1.5 border-2 border-pink-400/70 bg-[var(--px-bg-2)] px-1.5 py-1">
                   <span
-                    className="px-keep-circle flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-950"
+                    className="px-keep-circle flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-slate-950"
                     style={{ backgroundColor: curBubbleMeta.base }}
                   >
-                    <PixelUiIcon name={curBubbleMeta.icon} size={13} />
+                    <PixelUiIcon name={curBubbleMeta.icon} size={12} />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[9px] text-[var(--px-muted)]">当前球</div>
-                    <div className="truncate text-[11px] font-black text-white">
+                    <div className="text-[9px] leading-tight text-[var(--px-muted)]">当前球</div>
+                    <div className="truncate text-[10px] font-black leading-tight text-white">
                       {curBubbleMeta.name}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1.5">
+                <div className="flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1">
                   <span
-                    className="px-keep-circle flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-950"
+                    className="px-keep-circle flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-slate-950"
                     style={{ backgroundColor: nextBubbleMeta.base }}
                   >
-                    <PixelUiIcon name={nextBubbleMeta.icon} size={13} />
+                    <PixelUiIcon name={nextBubbleMeta.icon} size={12} />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[9px] text-[var(--px-muted)]">下颗球</div>
-                    <div className="truncate text-[11px] font-bold text-slate-200">
+                    <div className="text-[9px] leading-tight text-[var(--px-muted)]">下颗球</div>
+                    <div className="truncate text-[10px] font-bold leading-tight text-slate-200">
                       {nextBubbleMeta.name}
                     </div>
                   </div>
@@ -2859,7 +2846,7 @@ export function FurryBubbleShooterModal({
               </div>
 
               {/* Ceiling Press Meter */}
-              <div className="mt-2.5">
+              <div className="mt-1.5">
                 <div className="flex items-center justify-between text-[10px] font-bold">
                   <span className="inline-flex items-center gap-1 text-[var(--px-muted)]">
                     <PixelUiIcon name="warning" size={11} />
@@ -2873,11 +2860,11 @@ export function FurryBubbleShooterModal({
                     还剩 {hud.shotsUntilDrop} 发
                   </span>
                 </div>
-                <div className="mt-1 flex gap-1">
+                <div className="mt-0.5 flex gap-1">
                   {Array.from({ length: hud.shotsPerDrop }).map((_, idx) => (
                     <div
                       key={idx}
-                      className={`h-2 flex-1 border border-[var(--px-ink)] transition-all ${
+                      className={`h-1.5 flex-1 border border-[var(--px-ink)] transition-all ${
                         idx < hud.shotsUntilDrop
                           ? hud.shotsUntilDrop <= 1
                             ? 'bg-rose-400'
@@ -2891,19 +2878,19 @@ export function FurryBubbleShooterModal({
             </div>
 
             {/* 6 Starlight Bubble Colors Legend */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-300">
-                <PixelUiIcon name="sparkle" size={12} />
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-slate-300">
+                <PixelUiIcon name="sparkle" size={11} />
                 <span>星光泡泡图鉴（悬空坠落 +150/球）</span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
+              <div className="grid grid-cols-3 gap-1 text-[10px] font-bold">
                 {BUBBLE_COLORS.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-1"
+                    className="flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5"
                   >
                     <span
-                      className="px-keep-circle h-3 w-3 shrink-0 rounded-full border border-slate-950"
+                      className="px-keep-circle h-2.5 w-2.5 shrink-0 rounded-full border border-slate-950"
                       style={{ backgroundColor: c.base }}
                     />
                     <span className="truncate text-slate-200">{c.name}</span>
@@ -2913,15 +2900,15 @@ export function FurryBubbleShooterModal({
             </div>
 
             {/* 4 Progressive Stages + Endless Roadmap */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="map" size={13} />
+                  <PixelUiIcon name="map" size={12} />
                   <span>关卡路线图</span>
                 </span>
                 <span className="text-[10px] text-amber-300">最高 Stage {best.maxStage}</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {STAGES.map((st) => {
                   const isCurrent = hud.mode === 'stages' && hud.stageIndex === st.index;
                   return (
@@ -2929,19 +2916,19 @@ export function FurryBubbleShooterModal({
                       key={st.number}
                       type="button"
                       onClick={() => startStageRun(st.index)}
-                      className={`flex w-full items-center justify-between border-2 px-2 py-1 text-left text-[10px] font-bold transition ${
+                      className={`flex w-full items-center justify-between border px-1.5 py-0.5 text-left text-[10px] font-bold transition ${
                         isCurrent
                           ? 'border-pink-400 bg-pink-500/25 text-white'
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:brightness-115'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1 truncate">
-                        <PixelUiIcon name={st.icon} size={12} />
+                        <PixelUiIcon name={st.icon} size={11} />
                         <span className="truncate">
                           {st.number}. {st.name}
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-0.5 shrink-0 text-[9px] text-amber-300">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
                         <span>+{st.baseCoins}</span>
                         <PixelUiIcon name="honey" size={10} />
                       </span>
@@ -2951,7 +2938,7 @@ export function FurryBubbleShooterModal({
                 <button
                   type="button"
                   onClick={startEndlessRun}
-                  className={`flex w-full items-center justify-between border-2 px-2 py-1 text-left text-[10px] font-bold transition ${
+                  className={`flex w-full items-center justify-between border px-1.5 py-0.5 text-left text-[10px] font-bold transition ${
                     hud.mode === 'endless'
                       ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-emerald-300/90 hover:brightness-115'
@@ -2961,7 +2948,7 @@ export function FurryBubbleShooterModal({
                     <InfinityIcon className="h-3 w-3 shrink-0" />
                     <span className="truncate">无尽模式 · 星光海</span>
                   </span>
-                  <span className="inline-flex items-center gap-0.5 shrink-0 text-[9px] text-amber-300">
+                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
                     <span>每2500分+15</span>
                     <PixelUiIcon name="honey" size={10} />
                   </span>

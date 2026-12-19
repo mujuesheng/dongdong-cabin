@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import type { CharacterConfig, CharacterSpecies } from '../lib/character';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
-import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { rect, shadeHex } from '../lib/pixelRenderer';
 import {
@@ -1599,7 +1598,7 @@ function drawCanvasOverlayHud(
   ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'right';
   ctx.fillStyle = eng.nitroActive ? '#67e8f9' : '#fde68a';
-  ctx.fillText(eng.nitroActive ? '🔥 NITRO!' : `N2O ${Math.round(eng.nitro)}%`, nitroX - 6, 26);
+  ctx.fillText(eng.nitroActive ? '✦ NITRO!' : `N2O ${Math.round(eng.nitro)}%`, nitroX - 6, 26);
 
   // Countdown giant pixel traffic light banner
   if (eng.phase === 'countdown') {
@@ -1898,6 +1897,8 @@ export function FurryPixelRacerModal({
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -2216,7 +2217,7 @@ export function FurryPixelRacerModal({
                 gravity: 240,
                 ringRadius: 26,
               });
-              spawnPopup(CANVAS_W / 2, CANVAS_H - 118, '💥 擦碰减速!', '#fb7185');
+              spawnPopup(CANVAS_W / 2, CANVAS_H - 118, '◆ 擦碰减速!', '#fb7185');
               if (sfxRef.current) soundEngine.playHit();
             }
           }
@@ -2259,7 +2260,7 @@ export function FurryPixelRacerModal({
                 drag: 0.97,
               });
             }
-            spawnPopup(CANVAS_W / 2, CANVAS_H - 122, '🍯 +150', '#fde047', 'N2O +18% · +1币');
+            spawnPopup(CANVAS_W / 2, CANVAS_H - 122, '★ +150', '#fde047', 'N2O +18% · +1币');
             if (sfxRef.current) soundEngine.playClick();
           }
         }
@@ -2717,40 +2718,25 @@ export function FurryPixelRacerModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2.5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]">
         {/* Header Bar */}
-        <div className="px-modal-head flex-wrap px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="racer" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-cyan-200 sm:text-base">
-                  霓虹星穹像素赛车
-                </h2>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-amber-200">
-                  <PixelUiIcon name={cfg.icon} size={12} />
-                  <span>
-                    {cfg.name} · {cfg.difficultyLabel}
-                  </span>
-                </span>
-              </div>
-              <p className="hidden mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--px-muted)]">
-                <StorySpeakerPortrait
-                  speakerId={resolvePlayerPortraitSpeakerId(character.species)}
-                  speakerName={character.nickname}
-                  size="xs"
-                  className="!h-5 !w-5"
-                />
-                <span>
-                  {character.nickname} · OutRun 伪3D像素狂飙 · 拾取蜜罐金币充能氮气冲线
-                </span>
-              </p>
-            </div>
+        <div className="px-modal-head flex-wrap px-3.5 py-2">
+          <div className="flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="racer" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm font-black tracking-wide text-cyan-200 sm:text-base">
+              霓虹星穹像素赛车
+            </h2>
+            <span className="px-plate inline-flex items-center gap-1 text-[10px] text-amber-200">
+              <PixelUiIcon name={cfg.icon} size={12} />
+              <span>
+                {cfg.name} · {cfg.difficultyLabel}
+              </span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -3022,11 +3008,11 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
-            <div className="flex w-full max-w-[640px] shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1">
+            <div className="flex w-full max-w-[640px] shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 [[data-px-fullscreen=true]_&]:max-w-none">
               <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
                 {hud.lastCallout}
               </span>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5 md:hidden">
                 <button
                   type="button"
                   {...bindHoldInput('left')}
@@ -3063,9 +3049,9 @@ export function FurryPixelRacerModal({
           </div>
 
           {/* Right Compact Telemetry & Track Info Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 lg:min-h-0 lg:w-[236px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 md:min-h-0 md:w-[236px] md:overflow-y-auto md:pr-0.5">
             {/* Speed & Time Telemetry */}
-            <div className="px-card p-2.5">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--px-muted)]">
                   <Gauge className="h-3.5 w-3.5 text-cyan-300" />
@@ -3078,7 +3064,7 @@ export function FurryPixelRacerModal({
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
                 <span
-                  className={`font-mono text-2xl font-black tracking-tight ${
+                  className={`font-mono text-xl font-black tracking-tight ${
                     hud.nitroActive ? 'text-cyan-300' : 'text-white'
                   }`}
                 >
@@ -3094,14 +3080,14 @@ export function FurryPixelRacerModal({
               </div>
 
               {/* Nitro Bar */}
-              <div className="mt-2 flex items-center justify-between text-[11px] font-bold">
+              <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Zap className="h-3.5 w-3.5 text-amber-300" />
+                  <Zap className="h-3 w-3 text-amber-300" />
                   氮气槽 (N2O)
                 </span>
                 <span className="font-mono text-cyan-200">{hud.nitro}%</span>
               </div>
-              <div className="px-bar mt-1 h-2.5">
+              <div className="px-bar mt-0.5 h-2">
                 <div
                   className="px-bar-fill transition-all duration-75"
                   style={{
@@ -3112,16 +3098,16 @@ export function FurryPixelRacerModal({
               </div>
 
               {/* Distance Bar */}
-              <div className="mt-2 flex items-center justify-between text-[11px] font-bold">
+              <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Flag className="h-3.5 w-3.5 text-emerald-300" />
+                  <Flag className="h-3 w-3 text-emerald-300" />
                   赛道里程
                 </span>
                 <span className="font-mono text-emerald-200">
                   {hud.distanceM}/{hud.targetDistanceM}m
                 </span>
               </div>
-              <div className="px-bar mt-1 h-2.5">
+              <div className="px-bar mt-0.5 h-2">
                 <div
                   className="px-bar-fill transition-all duration-75"
                   style={{ width: `${progressPct}%`, backgroundColor: cfg.accentColor }}
@@ -3130,25 +3116,25 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Score, Overtake Combo & Coins */}
-            <div className="px-card p-2.5">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">赛道得分</span>
                 <span className="font-mono text-sm font-black text-white">
                   {hud.score.toLocaleString()}
                 </span>
               </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-1.5 text-[11px]">
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+              <div className="mt-1 grid grid-cols-2 gap-1.5 border-t-2 border-[var(--px-ink)] pt-1 text-[11px]">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
                   <div className="text-[10px] text-[var(--px-muted)]">超车 / 连击</div>
                   <div className="font-mono font-black text-cyan-300">
                     <Flame className="mr-0.5 inline h-3 w-3 text-orange-400" />
                     {hud.overtakes} · ×{hud.overtakeCombo}
                   </div>
                 </div>
-                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
                   <div className="text-[10px] text-[var(--px-muted)]">拾取蜜罐币</div>
                   <div className="flex items-center gap-1 font-mono font-black text-amber-300">
-                    <PixelUiIcon name="honey" size={13} />
+                    <PixelUiIcon name="honey" size={12} />
                     <span>+{hud.coinsCollected}</span>
                   </div>
                 </div>
@@ -3156,8 +3142,8 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Track Rank Targets & Best Record */}
-            <div className="px-card p-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-amber-200">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-amber-200">
                 <span className="inline-flex items-center gap-1">
                   <Trophy className="h-3.5 w-3.5 text-amber-300" />
                   本赛道纪录 & 评级
@@ -3168,27 +3154,27 @@ export function FurryPixelRacerModal({
                 </span>
               </div>
               <div className="space-y-1 text-[10px]">
-                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
                   <span className="inline-flex items-center gap-1 font-bold text-amber-300">
-                    <PixelUiIcon name="trophy" size={12} />
+                    <PixelUiIcon name="trophy" size={11} />
                     <span>个人最快</span>
                   </span>
                   <span className="font-mono font-bold text-white">
                     {trackBest ? `${trackBest.bestRank} · ${formatRaceTime(trackBest.bestTimeSec)}` : '暂无纪录'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
                   <span className="inline-flex items-center gap-0.5 font-bold text-yellow-200">
                     <span>S 级目标 (+20</span>
-                    <PixelUiIcon name="honey" size={11} />
+                    <PixelUiIcon name="honey" size={10} />
                     <span>)</span>
                   </span>
                   <span className="font-mono text-yellow-200">≤ {formatRaceTime(cfg.sRankTime)}</span>
                 </div>
-                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
+                <div className="flex items-center justify-between border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-0.5">
                   <span className="inline-flex items-center gap-0.5 font-bold text-sky-200">
                     <span>A 级目标 (+10</span>
-                    <PixelUiIcon name="honey" size={11} />
+                    <PixelUiIcon name="honey" size={10} />
                     <span>)</span>
                   </span>
                   <span className="font-mono text-sky-200">≤ {formatRaceTime(cfg.aRankTime)}</span>
@@ -3197,27 +3183,24 @@ export function FurryPixelRacerModal({
             </div>
 
             {/* Compact Key Hints */}
-            <div className="px-card px-2.5 py-2 text-[10px] leading-relaxed text-slate-300">
+            <div className="px-card px-2 py-1.5 text-[10px] leading-snug text-slate-300">
               <div className="flex items-center gap-1 font-bold text-cyan-200">
-                <PixelUiIcon name="gamepad" size={12} />
+                <PixelUiIcon name="gamepad" size={11} />
                 <span>赛车操控指南</span>
               </div>
-              <div className="mt-1 space-y-0.5">
+              <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5">
                 <div>
-                  <strong className="text-white">A/D · ←/→</strong> 转向过弯
+                  <strong className="text-white">A/D · ←/→</strong> 转向
                 </div>
                 <div>
-                  <strong className="text-white">W/↑</strong> 加速 ·{' '}
-                  <strong className="text-white">S/↓</strong> 刹车
+                  <strong className="text-white">W/S · ↑/↓</strong> 速度
                 </div>
-                <div className="flex items-center gap-1">
-                  <strong className="text-amber-300">Space / Shift</strong>
-                  <Flame className="h-3 w-3 text-orange-400" />
-                  <span>氮气冲刺</span>
+                <div className="flex items-center gap-0.5">
+                  <strong className="text-amber-300">Space/Shift</strong>
+                  <span>氮气</span>
                 </div>
                 <div>
-                  <strong className="text-slate-200">P</strong> 暂停 ·{' '}
-                  <strong className="text-slate-200">Esc</strong> 返回游艺厅
+                  <strong className="text-slate-200">P</strong> 暂停 · <strong className="text-slate-200">Esc</strong> 退出
                 </div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Heart,
   Pause,
@@ -615,7 +615,7 @@ function buildStageBricks(
   };
 
   if (stageIndex === 0) {
-    // Stage 1: 🌸 樱花猫爪阵 (Giant Cute Cat Paw Formation)
+    // Stage 1: 樱花猫爪阵 (Giant Cute Cat Paw Formation)
     const layout = [
       '...P...P...',
       '.L.P...P.L.',
@@ -638,7 +638,7 @@ function buildStageBricks(
       }
     });
   } else if (stageIndex === 1) {
-    // Stage 2: 🍯 绒花蜜罐桥 (2-HP Amber Reinforced + Honeycomb Bridge)
+    // Stage 2: 绒花蜜罐桥 (2-HP Amber Reinforced + Honeycomb Bridge)
     const layout = [
       '.H.H.H.H.H.',
       'H.R.R.R.R.H',
@@ -662,7 +662,7 @@ function buildStageBricks(
       }
     });
   } else if (stageIndex === 2) {
-    // Stage 3: ⚡ 赛博霓虹矩阵 (3-HP Armored + Indestructible Chrome Bumpers with wide side & center channels)
+    // Stage 3: 赛博霓虹矩阵 (3-HP Armored + Indestructible Chrome Bumpers with wide side & center channels)
     const layout = [
       '.A.C.A.C.A.',
       'C.M.A.A.M.C',
@@ -688,7 +688,7 @@ function buildStageBricks(
       }
     });
   } else if (stageIndex === 3) {
-    // Stage 4: 🔮 晶辉星穹堡垒 (Moving Prism Core Bricks + Explosive TNT 3x3 Chain Bricks)
+    // Stage 4: 晶辉星穹堡垒 (Moving Prism Core Bricks + Explosive TNT 3x3 Chain Bricks)
     const layout = [
       '..M.A.A.M..',
       '.C.T.M.T.C.',
@@ -768,7 +768,7 @@ function buildStageBricks(
       }
     );
   } else {
-    // Stage 5: 👑 暗影机甲首领墙 (Mini-Boss Energy Core + Shield Spawner + Flanking TNT)
+    // Stage 5: 暗影机甲首领墙 (Mini-Boss Energy Core + Shield Spawner + Flanking TNT)
     const bossPal = BRICK_PALETTES.boss;
     const bossW = 132;
     const bossH = 38;
@@ -1333,6 +1333,7 @@ export function FurryNeonBreakoutModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const s = stateRef.current;
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -2901,25 +2902,18 @@ export function FurryNeonBreakoutModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-                  福瑞霓虹像素打砖块
-                </h2>
-                <span className="px-plate text-[10px]">
-                  {hud.loop > 0 ? `无尽 Loop+${hud.loop + 1}` : `第 ${currentStage.number}/5 关`}
-                </span>
-              </div>
-              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
-                <PixelUiIcon name={currentStage.icon} size={13} />
-                <span>
-                  {currentStage.name} · {currentStage.subtitle}
-                </span>
-              </p>
-            </div>
+        <div className="px-modal-head flex-wrap px-3.5 py-2">
+          <div className="flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              福瑞霓虹像素打砖块
+            </h2>
+            <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+              <PixelUiIcon name={currentStage.icon} size={11} />
+              <span>
+                {hud.loop > 0 ? `无尽 Loop+${hud.loop + 1}` : `第 ${currentStage.number}/5 关`}
+              </span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -2968,16 +2962,10 @@ export function FurryNeonBreakoutModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[220px] w-full">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#090b18] shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#090b18] shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -3247,9 +3235,9 @@ export function FurryNeonBreakoutModal({
           </div>
 
           {/* Right Compact Side Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:min-h-0 lg:w-[236px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[236px]">
             {/* Score & Lives Card */}
-            <div className="px-card p-3">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
@@ -3257,17 +3245,17 @@ export function FurryNeonBreakoutModal({
                   最高 {best.bestScore}
                 </span>
               </div>
-              <div className="mt-0.5 font-mono text-2xl font-black tracking-tight text-white">
+              <div className="mt-0.5 font-mono text-xl font-black leading-tight tracking-tight text-white">
                 {hud.score.toLocaleString()}
               </div>
 
-              <div className="mt-2.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-2">
+              <div className="mt-1.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-1.5">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">生命</span>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: MAX_LIVES }).map((_, idx) => (
                     <Heart
                       key={idx}
-                      className={`h-4 w-4 transition ${
+                      className={`h-3.5 w-3.5 transition ${
                         idx < hud.lives
                           ? 'fill-rose-500 text-rose-400'
                           : 'text-slate-700'
@@ -3277,7 +3265,7 @@ export function FurryNeonBreakoutModal({
                 </div>
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-[11px]">
+              <div className="mt-1 flex items-center justify-between text-[10px]">
                 <span className="text-[var(--px-muted)]">
                   连击 <strong className="text-amber-300">{hud.combo}x</strong>
                 </span>
@@ -3288,17 +3276,17 @@ export function FurryNeonBreakoutModal({
             </div>
 
             {/* Active Buff Timers */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="sparkle" size={12} />
+                  <PixelUiIcon name="sparkle" size={11} />
                   <span>生效道具</span>
                 </span>
                 <span className="text-[10px] text-[var(--px-muted)]">
                   剩砖 {hud.bricksRemaining}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-1">
                 {(
                   [
                     { key: 'wide', val: hud.buffs.wide, max: 12, meta: POWERUP_META.wide },
@@ -3312,7 +3300,7 @@ export function FurryNeonBreakoutModal({
                   return (
                     <div
                       key={item.key}
-                      className={`border-2 px-2 py-1.5 transition ${
+                      className={`border-2 px-1.5 py-1 transition ${
                         active
                           ? 'border-cyan-400 bg-[#1a1338]'
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] opacity-55'
@@ -3320,14 +3308,14 @@ export function FurryNeonBreakoutModal({
                     >
                       <div className="flex items-center justify-between text-[10px] font-bold">
                         <span className="inline-flex items-center gap-1 text-slate-100">
-                          <PixelUiIcon name={item.meta.icon} size={12} />
+                          <PixelUiIcon name={item.meta.icon} size={11} />
                           <span>{item.meta.shortLabel}</span>
                         </span>
                         <span className="font-mono text-cyan-200">
                           {active ? `${item.val.toFixed(1)}s` : '--'}
                         </span>
                       </div>
-                      <div className="px-bar mt-1 h-1.5">
+                      <div className="px-bar mt-0.5 h-1">
                         <div
                           className="px-bar-fill transition-all duration-100"
                           style={{
@@ -3343,15 +3331,15 @@ export function FurryNeonBreakoutModal({
             </div>
 
             {/* 6 Power-Ups Legend */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-300">
-                <PixelUiIcon name="chest" size={12} />
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-slate-300">
+                <PixelUiIcon name="chest" size={11} />
                 <span>6种掉落道具</span>
               </div>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-slate-300">
+              <div className="grid grid-cols-2 gap-x-1.5 gap-y-0.5 text-[10px] text-slate-300">
                 {POWERUP_LIST.map((p) => (
                   <div key={p.type} className="flex items-center gap-1 truncate">
-                    <PixelUiIcon name={p.icon} size={12} />
+                    <PixelUiIcon name={p.icon} size={11} />
                     <span className="truncate font-semibold" style={{ color: p.light }}>
                       {p.label}
                     </span>
@@ -3361,22 +3349,22 @@ export function FurryNeonBreakoutModal({
             </div>
 
             {/* 5-Stage Roadmap */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="map" size={12} />
+                  <PixelUiIcon name="map" size={11} />
                   <span>关卡进度</span>
                 </span>
                 <span className="text-[10px] text-amber-300">最高第 {best.maxStage} 关</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {STAGES.map((st) => {
                   const isCurrent = st.index === hud.stageIndex;
                   const isCleared = st.index < hud.stageIndex || hud.loop > 0;
                   return (
                     <div
                       key={st.index}
-                      className={`flex items-center justify-between gap-1 border px-2 py-1 text-[10px] font-bold ${
+                      className={`flex items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${
                         isCurrent
                           ? 'border-cyan-400 bg-cyan-500/20 text-white'
                           : isCleared
@@ -3385,7 +3373,7 @@ export function FurryNeonBreakoutModal({
                       }`}
                     >
                       <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                        <PixelUiIcon name={st.icon} size={12} />
+                        <PixelUiIcon name={st.icon} size={11} />
                         <span className="truncate">
                           {st.number}. {st.name}
                         </span>

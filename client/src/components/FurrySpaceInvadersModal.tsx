@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Crosshair,
   Heart,
@@ -496,7 +496,7 @@ function buildWaveEnemies(waveNumber: number, allocId: () => number): Enemy[] {
   };
 
   if (archetype === 0) {
-    // Wave 1: ☄️ 史莱姆星舰先锋 (3 rows x 6 cols, friendly warm-up)
+    // Wave 1: 史莱姆星舰先锋 (3 rows x 6 cols, friendly warm-up)
     const cols = 6;
     const rows = 3;
     const spacingX = 64;
@@ -514,7 +514,7 @@ function buildWaveEnemies(waveNumber: number, allocId: () => number): Enemy[] {
       }
     }
   } else if (archetype === 1) {
-    // Wave 2: 🐝 机械蜂群编队 (V-wing diving scouts + slime escorts)
+    // Wave 2: 机械蜂群编队 (V-wing diving scouts + slime escorts)
     const beePositions: Array<[number, number]> = [
       [110, 74], [190, 62], [280, 56], [370, 62], [450, 74],
       [150, 112], [235, 102], [325, 102], [410, 112],
@@ -544,7 +544,7 @@ function buildWaveEnemies(waveNumber: number, allocId: () => number): Enemy[] {
       enemies.push(makeEnemy('slime', hx, hy, 28, 22, 3, 130, hx, -50 - i * 18, 1.8 + Math.random() * 1.8));
     }
   } else if (archetype === 2) {
-    // Wave 3: 🔮 晶辉棱镜巡洋舰 (3 Armored Prism Cruisers + 8 Crystal Drones)
+    // Wave 3: 晶辉棱镜巡洋舰 (3 Armored Prism Cruisers + 8 Crystal Drones)
     const cruiserX = [130, 280, 430];
     cruiserX.forEach((hx, i) => {
       enemies.push(
@@ -572,7 +572,7 @@ function buildWaveEnemies(waveNumber: number, allocId: () => number): Enemy[] {
       );
     });
   } else if (archetype === 3) {
-    // Wave 4: ⚡ 赛博幽灵舰队 (8 Teleporting Phantoms + 2 Flanking Prism Cruisers)
+    // Wave 4: 赛博幽灵舰队 (8 Teleporting Phantoms + 2 Flanking Prism Cruisers)
     enemies.push(makeEnemy('cruiser', 180, 74, 44, 30, 14, 460, 180, -64, 1.6));
     enemies.push(makeEnemy('cruiser', 380, 74, 44, 30, 14, 460, 380, -64, 2.2));
     const phantomCoords: Array<[number, number]> = [
@@ -596,7 +596,7 @@ function buildWaveEnemies(waveNumber: number, allocId: () => number): Enemy[] {
       );
     });
   } else {
-    // Wave 5 (and 10, 15...): 👑 暗影巨舰母体 Boss
+    // Wave 5 (and 10, 15...): 暗影巨舰母体 Boss
     const bossHp = Math.round((135 + loop * 65));
     const boss = makeEnemy(
       'boss',
@@ -852,7 +852,7 @@ function drawEnemySprite(
   }
 
   if (enemy.kind === 'slime') {
-    // ☄️ Cute Pixel Slime Saucer
+    // Cute Pixel Slime Saucer
     const body = flash ? '#ffffff' : '#10b981';
     const hi = flash ? '#ffffff' : '#6ee7b7';
     const saucer = flash ? '#e2e8f0' : '#475569';
@@ -874,7 +874,7 @@ function drawEnemySprite(
   }
 
   if (enemy.kind === 'bee') {
-    // 🐝 Mechanical Diving Wasp Fighter
+    // Mechanical Diving Wasp Fighter
     const flap = Math.floor(nowSec * 22 + enemy.id) % 2 === 0;
     const isTelegraph = enemy.state === 'telegraph';
     const gold = flash ? '#ffffff' : isTelegraph ? '#fb7185' : '#facc15';
@@ -911,7 +911,7 @@ function drawEnemySprite(
   }
 
   if (enemy.kind === 'cruiser') {
-    // 🔮 Armored Prism Mini-Cruiser
+    // Armored Prism Mini-Cruiser
     const hull = flash ? '#ffffff' : '#7c3aed';
     const trim = flash ? '#ffffff' : '#c084fc';
     const core = flash ? '#ffffff' : '#38bdf8';
@@ -936,7 +936,7 @@ function drawEnemySprite(
   }
 
   if (enemy.kind === 'phantom') {
-    // ⚡ Teleporting Cyber-Phantom Flanker
+    // Teleporting Cyber-Phantom Flanker
     const glitchShift = enemy.state === 'teleporting' ? (Math.floor(nowSec * 30) % 2 === 0 ? -3 : 3) : 0;
     const gx = cx + glitchShift;
     const body = flash ? '#ffffff' : '#0284c7';
@@ -952,7 +952,7 @@ function drawEnemySprite(
     return;
   }
 
-  // 👑 Wave 5 Mothership Dreadnought Boss
+  // Wave 5 Mothership Dreadnought Boss
   const p2 = enemy.bossPhase === 2;
   const hullDark = flash ? '#f8fafc' : p2 ? '#3b0764' : '#1e1b4b';
   const hullMid = flash ? '#ffffff' : p2 ? '#6b21a8' : '#312e81';
@@ -1394,7 +1394,7 @@ export function FurrySpaceInvadersModal({
     s.bombs = Math.min(MAX_BOMBS, s.bombs + 1);
     s.invulnTimer = 1.4;
     loadWave(s.victoryClearedWave + 1, 'playing');
-    spawnFloater(PLAYER_START_X, PLAYER_START_Y - 30, '⚡ 无尽模式开启! +1命 +1星爆', '#fde047', 1.15);
+    spawnFloater(PLAYER_START_X, PLAYER_START_Y - 30, '✦ 无尽模式开启! +1命 +1星爆', '#fde047', 1.15);
     playSfx('unlock');
   }, [loadWave, playSfx, spawnFloater]);
 
@@ -1546,6 +1546,7 @@ export function FurrySpaceInvadersModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const s = stateRef.current;
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -2823,24 +2824,17 @@ export function FurrySpaceInvadersModal({
       >
         {/* Top Header */}
         <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-9 !w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
-                  星穹像素弹幕防御战
-                </h2>
-                <span className="px-plate text-[10px]">
-                  {hud.waveNumber > 5 ? `无尽 Wave ${hud.waveNumber}` : `Wave ${hud.waveNumber}/5`}
-                </span>
-              </div>
-              <p className="hidden flex items-center gap-1 text-[11px] text-[var(--px-muted)]">
-                <PixelUiIcon name={currentWaveMeta.icon} size={13} />
-                <span>
-                  {currentWaveMeta.name} · {currentWaveMeta.subtitle}
-                </span>
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-8 !w-8" />
+            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              星穹像素弹幕防御战
+            </h2>
+            <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+              <PixelUiIcon name={currentWaveMeta.icon} size={11} />
+              <span>
+                {hud.waveNumber > 5 ? `无尽 Wave ${hud.waveNumber}` : `Wave ${hud.waveNumber}/5`}
+              </span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -2901,16 +2895,10 @@ export function FurrySpaceInvadersModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[220px] w-full">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#050816] shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -3151,9 +3139,9 @@ export function FurrySpaceInvadersModal({
           </div>
 
           {/* Right Compact HUD Panel */}
-          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:min-h-0 lg:w-[264px] lg:overflow-y-auto lg:pr-0.5">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 md:w-[252px]">
             {/* Score, Lives & Smart Bombs Card */}
-            <div className="px-card p-3">
+            <div className="px-card p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">当前得分</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
@@ -3162,7 +3150,7 @@ export function FurrySpaceInvadersModal({
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="font-mono text-2xl font-black tracking-tight text-white">
+                <span className="font-mono text-xl font-black leading-tight tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-bold text-pink-300">
@@ -3171,13 +3159,13 @@ export function FurrySpaceInvadersModal({
               </div>
 
               {/* Lives */}
-              <div className="mt-2 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-2">
+              <div className="mt-1.5 flex items-center justify-between border-t-2 border-[var(--px-ink)] pt-1.5">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">战机耐久</span>
                 <div className="flex items-center gap-1">
                   {Array.from({ length: MAX_LIVES }).map((_, idx) => (
                     <Heart
                       key={idx}
-                      className={`h-4 w-4 transition ${
+                      className={`h-3.5 w-3.5 transition ${
                         idx < hud.lives ? 'fill-rose-500 text-rose-400' : 'text-slate-700'
                       }`}
                     />
@@ -3186,42 +3174,42 @@ export function FurrySpaceInvadersModal({
               </div>
 
               {/* Smart Bombs */}
-              <div className="mt-2 flex items-center justify-between">
+              <div className="mt-1 flex items-center justify-between">
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">星爆清屏弹</span>
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing' || hud.bombs <= 0}
                   onClick={triggerSmartBomb}
-                  className="px-btn px-btn-accent min-h-[24px] px-2 py-0.5 text-[11px] disabled:opacity-40"
+                  className="px-btn px-btn-accent min-h-[22px] px-2 py-0.5 text-[10px] disabled:opacity-40"
                   title="Space / 右键释放清屏星爆弹"
                 >
-                  <Zap className="h-3.5 w-3.5 fill-current" />
+                  <Zap className="h-3 w-3 fill-current" />
                   <span>x{hud.bombs}</span>
                 </button>
               </div>
             </div>
 
             {/* Active Weapon & Buff Status */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="sword" size={12} />
+                  <PixelUiIcon name="sword" size={11} />
                   <span>战机武装</span>
                 </span>
                 <span className="text-[10px] text-[var(--px-muted)]">敌机剩余 {hud.enemiesRemaining}</span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
-                <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
+              <div className="grid grid-cols-2 gap-1 text-[10px] font-bold">
+                <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1 text-amber-200">
                       <PixelUiIcon name="bow" size={11} />
-                      <span>散射等级</span>
+                      <span>散射</span>
                     </span>
                     <span className="font-mono text-white">Lv.{hud.shotLevel}/3</span>
                   </div>
                 </div>
                 <div
-                  className={`border-2 px-2 py-1.5 ${
+                  className={`border-2 px-1.5 py-1 ${
                     hud.hasShield
                       ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-500'
@@ -3235,7 +3223,7 @@ export function FurrySpaceInvadersModal({
                   </div>
                 </div>
                 <div
-                  className={`border-2 px-2 py-1.5 ${
+                  className={`border-2 px-1.5 py-1 ${
                     hud.laserTimer > 0.05
                       ? 'border-cyan-400 bg-cyan-950/60 text-cyan-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-500'
@@ -3250,7 +3238,7 @@ export function FurrySpaceInvadersModal({
                       {hud.laserTimer > 0.05 ? `${hud.laserTimer.toFixed(1)}s` : '--'}
                     </span>
                   </div>
-                  <div className="px-bar mt-1 h-1.5">
+                  <div className="px-bar mt-0.5 h-1">
                     <div
                       className="px-bar-fill bg-cyan-400 transition-all duration-100"
                       style={{
@@ -3260,7 +3248,7 @@ export function FurrySpaceInvadersModal({
                   </div>
                 </div>
                 <div
-                  className={`border-2 px-2 py-1.5 ${
+                  className={`border-2 px-1.5 py-1 ${
                     hud.wingmen > 0
                       ? 'border-pink-400 bg-pink-950/60 text-pink-200'
                       : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-500'
@@ -3278,21 +3266,21 @@ export function FurrySpaceInvadersModal({
             </div>
 
             {/* 4 Power-Ups Legend */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-300">
-                <PixelUiIcon name="chest" size={12} />
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-slate-300">
+                <PixelUiIcon name="chest" size={11} />
                 <span>4种星穹掉落</span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+              <div className="grid grid-cols-2 gap-1 text-[10px]">
                 {POWERUP_LIST.map((kind) => {
                   const p = POWERUP_META[kind];
                   return (
-                    <div key={kind} className="border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1">
-                      <div className="flex items-center gap-1 font-bold" style={{ color: p.light }}>
+                    <div key={kind} className="border border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
+                      <div className="flex items-center gap-1 font-bold leading-tight" style={{ color: p.light }}>
                         <PixelUiIcon name={p.icon} size={11} />
                         <span>{p.label}</span>
                       </div>
-                      <div className="truncate text-[9px] text-slate-400">{p.desc}</div>
+                      <div className="truncate text-[9px] leading-tight text-slate-400">{p.desc}</div>
                     </div>
                   );
                 })}
@@ -3300,15 +3288,15 @@ export function FurrySpaceInvadersModal({
             </div>
 
             {/* 5-Wave Roadmap */}
-            <div className="px-card p-3">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+            <div className="px-card p-2">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="star" size={12} />
+                  <PixelUiIcon name="star" size={11} />
                   <span>5大星穹波次</span>
                 </span>
                 <span className="text-[10px] text-amber-300">最高 Wave {best.maxWave}</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {WAVES.map((w) => {
                   const activeIdx = (hud.waveNumber - 1) % 5;
                   const isCurrent = w.index === activeIdx;
@@ -3316,7 +3304,7 @@ export function FurrySpaceInvadersModal({
                   return (
                     <div
                       key={w.number}
-                      className={`flex items-center justify-between gap-1 border px-2 py-1 text-[10px] font-bold ${
+                      className={`flex items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${
                         isCurrent
                           ? 'border-cyan-400 bg-cyan-500/20 text-white'
                           : isCleared
@@ -3325,7 +3313,7 @@ export function FurrySpaceInvadersModal({
                       }`}
                     >
                       <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                        <PixelUiIcon name={w.icon} size={12} />
+                        <PixelUiIcon name={w.icon} size={11} />
                         <span className="truncate">
                           W{w.number}. {w.name}
                         </span>
