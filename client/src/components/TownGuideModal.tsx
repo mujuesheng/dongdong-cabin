@@ -98,7 +98,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   pond: {
     badge: '户外景区',
     tagline: '波光粼粼的栈桥垂钓与漂流瓶奇遇',
-    highlights: ['🎣 节奏垂钓收集鱼种', '🍾 打捞随机漂流瓶', '🐠 渔获入驻活体水族箱'],
+    highlights: ['节奏垂钓收集鱼种', '打捞随机漂流瓶', '渔获入驻活体水族箱'],
     accentBorder: 'border-sky-700/40',
     accentBg: 'bg-sky-100/80',
     accentText: 'text-sky-900',
@@ -106,7 +106,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   farm: {
     badge: '户外景区',
     tagline: '金黄麦浪、木质风车与悠闲田园种植',
-    highlights: ['🌱 播种浇水收获作物', '🐓 农场小鸡互动', '🍳 食材直通像素厨房'],
+    highlights: ['播种浇水收获作物', '农场小鸡互动', '食材直通像素厨房'],
     accentBorder: 'border-emerald-700/40',
     accentBg: 'bg-emerald-100/80',
     accentText: 'text-emerald-900',
@@ -128,7 +128,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   station: {
     badge: '铁道枢纽',
     tagline: '迷雾森林车站 · K404 午夜怪谈列车发车站与跨地区专列站台',
-    highlights: ['🚂 登上 K404 午夜规则怪谈列车', '🌊 通关后永久解锁潮汐海滨专列', '🥤 复古自动贩卖机与星穹线索'],
+    highlights: ['登上 K404 午夜规则怪谈列车', '通关后永久解锁潮汐海滨专列', '复古自动贩卖机与星穹线索'],
     accentBorder: 'border-teal-700/40',
     accentBg: 'bg-teal-100/80',
     accentText: 'text-teal-900',
@@ -136,7 +136,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   seaside: {
     badge: '铁道新域',
     tagline: '通关 K404 列车后永久解锁的阳光海港、赶海沙滩与星穹灯塔',
-    highlights: ['🦀 金色沙滩潮汐赶海（12种海宝图鉴）', '🎣 栈桥深海垂钓（10种海洋生物）', '🗼 登塔观星许愿 & ☕ 海獭阿浪小馆'],
+    highlights: ['金色沙滩潮汐赶海（12种海宝图鉴）', '栈桥深海垂钓（10种海洋生物）', '登塔观星许愿 & 海獭阿浪小馆'],
     accentBorder: 'border-cyan-700/45',
     accentBg: 'bg-cyan-100/85',
     accentText: 'text-cyan-950',
@@ -144,7 +144,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   hotspring: {
     badge: '户外景区',
     tagline: '竹林飘樱露天汤池、山顶观星与篝火夜话',
-    highlights: ['♨️ 露天温泉泡汤回血', '🔭 山顶观星台仰望星河', '🍡 篝火烤棉花糖 & 石灯铭文'],
+    highlights: ['露天温泉泡汤回血', '山顶观星台仰望星河', '篝火烤棉花糖 & 石灯铭文'],
     accentBorder: 'border-rose-700/40',
     accentBg: 'bg-rose-100/80',
     accentText: 'text-rose-900',
@@ -206,7 +206,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   dungeon: {
     badge: '地下冒险',
     tagline: '五大职业横向动作肉鸽地牢、召唤流与深渊首领战',
-    highlights: ['⚔️ 5大职业 · 3大层随机房', '🐾 10上限召唤大军 & 神器', '🧱 下劈弹刀 & 隐藏裂纹密墙'],
+    highlights: ['5大职业 · 3大层随机房', '10上限召唤大军 & 神器', '下劈弹刀 & 隐藏裂纹密墙'],
     accentBorder: 'border-purple-700/45',
     accentBg: 'bg-purple-100/85',
     accentText: 'text-purple-950',
@@ -214,7 +214,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   dorm: {
     badge: '诡异副本',
     tagline: '阁楼 404 号门背后的反向塔防生存副本：关门躺平抵御猎梦者',
-    highlights: ['🛏️ 抢床关门躺平赚金币', '🔫 升床升门建炮台游戏机', '👻 抵御或化身暗影猎梦者'],
+    highlights: ['抢床关门躺平赚金币', '升床升门建炮台游戏机', '抵御或化身暗影猎梦者'],
     accentBorder: 'border-slate-700/45',
     accentBg: 'bg-slate-200/85',
     accentText: 'text-slate-900',
@@ -222,7 +222,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   train: {
     badge: '支线怪谈',
     tagline: '中式规则怪谈 6 节可漫步车厢副本：真假守则推理与破晓制动',
-    highlights: ['📜 交叉比对官方守则与前任红字批注', '🧠 SAN 理智污染 + 闭眼/屏息躲藏', '⚡ 通关解锁超炫酷 404 星穹专列与豪华观景车厢'],
+    highlights: ['交叉比对官方守则与前任红字批注', 'SAN 理智污染 + 闭眼/屏息躲藏', '通关解锁超炫酷 404 星穹专列与豪华观景车厢'],
     accentBorder: 'border-rose-800/50',
     accentBg: 'bg-rose-100/85',
     accentText: 'text-rose-950',
@@ -274,7 +274,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   school_interior: {
     badge: '可进建筑',
     tagline: '绒谷第一学园 · 阳光高三教室内部',
-    highlights: ['🐕 拜访学委柴犬「周明」与图书管理员仓鼠「米粒」', '🪑 落座阳光课桌、黑板画小狐狸简笔画、走廊喝温水', '📘 教室内可直接重温《重启高三》剧情副本'],
+    highlights: ['拜访学委柴犬「周明」与图书管理员仓鼠「米粒」', '落座阳光课桌、黑板画小狐狸简笔画、走廊喝温水', '教室内可直接重温《重启高三》剧情副本'],
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
     accentText: 'text-sky-950',
@@ -282,7 +282,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   zhaosheng_interior: {
     badge: '可进建筑',
     tagline: '昭盛集团大楼 · 晶辉大堂内部',
-    highlights: ['🐱 拜访前台礼仪白猫「林汐」与安保杜宾「陈锐」', '🛋️ 落座丝绒沙发、品尝现磨美式、轻触全息徽章', '👑 大堂内可直接开启《真假千金》剧情副本'],
+    highlights: ['拜访前台礼仪白猫「林汐」与安保杜宾「陈锐」', '落座丝绒沙发、品尝现磨美式、轻触全息徽章', '大堂内可直接开启《真假千金》剧情副本'],
     accentBorder: 'border-indigo-700/50',
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
@@ -290,7 +290,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   seaside_cafe: {
     badge: '可进建筑',
     tagline: '海獭阿浪小馆 ·  driftwood 海景咖啡馆内部',
-    highlights: ['🦭 拜访甜点海豹学徒「珠珠」与现烤黄油可颂柜', '☕ 坐吧台品海盐焦糖拿铁（每日领赏金）', '🎵 伴着复古爵士黑胶原地摇摆起舞'],
+    highlights: ['拜访甜点海豹学徒「珠珠」与现烤黄油可颂柜', '坐吧台品海盐焦糖拿铁（每日领赏金）', '伴着复古爵士黑胶原地摇摆起舞'],
     accentBorder: 'border-orange-700/50',
     accentBg: 'bg-orange-100/85',
     accentText: 'text-orange-950',
@@ -298,7 +298,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   lighthouse_interior: {
     badge: '可进建筑',
     tagline: '星穹古灯塔 · 螺旋守夜厅',
-    highlights: ['🕊️ 拜访老海鸥船长「白帆」与古航海图桌', '🔭 透过黄铜望远镜眺望雾海航线', '🗼 由此开启全新《雾海灯塔 · 守夜人回声》纯剧情推理副本'],
+    highlights: ['拜访老海鸥船长「白帆」与古航海图桌', '透过黄铜望远镜眺望雾海航线', '由此开启全新《雾海灯塔 · 守夜人回声》纯剧情推理副本'],
     accentBorder: 'border-cyan-700/50',
     accentBg: 'bg-cyan-100/85',
     accentText: 'text-cyan-950',
@@ -370,7 +370,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   fortress_interior: {
     badge: '可进建筑',
     tagline: '雾岭老宅 · 地下安全屋内部',
-    highlights: ['🐕 拜访德牧安全官「铁盾」查看外围警戒雷达', '🔥 铸铁炉烤手煮热汤（每日领赏金）', '🛡️ 安全屋内可直接开启《末世重生》剧情副本'],
+    highlights: ['拜访德牧安全官「铁盾」查看外围警戒雷达', '铸铁炉烤手煮热汤（每日领赏金）', '安全屋内可直接开启《末世重生》剧情副本'],
     accentBorder: 'border-emerald-700/50',
     accentBg: 'bg-emerald-100/85',
     accentText: 'text-emerald-950',
@@ -378,7 +378,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   ramen_interior: {
     badge: '可进建筑',
     tagline: '福瑞夜市 · 狐狸拉面奶茶馆内部',
-    highlights: ['🦊 拜访赤狐拉面老板「阿焰」领每日欢迎礼', '🍜 吧台嗦热腾腾豚骨拉面（每日赏金）+ 现摇波霸奶茶', '🏮 暖红灯笼角落伴随夜市轻音乐随节拍摇摆'],
+    highlights: ['拜访赤狐拉面老板「阿焰」领每日欢迎礼', '吧台嗦热腾腾豚骨拉面（每日赏金）+ 现摇波霸奶茶', '暖红灯笼角落伴随夜市轻音乐随节拍摇摆'],
     accentBorder: 'border-amber-700/50',
     accentBg: 'bg-amber-100/85',
     accentText: 'text-amber-950',
@@ -386,7 +386,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   magic_shop_interior: {
     badge: '可进建筑',
     tagline: '福瑞夜市 · RF崔铭哲的星弦魔法杂货铺',
-    highlights: ['🐺 拜访蓝白金瞳魔导狼「RF崔铭哲」领每日魔法问候礼', '🔮 8 款奇趣魔法小玩意随心选购与现场施放把玩', '🎵 吟游诗人竖琴弹唱治愈曲，释放治愈星辉并领每日赏金'],
+    highlights: ['拜访蓝白金瞳魔导狼「RF崔铭哲」领每日魔法问候礼', '8 款奇趣魔法小玩意随心选购与现场施放把玩', '吟游诗人竖琴弹唱治愈曲，释放治愈星辉并领每日赏金'],
     accentBorder: 'border-indigo-700/50',
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
@@ -394,7 +394,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   tavern_interior: {
     badge: '可进建筑',
     tagline: '福瑞夜市 · 风语酒馆（活态 NPC 聚集地 & 凌巽委托板）',
-    highlights: ['🐉 偶遇风系龙「凌巽(0x)」：有时在吧台小酌、有时在委托板挑单、有时外出看风景', '🍻 全镇 NPC 活态作息：白天多在户外闲逛，傍晚与夜晚会陆续来酒馆喝酒聊天', '📜 冒险者委托悬赏板接取凌巽专属委托赚蜜罐币，吧台端杯小酌+壁炉烤手'],
+    highlights: ['偶遇风系龙「凌巽(0x)」：有时在吧台小酌、有时在委托板挑单、有时外出看风景', '全镇 NPC 活态作息：白天多在户外闲逛，傍晚与夜晚会陆续来酒馆喝酒聊天', '冒险者委托悬赏板接取凌巽专属委托赚蜜罐币，吧台端杯小酌+壁炉烤手'],
     accentBorder: 'border-amber-700/55',
     accentBg: 'bg-amber-100/85',
     accentText: 'text-amber-950',
@@ -402,7 +402,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   zoo_plaza: {
     badge: '地标广场',
     tagline: '404 午夜动物园 · 宏伟正门广场',
-    highlights: ['🦁 宏伟哥特铁艺大门、双石狮雕像与霓虹招牌', '🐋 远眺右翼幽蓝蓝鲸玻璃穹顶馆与左侧午夜售票亭', '🚪 穿过中央铁门即可踏入《404 午夜动物园》规则怪谈副本'],
+    highlights: ['宏伟哥特铁艺大门、双石狮雕像与霓虹招牌', '远眺右翼幽蓝蓝鲸玻璃穹顶馆与左侧午夜售票亭', '穿过中央铁门即可踏入《404 午夜动物园》规则怪谈副本'],
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
     accentText: 'text-sky-950',
@@ -592,6 +592,10 @@ interface ControlRow {
 const OVERWORLD_CONTROLS: readonly ControlRow[] = [
   { keys: ['W', 'A', 'S', 'D'], action: '移动走动', tip: '亦支持方向键或直接点击地面寻路' },
   { keys: ['E'], action: '交互触发', tip: '靠近家具、NPC、招牌或宝箱时按下' },
+  { keys: ['M'], action: '世界地图', tip: '随时呼出 6 大地区全域地图与一键传送' },
+  { keys: ['J'], action: '护照与主线手账', tip: '一键查看 36 幕主线进度、成就与亲友羁绊' },
+  { keys: ['F1', '/', 'F2'], action: '系统设置', tip: '快速调节 BGM/音效音量、显示与存档选项' },
+  { keys: ['F11'], action: '全屏切换', tip: '桌面客户端支持一键切换无边框全屏游玩' },
   {
     keys: ['1', '–', '5', '或', { label: '表情', icon: 'emote' }],
     action: '角色像素表情动作',

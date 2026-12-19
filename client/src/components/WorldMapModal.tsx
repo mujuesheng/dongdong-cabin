@@ -158,7 +158,7 @@ interface SeasideLandmarkMeta {
 const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
   {
     id: 'coast_station',
-    emoji: '🚉',
+    emoji: '◆',
     label: '潮汐海滨车站',
     x: 152,
     y: 162,
@@ -169,7 +169,7 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
   },
   {
     id: 'tide_cove',
-    emoji: '🦀',
+    emoji: '◆',
     label: '潮汐赶海滩',
     x: 294,
     y: 318,
@@ -179,7 +179,7 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
   },
   {
     id: 'otter_cafe',
-    emoji: '☕',
+    emoji: '◆',
     label: '海獭阿浪小馆',
     x: 448,
     y: 152,
@@ -189,7 +189,7 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
   },
   {
     id: 'fishing_pier',
-    emoji: '🎣',
+    emoji: '◆',
     label: '栈桥深海钓台',
     x: 590,
     y: 320,
@@ -199,7 +199,7 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
   },
   {
     id: 'lighthouse',
-    emoji: '🗼',
+    emoji: '◆',
     label: '星穹古灯塔',
     x: 760,
     y: 186,
@@ -436,7 +436,7 @@ export function WorldMapModal({
       setLockNotice(lockInfo.lockReason);
       setInspectedNode({
         id: zone,
-        emoji: '🔒',
+        emoji: '◆',
         title: '迷雾封锁 · 尚未解锁该地区',
         desc: lockInfo.lockReason,
         badgeText: '推进前章主线解锁',
@@ -512,7 +512,7 @@ export function WorldMapModal({
     mapLevel === 'country'
       ? {
           id: 'country_default',
-          emoji: '🌍',
+          emoji: '◆',
           title: '绒星联邦 · 四大地理省域已全部开放',
           desc: '星绒海湾、极光雪峰、赤枫高原、珊瑚群岛四大省域现已全线贯通，点击任意省域即可直达体验。',
           badgeText: '国家全图',
@@ -523,7 +523,7 @@ export function WorldMapModal({
       : mapLevel === 'city'
         ? {
             id: 'city_default',
-            emoji: '🏙️',
+            emoji: '◆',
             title: '星绒海湾省 · 城市群图',
             desc: '绒海市是联邦最温暖的森林海岸都市圈，点击【绒海市】即可查看辖区内的特色小镇与铁路干线。',
             badgeText: '省级城市群',
@@ -534,7 +534,7 @@ export function WorldMapModal({
         : mapLevel === 'towns'
           ? {
               id: 'towns_default',
-              emoji: '🏘️',
+              emoji: '◆',
               title: '绒海市辖区 · 八大特色地标',
               desc: `点击【${TOWN_DISPLAY_NAME}】或【潮汐灯塔海滨镇】查看内部全图；点击任意铁路地标直达漫游。`,
               badgeText: '市级小镇图',
@@ -549,7 +549,7 @@ export function WorldMapModal({
           : selectedTown === 'seaside'
             ? {
                 id: 'seaside_default',
-                emoji: '🌊',
+                emoji: '◆',
                 title: '潮汐灯塔海滨镇 · 内部全图',
                 desc: '点击海滩、栈桥、灯塔或海獭小馆立即漫步海岸；点击左侧【潮汐海滨车站】乘车返回森林车站。',
                 badgeText: playerInSeaside ? '当前所在' : '列车随时直达',
@@ -572,7 +572,7 @@ export function WorldMapModal({
     if (zoneId === 'train') {
       return {
         id: 'train',
-        emoji: railwayPurified ? '✨' : '🚂',
+        emoji: '◆',
         title: railwayPurified ? 'K404 星穹专列 · 已净化' : 'K404 午夜迷雾列车',
         desc: railwayPurified
           ? 'K404星穹专列已净化！迷雾彻底散去，可随时乘紫金星穹专列畅游全图或重温怪谈车厢！'
@@ -588,7 +588,7 @@ export function WorldMapModal({
         const lockInfo = getWorldZoneLockInfo('aurora', mainStoryState);
         return {
           id: 'aurora',
-          emoji: '🔒',
+          emoji: '◆',
           title: '极光雪松镇 · 迷雾封锁',
           desc: lockInfo.lockReason,
           badgeText: '迷雾封锁 · 完成前章主线解锁',
@@ -597,7 +597,7 @@ export function WorldMapModal({
       }
       return {
         id: 'aurora',
-        emoji: '❄️',
+        emoji: '◆',
         title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
         desc: snowstormCleared
           ? '雪松暖庄已净化！风雪重归温柔，尽情赏极光、喝热可可、漫步星光冰湖与温暖山庄！'
@@ -617,7 +617,7 @@ export function WorldMapModal({
         const lockInfo = getWorldZoneLockInfo('zoo_plaza', mainStoryState);
         return {
           id: 'zoo_plaza',
-          emoji: '🔒',
+          emoji: '◆',
           title: '404 星海动物园 · 迷雾封锁',
           desc: lockInfo.lockReason,
           badgeText: '迷雾封锁 · 完成前章主线解锁',
@@ -626,7 +626,7 @@ export function WorldMapModal({
       }
       return {
         id: 'zoo_plaza',
-        emoji: midnightZooCleared ? '✨' : '🦁',
+        emoji: '◆',
         title: midnightZooCleared ? '404 星海动物园 · 已净化开放' : '404 午夜动物园',
         desc: midnightZooCleared
           ? '404星海动物园已开放！守则迷雾彻底退散，暖金石柱、彩旗与星海灯火迎接每一位归来的游人！'
@@ -646,7 +646,7 @@ export function WorldMapModal({
         const lockInfo = getWorldZoneLockInfo('seaside', mainStoryState);
         return {
           id: 'seaside',
-          emoji: '🔒',
+          emoji: '◆',
           title: '潮汐灯塔海滨镇 · 迷雾封锁',
           desc: lockInfo.lockReason,
           badgeText: '迷雾封锁 · 完成序章主线解锁',
@@ -655,7 +655,7 @@ export function WorldMapModal({
       }
       return {
         id: 'seaside',
-        emoji: lighthouseCleared ? '✨' : '🗼',
+        emoji: '◆',
         title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
         desc: lighthouseCleared
           ? '星光灯塔重燃！海岸迷雾散尽，金色光束照亮蔚蓝海湾，尽情逛赶海滩、深海钓台与海獭小馆！'
@@ -677,7 +677,7 @@ export function WorldMapModal({
         const lockInfo = getWorldZoneLockInfo('maple_town', mainStoryState);
         return {
           id: 'maple_town',
-          emoji: '🔒',
+          emoji: '◆',
           title: '赤枫古镇 · 迷雾封锁',
           desc: lockInfo.lockReason,
           badgeText: '迷雾封锁 · 完成前章主线解锁',
@@ -686,7 +686,7 @@ export function WorldMapModal({
       }
       return {
         id: 'maple_town',
-        emoji: '🍁',
+        emoji: '◆',
         title: mapleParadeCleared ? '赤枫古镇 · 赤枫鸟居已净化' : '赤枫古镇 · 百鬼夜行',
         desc: mapleParadeCleared
           ? '赤枫鸟居已净化！丹枫山谷灯火安宁，赏锦鲤拱桥、放飞天灯、品尝鲷鱼烧，重温百鬼夜行！'
@@ -706,7 +706,7 @@ export function WorldMapModal({
         const lockInfo = getWorldZoneLockInfo('coral_island', mainStoryState);
         return {
           id: 'coral_island',
-          emoji: '🔒',
+          emoji: '◆',
           title: '珊瑚珍珠岛 · 迷雾封锁',
           desc: lockInfo.lockReason,
           badgeText: '迷雾封锁 · 完成前章主线解锁',
@@ -715,7 +715,7 @@ export function WorldMapModal({
       }
       return {
         id: 'coral_island',
-        emoji: '🏝️',
+        emoji: '◆',
         title: ghostShipCleared ? '珊瑚珍珠岛 · 星潮黄金帆船已复航' : '珊瑚珍珠岛 · 星潮幽灵船',
         desc: ghostShipCleared
           ? '星潮黄金帆船已复航！翡翠环礁与荧光夜潮恢复晴朗安宁，登岛畅饮冰椰汁、共赏归航金帆！'
@@ -1030,22 +1030,22 @@ export function WorldMapModal({
 
         {/* ================= FEDERATION TRANS-CONTINENTAL RAILWAY NETWORK (ALL 4 PROVINCES CONNECTED!) ================= */}
         <g fill="none" strokeLinecap="round">
-          {/* 1. 北境极光快线：星绒海湾省 (410,292) ↔ 极光雪峰省 (212,152) */}
+          {/* 1. 北境极光快线：星绒海湾省 (410,292) 极光雪峰省 (212,152) */}
           <path id="cmRailAurora" d="M 382 266 Q 302 214 234 166" stroke="#0f172a" strokeWidth="7.5" opacity="0.82" />
           <path d="M 382 266 Q 302 214 234 166" stroke="#78350f" strokeWidth="4.6" strokeDasharray="3 5" opacity="0.92" />
           <path d="M 382 266 Q 302 214 234 166" stroke="#bae6fd" strokeWidth="2" />
 
-          {/* 2. 赤枫高原干线：星绒海湾省 (410,292) ↔ 赤枫高原省 (648,140) */}
+          {/* 2. 赤枫高原干线：星绒海湾省 (410,292) 赤枫高原省 (648,140) */}
           <path id="cmRailMaple" d="M 448 264 Q 546 206 626 154" stroke="#291206" strokeWidth="7.5" opacity="0.82" />
           <path d="M 448 264 Q 546 206 626 154" stroke="#92400e" strokeWidth="4.6" strokeDasharray="3 5" opacity="0.92" />
           <path d="M 448 264 Q 546 206 626 154" stroke="#fed7aa" strokeWidth="2" />
 
-          {/* 3. 珊瑚跨海铁道桥与渡轮线：星绒海湾省 (410,292) ↔ 珊瑚群岛省 (716,352) */}
+          {/* 3. 珊瑚跨海铁道桥与渡轮线：星绒海湾省 (410,292) 珊瑚群岛省 (716,352) */}
           <path id="cmRailCoral" d="M 468 310 Q 586 352 686 352" stroke="#083344" strokeWidth="7.5" opacity="0.8" />
           <path d="M 468 310 Q 586 352 686 352" stroke="#164e63" strokeWidth="4.6" strokeDasharray="3 5" opacity="0.92" />
           <path d="M 468 310 Q 586 352 686 352" stroke="#67e8f9" strokeWidth="2" />
 
-          {/* 4. 环北雪枫观光支线：极光雪峰省 ↔ 赤枫高原省 */}
+          {/* 4. 环北雪枫观光支线：极光雪峰省 赤枫高原省 */}
           <path d="M 274 134 Q 442 94 588 124" stroke="#0f172a" strokeWidth="4.8" opacity="0.58" />
           <path d="M 274 134 Q 442 94 588 124" stroke="#fef3c7" strokeWidth="1.6" strokeDasharray="5 6" opacity="0.78" />
         </g>
@@ -1114,7 +1114,7 @@ export function WorldMapModal({
             setHoveredNodeId('prov_emerald');
             inspectProvince(
               'prov_emerald',
-              '🌿',
+              '',
               '星绒海湾省 · 绒海市所在',
               `温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与${VALLEY_DISPLAY_NAME}、潮汐海滨镇均位于此！点击进入城市群图。`,
               true
@@ -1147,7 +1147,7 @@ export function WorldMapModal({
             setHoveredNodeId('prov_aurora');
             setInspectedNode({
               id: 'prov_aurora',
-              emoji: '❄️',
+              emoji: '◆',
               title: snowstormCleared ? '极光雪峰省 · 雪松暖庄已净化' : '极光雪峰省 · 暴风雪山庄',
               desc: snowstormCleared
                 ? '雪松暖庄已净化！风雪重归温柔，在极光雪松镇赏极光飘带、喝热可可、冰湖听钟，尽享冬日暖意！'
@@ -1210,7 +1210,7 @@ export function WorldMapModal({
             setHoveredNodeId('prov_maple');
             setInspectedNode({
               id: 'prov_maple',
-              emoji: '🍁',
+              emoji: '◆',
               title: mapleParadeCleared ? '赤枫高原省 · 赤枫鸟居已净化' : '赤枫高原省 · 赤枫古镇',
               desc: mapleParadeCleared
                 ? '赤枫鸟居已净化！丹枫山谷灯火安宁，锦鲤拱桥、升空天灯与鲷鱼烧摊位迎接每一位安然归来的旅人！'
@@ -1273,7 +1273,7 @@ export function WorldMapModal({
             setHoveredNodeId('prov_coral');
             setInspectedNode({
               id: 'prov_coral',
-              emoji: '🏝️',
+              emoji: '◆',
               title: ghostShipCleared ? '珊瑚群岛省 · 星潮黄金帆船已复航' : '珊瑚群岛省 · 珊瑚珍珠岛',
               desc: ghostShipCleared
                 ? '星潮黄金帆船已复航！翡翠珊瑚环礁与荧光夜潮恢复晴朗安宁，登岛畅饮冰椰汁、共赏黄金帆影！'
@@ -1437,7 +1437,7 @@ export function WorldMapModal({
             setHoveredNodeId('city_fluffbay');
             inspectCity(
               'city_fluffbay',
-              '🏙️',
+              '',
               '绒海市 · 滨海森林都市圈',
               `背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖${VALLEY_DISPLAY_NAME}、潮汐灯塔海滨镇与 K404 秘境铁道等特色镇区！点击进入小镇群。`,
               true
@@ -1470,7 +1470,7 @@ export function WorldMapModal({
             setHoveredNodeId('city_frostcrown');
             setInspectedNode({
               id: 'city_frostcrown',
-              emoji: '🏔️',
+              emoji: '◆',
               title: snowstormCleared ? '霜冠雪原市 · 雪松暖庄已净化' : '霜冠雪原市 · 极光雪松镇',
               desc: snowstormCleared
                 ? '雪松暖庄已净化！乘北方雪松铁路漫步极光雪松镇，打卡热可可木屋、星光冰湖与温暖安宁的雪松庄园！'
@@ -1517,7 +1517,7 @@ export function WorldMapModal({
             soundEngine.playClick();
             inspectCity(
               'city_skyport',
-              '🛸',
+              '',
               '苍穹星港城',
               '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇巡游星海航线。敬请期待！',
               false
@@ -1527,7 +1527,7 @@ export function WorldMapModal({
             setHoveredNodeId('city_skyport');
             inspectCity(
               'city_skyport',
-              '🛸',
+              '',
               '苍穹星港城',
               '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇巡游星海航线。敬请期待！',
               false
@@ -1556,7 +1556,7 @@ export function WorldMapModal({
             soundEngine.playClick();
             inspectCity(
               'city_oasis',
-              '🏜️',
+              '',
               '琥珀砂海城',
               '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
               false
@@ -1566,7 +1566,7 @@ export function WorldMapModal({
             setHoveredNodeId('city_oasis');
             inspectCity(
               'city_oasis',
-              '🏜️',
+              '',
               '琥珀砂海城',
               '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
               false
@@ -1695,7 +1695,7 @@ export function WorldMapModal({
             setHoveredNodeId('sign_maple');
             inspectTownNode({
               id: 'sign_maple',
-              emoji: '🍁',
+              emoji: '◆',
               title: mapleParadeCleared ? '赤枫古镇 · 赤枫鸟居已净化' : '赤枫古镇 · 百鬼夜行',
               desc: mapleParadeCleared
                 ? '赤枫鸟居已净化！红枫拱桥与天灯市集灯火安宁，乘赤枫干线即可直达漫游！'
@@ -1733,7 +1733,7 @@ export function WorldMapModal({
             setHoveredNodeId('sign_coral');
             inspectTownNode({
               id: 'sign_coral',
-              emoji: '🏝️',
+              emoji: '◆',
               title: ghostShipCleared ? '珊瑚珍珠岛 · 星潮黄金帆船已复航' : '珊瑚珍珠岛 · 星潮幽灵船',
               desc: ghostShipCleared
                 ? '星潮黄金帆船已复航！翡翠环礁波光晴朗，乘海铁联运登岛畅饮冰椰汁、共赏黄金帆影！'
@@ -1771,7 +1771,7 @@ export function WorldMapModal({
             setHoveredNodeId('sign_zoo');
             inspectTownNode({
               id: 'sign_zoo',
-              emoji: midnightZooCleared ? '✨' : '🦁',
+              emoji: '◆',
               title: midnightZooCleared ? '404 星海动物园 · 已净化开放' : '404 午夜动物园',
               desc: midnightZooCleared
                 ? '404星海动物园已开放！守则迷雾彻底退散，暖金石柱、彩旗与星海灯火迎接每一位归来的游人！'
@@ -1878,7 +1878,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_dongdong');
             inspectTownNode({
               id: 'town_dongdong',
-              emoji: '🏡',
+              emoji: '◆',
               title: `${TOWN_DISPLAY_NAME} · 安全乡`,
               desc: EDITION.isPureGame
                 ? '温馨治愈的福瑞家园小镇！包含 6 大四季户外漫游场景与小屋室内四厅，点击放大查看内部全图。'
@@ -1922,7 +1922,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_seaside');
             inspectTownNode({
               id: 'town_seaside',
-              emoji: lighthouseCleared ? '✨' : '🌊',
+              emoji: '◆',
               title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
               desc: lighthouseCleared
                 ? '星光灯塔重燃！海岸迷雾散尽，森林车站列车随时直达，赶海滩、深海钓台与海獭小馆等你漫步！'
@@ -1987,7 +1987,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_k404');
             inspectTownNode({
               id: 'town_k404',
-              emoji: railwayPurified ? '✨' : '🚂',
+              emoji: '◆',
               title: railwayPurified ? 'K404 星穹专列铁道 · 已净化' : 'K404 午夜迷雾铁道',
               desc: railwayPurified
                 ? 'K404星穹专列已净化！可随时重温 6 节车厢，或驾驶炫酷 404 星穹豪华专列往返海滨镇！'
@@ -2046,7 +2046,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_spruce');
             inspectTownNode({
               id: 'town_spruce',
-              emoji: '🏚️',
+              emoji: '◆',
               title: '云杉雪岭 · 雾岭老宅堡垒',
               desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访德牧林越与林爷爷开启守护之战。',
               badgeText: moshiCleared ? '已通关 · 可重温选幕' : playerInFortress ? '当前所在 · 雪岭老宅' : '11幕剧情副本 · 可玩',
@@ -2097,7 +2097,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_maple');
             inspectTownNode({
               id: 'town_maple',
-              emoji: '🏫',
+              emoji: '◆',
               title: '枫影古巷 · 绒谷第一学园',
               desc: '《重启高三》剧情副本已开放！重返考前十四天，找银耳雪狐苏晴揭开离奇失分之谜。',
               badgeText: gaokaoCleared ? '已通关 · 可重温选幕' : '可玩剧情副本',
@@ -2148,7 +2148,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_zhaosheng');
             inspectTownNode({
               id: 'town_zhaosheng',
-              emoji: '🏢',
+              emoji: '◆',
               title: '绒海金融港 · 昭盛集团大楼',
               desc: '《真假千金》剧情副本已开放！拜访归来的黑豹少女沈昭宁，踏入豪门暗流迷局。',
               badgeText: zhenjiaCleared ? '已通关 · 可重温选幕' : playerInZhaosheng ? '当前所在 · 昭盛大楼' : '11幕剧情副本 · 可玩',
@@ -2199,7 +2199,7 @@ export function WorldMapModal({
             setHoveredNodeId('town_aurora');
             inspectTownNode({
               id: 'town_aurora',
-              emoji: '❄️',
+              emoji: '◆',
               title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
               desc: snowstormCleared
                 ? '雪松暖庄已净化！风雪重归温柔，在极光飘带、霜糖热可可木屋与暖意山庄之间悠闲漫步吧！'
@@ -2336,7 +2336,7 @@ export function WorldMapModal({
             setHoveredNodeId('coast_station');
             setInspectedNode({
               id: 'coast_station',
-              emoji: '🚉',
+              emoji: '◆',
               title: '潮汐海滨车站',
               desc: SEASIDE_LANDMARKS[0].desc,
               badgeText: '返回森林车站',
@@ -2370,7 +2370,7 @@ export function WorldMapModal({
             setHoveredNodeId('tide_cove');
             setInspectedNode({
               id: 'tide_cove',
-              emoji: '🦀',
+              emoji: '◆',
               title: '潮汐赶海滩',
               desc: SEASIDE_LANDMARKS[1].desc,
               badgeText: playerInSeaside ? '当前海滨场景' : '点击瞬移赶海',
@@ -2406,7 +2406,7 @@ export function WorldMapModal({
             setHoveredNodeId('otter_cafe');
             setInspectedNode({
               id: 'otter_cafe',
-              emoji: '☕',
+              emoji: '◆',
               title: '海獭阿浪小馆',
               desc: SEASIDE_LANDMARKS[2].desc,
               badgeText: '海景咖啡馆',
@@ -2440,7 +2440,7 @@ export function WorldMapModal({
             setHoveredNodeId('fishing_pier');
             setInspectedNode({
               id: 'fishing_pier',
-              emoji: '🎣',
+              emoji: '◆',
               title: '栈桥深海钓台',
               desc: SEASIDE_LANDMARKS[3].desc,
               badgeText: '深海垂钓点',
@@ -2474,7 +2474,7 @@ export function WorldMapModal({
             setHoveredNodeId('lighthouse');
             setInspectedNode({
               id: 'lighthouse',
-              emoji: lighthouseCleared ? '✨' : '🗼',
+              emoji: '◆',
               title: lighthouseCleared ? '星光古灯塔 · 已净化重燃' : '雾海古灯塔 · 异象笼罩',
               desc: lighthouseCleared
                 ? '星光灯塔重燃！二十八年浓雾散尽，旋转的金色星光稳稳照亮海湾，迎接归港航船！'
@@ -2523,7 +2523,7 @@ export function WorldMapModal({
             setHoveredNodeId('k404_status');
             setInspectedNode({
               id: 'k404_status',
-              emoji: railwayPurified ? '✨' : '🚂',
+              emoji: '◆',
               title: railwayPurified ? 'K404 星穹专列 · 已净化编组' : 'K404 午夜迷雾铁道 · 待净化',
               desc: railwayPurified
                 ? 'K404星穹专列已净化！炫酷紫金星穹专列已投入海滨专线运行，点击可随时登车体验。'

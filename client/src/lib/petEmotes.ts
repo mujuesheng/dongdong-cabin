@@ -19,22 +19,22 @@ export type PetEmoteZone =
   | 'arcade';
 
 const ZONE_EMOTES: Record<PetEmoteZone, readonly string[]> = {
-  pond: ['🐟 鱼儿咬钩啦!', '💧 涟漪好好玩~', '🎣 钓条金鲤鱼!'],
-  farm: ['🍓 草莓香喷喷~', '🌱 帮主人浇水!', '🥕 拔个大萝卜!'],
-  yard: ['🏡 欢迎回家呀~', '🐾 巡逻庭院中!', '🦋 抓到蝴蝶啦!'],
-  station: ['🚂 呜呜~小火车!', '🎫 下一站去哪?', '🥤 想喝草莓奶!'],
-  hotspring: ['♨️ 温泉暖呼呼~', '🌸 樱花飘头上!', '🔭 星星在眨眼!'],
-  market: ['🍜 豚骨拉面好香!', '🎰 抽个大隐藏!', '🍡 想要三色团子!'],
-  living: ['🔥 烤火真暖和~', '📚 一起看笔记!', '🎵 跟着音乐摇摆~'],
-  loft: ['🎮 带我一起玩!', '🏆 奖杯闪闪发光!', '🌙 404门好神秘...'],
-  sunroom: ['🌺 花朵全开啦!', '🍵 下午茶时间~', '☀️ 阳光好舒服!'],
-  arcade: ['🕹️ 我也要投币玩!', '🏎️ 赛车冲鸭冲鸭!', '💻 主人刷题加油~'],
+  pond: ['鱼儿咬钩啦!', '涟漪好好玩~', '钓条金鲤鱼!'],
+  farm: ['草莓香喷喷~', '帮主人浇水!', '拔个大萝卜!'],
+  yard: ['欢迎回家呀~', '巡逻庭院中!', '抓到蝴蝶啦!'],
+  station: ['呜呜~小火车!', '下一站去哪?', '想喝草莓奶!'],
+  hotspring: ['温泉暖呼呼~', '樱花飘头上!', '星星在眨眼!'],
+  market: ['豚骨拉面好香!', '抽个大隐藏!', '想要三色团子!'],
+  living: ['烤火真暖和~', '一起看笔记!', '跟着音乐摇摆~'],
+  loft: ['带我一起玩!', '奖杯闪闪发光!', '404门好神秘...'],
+  sunroom: ['花朵全开啦!', '下午茶时间~', '阳光好舒服!'],
+  arcade: ['我也要投币玩!', '赛车冲鸭冲鸭!', '主人刷题加油~'],
 };
 
 const SKY_EMOTES: Record<SkyMode, readonly string[]> = {
-  day: ['☀️ 晒太阳打滚~', '✨ 今天元气满满!'],
-  sunset: ['🌇 晚霞像橘子糖~', '🧡 傍晚散步真好!'],
-  night: ['🌧️ 听雨声好治愈~', '🌟 晚安星光小镇~'],
+  day: ['晒太阳打滚~', '今天元气满满!'],
+  sunset: ['晚霞像橘子糖~', '傍晚散步真好!'],
+  night: ['听雨声好治愈~', '晚安星光小镇~'],
 };
 
 export interface PetEmoteContext {
@@ -55,7 +55,7 @@ export interface PetEmoteContext {
  */
 export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): string | null {
   if (ctx.pettingActive) {
-    return `♥ ${ctx.petName}超开心!`;
+    return `${ctx.petName}超开心!`;
   }
 
   // Keep pet bubbles calm and unintrusive: 2.2s whisper every 28s (~7.8% duty cycle)
@@ -67,31 +67,31 @@ export function getActivePetBubbleText(ctx: PetEmoteContext, timeMs: number): st
 
   if (ctx.resting) {
     const phase = Math.floor(timeMs / CYCLE_MS) % 2;
-    return phase === 0 ? '💤 守夜中...' : '🌙 好梦~';
+    return phase === 0 ? '守夜中...' : '好梦~';
   }
   if (ctx.soaking) {
     const phase = Math.floor(timeMs / CYCLE_MS) % 2;
     const seasonSoak =
       ctx.season === 'winter'
-        ? '🍊 雪见柚子汤~'
+        ? '雪见柚子汤~'
         : ctx.season === 'autumn'
-          ? '🍁 枫叶落汤池~'
+          ? '枫叶落汤池~'
           : ctx.season === 'summer'
-            ? '🍒 夏阴好惬意~'
-            : '🌸 樱花泡汤~';
-    return phase === 0 ? '♨️ 暖呼呼~' : seasonSoak;
+            ? '夏阴好惬意~'
+            : '樱花泡汤~';
+    return phase === 0 ? '暖呼呼~' : seasonSoak;
   }
 
   if (ctx.zone === 'hotspring') {
     const slot = Math.floor(timeMs / CYCLE_MS) % 3;
     if (slot === 1) {
       return ctx.season === 'winter'
-        ? '❄️ 下雪泡汤~'
+        ? '下雪泡汤~'
         : ctx.season === 'autumn'
-          ? '🍁 枫叶温泉~'
+          ? '枫叶温泉~'
           : ctx.season === 'summer'
-            ? '🍒 夏樱红果~'
-            : '🌸 樱花飘落~';
+            ? '夏樱红果~'
+            : '樱花飘落~';
     }
   }
 
@@ -113,10 +113,15 @@ export function drawPetSpeechBubble(
   ctx: CanvasRenderingContext2D,
   petX: number,
   petY: number,
-  text: string,
+  rawText: string,
   timeMs: number,
   isHeart = false
 ): void {
+  const text = rawText
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (!text) return;
   ctx.save();
   ctx.globalAlpha = isHeart ? 0.94 : 0.84;
   ctx.font = 'bold 5.2px "Microsoft YaHei", "PingFang SC", sans-serif';

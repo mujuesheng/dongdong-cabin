@@ -157,6 +157,7 @@ interface SimState {
   cameraTarget: { kind: 'self' } | { kind: 'occupant'; id: string } | { kind: 'hunter' } | { kind: 'free' };
   shakeMs: number;
   shakeAmp: number;
+  hitstopMs: number;
   emergencyRepairCdMs: number;
   hunterRageCdMs: number;
   hunterRecallCdMs: number;
@@ -237,8 +238,8 @@ const BUILDING_UI_ICONS: Readonly<Record<BuildingKind, PixelUiIconName>> = {
 
 function stripLyingFlatUiEmoji(text: string): string {
   return text
-    .replace(/🪙/g, 'G')
-    .replace(/⚡/g, '电')
+    .replace(/\u{1FA99}/gu, 'G')
+    .replace(/\u26A1/gu, '电')
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
@@ -314,7 +315,7 @@ function createFreshSimulation(
   const playerOcc: DormOccupant = {
     id: playerId,
     name: character.nickname || '东东',
-    emoji: '🐾',
+    emoji: '◆',
     species: mapCharacterToFurrySpecies(character),
     furColor: character.hairColor || '#f59e0b',
     shirtColor: character.outfitColor || '#38bdf8',
@@ -414,6 +415,7 @@ function createFreshSimulation(
     cameraTarget: isHunterMode ? { kind: 'hunter' } : { kind: 'self' },
     shakeMs: 0,
     shakeAmp: 0,
+    hitstopMs: 0,
     emergencyRepairCdMs: 0,
     hunterRageCdMs: 0,
     hunterRecallCdMs: 0,
@@ -429,12 +431,12 @@ function createFreshSimulation(
       phase === 'playing'
         ? isHunterMode
           ? {
-              text: '👹 猎梦者苏醒倒计时！8 秒后全军出击：WASD / 点击移动，Q狂暴 / E震慑 / R血泉回血！',
+              text: '猎梦者苏醒倒计时！8 秒后全军出击：WASD / 点击移动，Q狂暴 / E震慑 / R血泉回血！',
               color: '#fb7185',
               ttlMs: 4800,
             }
           : {
-              text: '🌙 倒计时开始！快找一间心仪的大宿舍上床关门躺平！',
+              text: '倒计时开始！快找一间心仪的大宿舍上床关门躺平！',
               color: '#fde047',
               ttlMs: 4200,
             }
@@ -1018,7 +1020,7 @@ export function LyingFlatGame({
         id: 'self',
         kind: 'self',
         label: '自己',
-        emoji: '🏠',
+        emoji: '◆',
         status: 'self',
         roomName: pRoom?.name,
       });
@@ -1031,7 +1033,7 @@ export function LyingFlatGame({
         id: occ.id,
         kind: 'occupant',
         label: occ.name.slice(0, 4),
-        emoji: occ.isMinion ? '👻' : occ.emoji,
+        emoji: occ.isMinion ? '◆' : occ.emoji,
         status: !occ.alive
           ? 'dead'
           : occ.isMinion
@@ -1048,7 +1050,7 @@ export function LyingFlatGame({
       id: 'hunter',
       kind: 'hunter',
       label: `Lv.${sim.hunter.level}猛鬼`,
-      emoji: '👹',
+      emoji: '◆',
       status: 'hunter',
     });
 
@@ -1229,12 +1231,12 @@ export function LyingFlatGame({
       spawnPopup(
         bedPos.x,
         bedPos.y - 16,
-        `🛏️ 已躺平！+${bonus}G${bonusPower > 0 ? ` +${bonusPower}⚡` : ''}`,
+        `已躺平！+${bonus}G${bonusPower > 0 ? ` +${bonusPower}电` : ''}`,
         '#fde047',
         1.15
       );
       setBanner(
-        `✅ 已入驻【${room.name}】(${room.tiles.length}格)${bonusPower > 0 ? ` · 开局附赠 +${bonusPower}⚡` : ''}！点击床铺/房门/空地开始发育！`,
+        `已入驻【${room.name}】(${room.tiles.length}格)${bonusPower > 0 ? ` · 开局附赠 +${bonusPower}电` : ''}！点击床铺/房门/空地开始发育！`,
         '#86efac',
         4200
       );
@@ -1309,12 +1311,12 @@ export function LyingFlatGame({
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
     if (!room) return;
     if (room.bedLevel >= MAX_BED_LEVEL) {
-      showHotkeyToast(`🛏️ 床铺已达当前最高等级 ✨ (Lv.${room.bedLevel})`, 'max', 1800);
+      showHotkeyToast(`床铺已达当前最高等级 (Lv.${room.bedLevel})`, 'max', 1800);
       return;
     }
     const next = getNextBedSpec(room.bedLevel);
     if (!next) {
-      showHotkeyToast('🛏️ 床铺已达当前最高等级 ✨', 'max', 1800);
+      showHotkeyToast('床铺已达当前最高等级', 'max', 1800);
       return;
     }
     if (room.gold < next.costGold || room.power < next.costPower) {
@@ -1322,13 +1324,13 @@ export function LyingFlatGame({
       const lackPower = Math.max(0, next.costPower - Math.floor(room.power));
       const lackMsg =
         lackGold > 0 && lackPower > 0
-          ? `资源不足，升级床铺还差 ${lackGold} 🪙 · ${lackPower} ⚡`
+          ? `资源不足，升级床铺还差 ${lackGold} · ${lackPower}`
           : lackGold > 0
-            ? `金币不足，升级床铺还差 ${lackGold} 🪙`
-            : `电力不足，升级床铺还差 ${lackPower} ⚡`;
+            ? `金币不足，升级床铺还差 ${lackGold}`
+            : `电力不足，升级床铺还差 ${lackPower}`;
       showHotkeyToast(lackMsg, 'warn', 2000);
       setBanner(
-        `资源不足！升级【${next.name}】需 ${next.costGold}🪙${next.costPower > 0 ? ` + ${next.costPower}⚡` : ''}`,
+        `资源不足！升级【${next.name}】需 ${next.costGold}G${next.costPower > 0 ? ` + ${next.costPower}电` : ''}`,
         '#fda4af',
         2200
       );
@@ -1346,9 +1348,9 @@ export function LyingFlatGame({
       speed: 1.25,
     });
     spawnParticles(pos.x, pos.y, '#fde047', 12, 75, 'spark');
-    spawnPopup(pos.x, pos.y - 16, `🛏️ Lv.${next.level} (+${next.goldPerSec}/s)`, '#fde047', 1.1);
-    const costLabel = `-${next.costGold} 🪙${next.costPower > 0 ? ` -${next.costPower} ⚡` : ''}`;
-    showHotkeyToast(`🛏️ 升级成功 Lv.${next.level} (${costLabel})`, 'success', 1900);
+    spawnPopup(pos.x, pos.y - 16, `Lv.${next.level} (+${next.goldPerSec}/s)`, '#fde047', 1.1);
+    const costLabel = `-${next.costGold}G${next.costPower > 0 ? ` -${next.costPower}电` : ''}`;
+    showHotkeyToast(`升级成功 Lv.${next.level} (${costLabel})`, 'success', 1900);
     syncHudNow();
   };
 
@@ -1357,12 +1359,12 @@ export function LyingFlatGame({
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
     if (!room) return;
     if (room.doorLevel >= MAX_DOOR_LEVEL) {
-      showHotkeyToast(`🚪 铁门已达当前最高等级 ✨ (Lv.${room.doorLevel})`, 'max', 1800);
+      showHotkeyToast(`铁门已达当前最高等级 (Lv.${room.doorLevel})`, 'max', 1800);
       return;
     }
     const next = getNextDoorSpec(room.doorLevel);
     if (!next) {
-      showHotkeyToast('🚪 铁门已达当前最高等级 ✨', 'max', 1800);
+      showHotkeyToast('铁门已达当前最高等级', 'max', 1800);
       return;
     }
     if (room.gold < next.costGold || room.power < next.costPower) {
@@ -1370,13 +1372,13 @@ export function LyingFlatGame({
       const lackPower = Math.max(0, next.costPower - Math.floor(room.power));
       const lackMsg =
         lackGold > 0 && lackPower > 0
-          ? `资源不足，升级铁门还差 ${lackGold} 🪙 · ${lackPower} ⚡`
+          ? `资源不足，升级铁门还差 ${lackGold} · ${lackPower}`
           : lackGold > 0
-            ? `金币不足，升级铁门还差 ${lackGold} 🪙`
-            : `电力不足，升级铁门还差 ${lackPower} ⚡`;
+            ? `金币不足，升级铁门还差 ${lackGold}`
+            : `电力不足，升级铁门还差 ${lackPower}`;
       showHotkeyToast(lackMsg, 'warn', 2000);
       setBanner(
-        `资源不足！升级【${next.name}】需 ${next.costGold}🪙${next.costPower > 0 ? ` + ${next.costPower}⚡` : ''}`,
+        `资源不足！升级【${next.name}】需 ${next.costGold}G${next.costPower > 0 ? ` + ${next.costPower}电` : ''}`,
         '#fda4af',
         2200
       );
@@ -1402,9 +1404,9 @@ export function LyingFlatGame({
       speed: 1.3,
     });
     spawnParticles(pos.x, pos.y, '#38bdf8', 14, 80, 'spark');
-    spawnPopup(pos.x, pos.y - 14, `🚪 ${next.name} 满血!`, '#7dd3fc', 1.12);
-    const costLabel = `-${next.costGold} 🪙${next.costPower > 0 ? ` -${next.costPower} ⚡` : ''}`;
-    showHotkeyToast(`🚪 升级成功 Lv.${next.level} (${costLabel}) · 满血!`, 'success', 1900);
+    spawnPopup(pos.x, pos.y - 14, `${next.name} 满血!`, '#7dd3fc', 1.12);
+    const costLabel = `-${next.costGold}G${next.costPower > 0 ? ` -${next.costPower}电` : ''}`;
+    showHotkeyToast(`升级成功 Lv.${next.level} (${costLabel}) · 满血!`, 'success', 1900);
     syncHudNow();
   };
 
@@ -1424,8 +1426,8 @@ export function LyingFlatGame({
       speed: 1.2,
     });
     spawnParticles(pos.x, pos.y, '#4ade80', 14, 70, 'circle');
-    spawnPopup(pos.x, pos.y - 16, `🔧 紧急抢修 +${healAmt}`, '#86efac', 1.1);
-    showHotkeyToast(`🔧 紧急抢修成功！铁门 +${healAmt} HP`, 'success', 1900);
+    spawnPopup(pos.x, pos.y - 16, `紧急抢修 +${healAmt}`, '#86efac', 1.1);
+    showHotkeyToast(`紧急抢修成功！铁门 +${healAmt} HP`, 'success', 1900);
     syncHudNow();
   };
 
@@ -1441,8 +1443,8 @@ export function LyingFlatGame({
 
     if (sim.emergencyRepairCdMs > 0) {
       const rem = (sim.emergencyRepairCdMs / 1000).toFixed(1);
-      showHotkeyToast(`🔧 紧急抢修冷却中，还差 ${rem}s`, 'warn', 1750);
-      setBanner(`🔧 紧急维修门冷却中（剩余 ${rem}s）`, '#cbd5e1', 1600);
+      showHotkeyToast(`紧急抢修冷却中，还差 ${rem}s`, 'warn', 1750);
+      setBanner(`紧急维修门冷却中（剩余 ${rem}s）`, '#cbd5e1', 1600);
       syncHudNow();
       return;
     }
@@ -1458,9 +1460,9 @@ export function LyingFlatGame({
         const clamped = clampCameraToBounds(p.x, p.y, sim.zoom);
         sim.camX = clamped.x;
         sim.camY = clamped.y;
-        showHotkeyToast('🔧 房门满血 ✨ 已选中空地可造【维修台】(64 🪙)', 'info', 2200);
+        showHotkeyToast('房门满血 已选中空地可造【维修台】(64 G)', 'info', 2200);
         setBanner(
-          '🔧 房门满血！已选中空地，可在建造栏造【维修台】(64🪙) 自动持续修门！',
+          '房门满血！已选中空地，可在建造栏造【维修台】(64G) 自动持续修门！',
           '#6ee7b7',
           3000
         );
@@ -1471,15 +1473,15 @@ export function LyingFlatGame({
 
     showHotkeyToast(
       repairCount > 0
-        ? `🔧 房门满血 ✨（维修台 ×${repairCount} 自动守护中）`
-        : '🔧 房门满血 ✨（掉血时按 [3] 立即抢修）',
+        ? `房门满血 （维修台 ×${repairCount} 自动守护中）`
+        : '房门满血 （掉血时按 [3] 立即抢修）',
       'info',
       1900
     );
     setBanner(
       repairCount > 0
-        ? `🔧 房门满血（维修台 ×${repairCount} 自动守护中）！掉血时按 [3] 立即抢修 +28% HP`
-        : '🔧 房门满血！房门掉血时按 [3] 立即抢修 +28% HP',
+        ? `房门满血（维修台 ×${repairCount} 自动守护中）！掉血时按 [3] 立即抢修 +28% HP`
+        : '房门满血！房门掉血时按 [3] 立即抢修 +28% HP',
       '#86efac',
       2400
     );
@@ -1522,7 +1524,7 @@ export function LyingFlatGame({
 
     if (room.gold < costGold || room.power < costPower) {
       setBanner(
-        `资源不足！建造【${label}】需 ${costGold}🪙${costPower > 0 ? ` + ${costPower}⚡` : ''}`,
+        `资源不足！建造【${label}】需 ${costGold}G${costPower > 0 ? ` + ${costPower}电` : ''}`,
         '#fda4af',
         2200
       );
@@ -1551,7 +1553,7 @@ export function LyingFlatGame({
       speed: 1.3,
     });
     spawnParticles(pos.x, pos.y, '#a5f3fc', 10, 65, 'square');
-    spawnPopup(pos.x, pos.y - 12, `✨ 建造 ${label}`, '#bae6fd', 1.0);
+    spawnPopup(pos.x, pos.y - 12, `建造 ${label}`, '#bae6fd', 1.0);
     syncHudNow();
   };
 
@@ -1589,7 +1591,7 @@ export function LyingFlatGame({
 
     if (room.gold < costGold || room.power < costPower) {
       setBanner(
-        `资源不足！升级需 ${costGold}🪙${costPower > 0 ? ` + ${costPower}⚡` : ''}`,
+        `资源不足！升级需 ${costGold}G${costPower > 0 ? ` + ${costPower}电` : ''}`,
         '#fda4af',
         2200
       );
@@ -1607,7 +1609,7 @@ export function LyingFlatGame({
       speed: 1.25,
     });
     spawnParticles(pos.x, pos.y, '#fde047', 12, 75, 'spark');
-    spawnPopup(pos.x, pos.y - 14, `⬆ ${nextLabel}`, '#fde047', 1.05);
+    spawnPopup(pos.x, pos.y - 14, `${nextLabel}`, '#fde047', 1.05);
     syncHudNow();
   };
 
@@ -1630,7 +1632,7 @@ export function LyingFlatGame({
     room.gold += refund;
     const pos = tileToWorldCenter(b.tx, b.ty);
     lyingFlatBgm.playBuild();
-    spawnPopup(pos.x, pos.y - 10, `拆除 +${refund}🪙`, '#fcd34d', 0.95);
+    spawnPopup(pos.x, pos.y - 10, `拆除 +${refund}`, '#fcd34d', 0.95);
     syncHudNow();
   };
 
@@ -1703,9 +1705,9 @@ export function LyingFlatGame({
       });
       spawnParticles(dPos.x, dPos.y, '#38bdf8', 18, 95, 'ring');
       spawnParticles(dPos.x, dPos.y, '#fef08a', 12, 80, 'spark');
-      spawnPopup(dPos.x, dPos.y - 20, '🛡️ 圣盾护门已触发！', '#67e8f9', 1.2);
+      spawnPopup(dPos.x, dPos.y - 20, '圣盾护门已触发！', '#67e8f9', 1.2);
       setBanner(
-        `🛡️ 圣盾护门已触发！房门自动展开 ${(durMs / 1000).toFixed(1)} 秒无敌圣盾！`,
+        `圣盾护门已触发！房门自动展开 ${(durMs / 1000).toFixed(1)} 秒无敌圣盾！`,
         '#67e8f9',
         3600
       );
@@ -1741,6 +1743,7 @@ export function LyingFlatGame({
     setShop(nextShop);
     saveLyingFlatSave(nextShop);
     if (won) {
+      sim.hitstopMs = Math.max(sim.hitstopMs, 65);
       lyingFlatBgm.playVictory();
       if (sim.mode === 'hunter') {
         pixelFxRef.current.spawn('dark_explosion', sim.hunter.x, sim.hunter.y + 16, {
@@ -1809,7 +1812,7 @@ export function LyingFlatGame({
       lyingFlatBgm.playGhostRoar();
       spawnParticles(h.x, h.y, '#f43f5e', 12, 95, 'spark');
       spawnParticles(h.x, h.y, '#fb7185', 4, 30, 'ring');
-      spawnPopup(h.x, h.y - 26, `👹 进化 Lv.${h.level}!`, '#fde047', 1.25);
+      spawnPopup(h.x, h.y - 26, `进化 Lv.${h.level}!`, '#fde047', 1.25);
     }
   };
 
@@ -1822,6 +1825,9 @@ export function LyingFlatGame({
     const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
     const victim = sim.occupants.find((o) => o.id === targetRoom.ownerId);
     lyingFlatBgm.playAlarm();
+    sim.hitstopMs = Math.max(sim.hitstopMs, 58);
+    sim.shakeMs = Math.max(sim.shakeMs, 240);
+    sim.shakeAmp = Math.max(sim.shakeAmp, 5.5);
     pixelFxRef.current.spawn('dark_explosion', dPos.x, dPos.y + 16, {
       scale: 0.34,
       palette: 'shadow',
@@ -1832,7 +1838,7 @@ export function LyingFlatGame({
 
     if (victim?.isPlayer) {
       victim.alive = false;
-      finishGame(false, `💔 【${targetRoom.name}】房门被 Lv.${sim.hunter.level} 猎梦者攻破！`);
+      finishGame(false, `【${targetRoom.name}】房门被 Lv.${sim.hunter.level} 猎梦者攻破！`);
       return;
     }
 
@@ -1856,24 +1862,24 @@ export function LyingFlatGame({
         grantHunterXp(58 + targetRoom.doorLevel * 12);
         sim.shakeMs = 220;
         sim.shakeAmp = 5.5;
-        spawnPopup(dPos.x, dPos.y - 20, `👻 攻破！+${feastHeal}HP`, '#e879f9', 1.15);
+        spawnPopup(dPos.x, dPos.y - 20, `攻破！+${feastHeal}HP`, '#e879f9', 1.15);
 
         const remainingHumans = sim.occupants.filter((o) => o.alive && !o.isMinion).length;
         if (remainingHumans === 0) {
           finishGame(
             true,
-            `👹 猎梦大捷！全部 7 位福瑞舍友均被攻破并化作你的伥鬼军团（最终 Lv.${h.level}）！`
+            `猎梦大捷！全部 7 位福瑞舍友均被攻破并化作你的伥鬼军团（最终 Lv.${h.level}）！`
           );
           return;
         }
         setBanner(
-          `👻 攻破【${targetRoom.name}】！${victim.name} 化作伥鬼助战（剩余 ${remainingHumans} 间宿舍）！`,
+          `攻破【${targetRoom.name}】！${victim.name} 化作伥鬼助战（剩余 ${remainingHumans} 间宿舍）！`,
           '#f43f5e',
           3800
         );
       } else {
         setBanner(
-          `👻 舍友【${victim.name}】房门失守，化为「伥鬼」加入猛鬼阵营！`,
+          `舍友【${victim.name}】房门失守，化为「伥鬼」加入猛鬼阵营！`,
           '#e879f9',
           4200
         );
@@ -1932,7 +1938,7 @@ export function LyingFlatGame({
         }
         sourceRoom.gold += atmGold;
         if (sourceRoom.id === sim.playerRoomId && Math.random() < 0.35) {
-          spawnPopup(h.x + (Math.random() - 0.5) * 16, h.y - 18, `+${atmGold}🪙`, '#facc15', 0.85);
+          spawnPopup(h.x + (Math.random() - 0.5) * 16, h.y - 18, `+${atmGold}`, '#facc15', 0.85);
         }
       }
     }
@@ -1954,10 +1960,10 @@ export function LyingFlatGame({
         const breached = sim.rooms.filter((r) => r.isBreached).length;
         finishGame(
           false,
-          `💀 暗影猎梦者血量耗尽，被宿舍炮火反杀！（已攻破 ${breached}/7 间宿舍，记得善用 E 停塔与 R 血泉回血！）`
+          `暗影猎梦者血量耗尽，被宿舍炮火反杀！（已攻破 ${breached}/7 间宿舍，记得善用 E 停塔与 R 血泉回血！）`
         );
       } else if (sim.mode === 'classic') {
-        finishGame(true, `🎉 火力碾压！成功反杀 Lv.${h.level} 暗影猎梦者！`);
+        finishGame(true, `火力碾压！成功反杀 Lv.${h.level} 暗影猎梦者！`);
       } else {
         // Endless mode: spawn next Wave stronger Dream Hunter!
         sim.wave += 1;
@@ -1978,14 +1984,14 @@ export function LyingFlatGame({
         h.targetRoomId = null;
         h.path = [];
         lyingFlatBgm.playGhostRoar();
-        setBanner(`🔥 第 ${sim.wave} 波无尽狂潮！Lv.${nextLv} 暗影猎梦者降临血泉！`, '#fb7185', 4200);
+        setBanner(`第 ${sim.wave} 波无尽狂潮！Lv.${nextLv} 暗影猎梦者降临血泉！`, '#fb7185', 4200);
       }
     } else if (sim.mode !== 'hunter' && h.hp / h.maxHp < 0.26 && h.state !== 'retreatHeal') {
       h.state = 'retreatHeal';
       h.targetRoomId = null;
       const curT = worldToTile(h.x, h.y);
       h.path = findTilePath(sim.grid, curT.tx, curT.ty, sim.fountainCenter.tx, sim.fountainCenter.ty);
-      setBanner('🩸 猎梦者被打成残血，正逃回中央血泉回血！', '#f9a8d4', 2800);
+      setBanner('猎梦者被打成残血，正逃回中央血泉回血！', '#f9a8d4', 2800);
     }
   };
 
@@ -2019,7 +2025,7 @@ export function LyingFlatGame({
       spawnParticles(dPos.x, dPos.y, '#22d3ee', 8, 70, 'spark');
       spawnParticles(dPos.x, dPos.y, '#67e8f9', 1, 18, 'ring');
       if (targetRoom.id === sim.playerRoomId || sim.mode === 'hunter') {
-        spawnPopup(dPos.x, dPos.y - 14, '🛡️ 免疫!', '#67e8f9', 0.95);
+        spawnPopup(dPos.x, dPos.y - 14, '免疫!', '#67e8f9', 0.95);
       }
     } else {
       targetRoom.doorHp = Math.max(0, targetRoom.doorHp - h.atkDamage);
@@ -2109,6 +2115,7 @@ export function LyingFlatGame({
     sim.hunterRageCdMs = HUNTER_SKILL_Q_CD_MS;
     sim.shakeMs = 170;
     sim.shakeAmp = 4.5;
+    sim.hitstopMs = Math.max(sim.hitstopMs, 42);
     lyingFlatBgm.playGhostRoar();
     pixelFxRef.current.spawn('dark_explosion', h.x, h.y + 16, {
       scale: 0.36,
@@ -2122,7 +2129,7 @@ export function LyingFlatGame({
     });
     spawnParticles(h.x, h.y, '#fb923c', 18, 115, 'spark');
     spawnParticles(h.x, h.y, '#f43f5e', 4, 32, 'ring');
-    spawnPopup(h.x, h.y - 24, '🔥 狂暴利爪！+65%攻速 +30%移速', '#fde047', 1.15);
+    spawnPopup(h.x, h.y - 24, '狂暴利爪！+65%攻速 +30%移速', '#fde047', 1.15);
     syncHudNow();
   };
 
@@ -2136,6 +2143,7 @@ export function LyingFlatGame({
     sim.turretStunMs = HUNTER_SKILL_E_STUN_MS;
     sim.shakeMs = 210;
     sim.shakeAmp = 5;
+    sim.hitstopMs = Math.max(sim.hitstopMs, 48);
     lyingFlatBgm.playGhostRoar();
     pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
       scale: 0.65,
@@ -2144,7 +2152,7 @@ export function LyingFlatGame({
     });
     spawnParticles(h.x, h.y, '#c084fc', 18, 120, 'spark');
     spawnParticles(h.x, h.y, '#a855f7', 5, 42, 'ring');
-    spawnPopup(h.x, h.y - 24, '⚡ 震慑咆哮！炮台停火 3.2s', '#e879f9', 1.15);
+    spawnPopup(h.x, h.y - 24, '震慑咆哮！炮台停火 3.2s', '#e879f9', 1.15);
     syncHudNow();
   };
 
@@ -2180,7 +2188,7 @@ export function LyingFlatGame({
     });
     spawnParticles(fc.x, fc.y, '#f43f5e', 24, 120, 'spark');
     spawnParticles(fc.x, fc.y, '#fda4af', 5, 38, 'ring');
-    spawnPopup(fc.x, fc.y - 24, `🩸 血泉归位 +${healAmt} HP`, '#fda4af', 1.15);
+    spawnPopup(fc.x, fc.y - 24, `血泉归位 +${healAmt} HP`, '#fda4af', 1.15);
     syncHudNow();
   };
 
@@ -2195,7 +2203,7 @@ export function LyingFlatGame({
         const outT = getDoorOutsideTile(room);
         sim.hunter.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
         sim.hunter.targetRoomId = room.id;
-        setBanner(`👹 锁定目标【${room.name}】！正在冲往房门...`, '#fb7185', 2200);
+        setBanner(`锁定目标【${room.name}】！正在冲往房门...`, '#fb7185', 2200);
       }
       return;
     }
@@ -2226,7 +2234,7 @@ export function LyingFlatGame({
     } else {
       sim.cameraTarget = { kind: 'occupant', id: target.id };
     }
-    showHotkeyToast(`👁️ 已切换视角：${target.emoji} ${target.label}`, 'info', 1400);
+    showHotkeyToast(`已切换视角：${target.emoji} ${target.label}`, 'info', 1400);
     syncHudNow();
   };
 
@@ -2251,14 +2259,14 @@ export function LyingFlatGame({
     sim.cameraTarget = next;
     const label =
       next.kind === 'self'
-        ? '🏠 自己'
+        ? '自己'
         : next.kind === 'hunter'
-          ? '👹 猎梦者'
+          ? '猎梦者'
           : (() => {
               const o = sim.occupants.find((x) => x.id === next.id);
               return o ? `${o.emoji} ${o.name}` : '舍友';
             })();
-    showHotkeyToast(`👁️ 切换视角：${label} (Tab 轮切 / C 归位)`, 'info', 1400);
+    showHotkeyToast(`切换视角：${label} (Tab 轮切 / C 归位)`, 'info', 1400);
     syncHudNow();
   };
 
@@ -2658,7 +2666,12 @@ export function LyingFlatGame({
         topMenuOpenRef.current ||
         editingTouchLayoutRef.current;
 
-      if (sim.phase === 'playing' && !isPausedByModal) {
+      if (sim.hitstopMs > 0) {
+        sim.hitstopMs = Math.max(0, Math.min(75, sim.hitstopMs) - dtMs);
+        if (sim.shakeMs > 0) sim.shakeMs = Math.max(0, sim.shakeMs - dtMs);
+      }
+
+      if (sim.phase === 'playing' && !isPausedByModal && sim.hitstopMs <= 0) {
         if (sim.emergencyRepairCdMs > 0) sim.emergencyRepairCdMs = Math.max(0, sim.emergencyRepairCdMs - dtMs);
         if (sim.hunterRageCdMs > 0) sim.hunterRageCdMs = Math.max(0, sim.hunterRageCdMs - dtMs);
         if (sim.hunterRecallCdMs > 0) sim.hunterRecallCdMs = Math.max(0, sim.hunterRecallCdMs - dtMs);
@@ -2689,28 +2702,28 @@ export function LyingFlatGame({
                 }
               }
               setBanner(
-                '👹 熄灯开猎！WASD / 点击房门移动，靠近自动挠门或空格猛挠！Q狂暴 / E震慑 / R血泉回血！',
+                '熄灯开猎！WASD / 点击房门移动，靠近自动挠门或空格猛挠！Q狂暴 / E震慑 / R血泉回血！',
                 '#fb7185',
                 4800
               );
             } else {
-              setBanner('👹 宿舍熄灯！暗影猎梦者已从中央血泉苏醒！', '#f43f5e', 4200);
+              setBanner('宿舍熄灯！暗影猎梦者已从中央血泉苏醒！', '#f43f5e', 4200);
               const player = sim.occupants.find((o) => o.isPlayer);
               if (player && !player.inBed) {
-                setBanner('⚠️ 快进宿舍上床！猎梦者正在走廊巡逻！', '#fb7185', 4500);
+                setBanner('快进宿舍上床！猎梦者正在走廊巡逻！', '#fb7185', 4500);
               }
             }
           }
         } else {
           sim.elapsedNightSec += dtSec;
           if (sim.mode === 'classic' && sim.elapsedNightSec >= CLASSIC_DAWN_DURATION_SEC) {
-            finishGame(true, '🌅 天亮了！成功坚守午夜宿舍直到黎明！');
+            finishGame(true, '天亮了！成功坚守午夜宿舍直到黎明！');
           } else if (sim.mode === 'hunter' && sim.elapsedNightSec >= HUNTER_DAWN_DURATION_SEC) {
             const aliveLeft = sim.occupants.filter((o) => o.alive && !o.isMinion).length;
             if (aliveLeft > 0) {
               finishGame(
                 false,
-                `🌅 天亮了！仍有 ${aliveLeft} 位福瑞舍友坚守宿舍直到黎明！（已攻破 ${7 - aliveLeft}/7 间）`
+                `天亮了！仍有 ${aliveLeft} 位福瑞舍友坚守宿舍直到黎明！（已攻破 ${7 - aliveLeft}/7 间）`
               );
             }
           }
@@ -3164,7 +3177,7 @@ export function LyingFlatGame({
             room.goldAccum -= wholeG;
             if (room.id === sim.playerRoomId && wholeG >= 1 && Math.random() < 0.25) {
               const bPos = tileToWorldCenter(room.bedTx, room.bedTy);
-              spawnPopup(bPos.x + (Math.random() - 0.5) * 14, bPos.y - 16, `+${wholeG}🪙`, '#fde047', 0.86);
+              spawnPopup(bPos.x + (Math.random() - 0.5) * 14, bPos.y - 16, `+${wholeG}`, '#fde047', 0.86);
             }
           }
 
@@ -3219,7 +3232,7 @@ export function LyingFlatGame({
             });
             spawnParticles(dPos.x, dPos.y, '#22d3ee', 16, 85, 'ring');
             if (room.id === sim.playerRoomId) {
-              spawnPopup(dPos.x, dPos.y - 18, '🛡️ 能量罩激活！', '#67e8f9', 1.15);
+              spawnPopup(dPos.x, dPos.y - 18, '能量罩激活！', '#67e8f9', 1.15);
             }
           }
 
@@ -3588,7 +3601,7 @@ export function LyingFlatGame({
                 const d = Math.hypot(dx, dy);
                 if (d < 22) {
                   player.alive = false;
-                  finishGame(false, '💀 未能及时躺平进屋，在走廊被暗影猎梦者抓住了！');
+                  finishGame(false, '未能及时躺平进屋，在走廊被暗影猎梦者抓住了！');
                 } else {
                   h.x += (dx / d) * effSpeed * dtSec;
                   h.y += (dy / d) * effSpeed * dtSec;
@@ -3610,7 +3623,7 @@ export function LyingFlatGame({
               // Catch wandering player if close in hallway!
               if (player && player.alive && !player.inBed && Math.hypot(player.x - h.x, player.y - h.y) < 22) {
                 player.alive = false;
-                finishGame(false, '💀 在走廊游荡时被暗影猎梦者截住了！');
+                finishGame(false, '在走廊游荡时被暗影猎梦者截住了！');
               }
 
               if (h.path.length > 0) {
@@ -3632,7 +3645,7 @@ export function LyingFlatGame({
                 if (d <= 20) {
                   h.state = 'attackDoor';
                   if (targetRoom.id === sim.playerRoomId) {
-                    setBanner('⚠️ 暗影猎梦者正在挠你的房门！快升级房门与炮台！', '#fb7185', 3200);
+                    setBanner('暗影猎梦者正在挠你的房门！快升级房门与炮台！', '#fb7185', 3200);
                   }
                 } else {
                   const curT = worldToTile(h.x, h.y);
@@ -3661,7 +3674,7 @@ export function LyingFlatGame({
                 spawnParticles(h.x, h.y, '#c084fc', 18, 105, 'ring');
                 lyingFlatBgm.playGhostRoar();
                 if (targetRoom.id === sim.playerRoomId) {
-                  setBanner('⚡ 猎梦者释放【震慑咆哮】！炮台短暂停火 2 秒！', '#e879f9', 2600);
+                  setBanner('猎梦者释放【震慑咆哮】！炮台短暂停火 2 秒！', '#e879f9', 2600);
                 }
               }
 
@@ -3932,7 +3945,7 @@ export function LyingFlatGame({
         ) {
           e.preventDefault();
           if (!sim.playerRoomId || !player?.inBed) {
-            showHotkeyToast('🛏️ 请先进入宿舍躺下后再使用 [1][2][3] 升级', 'info', 1800);
+            showHotkeyToast('请先进入宿舍躺下后再使用 [1][2][3] 升级', 'info', 1800);
             return;
           }
           if (e.code === 'Digit1' || e.code === 'Numpad1') {
@@ -3956,7 +3969,7 @@ export function LyingFlatGame({
       if (e.code === 'KeyG' && sim.phase === 'playing' && !e.repeat) {
         e.preventDefault();
         sim.cameraTarget = { kind: 'hunter' };
-        showHotkeyToast('👁️ 视角锁定：👹 猎梦者 (按 C 返回自己)', 'info', 1500);
+        showHotkeyToast('视角锁定： 猎梦者 (按 C 返回自己)', 'info', 1500);
         syncHudNow();
         return;
       }
@@ -4058,7 +4071,7 @@ export function LyingFlatGame({
     // Toggle cleanly between default comfortable framing (150%) and 100% panoramic overview if already at default!
     const nextZoom = Math.abs(sim.zoom - DEFAULT_CAM_ZOOM) <= 0.03 ? 1.0 : DEFAULT_CAM_ZOOM;
     applyZoomAtCanvasPoint(nextZoom, VIEW_W / 2, VIEW_H / 2, false);
-    showHotkeyToast(`🔍 视角缩放：${Math.round(nextZoom * 100)}%`, 'info', 1200);
+    showHotkeyToast(`视角缩放：${Math.round(nextZoom * 100)}%`, 'info', 1200);
   };
 
   // Native non-passive wheel listener on <canvas> for smooth cursor-anchored desktop zoom (prevents page scroll!)
@@ -4173,7 +4186,7 @@ export function LyingFlatGame({
         });
         if (path.length > 0) {
           sim.playerPath = path;
-          setBanner(`🏃 正在冲向【${clickedRoom.name}】(${clickedRoom.tiles.length}格)...`, '#fde047', 2200);
+          setBanner(`正在冲向【${clickedRoom.name}】(${clickedRoom.tiles.length}格)...`, '#fde047', 2200);
         } else {
           claimRoomAndSleep(player, clickedRoom);
         }
@@ -4413,7 +4426,7 @@ export function LyingFlatGame({
     if (sim.phase !== 'playing') return;
     if (sim.mode === 'hunter') {
       sim.cameraTarget = { kind: 'hunter' };
-      showHotkeyToast('⌖ 已回中：👹 暗影猎梦者', 'info', 1200);
+      showHotkeyToast('⌖ 已回中： 暗影猎梦者', 'info', 1200);
       syncHudNow();
       return;
     }

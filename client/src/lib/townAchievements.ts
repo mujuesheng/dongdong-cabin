@@ -116,7 +116,7 @@ export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
   {
     id: 'life',
     label: '休闲生活',
-    emoji: '🏡',
+    emoji: '◆',
     accent: '#22c55e',
     badgeBg: 'rgba(22, 163, 74, 0.16)',
     badgeText: '#15803d',
@@ -125,7 +125,7 @@ export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
   {
     id: 'dungeon',
     label: '地牢肉鸽',
-    emoji: '⚔️',
+    emoji: '◆',
     accent: '#a855f7',
     badgeBg: 'rgba(147, 51, 234, 0.14)',
     badgeText: '#7e22ce',
@@ -134,7 +134,7 @@ export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
   {
     id: 'dorm',
     label: '躺平宿舍',
-    emoji: '🌙',
+    emoji: '◆',
     accent: '#6366f1',
     badgeBg: 'rgba(79, 70, 229, 0.14)',
     badgeText: '#4338ca',
@@ -143,7 +143,7 @@ export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
   {
     id: 'arcade',
     label: '游艺大师',
-    emoji: '🕹️',
+    emoji: '◆',
     accent: '#f59e0b',
     badgeBg: 'rgba(217, 119, 6, 0.16)',
     badgeText: '#b45309',
@@ -640,7 +640,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_first_harvest',
     category: 'life',
-    emoji: '🍓',
+    emoji: '◆',
     title: '初次丰收',
     desc: '在像素农场成功收获你的第 1 份成熟作物。',
     rewardCoins: 15,
@@ -650,7 +650,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_farm_tycoon',
     category: 'life',
-    emoji: '🌾',
+    emoji: '◆',
     title: '农场大亨',
     desc: '累计在像素农场收获 10 次香甜作物。',
     rewardCoins: 40,
@@ -660,7 +660,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_auto_sprinkler',
     category: 'life',
-    emoji: '💦',
+    emoji: '◆',
     title: '自动农业',
     desc: '在像素农场购置永久自动洒水器，解放双手。',
     rewardCoins: 35,
@@ -670,7 +670,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_fishing_novice',
     category: 'life',
-    emoji: '🎣',
+    emoji: '◆',
     title: '钓鱼新手',
     desc: '在绒溪鱼塘甩竿并成功钓起第 1 条像素鱼。',
     rewardCoins: 15,
@@ -680,7 +680,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_fish_codex',
     category: 'life',
-    emoji: '🐠',
+    emoji: '◆',
     title: '鱼塘图鉴家',
     desc: '在绒溪鱼塘收集并点亮 5 种不同鱼类图鉴。',
     rewardCoins: 45,
@@ -690,7 +690,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_hotspring_regular',
     category: 'life',
-    emoji: '♨️',
+    emoji: '◆',
     title: '温泉常客',
     desc: '在樱花温泉享受 2 次雾气氤氲的疗愈泡汤。',
     rewardCoins: 25,
@@ -700,7 +700,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_starlight_treasure',
     category: 'life',
-    emoji: '🗺️',
+    emoji: '◆',
     title: '星穹寻宝大师',
     desc: '集齐四地星穹铭文线索，成功解开第二章星穹秘宝机关。',
     rewardCoins: 60,
@@ -710,7 +710,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_flower_hybridist',
     category: 'life',
-    emoji: '🌺',
+    emoji: '◆',
     title: '温室杂交花匠',
     desc: '在阳光花房杂交温室成功点亮 4 种不同像素花卉图鉴。',
     rewardCoins: 35,
@@ -720,7 +720,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_pixel_photographer',
     category: 'life',
-    emoji: '📸',
+    emoji: '◆',
     title: '小镇留念摄影师',
     desc: '使用像素拍立得相机抓拍并保存第 1 张留念照片至小镇相册。',
     rewardCoins: 20,
@@ -730,7 +730,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'life_pixel_chef',
     category: 'life',
-    emoji: '🍳',
+    emoji: '◆',
     title: '绒炉暖心大厨',
     desc: '在像素烹饪厨房成功烹制并出锅第 1 道美味像素料理。',
     rewardCoins: 25,
@@ -740,7 +740,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'friends_gift_7',
     category: 'life',
-    emoji: '🍵',
+    emoji: '◆',
     title: '七友暖茶打卡',
     desc: '向全部 7 位小镇亲友（东东、脆脆鲨、溟溯、萧羽、拉面、RF崔铭哲、凌巽）递茶或送礼打卡。',
     rewardCoins: 60,
@@ -750,7 +750,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'friends_bond_max',
     category: 'life',
-    emoji: '💖',
+    emoji: '◆',
     title: '金色满级羁绊',
     desc: '与任意一位小镇亲友的深度羁绊达到满级 Lv.5，解锁专属金色称号与手札。',
     rewardCoins: 80,
@@ -762,7 +762,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dungeon_first_relic',
     category: 'dungeon',
-    emoji: '🔮',
+    emoji: '◆',
     title: '遗物初见',
     desc: '在地牢肉鸽冒险中拾取并点亮第 1 件奇珍遗物。',
     rewardCoins: 20,
@@ -772,7 +772,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dungeon_relic_collector',
     category: 'dungeon',
-    emoji: '👑',
+    emoji: '◆',
     title: '遗物收藏家',
     desc: '累计发掘并点亮 5 件不同地牢肉鸽遗物图鉴。',
     rewardCoins: 55,
@@ -782,7 +782,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dungeon_dressup_star',
     category: 'dungeon',
-    emoji: '🎀',
+    emoji: '◆',
     title: '换装达人',
     desc: '在角色工坊为你的福瑞冒险者定制过专属造型。',
     rewardCoins: 15,
@@ -792,7 +792,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dungeon_pet_bond',
     category: 'dungeon',
-    emoji: '🐾',
+    emoji: '◆',
     title: '萌宠知音',
     desc: '在小屋中与你的专属像素萌宠完成暖心互动。',
     rewardCoins: 15,
@@ -802,7 +802,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dungeon_knowledge_seeker',
     category: 'dungeon',
-    emoji: '📚',
+    emoji: '◆',
     title: '知识探索者',
     desc: '探索小屋书架或书桌，翻阅珍藏的知识档案。',
     rewardCoins: 20,
@@ -815,7 +815,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dungeon_abyss_conqueror',
     category: 'dungeon',
-    emoji: '⚔️',
+    emoji: '◆',
     title: '深渊征服者',
     desc: '勇敢踏入神秘地牢秘境，或成功击败深渊首领。',
     rewardCoins: 60,
@@ -829,7 +829,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'bindings_first',
     category: 'dungeon',
-    emoji: '⛓️',
+    emoji: '◆',
     title: '初启神居束缚',
     desc: '携带任意 1 枚及以上神居束缚契约成功通关深渊地牢。',
     rewardCoins: 45,
@@ -839,7 +839,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'bindings_four',
     category: 'dungeon',
-    emoji: '🔥',
+    emoji: '◆',
     title: '神居四锁大师',
     desc: '单局同时携带至少 4 枚神居束缚契约征服深渊地牢。',
     rewardCoins: 100,
@@ -849,9 +849,9 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'bindings_radiant',
     category: 'dungeon',
-    emoji: '💀',
+    emoji: '◆',
     title: '辐辉传说',
-    desc: '开启 1♥ 辐辉之锁通关深渊地牢，或在众神殿堂达成任意 Boss 辐辉无伤。',
+    desc: '开启 1 辐辉之锁通关深渊地牢，或在众神殿堂达成任意 Boss 辐辉无伤。',
     rewardCoins: 120,
     target: 1,
     getProgress: () =>
@@ -860,7 +860,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'hall_of_gods_6',
     category: 'dungeon',
-    emoji: '🏛️',
+    emoji: '◆',
     title: '众神殿堂初辉',
     desc: '在众神殿堂成功挑战并点亮 6 座生态 Boss 雕像。',
     rewardCoins: 55,
@@ -870,7 +870,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'hall_of_gods_24',
     category: 'dungeon',
-    emoji: '👑',
+    emoji: '◆',
     title: '万神殿堂大满贯',
     desc: '在众神殿堂点亮全部 24 座生态 Boss 雕像，登顶深渊众神之巅。',
     rewardCoins: 150,
@@ -880,7 +880,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'hall_of_gods_radiant',
     category: 'dungeon',
-    emoji: '🌟',
+    emoji: '◆',
     title: '殿堂辐辉无伤',
     desc: '在众神殿堂以辐辉难度（一击必杀）无伤击败任意一位生态 Boss。',
     rewardCoins: 90,
@@ -892,7 +892,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_midnight_survivor',
     category: 'dorm',
-    emoji: '🌙',
+    emoji: '◆',
     title: '午夜幸存者',
     desc: '在《躺平发育：猛鬼宿舍》中赢下第 1 场胜利。',
     rewardCoins: 25,
@@ -902,7 +902,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_warden_slayer',
     category: 'dorm',
-    emoji: '🛡️',
+    emoji: '◆',
     title: '宿管战神',
     desc: '在《躺平发育：猛鬼宿舍》中累计赢下 3 场胜利。',
     rewardCoins: 60,
@@ -912,7 +912,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_wave_defender',
     category: 'dorm',
-    emoji: '⚡',
+    emoji: '◆',
     title: '狂潮抵御者',
     desc: '在猛鬼宿舍坚守防线，最高波次达到第 2 波及以上。',
     rewardCoins: 30,
@@ -922,7 +922,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_honey_collector',
     category: 'dorm',
-    emoji: '🍯',
+    emoji: '蜂蜜币',
     title: '蜜罐收藏家',
     desc: '全站通用蜜罐币余额达到 100 枚。',
     rewardCoins: 30,
@@ -932,7 +932,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_shop_upgrader',
     category: 'dorm',
-    emoji: '🔧',
+    emoji: '◆',
     title: '宿舍强化师',
     desc: '在蜜罐币商店累计购买 2 级永久宿舍强化属性。',
     rewardCoins: 35,
@@ -950,7 +950,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_gacha_player',
     category: 'dorm',
-    emoji: '🎁',
+    emoji: '◆',
     title: '扭蛋玩家',
     desc: '在风语酒馆转动幸运扭蛋机至少 1 次，开启收藏之旅。',
     rewardCoins: 20,
@@ -966,7 +966,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_sky_takeoff',
     category: 'arcade',
-    emoji: '🚀',
+    emoji: '◆',
     title: '星穹起飞',
     desc: '在 3D 星穹跑酷中单局冲刺突破 100 米。',
     rewardCoins: 20,
@@ -976,7 +976,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_sky_ace',
     category: 'arcade',
-    emoji: '🌠',
+    emoji: '◆',
     title: '星穹王牌',
     desc: '在 3D 星穹跑酷中单局冲刺突破 500 米。',
     rewardCoins: 55,
@@ -986,7 +986,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_minesweeper_rookie',
     category: 'arcade',
-    emoji: '🚩',
+    emoji: '◆',
     title: '扫雷新星',
     desc: '在福瑞扫雷中任意难度成功清盘通关一次。',
     rewardCoins: 20,
@@ -997,7 +997,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_minesweeper_expert',
     category: 'arcade',
-    emoji: '💣',
+    emoji: '◆',
     title: '扫雷专家',
     desc: '在福瑞扫雷通关森林探险（中级）或更高难度。',
     rewardCoins: 45,
@@ -1010,7 +1010,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_gacha_connoisseur',
     category: 'arcade',
-    emoji: '🧸',
+    emoji: '◆',
     title: '扭蛋鉴赏家',
     desc: '在风语酒馆幸运扭蛋机集齐 5 款不同限定公仔纪念品。',
     rewardCoins: 50,
@@ -1020,7 +1020,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_master_stargazer',
     category: 'arcade',
-    emoji: '🔭',
+    emoji: '◆',
     title: '满星观星者',
     desc: '在樱花温泉天文台累计点亮 6 座星辰星座图鉴。',
     rewardCoins: 50,
@@ -1030,7 +1030,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_rhythm_star',
     category: 'arcade',
-    emoji: '🎵',
+    emoji: '◆',
     title: '像素节奏之星',
     desc: '在《福瑞像素节奏大师》中完整演奏通关任意 1 首曲目。',
     rewardCoins: 25,
@@ -1040,7 +1040,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_neon_breaker',
     category: 'arcade',
-    emoji: '🧱',
+    emoji: '◆',
     title: '霓虹破壁者',
     desc: '在《霓虹像素打砖块》中突破至第 2 关或更高关卡。',
     rewardCoins: 25,
@@ -1050,7 +1050,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_gomoku_victor',
     category: 'arcade',
-    emoji: '♟️',
+    emoji: '◆',
     title: '星辰棋坛新星',
     desc: '在《福瑞星辰五子棋》中击败任意一位福瑞棋手取得首胜。',
     rewardCoins: 30,
@@ -1060,7 +1060,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_furry2048_wolf',
     category: 'arcade',
-    emoji: '🐺',
+    emoji: '◆',
     title: '萌宠进化大师',
     desc: '在《福瑞萌宠 2048》中成功合成出 256 极光雪狼或更高阶萌宠。',
     rewardCoins: 35,
@@ -1070,7 +1070,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_neonsnake_master',
     category: 'arcade',
-    emoji: '🐍',
+    emoji: '◆',
     title: '霓虹星龙蛇王',
     desc: '在《霓虹星穹贪吃蛇》任意竞技场达成 15 节以上蛇身长度。',
     rewardCoins: 30,
@@ -1080,7 +1080,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_galaga_ace',
     category: 'arcade',
-    emoji: '🛸',
+    emoji: '◆',
     title: '星穹弹幕王牌',
     desc: '在《星穹像素弹幕防御战》中突破第 2 波舰队防线。',
     rewardCoins: 35,
@@ -1090,7 +1090,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_tetris_stacker',
     category: 'arcade',
-    emoji: '🧩',
+    emoji: '◆',
     title: '霓虹方块达人',
     desc: '在《霓虹像素俄罗斯方块》单局消除 10 行或以上。',
     rewardCoins: 30,
@@ -1100,7 +1100,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_archery_bullseye',
     category: 'arcade',
-    emoji: '🏹',
+    emoji: '◆',
     title: '星穹神射手',
     desc: '在《福瑞像素箭术大赛》单局命中 3 次以上正中十环。',
     rewardCoins: 30,
@@ -1110,7 +1110,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_monopoly_tycoon',
     category: 'arcade',
-    emoji: '🎲',
+    emoji: '◆',
     title: '东东小镇大亨',
     desc: '在《福瑞大富翁·小镇环游》中赢下 1 场商业大亨冠军。',
     rewardCoins: 40,
@@ -1120,7 +1120,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_whack_fever',
     category: 'arcade',
-    emoji: '🔨',
+    emoji: '◆',
     title: '疾风狂潮锤王',
     desc: '在《福瑞像素疾风打地鼠》中达成 12 连击触发 Fever 狂热。',
     rewardCoins: 30,
@@ -1130,7 +1130,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_mahjong_clear',
     category: 'arcade',
-    emoji: '🀄',
+    emoji: '◆',
     title: '玉牌麻将清台师',
     desc: '在《福瑞麻将连连看》中成功清台通关任意 1 套牌局。',
     rewardCoins: 35,
@@ -1140,7 +1140,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_racer_champ',
     category: 'arcade',
-    emoji: '🏎️',
+    emoji: '◆',
     title: '星穹极速车神',
     desc: '在《霓虹星穹像素赛车》任意赛道成功冲线完赛。',
     rewardCoins: 35,
@@ -1151,7 +1151,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     ? {
         id: 'arcade_cipher_solver',
         category: 'arcade',
-        emoji: '🔐',
+        emoji: '◆',
         title: '星穹密室破译师',
         desc: '在《福瑞星穹机关密室》中成功破解至少 2 间密码机关密室。',
         rewardCoins: 35,
@@ -1161,7 +1161,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     : {
         id: 'arcade_csquiz_scholar',
         category: 'arcade',
-        emoji: '🧠',
+        emoji: '◆',
         title: '计科期末学霸',
         desc: '在《东东计科·刷题像素擂台》中累计答对 5 道计科专业考题。',
         rewardCoins: 35,
@@ -1171,7 +1171,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_bubble_popper',
     category: 'arcade',
-    emoji: '🫧',
+    emoji: '◆',
     title: '星光泡泡龙大师',
     desc: '在《福瑞星光泡泡龙》中通关并突破至第 2 关及以上。',
     rewardCoins: 30,
@@ -1181,7 +1181,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_pinball_king',
     category: 'arcade',
-    emoji: '⚡',
+    emoji: '◆',
     title: '霓虹弹珠台之王',
     desc: '在《福瑞霓虹像素弹珠台》中单局斩获 1500 分及以上。',
     rewardCoins: 35,
@@ -1191,7 +1191,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'explore_npc_friend',
     category: 'life',
-    emoji: '🦊',
+    emoji: '◆',
     title: '小镇热心访客',
     desc: '在户外点击并与巡游的狐狸店主阿东或柯基教官旺财打招呼领取每日赠礼。',
     rewardCoins: 20,
@@ -1201,7 +1201,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'arcade_cipher_solver',
     category: 'arcade',
-    emoji: '🔐',
+    emoji: '◆',
     title: '星穹密室破解师',
     desc: '在《福瑞星穹机关密室》中成功破解至少 1 座机关密室。',
     rewardCoins: 30,

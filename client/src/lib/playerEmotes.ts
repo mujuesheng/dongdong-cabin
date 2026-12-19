@@ -53,7 +53,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'wave',
     key: '1',
-    emoji: '👋',
+    emoji: '◆',
     label: '打招呼',
     bubbleText: '嗨！欢迎来东东小屋～',
     borderColor: '#78350f',
@@ -64,7 +64,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'heart',
     key: '2',
-    emoji: '🙇',
+    emoji: '◆',
     label: '蹲身比心',
     bubbleText: '贴贴！今天也要开心呀～',
     borderColor: '#9f1239',
@@ -75,7 +75,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'music',
     key: '3',
-    emoji: '💃',
+    emoji: '◆',
     label: '跳舞哼歌',
     bubbleText: '跟着节奏摇起来～♪',
     borderColor: '#1e3a8a',
@@ -86,7 +86,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'sparkle',
     key: '4',
-    emoji: '🎉',
+    emoji: '◆',
     label: '欢呼雀跃',
     bubbleText: '太棒啦！星穹好运降临！',
     borderColor: '#6b21a8',
@@ -97,7 +97,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'tea',
     key: '5',
-    emoji: '🍵',
+    emoji: '◆',
     label: '捧杯喝茶',
     bubbleText: '慢悠悠品一口暖茶～',
     borderColor: '#065f46',
@@ -108,7 +108,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'sit',
     key: '6',
-    emoji: '🪑',
+    emoji: '◆',
     label: '席地小坐',
     bubbleText: '歇会儿吹吹风真舒服～',
     borderColor: '#92400e',
@@ -119,7 +119,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
   {
     id: 'sleepy',
     key: '7',
-    emoji: '💤',
+    emoji: '◆',
     label: '犯困摸鱼',
     bubbleText: 'Zzz... 偷懒五分钟',
     borderColor: '#312e81',

@@ -45,31 +45,31 @@ export const TOWN_AMBIENCE_OPTIONS: readonly {
 }[] = Object.freeze([
   {
     id: 'off',
-    emoji: '🔇',
+    emoji: '◆',
     label: '关闭',
     desc: '仅播放工作室原声，不叠加环境白噪音',
   },
   {
     id: 'rain',
-    emoji: '🌧️',
+    emoji: '◆',
     label: '窗外细雨',
     desc: '柔润粉红噪声绵绵细雨，伴随屋檐微滴答',
   },
   {
     id: 'fireplace',
-    emoji: '🔥',
+    emoji: '◆',
     label: '暖炉噼啪',
     desc: '低通温暖壁炉底鸣与随机木柴轻脆噼啪',
   },
   {
     id: 'breeze',
-    emoji: '🌊',
+    emoji: '◆',
     label: '溪风微浪',
     desc: '慢速 LFO 呼吸感带通滤波，溪畔清风拂浪',
   },
   {
     id: 'windchime',
-    emoji: '❄️',
+    emoji: '◆',
     label: '冬夜风铃',
     desc: '轻柔冬夜空气微风与零星五声晶莹风铃',
   },

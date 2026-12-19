@@ -111,7 +111,7 @@ const FORTRESS_SUPPLY_REPORTS = [
 
 function stripLandmarkUiEmoji(text: string): string {
   return text
-    .replace(/🍯/g, '蜜罐币')
+    .replace(/\u{1F36F}/gu, '蜜罐币')
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
@@ -412,8 +412,8 @@ export function PixelStoryLandmarkHub({
       facing: 'right',
       startedAt: now,
       durationMs: 1100,
-      label: '🪙 向昭盛星晶喷泉抛许愿币！',
-      secondaryLabel: '✨ 每日打卡 +10🍯',
+      label: '向昭盛星晶喷泉抛许愿币！',
+      secondaryLabel: '每日打卡 +10蜂蜜币',
       propId: 'plazaFountain',
     });
     vfxRef.current.spawnCoinToss(246, 294, 272, 266);
@@ -447,11 +447,11 @@ export function PixelStoryLandmarkHub({
             y: 278,
             facing: 'left',
             startedAt: now,
-            label: '🪑 在学园樱花长椅小憩',
-            secondaryLabel: '🌸 摇樱花树',
+            label: '在学园樱花长椅小憩',
+            secondaryLabel: '摇樱花树',
             propId: 'campusBench',
           });
-          vfxRef.current.spawnFeedbackPill(574, 240, '🌸 樱花树下微风习习～', '#fbcfe8');
+          vfxRef.current.spawnFeedbackPill(574, 240, '樱花树下微风习习～', '#fbcfe8');
           return;
         }
         if (spot.id === 'campusBell') {
@@ -463,10 +463,10 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 900,
-            label: '🔔 敲响学园黄铜钟',
+            label: '敲响学园黄铜钟',
             propId: 'campusBell',
           });
-          vfxRef.current.spawnBellWave(376, 224, '🔔 叮铃铃——下课钟响！');
+          vfxRef.current.spawnBellWave(376, 224, '叮铃铃——下课钟响！');
           return;
         }
         if (spot.id === 'countdown_board') {
@@ -478,10 +478,10 @@ export function PixelStoryLandmarkHub({
             facing: 'left',
             startedAt: now,
             durationMs: 700,
-            label: '📋 查看高考倒计时牌',
+            label: '查看高考倒计时牌',
             propId: 'countdown_board',
           });
-          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 18, '#fb923c', 12, '🔥 考前冲刺，干劲满满！');
+          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 18, '#fb923c', 12, '考前冲刺，干劲满满！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('countdown_board');
@@ -497,10 +497,10 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 700,
-            label: '🏆 瞻仰学园光荣榜',
+            label: '瞻仰学园光荣榜',
             propId: 'honor_roll',
           });
-          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 18, '#fde047', 12, '🏆 绒毛状元荣誉闪耀！');
+          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 18, '#fde047', 12, '绒毛状元荣誉闪耀！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('honor_roll');
@@ -516,10 +516,10 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 800,
-            label: '🦊 与苏晴挥手打招呼',
+            label: '与苏晴挥手打招呼',
             propId: 'npc_suqing',
           });
-          vfxRef.current.spawnHeartBurst(426, 258, 7, '🦊 苏晴：一起改写命运吧！');
+          vfxRef.current.spawnHeartBurst(426, 258, 7, '苏晴：一起改写命运吧！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('story_npc');
@@ -542,10 +542,10 @@ export function PixelStoryLandmarkHub({
             y: 285,
             facing: 'right',
             startedAt: now,
-            label: '🪑 广场大理石长椅小坐',
+            label: '广场大理石长椅小坐',
             propId: 'plazaBench',
           });
-          vfxRef.current.spawnFeedbackPill(88, 248, '🪑 欣赏金融港星光夜景～', '#e2e8f0');
+          vfxRef.current.spawnFeedbackPill(88, 248, '欣赏金融港星光夜景～', '#e2e8f0');
           return;
         }
         if (spot.id === 'luxury_car') {
@@ -558,11 +558,11 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 1350,
-            label: '🚗 触发星穹专车迎宾双闪！',
-            secondaryLabel: '📋 专车档案',
+            label: '触发星穹专车迎宾双闪！',
+            secondaryLabel: '专车档案',
             propId: 'luxury_car',
           });
-          vfxRef.current.spawnCarWelcomeLight(532, 290, '🚗 滴嘟！星穹迎宾双闪开启✨');
+          vfxRef.current.spawnCarWelcomeLight(532, 290, '滴嘟！星穹迎宾双闪开启');
           koiRef.current?.burst(0.83, 0.78, '#fbbf24', { count: 16 });
           return;
         }
@@ -575,10 +575,10 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 650,
-            label: '🏢 查看昭盛大堂公示屏',
+            label: '查看昭盛大堂公示屏',
             propId: 'tower_lobby',
           });
-          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 22, '#38bdf8', 12, '📊 金融港行情大屏闪烁！');
+          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 22, '#38bdf8', 12, '金融港行情大屏闪烁！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('tower_lobby');
@@ -594,10 +594,10 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 800,
-            label: '🐆 与沈昭宁酷飒致意',
+            label: '与沈昭宁酷飒致意',
             propId: 'npc_shenzhaoning',
           });
-          vfxRef.current.spawnSparkBurst(408, 248, '#fde047', 14, '🐆 沈昭宁：气场不错✨');
+          vfxRef.current.spawnSparkBurst(408, 248, '#fde047', 14, '沈昭宁：气场不错');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('story_npc');
@@ -616,11 +616,11 @@ export function PixelStoryLandmarkHub({
             y: 294,
             facing: 'right',
             startedAt: now,
-            label: '🔥 堡垒铁桶篝火烤手中',
-            secondaryLabel: '🪵 添把柴火',
+            label: '堡垒铁桶篝火烤手中',
+            secondaryLabel: '添把柴火',
             propId: 'fortressCampfire',
           });
-          vfxRef.current.spawnWarmEmbers(540, 282, 12, '🔥 劈啪作响～手心暖呼呼！');
+          vfxRef.current.spawnWarmEmbers(540, 282, 12, '劈啪作响～手心暖呼呼！');
           return;
         }
         if (spot.id === 'solar_garden') {
@@ -632,10 +632,10 @@ export function PixelStoryLandmarkHub({
             facing: 'left',
             startedAt: now,
             durationMs: 650,
-            label: '⚡ 轻触光伏储能电控箱',
+            label: '轻触光伏储能电控箱',
             propId: 'solar_box',
           });
-          vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '⚡ 光伏储能电控箱：脉冲充能！');
+          vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '光伏储能电控箱：脉冲充能！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('solar_garden');
@@ -651,10 +651,10 @@ export function PixelStoryLandmarkHub({
             facing: 'left',
             startedAt: now,
             durationMs: 650,
-            label: '📦 清点堡垒物资架',
+            label: '清点堡垒物资架',
             propId: 'supply_crates',
           });
-          vfxRef.current.spawnSparkBurst(154, 260, '#38bdf8', 12, '⚡ 物资架扫码清点完成！');
+          vfxRef.current.spawnSparkBurst(154, 260, '#38bdf8', 12, '物资架扫码清点完成！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('supply_crates');
@@ -670,10 +670,10 @@ export function PixelStoryLandmarkHub({
             facing: 'right',
             startedAt: now,
             durationMs: 800,
-            label: '🐕 与林越&爷爷挥手致意！',
+            label: '与林越&爷爷挥手致意！',
             propId: 'npc_linyue',
           });
-          vfxRef.current.spawnHeartBurst(408, 258, 8, '🐕 林越：啪！堡垒战友击掌！');
+          vfxRef.current.spawnHeartBurst(408, 258, 8, '林越：啪！堡垒战友击掌！');
           pendingModalTimerRef.current = window.setTimeout(() => {
             pendingModalTimerRef.current = null;
             setActiveModal('story_npc');
@@ -702,13 +702,13 @@ export function PixelStoryLandmarkHub({
         facing: 'right',
         startedAt: now,
         durationMs: 850,
-        label: '🌸 摇晃校园樱花树！',
+        label: '摇晃校园樱花树！',
         propId: 'campusBench_shake',
       });
-      vfxRef.current.spawnPetalShower(578, 204, 24, '🌸 24片樱花瓣纷纷扬扬落下～');
+      vfxRef.current.spawnPetalShower(578, 204, 24, '24片樱花瓣纷纷扬扬落下～');
     } else if (act.propId === 'fortressCampfire') {
       soundEngine.playJump();
-      vfxRef.current.spawnWarmEmbers(540, 282, 16, '🪵 添把松木柴！篝火更旺啦🔥');
+      vfxRef.current.spawnWarmEmbers(540, 282, 16, '添把松木柴！篝火更旺啦');
     } else if (act.propId === 'plazaFountain') {
       soundEngine.playClick();
       setFountainWishPrompt(false);
@@ -837,8 +837,8 @@ export function PixelStoryLandmarkHub({
             y: 278,
             facing: 'left',
             startedAt: now,
-            label: '🪑 在学园樱花长椅小憩',
-            secondaryLabel: '🌸 摇樱花树',
+            label: '在学园樱花长椅小憩',
+            secondaryLabel: '摇樱花树',
             propId: 'campusBench',
           };
           playerActionRef.current = backToSit;
@@ -1079,7 +1079,7 @@ export function PixelStoryLandmarkHub({
         text: lines[Math.floor(Math.random() * lines.length)],
         until: performance.now() + 3400,
       };
-      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '💕 摸摸头～');
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '摸摸头～');
       koiRef.current?.burst(x / LANDMARK_W, y / LANDMARK_H, '#f472b6', { count: 14, withPaw: true });
       return;
     }

@@ -863,6 +863,59 @@ export function CabinPage() {
         return;
       }
       if (
+        (e.key === 'j' || e.key === 'J') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTyping &&
+        !FULLSCREEN_MINIGAME_ZONES.has(zone) &&
+        !mapOpen
+      ) {
+        if (passportOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setPassportOpen(false);
+          refreshAchievements();
+          return;
+        }
+        const otherModalOpen =
+          pauseOpen ||
+          studioOpen ||
+          decoratorOpen ||
+          arcadeOpen ||
+          trophyOpen ||
+          treasureOpen ||
+          viewer3DOpen ||
+          fortuneOpen ||
+          petCareOpen ||
+          aquariumOpen ||
+          musicBoxOpen ||
+          flowerGardenOpen ||
+          kitchenOpen ||
+          jukeboxOpen ||
+          guestbookOpen ||
+          guideOpen ||
+          questsOpen ||
+          csQuizOpen ||
+          pomodoroOpen ||
+          paletteOpen ||
+          muralOpen ||
+          backupOpen ||
+          dailyNewsOpen ||
+          showGameSettings ||
+          keybindsOpen ||
+          photoModal.open;
+        if (
+          !otherModalOpen &&
+          (typeof document === 'undefined' || !document.querySelector('[role="dialog"]'))
+        ) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setPassportOpen(true);
+          return;
+        }
+      }
+      if (
         (e.key === 'm' || e.key === 'M') &&
         !e.ctrlKey &&
         !e.metaKey &&

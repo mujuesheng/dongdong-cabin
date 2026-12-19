@@ -360,7 +360,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   fox_shopkeeper: {
     name: '狐狸管家·阿东',
     shortName: '阿东',
-    emoji: '🦊',
+    emoji: '◆',
     title: '小屋庭院总管',
     speed: 22,
     greeting: '哟～欢迎回到小屋庭院！今天的信件和茶点都替你打理好啦～',
@@ -373,7 +373,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   calico_gardener: {
     name: '三花猫园丁·阿橘',
     shortName: '阿橘',
-    emoji: '🐱',
+    emoji: '◆',
     title: '樱花庭院花艺师',
     speed: 19,
     greeting: '喵呜～刚给樱花树松完土！阳光晒得暖洋洋的，要不要来花坛边歇会儿？',
@@ -387,7 +387,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   beaver_angler: {
     name: '河狸钓翁·老木',
     shortName: '老木',
-    emoji: '🦫',
+    emoji: '◆',
     title: '绒溪资深垂钓翁',
     speed: 15,
     greeting: '咯吱咯吱～这木栈道是我亲手修的！今天水色清亮，大锦鲤正活跃着呢！',
@@ -400,7 +400,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   otter_painter: {
     name: '水獭画师·团子',
     shortName: '团子',
-    emoji: '🦦',
+    emoji: '◆',
     title: '绒溪写生插画师',
     speed: 20,
     greeting: '呀！正好把涟漪和樱花倒影调进颜料里啦～你也来鱼塘边找灵感吗？',
@@ -414,7 +414,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   corgi_farmer: {
     name: '柯基农夫·麦兜',
     shortName: '麦兜',
-    emoji: '🐶',
+    emoji: '◆',
     title: '像素农场丰收队长',
     speed: 21,
     greeting: '汪！新翻的田垄散发着泥土香，红谷仓和风车塔今天也敞开大门迎客啦！',
@@ -427,7 +427,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   collie_herder: {
     name: '牧羊犬小工·麦穗',
     shortName: '麦穗',
-    emoji: '🐕',
+    emoji: '◆',
     title: '风车农场巡田小工',
     speed: 25,
     greeting: '嗨！风车叶片转得正欢呢～刚把金黄谷物装袋完毕，进谷仓或风车塔逛逛吧！',
@@ -441,7 +441,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   corgi_instructor: {
     name: '柴犬站台警卫·旺财',
     shortName: '旺财',
-    emoji: '🐕',
+    emoji: '◆',
     title: '森林车站巡逻教官',
     speed: 26,
     greeting: '立正！森林车站全线畅通！冒险者随时准备出发迎接新挑战！',
@@ -454,7 +454,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   bunny_newsie: {
     name: '垂耳兔报童·雪球',
     shortName: '雪球',
-    emoji: '🐰',
+    emoji: '◆',
     title: '小镇晨报特派报童',
     speed: 23,
     greeting: '号外！号外！东东小镇今日新鲜头条出炉，站台头班车马上进站啦！',
@@ -468,7 +468,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   bear_scrub_master: {
     name: '壮熊搓澡师·大熊师傅',
     shortName: '大熊师傅',
-    emoji: '🐻',
+    emoji: '◆',
     title: '樱花温泉金牌搓澡大师',
     speed: 14,
     greeting: '哈哈！欢迎来樱花温泉！刚泡暖和了吧？要不要让师傅给你搓个背松松筋骨？',
@@ -481,7 +481,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   redfox_okami: {
     name: '温泉女将·红叶',
     shortName: '红叶',
-    emoji: '🦊',
+    emoji: '◆',
     title: '樱花汤屋和风女将',
     speed: 17,
     greeting: '欢迎光临樱花汤屋～泉温正好四十二度，冰镇鲜奶也已备妥，请慢慢享用。',
@@ -495,7 +495,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   raccoon_gacha: {
     name: '扭蛋店长·叮当',
     shortName: '叮当',
-    emoji: '🦝',
+    emoji: '◆',
     title: '风语酒馆扭蛋掌柜',
     speed: 21,
     greeting: '咔哒咔哒～扭蛋机已经搬进风语酒馆暖烘烘的角落啦！进门喝杯蜂蜜酒顺手转一颗金蛋吧！',
@@ -508,7 +508,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
   snowleopard_gamer: {
     name: '电玩少年·零度',
     shortName: '零度',
-    emoji: '🐆',
+    emoji: '◆',
     title: '夜市霓虹电玩高手',
     speed: 24,
     greeting: '哟，节奏感不错嘛～霓虹灯亮起来了，要不要去街机厅比一局手速？',
@@ -4288,7 +4288,7 @@ export function drawTownNpc(
   ctx.save();
   ctx.globalAlpha = isHovered ? 0.96 : 0.78;
   const label = isHovered
-    ? `💬 ${profile.shortName}`
+    ? `${profile.shortName}`
     : profile.shortName;
   ctx.font = isHovered
     ? 'bold 6.4px "Microsoft YaHei", "PingFang SC", sans-serif'
@@ -4377,29 +4377,29 @@ function getNpcDialoguePool(
         skyMode === 'night'
           ? {
               text: '庭院的星夜风好温柔呀！刚瞧见东东和脆脆鲨手牵手散步回来，要不要顺手点亮几朵樱花与星环像素烟花助兴？',
-              actionLabel: '🎆 燃放庭院星空烟花',
+              actionLabel: '燃放庭院星空烟花',
               actionKey: 'fireworks',
             }
           : {
               text: '悄悄告诉你：切到黄昏或星空夜晚点击天空，就能亲手绽放 5 种图案的像素烟花！现在也可以先放一轮庆祝礼花试试看～',
-              actionLabel: '🎆 立刻放一轮像素烟花',
+              actionLabel: '立刻放一轮像素烟花',
               actionKey: 'fireworks',
             };
       const base: DialogueTemplate[] = [
         {
           text: '欢迎回到东东的小屋庭院！推开门就能逛客厅、二楼阁楼和星穹观星展馆，展开世界地图还能直达海滨、极光雪镇、赤枫古镇和珊瑚环礁岛呢～',
-          actionLabel: '🗺️ 打开小镇全景地图',
+          actionLabel: '打开小镇全景地图',
           actionKey: 'map',
         },
         skyTip,
         {
           text: '宅在屋里也能收获满满！翻翻小屋书架的编程技术笔记，再去实体电玩城刷几轮 CS 问答与力扣题，一边充电一边把蜜罐币装满口袋吧～',
-          actionLabel: '📚 翻阅技术笔记 & CS 问答',
+          actionLabel: '翻阅技术笔记 & CS 问答',
           actionKey: 'study',
         },
         {
           text: '傍晚记得去福瑞夜市的「风语酒馆」坐坐！不少街坊白天在户外闲逛，天黑就会聚到酒馆里小酌聊天，连风系龙凌巽也常在那儿看委托板呢！',
-          actionLabel: '📖 查看小镇游玩指南',
+          actionLabel: '查看小镇游玩指南',
           actionKey: 'guide',
         },
       ];
@@ -4411,12 +4411,12 @@ function getNpcDialoguePool(
       return [
         {
           text: '喵呜～悄悄分享庭院小秘密：春夏秋冬四季的花草和树叶都会随季节换装哦！走近树下轻轻摇一摇还能落下浪漫花瓣雨，逛累了就坐木长椅晒晒太阳～',
-          actionLabel: '📖 查看庭院互动小贴士',
+          actionLabel: '查看庭院互动小贴士',
           actionKey: 'guide',
         },
         {
           text: '刚才东东和脆脆鲨还蹲在花坛边研究花苗呢，俩人真是形影不离喵！听说农场那边的红谷仓和风车塔也超热闹，打开地图一眨眼就能过去！',
-          actionLabel: '🗺️ 打开地图去农场逛逛',
+          actionLabel: '打开地图去农场逛逛',
           actionKey: 'map',
         },
         {
@@ -4424,12 +4424,12 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '夜晚坐在庭院长椅上看花瓣映着烟花光，简直像童话绘本一样喵！要不要一起放一轮樱花像素烟花？'
               : '傍晚的暖阳洒在草帽上最舒服啦～就算白天也能放一轮彩色像素礼花，给庭院花朵加点好心情喵！',
-          actionLabel: '🎆 点亮庭院樱花烟花',
+          actionLabel: '点亮庭院樱花烟花',
           actionKey: 'fireworks',
         },
         {
           text: '阿东说书架里藏着好多厉害的技术笔记和问答挑战，园艺和写代码一样，都要耐心浇水才能开出漂亮的花朵喵～',
-          actionLabel: '📚 去翻翻笔记充充电',
+          actionLabel: '去翻翻笔记充充电',
           actionKey: 'study',
         },
       ];
@@ -4439,12 +4439,12 @@ function getNpcDialoguePool(
       return [
         {
           text: '咯吱咯吱～欢迎踏上我亲手修的木栈道！钓锦鲤讲究沉住气：浮标刚点水别急着提竿，等鱼线猛地一沉再收竿，稀有黄金锦鲤十拿九稳！',
-          actionLabel: '📖 查看锦鲤垂钓指南',
+          actionLabel: '查看锦鲤垂钓指南',
           actionKey: 'guide',
         },
         {
           text: '绒溪鱼塘四季水色各不相同，有时连风系龙凌巽和旅人萧羽都会来栈道边吹风看水波～钓到的稀罕鱼获既能卖蜜罐币，还能摆进星穹观星展馆的玻璃展柜呢！',
-          actionLabel: '🗺️ 打开小镇地图看各区',
+          actionLabel: '打开小镇地图看各区',
           actionKey: 'map',
         },
         {
@@ -4452,12 +4452,12 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '夜钓最惬意的事，就是看水面同时倒映出银河和像素烟花！老木请你放一轮湖面烟花，待会儿收竿再去风语酒馆喝杯热蜂蜜酒！'
               : '在池塘边守着浮标发发呆最解压啦～想热闹一下的话，也可以在湖面上空放几朵像素礼花庆祝丰收！',
-          actionLabel: '🎆 绽放绒溪湖面烟花',
+          actionLabel: '绽放绒溪湖面烟花',
           actionKey: 'fireworks',
         },
         {
           text: '年轻时我也爱往像素地牢里钻，现在老骨头只爱甩竿听水声喽！你要是手痒想活动筋骨，随时可以去地牢里历练一番！',
-          actionLabel: '⚔️ 出发挑战像素地牢',
+          actionLabel: '出发挑战像素地牢',
           actionKey: 'dungeon',
         },
       ];
@@ -4467,7 +4467,7 @@ function getNpcDialoguePool(
       return [
         {
           text: '看我围裙上沾满的颜料～刚才正对着池塘调色呢！不同季节的柳树和落叶映在锦鲤尾鳍上的那抹光晕，怎么画都看不够呀！',
-          actionLabel: '📖 翻阅小镇风景指南',
+          actionLabel: '翻阅小镇风景指南',
           actionKey: 'guide',
         },
         {
@@ -4475,17 +4475,17 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '星空倒映在绒溪水面上的瞬间太梦幻啦！帮我在夜空放一轮烟花当速写模特吧，我要把光晕全都画进画册里！'
               : '如果把天色切到黄昏或夜晚，池塘会变成一整面粉紫与星蓝色的调色盘～现在放一轮像素烟花也超适合写生！',
-          actionLabel: '🎆 为写生放一轮烟花',
+          actionLabel: '为写生放一轮烟花',
           actionKey: 'fireworks',
         },
         {
           text: '听说打开世界地图就能一键穿梭极光雪镇、潮汐海滨、赤枫古镇和珊瑚环礁岛！刚才还遇到从雪镇飞来散步的萧羽，他的霜蓝羽翼画进水彩一定超绝！',
-          actionLabel: '🗺️ 打开世界地图',
+          actionLabel: '打开世界地图',
           actionKey: 'map',
         },
         {
           text: '画画和学编程一样都要勤做笔记呀～回小屋翻翻技术专栏、顺手刷几道 CS 趣味问答，灵感说来就来！',
-          actionLabel: '📚 翻阅技术笔记找灵感',
+          actionLabel: '翻阅技术笔记找灵感',
           actionKey: 'study',
         },
       ];
@@ -4495,12 +4495,12 @@ function getNpcDialoguePool(
       return [
         {
           text: '汪！像素农场的「红谷仓」和「风车塔」随时敞开大门欢迎参观！走近大门就能进去看干草堆、农具架和咔哒转动的观景木齿轮哦！',
-          actionLabel: '📖 查看农场与谷仓指南',
+          actionLabel: '查看农场与谷仓指南',
           actionKey: 'guide',
         },
         {
           text: '田垄里的萝卜和小麦长势喜人！记得勤浇水、按时收获，卖掉丰收作物攒够蜜罐币，晚上就能去夜市风语酒馆请大家喝一杯、顺手转颗幸运扭蛋汪！',
-          actionLabel: '🗺️ 打开小镇地图传送',
+          actionLabel: '打开小镇地图传送',
           actionKey: 'map',
         },
         {
@@ -4508,12 +4508,12 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '丰收的夜晚最适合在麦田边放一场庆祝烟花啦！金黄麦浪配上满天像素礼花，麦兜尾巴都要摇成小风扇喽！'
               : '干完农活抹把汗，给大伙儿放一轮丰收礼花提提神吧！顺便别忘了钻进红谷仓和风车塔里面探险一番汪！',
-          actionLabel: '🎆 燃放农场丰收烟花',
+          actionLabel: '燃放农场丰收烟花',
           actionKey: 'fireworks',
         },
         {
           text: '种田讲究科学轮作，写代码讲究扎实基础！农闲时去刷两轮 CS 知识问答和算法题，智慧与体魄双丰收汪！',
-          actionLabel: '📚 刷题充电赚蜜罐币',
+          actionLabel: '刷题充电赚蜜罐币',
           actionKey: 'study',
         },
       ];
@@ -4523,22 +4523,22 @@ function getNpcDialoguePool(
       return [
         {
           text: '嗨！顺着我身后的小路走，就能推门进入「风车塔」和「红谷仓」啦！风车塔里还能听到木齿轮咔哒咔哒转动的声音，超治愈！',
-          actionLabel: '📖 打开小镇游玩指南',
+          actionLabel: '打开小镇游玩指南',
           actionKey: 'guide',
         },
         {
           text: '每天绕着农田和风车快跑三圈，是我保持充沛精力的秘诀！如果你也热身完毕了，像素地牢里的试炼正等着身手敏捷的冒险者呢！',
-          actionLabel: '⚔️ 出发挑战像素地牢',
+          actionLabel: '出发挑战像素地牢',
           actionKey: 'dungeon',
         },
         {
           text: '背上这袋刚晒好的金黄麦穗，连微风都带着烘焙面包的香气～逛完农场想换换风景的话，打开世界地图就能直飞极光雪镇、潮汐海滨和赤枫古镇哦！',
-          actionLabel: '🗺️ 打开世界地图出发',
+          actionLabel: '打开世界地图出发',
           actionKey: 'map',
         },
         {
           text: '干完农活别忘了劳逸结合！夜市那边的实体像素电玩城里足足有 29 款内置小游戏，打完再去拉面馆跟拉面店长和溟溯一起嗦碗热面超满足！',
-          actionLabel: '🕹️ 前往像素电玩城',
+          actionLabel: '前往像素电玩城',
           actionKey: 'arcade',
         },
       ];
@@ -4549,28 +4549,28 @@ function getNpcDialoguePool(
         skyMode === 'night'
           ? {
               text: '森林车站夜间巡逻完毕！晚上偶遇神秘的 404 午夜列车别慌张，先朝站台夜空发射一组信号烟花壮壮胆，五种像素礼花轮番绽放超提神！',
-              actionLabel: '🎆 发射站台信号烟花',
+              actionLabel: '发射站台信号烟花',
               actionKey: 'fireworks',
             }
           : {
               text: '虽然天还亮着，但站台警卫特批演习礼花！点一下就能朝天空放出一组彩色像素烟花，切到夜晚看更是绝美！',
-              actionLabel: '🎆 发射庆祝烟花秀',
+              actionLabel: '发射庆祝烟花秀',
               actionKey: 'fireworks',
             };
       const lines: DialogueTemplate[] = [
         {
           text: '立正！森林车站全线畅通！打开世界地图就能一键直达四大外域城镇（海滨、极光雪镇、赤枫古镇、珊瑚环礁岛）与小镇六大户外景区，省腿又拉风！',
-          actionLabel: '🗺️ 打开世界地图传送',
+          actionLabel: '打开世界地图传送',
           actionKey: 'map',
         },
         {
           text: '冒险者注意：像素地牢里不仅有热血刺激的「首领连战」，墙面带裂纹的地方还藏着「隐藏暗墙秘室」——现在近战、法术、弓箭全职业都能轰开暗墙，顺手砸碎雕像和油灯还有惊喜！',
-          actionLabel: '⚔️ 出发挑战像素地牢',
+          actionLabel: '出发挑战像素地牢',
           actionKey: 'dungeon',
         },
         {
           text: '身手和头脑同样重要！闲暇时刷几道「CS 知识问答」或者复习技术笔记，既长本事又赚蜜罐币，教官给你打满分！',
-          actionLabel: '📚 技术笔记 & CS 问答',
+          actionLabel: '技术笔记 & CS 问答',
           actionKey: 'study',
         },
         skyTip,
@@ -4583,17 +4583,17 @@ function getNpcDialoguePool(
       return [
         {
           text: '号外！号外！东东小镇头版头条：福瑞夜市全新「风语酒馆」盛大开业，风系龙凌巽常驻看委托板，流云狼溟溯还被拍到连续三天在拉面馆嗦面！',
-          actionLabel: '🗺️ 打开地图直达各景点',
+          actionLabel: '打开地图直达各景点',
           actionKey: 'map',
         },
         {
           text: '刚印好还热乎的《小镇晨报》特刊！上面汇总了 29 款内置游戏、风语酒馆委托板、二楼 404 门守夜塔防和全部隐藏彩蛋位置，快翻翻指南吧！',
-          actionLabel: '📖 翻阅小镇游玩指南',
+          actionLabel: '翻阅小镇游玩指南',
           actionKey: 'guide',
         },
         {
           text: '头班列车靠站间隙，最适合看看技术专栏、挑战几道 CS 知识问答！刚才还看见戴霜蓝羽翼的萧羽乘极光专列回来逛街呢～',
-          actionLabel: '📚 打开技术笔记 & 问答',
+          actionLabel: '打开技术笔记 & 问答',
           actionKey: 'study',
         },
         {
@@ -4601,7 +4601,7 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '晚报速递！听说今晚森林车站上空会有绝美像素烟花秀，雪球已经把相机和笔记本都准备好啦！'
               : '快讯播报！在站台抬头放一轮像素烟花，连路过的小火车都会鸣笛回应呢，要不要立刻试试看？',
-          actionLabel: '🎆 绽放站台头条烟花',
+          actionLabel: '绽放站台头条烟花',
           actionKey: 'fireworks',
         },
       ];
@@ -4614,22 +4614,22 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '哈哈！星空下的樱花温泉最解乏啦！刚泡软身子吧？来木台边坐会儿，大熊师傅用独门搓澡巾给你松松肩颈——顺便点点夜空还能看烟花秀呢！'
               : '哈哈，小友欢迎光临樱花温泉！走累了就先下池子泡透，再让大熊师傅给你来套「招牌樱花搓澡＋熊掌肩颈推拿」，保准搓完浑身轻飘飘！',
-          actionLabel: skyMode === 'night' ? '🎆 在温泉夜空放一轮烟花' : '📖 查看温泉与小镇指南',
+          actionLabel: skyMode === 'night' ? '在温泉夜空放一轮烟花' : '查看温泉与小镇指南',
           actionKey: skyMode === 'night' ? 'fireworks' : 'guide',
         },
         {
           text: '听大熊师傅一句劝：竹林汤池四季都有不同风味——春赏樱、夏听蝉、秋看枫、冬观雪！直接点竹石汤池就能下水泡汤，四十二度暖泉把疲惫全泡化掉～',
-          actionLabel: '📖 打开小镇游玩指南',
+          actionLabel: '打开小镇游玩指南',
           actionKey: 'guide',
         },
         {
           text: '别看师傅整天系着浴巾守在汤池边，这身结实熊掌可是天天帮冒险者搓背练出来的！下像素地牢前先泡个汤活络筋骨，走位稳如泰山！',
-          actionLabel: '⚔️ 精神满满挑战像素地牢',
+          actionLabel: '精神满满挑战像素地牢',
           actionKey: 'dungeon',
         },
         {
           text: '刚才好像看见溟溯摘了红 M 遮阳帽过来泡汤呢，哈哈！搓完澡吹着晚风看星星才叫享受，想逛全镇其他街区打开世界地图就能出发！',
-          actionLabel: '🗺️ 打开世界地图',
+          actionLabel: '打开世界地图',
           actionKey: 'map',
         },
       ];
@@ -4639,7 +4639,7 @@ function getNpcDialoguePool(
       return [
         {
           text: '欢迎光临樱花汤屋～竹石汤池今日泉水清润暖融，池畔新修的竹篱灯笼与观星木台景致极佳，泡完汤别忘了喝一杯冰镇蜂蜜鲜奶哦。',
-          actionLabel: '📖 查看温泉与小镇指南',
+          actionLabel: '查看温泉与小镇指南',
           actionKey: 'guide',
         },
         {
@@ -4647,17 +4647,17 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '夜樱飘落进汤池的景致最是动人～若能在夜空中绽放几朵樱花像素烟花，映在温泉水汽里，便是今晚最难忘的一幕呢。'
               : '待到日暮微凉、竹篱暖灯亮起时，汤屋别有一番和风雅韵～此刻先放一轮樱花像素礼花，也十分赏心悦目呢。',
-          actionLabel: '🎆 绽放温泉樱花烟花',
+          actionLabel: '绽放温泉樱花烟花',
           actionKey: 'fireworks',
         },
         {
           text: '泡完温泉神清气爽，正适合静心阅读几篇技术笔记，再轻松答上几道 CS 知识问答，正是雅致又充实的假日节奏。',
-          actionLabel: '📚 静心阅读技术笔记',
+          actionLabel: '静心阅读技术笔记',
           actionKey: 'study',
         },
         {
           text: '若想饱览东东小镇的四季风物，展开全景世界地图即可随时启程——无论是绒溪鱼塘、潮汐海滨、极光雪镇还是赤枫古镇都近在咫尺。',
-          actionLabel: '🗺️ 打开小镇全景地图',
+          actionLabel: '打开小镇全景地图',
           actionKey: 'map',
         },
       ];
@@ -4667,12 +4667,12 @@ function getNpcDialoguePool(
       return [
         {
           text: '咔哒咔哒～原夜市街口的扭蛋摊已经升级成华丽的「风语酒馆」，我的幸运扭蛋机就摆在酒馆暖呼呼的角落里！进门喝杯风薄荷酒顺手转颗金蛋吧！',
-          actionLabel: '🕹️ 去电玩城赢蜜罐币',
+          actionLabel: '去电玩城赢蜜罐币',
           actionKey: 'arcade',
         },
         {
           text: '夜市霓虹亮起来就是我们的主场！左边是拉面店长的豚骨拉面馆（溟溯几乎天天来报道！），中间是风语酒馆和 RF 的星穹魔导屋，逛一整晚都不腻！',
-          actionLabel: '🎮 打开像素电玩城',
+          actionLabel: '打开像素电玩城',
           actionKey: 'arcade',
         },
         {
@@ -4680,12 +4680,12 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '福瑞夜市的夜空怎能少了烟花压轴！点我立刻在灯笼街上空放一场星光烟花秀，连风语酒馆里的金蛋都会跟着闪闪发光哦！'
               : '别看现在天色还早，扭蛋掌柜照样能给你放一轮庆典烟花拉满好运气！进风语酒馆转金蛋前放一发，手气直接飙升！',
-          actionLabel: '🎆 燃放夜市欧气烟花',
+          actionLabel: '燃放夜市欧气烟花',
           actionKey: 'fireworks',
         },
         {
           text: '想一次逛遍整个像素世界？打开全景地图就能自由穿梭四大外域主题城镇与神秘异闻副本！',
-          actionLabel: '🗺️ 打开世界地图',
+          actionLabel: '打开世界地图',
           actionKey: 'map',
         },
       ];
@@ -4695,17 +4695,17 @@ function getNpcDialoguePool(
       return [
         {
           text: '哟，节奏卡得很准嘛～福瑞夜市的实体像素电玩城今晚火力全开，29 款复古小游戏（弹珠台、泡泡龙、OutRun 赛车、3D 跑酷、音游全都有）免投币畅玩，敢不敢来刷新我的纪录？',
-          actionLabel: '🕹️ 启动像素电玩城',
+          actionLabel: '启动像素电玩城',
           actionKey: 'arcade',
         },
         {
           text: '打完一局高强度街机，去隔壁「风语酒馆」找凌巽唠唠委托板，或者到拉面馆蹭一碗热汤面瞬间回满状态！对了，阁楼 404 门里还有超硬核的守夜塔防彩蛋哦！',
-          actionLabel: '🎮 进入电玩城热热身',
+          actionLabel: '进入电玩城热热身',
           actionKey: 'arcade',
         },
         {
           text: '操作够丝滑的话，像素地牢的「首领连战」绝对合你胃口！提前练好土狼跳、闪避节奏和隐藏暗墙，速通成绩直接起飞！',
-          actionLabel: '⚔️ 速通挑战像素地牢',
+          actionLabel: '速通挑战像素地牢',
           actionKey: 'dungeon',
         },
         {
@@ -4713,7 +4713,7 @@ function getNpcDialoguePool(
             skyMode === 'night'
               ? '赛博霓虹配夜空烟花才是终极浪漫！来一轮冰蓝与霓虹色的像素烟花秀，把整条夜市街照亮吧！'
               : '技术宅也要多充电！电玩城里就有力扣 100、吉米多维奇和 CS 问答机台，既涨实力又拿蜜罐币，回头再来开黑！',
-          actionLabel: skyMode === 'night' ? '🎆 发射赛博霓虹烟花' : '📚 去刷几道 CS 问答',
+          actionLabel: skyMode === 'night' ? '发射赛博霓虹烟花' : '去刷几道 CS 问答',
           actionKey: skyMode === 'night' ? 'fireworks' : 'study',
         },
       ];
@@ -4723,18 +4723,18 @@ function getNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '晚上出来吹吹晚风很舒服，待会儿可能回夜市的风语酒馆点杯酒顺便刷刷委托板。你今晚打算去哪转转？🐉🍺'
-              : '平时做委托攒点零花钱，空闲就爱来野外吹风看风景。我挂的是风系法师，其实刀剑弓枪全都顺手——去地牢试试全武器手感超带感⚔️🌬️',
-          actionLabel: '⚔️ 去地牢切磋全武器',
+              ? '晚上出来吹吹晚风很舒服，待会儿可能回夜市的风语酒馆点杯酒顺便刷刷委托板。你今晚打算去哪转转？'
+              : '平时做委托攒点零花钱，空闲就爱来野外吹风看风景。我挂的是风系法师，其实刀剑弓枪全都顺手——去地牢试试全武器手感超带感',
+          actionLabel: '去地牢切磋全武器',
           actionKey: 'dungeon',
         },
         {
-          text: '本体是计算机系在读，平时爱听听音乐、唱唱歌、打打游戏，也喜欢自己捣鼓点有意思的小玩意。对了，有空刷两道 CS 题手感挺不错💻🎵',
-          actionLabel: '📚 翻阅笔记 & 刷 CS 题',
+          text: '本体是计算机系在读，平时爱听听音乐、唱唱歌、打打游戏，也喜欢自己捣鼓点有意思的小玩意。对了，有空刷两道 CS 题手感挺不错',
+          actionLabel: '翻阅笔记 & 刷 CS 题',
           actionKey: 'study',
         },
         {
-          text: '有假期我最爱到处跑着探店品尝美食～保持舒服的距离感、轻松聊点好玩的或者去风语酒馆小酌一杯就很自在啦✨',
+          text: '有假期我最爱到处跑着探店品尝美食～保持舒服的距离感、轻松聊点好玩的或者去风语酒馆小酌一杯就很自在啦',
         },
       ];
     // 14. LIVING PARTNER RESIDENT — 深蓝狐狸·脆脆鲨
@@ -4743,17 +4743,17 @@ function getNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '东东！我刚逛完小镇吹晚风，正准备回咱们东东的小屋呢～今晚想先在夜市挑点夜宵，还是直接回家窝沙发？🦈💙'
-              : '哇，居然在小镇里刚好撞见东东！平时我大多在东东的小屋几个房间里晃悠等你，偶尔也会出来逛逛鱼塘、温泉和夜市✨🦈',
-          actionLabel: '🗺️ 看看小镇地图去约会',
+              ? '东东！我刚逛完小镇吹晚风，正准备回咱们东东的小屋呢～今晚想先在夜市挑点夜宵，还是直接回家窝沙发？'
+              : '哇，居然在小镇里刚好撞见东东！平时我大多在东东的小屋几个房间里晃悠等你，偶尔也会出来逛逛鱼塘、温泉和夜市',
+          actionLabel: '看看小镇地图去约会',
           actionKey: 'map',
         },
         {
-          text: '左耳挂护目镜、右耳挂蓝白麻花绳和小蓝铃铛，还有会发光的星空蓝瞳孔——在穿衣镜里选「深蓝狐狸·脆脆鲨」就能换上我全部 7 套衣服啦！🌊💙',
+          text: '左耳挂护目镜、右耳挂蓝白麻花绳和小蓝铃铛，还有会发光的星空蓝瞳孔——在穿衣镜里选「深蓝狐狸·脆脆鲨」就能换上我全部 7 套衣服啦！',
         },
         {
-          text: '累了的话随时回我们的小屋歇一歇吧，客厅、二楼阁楼和星穹观星展馆我都帮东东打理得暖暖的～贴贴！🐾❤️',
-          actionLabel: '🎇 一起放场浪漫烟花',
+          text: '累了的话随时回我们的小屋歇一歇吧，客厅、二楼阁楼和星穹观星展馆我都帮东东打理得暖暖的～贴贴！',
+          actionLabel: '一起放场浪漫烟花',
           actionKey: 'fireworks',
         },
       ];
@@ -4763,17 +4763,17 @@ function getNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '晚上好呀！我正陪脆脆鲨在小镇里散步吹晚风呢～只要脆脆鲨在哪，我就在哪，一步都不离开！🦊💙'
-              : '嗨！我是这间小屋的主人东东～额头上的四分休止符和蓝色十六分音符耳饰是不是很显眼？今天也和脆脆鲨形影不离地出来逛小镇啦！🦊🎵',
-          actionLabel: '🗺️ 看看小镇地图去逛逛',
+              ? '晚上好呀！我正陪脆脆鲨在小镇里散步吹晚风呢～只要脆脆鲨在哪，我就在哪，一步都不离开！'
+              : '嗨！我是这间小屋的主人东东～额头上的四分休止符和蓝色十六分音符耳饰是不是很显眼？今天也和脆脆鲨形影不离地出来逛小镇啦！',
+          actionLabel: '看看小镇地图去逛逛',
           actionKey: 'map',
         },
         {
-          text: '在穿衣镜里选「橙色小狐狸·东东」就可以换上我的全部 7 套服装：米杏连帽卫衣、暖橙格纹、音符牛仔背带、星月乐谱斗篷、赛博音律战衣和温泉泳装！✨🎵',
+          text: '在穿衣镜里选「橙色小狐狸·东东」就可以换上我的全部 7 套服装：米杏连帽卫衣、暖橙格纹、音符牛仔背带、星月乐谱斗篷、赛博音律战衣和温泉泳装！',
         },
         {
-          text: '等会儿逛累了，我就和脆脆鲨一起回东东的小屋听歌泡茶～要不要顺便放一场烟花庆祝一下？🧡🎇',
-          actionLabel: '🎇 一起放场浪漫烟花',
+          text: '等会儿逛累了，我就和脆脆鲨一起回东东的小屋听歌泡茶～要不要顺便放一场烟花庆祝一下？',
+          actionLabel: '一起放场浪漫烟花',
           actionKey: 'fireworks',
         },
       ];
@@ -4783,16 +4783,16 @@ function getNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '晚上的东东小镇灯火暖洋洋的，真治愈～再过一会儿我可能会飞回极光雪镇看今晚的翡翠极光，有空一起来雪镇散步呀🪽❄️'
-              : '嗨！我是来这边四处逛逛的旅客萧羽～平时不是在极光雪镇吹雪风，就是在东东的小镇看水波、逛集市，两边风景我都超喜欢✨🪽',
-          actionLabel: '🗺️ 打开大地图去极光雪镇',
+              ? '晚上的东东小镇灯火暖洋洋的，真治愈～再过一会儿我可能会飞回极光雪镇看今晚的翡翠极光，有空一起来雪镇散步呀'
+              : '嗨！我是来这边四处逛逛的旅客萧羽～平时不是在极光雪镇吹雪风，就是在东东的小镇看水波、逛集市，两边风景我都超喜欢',
+          actionLabel: '打开大地图去极光雪镇',
           actionKey: 'map',
         },
         {
           text: '旅途中遇到有趣的地方就会多停几天～对了，在穿衣镜里选「霜翼幻兽·萧羽」就能换上我全部 7 套霜蓝羽翼装束一起冒险哦！',
         },
         {
-          text: '有时候走累了，我会去森林车站吹吹风，或者去樱花温泉、风语酒馆歇歇翅膀，咱们下一站说不定还会偶遇呢❄️☕',
+          text: '有时候走累了，我会去森林车站吹吹风，或者去樱花温泉、风语酒馆歇歇翅膀，咱们下一站说不定还会偶遇呢',
         },
       ];
     // 17. LIVING RAMEN-LOVING WOLF — 流云狼·溟溯
@@ -4801,16 +4801,16 @@ function getNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '晚上逛小镇吹风最舒服了～我刚溜达完准备再去福瑞夜市拉面馆嗦一碗加叉烧溏心蛋的豚骨面，你要不要一起去？🐺🍜'
-              : '嗨！我是溟溯～平时超爱在东东的小镇四处闲逛，逛饿了就直奔拉面馆喝热汤嗦面，说不定待会儿就能在吧台撞见我！✨🐺',
-          actionLabel: '🗺️ 打开地图去福瑞夜市',
+              ? '晚上逛小镇吹风最舒服了～我刚溜达完准备再去福瑞夜市拉面馆嗦一碗加叉烧溏心蛋的豚骨面，你要不要一起去？'
+              : '嗨！我是溟溯～平时超爱在东东的小镇四处闲逛，逛饿了就直奔拉面馆喝热汤嗦面，说不定待会儿就能在吧台撞见我！',
+          actionLabel: '打开地图去福瑞夜市',
           actionKey: 'map',
         },
         {
-          text: '红 M 遮阳帽可是我的日常标志，只有泡樱花温泉换泳装时才会摘掉，露出额头的金白流云弯月纹——穿衣镜里 7 套衣服全都能换着玩哦！🌙🐺',
+          text: '红 M 遮阳帽可是我的日常标志，只有泡樱花温泉换泳装时才会摘掉，露出额头的金白流云弯月纹——穿衣镜里 7 套衣服全都能换着玩哦！',
         },
         {
-          text: '拉面馆的豚骨浓汤配黑糖波霸奶茶真的吃不腻！店长拉面和主厨阿焰的手艺我必须给满分🍜🧋',
+          text: '拉面馆的豚骨浓汤配黑糖波霸奶茶真的吃不腻！店长拉面和主厨阿焰的手艺我必须给满分',
         },
       ];
   }
@@ -4833,8 +4833,8 @@ export function getNpcDialogue(
   const dailyGiftCoins = tryClaimDailyNpcGift();
   const giftSuffix = dailyGiftCoins
     ? npc.id === 'bear_scrub_master' || npc.id === 'redfox_okami'
-      ? ` ✨（温泉元气问候奖励：+${dailyGiftCoins} 🍯 蜜罐币已送达！）`
-      : ` ✨（每日初次问候奖励：+${dailyGiftCoins} 🍯 蜜罐币已送达！）`
+      ? `（温泉元气问候奖励：+${dailyGiftCoins} 蜜罐币已送达！）`
+      : `（每日初次问候奖励：+${dailyGiftCoins} 蜜罐币已送达！）`
     : '';
 
   return {

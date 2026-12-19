@@ -85,7 +85,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 1,
     name: '草席小床',
-    emoji: '🛏️',
+    emoji: '◆',
     goldPerSec: 1,
     costGold: 0,
     costPower: 0,
@@ -95,7 +95,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 2,
     name: '原木软床',
-    emoji: '🪵',
+    emoji: '◆',
     goldPerSec: 2,
     costGold: 25,
     costPower: 0,
@@ -105,7 +105,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 3,
     name: '绒毛云床',
-    emoji: '☁️',
+    emoji: '◆',
     goldPerSec: 4,
     costGold: 50,
     costPower: 0,
@@ -115,7 +115,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 4,
     name: '樱花木床',
-    emoji: '🌸',
+    emoji: '◆',
     goldPerSec: 8,
     costGold: 100,
     costPower: 0,
@@ -125,7 +125,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 5,
     name: '鹅绒暖床',
-    emoji: '🧸',
+    emoji: '◆',
     goldPerSec: 16,
     costGold: 200,
     costPower: 0,
@@ -135,7 +135,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 6,
     name: '星空悬浮床',
-    emoji: '🌌',
+    emoji: '◆',
     goldPerSec: 32,
     costGold: 400,
     costPower: 0,
@@ -145,7 +145,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 7,
     name: '黄金王座床',
-    emoji: '👑',
+    emoji: '◆',
     goldPerSec: 64,
     costGold: 800,
     costPower: 16,
@@ -155,7 +155,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 8,
     name: '秘银星床',
-    emoji: '✨',
+    emoji: '◆',
     goldPerSec: 128,
     costGold: 1600,
     costPower: 32,
@@ -165,7 +165,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 9,
     name: '霓虹梦境床',
-    emoji: '💠',
+    emoji: '◆',
     goldPerSec: 256,
     costGold: 3200,
     costPower: 64,
@@ -175,7 +175,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 10,
     name: '量子休眠舱',
-    emoji: '🛸',
+    emoji: '◆',
     goldPerSec: 512,
     costGold: 6400,
     costPower: 128,
@@ -185,7 +185,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 11,
     name: '星辉暖绒床',
-    emoji: '🌟',
+    emoji: '◆',
     goldPerSec: 1024,
     costGold: 12800,
     costPower: 256,
@@ -195,7 +195,7 @@ export const BED_LEVELS: readonly BedLevelSpec[] = [
   {
     level: 12,
     name: '永恒穹顶圣床',
-    emoji: '🌈',
+    emoji: '◆',
     goldPerSec: 2048,
     costGold: 25600,
     costPower: 512,
@@ -351,7 +351,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 1,
     name: '绒爪松果炮',
-    emoji: '🐾',
+    emoji: '◆',
     damage: 6,
     dps: 6.3,
     rangeTiles: 3.6,
@@ -366,7 +366,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 2,
     name: '柴犬骨叉弩',
-    emoji: '🦴',
+    emoji: '◆',
     damage: 12,
     dps: 13.3,
     rangeTiles: 3.8,
@@ -381,7 +381,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 3,
     name: '猫爪鱼干炮',
-    emoji: '🐟',
+    emoji: '◆',
     damage: 24,
     dps: 27.9,
     rangeTiles: 4.0,
@@ -396,7 +396,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 4,
     name: '水獭泡泡机',
-    emoji: '🫧',
+    emoji: '◆',
     damage: 44,
     dps: 55.0,
     rangeTiles: 4.2,
@@ -411,7 +411,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 5,
     name: '狐火射线塔',
-    emoji: '🦊',
+    emoji: '◆',
     damage: 85,
     dps: 114.9,
     rangeTiles: 4.4,
@@ -426,7 +426,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 6,
     name: '河狸水压炮',
-    emoji: '🌊',
+    emoji: '◆',
     damage: 165,
     dps: 242.6,
     rangeTiles: 4.6,
@@ -441,7 +441,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 7,
     name: '雷猫轨道炮',
-    emoji: '⚡',
+    emoji: '◆',
     damage: 320,
     dps: 516.1,
     rangeTiles: 4.9,
@@ -456,7 +456,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 8,
     name: '银狼月脉冲',
-    emoji: '🌙',
+    emoji: '◆',
     damage: 640,
     dps: 1142.9,
     rangeTiles: 5.1,
@@ -471,7 +471,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 9,
     name: '虹羽棱镜塔',
-    emoji: '🌈',
+    emoji: '◆',
     damage: 1280,
     dps: 2560.0,
     rangeTiles: 5.3,
@@ -486,7 +486,7 @@ export const TURRET_LEVELS: readonly TurretLevelSpec[] = [
   {
     level: 10,
     name: '九尾星穹炮',
-    emoji: '☀️',
+    emoji: '◆',
     damage: 2600,
     dps: 5909.1,
     rangeTiles: 5.6,
@@ -523,7 +523,7 @@ export const CONSOLE_LEVELS: readonly ConsoleLevelSpec[] = [
   {
     level: 1,
     name: '仓鼠跑轮',
-    emoji: '🐹',
+    emoji: '◆',
     powerPerSec: 1,
     costGold: 128,
     costPower: 0,
@@ -533,7 +533,7 @@ export const CONSOLE_LEVELS: readonly ConsoleLevelSpec[] = [
   {
     level: 2,
     name: '红白机',
-    emoji: '🕹️',
+    emoji: '◆',
     powerPerSec: 2,
     costGold: 256,
     costPower: 0,
@@ -543,7 +543,7 @@ export const CONSOLE_LEVELS: readonly ConsoleLevelSpec[] = [
   {
     level: 3,
     name: '复古街机',
-    emoji: '👾',
+    emoji: '◆',
     powerPerSec: 4,
     costGold: 512,
     costPower: 16,
@@ -553,7 +553,7 @@ export const CONSOLE_LEVELS: readonly ConsoleLevelSpec[] = [
   {
     level: 4,
     name: '电竞主机',
-    emoji: '🖥️',
+    emoji: '◆',
     powerPerSec: 8,
     costGold: 1024,
     costPower: 48,
@@ -563,7 +563,7 @@ export const CONSOLE_LEVELS: readonly ConsoleLevelSpec[] = [
   {
     level: 5,
     name: '量子超算',
-    emoji: '🧊',
+    emoji: '◆',
     powerPerSec: 16,
     costGold: 2048,
     costPower: 128,
@@ -573,7 +573,7 @@ export const CONSOLE_LEVELS: readonly ConsoleLevelSpec[] = [
   {
     level: 6,
     name: '聚变反应堆',
-    emoji: '⚛️',
+    emoji: '◆',
     powerPerSec: 32,
     costGold: 4096,
     costPower: 256,
@@ -628,7 +628,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   repair: {
     kind: 'repair',
     name: '浣熊维修台',
-    emoji: '🦝',
+    emoji: '◆',
     category: 'defense',
     shortDesc: '自动修门 +2%/s',
     description: '机械师小浣熊持续向房门发射绿光修复射线，每秒自动恢复房门 2% 最大生命值，可叠加建造。',
@@ -645,7 +645,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   atm: {
     kind: 'atm',
     name: '招财猫金库',
-    emoji: '🐱',
+    emoji: '◆',
     category: 'economy',
     shortDesc: '炮台命中额外+金币',
     description: '招财橘猫举爪生财！室内炮台每次击中猛鬼额外获得金币收益，等级越高单次掉落越丰厚。',
@@ -662,7 +662,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   thorns: {
     kind: 'thorns',
     name: '刺猬反伤桩',
-    emoji: '🦔',
+    emoji: '◆',
     category: 'defense',
     shortDesc: '挠门反弹伤害',
     description: '毛绒刺猬晶刺护门！猛鬼挠门时触发强力反伤，按猛鬼攻击力与基础反伤弹回伤害。',
@@ -680,7 +680,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   fridge: {
     kind: 'fridge',
     name: '企鹅制冷柜',
-    emoji: '🐧',
+    emoji: '◆',
     category: 'support',
     shortDesc: '降猛鬼攻速 20%',
     description: '小企鹅冷气雪柜散发刺骨寒雾光环，降低攻击本房间猛鬼 20% 攻击速度。',
@@ -698,7 +698,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   mine: {
     kind: 'mine',
     name: '鼹鼠矿车',
-    emoji: '🐹',
+    emoji: '◆',
     category: 'economy',
     shortDesc: '铜/银/金矿被动产金',
     description: '勤劳小鼹鼠全自动采掘矿脉被动产出金币，可依次升级为铜矿、银矿、金矿。',
@@ -716,7 +716,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   shield: {
     kind: 'shield',
     name: '玄龟星盾仪',
-    emoji: '🐢',
+    emoji: '◆',
     category: 'defense',
     shortDesc: '血量<30%触发3秒无敌',
     description: '房门生命低于 30% 时自动展开 3 秒无敌能量罩，冷却时间 35 秒。',
@@ -735,7 +735,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   iceTower: {
     kind: 'iceTower',
     name: '霜狐冰晶塔',
-    emoji: '❄️',
+    emoji: '◆',
     category: 'offense',
     shortDesc: '雪晶减速猛鬼 35%',
     description: '旋转的霜狐面具晶塔，发射六角雪花冰晶造成伤害并令猛鬼减速 35%，持续 2.4 秒。',
@@ -756,7 +756,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   lightningTower: {
     kind: 'lightningTower',
     name: '猫耳电弧塔',
-    emoji: '⚡',
+    emoji: '◆',
     category: 'offense',
     shortDesc: '高频分支连锁雷弧',
     description: '双猫耳铜制线圈释放超高频分支雷电，瞬间压制猛鬼血线并联动取款机狂刷金币。',
@@ -775,7 +775,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   spellAltar: {
     kind: 'spellAltar',
     name: '灵狐镇魂灯',
-    emoji: '🦊',
+    emoji: '◆',
     category: 'offense',
     shortDesc: '狐火符印击退+%伤',
     description: '悬空旋转的灵狐灯坛，每隔 8 秒发射镇魂符印击退猛鬼并附带 4.5% 最大生命真伤。',
@@ -796,7 +796,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   honeyMortar: {
     kind: 'honeyMortar',
     name: '熊熊蜂蜜炮',
-    emoji: '🍯',
+    emoji: '蜂蜜币',
     category: 'offense',
     shortDesc: '黏蜜减速 45% + 溅射',
     description: '棕熊蜂蜜陶罐炮台，抛射金黄蜂蜜团黏住猛鬼双脚，大幅减速 3.2 秒并溅射甜蜜火花。',
@@ -817,7 +817,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   flameDragon: {
     kind: 'flameDragon',
     name: '幼龙喷火炉',
-    emoji: '🔥',
+    emoji: '◆',
     category: 'offense',
     shortDesc: '高频龙息烈焰灼烧',
     description: '圆滚滚的幼龙雕像熔炉，持续向门外喷吐多层炽热龙息火球，对近身挠门猛鬼伤害极高。',
@@ -836,7 +836,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   sakuraBlade: {
     kind: 'sakuraBlade',
     name: '樱狼飞刃塔',
-    emoji: '🌸',
+    emoji: '◆',
     category: 'offense',
     shortDesc: '樱花新月飞刃连斩',
     description: '高速旋转的四叶樱花风车塔，挥出渐窄绯樱新月光刃切割走廊猛鬼，射程远且手感凌厉。',
@@ -855,7 +855,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   koiBell: {
     kind: 'koiBell',
     name: '锦鲤声波钟',
-    emoji: '🐟',
+    emoji: '◆',
     category: 'support',
     shortDesc: '全房炮台攻速+16% & 音波击退',
     description: '红漆鸟居悬吊的锦鲤古钟，既能敲出金色音波震退猛鬼，又令本房间全部炮台射速永久提升 16%（可叠加）。',
@@ -1130,7 +1130,7 @@ export const DORM_SKINS: readonly DormSkinSpec[] = [
   {
     id: 'default',
     name: '经典原木宿舍',
-    emoji: '🪵',
+    emoji: '◆',
     cost: 0,
     tagline: '温馨原木 · 默认外观',
     description: '经典的温馨宿舍原木地板、标准防御房门与炮台涂装，原汁原味的躺平体验。',
@@ -1140,7 +1140,7 @@ export const DORM_SKINS: readonly DormSkinSpec[] = [
   {
     id: 'sakura',
     name: '樱花御守结界',
-    emoji: '🌸',
+    emoji: '◆',
     cost: 60,
     tagline: '落樱结界 · 粉金华彩',
     description: '粉嫩樱花御守房门、绯粉流金炮台与暖樱床饰，宿舍内萦绕柔和落樱光晕。',
@@ -1150,7 +1150,7 @@ export const DORM_SKINS: readonly DormSkinSpec[] = [
   {
     id: 'cyber',
     name: '赛博霓虹堡垒',
-    emoji: '⚡',
+    emoji: '◆',
     cost: 90,
     tagline: '霓虹矩阵 · 全息脉冲',
     description: '青紫赛博能量光门、全息脉冲炮台与霓虹电路光晕，打造未来感十足的防线！',
@@ -1160,7 +1160,7 @@ export const DORM_SKINS: readonly DormSkinSpec[] = [
   {
     id: 'magma',
     name: '熔岩魔晶要塞',
-    emoji: '🔥',
+    emoji: '◆',
     cost: 120,
     tagline: '黑曜熔金 · 烈焰堡垒',
     description: '黑曜镶金重装熔岩门、赤焰熔晶炮台与炙金床饰，自带炽热熔核威压气场！',
@@ -1225,7 +1225,7 @@ export const HONEY_SHOP_UPGRADES: readonly HoneyUpgradeSpec[] = [
   {
     key: 'startGoldLv',
     name: '开局零花钱',
-    emoji: '🪙',
+    emoji: '◆',
     description: '每级使开局初始金币 +25',
     maxLevel: 8,
     baseCost: 15,
@@ -1235,7 +1235,7 @@ export const HONEY_SHOP_UPGRADES: readonly HoneyUpgradeSpec[] = [
   {
     key: 'doorArmorLv',
     name: '加厚门板',
-    emoji: '🚪',
+    emoji: '◆',
     description: '每级永久提升房门最大生命 +10%',
     maxLevel: 8,
     baseCost: 20,
@@ -1245,7 +1245,7 @@ export const HONEY_SHOP_UPGRADES: readonly HoneyUpgradeSpec[] = [
   {
     key: 'turretHasteLv',
     name: '炮台超频',
-    emoji: '⚡',
+    emoji: '◆',
     description: '每级永久提升炮台射速 +6%',
     maxLevel: 8,
     baseCost: 25,
@@ -1255,7 +1255,7 @@ export const HONEY_SHOP_UPGRADES: readonly HoneyUpgradeSpec[] = [
   {
     key: 'powerBoostLv',
     name: '高效发电',
-    emoji: '🔋',
+    emoji: '◆',
     description: '每级永久提升游戏机发电速率 +12%',
     maxLevel: 8,
     baseCost: 25,
@@ -1265,8 +1265,8 @@ export const HONEY_SHOP_UPGRADES: readonly HoneyUpgradeSpec[] = [
   {
     key: 'startPowerLv',
     name: '开局附赠闪电',
-    emoji: '⚡',
-    description: '每级使开局初始电力 +4 ⚡（最高 +20 ⚡，抢先冲钢门/黄金床）',
+    emoji: '◆',
+    description: '每级使开局初始电力 +4 电（最高 +20 电，抢先冲钢门/黄金床）',
     maxLevel: 5,
     baseCost: 20,
     costStep: 20,
@@ -1275,7 +1275,7 @@ export const HONEY_SHOP_UPGRADES: readonly HoneyUpgradeSpec[] = [
   {
     key: 'firstShieldLv',
     name: '紧急圣盾护门',
-    emoji: '🛡️',
+    emoji: '◆',
     description: '每局首次门血低于 40% 自动触发无敌圣盾（2.5s / 4.5s / 6.5s）',
     maxLevel: 3,
     baseCost: 35,
