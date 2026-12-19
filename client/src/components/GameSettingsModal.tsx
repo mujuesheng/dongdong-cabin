@@ -88,47 +88,6 @@ function formatGamepadName(raw: string): string {
   return label.length > 26 ? `${label.slice(0, 25)}…` : label;
 }
 
-const GUIDE_PILLARS: ReadonlyArray<{
-  step: string;
-  title: string;
-  icon: PixelUiIconName;
-  accentBg: string;
-  summary: string;
-}> = [
-  {
-    step: '01',
-    title: '小镇探索与交互',
-    icon: 'compass',
-    accentBg: 'bg-[#fef3c7]',
-    summary:
-      '自由漫步庭院、牧场、荷塘、海滨镇、极光雪镇、赤枫古镇与珊瑚秘岛。靠近居民或景物按 E / 空格 对话交互，按 M 打开世界地图，按 J 速查 36 幕主线手账与护照，Ctrl+K 呼出快捷面板，F1 / F2 开关系统设置，F11 切换全屏。',
-  },
-  {
-    step: '02',
-    title: '地牢肉鸽与众神殿堂',
-    icon: 'sword',
-    accentBg: 'bg-[#fde68a]',
-    summary:
-      '步入空洞肉鸽地牢迎战多阶段 Boss、构筑随机遗物与武器流派；击败强敌并点亮神徽后可挑战众神殿堂高难试炼，支持自定义键位与 Xbox / DualSense 原生手柄直连。',
-  },
-  {
-    step: '03',
-    title: '副本怪谈与剧情回放 (L)',
-    icon: 'book',
-    accentBg: 'bg-[#e0e7ff]',
-    summary:
-      '深入 K404 午夜列车、暴风雪山庄、雾海灯塔、赤枫百鬼夜行、404 午夜动物园与星潮幽灵船等规则怪谈副本。阅读剧情时按 L 可随时翻看对话回放日志，并在设置中调节打字机语速。',
-  },
-  {
-    step: '04',
-    title: '小镇核心经营循环',
-    icon: 'crown',
-    accentBg: 'bg-[#dcfce7]',
-    summary:
-      '阳光牧场种植收获 -> 暖暖厨房烹制便当 -> 携带便当进地牢获取强力增益 -> 赠礼提升亲友羁绊至 Lv.5 解锁专属回忆剧场 -> 积累蜜币建设小镇繁荣地标！',
-  },
-];
-
 const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
   action: string;
   keyboard: string;
@@ -443,33 +402,6 @@ export function GameSettingsModal({
   const sfxPercent = Math.round(sfxVolume * 100);
   const ambiencePercent = Math.round(ambienceVolume * 100);
 
-  const effectivePadStyle: 'xbox' | 'playstation' =
-    gameSettings.inputPromptMode === 'playstation' ||
-    (gameSettings.inputPromptMode === 'auto' &&
-      gamepadInfo.connected &&
-      gamepadInfo.layout === 'playstation')
-      ? 'playstation'
-      : 'xbox';
-
-  const quickStripItems =
-    effectivePadStyle === 'playstation'
-      ? [
-          { btn: '×', action: '跳跃/确认' },
-          { btn: '○', action: '返回/冲刺' },
-          { btn: '□', action: '攻击' },
-          { btn: '△', action: '交互' },
-          { btn: 'L1/R1', action: '切武器' },
-          { btn: 'Options', action: '菜单' },
-        ]
-      : [
-          { btn: 'A', action: '跳跃/确认' },
-          { btn: 'B', action: '返回/冲刺' },
-          { btn: 'X', action: '攻击' },
-          { btn: 'Y', action: '交互' },
-          { btn: 'LB/RB', action: '切武器' },
-          { btn: 'Start', action: '菜单' },
-        ];
-
   return (
     <div
       data-px-theme="farm"
@@ -484,30 +416,17 @@ export function GameSettingsModal({
         }
       }}
     >
-      <div className="px-modal flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden">
-        {/* ==================== Warm Oak Commercial Header ==================== */}
-        <div className="px-modal-head gap-3">
+      <div className="px-modal flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden">
+        {/* ==================== Slim Warm Oak Header ==================== */}
+        <div className="px-modal-head flex items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)] shadow-[inset_0_2px_0_var(--px-btn-hi),inset_0_-3px_0_var(--px-btn-lo)]">
-              <PixelUiIcon name={activeTab === 'settings' ? 'settings' : 'guide'} size={20} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="game-settings-center-title"
-                  className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base"
-                >
-                  游戏系统设置中心
-                </h2>
-                <span className="px-badge hidden sm:inline-flex">
-                  <PixelUiIcon name="sparkle" size={12} />
-                  实时生效
-                </span>
-              </div>
-              <p className="truncate text-[11px] font-bold text-[#f6deb4]">
-                三轨音频混音 · 动态昼夜与手柄直连 · 3 分钟新手玩法与操控速查
-              </p>
-            </div>
+            <PixelUiIcon name={activeTab === 'settings' ? 'settings' : 'keyboard'} size={18} />
+            <h2
+              id="game-settings-center-title"
+              className="truncate text-base font-black tracking-wide text-[#fef3c7]"
+            >
+              系统设置
+            </h2>
           </div>
 
           <button
@@ -523,11 +442,11 @@ export function GameSettingsModal({
           </button>
         </div>
 
-        {/* ==================== Top-Level Modal Tabs ==================== */}
+        {/* ==================== Clean 2-Tab Bar ==================== */}
         <div
           role="tablist"
           aria-label="设置中心分页"
-          className="flex shrink-0 items-center gap-2 border-b-[3px] border-[var(--px-ink)] bg-[#5a3419] px-3.5 py-2 sm:px-4"
+          className="flex shrink-0 items-center gap-2 border-b-2 border-[#b88246] bg-[#ebd6ad] px-4 py-2"
         >
           <button
             type="button"
@@ -539,10 +458,12 @@ export function GameSettingsModal({
               soundEngine.playClick();
               setActiveTab('settings');
             }}
-            className="px-tab !min-h-[32px] flex-1 justify-center !px-3 text-xs font-black"
+            className={`px-btn !min-h-[30px] flex-1 justify-center !px-3 text-xs font-black ${
+              activeTab === 'settings' ? 'px-btn-accent' : ''
+            }`}
           >
             <PixelUiIcon name="settings" size={14} />
-            <span>音频与画面设置</span>
+            <span>音画与操控</span>
           </button>
 
           <button
@@ -555,10 +476,12 @@ export function GameSettingsModal({
               soundEngine.playClick();
               setActiveTab('guide');
             }}
-            className="px-tab !min-h-[32px] flex-1 justify-center !px-3 text-xs font-black"
+            className={`px-btn !min-h-[30px] flex-1 justify-center !px-3 text-xs font-black ${
+              activeTab === 'guide' ? 'px-btn-accent' : ''
+            }`}
           >
-            <PixelUiIcon name="guide" size={14} />
-            <span>玩法指南与操控速查</span>
+            <PixelUiIcon name="keyboard" size={14} />
+            <span>键位速查</span>
           </button>
         </div>
 
@@ -943,172 +866,50 @@ export function GameSettingsModal({
               </button>
             </div>
 
-            {/* Compact Gamepad Button Reference Strip */}
-            <div className="border-2 border-[#b88246] bg-[#f7e7c5] px-3 py-2">
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black text-[#4a260f]">
-                <span className="inline-flex items-center gap-1.5">
-                  <PixelUiIcon name="gamepad" size={14} />
-                  <span>
-                    手柄按键映射速查（
-                    {effectivePadStyle === 'playstation' ? 'PlayStation' : 'Xbox'}
-                    ）
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setActiveTab('guide');
-                  }}
-                  className="text-[10px] font-black text-[#8f4c16] underline decoration-2 underline-offset-2 hover:text-[#5c2d09]"
-                >
-                  查看完整速查表
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] font-bold text-[#3b210e]">
-                {quickStripItems.map((item) => (
-                  <span
-                    key={item.btn}
-                    className="inline-flex items-center gap-1"
-                  >
-                    <kbd className="border-2 border-[#2a170b] bg-[#fff8e4] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#2a170b]">
-                      {item.btn}
-                    </kbd>
-                    <span>{item.action}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
           </section>
             </>
           ) : (
             <>
-              {/* TAB 2 SECTION 1: 3-Minute Cozy Player Guide */}
-              <section className="px-card space-y-3 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
-                  <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
-                    <PixelUiIcon name="guide" size={16} />
-                    <span>3 分钟上手指南 · 福瑞小镇核心玩法</span>
-                  </div>
-                  <span className="px-plate !py-0.5 text-[10px]">
-                    <PixelUiIcon name="honey" size={11} />
-                    <span>休闲探索 + 肉鸽战斗</span>
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {GUIDE_PILLARS.map((card) => (
-                    <div
-                      key={card.step}
-                      className="flex flex-col gap-1.5 border-2 border-[#b88246] bg-[#fff9ea] p-2.5"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] ${card.accentBg}`}
-                        >
-                          <PixelUiIcon name={card.icon} size={15} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-black uppercase tracking-wider text-[#9a5b25]">
-                            STEP {card.step}
-                          </div>
-                          <div className="truncate text-xs font-black text-[#2a170b]">
-                            {card.title}
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-[11px] font-bold leading-relaxed text-[#5c3718]">
-                        {card.summary}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Highlighted Town Core Loop Flow Strip */}
-                <div className="border-2 border-[#b88246] bg-[#f7e7c5] px-3 py-2">
-                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black text-[#4a260f]">
-                    <PixelUiIcon name="star" size={13} />
-                    <span>推荐日常成长循环</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black text-[#2a170b]">
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-2 py-0.5">
-                      <PixelUiIcon name="sun" size={11} />
-                      牧场种植收获
-                    </span>
-                    <span className="text-[#8f5c30]">→</span>
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-2 py-0.5">
-                      <PixelUiIcon name="honey" size={11} />
-                      厨房烹制便当
-                    </span>
-                    <span className="text-[#8f5c30]">→</span>
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fde68a] px-2 py-0.5">
-                      <PixelUiIcon name="sword" size={11} />
-                      地牢增益实战
-                    </span>
-                    <span className="text-[#8f5c30]">→</span>
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#ffe4e6] px-2 py-0.5">
-                      <PixelUiIcon name="heart" size={11} />
-                      亲友 Lv.5 回忆剧场
-                    </span>
-                    <span className="text-[#8f5c30]">→</span>
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dcfce7] px-2 py-0.5">
-                      <PixelUiIcon name="crown" size={11} />
-                      小镇繁荣地标
-                    </span>
-                  </div>
-                </div>
-
-                {!EDITION.isPureGame && (
-                  <div className="flex items-center gap-2 border-2 border-[#c79557] bg-[#fef9eb] px-3 py-2 text-[11px] font-bold text-[#6b3d1e]">
-                    <PixelUiIcon name="book" size={14} />
-                    <span>
-                      学习版扩展提示：可通过星光快捷面板 (Ctrl+K) 随时进入番茄自习室、CS 知识问答与学习笔记库。
-                    </span>
-                  </div>
-                )}
-              </section>
-
-              {/* TAB 2 SECTION 2: Unified Keyboard + Xbox + PlayStation Table */}
-              <section className="px-card space-y-2.5 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
-                  <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+              {/* TAB 2: Single-Focus Unified Keyboard + Xbox + PlayStation Table */}
+              <section className="space-y-3 p-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4b078] pb-2">
+                  <div className="flex items-center gap-2 text-sm font-black text-[#2a170b]">
                     <PixelUiIcon name="gamepad" size={16} />
-                    <span>键鼠 / Xbox / PlayStation 统一操控速查表</span>
+                    <span>键鼠 / 手柄操控速查</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#754a26]">
-                    <PixelUiIcon name="keyboard" size={12} />
-                    <span>插上手柄即可无缝切换</span>
+                  <span className="text-xs font-bold text-[#754a26]">
+                    插上手柄即可无缝切换
                   </span>
                 </div>
 
-                <div className="overflow-x-auto border-2 border-[#2a170b] bg-[#fff9ea]">
-                  <table className="w-full border-collapse text-left text-[11px]">
+                <div className="overflow-x-auto border border-[#b88246] bg-[#fffaf0]">
+                  <table className="w-full border-collapse text-left text-xs">
                     <thead>
-                      <tr className="border-b-2 border-[#2a170b] bg-[#e7c98f] text-[#2a170b]">
-                        <th className="px-2.5 py-1.5 font-black">操作功能</th>
-                        <th className="px-2.5 py-1.5 font-black">键鼠操作</th>
-                        <th className="px-2.5 py-1.5 font-black">Xbox 手柄</th>
-                        <th className="px-2.5 py-1.5 font-black">PlayStation</th>
+                      <tr className="border-b border-[#b88246] bg-[#ebd6ad] text-[#2a170b]">
+                        <th className="px-3 py-2 font-black">操作功能</th>
+                        <th className="px-3 py-2 font-black">键鼠操作</th>
+                        <th className="px-3 py-2 font-black">Xbox</th>
+                        <th className="px-3 py-2 font-black">PlayStation</th>
                       </tr>
                     </thead>
                     <tbody>
                       {UNIFIED_CONTROLS_TABLE.map((row, idx) => (
                         <tr
                           key={row.action}
-                          className={`border-b border-[#e2c28b] last:border-b-0 ${
-                            idx % 2 === 1 ? 'bg-[#fbf1d9]' : 'bg-[#fff9ea]'
+                          className={`border-b border-[#e8d2a6] last:border-b-0 ${
+                            idx % 2 === 1 ? 'bg-[#fbf1d9]' : 'bg-[#fffaf0]'
                           }`}
                         >
-                          <td className="px-2.5 py-1.5 font-black text-[#2a170b]">
+                          <td className="px-3 py-2 font-black text-[#2a170b]">
                             {row.action}
                           </td>
-                          <td className="px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#4a260f]">
+                          <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#4a260f]">
                             {row.keyboard}
                           </td>
-                          <td className="px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#14532d]">
+                          <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#14532d]">
                             {row.xbox}
                           </td>
-                          <td className="px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#1d4ed8]">
+                          <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#1d4ed8]">
                             {row.playstation}
                           </td>
                         </tr>
@@ -1116,6 +917,11 @@ export function GameSettingsModal({
                     </tbody>
                   </table>
                 </div>
+                {!EDITION.isPureGame && (
+                  <p className="text-xs font-medium text-[#754a26]">
+                    学习版提示：按 Ctrl+K 可随时打开番茄自习室、CS 问答与学习笔记库。
+                  </p>
+                )}
               </section>
             </>
           )}

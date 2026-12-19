@@ -18,6 +18,8 @@ import {
   type SaveSlotSummary,
 } from '../lib/saveSlotManager';
 import { soundEngine } from '../lib/sound';
+import { dungeonBgmEngine } from '../lib/dungeonBgm';
+import { lyingFlatBgm } from '../lib/lyingFlatBgm';
 import {
   getSteamBridgeStatus,
   isAppFullscreen,
@@ -446,15 +448,22 @@ export function GamePauseModal({
   const handleToggleMute = () => {
     worldBgmEngine.unlock();
     worldBgmEngine.toggleMute();
-    setMuted(worldBgmEngine.getStatus().muted);
+    const nextMuted = worldBgmEngine.getStatus().muted;
+    dungeonBgmEngine.setMuted(nextMuted);
+    lyingFlatBgm.setMuted(nextMuted);
+    setMuted(nextMuted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
     worldBgmEngine.unlock();
     worldBgmEngine.setVolume(nextVol);
+    dungeonBgmEngine.setVolume(nextVol);
+    lyingFlatBgm.setVolume(nextVol);
     setBgmVolume(worldBgmEngine.getStatus().volume);
     if (nextVol > 0 && muted) {
       worldBgmEngine.setMuted(false);
+      dungeonBgmEngine.setMuted(false);
+      lyingFlatBgm.setMuted(false);
       setMuted(false);
     }
   };
@@ -532,16 +541,14 @@ export function GamePauseModal({
         className="px-modal max-h-[92vh] w-full max-w-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Bar */}
-        <div className="px-modal-head">
-          <div className="flex min-w-0 items-center gap-2">
+        {/* Slim Header Bar */}
+        <div className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="menu" size={18} />
-            <h2 className="truncate text-sm font-black sm:text-base">游戏暂停</h2>
-            <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex">
-              <PixelUiIcon name="compass" size={11} />
-              <span className="max-w-[140px] truncate">{zoneLabel || '福瑞小镇'}</span>
+            <h2 className="truncate text-base font-black">游戏暂停</h2>
+            <span className="hidden text-xs font-bold text-[#f6e0b3]/85 sm:inline">
+              {zoneLabel || '福瑞小镇'} · 存档 {activeSlotId}
             </span>
-            <span className="px-plate !py-0.5 text-[10px]">存档 {activeSlotId}</span>
           </div>
 
           <div className="flex items-center gap-1.5">

@@ -392,9 +392,9 @@ export function TownPassportModal({
   const [profile, setProfile] = useState<PassportProfile>(() =>
     computePassportProfile()
   );
-  const [activeTab, setActiveTab] = useState<PassportTabId>('archive');
+  const [activeTab, setActiveTab] = useState<PassportTabId>('story');
   const [storySubTab, setStorySubTab] = useState<
-    'arcs' | 'sidequests' | 'lore' | 'cast' | 'milestones'
+    'arcs' | 'endings' | 'sidequests' | 'lore' | 'cast' | 'milestones'
   >('arcs');
   const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
   const [selectedStoryRegion, setSelectedStoryRegion] = useState<StoryRegionId>(() => {
@@ -748,29 +748,24 @@ export function TownPassportModal({
         }
       }}
     >
-      {/* Handcrafted 16-Bit Warm-Oak Pixel Passport Window */}
-      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
-        {/* ==================== Warm-Oak Modal Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2.5 px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      {/* Handcrafted 16-Bit Warm-Oak Pixel Journal Window (Master-Detail Left Sidebar) */}
+      <div className="px-modal flex max-h-[90vh] w-full max-w-5xl flex-col">
+        {/* ==================== Slim Warm-Oak Header ==================== */}
+        <div className="px-modal-head flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="passport" size={18} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 全站冒险者护照
-                </h2>
-                <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex">
-                  <PixelUiIcon name="star" size={11} />
-                  <span>{EDITION.isPureGame ? 'FURRY TOWN PASSPORT' : 'DONGDONG GUILD PASSPORT'}</span>
-                </span>
-              </div>
-              <p className="truncate text-[11px] font-semibold text-[#f6e0b3]/90">
-                {EDITION.hasStudyFeatures ? 29 : 25} 款游戏 &amp; {profile.achievementsTotal} 项成就六维认证 · 9 种福瑞物种 / 8 种宠物 · {profile.totalTitleCount} 款荣耀称号
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+              {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 冒险者手账
+            </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <span className="px-plate hidden items-center gap-1.5 !py-1 text-xs sm:inline-flex">
+              <PixelUiIcon name="honey" size={13} />
+              <span className="font-mono font-black tabular-nums">
+                {gameplaySnapshot.honeyCoins.toLocaleString()}
+              </span>
+            </span>
             {onOpenBackup && (
               <button
                 type="button"
@@ -778,11 +773,11 @@ export function TownPassportModal({
                   soundEngine.playClick();
                   onOpenBackup();
                 }}
-                title="打开全站 JSON 存档备份舱（导出 / 导入全站进度）"
-                className="px-btn px-btn-accent"
+                title="导出或导入全站存档"
+                className="px-btn px-btn-accent !min-h-[30px] !px-2.5 text-xs"
               >
-                <PixelUiIcon name="backup" size={14} />
-                <span>存档备份舱</span>
+                <PixelUiIcon name="backup" size={13} />
+                <span>存档备份</span>
               </button>
             )}
             <button
@@ -792,91 +787,185 @@ export function TownPassportModal({
                 onClose();
               }}
               className="px-close text-xs font-black"
-              aria-label="关闭冒险者护照"
+              aria-label="关闭冒险者手账"
             >
               ×
             </button>
           </div>
         </div>
 
-        {/* ==================== Passport Page Switcher Bar ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] bg-[#ebd1a1] px-4 py-2 sm:px-5">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="护照分页">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'archive'}
-              data-active={activeTab === 'archive' ? 'true' : undefined}
-              onClick={() => {
-                soundEngine.playPageTurn();
-                setActiveTab('archive');
-              }}
-              className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
-                activeTab === 'archive' ? 'px-btn-accent' : ''
-              }`}
-            >
-              <PixelUiIcon name="passport" size={13} />
-              <span>护照档案 &amp; 称号</span>
-            </button>
+        {/* ==================== Master-Detail Body: Left Sidebar + Right Single-Focus Pane ==================== */}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Left Navigation Sidebar (replaces double-stacked horizontal tabs!) */}
+          <aside
+            role="tablist"
+            aria-label="手账目录"
+            className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b-2 border-[#b88246] bg-[#ebd6ad] p-2 md:w-[192px] md:flex-col md:justify-between md:overflow-x-visible md:overflow-y-auto md:border-r-2 md:border-b-0 md:p-3"
+          >
+            <div className="flex flex-row gap-1 md:flex-col md:gap-1.5">
+              <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-black tracking-wider text-[#754a26]/85 md:block">
+                剧情手账
+              </div>
+              {(
+                [
+                  {
+                    key: 'arcs',
+                    tab: 'story' as const,
+                    sub: 'arcs' as const,
+                    icon: 'book' as const,
+                    label: '主线进度',
+                    count: `${gameplaySnapshot.storyState.completedNodeIds.length}/${ALL_STORY_NODES.length}`,
+                  },
+                  {
+                    key: 'endings',
+                    tab: 'story' as const,
+                    sub: 'endings' as const,
+                    icon: 'trophy' as const,
+                    label: '三结局档案',
+                    count: `${gameplaySnapshot.storyState.unlockedEndings.length}/${STORY_ENDINGS_CATALOG.length}`,
+                  },
+                  {
+                    key: 'sidequests',
+                    tab: 'story' as const,
+                    sub: 'sidequests' as const,
+                    icon: 'sparkle' as const,
+                    label: '支线传说',
+                    count: `${gameplaySnapshot.sideQuestState.completedIds.length}/${SIDE_QUESTS.length}`,
+                  },
+                  {
+                    key: 'lore',
+                    tab: 'story' as const,
+                    sub: 'lore' as const,
+                    icon: 'star' as const,
+                    label: '奇闻彩蛋',
+                    count: `${gameplaySnapshot.worldLoreState.collectedIds.length}/${WORLD_LORE_EGGS.length}`,
+                  },
+                  {
+                    key: 'cast',
+                    tab: 'story' as const,
+                    sub: 'cast' as const,
+                    icon: 'paw' as const,
+                    label: '亲友人物志',
+                    count: `${gameplaySnapshot.storyState.metCharacterIds.length}/${STORY_CAST_COMPENDIUM.length}`,
+                  },
+                  {
+                    key: 'milestones',
+                    tab: 'story' as const,
+                    sub: 'milestones' as const,
+                    icon: 'chest' as const,
+                    label: '赏金里程碑',
+                    count:
+                      gameplaySnapshot.claimableChaptersCount > 0
+                        ? `+${gameplaySnapshot.claimableChaptersCount}`
+                        : `${gameplaySnapshot.claimedChaptersCount}/${gameplaySnapshot.chapters.length}`,
+                    highlight: gameplaySnapshot.claimableChaptersCount > 0,
+                  },
+                ]
+              ).map((item) => {
+                const isSelected = activeTab === item.tab && storySubTab === item.sub;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      soundEngine.playPageTurn();
+                      setActiveTab(item.tab);
+                      setStorySubTab(item.sub);
+                    }}
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-2 border-2 px-2.5 py-2 text-left text-xs font-black transition ${
+                      isSelected
+                        ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
+                        : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <PixelUiIcon name={item.icon} size={14} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 font-mono text-[11px] font-black tabular-nums ${
+                        item.highlight
+                          ? 'bg-[#dc2626] px-1.5 py-[1px] text-white'
+                          : isSelected
+                            ? 'text-[#92400e]'
+                            : 'text-[#8c5a2b]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })}
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'story'}
-              data-active={activeTab === 'story' ? 'true' : undefined}
-              onClick={() => {
-                soundEngine.playPageTurn();
-                setActiveTab('story');
-              }}
-              className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
-                activeTab === 'story' ? 'px-btn-accent' : ''
-              }`}
-            >
-              <PixelUiIcon name="book" size={13} />
-              <span>星穹主线 &amp; 奇闻</span>
-              <span className="font-mono text-[10px] opacity-85">
-                ({gameplaySnapshot.storyState.completedNodeIds.length}/{ALL_STORY_NODES.length})
-              </span>
-              {gameplaySnapshot.claimableChaptersCount > 0 && (
-                <span className="border border-[var(--px-ink)] bg-[#dc2626] px-1 text-[9px] font-black text-white">
-                  +{gameplaySnapshot.claimableChaptersCount}
-                </span>
-              )}
-            </button>
+              <div className="my-1.5 hidden border-t border-dashed border-[#b88246]/70 md:block" />
+              <div className="hidden px-2 pb-1 text-[11px] font-black tracking-wider text-[#754a26]/85 md:block">
+                小镇档案
+              </div>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'prosperity'}
-              data-active={activeTab === 'prosperity' ? 'true' : undefined}
-              onClick={() => {
-                soundEngine.playPageTurn();
-                setActiveTab('prosperity');
-              }}
-              className={`px-btn !min-h-[28px] !px-2.5 text-[11px] ${
-                activeTab === 'prosperity' ? 'px-btn-accent' : ''
-              }`}
-            >
-              <PixelUiIcon name="crown" size={13} />
-              <span>城镇繁荣 &amp; 特权</span>
-              <span className="font-mono text-[10px] opacity-85">
-                ({gameplaySnapshot.loopState.builtProjects.length}/{TOWN_PROSPERITY_PROJECTS.length})
-              </span>
-            </button>
-          </div>
+              {(
+                [
+                  {
+                    key: 'archive',
+                    tab: 'archive' as const,
+                    icon: 'passport' as const,
+                    label: '护照与称号',
+                    count: `${profile.unlockedTitleCount}/${profile.totalTitleCount}`,
+                  },
+                  {
+                    key: 'prosperity',
+                    tab: 'prosperity' as const,
+                    icon: 'crown' as const,
+                    label: '城镇繁荣',
+                    count: `${gameplaySnapshot.loopState.builtProjects.length}/${TOWN_PROSPERITY_PROJECTS.length}`,
+                  },
+                ]
+              ).map((item) => {
+                const isSelected = activeTab === item.tab;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      soundEngine.playPageTurn();
+                      setActiveTab(item.tab);
+                    }}
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-2 border-2 px-2.5 py-2 text-left text-xs font-black transition ${
+                      isSelected
+                        ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
+                        : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <PixelUiIcon name={item.icon} size={14} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 font-mono text-[11px] font-black tabular-nums ${
+                        isSelected ? 'text-[#92400e]' : 'text-[#8c5a2b]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="px-plate inline-flex items-center gap-1 !py-0.5 text-[11px]">
-              <PixelUiIcon name="honey" size={12} />
-              <span className="tabular-nums">
-                {gameplaySnapshot.honeyCoins.toLocaleString()} 蜜罐币
-              </span>
-            </span>
-          </div>
-        </div>
+            <div className="mt-3 hidden border-t border-dashed border-[#b88246]/60 pt-2.5 text-[11px] font-bold text-[#754a26] md:block">
+              <div className="flex items-center gap-1.5">
+                <PixelUiIcon name="heart" size={12} />
+                <span className="truncate">萌宠 Lv.{profile.petLevel}</span>
+              </div>
+              <div className="mt-1 text-[10px] opacity-80">按 ESC 或 J 合上手账</div>
+            </div>
+          </aside>
 
-        {/* ==================== Scrollable Passport Body ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+          {/* Right Single-Focus Parchment Content Area */}
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-4 sm:p-6">
           {actionToast && (
             <div
               className={`mb-3 flex items-center gap-1.5 border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black ${
@@ -1557,45 +1646,11 @@ export function TownPassportModal({
           </>
           )}
 
-          {/* ==================== PAGE 04: 6-Region × 24-Stage Archon Quest Journal & Cast Archive ==================== */}
+          {/* ==================== STORY JOURNAL SECTIONS (Single-Focus, Zero Stacked Sub-Tabs) ==================== */}
           {activeTab === 'story' && (
-            <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
-                <div className="flex items-center gap-2">
-                  <PixelUiIcon name="book" size={16} />
-                  <div>
-                    <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
-                      PAGE 04 · 《第 404 号完美小镇》六大地区 36 幕主线、案卷与奇闻录
-                    </h3>
-                    <p className="text-[11px] font-semibold text-[#754a26]">
-                      拆穿证言矛盾、收集五份 10.14 原始事故卷宗，在「真相」与「守护」之间走向三重终局
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="px-plate !py-0.5 font-mono text-[10px]">
-                    主线 {gameplaySnapshot.storyState.completedNodeIds.length}/{ALL_STORY_NODES.length}
-                  </span>
-                  <span className="px-plate !py-0.5 font-mono text-[10px]">
-                    支线 {gameplaySnapshot.sideQuestState.completedIds.length}/{SIDE_QUESTS.length}
-                  </span>
-                  <span className="px-plate !py-0.5 font-mono text-[10px]">
-                    奇闻 {gameplaySnapshot.worldLoreState.collectedIds.length}/{WORLD_LORE_EGGS.length}
-                  </span>
-                  <span
-                    className={`px-plate !py-0.5 font-mono text-[10px] ${
-                      gameplaySnapshot.storyState.unlockedEndings.length >= STORY_ENDINGS_CATALOG.length
-                        ? '!border-[#b45309] !bg-[#fef3c7] !text-[#78350f]'
-                        : ''
-                    }`}
-                  >
-                    结局 {gameplaySnapshot.storyState.unlockedEndings.length}/{STORY_ENDINGS_CATALOG.length}
-                  </span>
-                </div>
-              </div>
-
-              {/* Investigation Stance Compass, Case-File Clues & 3-Ending Collector Archive Wall */}
-              {(() => {
+            <section className="space-y-4">
+              {/* Dedicated Single-Focus View: 3-Ending Collector Archive Wall + Stance Compass + Case Clues */}
+              {storySubTab === 'endings' && (() => {
                 const st = gameplaySnapshot.storyState;
                 const truthPts = st.stance?.truth ?? 0;
                 const shelterPts = st.stance?.shelter ?? 0;
@@ -1610,59 +1665,23 @@ export function TownPassportModal({
                 const allThreeEndings = st.unlockedEndings.length >= STORY_ENDINGS_CATALOG.length;
 
                 return (
-                  <div className="mb-3 space-y-2.5 border-2 border-[#b88246] bg-[#fff8e7] p-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-[#3b210e]">
-                        <PixelUiIcon name="compass" size={12} />
-                        <span>调查立场天平：</span>
-                        <span className="border border-[#991b1b] bg-[#fee2e2] px-1.5 py-0.5 font-mono text-[10px] text-[#7f1d1d]">
-                          直面真实 {truthPts}
-                        </span>
-                        <span className="border border-[#1e40af] bg-[#dbeafe] px-1.5 py-0.5 font-mono text-[10px] text-[#1e3a8a]">
-                          护住安稳 {shelterPts}
-                        </span>
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4b078] pb-3">
+                      <div>
+                        <h3 className="text-base font-black text-[#3b210e]">
+                          星穹归航 · 三结局档案墙
+                        </h3>
+                        <p className="mt-0.5 text-xs font-medium text-[#754a26]">
+                          收集全部 3 条终局，可随时切换当前小镇后日谈世界线
+                        </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         {allThreeEndings && (
-                          <span className="inline-flex items-center gap-1 border border-[#78350f] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#451a03]">
-                            <PixelUiIcon name="crown" size={10} />
+                          <span className="inline-flex items-center gap-1 border border-[#78350f] bg-[#fde047] px-2.5 py-1 text-xs font-black text-[#451a03]">
+                            <PixelUiIcon name="crown" size={12} />
                             <span>星穹全境见证者 · 3/3</span>
                           </span>
                         )}
-                        {activeEndingMeta ? (
-                          <span
-                            className="inline-flex items-center gap-1 border border-[#2a170b] px-2 py-0.5 text-[10px] font-black text-[#fffbeb]"
-                            style={{ backgroundColor: activeEndingMeta.accent }}
-                          >
-                            <PixelUiIcon name="star" size={10} />
-                            <span>当前世界线：{activeEndingMeta.worldlineLabel}</span>
-                          </span>
-                        ) : (
-                          <span className="font-mono text-[10px] font-bold text-[#754a26]">
-                            已收录矛盾物证 {st.collectedCaseClues.length} 份
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {(truthPts > 0 || shelterPts > 0) && (
-                      <div className="flex h-2 w-full overflow-hidden border border-[#2a170b] bg-[#dbeafe]">
-                        <div
-                          className="h-full bg-[#b91c1c] transition-all"
-                          style={{ width: `${truthPct}%` }}
-                        />
-                      </div>
-                    )}
-
-                    {/* 3-Ending Collector Archive Wall + 1-Click Worldline Switcher */}
-                    <div className="border-t border-dashed border-[#c89454]/70 pt-2">
-                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 text-[11px] font-black text-[#3b210e]">
-                          <PixelUiIcon name="trophy" size={12} />
-                          <span>
-                            星穹归航 · 三结局档案墙 ({st.unlockedEndings.length}/
-                            {STORY_ENDINGS_CATALOG.length})
-                          </span>
-                        </div>
                         {canReplayFinale && (
                           <button
                             type="button"
@@ -1671,148 +1690,131 @@ export function TownPassportModal({
                               onClose();
                               openMainStoryNode('q06_6');
                             }}
-                            className="px-btn px-btn-accent !px-2 !py-0.5 text-[10px]"
+                            className="px-btn px-btn-accent !px-3 !py-1 text-xs"
                           >
-                            <PixelUiIcon name="star" size={10} />
-                            <span>重赴终章抉择节点</span>
+                            <PixelUiIcon name="star" size={12} />
+                            <span>重赴终章抉择</span>
                           </button>
                         )}
                       </div>
-
-                      <div className="grid gap-1.5 md:grid-cols-3">
-                        {STORY_ENDINGS_CATALOG.map((endMeta) => {
-                          const unlocked = st.unlockedEndings.includes(endMeta.id);
-                          const isActiveWorldline = unlocked && activeEndingId === endMeta.id;
-                          return (
-                            <div
-                              key={endMeta.id}
-                              className={`flex flex-col justify-between border-2 p-2 text-[10px] transition ${
-                                isActiveWorldline
-                                  ? 'border-[#2a170b] bg-[#fffbeb] shadow-[2px_2px_0_rgba(42,23,11,0.28)]'
-                                  : unlocked
-                                    ? 'border-[#b88246] bg-[#fdf3d7]'
-                                    : 'border-[#c8a26a]/70 bg-[#f6e6c4]/75 opacity-85'
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1">
-                                  <span
-                                    className="border border-[#2a170b] px-1.5 py-[1px] font-mono text-[9px] font-black"
-                                    style={{
-                                      backgroundColor: unlocked ? endMeta.accent : '#78716c',
-                                      color: '#fffbeb',
-                                    }}
-                                  >
-                                    {endMeta.code}
-                                  </span>
-                                  <span className="font-mono text-[9.5px] font-black text-[#5c3416]">
-                                    {isActiveWorldline ? '当前生效' : unlocked ? '已达成' : '未解锁'}
-                                  </span>
-                                </div>
-                                <div className="mt-1 text-[11px] font-black text-[#3b210e]">
-                                  {unlocked ? endMeta.title : '？？？ · 待见证的终局'}
-                                </div>
-                                <p className="mt-0.5 leading-snug font-medium text-[#5c3416]">
-                                  {unlocked ? endMeta.quote : endMeta.unlockHint}
-                                </p>
-                              </div>
-
-                              {unlocked && (
-                                <div className="mt-1.5 border-t border-[#c89454]/45 pt-1.5">
-                                  {isActiveWorldline ? (
-                                    <div className="inline-flex w-full items-center justify-center gap-1 border border-[#78350f] bg-[#fef3c7] px-1.5 py-0.5 text-[9.5px] font-black text-[#78350f]">
-                                      <PixelUiIcon name="check" size={10} />
-                                      <span>全镇 7 位亲友已同步此线后日谈</span>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        soundEngine.playClick();
-                                        setActiveStoryEnding(endMeta.id);
-                                      }}
-                                      className="px-btn w-full !py-0.5 text-[9.5px]"
-                                    >
-                                      <span>切换为当前小镇后日谈世界线</span>
-                                    </button>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
                     </div>
 
-                    {st.collectedCaseClues.length > 0 && (
-                      <div className="grid gap-1.5 border-t border-dashed border-[#c89454]/70 pt-2 sm:grid-cols-2">
-                        {st.collectedCaseClues.slice(0, 6).map((clue) => (
+                    {/* 3 Clean Ending Cards */}
+                    <div className="grid gap-3 md:grid-cols-3">
+                      {STORY_ENDINGS_CATALOG.map((endMeta) => {
+                        const unlocked = st.unlockedEndings.includes(endMeta.id);
+                        const isActiveWorldline = unlocked && activeEndingId === endMeta.id;
+                        return (
                           <div
-                            key={clue.id}
-                            className="border border-[#c8a26a] bg-[#fdf3d7] px-2 py-1 text-[10px] text-[#4a2810]"
+                            key={endMeta.id}
+                            className={`flex flex-col justify-between border p-3.5 transition ${
+                              isActiveWorldline
+                                ? 'border-2 border-[#2a170b] bg-[#fffbeb] shadow-[2px_2px_0_rgba(42,23,11,0.22)]'
+                                : unlocked
+                                  ? 'border-[#c8a26a] bg-[#fff8e7]'
+                                  : 'border-[#d4b078]/80 bg-[#f6ebd3]/80'
+                            }`}
                           >
-                            <div className="font-black text-[#7f1d1d]">◆ {clue.title}</div>
-                            <div className="line-clamp-2 font-medium text-[#5c3416]">{clue.summary}</div>
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className="px-2 py-0.5 font-mono text-[10px] font-black"
+                                  style={{
+                                    backgroundColor: unlocked ? endMeta.accent : '#78716c',
+                                    color: '#fffbeb',
+                                  }}
+                                >
+                                  {endMeta.code}
+                                </span>
+                                <span className="text-[11px] font-black text-[#754a26]">
+                                  {isActiveWorldline ? '当前世界线' : unlocked ? '已达成' : '未解锁'}
+                                </span>
+                              </div>
+                              <div className="mt-2.5 text-sm font-black text-[#3b210e]">
+                                {unlocked ? endMeta.title : '待见证的终局'}
+                              </div>
+                              <p className="mt-1.5 text-xs leading-relaxed font-medium text-[#5c3416]">
+                                {unlocked ? endMeta.quote : endMeta.unlockHint}
+                              </p>
+                            </div>
+
+                            {unlocked && (
+                              <div className="mt-3 border-t border-[#d4b078]/50 pt-2.5">
+                                {isActiveWorldline ? (
+                                  <div className="inline-flex w-full items-center justify-center gap-1.5 bg-[#fef3c7] px-2 py-1 text-xs font-black text-[#78350f]">
+                                    <PixelUiIcon name="check" size={12} />
+                                    <span>7 位亲友已同步此线后日谈</span>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      soundEngine.playClick();
+                                      setActiveStoryEnding(endMeta.id);
+                                    }}
+                                    className="px-btn w-full !py-1 text-xs"
+                                  >
+                                    <span>切换此世界线后日谈</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        ))}
+                        );
+                      })}
+                    </div>
+
+                    {/* Clean Stance Compass */}
+                    <div className="border border-[#d4b078] bg-[#fffaf0] p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#3b210e]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <PixelUiIcon name="compass" size={14} />
+                          <span>调查立场天平</span>
+                        </span>
+                        <div className="flex items-center gap-3 font-mono text-xs">
+                          <span className="text-[#991b1b]">直面真实 {truthPts}</span>
+                          <span className="text-[#1e40af]">护住安稳 {shelterPts}</span>
+                          {activeEndingMeta && (
+                            <span className="text-[#754a26]">· {activeEndingMeta.worldlineLabel}</span>
+                          )}
+                        </div>
+                      </div>
+                      {(truthPts > 0 || shelterPts > 0) && (
+                        <div className="mt-2 flex h-2.5 w-full overflow-hidden border border-[#2a170b] bg-[#dbeafe]">
+                          <div
+                            className="h-full bg-[#b91c1c] transition-all"
+                            style={{ width: `${truthPct}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Case-File Clues (only if collected) */}
+                    {st.collectedCaseClues.length > 0 && (
+                      <div>
+                        <h4 className="mb-2 text-xs font-black text-[#5c3416]">
+                          已收录关键物证 ({st.collectedCaseClues.length})
+                        </h4>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {st.collectedCaseClues.slice(0, 6).map((clue) => (
+                            <div
+                              key={clue.id}
+                              className="border border-[#d4b078] bg-[#fffaf0] px-3 py-2 text-xs text-[#4a2810]"
+                            >
+                              <div className="font-black text-[#7f1d1d]">◆ {clue.title}</div>
+                              <div className="mt-0.5 leading-relaxed font-medium text-[#5c3416]">
+                                {clue.summary}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
                 );
               })()}
 
-              {/* Sub-Navigation Pills */}
-              <div className="mb-3 flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    {
-                      id: 'arcs',
-                      label: `六大地区主线 (${gameplaySnapshot.storyState.completedNodeIds.length}/${ALL_STORY_NODES.length})`,
-                      icon: 'star',
-                    },
-                    {
-                      id: 'sidequests',
-                      label: `支线传说 (${gameplaySnapshot.sideQuestState.completedIds.length}/${SIDE_QUESTS.length})`,
-                      icon: 'sparkle',
-                    },
-                    {
-                      id: 'lore',
-                      label: `奇闻彩蛋 (${gameplaySnapshot.worldLoreState.collectedIds.length}/${WORLD_LORE_EGGS.length})`,
-                      icon: 'book',
-                    },
-                    {
-                      id: 'cast',
-                      label: `人物志 (${gameplaySnapshot.storyState.metCharacterIds.length}/${STORY_CAST_COMPENDIUM.length})`,
-                      icon: 'paw',
-                    },
-                    {
-                      id: 'milestones',
-                      label: `赏金里程碑 (${gameplaySnapshot.claimedChaptersCount}/${gameplaySnapshot.chapters.length})`,
-                      icon: 'chest',
-                    },
-                  ] as const
-                ).map((sub) => {
-                  const active = storySubTab === sub.id;
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setStorySubTab(sub.id);
-                      }}
-                      className={`px-btn !min-h-[28px] !px-2.5 text-[11px] font-black ${
-                        active ? 'px-btn-accent' : ''
-                      }`}
-                    >
-                      <PixelUiIcon name={sub.icon} size={11} />
-                      <span>{sub.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* SUB-TAB 1: 6-Region × 24-Stage Archon Quest Tree */}
+              {/* SUB-TAB 1: 6-Region × 36-Stage Archon Quest Tree */}
               {storySubTab === 'arcs' && (
                 <div className="space-y-3">
                   {/* Region Selector Strip */}
@@ -2707,26 +2709,7 @@ export function TownPassportModal({
               </section>
             </div>
           )}
-        </div>
-
-        {/* ==================== Warm-Oak Footer Strip ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
-          <span className="inline-flex items-center gap-1.5">
-            <PixelUiIcon name="sparkle" size={13} />
-            <span>
-              提示：佩戴中的称号会自动保存，按{' '}
-              <kbd className="border-2 border-[var(--px-ink)] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-fg)]">
-                ESC
-              </kbd>{' '}
-              可随时合上护照
-            </span>
-          </span>
-          <span className="px-plate text-[11px]">
-            <PixelUiIcon name="heart" size={12} />
-            <span>
-              萌宠羁绊：{profile.petBondTitle}（Lv.{profile.petLevel}）
-            </span>
-          </span>
+          </div>
         </div>
       </div>
 

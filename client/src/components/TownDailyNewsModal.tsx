@@ -810,39 +810,6 @@ function readLiveNewspaperSnapshot(): LiveNewspaperSnapshot {
 // ---------------------------------------------------------------------------
 // 7. Crisp Pixel SVG Masthead Emblem (shapeRendering="crispEdges", zero blur)
 // ---------------------------------------------------------------------------
-
-function GazettePixelEmblem() {
-  return (
-    <svg
-      viewBox="0 0 18 18"
-      width={40}
-      height={40}
-      shapeRendering="crispEdges"
-      className="shrink-0"
-      aria-hidden="true"
-    >
-      {/* Newspaper folded sheet */}
-      <rect x="2" y="2" width="13" height="14" fill="#4a2c16" />
-      <rect x="3" y="3" width="11" height="12" fill="#fdf6e3" />
-      {/* Folded right page edge */}
-      <rect x="15" y="4" width="1" height="12" fill="#4a2c16" />
-      <rect x="14" y="4" width="1" height="11" fill="#e5cfa5" />
-      {/* Vintage red masthead stripe */}
-      <rect x="4" y="4" width="9" height="2" fill="#b43d25" />
-      {/* Headline bars */}
-      <rect x="4" y="7" width="5" height="4" fill="#d97706" />
-      <rect x="5" y="8" width="3" height="2" fill="#fef08a" />
-      <rect x="10" y="7" width="3" height="1" fill="#5c3a21" />
-      <rect x="10" y="9" width="3" height="1" fill="#7c5436" />
-      <rect x="10" y="11" width="3" height="1" fill="#7c5436" />
-      {/* Bottom text lines */}
-      <rect x="4" y="12" width="5" height="1" fill="#5c3a21" />
-      <rect x="4" y="13" width="9" height="1" fill="#8b6240" />
-    </svg>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // 8. Main Component: TownDailyNewsModal
 // ---------------------------------------------------------------------------
 
@@ -1035,25 +1002,22 @@ export function TownDailyNewsModal({
     >
       {/* Handcrafted 16-Bit Warm-Oak Pixel Gazette Window */}
       <div className="px-modal max-h-[92vh] w-full max-w-4xl">
-        {/* ==================== 1. WARM-OAK PIXEL HEADER ==================== */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        {/* ==================== 1. SLIM WARM-OAK PIXEL HEADER ==================== */}
+        <div className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="news" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-              {EDITION.isPureGame ? '福瑞小镇日报' : '东东小镇日报'} · 今日精选
+              {EDITION.isPureGame ? '福瑞小镇日报' : '东东小镇日报'}
             </h2>
-            <span className="px-plate hidden !py-0.5 font-mono text-[10px] sm:inline-flex">
-              NO.{String(issueNumber).padStart(4, '0')}
-            </span>
-            <span className="hidden border-2 border-[var(--px-ink)] bg-[#b43d25] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-[#fffbeb] md:inline-flex">
-              {EDITION.isPureGame ? 'FURRY TOWN GAZETTE' : 'DONGDONG GAZETTE'}
+            <span className="hidden font-mono text-xs font-bold text-[#f6e0b3]/85 sm:inline">
+              NO.{String(issueNumber).padStart(4, '0')} · {formattedDate}
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <span className="px-plate hidden items-center gap-1 !py-0.5 text-[11px] sm:inline-flex">
+            <span className="px-plate hidden items-center gap-1 !py-0.5 text-xs sm:inline-flex">
               <PixelUiIcon name="honey" size={12} />
-              <span>{snapshot.honeyCoins} 蜜罐币</span>
+              <span>{snapshot.honeyCoins}</span>
             </span>
             <button
               type="button"
@@ -1069,94 +1033,45 @@ export function TownDailyNewsModal({
           </div>
         </div>
 
-        {/* Sub-Masthead Dateline & Live Citizen Status Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-4 py-2 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="hidden shrink-0 border-2 border-[var(--px-ink)] bg-[#fff6e0] p-1 sm:block">
-              <GazettePixelEmblem />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-[#3b210e]">
-                <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="clock" size={12} />
-                  <span>{formattedDate}</span>
-                </span>
-                <span className="hidden text-[#9a7247] md:inline">|</span>
-                <span className="hidden items-center gap-1 text-[#754a26] md:inline-flex">
-                  <PixelUiIcon name={weatherTip.icon} size={13} />
-                  <span>
-                    {weatherTip.period} · {weatherTip.weather}
-                  </span>
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#754a26]">
-                {EDITION.hasStudyFeatures
-                  ? '晨间精选电玩头条 · 计科期末每日一记 · 小镇打卡实况与风物志'
-                  : '晨间精选电玩头条 · 小镇探险实况 · 亲友羁绊与风物志'}
-              </p>
-            </div>
+        {/* Slim Single-Row Dateline & Citizen Summary */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a26a] bg-[#f4e4c1] px-4 py-1.5 sm:px-5">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#5c3518]">
+            <PixelUiIcon name={weatherTip.icon} size={13} />
+            <span>
+              {weatherTip.period} · {weatherTip.weather}
+            </span>
+            <span className="text-[#b88246]">|</span>
+            <span className="font-black text-[#3b210e]">{passport.equippedTitle.name}</span>
           </div>
 
-          {/* Citizen Live Passport Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black"
-              style={{
-                backgroundColor: passport.equippedTitle.bg,
-                color: passport.equippedTitle.color,
-                borderColor: passport.equippedTitle.color,
-              }}
-            >
-              <PixelUiIcon name="sparkle" size={12} />
-              <span>{passport.equippedTitle.name}</span>
+          <button
+            type="button"
+            onClick={() => handleActionAndClose(onOpenTrophyHall)}
+            disabled={!onOpenTrophyHall}
+            className="px-btn !min-h-[26px] !px-2.5 text-xs disabled:cursor-default disabled:opacity-70"
+          >
+            <PixelUiIcon name="trophy" size={13} />
+            <span>
+              成就 {achSummary.unlocked}/{achSummary.total}
             </span>
-
-            <span
-              className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black"
-              style={{
-                backgroundColor: passport.rankMeta.crestBg,
-                color: passport.rankMeta.crestColor,
-                borderColor: passport.rankMeta.crestBorder,
-              }}
-            >
-              <PixelUiIcon name="crown" size={12} />
-              <span>
-                {passport.rank}级 · {passport.totalScore}/{passport.maxScore}
+            {achSummary.unclaimedReady > 0 && (
+              <span className="ml-0.5 bg-[#dc2626] px-1 text-[10px] font-black text-white">
+                +{achSummary.unclaimedReady}
               </span>
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleActionAndClose(onOpenTrophyHall)}
-              disabled={!onOpenTrophyHall}
-              className="px-btn !min-h-[26px] !px-2 text-[11px] disabled:cursor-default disabled:opacity-70"
-            >
-              <PixelUiIcon name="trophy" size={13} />
-              <span>
-                成就 {achSummary.unlocked}/{achSummary.total}
-              </span>
-              {achSummary.unclaimedReady > 0 && (
-                <span className="ml-0.5 border border-[var(--px-ink)] bg-[#dc2626] px-1 text-[10px] font-black text-white">
-                  +{achSummary.unclaimedReady}
-                </span>
-              )}
-            </button>
-          </div>
+            )}
+          </button>
         </div>
 
         {/* ==================== SCROLLABLE NEWSPAPER COLUMNS ==================== */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
           {/* BREAKING NEWS STRIP: Live Dynamic Achievement Headlines (up to 2) */}
           {liveHeadlines.length > 0 && (
-            <section className="border-2 border-[var(--px-ink)] bg-[#fdf1d4] p-3 shadow-[2px_2px_0_var(--px-ink)]">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#b88246] pb-1.5">
+            <section className="border border-[#c8a26a] bg-[#fdf3d7] p-3.5">
+              <div className="mb-2 flex items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#b43d25] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#fffbeb]">
+                  <span className="inline-flex items-center gap-1 bg-[#b43d25] px-2 py-0.5 text-[11px] font-black tracking-wider text-[#fffbeb]">
                     <PixelUiIcon name="firework" size={12} />
-                    <span>小镇实时战报头条</span>
-                  </span>
-                  <span className="text-[11px] font-bold text-[#754a26]">
-                    依据你的地牢战绩、繁荣建设、亲友羁绊与厨房佳肴实时刊印
+                    <span>小镇头条</span>
                   </span>
                 </div>
                 <span className="px-plate inline-flex items-center gap-1 !py-0.5 text-[10px]">

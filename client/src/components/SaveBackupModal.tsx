@@ -380,6 +380,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
   const [activeTab, setActiveTab] = useState<VaultTabId>('json');
   const [entries, setEntries] = useState<ScannedSaveEntry[]>([]);
+  const [showInventory, setShowInventory] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<BackupCategoryId | null>(null);
   const [copiedBadge, setCopiedBadge] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -769,29 +770,16 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     >
       {/* 16-Bit Cabin Oak & Parchment Save Vault */}
       <div className="px-modal w-full max-w-3xl max-h-[90vh]">
-        {/* ==================== Oak & Brass Vault Header ==================== */}
-        <div className="px-modal-head gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)] shadow-[inset_0_2px_0_var(--px-btn-hi),inset_0_-3px_0_var(--px-btn-lo)]">
-              <PixelUiIcon name="save" size={22} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="save-backup-vault-title"
-                  className="truncate text-base font-black tracking-wide text-[#fef3c7] sm:text-lg"
-                >
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 全站存档备份与云端迁移舱
-                </h2>
-                <span className="px-badge hidden sm:inline-flex">
-                  <PixelUiIcon name="shield" size={13} />
-                  SAFE VAULT v1
-                </span>
-              </div>
-              <p className="truncate text-[11px] text-[#f6deb4] sm:text-xs">
-                自动扫描全部 <code className="font-mono text-[#fde68a]">dongdong_* / furry_town_*</code> 本地档案 · 一键打包迁移与安全校验恢复
-              </p>
-            </div>
+        {/* ==================== Slim Oak Vault Header ==================== */}
+        <div className="px-modal-head flex items-center justify-between gap-3 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <PixelUiIcon name="save" size={18} />
+            <h2
+              id="save-backup-vault-title"
+              className="truncate text-base font-black tracking-wide text-[#fef3c7]"
+            >
+              存档备份与迁移
+            </h2>
           </div>
 
           <button
@@ -807,8 +795,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
           </button>
         </div>
 
-        {/* ==================== RPG Folder Tab Rail ==================== */}
-        <div className="shrink-0 border-b-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3 py-2">
+        {/* ==================== Clean Folder Tab Rail ==================== */}
+        <div className="shrink-0 border-b-2 border-[#b88246] bg-[#ebd6ad] px-4 py-2">
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -817,9 +805,11 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 soundEngine.playClick();
                 setActiveTab('json');
               }}
-              className="px-tab w-full text-[11px] sm:text-xs"
+              className={`px-btn !min-h-[30px] w-full justify-center text-xs font-black ${
+                activeTab === 'json' ? 'px-btn-accent' : ''
+              }`}
             >
-              <PixelUiIcon name="save" size={16} />
+              <PixelUiIcon name="save" size={14} />
               <span className="truncate">JSON 存档</span>
             </button>
 
@@ -830,9 +820,11 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 soundEngine.playClick();
                 setActiveTab('sync');
               }}
-              className="px-tab w-full text-[11px] sm:text-xs"
+              className={`px-btn !min-h-[30px] w-full justify-center text-xs font-black ${
+                activeTab === 'sync' ? 'px-btn-accent' : ''
+              }`}
             >
-              <PixelUiIcon name="backup" size={16} />
+              <PixelUiIcon name="backup" size={14} />
               <span className="truncate">跨设备同步码</span>
             </button>
 
@@ -844,9 +836,11 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 setActiveTab('card');
                 refreshHonorCard();
               }}
-              className="px-tab w-full text-[11px] sm:text-xs"
+              className={`px-btn !min-h-[30px] w-full justify-center text-xs font-black ${
+                activeTab === 'card' ? 'px-btn-accent' : ''
+              }`}
             >
-              <PixelUiIcon name="passport" size={16} />
+              <PixelUiIcon name="passport" size={14} />
               <span className="truncate">荣耀名片 PNG</span>
             </button>
           </div>
@@ -921,106 +915,24 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             </div>
           )}
 
-          {/* ==================== Tab 1: Existing JSON Backup & Restore ==================== */}
+          {/* ==================== Tab 1: Clean Hero Export/Import + Collapsible Technical Inventory ==================== */}
           {activeTab === 'json' && (
             <>
-              {/* ==================== Section 1: Auto-Discovered Summary Table ==================== */}
-              <section className="px-card p-3">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[var(--px-card-border)] pb-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="chest" size={16} />
-                    <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                      当前浏览器全站存档清单
+              {/* Hero Summary & One-Click Export */}
+              <section className="space-y-3 border border-[#d4b078] bg-[#fffaf0] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-[#3b210e]">
+                      备份当前全站进度
                     </h3>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="px-badge">
-                      <PixelUiIcon name="save" size={13} />
-                      {entries.length} 项键位 · {formatKb(totalBytes)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        refreshScan();
-                      }}
-                      className="px-btn !min-h-[24px] !px-2 !py-0.5 text-[11px]"
-                      title="重新扫描 localStorage"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      刷新
-                    </button>
-                  </div>
-                </div>
-
-                {/* Categorized Summary Table */}
-                <div className="overflow-hidden border-2 border-[var(--px-ink)]">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b-2 border-[var(--px-ink)] bg-[#ebd1a1] text-[11px] font-black text-[#3b210e]">
-                        <th className="px-3 py-2">存档分类</th>
-                        <th className="w-20 px-2 py-2 text-right">条目数</th>
-                        <th className="w-24 px-3 py-2 text-right">占用空间</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y-2 divide-[#e0c38e] bg-[#fffdf5]">
-                      {categories.map((cat) => {
-                        const isExpanded = expandedCategory === cat.id;
-                        const meta = CATEGORY_META[cat.id];
-                        return (
-                          <FragmentRow
-                            key={cat.id}
-                            category={cat}
-                            badgeClass={meta.badgeClass}
-                            expanded={isExpanded}
-                            onToggle={() => {
-                              soundEngine.playClick();
-                              setExpandedCategory(isExpanded ? null : cat.id);
-                            }}
-                          />
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-[var(--px-ink)] bg-[#f3dfba] font-black text-[#3b210e]">
-                        <td className="px-3 py-2 text-xs">
-                          <span className="inline-flex items-center gap-1.5">
-                            <PixelUiIcon name="chest" size={15} />
-                            <span>全部 <code className="font-mono text-[11px] text-[#78350f]">dongdong_* / furry_town_*</code> 存档合计</span>
-                          </span>
-                        </td>
-                        <td className="px-2 py-2 text-right font-mono text-xs tabular-nums">
-                          {entries.length} 项
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">
-                          {formatKb(totalBytes)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-
-                {entries.length === 0 && (
-                  <p className="mt-2 text-center text-[11px] font-bold text-[var(--px-muted)]">
-                    当前浏览器尚未检测到任何 <code className="font-mono">dongdong_* / furry_town_*</code> 存档，您仍可直接导入旧设备的 JSON 备份文件。
-                  </p>
-                )}
-              </section>
-
-              {/* ==================== Section 2: One-Click Export ==================== */}
-              <section className="px-card p-3">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="backup" size={16} />
-                    <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                      一键备份导出（跨设备 / 换浏览器迁移）
-                    </h3>
+                    <p className="mt-0.5 text-xs font-medium text-[#754a26]">
+                      已自动收纳 {entries.length} 项游戏档案（{formatKb(totalBytes)}），换设备或重装浏览器可直接还原
+                    </p>
                   </div>
                   {copiedBadge && (
                     <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
                       <PixelUiIcon name="check" size={13} />
-                      已复制到剪贴板
+                      已复制
                     </span>
                   )}
                 </div>
@@ -1029,39 +941,108 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   <button
                     type="button"
                     onClick={handleExportDownload}
-                    className="px-btn px-btn-accent w-full !py-2.5 text-xs sm:text-sm"
+                    className="px-btn px-btn-accent w-full justify-center !py-2.5 text-xs sm:text-sm"
                   >
                     <PixelUiIcon name="save" size={16} />
-                    <span>导出全站 JSON 存档文件</span>
+                    <span>导出 JSON 存档文件</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="px-btn w-full !py-2.5 text-xs sm:text-sm"
+                    className="px-btn w-full justify-center !py-2.5 text-xs sm:text-sm"
                   >
                     {copiedBadge ? (
                       <>
                         <PixelUiIcon name="check" size={16} />
-                        <span className="text-emerald-900">已复制存档代码！</span>
+                        <span className="text-emerald-900">已复制存档代码</span>
                       </>
                     ) : (
                       <>
                         <PixelUiIcon name="copy" size={16} />
-                        <span>复制存档代码</span>
+                        <span>复制存档文本</span>
                       </>
                     )}
                   </button>
                 </div>
               </section>
 
+              {/* Default-Collapsed Technical Inventory Drawer (Progressive Disclosure) */}
+              <section className="border border-[#d4b078] bg-[#fdf6e3]">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setShowInventory((v) => !v);
+                    }}
+                    className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-black text-[#5c3518] hover:text-[#3b210e]"
+                  >
+                    {showInventory ? (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[#754a26]" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[#754a26]" />
+                    )}
+                    <span>高级：查看底层档案明细（{entries.length} 项 · {formatKb(totalBytes)}）</span>
+                  </button>
+                  {showInventory && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        refreshScan();
+                      }}
+                      className="px-btn !min-h-[24px] !px-2 !py-0.5 text-[11px]"
+                      title="重新扫描本地存档"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      刷新
+                    </button>
+                  )}
+                </div>
+
+                {showInventory && (
+                  <div className="border-t border-[#d4b078] p-3">
+                    <div className="overflow-hidden border border-[#b88246]">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[#b88246] bg-[#ebd1a1] text-[11px] font-black text-[#3b210e]">
+                            <th className="px-3 py-2">存档分类</th>
+                            <th className="w-20 px-2 py-2 text-right">条目数</th>
+                            <th className="w-24 px-3 py-2 text-right">占用空间</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#e0c38e] bg-[#fffdf5]">
+                          {categories.map((cat) => {
+                            const isExpanded = expandedCategory === cat.id;
+                            const meta = CATEGORY_META[cat.id];
+                            return (
+                              <FragmentRow
+                                key={cat.id}
+                                category={cat}
+                                badgeClass={meta.badgeClass}
+                                expanded={isExpanded}
+                                onToggle={() => {
+                                  soundEngine.playClick();
+                                  setExpandedCategory(isExpanded ? null : cat.id);
+                                }}
+                              />
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </section>
+
               {/* ==================== Section 3: Safe Validated Import ==================== */}
-              <section className="px-card p-3">
+              <section className="border border-[#d4b078] bg-[#fffaf0] p-4">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <PixelUiIcon name="unlock" size={16} />
-                    <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                      安全校验导入与存档恢复
+                    <h3 className="text-sm font-black tracking-wide text-[#3b210e]">
+                      导入与恢复存档
                     </h3>
                   </div>
                   <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">

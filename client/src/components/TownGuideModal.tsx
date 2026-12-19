@@ -825,26 +825,13 @@ export function TownGuideModal({
         className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Warm Oak Modal Header */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {/* Slim Warm Oak Header */}
+        <div className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="guide" size={18} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}·漫游百科指南与全站快捷导航
-                </h2>
-                <span className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] md:inline-flex">
-                  <PixelUiIcon name="books" size={11} />
-                  <span>
-                    {WORLD_ZONES.length} 大区域 · {EDITION.hasStudyFeatures ? 29 : 25} 款游戏 · 53 项成就 · {FEATURE_CARDS.length} 大玩法
-                  </span>
-                </span>
-              </div>
-              <p className="truncate text-[11px] font-semibold text-[#f6e0b3]/90">
-                一键传送小镇每个角落、秒开全站特色互动，还能速查操作按键与无剧透解谜线索～
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+              {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 漫游指南
+            </h2>
           </div>
 
           <button
@@ -857,9 +844,9 @@ export function TownGuideModal({
           </button>
         </div>
 
-        {/* 4 Crisp Warm-Oak Tab Buttons */}
+        {/* 4 Clean Warm-Oak Tab Buttons */}
         <nav
-          className="grid shrink-0 grid-cols-2 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2 sm:grid-cols-4 sm:px-5"
+          className="grid shrink-0 grid-cols-2 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd6ad] px-4 py-2 sm:grid-cols-4 sm:px-5"
           role="tablist"
           aria-label="百科指南栏目切换"
         >
