@@ -820,7 +820,7 @@ export function FurryArcadeHubModal({
                           <span>{best}</span>
                         </span>
                       ) : (
-                        <span className="transition-transform group-hover:translate-x-1">▶</span>
+                        <span className="transition-transform group-hover:translate-x-1">→</span>
                       );
                     })()}
                   </div>

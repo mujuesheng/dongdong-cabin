@@ -84,6 +84,67 @@ const STORY_REGION_MAP: Readonly<Record<StoryRegionId, StoryRegionArcDef>> = {
   zoo_finale: ARC_06_FINALE,
 };
 
+export type StoryEndingId =
+  | 'ending_dawn_truth'
+  | 'ending_eternal_shelter'
+  | 'ending_true_404';
+
+export interface StoryEndingMeta {
+  readonly id: StoryEndingId;
+  readonly code: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly worldlineLabel: string;
+  readonly accent: string;
+  readonly badgeBg: string;
+  readonly quote: string;
+  readonly unlockHint: string;
+}
+
+export const STORY_ENDINGS_CATALOG: readonly StoryEndingMeta[] = [
+  {
+    id: 'ending_dawn_truth',
+    code: 'ENDING I',
+    title: '破晓：直面残缺的真实',
+    subtitle: '撤除七年温室结界，让海风与真实航线重返绒谷',
+    worldlineLabel: '破晓真相世界线',
+    accent: '#991b1b',
+    badgeBg: '#fee2e2',
+    quote: '「真相或许带刺，但这座小镇经得起天亮。」',
+    unlockHint: '在终章《夜市终审长桌》抉择中，站在「揭开全部真相」一方。',
+  },
+  {
+    id: 'ending_eternal_shelter',
+    code: 'ENDING II',
+    title: '永昼：续签温柔的谎言',
+    subtitle: '五座外域节点共同分担负荷，为所爱之人守住安稳灯火',
+    worldlineLabel: '恒温庇护世界线',
+    accent: '#1e40af',
+    badgeBg: '#dbeafe',
+    quote: '「东东不再孤军奋战——这是我们用温柔换来的喘息之年。」',
+    unlockHint: '在终章《夜市终审长桌》抉择中，站在「守护眼前恒温庇护」一方。',
+  },
+  {
+    id: 'ending_true_404',
+    code: 'TRUE END',
+    title: '第四百零四拍 · 归航合弦',
+    subtitle: '共担罪与记忆，五域星轨合弦，404 从失联化为四海零距离',
+    worldlineLabel: '真结局合弦世界线',
+    accent: '#b45309',
+    badgeBg: '#fef3c7',
+    quote: '「七年来第一次，五座外域的风同时吹进了福瑞绒谷。」',
+    unlockHint: '集齐关键证物与伙伴羁绊，在终章选择「共担记忆的第四百零四拍」。',
+  },
+] as const;
+
+const STORY_ENDING_ID_SET: ReadonlySet<string> = new Set<string>(
+  STORY_ENDINGS_CATALOG.map((e) => e.id),
+);
+
+function isStoryEndingId(val: unknown): val is StoryEndingId {
+  return typeof val === 'string' && STORY_ENDING_ID_SET.has(val);
+}
+
 export interface MainStorySaveState {
   version: 2;
   completedNodeIds: StoryQuestNodeId[];
@@ -93,6 +154,10 @@ export interface MainStorySaveState {
   finaleTitleUnlocked: boolean;
   /** Persistent narrative consequence flags unlocked by choices & cross-examinations */
   storyFlags: string[];
+  /** Cumulative set of Grand Finale endings unlocked across playthroughs/replays (up to 3/3) */
+  unlockedEndings: StoryEndingId[];
+  /** Currently active worldline driving all 7 friends' overworld epilogue dialogues */
+  activeEnding: StoryEndingId | null;
   /** Case-file contradiction clues discovered during story investigation */
   collectedCaseClues: StoryCaseClue[];
   /** Moral compass tracking Truth (直面残缺的真实) vs Shelter (续签温柔的谎言) for multi-ending routes */
@@ -121,6 +186,8 @@ function createDefaultState(): MainStorySaveState {
     metCharacterIds: [],
     finaleTitleUnlocked: false,
     storyFlags: [],
+    unlockedEndings: [],
+    activeEnding: null,
     collectedCaseClues: [],
     stance: { truth: 0, shelter: 0 },
     characterTrust: {},
@@ -161,6 +228,8 @@ export function loadMainStoryState(): MainStorySaveState {
         metCharacterIds: watchedActs.includes(0) ? ['dongdong', 'cuicuisha'] : [],
         finaleTitleUnlocked: finaleUnlocked,
         storyFlags: [],
+        unlockedEndings: finaleUnlocked ? ['ending_true_404'] : [],
+        activeEnding: finaleUnlocked ? 'ending_true_404' : null,
         collectedCaseClues: [],
         stance: { truth: 0, shelter: 0 },
         characterTrust: {},
@@ -273,6 +342,36 @@ export function loadMainStoryState(): MainStorySaveState {
       }
     }
 
+    // Backward-compatible 3-Ending collector migration from storyFlags / finaleTitleUnlocked
+    const unlockedEndingsSet = new Set<StoryEndingId>();
+    if (Array.isArray(parsed.unlockedEndings)) {
+      for (const eid of parsed.unlockedEndings) {
+        if (isStoryEndingId(eid)) unlockedEndingsSet.add(eid);
+      }
+    }
+    for (const f of storyFlags) {
+      if (isStoryEndingId(f)) unlockedEndingsSet.add(f);
+    }
+    if (finaleTitleUnlocked && unlockedEndingsSet.size === 0) {
+      unlockedEndingsSet.add('ending_true_404');
+    }
+    const unlockedEndings = Array.from(unlockedEndingsSet);
+
+    let activeEnding: StoryEndingId | null = isStoryEndingId(parsed.activeEnding)
+      ? parsed.activeEnding
+      : null;
+    if (activeEnding && !unlockedEndingsSet.has(activeEnding)) {
+      unlockedEndingsSet.add(activeEnding);
+      unlockedEndings.push(activeEnding);
+    }
+    if (!activeEnding && unlockedEndings.length > 0) {
+      activeEnding = unlockedEndingsSet.has('ending_true_404')
+        ? 'ending_true_404'
+        : unlockedEndingsSet.has('ending_dawn_truth')
+          ? 'ending_dawn_truth'
+          : unlockedEndings[0]!;
+    }
+
     const state: MainStorySaveState = {
       version: 2,
       completedNodeIds,
@@ -281,6 +380,8 @@ export function loadMainStoryState(): MainStorySaveState {
       metCharacterIds: Array.from(metSet),
       finaleTitleUnlocked,
       storyFlags,
+      unlockedEndings,
+      activeEnding,
       collectedCaseClues,
       stance,
       characterTrust,
@@ -359,9 +460,23 @@ export function recordStoryChoiceOutcome(
   const alreadyRecorded = cur.choices[choiceRecordKey] === choice.id;
 
   const nextFlags = new Set(cur.storyFlags);
+  const nextUnlockedEndings = new Set<StoryEndingId>(cur.unlockedEndings);
+  let nextActiveEnding: StoryEndingId | null = cur.activeEnding;
   if (choice.setFlags) {
     for (const f of choice.setFlags) {
-      if (f.trim()) nextFlags.add(f.trim());
+      const trimmed = f.trim();
+      if (!trimmed) continue;
+      if (isStoryEndingId(trimmed)) {
+        // Track all reached endings cumulatively while keeping active worldline mutually exclusive
+        for (const eid of STORY_ENDINGS_CATALOG) {
+          nextFlags.delete(eid.id);
+        }
+        nextFlags.add(trimmed);
+        nextUnlockedEndings.add(trimmed);
+        nextActiveEnding = trimmed;
+      } else {
+        nextFlags.add(trimmed);
+      }
     }
   }
 
@@ -390,6 +505,8 @@ export function recordStoryChoiceOutcome(
       [choiceRecordKey]: choice.id,
     },
     storyFlags: Array.from(nextFlags),
+    unlockedEndings: Array.from(nextUnlockedEndings),
+    activeEnding: nextActiveEnding,
     collectedCaseClues: nextClues,
     stance: nextStance,
     characterTrust: nextTrust,
@@ -983,6 +1100,42 @@ export function drawCanvasQuestBeacon(
 // Dynamic Chapter-Aware Ambient Dialogue Lines for All 7 Core Friends
 // ---------------------------------------------------------------------------
 
+export function resolveActiveStoryEnding(
+  state: MainStorySaveState = loadMainStoryState(),
+): StoryEndingId | null {
+  if (state.activeEnding && isStoryEndingId(state.activeEnding)) {
+    return state.activeEnding;
+  }
+  const flags = new Set(state.storyFlags);
+  if (flags.has('ending_true_404')) return 'ending_true_404';
+  if (flags.has('ending_dawn_truth')) return 'ending_dawn_truth';
+  if (flags.has('ending_eternal_shelter')) return 'ending_eternal_shelter';
+  if (state.unlockedEndings.length > 0) return state.unlockedEndings[0]!;
+  return state.finaleTitleUnlocked ? 'ending_true_404' : null;
+}
+
+/**
+ * Switches the active Grand Finale worldline among already-unlocked endings so players
+ * can experience all 3 sets of 7-friend overworld epilogue dialogues without deleting saves.
+ */
+export function setActiveStoryEnding(endingId: StoryEndingId): MainStorySaveState {
+  const cur = loadMainStoryState();
+  if (!cur.unlockedEndings.includes(endingId)) {
+    return cur;
+  }
+  const nextFlags = new Set(cur.storyFlags);
+  for (const eid of STORY_ENDINGS_CATALOG) {
+    nextFlags.delete(eid.id);
+  }
+  nextFlags.add(endingId);
+  return saveMainStoryState({
+    ...cur,
+    storyFlags: Array.from(nextFlags),
+    activeEnding: endingId,
+    lastUpdatedAt: Date.now(),
+  });
+}
+
 export function getMainStoryFriendLine(
   friendId: string,
   playerName?: string | null,
@@ -993,9 +1146,9 @@ export function getMainStoryFriendLine(
 
   // Grand Finale Completed — Dynamic 3-Ending World Epilogue Lines for All 7 Friends!
   if (!active || state.finaleTitleUnlocked) {
-    const flags = new Set(state.storyFlags);
-    const isDawnTruth = flags.has('ending_dawn_truth');
-    const isEternalShelter = flags.has('ending_eternal_shelter');
+    const activeEnding = resolveActiveStoryEnding(state);
+    const isDawnTruth = activeEnding === 'ending_dawn_truth';
+    const isEternalShelter = activeEnding === 'ending_eternal_shelter';
 
     if (isDawnTruth) {
       const dawnLines: Record<string, string> = {

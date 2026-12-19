@@ -19,6 +19,10 @@ import {
 } from './studioMusicCatalog';
 import type { FurnitureStyleId } from './world';
 import { EDITION } from './editionConfig';
+import {
+  setInstanceAmbientMuted,
+  syncInstanceAmbientVolume,
+} from './instanceAmbientAudio';
 
 export type WorldBgmZone =
   | 'yard'
@@ -664,6 +668,7 @@ class WorldBgmEngine {
     this.muted = Boolean(muted);
     this.savePersistence();
     this.player.setMuted(this.muted, 0.12);
+    setInstanceAmbientMuted(this.muted);
     this.applyNightGain(0.08);
     this.applyAmbienceGain(0.08);
     this.syncNightAmbience();
@@ -708,6 +713,7 @@ class WorldBgmEngine {
     if (!Number.isFinite(vol)) return;
     this.ambienceVolume = clamp(vol, 0, 1);
     this.savePersistence();
+    syncInstanceAmbientVolume(this.ambienceVolume);
     this.applyAmbienceGain(0.06);
     this.syncAmbienceLayer();
     this.emit();

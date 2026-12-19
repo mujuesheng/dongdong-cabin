@@ -203,6 +203,18 @@ interface AmbientVoiceGraph {
   cleanupTimer: number | null;
 }
 
+function readPersistedGlobalMuted(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem('dongdong_world_bgm_v1');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { muted?: unknown } | null;
+    return Boolean(parsed && parsed.muted === true);
+  } catch {
+    return false;
+  }
+}
+
 class InstanceAmbientAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -220,6 +232,7 @@ class InstanceAmbientAudioEngine {
 
   constructor() {
     if (typeof window !== 'undefined') {
+      this.muted = readPersistedGlobalMuted();
       this.userGestureSeen = hasBrowserUserActivation();
       this.bindGestureListeners();
       window.addEventListener('dongdong:sfx-volume-changed', () => {
@@ -347,6 +360,10 @@ class InstanceAmbientAudioEngine {
     return this.desiredId;
   }
 
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
   public setMuted(muted: boolean): void {
     const next = Boolean(muted);
     if (this.muted === next) {
@@ -368,6 +385,9 @@ class InstanceAmbientAudioEngine {
   }
 
   public start(id: InstanceAmbientId, volumeScale?: number): void {
+    if (readPersistedGlobalMuted()) {
+      this.muted = true;
+    }
     if (typeof volumeScale === 'number' && Number.isFinite(volumeScale)) {
       this.volumeScale = clamp(volumeScale, 0, 1.5);
     }
@@ -1466,4 +1486,8 @@ export function unlockInstanceAmbient(): void {
 
 export function getActiveInstanceAmbient(): InstanceAmbientId | null {
   return instanceAmbientAudio.getActiveId();
+}
+
+export function isInstanceAmbientMuted(): boolean {
+  return instanceAmbientAudio.isMuted();
 }

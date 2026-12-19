@@ -13,7 +13,11 @@
 const SYNC_APP_ID = 'dongdong-cabin';
 
 function isManagedSaveKey(key: string): boolean {
-  return key.startsWith('dongdong_') || key.startsWith('furry_town_');
+  return (
+    key.startsWith('dongdong_') ||
+    key.startsWith('furry_town_') ||
+    key.startsWith('lying_flat_bgm_')
+  );
 }
 
 export type SyncCodeFormat = 'DDC1' | 'DDC0';

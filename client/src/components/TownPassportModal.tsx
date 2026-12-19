@@ -47,12 +47,15 @@ import {
   ALL_STORY_NODES,
   MAIN_STORY_CHANGED_EVENT,
   STORY_CAST_COMPENDIUM,
+  STORY_ENDINGS_CATALOG,
   STORY_REGION_ARCS,
   getCurrentActiveStoryNode,
   getStoryNodeStatus,
   isStoryRegionUnlocked,
   loadMainStoryState,
   openMainStoryNode,
+  resolveActiveStoryEnding,
+  setActiveStoryEnding,
   triggerMainStoryWayfindZone,
   type StoryRegionId,
 } from '../lib/mainStoryScript';
@@ -1579,26 +1582,35 @@ export function TownPassportModal({
                   <span className="px-plate !py-0.5 font-mono text-[10px]">
                     奇闻 {gameplaySnapshot.worldLoreState.collectedIds.length}/{WORLD_LORE_EGGS.length}
                   </span>
+                  <span
+                    className={`px-plate !py-0.5 font-mono text-[10px] ${
+                      gameplaySnapshot.storyState.unlockedEndings.length >= STORY_ENDINGS_CATALOG.length
+                        ? '!border-[#b45309] !bg-[#fef3c7] !text-[#78350f]'
+                        : ''
+                    }`}
+                  >
+                    结局 {gameplaySnapshot.storyState.unlockedEndings.length}/{STORY_ENDINGS_CATALOG.length}
+                  </span>
                 </div>
               </div>
 
-              {/* Investigation Stance Compass, Case-File Clues & 3-Ending Record */}
+              {/* Investigation Stance Compass, Case-File Clues & 3-Ending Collector Archive Wall */}
               {(() => {
                 const st = gameplaySnapshot.storyState;
                 const truthPts = st.stance?.truth ?? 0;
                 const shelterPts = st.stance?.shelter ?? 0;
                 const totalPts = Math.max(1, truthPts + shelterPts);
                 const truthPct = Math.round((truthPts / totalPts) * 100);
-                const endingBadge = st.storyFlags.includes('ending_true_404')
-                  ? { label: '真结局 · 共担罪与记忆的第四百零四拍', color: '#b45309' }
-                  : st.storyFlags.includes('ending_dawn_truth')
-                    ? { label: '结局 I · 破晓：直面残缺的真实', color: '#991b1b' }
-                    : st.storyFlags.includes('ending_eternal_shelter')
-                      ? { label: '结局 II · 永昼：续签温柔的谎言', color: '#1e40af' }
-                      : null;
+                const activeEndingId = resolveActiveStoryEnding(st);
+                const activeEndingMeta = STORY_ENDINGS_CATALOG.find((e) => e.id === activeEndingId) ?? null;
+                const canReplayFinale =
+                  st.finaleTitleUnlocked ||
+                  st.completedNodeIds.includes('q06_5') ||
+                  st.completedNodeIds.includes('q06_6');
+                const allThreeEndings = st.unlockedEndings.length >= STORY_ENDINGS_CATALOG.length;
 
                 return (
-                  <div className="mb-3 border-2 border-[#b88246] bg-[#fff8e7] p-2.5">
+                  <div className="mb-3 space-y-2.5 border-2 border-[#b88246] bg-[#fff8e7] p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-[#3b210e]">
                         <PixelUiIcon name="compass" size={12} />
@@ -1610,30 +1622,130 @@ export function TownPassportModal({
                           护住安稳 {shelterPts}
                         </span>
                       </div>
-                      {endingBadge ? (
-                        <span
-                          className="inline-flex items-center gap-1 border border-[#2a170b] px-2 py-0.5 text-[10px] font-black text-[#fffbeb]"
-                          style={{ backgroundColor: endingBadge.color }}
-                        >
-                          <PixelUiIcon name="crown" size={10} />
-                          <span>{endingBadge.label}</span>
-                        </span>
-                      ) : (
-                        <span className="font-mono text-[10px] font-bold text-[#754a26]">
-                          已收录矛盾物证 {st.collectedCaseClues.length} 份
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {allThreeEndings && (
+                          <span className="inline-flex items-center gap-1 border border-[#78350f] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#451a03]">
+                            <PixelUiIcon name="crown" size={10} />
+                            <span>星穹全境见证者 · 3/3</span>
+                          </span>
+                        )}
+                        {activeEndingMeta ? (
+                          <span
+                            className="inline-flex items-center gap-1 border border-[#2a170b] px-2 py-0.5 text-[10px] font-black text-[#fffbeb]"
+                            style={{ backgroundColor: activeEndingMeta.accent }}
+                          >
+                            <PixelUiIcon name="star" size={10} />
+                            <span>当前世界线：{activeEndingMeta.worldlineLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[10px] font-bold text-[#754a26]">
+                            已收录矛盾物证 {st.collectedCaseClues.length} 份
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {(truthPts > 0 || shelterPts > 0) && (
-                      <div className="mt-1.5 flex h-2 w-full overflow-hidden border border-[#2a170b] bg-[#dbeafe]">
+                      <div className="flex h-2 w-full overflow-hidden border border-[#2a170b] bg-[#dbeafe]">
                         <div
                           className="h-full bg-[#b91c1c] transition-all"
                           style={{ width: `${truthPct}%` }}
                         />
                       </div>
                     )}
+
+                    {/* 3-Ending Collector Archive Wall + 1-Click Worldline Switcher */}
+                    <div className="border-t border-dashed border-[#c89454]/70 pt-2">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-[11px] font-black text-[#3b210e]">
+                          <PixelUiIcon name="trophy" size={12} />
+                          <span>
+                            星穹归航 · 三结局档案墙 ({st.unlockedEndings.length}/
+                            {STORY_ENDINGS_CATALOG.length})
+                          </span>
+                        </div>
+                        {canReplayFinale && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              onClose();
+                              openMainStoryNode('q06_6');
+                            }}
+                            className="px-btn px-btn-accent !px-2 !py-0.5 text-[10px]"
+                          >
+                            <PixelUiIcon name="star" size={10} />
+                            <span>重赴终章抉择节点</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid gap-1.5 md:grid-cols-3">
+                        {STORY_ENDINGS_CATALOG.map((endMeta) => {
+                          const unlocked = st.unlockedEndings.includes(endMeta.id);
+                          const isActiveWorldline = unlocked && activeEndingId === endMeta.id;
+                          return (
+                            <div
+                              key={endMeta.id}
+                              className={`flex flex-col justify-between border-2 p-2 text-[10px] transition ${
+                                isActiveWorldline
+                                  ? 'border-[#2a170b] bg-[#fffbeb] shadow-[2px_2px_0_rgba(42,23,11,0.28)]'
+                                  : unlocked
+                                    ? 'border-[#b88246] bg-[#fdf3d7]'
+                                    : 'border-[#c8a26a]/70 bg-[#f6e6c4]/75 opacity-85'
+                              }`}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-1">
+                                  <span
+                                    className="border border-[#2a170b] px-1.5 py-[1px] font-mono text-[9px] font-black"
+                                    style={{
+                                      backgroundColor: unlocked ? endMeta.accent : '#78716c',
+                                      color: '#fffbeb',
+                                    }}
+                                  >
+                                    {endMeta.code}
+                                  </span>
+                                  <span className="font-mono text-[9.5px] font-black text-[#5c3416]">
+                                    {isActiveWorldline ? '当前生效' : unlocked ? '已达成' : '未解锁'}
+                                  </span>
+                                </div>
+                                <div className="mt-1 text-[11px] font-black text-[#3b210e]">
+                                  {unlocked ? endMeta.title : '？？？ · 待见证的终局'}
+                                </div>
+                                <p className="mt-0.5 leading-snug font-medium text-[#5c3416]">
+                                  {unlocked ? endMeta.quote : endMeta.unlockHint}
+                                </p>
+                              </div>
+
+                              {unlocked && (
+                                <div className="mt-1.5 border-t border-[#c89454]/45 pt-1.5">
+                                  {isActiveWorldline ? (
+                                    <div className="inline-flex w-full items-center justify-center gap-1 border border-[#78350f] bg-[#fef3c7] px-1.5 py-0.5 text-[9.5px] font-black text-[#78350f]">
+                                      <PixelUiIcon name="check" size={10} />
+                                      <span>全镇 7 位亲友已同步此线后日谈</span>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundEngine.playClick();
+                                        setActiveStoryEnding(endMeta.id);
+                                      }}
+                                      className="px-btn w-full !py-0.5 text-[9.5px]"
+                                    >
+                                      <span>切换为当前小镇后日谈世界线</span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {st.collectedCaseClues.length > 0 && (
-                      <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                      <div className="grid gap-1.5 border-t border-dashed border-[#c89454]/70 pt-2 sm:grid-cols-2">
                         {st.collectedCaseClues.slice(0, 6).map((clue) => (
                           <div
                             key={clue.id}
