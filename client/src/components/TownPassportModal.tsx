@@ -1562,10 +1562,10 @@ export function TownPassportModal({
                   <PixelUiIcon name="book" size={16} />
                   <div>
                     <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
-                      PAGE 04 · 《星穹归航纪事》六大地区 36 幕主线、支线与奇闻录
+                      PAGE 04 · 《第 404 号完美小镇》六大地区 36 幕主线、案卷与奇闻录
                     </h3>
                     <p className="text-[11px] font-semibold text-[#754a26]">
-                      逐区破雾解谜、逐步结识 23 位伙伴，体验 12 条亲友/地区支线与 12 枚隐藏奇闻彩蛋
+                      拆穿证言矛盾、收集五份 10.14 原始事故卷宗，在「真相」与「守护」之间走向三重终局
                     </p>
                   </div>
                 </div>
@@ -1581,6 +1581,73 @@ export function TownPassportModal({
                   </span>
                 </div>
               </div>
+
+              {/* Investigation Stance Compass, Case-File Clues & 3-Ending Record */}
+              {(() => {
+                const st = gameplaySnapshot.storyState;
+                const truthPts = st.stance?.truth ?? 0;
+                const shelterPts = st.stance?.shelter ?? 0;
+                const totalPts = Math.max(1, truthPts + shelterPts);
+                const truthPct = Math.round((truthPts / totalPts) * 100);
+                const endingBadge = st.storyFlags.includes('ending_true_404')
+                  ? { label: '真结局 · 共担罪与记忆的第四百零四拍', color: '#b45309' }
+                  : st.storyFlags.includes('ending_dawn_truth')
+                    ? { label: '结局 I · 破晓：直面残缺的真实', color: '#991b1b' }
+                    : st.storyFlags.includes('ending_eternal_shelter')
+                      ? { label: '结局 II · 永昼：续签温柔的谎言', color: '#1e40af' }
+                      : null;
+
+                return (
+                  <div className="mb-3 border-2 border-[#b88246] bg-[#fff8e7] p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-[#3b210e]">
+                        <PixelUiIcon name="compass" size={12} />
+                        <span>调查立场天平：</span>
+                        <span className="border border-[#991b1b] bg-[#fee2e2] px-1.5 py-0.5 font-mono text-[10px] text-[#7f1d1d]">
+                          直面真实 {truthPts}
+                        </span>
+                        <span className="border border-[#1e40af] bg-[#dbeafe] px-1.5 py-0.5 font-mono text-[10px] text-[#1e3a8a]">
+                          护住安稳 {shelterPts}
+                        </span>
+                      </div>
+                      {endingBadge ? (
+                        <span
+                          className="inline-flex items-center gap-1 border border-[#2a170b] px-2 py-0.5 text-[10px] font-black text-[#fffbeb]"
+                          style={{ backgroundColor: endingBadge.color }}
+                        >
+                          <PixelUiIcon name="crown" size={10} />
+                          <span>{endingBadge.label}</span>
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[10px] font-bold text-[#754a26]">
+                          已收录矛盾物证 {st.collectedCaseClues.length} 份
+                        </span>
+                      )}
+                    </div>
+                    {(truthPts > 0 || shelterPts > 0) && (
+                      <div className="mt-1.5 flex h-2 w-full overflow-hidden border border-[#2a170b] bg-[#dbeafe]">
+                        <div
+                          className="h-full bg-[#b91c1c] transition-all"
+                          style={{ width: `${truthPct}%` }}
+                        />
+                      </div>
+                    )}
+                    {st.collectedCaseClues.length > 0 && (
+                      <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                        {st.collectedCaseClues.slice(0, 6).map((clue) => (
+                          <div
+                            key={clue.id}
+                            className="border border-[#c8a26a] bg-[#fdf3d7] px-2 py-1 text-[10px] text-[#4a2810]"
+                          >
+                            <div className="font-black text-[#7f1d1d]">◆ {clue.title}</div>
+                            <div className="line-clamp-2 font-medium text-[#5c3416]">{clue.summary}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Sub-Navigation Pills */}
               <div className="mb-3 flex flex-wrap items-center gap-1.5">

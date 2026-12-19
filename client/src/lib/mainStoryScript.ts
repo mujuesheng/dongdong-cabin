@@ -758,7 +758,7 @@ export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorl
   q03_1: { x: 318, y: 272, shortLabel: '珊瑚码头 · 泡泡' },
   q03_2: { x: 174, y: 272, shortLabel: '椰汁吧 · 彩羽' },
   q03_3: { x: 472, y: 272, shortLabel: '珊瑚船坞 · 青壳' },
-  q03_4: { x: 472, y: 272, shortLabel: '断舵血契勘验台' },
+  q03_4: { x: 472, y: 272, shortLabel: '沉船卷宗勘验台' },
   q03_5: { x: 536, y: 274, shortLabel: '星潮幽灵船码头' },
   q03_6: { x: 536, y: 274, shortLabel: '星潮号破晓栈桥' },
   // Region 4: 赤枫古镇
@@ -779,9 +779,9 @@ export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorl
   q06_1: { x: 320, y: 266, shortLabel: '404 动物园正门' },
   q06_2: { x: 320, y: 266, shortLabel: '动物园检票守则碑' },
   q06_3: { x: 320, y: 266, shortLabel: '蓝鲸星海馆入口' },
-  q06_4: { x: 320, y: 282, shortLabel: '夜市星穹决战阵' },
-  q06_5: { x: 356, y: 276, shortLabel: '庭院晨光边界线' },
-  q06_6: { x: 320, y: 282, shortLabel: '夜市归航大祭典' },
+  q06_4: { x: 320, y: 282, shortLabel: '地底道岔隧道口' },
+  q06_5: { x: 356, y: 276, shortLabel: '庭院晨光篱笆线' },
+  q06_6: { x: 320, y: 282, shortLabel: '夜市终审长桌' },
 };
 
 export interface ActiveStoryGroundSpot {

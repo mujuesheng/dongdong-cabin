@@ -626,12 +626,31 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               <PixelUiIcon name={isGrandFinale ? 'crown' : 'check'} size={12} />
               <span>
                 {isGrandFinale
-                  ? '《星穹归航纪事》六大地区 36 幕圆满落幕'
+                  ? completionResult.state.storyFlags.includes('ending_true_404')
+                    ? '真结局 · 共担罪与记忆的第四百零四拍'
+                    : completionResult.state.storyFlags.includes('ending_dawn_truth')
+                      ? '结局 I · 破晓：直面残缺的真实'
+                      : completionResult.state.storyFlags.includes('ending_eternal_shelter')
+                        ? '结局 II · 永昼：续签温柔的谎言'
+                        : '《第 404 号完美小镇》六大地区 36 幕终审落幕'
                   : `${node.code} · 主线推进（${node.order}/36）`}
               </span>
             </div>
 
             <h3 className="text-base font-black text-[#2e1809]">{node.title}</h3>
+            {isGrandFinale && (
+              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-black">
+                <span className="border border-[#991b1b] bg-[#fee2e2] px-2 py-0.5 text-[#7f1d1d]">
+                  直面真实 {completionResult.state.stance.truth}
+                </span>
+                <span className="border border-[#1e40af] bg-[#dbeafe] px-2 py-0.5 text-[#1e3a8a]">
+                  护住安稳 {completionResult.state.stance.shelter}
+                </span>
+                <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
+                  卷宗物证 {completionResult.state.collectedCaseClues.length} 份
+                </span>
+              </div>
+            )}
             <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6b3d1e]">
               {isGrandFinale
                 ? `谢谢你，${playerName || '新旅人'}！五枚星穹锚点全频共振，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
