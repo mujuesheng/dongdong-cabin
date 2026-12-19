@@ -53,6 +53,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FurryDemidovichModalProps {
   open: boolean;
@@ -93,7 +94,7 @@ interface CoinRewardBreakdown {
 
 interface ChapterBossMeta {
   readonly name: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly tagline: string;
   readonly barGradient: string;
   readonly badgeCls: string;
@@ -102,56 +103,56 @@ interface ChapterBossMeta {
 const CHAPTER_BOSS_MAP: Readonly<Record<DemidovichChapterId, ChapterBossMeta>> = {
   ch1: {
     name: 'ε-δ 极限史莱姆王',
-    emoji: '🫧',
+    icon: 'sparkle',
     tagline: '用严密 ε-δ 语言击碎它的弹性护盾！',
     barGradient: 'from-emerald-400 via-teal-400 to-cyan-400',
     badgeCls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
   },
   ch2: {
     name: '莱布尼茨求导魔像',
-    emoji: '🗿',
+    icon: 'shield',
     tagline: '链式法则与高阶导数是它的致命弱点！',
     barGradient: 'from-sky-400 via-blue-400 to-indigo-400',
     badgeCls: 'border-sky-400/50 bg-sky-500/15 text-sky-200',
   },
   ch3: {
     name: '洛必达法则古龙',
-    emoji: '🐉',
+    icon: 'skull',
     tagline: '泰勒展开与中值定理可破除古龙结界！',
     barGradient: 'from-amber-400 via-orange-400 to-rose-400',
     badgeCls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
   },
   ch4: {
     name: '换元积分巨兽',
-    emoji: '🦖',
+    icon: 'dungeon',
     tagline: '分部积分配三角代换，别忘了尾巴 + C！',
     barGradient: 'from-violet-400 via-purple-400 to-fuchsia-400',
     badgeCls: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
   },
   ch5: {
     name: '黎曼和星穹兽',
-    emoji: '🦄',
+    icon: 'star',
     tagline: '牛顿-莱布尼茨公式直击星穹核心！',
     barGradient: 'from-indigo-400 via-sky-400 to-cyan-300',
     badgeCls: 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200',
   },
   ch6: {
     name: '拉格朗日偏导蛛',
-    emoji: '🕷️',
+    icon: 'map',
     tagline: '多元全微分与隐函数求导斩断蛛网！',
     barGradient: 'from-fuchsia-400 via-pink-400 to-rose-400',
     badgeCls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200',
   },
   ch7: {
     name: '格林散度风暴灵',
-    emoji: '🌪️',
+    icon: 'rain',
     tagline: '重积分换序与场论定理平息风暴！',
     barGradient: 'from-teal-400 via-cyan-400 to-sky-400',
     badgeCls: 'border-teal-400/50 bg-teal-500/15 text-teal-200',
   },
   ch8: {
     name: '傅里叶级数幻影',
-    emoji: '👻',
+    icon: 'wand',
     tagline: '审敛判别法与幂级数展开驱散幻影！',
     barGradient: 'from-rose-400 via-amber-400 to-yellow-300',
     badgeCls: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
@@ -174,7 +175,7 @@ function getLocalDateKey(): string {
 function getStudentMathRank(passedCount: number, totalScoreSum: number): {
   level: number;
   title: string;
-  emoji: string;
+  icon: PixelUiIconName;
   badgeCls: string;
 } {
   const level = Math.max(1, Math.floor(totalScoreSum / 140) + 1);
@@ -182,7 +183,7 @@ function getStudentMathRank(passedCount: number, totalScoreSum: number): {
     return {
       level,
       title: '级数宗师',
-      emoji: '👑',
+      icon: 'crown',
       badgeCls: 'border-amber-300/70 bg-amber-500/20 text-amber-100',
     };
   }
@@ -190,7 +191,7 @@ function getStudentMathRank(passedCount: number, totalScoreSum: number): {
     return {
       level,
       title: '积分骑士',
-      emoji: '⚔️',
+      icon: 'sword',
       badgeCls: 'border-violet-400/60 bg-violet-500/20 text-violet-100',
     };
   }
@@ -198,14 +199,14 @@ function getStudentMathRank(passedCount: number, totalScoreSum: number): {
     return {
       level,
       title: '极限猎手',
-      emoji: '🎯',
+      icon: 'bow',
       badgeCls: 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100',
     };
   }
   return {
     level,
     title: '微积分萌新',
-    emoji: '🌱',
+    icon: 'star',
     badgeCls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-100',
   };
 }
@@ -606,7 +607,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         if (nextStreak >= 2 && (isFirstPass || (isDistinctFromPrevPass && prevRepeatCount < REPEAT_PRACTICE_DAILY_LIMIT))) {
           const streakCoin = 5 * Math.min(nextStreak, 6);
           rewardItems.push({
-            label: `🔥 ${nextStreak}连胜加成`,
+            label: `✦ ${nextStreak}连胜加成`,
             amount: streakCoin,
           });
         }
@@ -745,13 +746,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       }
       if (report.grade === 'S') {
         return {
-          text: `太神啦！S 级 ${report.totalScore} 分暴击斩杀「${chapterBoss.name}」！数学分析之神降临～✨`,
+          text: `太神啦！S 级 ${report.totalScore} 分暴击斩杀「${chapterBoss.name}」！数学分析之神降临～✦`,
           cls: 'border-amber-300/65 bg-amber-400/15 text-amber-100',
         };
       }
       if (report.grade === 'A') {
         return {
-          text: `超棒！A 级高分通关！推导清晰漂亮，继续把连胜火焰叠上去吧～🔥`,
+          text: `超棒！A 级高分通关！推导清晰漂亮，继续把连胜叠上去吧～★`,
           cls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-100',
         };
       }
@@ -762,7 +763,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         };
       }
       return {
-        text: '稳稳过关啦！看看评分清单补全细节，下次直接冲 S 级满分领 +10 🍯 奖励～',
+        text: '稳稳过关啦！看看评分清单补全细节，下次直接冲 S 级满分领 +10 蜂蜜币奖励～',
         cls: 'border-sky-400/45 bg-sky-500/12 text-sky-100',
       };
     }
@@ -780,7 +781,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     }
     if (currentDraft.trim().length >= 20) {
       return {
-        text: '写得超认真！公式越来越工整啦，准备好就按 Ctrl+Enter 暴击 Boss 吧～✨',
+        text: '写得超认真！公式越来越工整啦，准备好就按 Ctrl+Enter 暴击 Boss 吧～✦',
         cls: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-100',
       };
     }
@@ -791,7 +792,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       };
     }
     return {
-      text: `${chapterBoss.emoji} 「${chapterBoss.name}」挡在前方！${chapterBoss.tagline}`,
+      text: `◆ 「${chapterBoss.name}」挡在前方！${chapterBoss.tagline}`,
       cls: 'border-indigo-400/40 bg-indigo-500/10 text-slate-200',
     };
   })();
@@ -799,11 +800,11 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3.5 [@media(max-height:540px)]:p-1"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
       onClick={onClose}
     >
       <div
-        className="px-modal relative h-[94dvh] max-h-[94dvh] w-full max-w-[1340px] bg-[#0b1020] text-slate-100"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1360px] bg-[#0b1020] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi-particle celebration overlay */}
@@ -813,9 +814,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           className="pointer-events-none absolute inset-0 z-40 h-full w-full"
         />
 
-        {/* ============================ TOP HEADER ============================ */}
-        <div className="px-modal-head relative z-20 flex-wrap gap-2 px-4 py-2.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* ============================ TOP HEADER (COMPACT SINGLE-LINE) ============================ */}
+        <div className="px-modal-head relative z-20 shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-3.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -831,57 +832,54 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <PanelLeftOpen className="h-4 w-4" />
               )}
             </button>
-            <div className="flex h-9 w-9 [@media(max-height:540px)]:h-7 [@media(max-height:540px)]:w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl [@media(max-height:540px)]:text-base">
-              📐
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+              <PixelUiIcon name="book" size={15} />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base [@media(max-height:540px)]:text-xs font-black tracking-wide text-[var(--px-head-fg)] truncate">
-                  吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅
-                </h2>
-                <span className="px-badge hidden md:inline-flex items-center gap-1 text-[10px]">
-                  {character.nickname || '东东'} 的数分自习室
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] [@media(max-height:540px)]:text-[10px] text-slate-300/90 flex-wrap">
-                <span>
-                  全 8 章 60 题经典精编 · 已通关{' '}
-                  <strong className="text-emerald-300">{totalPassedCount}</strong> /{' '}
-                  {DEMIDOVICH_PROBLEMS.length}
-                </span>
-                <span className="hidden sm:inline text-slate-500">|</span>
-                <span className="hidden sm:inline text-amber-200/90">
-                  {aiConfig.mode === 'ai'
-                    ? `🤖 外部 AI：${AI_PROVIDER_PRESETS[aiConfig.provider].label}`
-                    : '⚡ 本地符号数值引擎（免配置离线可用）'}
-                </span>
-              </div>
-            </div>
+            <h2
+              className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-[15px]"
+              title="吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅"
+            >
+              吉米多维奇数学分析
+            </h2>
+            <span className="hidden md:inline-flex shrink-0 items-center gap-1 border border-emerald-400/40 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+              <span>已通</span>
+              <strong className="text-emerald-300">{totalPassedCount}</strong>
+              <span>/{DEMIDOVICH_PROBLEMS.length}</span>
+            </span>
+            <span className="hidden xl:inline-flex [[data-px-fullscreen=true]_&]:lg:inline-flex shrink-0 items-center gap-1 border border-amber-400/35 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+              {aiConfig.mode === 'ai'
+                ? `✦ ${AI_PROVIDER_PRESETS[aiConfig.provider].label}`
+                : '◆ 本地符号引擎'}
+            </span>
+            <span className="px-badge hidden 2xl:inline-flex [[data-px-fullscreen=true]_&]:xl:inline-flex shrink-0 items-center gap-1 text-[10px] whitespace-nowrap">
+              <PixelUiIcon name="paw" size={12} />
+              <span>{character.nickname || '东东'}</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Student Math Rank & Streak Pill */}
             <div
-              className={`inline-flex items-center gap-1.5 border-2 px-2 py-1 text-[11px] font-black ${mathRank.badgeCls}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 border-2 px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${mathRank.badgeCls}`}
               title={`数学分析段位：Lv.${mathRank.level} ${mathRank.title} · 历史最高连胜 ${progress.bestStreak ?? 0} 题`}
             >
-              <span>{mathRank.emoji}</span>
-              <span>
+              <PixelUiIcon name={mathRank.icon} size={13} />
+              <span className="hidden sm:inline">
                 Lv.{mathRank.level} {mathRank.title}
               </span>
-              <span className="text-white/30">|</span>
+              <span className="hidden sm:inline text-white/30">|</span>
               <span className="inline-flex items-center gap-0.5 text-amber-200">
                 <Flame className="h-3 w-3 text-orange-400" />
-                连胜 {currentStreak} 题
+                {currentStreak}连胜
               </span>
             </div>
 
             {/* Honey Coins Badge */}
             <div
-              className="px-plate text-xs text-amber-200"
-              title="首通 +15~35🍯 · S级 +10🍯 · 连胜 +5~30🍯 · 每日首通 +15🍯 · 复习 +4🍯"
+              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200 whitespace-nowrap"
+              title="首通 +15~35 蜂蜜币 · S级 +10 · 连胜 +5~30 · 每日首通 +15 · 复习 +4"
             >
-              <span>🍯</span>
+              <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
             </div>
 
@@ -893,14 +891,17 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   soundEngine.playClick();
                   setSettingsOpen((v) => !v);
                 }}
-                className={`px-btn text-xs ${settingsOpen || aiConfig.mode === 'ai' ? 'px-btn-accent' : ''}`}
+                className={`px-btn text-xs whitespace-nowrap ${settingsOpen || aiConfig.mode === 'ai' ? 'px-btn-accent' : ''}`}
               >
                 <Settings2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">AI 评阅引擎</span>
+                <span className="hidden sm:inline">AI 引擎</span>
               </button>
 
               {settingsOpen && (
-                <div className="px-modal absolute right-0 top-11 z-50 w-[330px] sm:w-[370px] bg-[#0f162b] p-4">
+                <div
+                  data-no-fullscreen="true"
+                  className="px-modal absolute right-0 top-10 z-50 w-[330px] sm:w-[370px] bg-[#0f162b] p-4"
+                >
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-1.5 text-xs font-black text-cyan-200">
                       <Bot className="h-4 w-4" />
@@ -1050,9 +1051,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         <div className="flex flex-1 min-h-0 overflow-hidden">
           {/* ---------------- LEFT SIDEBAR: PROBLEM NAVIGATOR ---------------- */}
           {sidebarOpen && (
-            <aside className="flex w-[290px] sm:w-[320px] shrink-0 flex-col border-r-2 border-[var(--px-ink)] bg-[#0e1427]">
+            <aside className="flex w-[264px] xl:w-[288px] [[data-px-fullscreen=true]_&]:w-[310px] [[data-px-fullscreen=true]_&]:xl:w-[340px] shrink-0 flex-col border-r-2 border-[var(--px-ink)] bg-[#0e1427]">
               {/* Search + Filters */}
-              <div className="space-y-2 border-b-2 border-[var(--px-ink)] p-3">
+              <div className="space-y-1.5 border-b-2 border-[var(--px-ink)] p-2.5 [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:p-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <input
@@ -1060,7 +1061,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜题号 № / 标题 / 考点标签..."
-                    className="w-full border-2 border-slate-700 bg-slate-950 py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-amber-400"
+                    className="w-full border-2 border-slate-700 bg-slate-950 py-1 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-amber-400 [[data-px-fullscreen=true]_&]:py-1.5"
                   />
                 </div>
 
@@ -1152,7 +1153,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* Scrollable Problem List */}
-              <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+              <div className="flex-1 overflow-y-auto p-1.5 space-y-1 [[data-px-fullscreen=true]_&]:p-2 [[data-px-fullscreen=true]_&]:space-y-1.5">
                 {filteredProblems.length === 0 ? (
                   <div className="border-2 border-slate-800 bg-slate-900 p-4 text-center text-xs text-slate-400">
                     当前筛选条件下没有题目，试试清空搜索词或切换筛选状态。
@@ -1166,7 +1167,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         key={p.id}
                         type="button"
                         onClick={() => selectProblem(p.id)}
-                        className={`w-full border-2 p-2.5 text-left transition cursor-pointer ${
+                        className={`w-full border-2 p-2 text-left transition cursor-pointer [[data-px-fullscreen=true]_&]:p-2.5 ${
                           active
                             ? 'border-amber-400 bg-[#2b1a08]'
                             : 'border-slate-800 bg-slate-900 hover:border-slate-600 hover:bg-slate-800'
@@ -1210,13 +1211,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           )}
 
           {/* ---------------- RIGHT WORKSPACE ---------------- */}
-          <main className="flex-1 overflow-y-auto p-3 sm:p-4 [@media(max-height:540px)]:p-2 space-y-3 [@media(max-height:540px)]:space-y-2 bg-[#0b1020]">
+          <main className="flex-1 overflow-y-auto p-2.5 sm:p-3 [@media(max-height:540px)]:p-2 space-y-2.5 [@media(max-height:540px)]:space-y-2 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&]:space-y-3.5 bg-[#0b1020]">
             {/* 0. Chapter Calculus Boss HP Bar + Furry Study Coach */}
-            <section className="px-card px-3.5 py-2.5 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5 space-y-2 [@media(max-height:540px)]:space-y-1.5">
+            <section className="px-card px-3 py-1.5 space-y-1 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2.5 [[data-px-fullscreen=true]_&]:space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-slate-950 text-lg [@media(max-height:540px)]:text-sm">
-                    {chapterBoss.emoji}
+                  <div className="flex h-6 w-6 [[data-px-fullscreen=true]_&]:h-7 [[data-px-fullscreen=true]_&]:w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-slate-950">
+                    <PixelUiIcon name={chapterBoss.icon} size={15} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -1231,15 +1232,18 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       {report !== null ? (
                         bossCritKill ? (
                           <span className="inline-flex items-center gap-1 border border-amber-300 bg-[#362208] px-2 py-0.5 text-[10px] font-black text-amber-200 animate-pulse">
-                            ⚔️ 暴击斩杀！
+                            <PixelUiIcon name="sword" size={11} />
+                            <span>暴击斩杀！</span>
                           </span>
                         ) : report.totalScore > 0 ? (
                           <span className="inline-flex items-center gap-1 border border-sky-400 bg-[#0d2438] px-2 py-0.5 text-[10px] font-black text-sky-200">
-                            💥 造成 {report.totalScore} 伤害！
+                            <PixelUiIcon name="sparkle" size={11} />
+                            <span>造成 {report.totalScore} 伤害！</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 border border-rose-400 bg-[#361119] px-2 py-0.5 text-[10px] font-bold text-rose-200">
-                            🛡️ Boss 护盾未破
+                            <PixelUiIcon name="shield" size={11} />
+                            <span>Boss 护盾未破</span>
                           </span>
                         )
                       ) : currentRecord?.passed ? (
@@ -1252,7 +1256,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
 
                 {/* Boss HP Gauge */}
-                <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[210px]">
+                <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[200px] [[data-px-fullscreen=true]_&]:sm:min-w-[240px]">
                   <span className="text-[10px] font-black uppercase tracking-wider text-rose-300 shrink-0">
                     BOSS HP
                   </span>
@@ -1274,20 +1278,21 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* Encouraging Furry Study Coach Bubble */}
               <div
-                className={`flex items-center gap-2 border-2 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors ${coachState.cls}`}
+                className={`flex items-center gap-2 border-2 px-2 py-1 text-[11px] sm:text-xs font-semibold transition-colors [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5 ${coachState.cls}`}
               >
                 <span className="inline-flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-slate-950 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
-                  🦊 陪学小福瑞
+                  <PixelUiIcon name="paw" size={11} />
+                  <span>陪学小福瑞</span>
                 </span>
                 <span className="truncate">{coachState.text}</span>
               </div>
             </section>
 
             {/* 1. Problem Statement Card */}
-            <section className="px-card bg-[#11172e] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="border-2 border-amber-400/75 bg-[#362208] px-2.5 py-0.5 font-mono text-xs font-black text-amber-200">
+            <section className="px-card bg-[#11172e] p-3 [[data-px-fullscreen=true]_&]:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="border-2 border-amber-400/75 bg-[#362208] px-2 py-0.5 font-mono text-xs font-black text-amber-200">
                     {currentProblem.number}
                   </span>
                   <span className="border border-indigo-400/60 bg-indigo-950 px-2 py-0.5 text-[11px] font-bold text-indigo-200">
@@ -1298,13 +1303,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   </span>
                   <span
                     className="inline-flex items-center gap-0.5 border border-amber-400/50 bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-amber-300"
-                    title={`难度 ${currentProblem.difficulty}/5 · 首通奖励 +${rewardCoinsForDifficulty(currentProblem.difficulty)} 🍯`}
+                    title={`难度 ${currentProblem.difficulty}/5 · 首通奖励 +${rewardCoinsForDifficulty(currentProblem.difficulty)} 蜂蜜币`}
                   >
                     {Array.from({ length: currentProblem.difficulty }).map((_, i) => (
                       <Star key={i} className="h-3 w-3 fill-amber-300 text-amber-300" />
                     ))}
-                    <span className="ml-1 text-[10px] text-amber-200/90">
-                      +{rewardCoinsForDifficulty(currentProblem.difficulty)}🍯
+                    <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] text-amber-200/90">
+                      +{rewardCoinsForDifficulty(currentProblem.difficulty)}
+                      <PixelUiIcon name="honey" size={11} />
                     </span>
                   </span>
                 </div>
@@ -1329,7 +1335,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
               </div>
 
-              <h3 className="text-base sm:text-lg font-black text-white mb-2 flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm sm:text-base [[data-px-fullscreen=true]_&]:text-lg font-black text-white mb-1.5 flex items-center gap-2 flex-wrap">
                 <span>{currentProblem.title}</span>
                 {currentRecord?.passed && (
                   <span className="inline-flex items-center gap-1 bg-emerald-950 border border-emerald-400 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200">
@@ -1340,12 +1346,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* KaTeX Rendered Problem Statement */}
               <div
-                className="border-2 border-slate-700 bg-slate-950 px-4 py-3 text-sm sm:text-[15px] leading-relaxed text-slate-100"
+                className="border-2 border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm sm:text-[15px] leading-relaxed text-slate-100 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-3.5"
                 dangerouslySetInnerHTML={{ __html: statementRendered.html }}
               />
 
               {/* Tags + Hint Toggle */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:mt-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {currentProblem.tags.map((tag) => (
                     <span
@@ -1382,7 +1388,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             </section>
 
             {/* 2. LaTeX Quick Formula Keypad + Editor + Real-time Preview */}
-            <section className="px-card bg-[#10172c] p-3.5 space-y-2.5">
+            <section className="px-card bg-[#10172c] p-2.5 sm:p-3 space-y-2 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&]:space-y-2.5">
               {/* Toolbar Header */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1476,14 +1482,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* 24-Key LaTeX Quick Formula Keypad */}
-              <div className="flex flex-wrap gap-1 border-2 border-slate-800 bg-slate-950 p-2">
+              <div className="flex flex-wrap gap-1 border-2 border-slate-800 bg-slate-950 p-1.5 [[data-px-fullscreen=true]_&]:p-2">
                 {LATEX_SNIPPETS.map((sn) => (
                   <button
                     key={sn.label}
                     type="button"
                     onClick={() => insertSnippet(sn)}
                     title={sn.title}
-                    className="border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-[11px] font-bold text-slate-200 hover:border-amber-400 hover:bg-[#362208] hover:text-amber-200 transition cursor-pointer"
+                    className="border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-200 hover:border-amber-400 hover:bg-[#362208] hover:text-amber-200 transition cursor-pointer [[data-px-fullscreen=true]_&]:px-2 [[data-px-fullscreen=true]_&]:py-1"
                   >
                     {sn.label}
                   </button>
@@ -1492,7 +1498,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* Split Editor + Live KaTeX Preview */}
               <div
-                className={`grid gap-3 ${
+                className={`grid gap-2.5 [[data-px-fullscreen=true]_&]:gap-4 ${
                   editorMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
                 }`}
               >
@@ -1502,20 +1508,20 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       ref={textareaRef}
                       value={currentDraft}
                       onChange={(e) => updateDraft(e.target.value)}
-                      rows={8}
+                      rows={6}
                       spellCheck={false}
                       placeholder={
                         currentProblem.kind === 'proof'
                           ? '在此输入你的证明步骤与 LaTeX 公式（例如：设 $g(x)=...$，由罗尔定理得...）'
                           : '在此输入你的推导步骤与最终结论（建议用 \\boxed{...} 框出最终结果，例如：$$\\lim_{x\\to 0}... = \\boxed{\\frac{1}{2}}$$）'
                       }
-                      className="min-h-[190px] [@media(max-height:540px)]:min-h-[115px] w-full flex-1 resize-y border-2 border-slate-700 bg-slate-950 p-3 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400"
+                      className="min-h-[150px] [@media(max-height:540px)]:min-h-[110px] [[data-px-fullscreen=true]_&]:min-h-[280px] [[data-px-fullscreen=true]_&]:text-sm w-full flex-1 resize-y border-2 border-slate-700 bg-slate-950 p-2.5 sm:p-3 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400"
                     />
                   </div>
                 )}
 
                 {editorMode !== 'edit' && (
-                  <div className="flex flex-col min-h-[190px] [@media(max-height:540px)]:min-h-[115px] border-2 border-slate-700 bg-[#0c1226] p-3">
+                  <div className="flex flex-col min-h-[150px] [@media(max-height:540px)]:min-h-[110px] [[data-px-fullscreen=true]_&]:min-h-[280px] border-2 border-slate-700 bg-[#0c1226] p-2.5 sm:p-3">
                     <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 pb-1 text-[10px] font-bold text-slate-400">
                       <span>实时 KaTeX 渲染预览</span>
                       <span>
@@ -1524,7 +1530,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     </div>
                     {currentDraft.trim().length === 0 ? (
                       <div className="flex flex-1 items-center justify-center text-xs text-slate-500">
-                        在左侧输入 LaTeX 或点击上方快捷公式按键，此处将实时渲染数学排版 ✨
+                        在左侧输入 LaTeX 或点击上方快捷公式按键，此处将实时渲染数学排版 ✦
                       </div>
                     ) : (
                       <div
@@ -1537,16 +1543,16 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* Action Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     disabled={grading}
                     onClick={() => void handleGrade()}
-                    className="px-btn px-btn-accent disabled:opacity-60 px-4 py-2 text-xs sm:text-sm"
+                    className="px-btn px-btn-accent disabled:opacity-60 px-3.5 py-1.5 text-xs sm:text-sm [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2"
                   >
                     <Bot className="h-4 w-4" />
-                    <span>{grading ? 'AI 正在深度评阅中...' : '🤖 AI 自动评阅'}</span>
+                    <span>{grading ? 'AI 正在深度评阅中...' : 'AI 自动评阅'}</span>
                     <span className="hidden sm:inline bg-slate-950/20 px-1.5 py-0.5 text-[10px] font-bold">
                       Ctrl+Enter
                     </span>
@@ -1558,7 +1564,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       soundEngine.playClick();
                       setShowSolution((v) => !v);
                     }}
-                    className={`px-btn px-3.5 py-2 text-xs ${showSolution ? 'px-btn-accent' : ''}`}
+                    className={`px-btn px-3 py-1.5 text-xs [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2 ${showSolution ? 'px-btn-accent' : ''}`}
                   >
                     <BookOpen className="h-3.5 w-3.5" />
                     <span>{showSolution ? '收起标准分步解析' : '查看标准分步解析'}</span>
@@ -1568,7 +1574,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <button
                   type="button"
                   onClick={() => handleStepProblem(1)}
-                  className="px-btn px-3.5 py-2 text-xs"
+                  className="px-btn px-3 py-1.5 text-xs [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2"
                 >
                   <span>挑战下一题</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -1579,7 +1585,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             {/* 3. AI Grading Report Card */}
             {report && (
               <section
-                className={`border-2 p-4 space-y-3.5 ${
+                className={`border-2 p-3 sm:p-4 space-y-3 ${
                   report.passed
                     ? 'border-emerald-400 bg-[#0d1f26]'
                     : 'border-amber-400 bg-[#1f1924]'
@@ -1591,10 +1597,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-amber-100">
                         <Trophy className="h-4 w-4 text-amber-300 animate-bounce" />
-                        <span>+{coinReward.total} 🍯 已存入全镇钱包！</span>
+                        <span className="inline-flex items-center gap-1">
+                          +{coinReward.total} <PixelUiIcon name="honey" size={13} /> 已存入全镇钱包！
+                        </span>
                       </span>
-                      <span className="px-plate text-[11px] text-amber-200">
-                        全镇余额：{honeyCoins} 🍯
+                      <span className="px-plate inline-flex items-center gap-1 text-[11px] text-amber-200">
+                        <span>全镇余额：{honeyCoins}</span>
+                        <PixelUiIcon name="honey" size={12} />
                       </span>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -1604,7 +1613,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           className="inline-flex items-center gap-1 border border-amber-300/60 bg-slate-950 px-2 py-0.5 text-[10px] font-extrabold text-amber-200"
                         >
                           <span>{item.label}</span>
-                          <span className="text-yellow-300">+{item.amount} 🍯</span>
+                          <span className="inline-flex items-center gap-0.5 text-yellow-300">
+                            +{item.amount}
+                            <PixelUiIcon name="honey" size={11} />
+                          </span>
                         </span>
                       ))}
                     </div>
@@ -1728,8 +1740,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 {/* Step-by-Step Rubric Checklist + Suggestions */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                   <div className="border-2 border-slate-800 bg-slate-950 p-3 space-y-1.5">
-                    <div className="text-xs font-extrabold text-slate-200 mb-1">
-                      📋 关键步骤评分清单
+                    <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-200">
+                      <PixelUiIcon name="notes" size={13} />
+                      <span>关键步骤评分清单</span>
                     </div>
                     {report.stepResults.map((sr, idx) => (
                       <div
@@ -1754,8 +1767,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   </div>
 
                   <div className="border-2 border-slate-800 bg-slate-950 p-3 space-y-1.5">
-                    <div className="text-xs font-extrabold text-amber-200 mb-1">
-                      💡 教授改进建议
+                    <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>教授改进建议</span>
                     </div>
                     <ul className="space-y-1.5 text-xs leading-relaxed text-slate-200">
                       {report.suggestions.map((sug, idx) => (

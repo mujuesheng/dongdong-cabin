@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import {
-  DAILY_GRAND_CHEST_REWARD,
+  DAILY_LOOP_COMBO_TIERS,
+  DAILY_LOOP_PILLAR_LABELS,
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  claimDailyLoopComboBonus,
+  getDailyLoopStreakSummary,
+  type DailyLoopPillarId,
+  type DailyLoopStreakSummary,
+} from '../lib/townGameplayLoop';
+import {
   claimDailyGrandChest,
   claimDailyQuest,
+  getDailyQuestBonusBreakdown,
   loadDailyQuestBoard,
   type DailyQuestAction,
   type DailyQuestBoardState,
+  type DailyQuestBonusBreakdown,
   type DailyQuestMetricKey,
   type DailyQuestStatus,
 } from '../lib/townQuests';
@@ -32,6 +42,20 @@ interface RewardToast {
 
 const WEEKDAY_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
 
+const DAILY_LOOP_PILLARS: readonly {
+  readonly id: DailyLoopPillarId;
+  readonly icon: PixelUiIconName;
+}[] = [
+  { id: 'fishing', icon: 'compass' },
+  { id: 'cooking', icon: 'sun' },
+  { id: 'flower', icon: 'spring' },
+  { id: 'friend_gift', icon: 'heart' },
+  { id: 'dungeon', icon: 'sword' },
+  { id: 'arcade', icon: 'arcade' },
+  { id: 'explore', icon: 'map' },
+  { id: 'daily_quest', icon: 'notes' },
+] as const;
+
 function formatDateLabel(dateKey: string): string {
   const parts = dateKey.split('-').map((n) => Number(n));
   if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
@@ -40,7 +64,7 @@ function formatDateLabel(dateKey: string): string {
   const [y, m, d] = parts;
   const dt = new Date(y, m - 1, d);
   const weekday = WEEKDAY_ZH[dt.getDay()] ?? '';
-  return `${y}年${String(m).padStart(2, '0')}月${String(d).padStart(2, '0')}日 · ${weekday}`;
+  return `${String(m).padStart(2, '0')}月${String(d).padStart(2, '0')}日 · ${weekday}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -59,8 +83,8 @@ function QuestPixelBadge({
   return (
     <svg
       viewBox="0 0 16 16"
-      width={36}
-      height={36}
+      width={30}
+      height={30}
       shapeRendering="crispEdges"
       className="shrink-0"
       style={{ opacity: dim }}
@@ -191,8 +215,8 @@ function PixelGrandChestSvg({
   return (
     <svg
       viewBox="0 0 20 20"
-      width={48}
-      height={48}
+      width={40}
+      height={40}
       shapeRendering="crispEdges"
       className="shrink-0"
       aria-hidden="true"
@@ -260,6 +284,12 @@ export function DailyQuestsModal({
   const [board, setBoard] = useState<DailyQuestBoardState>(() =>
     loadDailyQuestBoard()
   );
+  const [loopSummary, setLoopSummary] = useState<DailyLoopStreakSummary>(() =>
+    getDailyLoopStreakSummary()
+  );
+  const [bonusBreakdown, setBonusBreakdown] = useState<DailyQuestBonusBreakdown>(() =>
+    getDailyQuestBonusBreakdown()
+  );
   const [honeyCoins, setHoneyCoins] = useState<number>(() =>
     getTownHoneyCoins()
   );
@@ -271,6 +301,8 @@ export function DailyQuestsModal({
 
   const refreshBoard = useCallback(() => {
     setBoard(loadDailyQuestBoard());
+    setLoopSummary(getDailyLoopStreakSummary());
+    setBonusBreakdown(getDailyQuestBonusBreakdown());
     setHoneyCoins(getTownHoneyCoins());
   }, []);
 
@@ -301,10 +333,12 @@ export function DailyQuestsModal({
     window.addEventListener('storage', handleSync);
     window.addEventListener('focus', handleSync);
     window.addEventListener('dongdong:coins-changed', handleSync);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleSync);
     return () => {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('focus', handleSync);
       window.removeEventListener('dongdong:coins-changed', handleSync);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleSync);
       clearTransientTimers();
     };
   }, [open, refreshBoard, clearTransientTimers]);
@@ -364,6 +398,8 @@ export function DailyQuestsModal({
       if (!res.ok || !res.quest) return;
       soundEngine.playSecretUnlock();
       setBoard(res.board);
+      setLoopSummary(getDailyLoopStreakSummary());
+      setBonusBreakdown(getDailyQuestBonusBreakdown());
       setHoneyCoins(res.coinsTotal);
       flashCard(res.quest.id);
       showToast(`已领取「${res.quest.title}」悬赏`, res.coinsEarned, false);
@@ -376,10 +412,31 @@ export function DailyQuestsModal({
     if (!res.ok) return;
     soundEngine.playSecretUnlock();
     setBoard(res.board);
+    setLoopSummary(getDailyLoopStreakSummary());
+    setBonusBreakdown(getDailyQuestBonusBreakdown());
     setHoneyCoins(res.coinsTotal);
     flashCard('__grand_chest__');
     showToast('今日全勤大满贯宝箱已开启！', res.coinsEarned, true);
   }, [flashCard, showToast]);
+
+  const handleClaimComboTier = useCallback(
+    (requiredPillars: number) => {
+      const res = claimDailyLoopComboBonus(requiredPillars);
+      if (!res.ok || !res.tier) return;
+      soundEngine.playSecretUnlock();
+      setLoopSummary(res.summary);
+      setBonusBreakdown(getDailyQuestBonusBreakdown());
+      setBoard(loadDailyQuestBoard());
+      setHoneyCoins(res.coinsTotal);
+      flashCard(`__combo_${res.tier.requiredPillars}__`);
+      showToast(
+        `已领取「${res.tier.title}」连击赏金`,
+        res.coinsEarned,
+        res.tier.requiredPillars >= 5
+      );
+    },
+    [flashCard, showToast]
+  );
 
   const handleGoComplete = useCallback(
     (quest: DailyQuestStatus) => {
@@ -401,12 +458,33 @@ export function DailyQuestsModal({
     [board.date]
   );
 
-  const totalDailyCoinPool = useMemo(
-    () =>
-      board.quests.reduce((sum, q) => sum + q.def.rewardCoins, 0) +
-      DAILY_GRAND_CHEST_REWARD,
-    [board.quests]
+  const totalReadyCount =
+    board.readyToClaimCount + loopSummary.claimableTiers.length;
+
+  const todayPillarSet = useMemo(
+    () => new Set<DailyLoopPillarId>(loopSummary.todayPillars),
+    [loopSummary.todayPillars]
   );
+
+  const bonusPct = Math.max(0, Math.round((bonusBreakdown.totalMult - 1) * 100));
+
+  const bonusBreakdownTooltip = useMemo(() => {
+    const parts: string[] = [];
+    if (bonusBreakdown.friendPerkMult > 1) {
+      parts.push(`萧羽羁绊 +${Math.round((bonusBreakdown.friendPerkMult - 1) * 100)}%`);
+    }
+    if (bonusBreakdown.prosperityMult > 1) {
+      parts.push(`庭院喷泉 +${Math.round((bonusBreakdown.prosperityMult - 1) * 100)}%`);
+    }
+    if (bonusBreakdown.streakMult > 1) {
+      parts.push(
+        `连环 ${bonusBreakdown.streakDays} 天 +${Math.round((bonusBreakdown.streakMult - 1) * 100)}%`
+      );
+    }
+    return parts.length > 0
+      ? `悬赏与宝箱实时加成：${parts.join(' · ')}`
+      : '连续每日活跃、升级萧羽羁绊或建造喷泉可叠加悬赏收益加成';
+  }, [bonusBreakdown]);
 
   const grandChestState: 'locked' | 'ready' | 'claimed' = board.grandChestClaimed
     ? 'claimed'
@@ -424,7 +502,7 @@ export function DailyQuestsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2.5"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇每日悬赏任务板' : '东东小镇每日悬赏任务板'}
@@ -436,49 +514,43 @@ export function DailyQuestsModal({
       }}
     >
       {/* Handcrafted 16-Bit Warm-Oak Guild Notice Board Window */}
-      <div className="px-modal max-h-[92vh] w-full max-w-3xl">
-        {/* ==================== Guild Wooden Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2.5">
-          {/* Title Plaque */}
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
-              <PixelUiIcon name="notes" size={20} />
+      <div className="px-modal max-h-[96dvh] w-full max-w-4xl">
+        {/* ==================== Single-line Guild Wooden Header ==================== */}
+        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="notes" size={16} />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 每日悬赏任务板
-                </h2>
-                {board.readyToClaimCount > 0 && (
-                  <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[10px] font-black text-[#381e0c]">
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>{board.readyToClaimCount} 项可领取</span>
-                  </span>
-                )}
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#fde59c]">
-                <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="clock" size={12} />
-                  <span>{formattedDate}</span>
-                </span>
-                <span className="hidden opacity-60 sm:inline">•</span>
-                <span className="hidden items-center gap-1 sm:inline-flex">
-                  <span>今日悬赏池最高</span>
-                  <strong className="font-black text-[#fff3c4]">
-                    +{totalDailyCoinPool}
-                  </strong>
-                  <PixelUiIcon name="honey" size={12} />
-                </span>
-              </div>
-            </div>
+            <h2 className="truncate text-sm font-black tracking-wide sm:text-[15px]">
+              {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 每日悬赏任务板
+            </h2>
+            <span className="hidden shrink-0 items-center gap-1 border border-[#2a170b]/60 bg-[#3a1f0f]/80 px-1.5 py-0.5 text-[10px] font-bold text-[#fde59c] md:inline-flex">
+              <PixelUiIcon name="clock" size={11} />
+              <span>{formattedDate}</span>
+            </span>
+            {totalReadyCount > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black text-[#381e0c]">
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>{totalReadyCount} 项可领</span>
+              </span>
+            )}
           </div>
 
-          {/* Wallet & Close */}
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="px-plate relative text-xs sm:text-sm">
-              <PixelUiIcon name="honey" size={15} />
+          {/* Bonus Chip, Wallet & Close */}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {bonusPct > 0 && (
+              <span
+                title={bonusBreakdownTooltip}
+                className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#14532d] px-1.5 py-0.5 text-[10px] font-black text-[#dcfce7] sm:inline-flex"
+              >
+                <PixelUiIcon name="star" size={11} />
+                <span>赏金 +{bonusPct}%</span>
+              </span>
+            )}
+            <div className="px-plate relative py-0.5 text-xs">
+              <PixelUiIcon name="honey" size={14} />
               <div className="flex items-baseline gap-1">
-                <span className="text-[10px] font-bold opacity-85">蜜罐币</span>
+                <span className="hidden text-[10px] font-bold opacity-85 sm:inline">蜜罐币</span>
                 <span className="font-black tabular-nums">
                   {honeyCoins.toLocaleString()}
                 </span>
@@ -510,7 +582,7 @@ export function DailyQuestsModal({
 
         {/* ==================== Warm-Oak Corkboard Bounty Surface ==================== */}
         <div
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 text-[#3b210e] sm:px-5 sm:py-5"
+          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3 py-2.5 text-[#3b210e] sm:px-4 sm:py-3"
           style={{
             backgroundColor: '#e9ce9c',
             backgroundImage:
@@ -522,35 +594,131 @@ export function DailyQuestsModal({
           {toast && (
             <div
               key={toast.id}
-              className="px-card !bg-[#fae094] flex items-center justify-between gap-2 px-3.5 py-2 text-xs font-black text-[#381e0c] sm:text-sm"
+              className="px-card !bg-[#fae094] flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-black text-[#381e0c]"
             >
               <span className="flex items-center gap-1.5">
-                <PixelUiIcon name={toast.isGrand ? 'crown' : 'sparkle'} size={15} />
+                <PixelUiIcon name={toast.isGrand ? 'crown' : 'sparkle'} size={14} />
                 <span>{toast.title}</span>
               </span>
-              <span className="px-plate shrink-0 text-xs">
+              <span className="px-plate shrink-0 py-0.5 text-xs">
                 <span>+{toast.coins}</span>
-                <PixelUiIcon name="honey" size={12} />
+                <PixelUiIcon name="honey" size={11} />
               </span>
             </div>
           )}
 
-          {/* Guild Notice Sub-ribbon */}
-          <div className="px-plate flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-bold">
-              <PixelUiIcon name="guide" size={14} />
-              <span>
-                今日随机张贴 <strong className="font-black text-[#fff3c4]">4 份</strong>{' '}
-                居民悬赏委托，次日 00:00 自动刷新换新！
-              </span>
-            </span>
-            <span className="font-black tabular-nums text-[#fff3c4]">
-              已领奖 {board.claimedCount} / {board.quests.length}
-            </span>
-          </div>
+          {/* ==================== 小镇日常连击条 (Daily Loop Streak & 2/3/5-Pillar Combo) ==================== */}
+          <section
+            aria-label="小镇日常连击条"
+            className="border-2 border-[#2a170b] bg-[#462410] px-3 py-2 text-[#fde59c] shadow-[inset_0_0_0_1px_#b87c47,3px_3px_0_0_rgba(10,6,4,0.38)]"
+          >
+            {/* Row 1: Streak Badge + Combo Counter + 1-Click 2/3/5-Pillar Reward Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[11px] font-black text-[#381e0c]">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>
+                    {loopSummary.streakDays > 0
+                      ? `连环 ${loopSummary.streakDays} 天`
+                      : '连环待点亮'}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 border border-[#b87c47] bg-[#2e170b] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#fff3c4]">
+                  <PixelUiIcon name="sparkle" size={11} />
+                  <span>今日 {loopSummary.comboCount} / {DAILY_LOOP_PILLARS.length} 环</span>
+                </span>
+                <span
+                  title={bonusBreakdownTooltip}
+                  className="hidden text-[11px] font-semibold text-[#fde59c]/90 lg:inline"
+                >
+                  {bonusPct > 0
+                    ? `连击/羁绊加成 +${bonusPct}% · 串联不同日常领叠加赏金`
+                    : '完成 2 / 3 / 5 项不同日常可领额外蜜罐币'}
+                </span>
+              </div>
+
+              {/* 2 / 3 / 5-Pillar Combo Tier Claim Chips */}
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {DAILY_LOOP_COMBO_TIERS.map((tier) => {
+                  const isClaimed = loopSummary.claimedTiers.includes(tier.requiredPillars);
+                  const isClaimable =
+                    !isClaimed && loopSummary.comboCount >= tier.requiredPillars;
+                  const isFlashing = recentClaimId === `__combo_${tier.requiredPillars}__`;
+                  const scaledBonus = Math.round(
+                    tier.bonusCoins * loopSummary.effectiveDailyMult
+                  );
+
+                  if (isClaimed) {
+                    return (
+                      <span
+                        key={tier.requiredPillars}
+                        title={`${tier.title}：今日已领取`}
+                        className={`inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#166534] ${
+                          isFlashing ? 'scale-105' : ''
+                        }`}
+                      >
+                        <PixelUiIcon name="check" size={11} />
+                        <span>{tier.requiredPillars}项已领</span>
+                      </span>
+                    );
+                  }
+
+                  if (isClaimable) {
+                    return (
+                      <button
+                        key={tier.requiredPillars}
+                        type="button"
+                        onClick={() => handleClaimComboTier(tier.requiredPillars)}
+                        title={tier.desc}
+                        className="px-btn px-btn-accent min-h-0 px-2 py-0.5 text-[10px]"
+                      >
+                        <PixelUiIcon name="chest" size={11} />
+                        <span>领{tier.requiredPillars}项 +{scaledBonus}</span>
+                        <PixelUiIcon name="honey" size={10} />
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <span
+                      key={tier.requiredPillars}
+                      title={`${tier.title}（还差 ${Math.max(1, tier.requiredPillars - loopSummary.comboCount)} 项）：${tier.desc}`}
+                      className="inline-flex items-center gap-1 border border-[#8f5c30] bg-[#2e170b]/90 px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#e6c79c]"
+                    >
+                      <PixelUiIcon name="lock" size={10} />
+                      <span>{tier.requiredPillars}项 +{scaledBonus}</span>
+                      <PixelUiIcon name="honey" size={10} />
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Row 2: 8 Daily Loop Pillars Live Tracker */}
+            <div className="mt-1.5 grid grid-cols-4 gap-1 sm:grid-cols-8">
+              {DAILY_LOOP_PILLARS.map((pillar) => {
+                const done = todayPillarSet.has(pillar.id);
+                const label = DAILY_LOOP_PILLAR_LABELS[pillar.id];
+                return (
+                  <div
+                    key={pillar.id}
+                    title={done ? `${label}：今日已点亮` : `${label}：今日尚未完成`}
+                    className={`flex items-center justify-center gap-1 border px-1 py-0.5 text-[10px] font-black transition-colors ${
+                      done
+                        ? 'border-[#2a170b] bg-[#248f55] text-[#fffbeb] shadow-[inset_0_1px_0_#86efac]'
+                        : 'border-[#6b3d1e] bg-[#2e170b]/75 text-[#c7a174]'
+                    }`}
+                  >
+                    <PixelUiIcon name={done ? 'check' : pillar.icon} size={10} />
+                    <span className="truncate">{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           {/* 4 Illustrated Parchment Bounty Slips */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {board.quests.map((quest, idx) => {
               const isFlashing = recentClaimId === quest.id;
               const isClaimable = quest.claimable;
@@ -559,7 +727,7 @@ export function DailyQuestsModal({
               return (
                 <article
                   key={quest.id}
-                  className={`px-card relative flex min-w-0 flex-col justify-between p-3.5 transition-transform sm:p-4 ${
+                  className={`px-card relative flex min-w-0 flex-col justify-between p-2.5 transition-transform sm:p-3 ${
                     isFlashing
                       ? '!bg-[#fae094] scale-[1.01]'
                       : isClaimable
@@ -571,7 +739,7 @@ export function DailyQuestsModal({
                 >
                   {/* Top Center Pixel Push-Pin */}
                   <span
-                    className="pointer-events-none absolute -top-2 left-1/2 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center border-2 border-[#2a170b]"
+                    className="pointer-events-none absolute -top-1.5 left-1/2 flex h-3 w-3 -translate-x-1/2 items-center justify-center border-2 border-[#2a170b]"
                     style={{
                       backgroundColor: isClaimed
                         ? '#248f55'
@@ -582,15 +750,15 @@ export function DailyQuestsModal({
                             : '#8b5a2b',
                     }}
                   >
-                    <span className="h-1 w-1 bg-white/80" />
+                    <span className="h-0.5 w-0.5 bg-white/80" />
                   </span>
 
                   {/* Top Row: Pixel Illustration + Title + Reward Wax Pill */}
                   <div>
-                    <div className="mt-1 flex items-start justify-between gap-2.5">
-                      <div className="flex min-w-0 items-start gap-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start gap-2">
                         <div
-                          className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#2a170b]"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b]"
                           style={{
                             backgroundColor: isClaimed
                               ? '#dcfce7'
@@ -606,13 +774,13 @@ export function DailyQuestsModal({
                         </div>
 
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b]/45 bg-[#f6e6c4] px-1.5 py-0.5 text-[11px] font-black text-[#593318]">
-                              <PixelUiIcon name="paw" size={11} />
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="inline-flex items-center gap-1 border border-[#2a170b]/45 bg-[#f6e6c4] px-1.5 py-[1px] text-[10px] font-black text-[#593318]">
+                              <PixelUiIcon name="paw" size={10} />
                               <span>{quest.def.requester}</span>
                             </span>
                           </div>
-                          <h3 className="mt-1 text-sm font-black leading-snug text-[#2a170b] sm:text-[15px]">
+                          <h3 className="mt-0.5 truncate text-xs font-black leading-snug text-[#2a170b] sm:text-sm">
                             {quest.def.title}
                           </h3>
                         </div>
@@ -620,35 +788,35 @@ export function DailyQuestsModal({
 
                       {/* Honey Coin Bounty Tag */}
                       <span
-                        className={`inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] px-2 py-1 text-xs font-black tabular-nums ${
+                        className={`inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-xs font-black tabular-nums ${
                           isClaimed
                             ? 'bg-[#dcfce7] text-[#166534]'
                             : 'bg-[#fae094] text-[#381e0c]'
                         }`}
                       >
                         <span>+{quest.def.rewardCoins}</span>
-                        <PixelUiIcon name="honey" size={12} />
+                        <PixelUiIcon name="honey" size={11} />
                       </span>
                     </div>
 
                     {/* Parchment Description */}
-                    <p className="mt-2 text-xs font-semibold leading-relaxed text-[#593318]">
+                    <p className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-snug text-[#593318]">
                       {quest.def.desc}
                     </p>
                   </div>
 
                   {/* Progress Bar & Action Footer */}
-                  <div className="mt-3 border-t-2 border-dashed border-[#ba8447] pt-2.5">
-                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">
+                  <div className="mt-2 border-t-2 border-dashed border-[#ba8447] pt-2">
+                    <div className="mb-1 flex items-center justify-between text-[10px] font-black">
                       <span className="inline-flex items-center gap-1 text-[#593318]">
                         {isClaimed ? (
                           <>
-                            <PixelUiIcon name="check" size={12} />
+                            <PixelUiIcon name="check" size={11} />
                             <span>悬赏已完成</span>
                           </>
                         ) : isClaimable ? (
                           <>
-                            <PixelUiIcon name="sparkle" size={12} />
+                            <PixelUiIcon name="sparkle" size={11} />
                             <span>目标达成，快领赏金！</span>
                           </>
                         ) : (
@@ -667,7 +835,7 @@ export function DailyQuestsModal({
                     </div>
 
                     {/* Crisp 16-Bit Segmented Pixel Progress Bar */}
-                    <div className="px-bar h-3 w-full">
+                    <div className="px-bar h-2.5 w-full">
                       <div
                         className="px-bar-fill transition-all duration-500 ease-out"
                         style={{
@@ -682,30 +850,30 @@ export function DailyQuestsModal({
                     </div>
 
                     {/* Dynamic Action Button */}
-                    <div className="mt-3">
+                    <div className="mt-2">
                       {isClaimed ? (
-                        <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-3 py-2 text-xs font-black text-[#166534]">
-                          <PixelUiIcon name="check" size={14} />
+                        <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-2.5 py-1 text-xs font-black text-[#166534]">
+                          <PixelUiIcon name="check" size={13} />
                           <span>已盖章领奖 (+{quest.def.rewardCoins})</span>
-                          <PixelUiIcon name="honey" size={12} />
+                          <PixelUiIcon name="honey" size={11} />
                         </div>
                       ) : isClaimable ? (
                         <button
                           type="button"
                           onClick={() => handleClaimQuest(quest.id)}
-                          className="px-btn px-btn-accent w-full px-3 py-2 text-xs sm:text-sm"
+                          className="px-btn px-btn-accent min-h-0 w-full px-2.5 py-1 text-xs"
                         >
-                          <PixelUiIcon name="chest" size={14} />
+                          <PixelUiIcon name="chest" size={13} />
                           <span>领取 +{quest.def.rewardCoins}</span>
-                          <PixelUiIcon name="honey" size={13} />
+                          <PixelUiIcon name="honey" size={12} />
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={() => handleGoComplete(quest)}
-                          className="px-btn w-full px-3 py-2 text-xs"
+                          className="px-btn min-h-0 w-full px-2.5 py-1 text-xs"
                         >
-                          <PixelUiIcon name="compass" size={14} />
+                          <PixelUiIcon name="compass" size={13} />
                           <span>立即前往 · {quest.def.jumpLabel}</span>
                         </button>
                       )}
@@ -716,9 +884,9 @@ export function DailyQuestsModal({
             })}
           </div>
 
-          {/* ==================== 今日全勤大满贯宝箱 (+60 蜜罐币) ==================== */}
+          {/* ==================== 今日全勤大满贯宝箱 ==================== */}
           <div
-            className={`border-[3px] border-[#2a170b] p-4 transition-colors ${
+            className={`border-[3px] border-[#2a170b] px-3 py-2.5 transition-colors ${
               recentClaimId === '__grand_chest__' || grandChestState === 'ready'
                 ? 'bg-[#6b3d1e] text-[#fff4d6] shadow-[inset_0_0_0_2px_#f6cf70,4px_4px_0_0_rgba(10,6,4,0.5)]'
                 : grandChestState === 'claimed'
@@ -726,11 +894,11 @@ export function DailyQuestsModal({
                   : 'bg-[#462410] text-[#fde59c] shadow-[inset_0_0_0_2px_#b87c47,4px_4px_0_0_rgba(10,6,4,0.45)]'
             }`}
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
               {/* Pixel Chest Emblem + Info */}
-              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div
-                  className={`flex h-16 w-16 shrink-0 items-center justify-center border-2 border-[#2a170b] ${
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#2a170b] ${
                     grandChestState === 'ready'
                       ? 'bg-[#fae094]'
                       : grandChestState === 'claimed'
@@ -743,27 +911,30 @@ export function DailyQuestsModal({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#fff4d6] sm:text-base">
-                      <PixelUiIcon name="crown" size={16} />
+                    <h3 className="flex items-center gap-1.5 text-xs font-black text-[#fff4d6] sm:text-sm">
+                      <PixelUiIcon name="crown" size={14} />
                       <span>今日全勤大满贯宝箱</span>
                     </h3>
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-xs font-black tabular-nums text-[#381e0c]">
-                      <span>+{DAILY_GRAND_CHEST_REWARD}</span>
-                      <PixelUiIcon name="honey" size={12} />
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-[1px] text-[11px] font-black tabular-nums text-[#381e0c]">
+                      <span>+{board.grandChestReward}</span>
+                      <PixelUiIcon name="honey" size={11} />
+                    </span>
+                    <span className="text-[10px] font-semibold text-[#fde59c]/85">
+                      次日 00:00 换新
                     </span>
                   </div>
 
-                  <p className="mt-0.5 text-xs font-semibold text-[#fde59c]">
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-[#fde59c]">
                     {grandChestState === 'claimed'
-                      ? '太棒啦！今日 4 份居民悬赏全部圆满收官，大满贯宝藏已入袋！'
+                      ? '今日 4 份居民悬赏全部圆满收官，大满贯宝藏已入袋！'
                       : grandChestState === 'ready'
-                        ? `全勤达成！金色大满贯宝箱已解锁，点击右侧按钮立即领走 +${DAILY_GRAND_CHEST_REWARD} 蜜罐币！`
+                        ? `全勤达成！点击右侧按钮立即领走 +${board.grandChestReward} 蜜罐币！`
                         : `领取全部 ${board.quests.length} 份今日悬赏即可开启（还差 ${Math.max(0, board.quests.length - board.claimedCount)} 份）`}
                   </p>
 
                   {/* 4-Step Segmented Pixel Progress Bar */}
-                  <div className="mt-2.5 flex items-center gap-2.5">
-                    <div className="px-bar h-3.5 flex-1">
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="px-bar h-2.5 flex-1">
                       <div
                         className="px-bar-fill transition-all duration-500 ease-out"
                         style={{
@@ -773,7 +944,7 @@ export function DailyQuestsModal({
                         }}
                       />
                     </div>
-                    <span className="shrink-0 text-xs font-black tabular-nums text-[#fff3c4]">
+                    <span className="shrink-0 text-[11px] font-black tabular-nums text-[#fff3c4]">
                       {board.claimedCount} / {board.quests.length}
                     </span>
                   </div>
@@ -781,25 +952,25 @@ export function DailyQuestsModal({
               </div>
 
               {/* Right Claim / Status Action */}
-              <div className="shrink-0 sm:w-48">
+              <div className="shrink-0 sm:w-44">
                 {grandChestState === 'claimed' ? (
-                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-3.5 py-2.5 text-xs font-black text-[#166534]">
-                    <PixelUiIcon name="check" size={14} />
+                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-3 py-1.5 text-xs font-black text-[#166534]">
+                    <PixelUiIcon name="check" size={13} />
                     <span>今日全勤已领奖</span>
                   </div>
                 ) : grandChestState === 'ready' ? (
                   <button
                     type="button"
                     onClick={handleClaimGrandChest}
-                    className="px-btn px-btn-accent w-full px-4 py-2.5 text-xs sm:text-sm"
+                    className="px-btn px-btn-accent min-h-0 w-full px-3 py-1.5 text-xs"
                   >
-                    <PixelUiIcon name="crown" size={15} />
-                    <span>领取 +{DAILY_GRAND_CHEST_REWARD}</span>
-                    <PixelUiIcon name="honey" size={13} />
+                    <PixelUiIcon name="crown" size={14} />
+                    <span>领取 +{board.grandChestReward}</span>
+                    <PixelUiIcon name="honey" size={12} />
                   </button>
                 ) : (
-                  <div className="px-plate flex w-full items-center justify-center gap-1.5 px-3 py-2.5 text-xs">
-                    <PixelUiIcon name="lock" size={13} />
+                  <div className="px-plate flex w-full items-center justify-center gap-1.5 px-3 py-1.5 text-xs">
+                    <PixelUiIcon name="lock" size={12} />
                     <span>全勤进度 {board.claimedCount}/{board.quests.length}</span>
                   </div>
                 )}

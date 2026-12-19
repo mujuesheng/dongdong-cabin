@@ -25,7 +25,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { type CharacterConfig } from '../lib/character';
 import {
   LEETCODE_CATEGORIES,
   LEETCODE_HOT_100,
@@ -44,6 +44,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FurryLeetCode100ModalProps {
   open: boolean;
@@ -77,7 +78,7 @@ interface CoinRewardBreakdown {
 
 interface AlgoBossMeta {
   readonly name: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly tagline: string;
   readonly barGradient: string;
   readonly badgeCls: string;
@@ -102,105 +103,105 @@ const AI_REVIEW_BONUS_COIN = 2;
 const ALGO_BOSS_MAP: Readonly<Record<LeetCodeCategoryId, AlgoBossMeta>> = {
   hash: {
     name: '哈希表幻影',
-    emoji: '👾',
+    icon: 'cube3d',
     tagline: '用 O(1) 哈希映射锁定它的真身！',
     barGradient: 'from-cyan-400 via-sky-400 to-blue-400',
     badgeCls: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
   },
   'two-pointers': {
     name: '双指针剑客',
-    emoji: '⚔️',
+    icon: 'sword',
     tagline: '左右指针夹击破防，一剑封喉！',
     barGradient: 'from-emerald-400 via-teal-400 to-cyan-400',
     badgeCls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
   },
   'sliding-window': {
     name: '滑窗迷宫兽',
-    emoji: '🪟',
+    icon: 'compass',
     tagline: '精准扩张收缩窗口，把复杂度压到 O(n)！',
     barGradient: 'from-sky-400 via-indigo-400 to-violet-400',
     badgeCls: 'border-sky-400/50 bg-sky-500/15 text-sky-200',
   },
   substring: {
     name: '前缀和切片魔',
-    emoji: '✂️',
+    icon: 'notes',
     tagline: '前缀和配单调队列，瞬间切开子串护甲！',
     barGradient: 'from-violet-400 via-purple-400 to-fuchsia-400',
     badgeCls: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
   },
   array: {
     name: '区间吞噬泰坦',
-    emoji: '🦾',
+    icon: 'shield',
     tagline: '区间排序合并与原地标记克制它的重甲！',
     barGradient: 'from-amber-400 via-orange-400 to-yellow-300',
     badgeCls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
   },
   matrix: {
     name: '螺旋矩阵魔方',
-    emoji: '🧊',
+    icon: 'cube3d',
     tagline: '严控四边界与原地转置，拆解它的阵型！',
     barGradient: 'from-blue-400 via-cyan-400 to-teal-300',
     badgeCls: 'border-blue-400/50 bg-blue-500/15 text-blue-200',
   },
   'linked-list': {
     name: '链表蛇妖',
-    emoji: '🐍',
+    icon: 'dungeon',
     tagline: '哑节点配快慢指针，绝不迷失在环路里！',
     barGradient: 'from-lime-400 via-emerald-400 to-green-400',
     badgeCls: 'border-lime-400/50 bg-lime-500/15 text-lime-200',
   },
   'binary-tree': {
     name: '二叉树树精',
-    emoji: '🌳',
+    icon: 'spring',
     tagline: '前中后序递归与层序 BFS 直捣树心！',
     barGradient: 'from-green-400 via-emerald-400 to-teal-400',
     badgeCls: 'border-green-400/50 bg-green-500/15 text-green-200',
   },
   graph: {
     name: '图论暗影蛛',
-    emoji: '🕷️',
+    icon: 'map',
     tagline: 'DFS 染色与拓扑入度斩断暗影蛛网！',
     barGradient: 'from-fuchsia-400 via-purple-400 to-indigo-400',
     badgeCls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200',
   },
   backtracking: {
     name: '回溯九尾狐',
-    emoji: '🦊',
+    icon: 'paw',
     tagline: '做好路径选择与剪枝，看穿它的九尾分身！',
     barGradient: 'from-rose-400 via-orange-400 to-amber-300',
     badgeCls: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
   },
   'binary-search': {
     name: '二分狙击手',
-    emoji: '🎯',
+    icon: 'bow',
     tagline: '盯紧开闭区间边界，O(log n) 精准反杀！',
     barGradient: 'from-red-400 via-rose-400 to-amber-400',
     badgeCls: 'border-red-400/50 bg-red-500/15 text-red-200',
   },
   stack: {
     name: '单调栈魔像',
-    emoji: '🗼',
+    icon: 'hall',
     tagline: '善用栈顶单调性，一层层推倒高塔！',
     barGradient: 'from-indigo-400 via-blue-400 to-cyan-400',
     badgeCls: 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200',
   },
   heap: {
     name: '对顶堆狮鹫',
-    emoji: '🦅',
+    icon: 'crown',
     tagline: '优先队列维护 Top-K，压制空中霸主！',
     barGradient: 'from-yellow-400 via-amber-400 to-orange-400',
     badgeCls: 'border-yellow-400/50 bg-yellow-500/15 text-yellow-200',
   },
   'greedy-dp': {
     name: '动态规划终焉龙',
-    emoji: '🐉',
+    icon: 'skull',
     tagline: '列出状态转移方程，一击贯穿终焉龙鳞！',
     barGradient: 'from-rose-500 via-fuchsia-500 to-amber-400',
     badgeCls: 'border-rose-400/55 bg-rose-500/15 text-rose-200',
   },
   'multi-dp-trick': {
     name: '位运算虚空领主',
-    emoji: '🌌',
+    icon: 'wand',
     tagline: '二维 DP 与异或位技巧可撕裂虚空结界！',
     barGradient: 'from-purple-500 via-indigo-400 to-cyan-400',
     badgeCls: 'border-purple-400/55 bg-purple-500/15 text-purple-200',
@@ -218,7 +219,7 @@ function getLocalDateKey(): string {
 function getGeekRank(easyDone: number, medDone: number, hardDone: number): {
   level: number;
   title: string;
-  emoji: string;
+  icon: PixelUiIconName;
   badgeCls: string;
 } {
   const totalDone = easyDone + medDone + hardDone;
@@ -228,7 +229,7 @@ function getGeekRank(easyDone: number, medDone: number, hardDone: number): {
     return {
       level,
       title: '红名战神',
-      emoji: '👑',
+      icon: 'crown',
       badgeCls: 'border-rose-400/70 bg-rose-500/20 text-rose-100',
     };
   }
@@ -236,7 +237,7 @@ function getGeekRank(easyDone: number, medDone: number, hardDone: number): {
     return {
       level,
       title: '刷题达人',
-      emoji: '⚡',
+      icon: 'sparkle',
       badgeCls: 'border-amber-400/65 bg-amber-500/20 text-amber-100',
     };
   }
@@ -244,14 +245,14 @@ function getGeekRank(easyDone: number, medDone: number, hardDone: number): {
     return {
       level,
       title: '算法学徒',
-      emoji: '🔧',
+      icon: 'settings',
       badgeCls: 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100',
     };
   }
   return {
     level,
     title: '编程萌新',
-    emoji: '🌱',
+    icon: 'star',
     badgeCls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-100',
   };
 }
@@ -391,11 +392,6 @@ export function FurryLeetCode100Modal({
   saveRef.current = save;
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
-
-  const speciesEmoji = useMemo(
-    () => SPECIES_OPTIONS.find((s) => s.id === character.species)?.emoji ?? '🦊',
-    [character.species],
-  );
 
   const solvedSet = useMemo(() => new Set(save.solvedIds), [save.solvedIds]);
   const starredSet = useMemo(() => new Set(save.starredIds), [save.starredIds]);
@@ -603,7 +599,7 @@ export function FurryLeetCode100Modal({
       ) {
         const streakCoin = 4 * Math.min(nextStreak, 6);
         rewardItems.push({
-          label: `🔥 ${nextStreak}连胜加成`,
+          label: `✦ ${nextStreak}连胜加成`,
           amount: streakCoin,
         });
       }
@@ -760,10 +756,10 @@ export function FurryLeetCode100Modal({
       };
     }
     if (lastCoachEvent === 'review' && aiReview) {
-      const bonusNote = reviewCoinReward ? `（AI 点评首领 +${reviewCoinReward} 🍯 已入账！）` : '';
+      const bonusNote = reviewCoinReward ? `（AI 点评首领 +${reviewCoinReward} 蜂蜜币已入账！）` : '';
       return aiReview.score >= 85
         ? {
-            text: `代码漂亮得像教科书！AI 评分 ${aiReview.score} 分，大厂面试稳稳拿捏～✨${bonusNote}`,
+            text: `代码漂亮得像教科书！AI 评分 ${aiReview.score} 分，大厂面试稳稳拿捏～✦${bonusNote}`,
             cls: 'border-amber-300/60 bg-amber-400/15 text-amber-100',
           }
         : {
@@ -775,7 +771,7 @@ export function FurryLeetCode100Modal({
       if (judgeResult.status === 'AC') {
         const ms = Math.max(1, judgeResult.runtimeMs);
         return {
-          text: `太强啦！${ms}ms 秒杀！算法之神降临！${acStreak >= 2 ? `🔥 已达成 ${acStreak} 连胜！` : '继续向下一只 Boss 进发吧～'}`,
+          text: `太强啦！${ms}ms 秒杀！算法之神降临！${acStreak >= 2 ? `★ 已达成 ${acStreak} 连胜！` : '继续向下一只 Boss 进发吧～'}`,
           cls: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100',
         };
       }
@@ -798,7 +794,7 @@ export function FurryLeetCode100Modal({
     }
     if (nonJsNotice) {
       return {
-        text: 'C++/Python 练习也能点「AI 代码点评」领 +2 🍯 奖励哦，或者切回 JS 秒跑沙箱！',
+        text: 'C++/Python 练习也能点「AI 代码点评」领 +2 蜂蜜币奖励哦，或者切回 JS 秒跑沙箱！',
         cls: 'border-amber-400/45 bg-amber-500/12 text-amber-100',
       };
     }
@@ -809,7 +805,7 @@ export function FurryLeetCode100Modal({
       };
     }
     return {
-      text: `${algoBoss.emoji} 「${algoBoss.name}」正在守关！${algoBoss.tagline}`,
+      text: `◆ 「${algoBoss.name}」正在守关！${algoBoss.tagline}`,
       cls: 'border-cyan-400/35 bg-cyan-500/10 text-slate-200',
     };
   })();
@@ -817,7 +813,7 @@ export function FurryLeetCode100Modal({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0c1022]">
       {/* Search + Filters */}
-      <div className="space-y-2 border-b-2 border-[var(--px-ink)] p-3">
+      <div className="space-y-1.5 border-b-2 border-[var(--px-ink)] p-2.5 [[data-px-fullscreen=true]_&]:space-y-2 [[data-px-fullscreen=true]_&]:p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
@@ -825,7 +821,7 @@ export function FurryLeetCode100Modal({
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="搜索 #题号 / 标题 / 专题..."
-            className="w-full border-2 border-slate-700 bg-slate-900 py-1.5 pl-8 pr-7 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            className="w-full border-2 border-slate-700 bg-slate-900 py-1 pl-8 pr-7 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none [[data-px-fullscreen=true]_&]:py-1.5"
           />
           {searchText && (
             <button
@@ -842,9 +838,9 @@ export function FurryLeetCode100Modal({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value as 'all' | LeetCodeCategoryId)}
-          className="w-full border-2 border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-cyan-400 focus:outline-none"
+          className="w-full border-2 border-slate-700 bg-slate-900 px-2 py-1 text-xs font-semibold text-slate-200 focus:border-cyan-400 focus:outline-none [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5"
         >
-          <option value="all">📚 全部分类（15 大专题 · 100 题）</option>
+          <option value="all">◆ 全部分类（15 大专题 · 100 题）</option>
           {LEETCODE_CATEGORIES.map((cat) => {
             const totalInCat = LEETCODE_HOT_100.filter((p) => p.categoryId === cat.id).length;
             const doneInCat = LEETCODE_HOT_100.filter(
@@ -852,7 +848,7 @@ export function FurryLeetCode100Modal({
             ).length;
             return (
               <option key={cat.id} value={cat.id}>
-                {cat.emoji} {cat.name} ({doneInCat}/{totalInCat})
+                ◆ {cat.name} ({doneInCat}/{totalInCat})
               </option>
             );
           })}
@@ -868,7 +864,7 @@ export function FurryLeetCode100Modal({
                 key={d}
                 type="button"
                 onClick={() => setDiffFilter(d)}
-                className={`border px-1.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                className={`border px-1.5 py-0.5 text-[11px] font-bold transition cursor-pointer [[data-px-fullscreen=true]_&]:py-1 ${
                   active
                     ? 'border-cyan-400 bg-[#0d2a3d] text-cyan-200'
                     : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600 hover:text-slate-200'
@@ -896,7 +892,7 @@ export function FurryLeetCode100Modal({
                 key={s.id}
                 type="button"
                 onClick={() => setStatusFilter(s.id)}
-                className={`border px-1.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                className={`border px-1.5 py-0.5 text-[11px] font-bold transition cursor-pointer [[data-px-fullscreen=true]_&]:py-1 ${
                   active
                     ? 'border-amber-400 bg-[#362208] text-amber-200'
                     : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600 hover:text-slate-200'
@@ -915,10 +911,11 @@ export function FurryLeetCode100Modal({
       </div>
 
       {/* Problem List */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-2 space-y-1">
+      <div className="min-h-0 flex-1 overflow-y-auto p-1.5 space-y-1 [[data-px-fullscreen=true]_&]:p-2">
         {filteredProblems.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500">
-            没有匹配条件的题目，试着清空筛选条件吧 🐾
+          <div className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-xs text-slate-500">
+            <PixelUiIcon name="paw" size={16} />
+            <span>没有匹配条件的题目，试着清空筛选条件吧</span>
           </div>
         ) : (
           filteredProblems.map((p) => {
@@ -929,7 +926,7 @@ export function FurryLeetCode100Modal({
             return (
               <div
                 key={p.id}
-                className={`group flex items-center gap-1.5 border-2 px-2 py-1.5 transition ${
+                className={`group flex items-center gap-1.5 border-2 px-2 py-1 transition [[data-px-fullscreen=true]_&]:py-1.5 ${
                   active
                     ? 'border-cyan-400 bg-[#0d2a3d] text-white'
                     : 'border-slate-800 bg-slate-900 text-slate-200 hover:border-slate-700 hover:bg-slate-800'
@@ -988,18 +985,18 @@ export function FurryLeetCode100Modal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3 [@media(max-height:540px)]:p-1"
+      className="fixed inset-0 z-[65] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
       onClick={onClose}
     >
       <div
-        className="px-modal relative h-[94dvh] max-h-[94dvh] w-full max-w-[1440px] bg-[#0b0f1e] text-slate-100"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1440px] bg-[#0b0f1e] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
-        {/* ==================== TOP BAR ==================== */}
-        <div className="px-modal-head flex-wrap gap-2 px-3 py-2.5 sm:px-4 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
-          <div className="flex items-center gap-2 min-w-0">
+        {/* ==================== TOP BAR (COMPACT SINGLE-LINE) ==================== */}
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-3.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setSidebarOpenMobile((v) => !v)}
@@ -1008,55 +1005,49 @@ export function FurryLeetCode100Modal({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="flex h-8 w-8 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-lg [@media(max-height:540px)]:text-sm">
-              💻
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+              <PixelUiIcon name="keyboard" size={15} />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base [@media(max-height:540px)]:text-xs">
-                  力扣热题 100 · 在线刷题与自动判题工坊
-                </h2>
-                <span className="px-badge hidden md:inline-flex items-center gap-1 text-[10px]">
-                  {speciesEmoji} {character.nickname || '算法挑战者'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] [@media(max-height:540px)]:text-[10px] text-slate-300 flex-wrap">
-                <span className="font-extrabold text-cyan-200">
-                  已通过 {stats.totalDone} / {stats.total}
-                </span>
-                <span className="hidden sm:inline text-slate-600">|</span>
-                <span className="hidden sm:inline text-emerald-300 font-semibold">
-                  简单 {stats.easyDone}/{stats.easyTotal}
-                </span>
-                <span className="hidden sm:inline text-amber-300 font-semibold">
-                  中等 {stats.medDone}/{stats.medTotal}
-                </span>
-                <span className="hidden sm:inline text-rose-300 font-semibold">
-                  困难 {stats.hardDone}/{stats.hardTotal}
-                </span>
-              </div>
-            </div>
+            <h2
+              className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-[15px]"
+              title="力扣热题 100 · 在线刷题与自动判题工坊"
+            >
+              力扣热题 100
+            </h2>
+            <span className="hidden md:inline-flex shrink-0 items-center gap-1.5 border border-cyan-400/40 bg-slate-950/75 px-2 py-0.5 text-[10px] font-extrabold text-cyan-200 whitespace-nowrap">
+              <span>
+                已通 {stats.totalDone}/{stats.total}
+              </span>
+              <span className="hidden xl:inline text-slate-600">|</span>
+              <span className="hidden xl:inline text-emerald-300">简 {stats.easyDone}/{stats.easyTotal}</span>
+              <span className="hidden xl:inline text-amber-300">中 {stats.medDone}/{stats.medTotal}</span>
+              <span className="hidden xl:inline text-rose-300">难 {stats.hardDone}/{stats.hardTotal}</span>
+            </span>
+            <span className="px-badge hidden 2xl:inline-flex [[data-px-fullscreen=true]_&]:xl:inline-flex shrink-0 items-center gap-1 text-[10px] whitespace-nowrap">
+              <PixelUiIcon name="paw" size={12} />
+              <span>{character.nickname || '算法挑战者'}</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Geek Rank & AC Streak Pill */}
             <div
-              className={`inline-flex items-center gap-1.5 border-2 px-2 py-1 text-[11px] font-black ${geekRank.badgeCls}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 border-2 px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${geekRank.badgeCls}`}
               title={`极客段位：Lv.${geekRank.level} ${geekRank.title} · 历史最高 AC 连胜 ${save.bestAcStreak ?? 0} 题`}
             >
-              <span>{geekRank.emoji}</span>
-              <span>
+              <PixelUiIcon name={geekRank.icon} size={13} />
+              <span className="hidden sm:inline">
                 Lv.{geekRank.level} {geekRank.title}
               </span>
-              <span className="text-white/30">|</span>
+              <span className="hidden sm:inline text-white/30">|</span>
               <span className="inline-flex items-center gap-0.5 text-amber-200">
                 <Flame className="h-3 w-3 text-orange-400" />
-                AC连胜 {acStreak} 题
+                {acStreak}连胜
               </span>
             </div>
 
-            {/* Overall mini progress bar on desktop */}
-            <div className="hidden xl:flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1">
+            {/* Overall mini progress bar in fullscreen or wide displays */}
+            <div className="hidden [[data-px-fullscreen=true]_&]:xl:flex items-center gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
               <div className="px-bar h-2 w-20">
                 <div
                   className="px-bar-fill bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-300 transition-all duration-300"
@@ -1069,10 +1060,11 @@ export function FurryLeetCode100Modal({
             </div>
 
             <span
-              className="px-plate text-xs text-amber-200"
-              title="首次 AC：简单 +12 / 中等 +22 / 困难 +36 🍯 · 连胜 +4~24🍯 · 每日首AC +15🍯 · 复刷 +3🍯 · AI点评 +2🍯"
+              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200 whitespace-nowrap"
+              title="首次 AC：简单 +12 / 中等 +22 / 困难 +36 蜂蜜币 · 连胜 +4~24 · 每日首AC +15 · 复刷 +3 · AI点评 +2"
             >
-              🍯 {honeyCoins}
+              <PixelUiIcon name="honey" size={13} />
+              <span>{honeyCoins}</span>
             </span>
             <button
               type="button"
@@ -1113,7 +1105,7 @@ export function FurryLeetCode100Modal({
         {/* ==================== MAIN BODY ==================== */}
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           {/* Desktop Left Sidebar */}
-          <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r-2 border-[var(--px-ink)]">
+          <aside className="hidden lg:flex w-64 xl:w-[272px] [[data-px-fullscreen=true]_&]:w-72 [[data-px-fullscreen=true]_&]:xl:w-80 shrink-0 flex-col border-r-2 border-[var(--px-ink)]">
             {sidebarContent}
           </aside>
 
@@ -1122,7 +1114,10 @@ export function FurryLeetCode100Modal({
             <div className="absolute inset-0 z-40 flex lg:hidden">
               <div className="flex h-full w-72 max-w-[85vw] flex-col border-r-2 border-cyan-400 bg-[#0c1022] shadow-[6px_0_0_rgba(0,0,0,0.75)]">
                 <div className="flex items-center justify-between border-b-2 border-[var(--px-ink)] px-3 py-2">
-                  <span className="text-xs font-black text-cyan-200">📋 热题 100 题单</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-cyan-200">
+                    <PixelUiIcon name="books" size={14} />
+                    <span>热题 100 题单</span>
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSidebarOpenMobile(false)}
@@ -1143,11 +1138,11 @@ export function FurryLeetCode100Modal({
           {/* Right Split Workspace */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Compact Algorithm Topic Boss HP Bar + Furry Code Coach Strip */}
-            <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#111936] px-3 py-2 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1 space-y-1.5 [@media(max-height:540px)]:space-y-1">
+            <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#111936] px-2.5 py-1.5 space-y-1 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2 [[data-px-fullscreen=true]_&]:space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-7 w-7 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-slate-950 text-base [@media(max-height:540px)]:text-sm">
-                    {algoBoss.emoji}
+                  <div className="flex h-6 w-6 [[data-px-fullscreen=true]_&]:h-7 [[data-px-fullscreen=true]_&]:w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-slate-950">
+                    <PixelUiIcon name={algoBoss.icon} size={15} />
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                     <span className="text-xs sm:text-sm font-black text-white truncate">
@@ -1161,15 +1156,18 @@ export function FurryLeetCode100Modal({
                     {judgeResult !== null ? (
                       bossInstantKill ? (
                         <span className="inline-flex items-center gap-1 border border-amber-300 bg-[#362208] px-2 py-0.5 text-[10px] font-black text-amber-200 animate-pulse">
-                          ⚡ AC 秒杀 Boss！
+                          <PixelUiIcon name="sparkle" size={11} />
+                          <span>AC 秒杀 Boss！</span>
                         </span>
                       ) : bossDamage > 0 ? (
                         <span className="inline-flex items-center gap-1 border border-sky-400 bg-[#0d2438] px-2 py-0.5 text-[10px] font-black text-sky-200">
-                          💥 造成 {bossDamage} 伤害！
+                          <PixelUiIcon name="sword" size={11} />
+                          <span>造成 {bossDamage} 伤害！</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 border border-rose-400 bg-[#361119] px-2 py-0.5 text-[10px] font-bold text-rose-200">
-                          🛡️ Boss 护盾完好
+                          <PixelUiIcon name="shield" size={11} />
+                          <span>Boss 护盾完好</span>
                         </span>
                       )
                     ) : isSolved ? (
@@ -1181,7 +1179,7 @@ export function FurryLeetCode100Modal({
                 </div>
 
                 {/* Boss HP Bar */}
-                <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[205px]">
+                <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[195px] [[data-px-fullscreen=true]_&]:sm:min-w-[240px]">
                   <span className="text-[10px] font-black uppercase tracking-wider text-rose-300 shrink-0">
                     BOSS HP
                   </span>
@@ -1203,10 +1201,11 @@ export function FurryLeetCode100Modal({
 
               {/* Encouraging Furry Code Coach Bubble */}
               <div
-                className={`flex items-center gap-2 border-2 px-2.5 py-1 text-[11px] font-semibold transition-colors ${coachState.cls}`}
+                className={`flex items-center gap-2 border-2 px-2 py-0.5 text-[11px] font-semibold transition-colors [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1 ${coachState.cls}`}
               >
                 <span className="inline-flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-slate-950 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
-                  🦊 陪学小福瑞
+                  <PixelUiIcon name="paw" size={11} />
+                  <span>陪学小福瑞</span>
                 </span>
                 <span className="truncate">{coachState.text}</span>
               </div>
@@ -1220,7 +1219,7 @@ export function FurryLeetCode100Modal({
               } lg:flex lg:col-span-5 min-h-0 flex-col border-r-2 border-[var(--px-ink)] bg-[#0e1326]`}
             >
               {/* Problem Sub-header */}
-              <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-4 py-2.5">
+              <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2.5">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs font-black text-cyan-300">
@@ -1243,8 +1242,15 @@ export function FurryLeetCode100Modal({
                     <span className="border border-indigo-400/50 bg-indigo-950 px-1.5 py-0.2 text-[10px] font-bold text-indigo-200">
                       {currentProblem.categoryName}
                     </span>
-                    <span className="border border-amber-400/50 bg-[#2b1a08] px-1.5 py-0.2 text-[10px] font-bold text-amber-200">
-                      {isSolved ? '已领赏金' : `首通 +${DIFF_REWARD[currentProblem.difficulty]} 🍯`}
+                    <span className="inline-flex items-center gap-0.5 border border-amber-400/50 bg-[#2b1a08] px-1.5 py-0.2 text-[10px] font-bold text-amber-200">
+                      {isSolved ? (
+                        '✓ 已领赏金'
+                      ) : (
+                        <>
+                          <span>首通 +{DIFF_REWARD[currentProblem.difficulty]}</span>
+                          <PixelUiIcon name="honey" size={11} />
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -1298,26 +1304,28 @@ export function FurryLeetCode100Modal({
               </div>
 
               {/* Scrollable Problem Content */}
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&]:space-y-4">
                 {/* Statement */}
-                <div className="border-2 border-slate-800 bg-slate-900 p-3.5">
-                  <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">
-                    📝 题目描述
+                <div className="border-2 border-slate-800 bg-slate-900 p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+                  <div className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">
+                    <PixelUiIcon name="notes" size={13} />
+                    <span>题目描述</span>
                   </div>
-                  <p className="whitespace-pre-line text-xs sm:text-[13px] leading-relaxed text-slate-200">
+                  <p className="whitespace-pre-line text-xs sm:text-[13px] leading-relaxed text-slate-200 [[data-px-fullscreen=true]_&]:text-sm">
                     {currentProblem.statement}
                   </p>
                 </div>
 
                 {/* Examples */}
-                <div className="space-y-2">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                    📌 示例 ({currentProblem.examples.length})
+                <div className="space-y-1.5 [[data-px-fullscreen=true]_&]:space-y-2">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                    <PixelUiIcon name="star" size={12} />
+                    <span>示例 ({currentProblem.examples.length})</span>
                   </div>
                   {currentProblem.examples.map((ex, idx) => (
                     <div
                       key={idx}
-                      className="border-2 border-slate-800 bg-slate-950 p-3 font-mono text-xs space-y-1"
+                      className="border-2 border-slate-800 bg-slate-950 p-2.5 font-mono text-xs space-y-1 [[data-px-fullscreen=true]_&]:p-3"
                     >
                       <div className="text-[10px] font-sans font-bold text-slate-400">
                         示例 {idx + 1}
@@ -1394,7 +1402,8 @@ export function FurryLeetCode100Modal({
                         {currentProblem.solution.approach}
                       </p>
                       <div className="inline-flex items-center gap-1 border border-cyan-400/50 bg-cyan-950 px-2 py-0.5 text-[11px] font-bold text-cyan-200">
-                        ⏱️ {currentProblem.solution.complexity}
+                        <PixelUiIcon name="clock" size={12} />
+                        <span>{currentProblem.solution.complexity}</span>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-1">
@@ -1431,7 +1440,7 @@ export function FurryLeetCode100Modal({
                         </button>
                       </div>
 
-                      <pre className="max-h-72 overflow-auto border-2 border-slate-800 bg-[#080c17] p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+                      <pre className="max-h-56 overflow-auto border-2 border-slate-800 bg-[#080c17] p-2.5 font-mono text-[11px] leading-relaxed text-slate-200 [[data-px-fullscreen=true]_&]:max-h-96 [[data-px-fullscreen=true]_&]:p-3">
                         <code>{currentProblem.solution[solutionLang]}</code>
                       </pre>
                     </div>
@@ -1447,7 +1456,7 @@ export function FurryLeetCode100Modal({
               } lg:flex lg:col-span-7 min-h-0 flex-col bg-[#090d1a]`}
             >
               {/* Editor Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#0d1224] px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1224] px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <select
                     value={language}
@@ -1520,7 +1529,7 @@ export function FurryLeetCode100Modal({
               </div>
 
               {/* Code Textarea */}
-              <div className="relative flex min-h-[190px] [@media(max-height:540px)]:min-h-[105px] flex-1 flex-col overflow-hidden">
+              <div className="relative flex min-h-[140px] [@media(max-height:540px)]:min-h-[100px] [[data-px-fullscreen=true]_&]:min-h-[260px] flex-1 flex-col overflow-hidden">
                 <textarea
                   ref={editorRef}
                   value={currentCode}
@@ -1530,7 +1539,7 @@ export function FurryLeetCode100Modal({
                   autoCapitalize="off"
                   autoComplete="off"
                   autoCorrect="off"
-                  className="h-full w-full flex-1 resize-none bg-[#070a14] p-4 [@media(max-height:540px)]:p-2.5 font-mono text-xs sm:text-[13px] leading-relaxed text-emerald-100 placeholder:text-slate-600 focus:outline-none"
+                  className="h-full w-full flex-1 resize-none bg-[#070a14] p-3 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&]:text-sm font-mono text-xs sm:text-[13px] leading-relaxed text-emerald-100 placeholder:text-slate-600 focus:outline-none"
                   placeholder="// 在此编写你的算法实现，支持 Tab 2 空格缩进、Ctrl+Enter 一键判题..."
                 />
                 <div className="flex items-center justify-between border-t border-slate-800/80 bg-[#0b0f1f] px-3 py-1 text-[10px] text-slate-400">
@@ -1543,13 +1552,16 @@ export function FurryLeetCode100Modal({
               </div>
 
               {/* Bottom Panel: Non-JS notice / Judge Result / AI Review */}
-              <div className="max-h-[46%] min-h-[160px] [@media(max-height:540px)]:min-h-[115px] overflow-y-auto border-t-2 border-[var(--px-ink)] bg-[#0c1021] p-3 [@media(max-height:540px)]:p-2 space-y-2.5">
+              <div className="max-h-[44%] min-h-[130px] [@media(max-height:540px)]:min-h-[105px] [[data-px-fullscreen=true]_&]:max-h-[48%] [[data-px-fullscreen=true]_&]:min-h-[190px] overflow-y-auto border-t-2 border-[var(--px-ink)] bg-[#0c1021] p-2.5 [@media(max-height:540px)]:p-2 [[data-px-fullscreen=true]_&]:p-3.5 space-y-2">
                 {nonJsNotice && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
-                    <span>
-                      💡 浏览器纯前端沙箱原生执行 <strong>JavaScript</strong> 自动判题；当前为{' '}
-                      <strong>{language === 'cpp' ? 'C++' : 'Python'}</strong> 练习模式，可点右上角{' '}
-                      <strong>「🤖 AI 代码点评」</strong> 获得即时批改，或切换 JS 运行实测！
+                    <span className="inline-flex items-center gap-1.5 flex-wrap">
+                      <PixelUiIcon name="sparkle" size={13} />
+                      <span>
+                        浏览器纯前端沙箱原生执行 <strong>JavaScript</strong> 自动判题；当前为{' '}
+                        <strong>{language === 'cpp' ? 'C++' : 'Python'}</strong> 练习模式，可点右上角{' '}
+                        <strong>「AI 代码点评」</strong> 获得即时批改，或切换 JS 运行实测！
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -1595,8 +1607,9 @@ export function FurryLeetCode100Modal({
                         <span className="bg-slate-950/60 px-1.5 py-0.5 text-[11px] font-bold">
                           {judgeResult.passedCount} / {judgeResult.totalCount} 用例通过
                         </span>
-                        <span className="bg-slate-950/60 px-1.5 py-0.5 text-[11px] font-mono">
-                          ⏱️ {judgeResult.runtimeMs} ms
+                        <span className="inline-flex items-center gap-1 bg-slate-950/60 px-1.5 py-0.5 text-[11px] font-mono">
+                          <PixelUiIcon name="clock" size={12} />
+                          <span>{judgeResult.runtimeMs} ms</span>
                         </span>
                       </div>
 
@@ -1605,10 +1618,13 @@ export function FurryLeetCode100Modal({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-100">
                               <Trophy className="h-3.5 w-3.5 text-amber-300 animate-bounce" />
-                              <span>+{acCoinReward.total} 🍯 已存入全镇钱包！</span>
+                              <span className="inline-flex items-center gap-1">
+                                +{acCoinReward.total} <PixelUiIcon name="honey" size={13} /> 已存入全镇钱包！
+                              </span>
                             </span>
-                            <span className="px-plate text-[10px] text-amber-200">
-                              全镇余额：{honeyCoins} 🍯
+                            <span className="px-plate inline-flex items-center gap-1 text-[10px] text-amber-200">
+                              <span>全镇余额：{honeyCoins}</span>
+                              <PixelUiIcon name="honey" size={11} />
                             </span>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -1618,7 +1634,10 @@ export function FurryLeetCode100Modal({
                                 className="inline-flex items-center gap-1 border border-amber-300/60 bg-slate-950 px-2 py-0.5 text-[10px] font-extrabold text-amber-200"
                               >
                                 <span>{item.label}</span>
-                                <span className="text-yellow-300">+{item.amount} 🍯</span>
+                                <span className="inline-flex items-center gap-0.5 text-yellow-300">
+                                  +{item.amount}
+                                  <PixelUiIcon name="honey" size={11} />
+                                </span>
                               </span>
                             ))}
                           </div>
@@ -1717,9 +1736,15 @@ export function FurryLeetCode100Modal({
                     )}
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center border-2 border-dashed border-slate-800 bg-slate-950 py-6 text-center">
-                    <div className="text-xs font-bold text-slate-300">
-                      🚀 写好代码后点击「运行判题」或按 <kbd className="border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">Ctrl + Enter</kbd>
+                  <div className="flex flex-col items-center justify-center border-2 border-dashed border-slate-800 bg-slate-950 py-4 text-center [[data-px-fullscreen=true]_&]:py-7">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300">
+                      <PixelUiIcon name="play" size={13} />
+                      <span>
+                        写好代码后点击「运行判题」或按{' '}
+                        <kbd className="border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                          Ctrl + Enter
+                        </kbd>
+                      </span>
                     </div>
                     <p className="mt-1 text-[11px] text-slate-500">
                       全部测试在独立 Web Worker 沙箱内运行（支持 console.log 调试与 2000ms 死循环保护）
@@ -1741,7 +1766,10 @@ export function FurryLeetCode100Modal({
                         </span>
                         {reviewCoinReward !== null && reviewCoinReward > 0 && (
                           <span className="inline-flex items-center gap-1 border border-amber-300 bg-[#362208] px-2 py-0.5 text-[10px] font-black text-amber-100">
-                            <Sparkles className="h-3 w-3 text-amber-300" /> AI 点评奖励 +{reviewCoinReward} 🍯 已存入全镇钱包！
+                            <Sparkles className="h-3 w-3 text-amber-300" />
+                            <span>AI 点评奖励 +{reviewCoinReward}</span>
+                            <PixelUiIcon name="honey" size={11} />
+                            <span>已存入全镇钱包！</span>
                           </span>
                         )}
                       </div>
@@ -1755,13 +1783,17 @@ export function FurryLeetCode100Modal({
                     </div>
 
                     <p className="text-xs text-slate-200 leading-relaxed">{aiReview.summary}</p>
-                    <div className="text-[11px] font-semibold text-cyan-200">
-                      ⏱️ 复杂度评估：{aiReview.complexity}
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
+                      <PixelUiIcon name="clock" size={12} />
+                      <span>复杂度评估：{aiReview.complexity}</span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                       <div className="border border-emerald-500/40 bg-emerald-950/45 p-2 space-y-1">
-                        <div className="font-bold text-emerald-300">✨ 亮点</div>
+                        <div className="inline-flex items-center gap-1 font-bold text-emerald-300">
+                          <PixelUiIcon name="sparkle" size={12} />
+                          <span>亮点</span>
+                        </div>
                         {aiReview.strengths.map((s, i) => (
                           <div key={i} className="text-slate-200">
                             • {s}
@@ -1769,7 +1801,10 @@ export function FurryLeetCode100Modal({
                         ))}
                       </div>
                       <div className="border border-amber-500/40 bg-amber-950/45 p-2 space-y-1">
-                        <div className="font-bold text-amber-300">🛠️ 建议</div>
+                        <div className="inline-flex items-center gap-1 font-bold text-amber-300">
+                          <PixelUiIcon name="settings" size={12} />
+                          <span>建议</span>
+                        </div>
                         {aiReview.suggestions.map((s, i) => (
                           <div key={i} className="text-slate-200">
                             • {s}
