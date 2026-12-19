@@ -55,7 +55,7 @@ export function inferDialogueExpression(text: string): PortraitExpression {
   if (/满级|解锁|升级|？！|\?!|哇[！!]|居然|竟然|惊喜|吓|太厉害|太强/.test(text)) {
     return 'surprised';
   }
-  if (/哈哈|开心|谢谢|拉面|蛋糕|暖茶|贴贴|抱抱|喜欢|可爱|美味|干杯|太棒|治愈|欢迎|❤️|💖|✨|🎵/.test(text)) {
+  if (/哈哈|开心|谢谢|拉面|蛋糕|暖茶|贴贴|抱抱|喜欢|可爱|美味|干杯|太棒|治愈|欢迎|★|✦/.test(text)) {
     return 'happy';
   }
   if (/异象|小心|守护|秘密|规则|风暴|战斗|警惕|认真|调查|危机|真相|深渊|怪谈/.test(text)) {
@@ -329,7 +329,6 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
   speakerName,
   expression,
   dialogueText = '',
-  fallbackEmoji = '💬',
   size = 'md',
   tone = 'wood',
   className = '',

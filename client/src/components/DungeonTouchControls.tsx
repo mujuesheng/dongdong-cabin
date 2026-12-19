@@ -54,6 +54,7 @@ import {
   getRarityGemColor,
   resolveTouchWeaponArchetype,
 } from './TouchPixelIcons';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface TouchDirectionState {
   left: boolean;
@@ -74,10 +75,31 @@ export type DungeonTouchAction =
 export interface DormQuickAction {
   id: string;
   label: string;
-  emoji: string;
+  emoji?: string;
+  icon?: PixelUiIconName;
   accentClass?: string;
   onPress: () => void;
   disabled?: boolean;
+}
+
+function resolveDormQuickActionIcon(action: DormQuickAction): PixelUiIconName {
+  if (action.icon) return action.icon;
+  switch (action.id) {
+    case 'scratch':
+      return 'sword';
+    case 'claim':
+      return 'door';
+    case 'spectate':
+      return 'compass';
+    case 'center':
+      return 'hall';
+    case 'preview-1':
+      return 'decor';
+    case 'preview-2':
+      return 'settings';
+    default:
+      return 'sparkle';
+  }
 }
 
 export interface DungeonTouchControlsProps {
@@ -758,8 +780,8 @@ export function DungeonTouchControls({
       ? dormActions
       : editMode
       ? [
-          { id: 'preview-1', emoji: '🛏️', label: '快捷操作 1', onPress: () => {} },
-          { id: 'preview-2', emoji: '🔧', label: '快捷操作 2', onPress: () => {} },
+          { id: 'preview-1', icon: 'decor', label: '快捷操作 1', onPress: () => {} },
+          { id: 'preview-2', icon: 'settings', label: '快捷操作 2', onPress: () => {} },
         ]
       : [];
 
@@ -1093,7 +1115,7 @@ export function DungeonTouchControls({
                   editMode ? 'pointer-events-none' : ''
                 }`}
               >
-                <span className="text-sm leading-none">{act.emoji}</span>
+                <PixelUiIcon name={resolveDormQuickActionIcon(act)} size={14} />
                 <span>{act.label}</span>
               </button>
             ))}

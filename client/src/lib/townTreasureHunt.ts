@@ -3,7 +3,7 @@
  * 《星穹秘宝 · 四地联动藏宝图》
  *
  * Persists discovered clues and lock-solve state in `localStorage` under
- * `'dongdong_treasure_hunt_v1'`, and awards +120 🍯 Honey Coins via the unified
+ * `'dongdong_treasure_hunt_v1'`, and awards +120 Honey Coins via the unified
  * town wallet (`addTownHoneyCoins`) upon solving the 4-symbol Star Lock.
  */
 
@@ -13,14 +13,14 @@ import type { WorldZone } from './world';
 export const TREASURE_HUNT_STORAGE_KEY = 'dongdong_treasure_hunt_v1';
 export const TREASURE_REWARD_COINS = 120;
 
-export const TREASURE_SYMBOLS = ['🌸', '🚂', '🏮', '🌿', '🌙', '⭐'] as const;
+export const TREASURE_SYMBOLS = ['✿', '◆', '◈', '✦', '☾', '★'] as const;
 export type TreasureSymbol = (typeof TREASURE_SYMBOLS)[number];
 
 export const TREASURE_LOCK_SEQUENCE: readonly TreasureSymbol[] = [
-  '🌸',
-  '🚂',
-  '🏮',
-  '🌿',
+  '✿',
+  '◆',
+  '◈',
+  '✦',
 ] as const;
 
 export type TreasureClueId =
@@ -45,41 +45,41 @@ export const TREASURE_CLUES: readonly TreasureClueDef[] = [
     id: 'hotspring_lantern',
     zone: 'hotspring',
     orderIndex: 0,
-    symbol: '🌸',
+    symbol: '✿',
     zoneName: '樱花温泉',
     title: '温泉石灯笼铭文',
     hint: '在樱花温泉泡汤或观星时，留意石灯笼底座的刻痕…',
-    clueText: '铭文①：星辰之路始于「🌸 樱花」初绽之时（序列第 1 位）',
+    clueText: '铭文①：星辰之路始于「✿ 樱花」初绽之时（序列第 1 位）',
   },
   {
     id: 'station_timetable',
     zone: 'station',
     orderIndex: 1,
-    symbol: '🚂',
+    symbol: '◆',
     zoneName: '森林车站',
     title: '旧时刻表暗码',
     hint: '在森林车站摇铃召唤小火车或查看自动贩卖机附近…',
-    clueText: '铭文②：随后乘上「🚂 森林列车」穿越星夜隧道（序列第 2 位）',
+    clueText: '铭文②：随后乘上「◆ 森林列车」穿越星夜隧道（序列第 2 位）',
   },
   {
     id: 'market_riddle',
     zone: 'market',
     orderIndex: 2,
-    symbol: '🏮',
+    symbol: '◈',
     zoneName: '福瑞夜市',
     title: '狐狸灯谜竹签',
     hint: '逛逛福瑞夜市的狐狸拉面摊，老板在竹签里藏了秘密…',
-    clueText: '铭文③：在温暖的「🏮 夜市灯火」下歇脚集齐星辉（序列第 3 位）',
+    clueText: '铭文③：在温暖的「◈ 夜市灯火」下歇脚集齐星辉（序列第 3 位）',
   },
   {
     id: 'sunroom_prism',
     zone: 'sunroom',
     orderIndex: 3,
-    symbol: '🌿',
+    symbol: '✦',
     zoneName: '阳光花房',
     title: '花房棱镜折射',
     hint: '回到小屋的阳光花房，给盛开的花朵浇水或品下午茶…',
-    clueText: '铭文④：最终回到「🌿 阳光花房」唤醒沉睡的星穹秘宝（序列第 4 位）',
+    clueText: '铭文④：最终回到「✦ 阳光花房」唤醒沉睡的星穹秘宝（序列第 4 位）',
   },
 ] as const;
 
@@ -231,7 +231,7 @@ export function discoverTreasureClue(
 
 /**
  * Verifies the 4-symbol Star Lock sequence.
- * When correct and not previously solved, marks solved and awards +120 🍯 Honey Coins.
+ * When correct and not previously solved, marks solved and awards +120 Honey Coins.
  */
 export function attemptTreasureUnlock(
   sequence: string[]

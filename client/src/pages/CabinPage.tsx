@@ -1034,7 +1034,7 @@ export function CabinPage() {
     }
   };
 
-  const handleOpenGuideModal = (modal: TownGuideModalKey) => {
+  const handleOpenGuideModal = (modal: TownGuideModalKey | 'flower' | 'greenhouse' | 'kitchen') => {
     switch (modal) {
       case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
@@ -1043,6 +1043,15 @@ export function CabinPage() {
       case 'fortune': setFortuneOpen(true); break;
       case 'pet': setPetCareOpen(true); handleMarkExplored('pet'); break;
       case 'aquarium': setAquariumOpen(true); break;
+      case 'flower':
+      case 'greenhouse':
+        navigateToZone('sunroom');
+        setFlowerGardenOpen(true);
+        break;
+      case 'kitchen':
+        navigateToZone('living');
+        setKitchenOpen(true);
+        break;
       case 'musicbox': setMusicBoxOpen(true); break;
       case 'jukebox': setJukeboxOpen(true); break;
       case 'guestbook': setGuestbookOpen(true); break;
@@ -1329,7 +1338,7 @@ export function CabinPage() {
               onOpenStudio={openStudio}
               onOpenJukebox={() => setJukeboxOpen(true)}
               onTakePhoto={openPhotoStudio}
-              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              equippedTitleLabel={equippedTitle.name}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1557,7 +1566,7 @@ export function CabinPage() {
               onOpenTrophyHall={() => setTrophyOpen(true)}
               onOpenGuide={() => setGuideOpen(true)}
               onTakePhoto={openPhotoStudio}
-              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              equippedTitleLabel={equippedTitle.name}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1585,7 +1594,7 @@ export function CabinPage() {
               }}
               onOpenGuide={() => setGuideOpen(true)}
               onTakePhoto={openPhotoStudio}
-              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              equippedTitleLabel={equippedTitle.name}
             />
           </Suspense>
         </ErrorBoundary>
@@ -1636,7 +1645,7 @@ export function CabinPage() {
               onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
               onOpenMuralStudio={() => setMuralOpen(true)}
               onOpenDailyNews={() => setDailyNewsOpen(true)}
-              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              equippedTitleLabel={equippedTitle.name}
               onTakePhoto={openPhotoStudio}
               dailyFortuneReady={fortuneReady}
               unclaimedAchievements={unclaimedAch}
@@ -1691,7 +1700,7 @@ export function CabinPage() {
               onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
               onOpenMuralStudio={() => setMuralOpen(true)}
               onOpenDailyNews={() => setDailyNewsOpen(true)}
-              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+              equippedTitleLabel={equippedTitle.name}
               onTakePhoto={openPhotoStudio}
               dailyFortuneReady={fortuneReady}
               unclaimedAchievements={unclaimedAch}
@@ -2119,6 +2128,7 @@ export function CabinPage() {
           arcadeOpen ||
           studioOpen ||
           decoratorOpen ||
+          flowerGardenOpen ||
           kitchenOpen ||
           pauseOpen ||
           showGameSettings ||
@@ -2238,7 +2248,21 @@ export function CabinPage() {
             <TownGuideModal
               open={guideOpen}
               onClose={() => setGuideOpen(false)}
-              onJumpZone={(z) => navigateToZone(z)}
+              onJumpZone={(z) => {
+                const activeTabText =
+                  typeof document !== 'undefined'
+                    ? (document.querySelector(
+                        '[role="tablist"][aria-label="百科指南栏目切换"] [role="tab"][aria-selected="true"]',
+                      )?.textContent ?? '')
+                    : '';
+                const isFeaturesTab = activeTabText.includes('特色玩法');
+                navigateToZone(z);
+                if (isFeaturesTab && z === 'sunroom') {
+                  setFlowerGardenOpen(true);
+                } else if (isFeaturesTab && z === 'living') {
+                  setKitchenOpen(true);
+                }
+              }}
               onOpenModal={handleOpenGuideModal}
             />
           </Suspense>
@@ -2392,7 +2416,16 @@ export function CabinPage() {
               onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
               onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
               onOpenTrophyHall={() => setTrophyOpen(true)}
-              onJumpZone={(z) => navigateToZone(z)}
+              onOpenFlowerGarden={() => {
+                navigateToZone('sunroom');
+                setFlowerGardenOpen(true);
+              }}
+              onJumpZone={(z) => {
+                navigateToZone(z);
+                if (z === 'sunroom') {
+                  setFlowerGardenOpen(true);
+                }
+              }}
             />
           </Suspense>
         </ErrorBoundary>

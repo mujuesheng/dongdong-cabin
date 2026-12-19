@@ -175,13 +175,22 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
                 drawNb3ActionPose(ctx, baseActionId, pose, 32, 64, actOpts));
 
             if (previewMode === 'dance') {
-              // Playful pixel musical notes bouncing during dance preview
-              const ny = Math.round(16 - ((t / 65) % 8));
+              // Crisp integer-grid pixel musical notes bouncing during dance preview
+              const ny1 = Math.round(16 - ((t / 65) % 8));
+              const ny2 = Math.round(20 - (((t / 65) + 4) % 8));
+              // Single eighth-note (pink)
               ctx.fillStyle = '#f472b6';
-              ctx.font = 'bold 6px monospace';
-              ctx.fillText('♪', 48, ny);
+              ctx.fillRect(50, ny1 - 5, 1, 5);
+              ctx.fillRect(51, ny1 - 5, 2, 1);
+              ctx.fillRect(52, ny1 - 4, 1, 1);
+              ctx.fillRect(48, ny1 - 2, 3, 2);
+              // Double beamed note (sky)
               ctx.fillStyle = '#38bdf8';
-              ctx.fillText('♫', 11, Math.round(20 - (((t / 65) + 4) % 8)));
+              ctx.fillRect(13, ny2 - 5, 5, 1);
+              ctx.fillRect(13, ny2 - 5, 1, 4);
+              ctx.fillRect(17, ny2 - 5, 1, 4);
+              ctx.fillRect(11, ny2 - 2, 3, 2);
+              ctx.fillRect(15, ny2 - 2, 3, 2);
             }
           }
 

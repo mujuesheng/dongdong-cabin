@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Eye, Maximize2, X } from 'lucide-react';
 import type { FloorMap, RoguelikeRoomDef, RoomKind } from '../lib/roguelikeDungeon';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon } from './PixelUiIcons';
 
 interface DungeonMiniMapProps {
   floorMap: FloorMap;
@@ -572,8 +573,9 @@ export function DungeonMiniMap({
         >
           <div className="px-modal-head px-4 py-3">
             <div>
-              <h3 className="text-sm font-black text-[var(--px-head-fg)]">
-                🗺️ 第 {floorMap.floorCode} 层 · {floorMap.stageName}（本层总览）
+              <h3 className="flex items-center gap-1.5 text-sm font-black text-[var(--px-head-fg)]">
+                <PixelUiIcon name="map" size={16} />
+                <span>第 {floorMap.floorCode} 层 · {floorMap.stageName}（本层总览）</span>
               </h3>
               <div className="text-[11px] text-[var(--px-muted)]">
                 当前：{currentRoom.name} · 已探索 {visitedIds.length}/{floorMap.roomList.length} 房 ·

@@ -110,7 +110,7 @@ function claimDailyAuroraBellGift(): boolean {
 }
 
 function sanitizeAuroraTagText(text: string): string {
-  return text.replace(/🍯/g, ' 蜜罐币').replace(/✨/g, '✦');
+  return text.replace(/\u{1F36F}/gu, ' 蜜罐币').replace(/\u2728/g, '✦');
 }
 
 const PET_AURORA_LINES = [
@@ -496,7 +496,7 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'cocoaStall') {
-        // ☕ 霜糖热可可木屋: sit on wooden snow-stool, sip warm cocoa + daily +10🍯!
+        // 霜糖热可可木屋: sit on wooden snow-stool, sip warm cocoa + daily +10 蜜罐币!
         const reward = claimDailyActivityReward('aurora_cocoa' as DailyCozyActivityId, 10, 2);
         setCoins(reward.coinsTotal);
 
@@ -529,7 +529,7 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'iceBench') {
-        // 🪑 冰湖畔极光长椅: sit facing the aurora & frozen lake + secondary ❄️ 堆小雪人!
+        // 冰湖畔极光长椅: sit facing the aurora & frozen lake + secondary 堆小雪人!
         soundEngine.playClick();
         startPlayerAction({
           kind: 'sit',
@@ -546,7 +546,7 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'frozenLake') {
-        // ⛸️ 星光冰湖 · 企鹅滑冰教练「圆滚滚」
+        // 星光冰湖 · 企鹅滑冰教练「圆滚滚」
         const storyHit = matchActiveMainStoryNpc('aurora', 'npc_penguin');
         if (storyHit && storyHit.gateSatisfied) {
           soundEngine.playPageTurn();
@@ -595,7 +595,7 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'snowman') {
-        // ⛄ 围巾雪人: pet_cuddle + heart & snow sparkle burst!
+        // 围巾雪人: pet_cuddle + heart & snow sparkle burst!
         soundEngine.playHeal();
         startPlayerAction({
           kind: 'pet_cuddle',
@@ -615,7 +615,7 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'snowstormManor') {
-        // 🏰 暴风雪山庄古堡大门 / ✨ 雪松暖庄（已净化）
+        // 暴风雪山庄古堡大门 / 雪松暖庄（已净化）
         soundEngine.playClick();
         const clearedNow = isSnowstormManorCleared();
         setManorCleared(clearedNow);

@@ -110,7 +110,7 @@ function claimDailyCoralPearlGift(): boolean {
 }
 
 function sanitizeCoralTagText(text: string): string {
-  return text.replace(/🍯/g, ' 蜜罐币').replace(/✨/g, '✦');
+  return text.replace(/\u{1F36F}/gu, ' 蜜罐币').replace(/\u2728/g, '✦');
 }
 
 const PET_CORAL_LINES = [
@@ -498,7 +498,7 @@ export function PixelCoralIsland({
       }
 
       if (spot.id === 'coconutBar') {
-        // 🥥 彩羽椰汁吧: sit on bamboo barstool, sip chilled tropical coconut juice + daily +10🍯!
+        // 彩羽椰汁吧: sit on bamboo barstool, sip chilled tropical coconut juice + daily +10 蜜罐币!
         const reward = claimDailyActivityReward('coral_coconut' as DailyCozyActivityId, 10, 2);
         setCoins(reward.coinsTotal);
 
@@ -531,7 +531,7 @@ export function PixelCoralIsland({
       }
 
       if (spot.id === 'beachBench') {
-        // 🪑 棕榈沙滩椅: sit under swaying coconut palms overlooking the turquoise lagoon!
+        // 棕榈沙滩椅: sit under swaying coconut palms overlooking the turquoise lagoon!
         soundEngine.playClick();
         startPlayerAction({
           kind: 'sit',
@@ -580,7 +580,7 @@ export function PixelCoralIsland({
       }
 
       if (spot.id === 'ghostShipPier') {
-        // ⛵ 星潮幽灵帆船栈桥: sleek non-spoiler entrance card
+        // 星潮幽灵帆船栈桥: sleek non-spoiler entrance card
         soundEngine.playClick();
         vfxRef.current.spawnSparkBurst(
           558,

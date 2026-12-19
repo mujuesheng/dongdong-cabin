@@ -113,7 +113,7 @@ function claimDailyMapleShrineGift(): boolean {
 }
 
 function sanitizeMapleTagText(text: string): string {
-  return text.replace(/🍯/g, ' 蜜罐币').replace(/✨/g, '✦');
+  return text.replace(/\u{1F36F}/gu, ' 蜜罐币').replace(/\u2728/g, '✦');
 }
 
 const PET_MAPLE_LINES = [
@@ -506,7 +506,7 @@ export function PixelMapleTown({
       }
 
       if (spot.id === 'taiyakiStall') {
-        // 🍡 团子丸鲷鱼烧抹茶摊: sit on wooden stool, sip warm matcha + taiyaki + daily +10🍯!
+        // 团子丸鲷鱼烧抹茶摊: sit on wooden stool, sip warm matcha + taiyaki + daily +10 蜜罐币!
         const reward = claimDailyActivityReward('maple_taiyaki' as DailyCozyActivityId, 10, 2);
         setCoins(reward.coinsTotal);
 
@@ -539,7 +539,7 @@ export function PixelMapleTown({
       }
 
       if (spot.id === 'mapleBench') {
-        // 🪑 红叶茶亭木长椅: sit overlooking the Koi Stream & Vermilion Drum Bridge!
+        // 红叶茶亭木长椅: sit overlooking the Koi Stream & Vermilion Drum Bridge!
         soundEngine.playClick();
         startPlayerAction({
           kind: 'sit',
@@ -556,7 +556,7 @@ export function PixelMapleTown({
       }
 
       if (spot.id === 'umbrellaStall') {
-        // ☂️ 油纸伞小摊 · 浣熊纸伞匠「油纸君」
+        // 油纸伞小摊 · 浣熊纸伞匠「油纸君」
         const storyHit = matchActiveMainStoryNpc('maple_town', 'npc_raccoon');
         if (storyHit && storyHit.gateSatisfied) {
           soundEngine.playPageTurn();
@@ -604,7 +604,7 @@ export function PixelMapleTown({
       }
 
       if (spot.id === 'lanternParadeGate') {
-        // 🏮 赤枫百鬼夜行鸟居门: sleek non-spoiler entrance card
+        // 赤枫百鬼夜行鸟居门: sleek non-spoiler entrance card
         soundEngine.playClick();
         vfxRef.current.spawnSparkBurst(
           572,

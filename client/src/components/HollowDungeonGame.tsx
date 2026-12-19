@@ -378,14 +378,6 @@ function getTalentPixelIcon(key: TalentKey, classId: FurryClassId): PixelUiIconN
   return 'sparkle';
 }
 
-function getPopupPixelIcon(iconKey: string): PixelUiIconName {
-  if (iconKey === 'trophy' || iconKey.includes('奖杯') || iconKey.includes('殿堂')) return 'trophy';
-  if (iconKey === 'hall' || iconKey.includes('神殿')) return 'hall';
-  if (iconKey === 'crown' || iconKey.includes('首领') || iconKey.includes('王冠')) return 'crown';
-  if (iconKey === 'sparkle' || iconKey.includes('星') || iconKey.includes('耀')) return 'sparkle';
-  return 'star';
-}
-
 function stripUiEmojis(text: string): string {
   return text
     .replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F]/gu, '')
@@ -2384,7 +2376,7 @@ export function HollowDungeonGame({
     desc: string;
   } | null>(null);
   const [popup, setPopup] = useState<{
-    emoji: string;
+    icon: PixelUiIconName;
     title: string;
     desc: string;
     actionLabel?: string;
@@ -3283,7 +3275,7 @@ export function HollowDungeonGame({
       const rMeta = RARITY_META[rolled.rarity];
       spawnText(fxX, fxY - 36, `[${rMeta.label}] ${rolled.name}`, rMeta.hex);
       showLootBanner(
-        `${sourceTitle} 获得【${rMeta.label}】${rolled.emoji} ${rolled.name}`,
+        `${sourceTitle} 获得【${rMeta.label}】${rolled.name}`,
         replacedOldDef
           ? `武器栏已满（6/6），已替换手持的「${replacedOldDef.name}」并掉落在地，按交互键可随时拾起换回！`
           : rolled.desc,
@@ -3374,7 +3366,7 @@ export function HollowDungeonGame({
     const rMeta = RARITY_META[rolled.rarity];
     spawnText(fxX, fxY - 36, `[${rMeta.label}] ${rolled.name}`, rMeta.hex);
     showLootBanner(
-      `${sourceTitle} 获得【${rMeta.label}】${rolled.emoji} ${rolled.name}`,
+      `${sourceTitle} 获得【${rMeta.label}】${rolled.name}`,
       replacedOldDef
         ? `武器栏已满（6/6），已替换手持的「${replacedOldDef.name}」并掉落在地，按交互键可随时拾起换回！`
         : rolled.desc,
@@ -3822,13 +3814,13 @@ export function HollowDungeonGame({
       holdMs: 2040,
       openMs: 480,
       swapped: false,
-      headline: opts.headline,
-      fromCode: opts.fromCode,
-      toCode: opts.toCode,
-      toTitle: opts.toTitle,
-      toSubtitle: opts.toSubtitle,
+      headline: stripUiEmojis(opts.headline),
+      fromCode: stripUiEmojis(opts.fromCode),
+      toCode: stripUiEmojis(opts.toCode),
+      toTitle: stripUiEmojis(opts.toTitle),
+      toSubtitle: stripUiEmojis(opts.toSubtitle),
       accentHex: opts.accentHex,
-      expiredNote: opts.expiredNote,
+      expiredNote: opts.expiredNote ? stripUiEmojis(opts.expiredNote) : undefined,
       originScreenX: ox,
       originScreenY: oy,
       shaderStyle,
@@ -4053,7 +4045,7 @@ export function HollowDungeonGame({
       spawnRainbowConfetti(fxX, fxY - 20, 42, 4.6);
       spawnRing(fxX, fxY - 18, 86, '#facc15', 420);
       showLootBanner(
-        `绒锋试炼通关！获得临时传奇神器【${relic.emoji} ${relic.name}】`,
+        `绒锋试炼通关！获得临时传奇神器【${relic.name}】`,
         `仅在当前层（${floorCode}）生效，通过传送门进入下一层后将自动消散！快去击败强敌吧！`,
         relic
       );
@@ -4093,7 +4085,7 @@ export function HollowDungeonGame({
         toCode: targetCode,
         toTitle: targetTitle,
         toSubtitle: rewardRelic
-          ? `临时神器：${rewardRelic.emoji} ${rewardRelic.name}（仅在 ${targetCode} 层有效）`
+          ? `临时神器：★ ${rewardRelic.name}（仅在 ${targetCode} 层有效）`
           : '继续你的地牢肉鸽冒险！',
         accentHex: awardTrialRelic ? '#facc15' : '#38bdf8',
         onSwap: () => {
@@ -4122,7 +4114,7 @@ export function HollowDungeonGame({
       toCode: saved.floorMap.floorCode,
       toTitle: saved.floorMap.stageName,
       toSubtitle: rewardRelic
-        ? `临时神器：${rewardRelic.emoji} ${rewardRelic.name}（仅在 ${saved.floorMap.floorCode} 层有效）`
+        ? `临时神器：★ ${rewardRelic.name}（仅在 ${saved.floorMap.floorCode} 层有效）`
         : saved.floorMap.biome.enName,
       accentHex: awardTrialRelic ? '#facc15' : '#38bdf8',
       onSwap: () => {
@@ -4263,10 +4255,10 @@ export function HollowDungeonGame({
       savedAt: nowMs,
       classId: clsId,
       classLabel: cls.name,
-      classEmoji: cls.emoji,
+      classEmoji: '◆',
       biomeId: map.biome.id,
       biomeName: map.biome.name,
-      biomeEmoji: map.biome.emoji,
+      biomeEmoji: '✦',
       stage: map.stage,
       subFloor: map.subFloor,
       floorLabel: map.floorCode,
@@ -4684,8 +4676,8 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      `已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.emoji} ${restoredMap.biome.name}`,
-      `${cls.emoji} ${cls.name} · ${sim.hp}/${sim.maxHp} · ${sim.gold}G · ${restoredInv.length}把武器已完整恢复！`
+      `已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.name}`,
+      `${cls.name} · ${sim.hp}/${sim.maxHp} · ${sim.gold}G · ${restoredInv.length}把武器已完整恢复！`
     );
   };
 
@@ -5173,7 +5165,7 @@ export function HollowDungeonGame({
       headline: `进入第 ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · BOSS RUSH`,
       fromCode: `BOSS ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
       toCode: `BOSS ${nextRound}/${BOSS_RUSH_TOTAL_ROUNDS}`,
-      toTitle: `${nextBiome.emoji} ${nextBiome.name}`,
+      toTitle: `✦ ${nextBiome.name}`,
       toSubtitle:
         nextRound === BOSS_RUSH_TOTAL_ROUNDS
           ? '最终首领圣殿 · 终局决战！'
@@ -5388,7 +5380,7 @@ export function HollowDungeonGame({
       `Boss 车轮战 · 第 1/${BOSS_RUSH_TOTAL_ROUNDS} 战开启！`,
       bRules.lockStarterWeapon
         ? `古钉之锁生效：仅携初始武器连战 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！`
-        : `已配发满槽战备（1金·2紫·2蓝·1白）：${bonusLegendary ? `${bonusLegendary.emoji}${bonusLegendary.name}` : ''}${bonusEpics.length > 0 ? ` + ${bonusEpics.map((w) => `${w.emoji}${w.name}`).join('、')}` : ''}${bonusFines.length > 0 ? ` + 2蓝1白` : ''}（按 1-${rushInv.length} 自由切换）`,
+        : `已配发满槽战备（1金·2紫·2蓝·1白）：${bonusLegendary ? bonusLegendary.name : ''}${bonusEpics.length > 0 ? ` + ${bonusEpics.map((w) => w.name).join('、')}` : ''}${bonusFines.length > 0 ? ` + 2蓝1白` : ''}（按 1-${rushInv.length} 自由切换）`,
       bonusLegendary ?? bonusEpics[0] ?? bonusFines[0] ?? undefined
     );
   };
@@ -5587,7 +5579,7 @@ export function HollowDungeonGame({
       comboPopSeq: 0,
     });
     showLootBanner(
-      `众神殿堂单挑 · ${biome.emoji} ${duelMap.stageBoss.name}`,
+      `众神殿堂单挑 · ${duelMap.stageBoss.name}`,
       `${bRules.isRadiant ? '辐辉 1血 无伤挑战开启！' : bRules.count > 0 ? `已启 ${bRules.count} 枚神居束缚！` : '击败首领即可点亮雕像勋章！'}`
     );
   };
@@ -5699,8 +5691,8 @@ export function HollowDungeonGame({
       ...rawBossRoom,
       id: `endless_arena_f${floorNum}`,
       kind: isBossFloor ? 'boss' : 'combat',
-      name: `${biome.emoji} 无尽深渊 · 第 ${floorNum} 层 (${biome.name})`,
-      subtitle: `${chosenAffix.name} — ${chosenAffix.desc}`,
+      name: `✦ 无尽深渊 · 第 ${floorNum} 层 (${biome.name})`,
+      subtitle: `${stripUiEmojis(chosenAffix.name)} — ${stripUiEmojis(chosenAffix.desc)}`,
       platforms: sealedPlatforms,
       spikes: [],
       sawblades: [],
@@ -5724,7 +5716,7 @@ export function HollowDungeonGame({
       subFloor: (((floorNum - 1) % 5) + 1) as DungeonSubFloor,
       floorDepth: spawnFloorDepth,
       floorCode: `F${floorNum}`,
-      stageName: `${biome.emoji} ${biome.name}`,
+      stageName: biome.name,
       startRoomId: arenaRoom.id,
       bossOrPortalRoomId: arenaRoom.id,
       rooms: { [arenaRoom.id]: arenaRoom },
@@ -5970,7 +5962,7 @@ export function HollowDungeonGame({
     });
     showLootBanner(
       `无尽深渊爬塔开启！第 1 层 · ${endlessTowerRef.current.affixName}`,
-      `已配发开局稀有武器${bonusRare ? `【${bonusRare.emoji} ${bonusRare.name}】` : ''}！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！`,
+      `已配发开局稀有武器${bonusRare ? `【${bonusRare.name}】` : ''}！每层随机切换 24 种生态与词缀，每 3 层遭遇生态首领！`,
       bonusRare ?? undefined
     );
   };
@@ -6008,7 +6000,7 @@ export function HollowDungeonGame({
       activeSlotRef.current = 0;
     }
     const sim = simRef.current;
-    spawnText(sim.px, sim.py - 46, `已装备【${w.emoji} ${w.name}】`, RARITY_META[w.rarity].hex);
+    spawnText(sim.px, sim.py - 46, `已装备【${w.name}】`, RARITY_META[w.rarity].hex);
     if (pickerAutoClose) {
       setTrainingPickerOpen(false);
       trainingPickerOpenRef.current = false;
@@ -6220,7 +6212,7 @@ export function HollowDungeonGame({
     sim.secretWall = null;
     sim.destructibles = [];
 
-    // Spawn 2 indestructible cute 🐶 柯基稻草人木桩 (1 grounded + 1 on elevated platform)
+    // Spawn 2 indestructible cute 柯基稻草人木桩 (1 grounded + 1 on elevated platform)
     const dummies: ActiveEnemy[] = [
       {
         id: 'training_dummy_ground',
@@ -7721,9 +7713,9 @@ export function HollowDungeonGame({
           sim.keys.clear();
           sim.justPressed.clear();
           setPopup({
-            emoji: hogResult.record.radiant ? 'crown' : 'hall',
+            icon: hogResult.record.radiant ? 'crown' : 'hall',
             title: `众神殿堂讨伐成功 · ${en.biomeBoss?.name ?? en.displayName}`,
-            desc: `${medalLabel} 用时 ${sec}s · 获得 +${honeyReward} 蜂蜜币 蜜罐币！点击下方返回众神殿堂继续点亮其他雕像。`,
+            desc: `${medalLabel} 用时 ${sec}s · 获得 +${honeyReward} 蜜罐币！点击下方返回众神殿堂继续点亮其他雕像。`,
             actionLabel: '返回众神殿堂',
             onConfirm: () => {
               hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
@@ -8514,7 +8506,7 @@ export function HollowDungeonGame({
           const wDef = getFurryWeaponDef(wid);
           spawnText(shrine.x, shrine.y - 46, `${wDef.name} +${curLv + 1} 锻造成功!`, '#fb923c');
           showLootBanner(
-            `棕熊铁匠锻造：${wDef.emoji} ${wDef.name} +${curLv + 1}`,
+            `棕熊铁匠锻造：${wDef.name} +${curLv + 1}`,
             '当前武器伤害永久提升 +20%！（可跨层叠加保留）',
             wDef
           );
@@ -8801,7 +8793,7 @@ export function HollowDungeonGame({
         }
       }
 
-      // Endless Abyss Tower — ✨ 星穹赐福 (blessed) affix faster passive soul regen!
+      // Endless Abyss Tower — 星穹赐福 (blessed) affix faster passive soul regen!
       if (
         endlessTowerRef.current.active &&
         endlessTowerRef.current.affixId === 'blessed' &&
@@ -9118,7 +9110,7 @@ export function HollowDungeonGame({
         spawnParticles(sim.px, sim.py - 18, '#a5f3fc', 14, 3.0, 0);
       }
 
-      // 🛹 Skateboard Turbo Ramp-Up (run for 380ms on skateboard -> +30% Turbo Speed + sparks!)
+      // Skateboard Turbo Ramp-Up (run for 380ms on skateboard -> +30% Turbo Speed + sparks!)
       if (curQuirk.kind === 'skateboardBoost') {
         const pushing = (moveLeft !== moveRight) && sim.dashMs <= 0;
         if (pushing && Math.abs(sim.vx) > 1.8) {
@@ -11600,7 +11592,7 @@ export function HollowDungeonGame({
           }
         }
 
-        // 🛡️ Boomerang Shield Quirk: every 2nd attack flings a returning bullet-blocking shield!
+        // Boomerang Shield Quirk: every 2nd attack flings a returning bullet-blocking shield!
         if (curQuirk.kind === 'boomerangShield') {
           sim.shieldThrowCount += 1;
           if (sim.shieldThrowCount % 2 === 0 && sim.boomerangShields.length < 2) {
@@ -11622,7 +11614,7 @@ export function HollowDungeonGame({
           }
         }
 
-        // 🪝 Grappling Hook Quirk: fires a barbed pixel chain hook that zips player to hooked enemies!
+        // Grappling Hook Quirk: fires a barbed pixel chain hook that zips player to hooked enemies!
         if (curQuirk.kind === 'grapplingHook' && sim.grappleCooldownMs <= 0 && !sim.grapplingHook) {
           sim.grappleCooldownMs = 950;
           sim.grapplingHook = {
@@ -11642,7 +11634,7 @@ export function HollowDungeonGame({
           soundEngine.playDash();
         }
 
-        // 📸 Camera Flash Stun Quirk: every 3rd shot triggers a directional freeze-frame flash cone!
+        // Camera Flash Stun Quirk: every 3rd shot triggers a directional freeze-frame flash cone!
         if (curQuirk.kind === 'cameraFlash') {
           sim.cameraShotCount += 1;
           if (sim.cameraShotCount % 3 === 0) {
@@ -11779,7 +11771,7 @@ export function HollowDungeonGame({
               } else {
                 soundEngine.playSecretUnlock();
                 setPopup({
-                  emoji: '◆',
+                  icon: 'trophy',
                   title: '极难绒锋试炼 · 全三关通关！',
                   desc: '你以神级操作征服了绒锋锯齿回廊、苍白尖刺高塔与终极五锯连弹绝境！点击下方按钮即可携本职业传奇神器直接返回肉鸽地牢继续探险！',
                   actionLabel: '携传奇神器返回肉鸽 ▼',
@@ -11837,7 +11829,7 @@ export function HollowDungeonGame({
                 headline: nextSub === 1 ? '阶段跃迁 · 迈入全新主题大层' : '次元传送门 · 深入下一层',
                 fromCode: map.floorCode,
                 toCode: `${nextStage}-${nextSub}`,
-                toTitle: `${nextBiome.emoji} ${nextBiome.name}`,
+                toTitle: `✦ ${nextBiome.name}`,
                 toSubtitle: nextBiome.enName,
                 accentHex: nextBiome.palette.midAccent || '#38bdf8',
                 expiredNote: expiredLabel,
@@ -11882,7 +11874,7 @@ export function HollowDungeonGame({
             return {
               id: w.id,
               name: w.name,
-              emoji: w.emoji,
+              emoji: w.rarity === 'legendary' ? '★' : w.rarity === 'epic' ? '✦' : '◆',
               rarity: w.rarity,
               upgradeLv: upgradesRef.current[wid] ?? 0,
             };
@@ -11893,7 +11885,7 @@ export function HollowDungeonGame({
           const savedRecord = appendDungeonClearRecord({
             classId: classRef.current,
             className: clsDef.name,
-            classEmoji: clsDef.emoji,
+            classEmoji: '◆',
             elapsedMs: Math.max(1000, sim.runElapsedMs),
             weapons: weaponSnapshots,
             talents: { ...talentsRef.current },
@@ -12143,7 +12135,7 @@ export function HollowDungeonGame({
           !sim.grounded &&
           sim.vy > 0.55
         ) {
-          // ☂️ Umbrella Slow-Fall Glide! Hold Jump in mid-air to float gently!
+          // Umbrella Slow-Fall Glide! Hold Jump in mid-air to float gently!
           sim.isUmbrellaGliding = true;
           sim.vy = Math.min(1.18, sim.vy + 0.12 * step);
           if (sim.umbrellaParticleCdMs <= 0) {
@@ -12160,7 +12152,7 @@ export function HollowDungeonGame({
             );
           }
         } else if (curQuirk.kind === 'broomHover' && sim.broomHoverMs > 0 && !sim.grounded) {
-          // 🧹 Enchanted Broom Post-Dash Low-Gravity Hover!
+          // Enchanted Broom Post-Dash Low-Gravity Hover!
           sim.vy = Math.min(3.2, sim.vy + 0.11 * step);
           if (sim.umbrellaParticleCdMs <= 0) {
             sim.umbrellaParticleCdMs = 70;
@@ -14003,7 +13995,7 @@ export function HollowDungeonGame({
           hurtPlayer(hzHit.sourceX, false, hzHit.hitKind);
         }
       }
-      // 💣 Relic: Dash Bomb fuse countdown & 78px golden star-bomb detonation!
+      // Relic: Dash Bomb fuse countdown & 78px golden star-bomb detonation!
       if (sim.dashBombs.length > 0) {
         for (const bomb of sim.dashBombs) {
           bomb.fuseMs -= dt;
@@ -14041,7 +14033,7 @@ export function HollowDungeonGame({
 
       sim.enemies = sim.enemies.filter((e) => e.hp > 0);
 
-      // 🛡️ Update Active Boomerang Shields (pierce enemies, slice bullets, return & recharge!)
+      // Update Active Boomerang Shields (pierce enemies, slice bullets, return & recharge!)
       for (const sh of sim.boomerangShields) {
         sh.life -= dt;
         const elapsed = sh.maxLife - sh.life;
@@ -14089,7 +14081,7 @@ export function HollowDungeonGame({
       }
       sim.boomerangShields = sim.boomerangShields.filter((s) => s.life > 0);
 
-      // 🪝 Update Active Grappling Hook (extend -> hook enemy or wall -> zip pull -> crit slam!)
+      // Update Active Grappling Hook (extend -> hook enemy or wall -> zip pull -> crit slam!)
       if (sim.grapplingHook && sim.grapplingHook.active) {
         const hk = sim.grapplingHook;
         hk.lifeMs -= dt;
@@ -14168,7 +14160,7 @@ export function HollowDungeonGame({
         }
       }
 
-      // 📸 Update Camera Flash Cones
+      // Update Camera Flash Cones
       if (sim.cameraFlashCones.length > 0) {
         for (const fl of sim.cameraFlashCones) fl.life -= dt;
         compactInPlace(sim.cameraFlashCones, (f) => f.life > 0);
@@ -15292,10 +15284,11 @@ export function HollowDungeonGame({
             ctx.textAlign = 'center';
             ctx.lineJoin = 'round';
             ctx.lineWidth = 2.6;
+            const pedGlyph = wDef.rarity === 'legendary' ? '★' : wDef.rarity === 'epic' ? '✦' : '◆';
             ctx.strokeStyle = '#090d16';
-            ctx.strokeText(`${wDef.emoji} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
+            ctx.strokeText(`${pedGlyph} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
             ctx.fillStyle = rMeta.hex;
-            ctx.fillText(`${wDef.emoji} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
+            ctx.fillText(`${pedGlyph} ${wDef.name}`, Math.round(ped.x), Math.round(ped.y - 46 + bob));
             ctx.restore();
           }
         });
@@ -17225,7 +17218,7 @@ export function HollowDungeonGame({
                 )}
                 {endlessTowerInfo.active && (
                   <span
-                    title={`${endlessTowerInfo.affixName}：${endlessTowerInfo.affixDesc}（历史最高：第 ${endlessTowerInfo.bestFloor} 层）`}
+                    title={`${stripUiEmojis(endlessTowerInfo.affixName)}：${stripUiEmojis(endlessTowerInfo.affixDesc)}（历史最高：第 ${endlessTowerInfo.bestFloor} 层）`}
                     className="inline-flex items-center gap-1 rounded-[2px] border border-violet-300 bg-violet-900/90 px-1.5 py-0.5 font-mono text-[11px] font-black text-violet-50"
                   >
                     <PixelUiIcon name="dungeon" size={12} />
@@ -18550,7 +18543,7 @@ export function HollowDungeonGame({
             </div>
             <div className="p-4">
               <div className="flex justify-center">
-                <PixelUiIcon name={getPopupPixelIcon(popup.emoji)} size={36} />
+                <PixelUiIcon name={popup.icon} size={36} />
               </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">{stripUiEmojis(popup.desc)}</p>
               <div className="mt-4">
@@ -18586,7 +18579,6 @@ export function HollowDungeonGame({
             mode="dungeon"
             onDirectionChange={handleTouchDirectionChange}
             onActionChange={handleTouchActionChange}
-            activeWeaponEmoji={activeTouchWeapon?.emoji}
             activeWeaponShape={activeTouchWeapon?.weaponShape}
             activeWeaponClass={activeTouchWeapon?.classId ?? selectedClass ?? undefined}
             activeWeaponRarity={activeTouchWeapon?.rarity}

@@ -275,6 +275,7 @@ const SUNROOM_BOXES: HotspotBox[] = [
   { id: 'telescope', label: '穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 282, walkY: 236 },
   { id: 'archiveWall', label: 'K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
   { id: 'starTea', label: '星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 272 },
+  { id: 'flowerGarden', label: '阳光温室花房', x: 180, y: 284, w: 70, h: 54, tx: 215, ty: 266, walkX: 215, walkY: 286 },
 ];
 
 const indoorPixelcorePresetCache = new Map<string, PixelcoreLightingPreset>();
@@ -604,7 +605,7 @@ export function PixelRoomInterior({
   onOpenPetCare,
   onOpenAquarium,
   onOpenMusicBox,
-  onOpenFlowerGarden: _onOpenFlowerGarden,
+  onOpenFlowerGarden,
   onOpenKitchen,
   onOpenPassport,
   onOpenJukebox,
@@ -1038,6 +1039,10 @@ export function PixelRoomInterior({
       setDiscoveredStars(loadTownMeta().discoveredStars);
       setWishMessage(null);
       setObservatoryOpen(true);
+    } else if (act.propId === 'starTea' && onOpenFlowerGarden) {
+      soundEngine.playHeal();
+      setDialogue(null);
+      onOpenFlowerGarden();
     }
   };
 
@@ -1546,6 +1551,20 @@ export function PixelRoomInterior({
         });
         break;
       }
+      case 'flowerGarden': {
+        soundEngine.playHeal();
+        setDialogue(null);
+        interactionVfxRef.current.spawnSparkBurst(215, 304, '#86efac', 12, '阳光花房开启');
+        if (onOpenFlowerGarden) {
+          onOpenFlowerGarden();
+        } else {
+          setDialogue({
+            speaker: '阳光温室花房 · 12色杂交育种台',
+            text: '玻璃温室内盛开着各色像素花卉，随时可以播种浇水、培育珍稀杂交花种！',
+          });
+        }
+        break;
+      }
       case 'starTea': {
         walkAndPerform(564, 272, walkFirst, () => {
           soundEngine.playHeal();
@@ -1564,6 +1583,7 @@ export function PixelRoomInterior({
             label: '品茶赏星中',
             propId: 'starTea',
             cupColor: '#fde68a',
+            secondaryLabel: onOpenFlowerGarden ? '打开阳光花房' : undefined,
           });
           const feedbackText = clueRes.newlyFound
             ? teaBonus.granted
@@ -2469,6 +2489,137 @@ export function PixelRoomInterior({
             },
           });
         }
+        if (s.room === 'sunroom') {
+          drawEntities.push({
+            sortY: 334,
+            draw: () => {
+              // Handcrafted Sunroom Glass Terrarium & 12-Color Flower Stand (x=182..248, y=288..336)
+              const fx = 184;
+              const fy = 290;
+              const isFocused = s.hoveredId === 'flowerGarden' || s.nearbyId === 'flowerGarden';
+              const glowPulse = 0.55 + 0.45 * Math.sin(timeMs / 480);
+              const sway = Math.round(Math.sin(timeMs / 620));
+
+              ctx.save();
+              // Soft ground shadow under mahogany stand
+              ctx.globalAlpha = 0.36;
+              ctx.fillStyle = '#090503';
+              ctx.fillRect(fx - 2, fy + 41, 66, 6);
+              ctx.fillRect(fx + 2, fy + 45, 58, 3);
+              ctx.globalAlpha = 1;
+
+              // Warm emerald/gold greenhouse bioluminescent aura
+              ctx.globalAlpha = (isFocused ? 0.26 : 0.14) * glowPulse;
+              ctx.fillStyle = '#86efac';
+              ctx.fillRect(fx - 2, fy - 2, 66, 36);
+              ctx.globalAlpha = 1;
+
+              // Carved mahogany legs & brass feet
+              for (const lx of [fx + 4, fx + 54]) {
+                ctx.fillStyle = '#3b1e0a';
+                ctx.fillRect(lx, fy + 33, 4, 11);
+                ctx.fillStyle = '#7c4d2b';
+                ctx.fillRect(lx + 1, fy + 33, 2, 10);
+                ctx.fillStyle = '#ca8a04';
+                ctx.fillRect(lx, fy + 42, 4, 2);
+              }
+
+              // Mahogany planter box with golden brass trim
+              ctx.fillStyle = '#1e0d05';
+              ctx.fillRect(fx, fy + 22, 62, 15);
+              ctx.fillStyle = '#5c2d16';
+              ctx.fillRect(fx + 1, fy + 23, 60, 13);
+              ctx.fillStyle = '#7c4d2b';
+              ctx.fillRect(fx + 2, fy + 24, 58, 3);
+              // Brass inlay trim & medallion clasp
+              ctx.fillStyle = '#ca8a04';
+              ctx.fillRect(fx + 2, fy + 28, 58, 1);
+              ctx.fillRect(fx + 2, fy + 34, 58, 1);
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(fx + 29, fy + 28, 4, 5);
+              ctx.fillStyle = '#92400e';
+              ctx.fillRect(fx + 30, fy + 29, 2, 3);
+
+              // Rich greenhouse soil bed
+              ctx.fillStyle = '#2d190d';
+              ctx.fillRect(fx + 4, fy + 20, 54, 4);
+              ctx.fillStyle = '#4a2b18';
+              ctx.fillRect(fx + 6, fy + 21, 50, 2);
+
+              // Crystal glass dome greenhouse backdrop tint
+              ctx.globalAlpha = 0.24;
+              ctx.fillStyle = '#a7f3d0';
+              ctx.fillRect(fx + 4, fy + 4, 54, 18);
+              ctx.fillRect(fx + 8, fy + 1, 46, 3);
+              ctx.globalAlpha = 1;
+
+              // Lush foliage & 5 multicolored hybrid pixel blossoms inside terrarium
+              const blooms: readonly { x: number; h: number; petal: string; core: string }[] = [
+                { x: fx + 10, h: 10, petal: '#fb7185', core: '#fef08a' }, // Rose pink
+                { x: fx + 20, h: 13, petal: '#38bdf8', core: '#ffffff' }, // Sky azure
+                { x: fx + 31, h: 15, petal: '#facc15', core: '#f97316' }, // Sunlit gold
+                { x: fx + 42, h: 12, petal: '#c084fc', core: '#fef08a' }, // Star lavender
+                { x: fx + 51, h: 10, petal: '#f43f5e', core: '#fde047' }, // Crimson tulip
+              ];
+              for (let bi = 0; bi < blooms.length; bi++) {
+                const fl = blooms[bi]!;
+                const bx = fl.x + (bi % 2 === 0 ? sway : 0);
+                const stemTop = fy + 21 - fl.h;
+                // Emerald stem & leaves
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(fl.x, stemTop + 3, 2, fl.h - 2);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(fl.x - 2, fy + 17, 3, 2);
+                ctx.fillRect(fl.x + 1, fy + 16, 3, 2);
+                // Crisp 5-pixel blossom crown
+                ctx.fillStyle = fl.petal;
+                ctx.fillRect(bx - 2, stemTop, 6, 4);
+                ctx.fillRect(bx - 1, stemTop - 1, 4, 6);
+                ctx.fillStyle = fl.core;
+                ctx.fillRect(bx, stemTop + 1, 2, 2);
+              }
+
+              // Brass-framed glass dome outline & diagonal glass sheen
+              ctx.fillStyle = isFocused ? '#fde047' : '#ca8a04';
+              ctx.fillRect(fx + 8, fy, 46, 1);
+              ctx.fillRect(fx + 4, fy + 1, 4, 2);
+              ctx.fillRect(fx + 54, fy + 1, 4, 2);
+              ctx.fillRect(fx + 3, fy + 3, 1, 19);
+              ctx.fillRect(fx + 58, fy + 3, 1, 19);
+              // Central brass arch rib
+              ctx.fillStyle = '#eab308';
+              ctx.fillRect(fx + 30, fy + 1, 1, 20);
+              // Glass specular diagonal gleam
+              ctx.globalAlpha = 0.55;
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(fx + 9, fy + 3, 3, 1);
+              ctx.fillRect(fx + 7, fy + 5, 2, 5);
+              ctx.fillRect(fx + 48, fy + 4, 2, 4);
+              ctx.globalAlpha = 1;
+
+              // Floating luminous pollen motes rising inside/above the greenhouse
+              for (let pi = 0; pi < 3; pi++) {
+                const prog = (timeMs * 0.00045 + pi * 0.34) % 1;
+                const px = Math.round(fx + 14 + pi * 17 + Math.sin(timeMs / 420 + pi * 2) * 3);
+                const py = Math.round(fy + 16 - prog * 18);
+                ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.9;
+                ctx.fillStyle = pi === 1 ? '#fef08a' : '#86efac';
+                ctx.fillRect(px, py, 2, 2);
+              }
+
+              // Crisp hover/nearby focus rim around terrarium
+              if (isFocused) {
+                ctx.globalAlpha = 0.78 * glowPulse;
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(fx - 1, fy - 1, 64, 1);
+                ctx.fillRect(fx - 1, fy + 37, 64, 1);
+                ctx.fillRect(fx - 1, fy - 1, 1, 39);
+                ctx.fillRect(fx + 62, fy - 1, 1, 39);
+              }
+              ctx.restore();
+            },
+          });
+        }
         drawEntities.sort((a, b) => a.sortY - b.sortY);
         for (const ent of drawEntities) {
           if (shot && ent.actor) ctx = shot.layer(ent.actor);
@@ -3229,6 +3380,34 @@ export function PixelRoomInterior({
                   <PixelUiIcon name="pet" size={20} />
                   <span>萌宠小屋</span>
                 </button>
+                {onOpenFlowerGarden && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenFlowerGarden();
+                    }}
+                    className="px-tile-btn"
+                  >
+                    <PixelUiIcon name="spring" size={20} />
+                    <span>阳光花房</span>
+                  </button>
+                )}
+                {onOpenKitchen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenKitchen();
+                    }}
+                    className="px-tile-btn"
+                  >
+                    <PixelUiIcon name="honey" size={20} />
+                    <span>像素厨房</span>
+                  </button>
+                )}
                 {onOpenTreasureHunt && (
                   <button
                     type="button"
