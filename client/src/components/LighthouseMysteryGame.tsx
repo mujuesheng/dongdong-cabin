@@ -2599,10 +2599,10 @@ export function LighthouseMysteryGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
-            <div className="flex flex-wrap items-center gap-2.5 [@media(max-height:460px)]:gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitLighthouse}
@@ -2612,153 +2612,122 @@ export function LighthouseMysteryGame({
                 <span>返回</span>
               </button>
               <div className="flex items-center gap-2">
-                <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7">
+                <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                   <PixelUiIcon name="hall" size={18} />
                 </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h1 className="text-base font-black tracking-wide sm:text-lg [@media(max-height:460px)]:text-sm">
-                      《{LIGHTHOUSE_LOBBY_META.title}》
-                    </h1>
-                    <span className="px-plate !py-0.5 !text-[10px]">
-                      五幕悬案剧场
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-base font-black tracking-wide sm:text-lg">
+                    《{LIGHTHOUSE_LOBBY_META.title}》
+                  </h1>
+                  {save.cleared && (
+                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                      <PixelUiIcon name="star" size={12} />
+                      <span>已通关 · {save.clearCount} 次</span>
                     </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--px-muted)] [@media(max-height:460px)]:hidden">
-                    {LIGHTHOUSE_LOBBY_META.subtitle}
-                  </p>
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 [@media(max-height:460px)]:p-2.5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] [@media(max-height:460px)]:mb-2">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_lighthouse.webp"
                 alt="《雾海灯塔 · 守夜人回声》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
-              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="hall" size={12} />
-                  <span>雾海灯塔 · 1998 守夜人回声</span>
-                </span>
-                <span className="hidden text-[10px] font-bold tracking-wider text-cyan-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
+                <span className="text-xs font-bold tracking-wide text-cyan-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                   {LIGHTHOUSE_LOBBY_META.subtitle}
                 </span>
               </div>
             </div>
 
-            {/* Spoiler-Free 1998 Suspense Hook */}
-            <div className="px-card p-3 text-xs leading-relaxed [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
-              <p className="[@media(max-height:460px)]:line-clamp-2">{LIGHTHOUSE_LOBBY_META.premise}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
-                {LIGHTHOUSE_LOBBY_META.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
-                  >
-                    <PixelUiIcon name="sparkle" size={11} />
-                    <span>{tag}</span>
-                  </span>
-                ))}
-              </div>
-              {save.cleared && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)] [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10px]">
-                  <span className="inline-flex items-center gap-1">
-                    <PixelUiIcon name="star" size={13} />
-                    <span>已通关《雾海灯塔 · 守夜人回声》· 勋章【{LIGHTHOUSE_ENDING_META.badge}】已点亮！</span>
-                  </span>
-                  <span className="text-[10px] text-[var(--px-accent)]">
-                    通关次数：{save.clearCount}
-                  </span>
-                </div>
-              )}
+            {/* Concise 1998 Suspense Hook */}
+            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+              <p className="line-clamp-3">{LIGHTHOUSE_LOBBY_META.premise}</p>
             </div>
 
-            {/* Spoiler-Free Cast Preview */}
-            <div className="mt-3 [@media(max-height:460px)]:mt-1.5">
-              <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--px-muted)] [@media(max-height:460px)]:mb-1 [@media(max-height:460px)]:text-[10px]">
-                <PixelUiIcon name="paw" size={12} />
-                <span>1998 悬案人物</span>
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:460px)]:grid-cols-3 [@media(max-height:460px)]:gap-1.5">
-                {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
-                  <div
-                    key={c.id}
-                    className="px-card p-2.5 text-xs [@media(max-height:460px)]:p-1.5 [@media(max-height:460px)]:text-[10.5px]"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-black text-[var(--px-badge-fg)]">{c.name}</span>
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        {c.speciesLabel}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-[10px] font-semibold text-[var(--px-accent)] [@media(max-height:460px)]:text-[9px]">
-                      {c.floorLabel}
-                    </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[var(--px-muted)] [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:text-[10px] [@media(max-height:460px)]:leading-tight">
-                      {c.bio}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 5-Act Chapter Overview (Spoiler-Free: mask unreached future acts!) */}
-            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:grid-cols-5 [@media(max-height:460px)]:gap-1">
-              {LIGHTHOUSE_CHAPTERS.map((ch) => {
-                const unlocked = save.cleared || ch.act <= chapterProgress.currentAct;
-                return (
-                  <div
-                    key={ch.act}
-                    className={`px-card px-2 py-1.5 text-center [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:py-0.5 ${
-                      unlocked ? '' : 'opacity-70'
-                    }`}
-                  >
-                    <div className="text-[10px] font-black text-[var(--px-accent)] [@media(max-height:460px)]:text-[9px]">
-                      {unlocked ? ch.badge : `第 ${ch.act} 幕`}
-                    </div>
-                    <div className="truncate text-[11px] font-bold text-[var(--px-fg)] [@media(max-height:460px)]:text-[9.5px]">
-                      {unlocked ? ch.title : '？？？'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-2 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
+            {/* Primary CTA Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startExploration(save.cleared)}
-                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!text-xs"
+                className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <Compass className="h-4 w-4" />
                 <span>
                   {save.cleared
-                    ? '重温五幕海难悬案 · 步入一楼'
+                    ? '重温海难悬案'
                     : save.discoveredClues.length > 0
                       ? `继续调查 · ${chapterProgress.currentChapter.badge}`
-                      : '步入一楼 · 揭开 1998 雾海悬案'}
+                      : '步入一楼 · 开始调查'}
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowNotebook(true)}
-                className="px-btn !min-h-[38px] !py-2 !text-xs [@media(max-height:460px)]:!min-h-[30px]"
+                className="px-btn !min-h-[40px] !py-2 !text-xs"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>
-                  1998 海难案卷手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
-                </span>
+                <span>海难案卷 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})</span>
               </button>
             </div>
+
+            {/* Progressive Disclosure: Cast & 5-Act Drawer (Default Collapsed) */}
+            <details className="px-card mt-3.5 overflow-hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="paw" size={13} />
+                  <span>悬案人物与五幕进度（点击展开）</span>
+                </span>
+                <span>▾</span>
+              </summary>
+              <div className="space-y-3 border-t border-[var(--px-card-border)] p-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded border border-[var(--px-card-border)] p-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-black text-[var(--px-badge-fg)]">{c.name}</span>
+                        <span className="text-xs text-[var(--px-accent)]">{c.speciesLabel}</span>
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--px-muted)]">{c.floorLabel}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--px-muted)]">
+                        {c.bio}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  {LIGHTHOUSE_CHAPTERS.map((ch) => {
+                    const unlocked = save.cleared || ch.act <= chapterProgress.currentAct;
+                    return (
+                      <div
+                        key={ch.act}
+                        className={`rounded border border-[var(--px-card-border)] px-2 py-1.5 text-center ${
+                          unlocked ? '' : 'opacity-65'
+                        }`}
+                      >
+                        <div className="text-xs font-black text-[var(--px-accent)]">
+                          {unlocked ? ch.badge : `第 ${ch.act} 幕`}
+                        </div>
+                        <div className="truncate text-xs font-bold text-[var(--px-fg)]">
+                          {unlocked ? ch.title : '？？？'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 

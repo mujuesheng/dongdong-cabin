@@ -1054,16 +1054,11 @@ export function DungeonCodexModal({
         <div className="px-modal-head shrink-0 flex-wrap px-3.5 py-2 sm:px-5 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)] sm:h-9 sm:w-9">
-              <PixelUiIcon name="book" size={19} />
+              <PixelUiIcon name="book" size={18} />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                福瑞地牢图鉴 · 首领百科与生涯档案
-              </h2>
-              <span className="px-plate text-[10px] sm:text-[11px]">
-                {DUNGEON_BIOMES.length} 首领 · {TOTAL_WEAPON_COUNT} 武器 · {TOTAL_BIOME_ENEMY_COUNT} 怪物 · {DUNGEON_RELICS.length} 圣物
-              </span>
-            </div>
+            <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+              地牢图鉴
+            </h2>
           </div>
 
           <button
@@ -1078,10 +1073,10 @@ export function DungeonCodexModal({
 
         {/* ======================== Career Telemetry Ribbon ======================== */}
         <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#100b1e]/95 px-3.5 py-1.5 sm:px-5">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
             <span className="inline-flex items-center gap-1 font-black tracking-wide text-amber-300">
               <PixelUiIcon name="passport" size={13} />
-              <span>地牢战斗生涯统计</span>
+              <span>生涯</span>
             </span>
 
             <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">

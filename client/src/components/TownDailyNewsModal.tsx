@@ -1105,7 +1105,7 @@ export function TownDailyNewsModal({
                           {item.title}
                         </h3>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed font-medium text-[#5c3518]">
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed font-medium text-[#5c3518]">
                         {item.body}
                       </p>
                     </div>
@@ -1189,23 +1189,17 @@ export function TownDailyNewsModal({
                     <h4 className="text-lg leading-snug font-black text-[#2e1809] sm:text-xl">
                       {featuredGame.title}
                     </h4>
-                    <p className="mt-0.5 text-[11px] font-bold text-[#754a26]">
-                      模式与梯度：{featuredGame.difficulty}
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#4f3119] sm:text-[13px]">
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#4f3119] sm:text-[13px]">
                       {featuredGame.desc}
                     </p>
                   </div>
                 </div>
 
-                {/* Quick Play Tip Box */}
-                <div className="border-2 border-dashed border-[#b88246] bg-[#f6e6c4] px-3 py-2 text-xs text-[#4f3119]">
-                  <span className="inline-flex items-center gap-1 font-black text-[#9a3412]">
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>小报攻略秘籍：</span>
-                  </span>
-                  <span className="font-medium">{featuredGame.tip}</span>
-                </div>
+                {/* Concise Single-Line Tip */}
+                <p className="line-clamp-1 border border-dashed border-[#b88246] bg-[#f6e6c4] px-3 py-1.5 text-xs text-[#4f3119]">
+                  <span className="font-black text-[#9a3412]">技巧：</span>
+                  {featuredGame.tip}
+                </p>
 
                 {/* Primary & Secondary CTAs */}
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -1402,17 +1396,8 @@ export function TownDailyNewsModal({
                 </div>
               </div>
 
-              <div className="mb-3 flex-1 space-y-2 border-2 border-[#b88246] bg-[#fffaf0] p-3">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                  <PixelUiIcon name="sparkle" size={13} />
-                  <span>今日小镇必玩推荐路线</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-[#4f3119] sm:text-xs">
-                  先到庭院、拉面馆或风语酒馆与 7 位核心亲友聊天送礼提升羁绊，再挑战地牢众神殿堂 24 位首领或登上 K404 午夜怪谈专列解锁海滨灯塔镇！
-                </p>
-                <div className="border border-[#b88246] bg-[#f6e6c4] px-2.5 py-1.5 text-[11px] font-bold text-[#5c3518]">
-                  已发现星穹星座：{snapshot.starsDiscovered} / {STAR_CONSTELLATIONS.length} · 冒险者段位：{passport.rank} 级
-                </div>
+              <div className="mb-3 flex-1 border border-[#b88246] bg-[#fffaf0] px-3 py-2.5 text-xs font-bold text-[#5c3518]">
+                星穹星座 {snapshot.starsDiscovered}/{STAR_CONSTELLATIONS.length} · 冒险段位 {passport.rank} 级 · 萌宠 Lv.{passport.petLevel}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1455,43 +1440,14 @@ export function TownDailyNewsModal({
 
           {/* ---------- 4. LIVE DAILY CHECKLIST & TOWN PROGRESS ---------- */}
           <section className="px-card p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2.5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#b88246]/65 pb-2">
               <div className="flex items-center gap-2">
                 <PixelUiIcon name="notes" size={16} />
                 <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
-                  今日小镇打卡清单
+                  今日打卡清单
                 </h3>
-                <span className="px-plate !py-0.5 text-[10px]">
-                  今日完成 {dailyDoneCount}/{dailyTotalCount} ({dailyPct}%)
-                </span>
-              </div>
-
-              {/* Compact Town Codex Live Summary */}
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#6e4926]">
-                <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="sparkle" size={12} />
-                  <span>
-                    鱼鉴 {snapshot.fishSpeciesUnlocked}/{FISH_SPECIES.length}
-                  </span>
-                </span>
-                <span className="text-[#bfa077]">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="chest" size={12} />
-                  <span>
-                    扭蛋 {snapshot.gachaUniqueUnlocked}/{GACHA_ITEMS.length}
-                  </span>
-                </span>
-                <span className="text-[#bfa077]">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="star" size={12} />
-                  <span>
-                    星座 {snapshot.starsDiscovered}/{STAR_CONSTELLATIONS.length}
-                  </span>
-                </span>
-                <span className="text-[#bfa077]">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <PixelUiIcon name="paw" size={12} />
-                  <span>萌宠 Lv.{passport.petLevel}</span>
+                <span className="px-plate !py-0.5 text-xs tabular-nums">
+                  {dailyDoneCount}/{dailyTotalCount} ({dailyPct}%)
                 </span>
               </div>
             </div>
@@ -1540,12 +1496,10 @@ export function TownDailyNewsModal({
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] font-medium text-[#6e4926]">
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#6e4926]">
                       {fortune.checkedInToday
-                        ? `今日已抽「${fortune.todayLotTitle ?? '吉祥签'}」${
-                            fortune.spunWheelToday ? ' · 转盘已领' : ' · 免费转盘可抽'
-                          }`
-                        : '每日免费抽签领 +20 蜜罐币起，还有免费幸运转盘！'}
+                        ? `已抽「${fortune.todayLotTitle ?? '吉祥签'}」`
+                        : '免费抽签 +20 蜜罐币起'}
                     </p>
                   </div>
                 </div>
@@ -1649,10 +1603,10 @@ export function TownDailyNewsModal({
                     <div className="text-xs font-black text-[#2e1809] sm:text-sm">
                       巡游 NPC 每日见面礼 (+10 蜜罐币)
                     </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-[#6e4926]">
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#6e4926]">
                       {snapshot.npcGiftClaimedToday
-                        ? '今日已和狐狸掌柜 / 柯基教官打招呼并领取见面礼！'
-                        : '在户外点击巡游中的狐狸掌柜或柯基教官即可领取！'}
+                        ? '今日见面礼已领'
+                        : '户外点击巡游 NPC 领取'}
                     </p>
                   </div>
                 </div>
@@ -1690,10 +1644,10 @@ export function TownDailyNewsModal({
                     <div className="text-xs font-black text-[#2e1809] sm:text-sm">
                       阳光花房抹茶下午茶 (+8 蜜罐币)
                     </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-[#6e4926]">
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#6e4926]">
                       {snapshot.sunroomTeaClaimedToday
-                        ? '今日已在阳光花房悠闲享用完暖心抹茶下午茶啦！'
-                        : '前往室内阳光花房点击茶桌休憩，顺便照料杂交花卉！'}
+                        ? '今日下午茶已享用'
+                        : '前往阳光花房茶桌品茶'}
                     </p>
                   </div>
                 </div>
@@ -1708,166 +1662,64 @@ export function TownDailyNewsModal({
                 </button>
               </div>
             </div>
-
-            {/* Global Achievements Trophy Banner */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <PixelUiIcon name="trophy" size={16} className="shrink-0" />
-                <div className="text-xs text-[#3b210e]">
-                  <span className="font-black">全站小镇荣誉成就：</span>
-                  已解锁{' '}
-                  <strong className="text-[#92400e] tabular-nums">
-                    {achSummary.unlocked} / {achSummary.total}
-                  </strong>{' '}
-                  项
-                  {achSummary.unclaimedReady > 0 ? (
-                    <span className="ml-1.5 inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[#fef08a] px-2 py-0.5 text-[11px] font-black text-[#451a03]">
-                      <PixelUiIcon name="sparkle" size={11} />
-                      <span>
-                        {achSummary.unclaimedReady} 项成就可领 (+{achSummary.unclaimedCoins} 蜜罐币)
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="ml-1.5 text-[#6e4926]">
-                      （已领奖 {achSummary.claimed} 项）
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleActionAndClose(onOpenTrophyHall)}
-                className="px-btn px-btn-accent shrink-0 !min-h-[28px] text-[11px]"
-              >
-                <PixelUiIcon name="trophy" size={13} />
-                <span>前往荣誉殿堂</span>
-              </button>
-            </div>
           </section>
 
-          {/* ---------- 5. TOWN HIDDEN SECRETS & WEATHER TIP ---------- */}
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Hidden Secrets Rotating Column */}
-            <div className="px-card p-4 lg:col-span-8">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246]/65 pb-2">
-                <div className="flex items-center gap-2">
-                  <PixelUiIcon name="sparkle" size={16} />
-                  <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
-                    小镇风物志与隐藏彩蛋
-                  </h3>
-                </div>
-                <div className="flex items-center gap-1">
-                  {TOWN_SECRET_ENTRIES.map((entry, idx) => {
-                    const active = idx === currentSecretIndex;
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        data-active={active ? 'true' : undefined}
-                        onClick={() => handleSelectSecret(idx)}
-                        title={entry.title}
-                        className={`px-btn px-btn-icon ${active ? 'px-btn-accent' : ''}`}
-                      >
-                        <PixelUiIcon name={entry.icon} size={14} />
-                      </button>
-                    );
-                  })}
-                </div>
+          {/* ---------- 5. TOWN HIDDEN SECRETS (Compact Single Row) ---------- */}
+          <section className="px-card p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#b88246]/65 pb-2">
+              <div className="flex items-center gap-2">
+                <PixelUiIcon name="sparkle" size={16} />
+                <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                  小镇彩蛋风物志
+                </h3>
               </div>
-
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PixelUiIcon name={currentSecret.icon} size={16} />
-                    <h4 className="text-sm font-black text-[#2e1809] sm:text-base">
-                      {currentSecret.title}
-                    </h4>
-                    <span className="px-plate !py-0.5 text-[10px]">
-                      {currentSecret.tag}
-                    </span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[#4f3119] sm:text-[13px]">
-                    {currentSecret.body}
-                  </p>
-                  <p className="text-[11px] font-bold text-[#754a26]">
-                    {currentSecret.hint}
-                  </p>
-                </div>
-
-                {currentSecret.jumpZone && onJumpZone && (
-                  <button
-                    type="button"
-                    onClick={() => handleJumpAndClose(currentSecret.jumpZone!)}
-                    className="px-btn shrink-0 self-start sm:self-center"
-                  >
-                    <PixelUiIcon name="compass" size={13} />
-                    <span>{currentSecret.jumpLabel ?? '前往探索'}</span>
-                  </button>
-                )}
+              <div className="flex items-center gap-1">
+                {TOWN_SECRET_ENTRIES.map((entry, idx) => {
+                  const active = idx === currentSecretIndex;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      data-active={active ? 'true' : undefined}
+                      onClick={() => handleSelectSecret(idx)}
+                      title={entry.title}
+                      className={`px-btn px-btn-icon ${active ? 'px-btn-accent' : ''}`}
+                    >
+                      <PixelUiIcon name={entry.icon} size={14} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Live Weather & Time-of-Day Tip Card */}
-            <div className="px-card flex flex-col justify-between gap-3 p-4 lg:col-span-4">
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 border-b-2 border-dashed border-[#b88246] pb-2">
-                  <PixelUiIcon name={weatherTip.icon} size={15} />
-                  <h3 className="text-xs font-black text-[#3b210e] sm:text-sm">
-                    此刻小镇气象台
-                  </h3>
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <PixelUiIcon name={currentSecret.icon} size={15} />
+                  <h4 className="text-sm font-black text-[#2e1809]">
+                    {currentSecret.title}
+                  </h4>
+                  <span className="px-plate !py-0.5 text-xs">
+                    {currentSecret.tag}
+                  </span>
                 </div>
-                <div className="mb-1.5 flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                    <PixelUiIcon name={weatherTip.icon} size={22} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-black text-[#2e1809] sm:text-sm">
-                      {weatherTip.period}
-                    </div>
-                    <div className="text-[11px] font-bold text-[#754a26]">
-                      {weatherTip.weather}
-                    </div>
-                  </div>
-                </div>
-                <p className="text-[11px] leading-relaxed text-[#4f3119] sm:text-xs">
-                  {weatherTip.suggestion}
+                <p className="line-clamp-2 text-xs leading-relaxed text-[#4f3119]">
+                  {currentSecret.body}
                 </p>
               </div>
 
-              {onJumpZone && (
+              {currentSecret.jumpZone && onJumpZone && (
                 <button
                   type="button"
-                  onClick={() => handleJumpAndClose(weatherTip.zone)}
-                  className="px-btn px-btn-accent w-full text-xs"
+                  onClick={() => handleJumpAndClose(currentSecret.jumpZone!)}
+                  className="px-btn shrink-0 self-start sm:self-center"
                 >
                   <PixelUiIcon name="compass" size={13} />
-                  <span>{weatherTip.zoneLabel}</span>
+                  <span>{currentSecret.jumpLabel ?? '前往探索'}</span>
                 </button>
               )}
             </div>
           </section>
-        </div>
-
-        {/* ==================== WARM-OAK NEWSPAPER FOOTER ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
-          <span className="inline-flex items-center gap-1.5">
-            <PixelUiIcon name="news" size={13} />
-            <span>
-              {EDITION.isPureGame ? '福瑞小镇报社编印' : '东东小镇报社编印'} · 每日零点自动换版 · 按{' '}
-              <kbd className="border-2 border-[var(--px-ink)] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-fg)]">
-                ESC
-              </kbd>{' '}
-              合上报纸
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-1 text-[#754a26]">
-            <span>
-              {EDITION.hasStudyFeatures
-                ? '愿你在东东小镇学得开心、玩得尽兴'
-                : '愿你在福瑞小镇玩得尽兴、收获满满'}
-            </span>
-            <PixelUiIcon name="sparkle" size={13} />
-          </span>
         </div>
       </div>
     </div>

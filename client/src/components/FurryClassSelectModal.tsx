@@ -287,13 +287,10 @@ export function FurryClassSelectModal({
         {/* Dungeon Tavern Stone Header */}
         <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl [@media(max-height:540px)]:text-sm">
-              <PixelUiIcon name="paw" size={20} />
+            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+              <PixelUiIcon name="paw" size={19} />
               <span className="truncate">福瑞的地牢冒险</span>
             </h1>
-            <span className="px-plate text-[10px] sm:text-[11px]">
-              {TOTAL_BIOME_COUNT} 生态 · {TOTAL_WEAPON_COUNT} 武器
-            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">

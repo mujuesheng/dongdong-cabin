@@ -1726,3 +1726,12 @@
 [data-px-theme='mystery'] .px-modal::before {
   display: none;
 }
+
+/* Progressive-disclosure drawer summaries stay crisp without double native carets */
+.px-modal details > summary::-webkit-details-marker {
+  display: none;
+}
+.px-modal details[open] > summary > span:last-child {
+  transform: rotate(180deg);
+  display: inline-block;
+}

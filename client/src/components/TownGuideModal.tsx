@@ -741,67 +741,51 @@ export function TownGuideModal({
           <h3 className="text-sm font-black tracking-wide text-[#3b210e] sm:text-base">
             {title}
           </h3>
-          <span className="px-plate !py-0.5 text-[10px]">
+          <span className="px-plate !py-0.5 text-xs">
             {zones.length} 处
           </span>
         </div>
-        <span className="text-[11px] font-semibold text-[#754a26]">{subtitle}</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {zones.map((zone) => {
           const meta = ZONE_HIGHLIGHTS[zone.id];
           return (
             <div
               key={zone.id}
-              className="px-card group relative flex flex-col justify-between p-3.5"
+              title={getGuideZoneDesc(zone)}
+              className="px-card group relative flex flex-col justify-between p-3"
             >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7] shadow-[2px_2px_0_var(--px-ink)]">
-                      <PixelUiIcon name={ZONE_PIXEL_ICON[zone.id]} size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h4 className="text-sm font-black text-[#3b210e]">{zone.name}</h4>
-                        <span
-                          className={`border px-1.5 py-0.5 text-[10px] font-extrabold ${meta.accentBorder} ${meta.accentBg} ${meta.accentText}`}
-                        >
-                          {meta.badge}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] font-semibold text-[#754a26]">
-                        {meta.tagline}
-                      </p>
-                    </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                    <PixelUiIcon name={ZONE_PIXEL_ICON[zone.id]} size={18} />
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleJump(zone.id)}
-                    disabled={!onJumpZone}
-                    className="px-btn px-btn-accent shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
-                    title={`立即传送至 ${zone.name}`}
-                  >
-                    <PixelUiIcon name="compass" size={13} />
-                    <span>前往</span>
-                  </button>
+                  <div className="min-w-0">
+                    <h4 className="truncate text-sm font-black text-[#3b210e]">{zone.name}</h4>
+                    <p className="truncate text-xs font-medium text-[#754a26]">
+                      {meta.tagline}
+                    </p>
+                  </div>
                 </div>
 
-                <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                  {getGuideZoneDesc(zone)}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => handleJump(zone.id)}
+                  disabled={!onJumpZone}
+                  className="px-btn px-btn-accent shrink-0 !min-h-[28px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span>前往</span>
+                </button>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#c89454]/45 pt-2">
-                {meta.highlights.map((hl) => (
+              <div className="mt-2 flex flex-wrap gap-1 border-t border-[#c89454]/35 pt-2">
+                {meta.highlights.slice(0, 3).map((hl) => (
                   <span
                     key={hl}
-                    className="inline-flex items-center gap-1 border border-[#b88246]/65 bg-[#f6e6c4] px-2 py-0.5 text-[11px] font-bold text-[#4a2810]"
+                    className="inline-flex items-center border border-[#b88246]/55 bg-[#f6e6c4] px-2 py-0.5 text-xs font-bold text-[#4a2810]"
                   >
-                    <PixelUiIcon name="sparkle" size={10} className="shrink-0 opacity-85" />
-                    <span>{cleanGuideHighlight(hl)}</span>
+                    {cleanGuideHighlight(hl)}
                   </span>
                 ))}
               </div>
@@ -880,41 +864,35 @@ export function TownGuideModal({
           {/* TAB 1: 11 Zones Overview & One-Click Teleport */}
           {activeTab === 'zones' && (
             <div className="space-y-5">
-              {/* Filter & Quick Stats Bar */}
-              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs font-black text-[#3b210e]">
-                  <PixelUiIcon name="compass" size={15} />
-                  <span>11 大特色区域一键直达 · 点击任意卡片右侧按钮即可秒速传送</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'all', icon: 'map' as PixelUiIconName, label: '全部 11 处' },
-                      { id: 'outdoor', icon: 'spring' as PixelUiIconName, label: '户外 6' },
-                      { id: 'indoor', icon: 'door' as PixelUiIconName, label: '室内 3' },
-                      { id: 'underground', icon: 'dungeon' as PixelUiIconName, label: '地下 2' },
-                    ] as const
-                  ).map((item) => {
-                    const selected = zoneFilter === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-active={selected ? 'true' : undefined}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setZoneFilter(item.id);
-                        }}
-                        className={`px-btn !min-h-[26px] !px-2 text-[11px] ${
-                          selected ? 'px-btn-accent' : ''
-                        }`}
-                      >
-                        <PixelUiIcon name={item.icon} size={12} />
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* Compact Zone Filter Chips */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', icon: 'map' as PixelUiIconName, label: '全部 11 处' },
+                    { id: 'outdoor', icon: 'spring' as PixelUiIconName, label: '户外 6' },
+                    { id: 'indoor', icon: 'door' as PixelUiIconName, label: '室内 3' },
+                    { id: 'underground', icon: 'dungeon' as PixelUiIconName, label: '地下 2' },
+                  ] as const
+                ).map((item) => {
+                  const selected = zoneFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-active={selected ? 'true' : undefined}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setZoneFilter(item.id);
+                      }}
+                      className={`px-btn !min-h-[28px] !px-2.5 text-xs ${
+                        selected ? 'px-btn-accent' : ''
+                      }`}
+                    >
+                      <PixelUiIcon name={item.icon} size={13} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {(zoneFilter === 'all' || zoneFilter === 'outdoor') &&
@@ -945,66 +923,44 @@ export function TownGuideModal({
 
           {/* TAB 2: Signature Features Directory */}
           {activeTab === 'features' && (
-            <div className="space-y-4">
-              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs font-black text-[#3b210e]">
-                  <PixelUiIcon name="sparkle" size={15} />
-                  <span>全站特色互动玩法总览 · 点击「打开」即可直接进入体验！</span>
-                </div>
-                <span className="px-plate text-[11px]">
-                  共收录 {FEATURE_CARDS.length} 大核心体验
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {FEATURE_CARDS.map((card) => {
-                  const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone);
-                  return (
-                    <div
-                      key={card.id}
-                      className="px-card flex flex-col justify-between p-3.5"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7] shadow-[2px_2px_0_var(--px-ink)]">
-                              <PixelUiIcon name={card.icon} size={18} />
-                            </span>
-                            <div className="min-w-0">
-                              <span className="inline-block border border-[#b88246] bg-[#f6e6c4] px-1.5 py-0.5 text-[10px] font-black text-[#754a26]">
-                                {card.category}
-                              </span>
-                              <h3 className="mt-0.5 text-sm leading-tight font-black text-[#3b210e]">
-                                {card.title}
-                              </h3>
-                            </div>
-                          </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURE_CARDS.map((card) => {
+                const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone);
+                return (
+                  <div
+                    key={card.id}
+                    className="px-card flex flex-col justify-between gap-2.5 p-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                            <PixelUiIcon name={card.icon} size={16} />
+                          </span>
+                          <h3 className="truncate text-sm font-black text-[#3b210e]">
+                            {card.title}
+                          </h3>
                         </div>
-
-                        <p className="mt-2.5 text-xs leading-relaxed font-medium text-[#5c3518]">
-                          {card.desc}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#c89454]/45 pt-2.5">
-                        <span className="inline-flex items-center border border-[#b88246]/60 bg-[#f6e6c4] px-2 py-0.5 text-[10px] font-black text-[#5c3518]">
-                          {card.actionHint ?? card.badgeText}
-                        </span>
-
                         <button
                           type="button"
                           onClick={() => handleOpenFeature(card)}
                           disabled={!canAction}
                           className="px-btn px-btn-accent shrink-0 !min-h-[26px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          <PixelUiIcon name="play" size={12} />
                           <span>打开</span>
                         </button>
                       </div>
+
+                      <p
+                        title={card.desc}
+                        className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#5c3518]"
+                      >
+                        {card.desc}
+                      </p>
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -1112,310 +1068,184 @@ export function TownGuideModal({
                 </div>
               </div>
 
-              {/* Hidden Pro Tips Strip */}
-              <div className="px-card p-4">
-                <h4 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#3b210e] sm:text-sm">
-                  <PixelUiIcon name="sparkle" size={15} />
-                  <span>老岛民私藏的 4 条实用隐藏技巧</span>
-                </h4>
-                <div className="mt-2.5 grid grid-cols-1 gap-2.5 text-xs text-[#593318] sm:grid-cols-2">
-                  <div className="border-2 border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="inline-flex items-center gap-1 font-black text-[#3b210e]">
-                      <PixelUiIcon name="decor" size={13} />
-                      <span>装修工坊 &amp; 随机混搭：</span>
-                    </strong>
-                    一楼客厅支持原木、糖果、宇宙、魔法、樱花、赛博 6 套家具主题 4 色色卡，既可单件混搭墙面、床铺与壁炉，也能 8 槽位一键「随机混搭」激发灵感！
+              {/* Collapsible Pro Tips Drawer */}
+              <details className="px-card overflow-hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-black text-[#3b210e] sm:text-sm">
+                  <span className="inline-flex items-center gap-1.5">
+                    <PixelUiIcon name="sparkle" size={15} />
+                    <span>实用小技巧（点击展开）</span>
+                  </span>
+                  <span>▾</span>
+                </summary>
+                <div className="grid grid-cols-1 gap-2 border-t border-[#c89454]/45 p-3.5 text-xs text-[#593318] sm:grid-cols-2">
+                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
+                    <strong className="font-black text-[#3b210e]">客厅装修：</strong>
+                    6 套主题可单件混搭，也可一键随机灵感。
                   </div>
-                  <div className="border-2 border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="inline-flex items-center gap-1 font-black text-[#3b210e]">
-                      <PixelUiIcon name="honey" size={13} />
-                      <span>蜜罐币全镇通用：</span>
-                    </strong>
-                    每日转盘、53 项全球成就、巡游小镇 NPC（阿东 / 旺财 / 亲友团）赠礼、钓鱼农场与风语酒馆委托板都能赚取蜜罐币，可在风语酒馆扭蛋或装扮养成中畅快消费。
+                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
+                    <strong className="font-black text-[#3b210e]">蜜罐币通用：</strong>
+                    转盘、成就、巡游 NPC、钓鱼与悬赏全镇互通。
                   </div>
-                  <div className="border-2 border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="inline-flex items-center gap-1 font-black text-[#3b210e]">
-                      <PixelUiIcon name="backup" size={13} />
-                      <span>全站 JSON 存档备份舱：</span>
-                    </strong>
-                    点击冒险者护照右上角「存档备份舱」或按 <kbd className="border border-[var(--px-ink)] bg-[#fffaf0] px-1 font-mono text-[10px] font-black">Ctrl+K</kbd> 呼出命令面板，即可一键导出/导入全站 {EDITION.hasStudyFeatures ? 29 : 25} 款游戏与 53 项成就存档！
+                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
+                    <strong className="font-black text-[#3b210e]">存档备份：</strong>
+                    按 <kbd className="border border-[var(--px-ink)] bg-[#fffaf0] px-1 font-mono text-xs font-black">Ctrl+K</kbd> 或进手账随时导出 JSON 备份。
                   </div>
-                  <div className="border-2 border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="inline-flex items-center gap-1 font-black text-[#3b210e]">
-                      <PixelUiIcon name="keyboard" size={13} />
-                      <span>自定义地牢键位 &amp; 热点标签：</span>
-                    </strong>
-                    找不到可交互物品？点击右上角「显示标签」即可点亮全场热点泡泡；地牢内还支持自定义跳跃、冲刺与技能键位。
+                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
+                    <strong className="font-black text-[#3b210e]">热点高亮：</strong>
+                    找不着交互点时，按顶部「显示标签」一键高亮全场。
                   </div>
                 </div>
-              </div>
+              </details>
             </div>
           )}
 
-          {/* TAB 4: Secrets, Easter Eggs & Study Resources */}
+          {/* TAB 4: Secrets & Easter Eggs (Crisp Spoiler-Free Cards) */}
           {activeTab === 'secrets' && (
-            <div className="space-y-4">
-              <div className="px-card flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold text-[#3b210e]">
-                <PixelUiIcon name="compass" size={15} className="shrink-0" />
-                <span>
-                  本页所有解谜提示均已做<strong className="font-black text-[#7c2d12]">「无剧透防透底」</strong>处理，只给方向与灵感，把亲手揭晓惊喜的快乐留给你！
-                </span>
-              </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                    <PixelUiIcon name="chest" size={15} />
+                    <span>一楼客厅 · 神秘木箱</span>
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
+                    3 位密码藏在客厅「壁炉」「宠物」「布告栏」的对话里，与一年天数有关。
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => handleJump('living')}
+                    disabled={!onJumpZone}
+                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
+                  >
+                    <span>去客厅探秘</span>
+                  </button>
+                </div>
+              </article>
 
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                {/* Chapter 1: Living Room Mystery Chest */}
-                <article className="px-card flex flex-col justify-between p-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
-                        <PixelUiIcon name="lock" size={11} />
-                        <span>第一章 · 客厅解谜</span>
-                      </span>
-                      <span className="text-[11px] font-black text-[#754a26]">3 位密码锁</span>
-                    </div>
-                    <h3 className="mt-2 flex items-center gap-1.5 text-base font-black text-[#3b210e]">
-                      <PixelUiIcon name="chest" size={16} />
-                      <span>一楼客厅 · 角落神秘木箱</span>
+              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                      <PixelUiIcon name="star" size={15} />
+                      <span>星穹秘宝 · 四地寻宝</span>
                     </h3>
-                    <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                      走进一楼客厅时，留意角落里那只带数字转轮的古老木箱。别急着瞎猜——三位密码的线索就悄悄藏在客厅的
-                      <strong className="font-black text-[#3b210e]">「壁炉」</strong>、
-                      <strong className="font-black text-[#3b210e]">「小宠物」</strong>与
-                      <strong className="font-black text-[#3b210e]">「布告栏」</strong>对话中！
-                    </p>
-                    <div className="mt-2.5 border-2 border-dashed border-[#b88246] bg-[#f6e6c4] px-3 py-2 text-[11px] font-bold text-[#5c3518]">
-                      灵感提示：把三处发现拼在一起，会组成一个象征「一年中每一天都欢迎你来串门」的温暖数字（提示：与日历天数 365 有关哦～）。
-                    </div>
+                    <span className="text-xs font-black text-[#92400e]">
+                      {treasureState.solved ? '已解开' : `${treasureState.foundClues.length}/${TREASURE_CLUES.length}`}
+                    </span>
                   </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
+                    集齐温泉、车站、夜市、花房 4 处铭文拨动星盘，赢 +{TREASURE_REWARD_COINS} 蜜罐币。
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onOpenModal?.('treasure');
+                      onClose();
+                    }}
+                    disabled={!onOpenModal}
+                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
+                  >
+                    <span>打开藏宝图</span>
+                  </button>
+                </div>
+              </article>
 
-                  <div className="mt-3.5 flex items-center justify-end border-t border-[#c89454]/45 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleJump('living')}
-                      disabled={!onJumpZone}
-                      className="px-btn px-btn-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <PixelUiIcon name="compass" size={13} />
-                      <span>前往一楼客厅探秘</span>
-                    </button>
-                  </div>
-                </article>
+              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                    <PixelUiIcon name="dungeon" size={15} />
+                    <span>地牢深处 · 裂纹密墙</span>
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
+                    留意石壁边角渗出星芒的裂纹墙砖，连续挥砍可击破暗门发现隐藏宝库。
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => handleJump('dungeon')}
+                    disabled={!onJumpZone}
+                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
+                  >
+                    <span>下地牢寻宝</span>
+                  </button>
+                </div>
+              </article>
 
-                {/* Chapter 2: Starlight Treasure Hunt */}
-                <article className="px-card flex flex-col justify-between p-4">
+              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                    <PixelUiIcon name="paw" size={15} />
+                    <span>夜空烟花 &amp; 巡游 NPC</span>
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
+                    户外夜空可随时燃放烟花；偶遇狐狸掌柜阿东与柯基教官旺财按 E 互动领赠礼。
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => handleJump('yard')}
+                    disabled={!onJumpZone}
+                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
+                  >
+                    <span>去户外逛逛</span>
+                  </button>
+                </div>
+              </article>
+
+              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                    <PixelUiIcon name="save" size={15} />
+                    <span>全站存档备份舱</span>
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
+                    随时在手账中一键导出/导入全站 JSON 存档，跨设备也不丢进度。
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onOpenModal?.('passport');
+                      onClose();
+                    }}
+                    disabled={!onOpenModal}
+                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
+                  >
+                    <span>打开手账</span>
+                  </button>
+                </div>
+              </article>
+
+              {EDITION.hasStudyFeatures && (
+                <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
-                        <PixelUiIcon name="compass" size={11} />
-                        <span>第二章 · 四地联动寻宝</span>
-                      </span>
-                      <span className="border-2 border-[var(--px-ink)] bg-[#fde68a] px-2 py-0.5 text-[10px] font-black text-[#3b210e]">
-                        {treasureState.solved
-                          ? '已解开星穹秘宝'
-                          : `已发现 ${treasureState.foundClues.length}/${TREASURE_CLUES.length} · +${TREASURE_REWARD_COINS} 蜜罐币`}
-                      </span>
-                    </div>
-                    <h3 className="mt-2 flex items-center gap-1.5 text-base font-black text-[#3b210e]">
-                      <PixelUiIcon name="star" size={16} />
-                      <span>星穹秘宝 · 四地星象藏宝图</span>
+                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                      <PixelUiIcon name="book" size={15} />
+                      <span>公开资料与学习笔记</span>
                     </h3>
-                    <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                      四块刻有古老星象的铭文散落在小镇的四个不同景点！按顺序集齐四处线索并拨动星象转盘，即可唤醒秘宝赢取
-                      <strong className="font-black text-[#92400e]"> +{TREASURE_REWARD_COINS} 蜜罐币</strong>：
-                    </p>
-                    <ul className="mt-2 space-y-1 text-[11px] font-bold text-[#5c3518]">
-                      <li>① 樱花温泉 — 留意露天石灯笼底座的古老刻痕</li>
-                      <li>② 森林车站 — 候车摇铃或查看站台旧时刻表附近</li>
-                      <li>③ 福瑞夜市 — 逛逛狐狸拉面摊，竹签里藏着灯谜</li>
-                      <li>④ 阳光花房 — 浇花品茶时留意玻璃房内的星光棱镜</li>
-                    </ul>
-                  </div>
-
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#c89454]/45 pt-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {(['hotspring', 'station', 'market', 'sunroom'] as const).map((zId, idx) => {
-                        const z = WORLD_ZONES.find((item) => item.id === zId);
-                        if (!z) return null;
-                        return (
-                          <button
-                            key={zId}
-                            type="button"
-                            onClick={() => handleJump(zId)}
-                            disabled={!onJumpZone}
-                            className="px-btn !min-h-[24px] !px-2 text-[10px] disabled:opacity-50"
-                          >
-                            {idx + 1}. {z.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onOpenModal?.('treasure');
-                        onClose();
-                      }}
-                      disabled={!onOpenModal}
-                      className="px-btn px-btn-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <PixelUiIcon name="treasure" size={13} />
-                      <span>打开藏宝图</span>
-                    </button>
-                  </div>
-                </article>
-
-                {/* Dungeon Cracked Secret Walls */}
-                <article className="px-card flex flex-col justify-between p-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
-                        <PixelUiIcon name="sword" size={11} />
-                        <span>肉鸽地牢彩蛋</span>
-                      </span>
-                      <span className="text-[11px] font-black text-[#754a26]">可破坏暗墙</span>
-                    </div>
-                    <h3 className="mt-2 flex items-center gap-1.5 text-base font-black text-[#3b210e]">
-                      <PixelUiIcon name="dungeon" size={16} />
-                      <span>地牢深处 · 裂纹隐藏密墙</span>
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                      在「福瑞的地牢冒险」探索三大层随机房间时，千万别只顾着往前冲！仔细观察石壁边角——若发现墙砖出现
-                      <strong className="font-black text-[#3b210e]">细微裂纹、微弱星芒渗出或可疑断层</strong>，试着用普攻或下劈连续挥砍几下！
-                    </p>
-                    <div className="mt-2.5 border-2 border-dashed border-[#b88246] bg-[#f6e6c4] px-3 py-2 text-[11px] font-bold text-[#5c3518]">
-                      击碎裂纹密墙后，往往能开辟出隐藏宝库、神秘祝福圣坛或额外神器宝箱，大幅提升通关胜率！
-                    </div>
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-end border-t border-[#c89454]/45 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleJump('dungeon')}
-                      disabled={!onJumpZone}
-                      className="px-btn px-btn-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <PixelUiIcon name="sword" size={13} />
-                      <span>立即下地牢寻宝</span>
-                    </button>
-                  </div>
-                </article>
-
-                {/* Overworld Fireworks & Wandering Town NPCs */}
-                <article className="px-card flex flex-col justify-between p-4">
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
-                        <PixelUiIcon name="firework" size={11} />
-                        <span>户外彩蛋 · 惊喜互动</span>
-                      </span>
-                      <span className="text-[11px] font-black text-[#754a26]">大世界专属</span>
-                    </div>
-                    <h3 className="mt-2 flex items-center gap-1.5 text-base font-black text-[#3b210e]">
-                      <PixelUiIcon name="paw" size={16} />
-                      <span>大世界互动烟花秀 &amp; 巡游小镇 NPC</span>
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                      在户外 6 大景区漫步时，不仅可以随时触发绚丽的
-                      <strong className="font-black text-[#3b210e]">「大世界互动烟花秀」</strong>
-                      点亮像素夜空，还会偶遇自由巡游的常驻小镇 NPC——
-                      <strong className="font-black text-[#3b210e]">「狐狸店主阿东」</strong>与
-                      <strong className="font-black text-[#3b210e]">「柯基教官旺财」</strong>！
-                    </p>
-                    <div className="mt-2.5 border-2 border-dashed border-[#b88246] bg-[#f6e6c4] px-3 py-2 text-[11px] font-bold text-[#5c3518]">
-                      靠近巡游 NPC 按 E 或点击互动，可解锁趣味对话、街机/地牢秘籍情报与惊喜蜜罐币赠礼，还能点亮专属互动成就！
-                    </div>
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-end border-t border-[#c89454]/45 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleJump('yard')}
-                      disabled={!onJumpZone}
-                      className="px-btn px-btn-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <PixelUiIcon name="firework" size={13} />
-                      <span>前往户外放烟花 &amp; 偶遇 NPC</span>
-                    </button>
-                  </div>
-                </article>
-
-                {/* Save Backup Capsule & Character Customization */}
-                <article className="px-card flex flex-col justify-between p-4">
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
-                        <PixelUiIcon name="backup" size={11} />
-                        <span>跨端守护 · 自由定制</span>
-                      </span>
-                      <span className="text-[11px] font-black text-[#754a26]">一键导出 / 导入</span>
-                    </div>
-                    <h3 className="mt-2 flex items-center gap-1.5 text-base font-black text-[#3b210e]">
-                      <PixelUiIcon name="save" size={16} />
-                      <span>全站 JSON 存档备份舱 &amp; 9 物种/8 宠物工坊</span>
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                      你的 <strong className="font-black text-[#3b210e]">9 种福瑞物种 + 8 种宠物</strong> 形象（支持
-                      <strong className="font-black text-[#3b210e]">角色工坊 256×256 像素头像导出 + 盲盒造型</strong>）、
-                      <strong className="font-black text-[#3b210e]">{EDITION.hasStudyFeatures ? 29 : 25} 款内置游戏</strong>战绩（含
-                      <strong className="font-black text-[#3b210e]"> 6 室机关密室解谜</strong>）与
-                      <strong className="font-black text-[#3b210e]">53 项全球成就</strong>进度均可一键打包！打开
-                      <strong className="font-black text-[#3b210e]">「全站 JSON 存档备份舱」</strong>
-                      即可导出 JSON 存档或随时导入还原，换浏览器也不丢进度。
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
+                      收录 174 份公开资料、39 篇笔记与 100 道计科真题，随时免费查阅。
                     </p>
                   </div>
-
-                  <div className="mt-3.5 flex items-center justify-end border-t border-[#c89454]/45 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onOpenModal?.('passport');
-                        onClose();
-                      }}
-                      disabled={!onOpenModal}
-                      className="px-btn px-btn-accent disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <PixelUiIcon name="backup" size={13} />
-                      <span>打开护照与存档备份舱</span>
-                    </button>
-                  </div>
-                </article>
-
-                {/* Study Resources & Notes Archive (hidden in pure-game Steam/mobile builds) */}
-                {EDITION.hasStudyFeatures && (
-                <article className="px-card flex flex-col justify-between p-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
-                        <PixelUiIcon name="books" size={11} />
-                        <span>站长干货宝库</span>
-                      </span>
-                      <span className="text-[11px] font-black text-[#754a26]">免费公开直达</span>
-                    </div>
-                    <h3 className="mt-2 flex items-center gap-1.5 text-base font-black text-[#3b210e]">
-                      <PixelUiIcon name="book" size={16} />
-                      <span>174 份公开资料（22 分类）+ 39 篇笔记</span>
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed font-medium text-[#5c3518]">
-                      在温馨像素小镇的背后，这里也是东东用心整理的个人知识库！收录了覆盖大三 / 大二 / 大一的
-                      <strong className="font-black text-[#3b210e]"> 174 份公开资料（22 分类）</strong>与
-                      <strong className="font-black text-[#3b210e]"> 39 篇学习笔记</strong>，并配备
-                      <strong className="font-black text-[#3b210e]"> 100 道计科期末真题 + Markdown 深度阅读器</strong>（涵盖 10 大科目），随时一键跳转查阅下载～
-                    </p>
-                  </div>
-
-                  <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#c89454]/45 pt-2.5">
+                  <div className="flex flex-wrap gap-2">
                     <Link
                       to="/resources"
                       onClick={() => {
                         soundEngine.playDoorOpen();
                         onClose();
                       }}
-                      className="px-btn px-btn-accent flex-1"
+                      className="px-btn px-btn-accent flex-1 !min-h-[28px] text-xs"
                     >
-                      <PixelUiIcon name="books" size={13} />
-                      <span>174 份公开资料</span>
+                      <span>资料库</span>
                     </Link>
                     <Link
                       to="/notes"
@@ -1423,48 +1253,16 @@ export function TownGuideModal({
                         soundEngine.playDoorOpen();
                         onClose();
                       }}
-                      className="px-btn flex-1"
+                      className="px-btn flex-1 !min-h-[28px] text-xs"
                     >
-                      <PixelUiIcon name="notes" size={13} />
-                      <span>39 篇学习笔记</span>
-                    </Link>
-                    <Link
-                      to="/games"
-                      onClick={() => {
-                        soundEngine.playDoorOpen();
-                        onClose();
-                      }}
-                      className="px-btn"
-                      title="东东的游戏记录"
-                    >
-                      <PixelUiIcon name="gamepad" size={13} />
-                      <span>游戏墙</span>
+                      <span>学习笔记</span>
                     </Link>
                   </div>
                 </article>
-                )}
-              </div>
+              )}
             </div>
           )}
         </div>
-
-        {/* Bottom Warm-Oak Footer */}
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-xs text-[var(--px-muted)] sm:px-5">
-          <div className="flex items-center gap-2 font-bold">
-            <PixelUiIcon name="guide" size={14} />
-            <span>
-              按 <kbd className="border-2 border-[var(--px-ink)] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-fg)]">ESC</kbd> 或点击空白遮罩可随时收起手册
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="px-btn px-btn-accent px-3.5 text-xs"
-          >
-            <PixelUiIcon name="check" size={13} />
-            <span>收起指南</span>
-          </button>
-        </footer>
       </div>
     </div>
   );

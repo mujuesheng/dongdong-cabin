@@ -809,26 +809,21 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
       <div className="px-modal w-full max-w-4xl max-h-[92vh]">
         {/* Top Sunlit Wooden-Glass Greenhouse Header */}
         <div className="px-modal-head flex-wrap gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410] shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
-              <PixelUiIcon name="spring" size={20} />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
+              <PixelUiIcon name="spring" size={19} />
             </div>
-            <div className="min-w-0">
-              <h2 className="text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
-                阳光花房 · 像素杂交温室
-              </h2>
-              <p className="text-[11px] font-bold text-[#fde59c]/90">
-                播种浇水 · 盛放杂交育稀有花 · 扎花束售卖或赠给萌宠涨好感
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
+              阳光花房
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Botanical Codex Progress Plate */}
-            <div className="px-plate">
+            <div className="px-plate text-xs">
               <PixelUiIcon name="books" size={14} />
-              <span>
-                已点亮 {discoveredCount}/{totalSpeciesCount}
+              <span className="tabular-nums">
+                图鉴 {discoveredCount}/{totalSpeciesCount}
               </span>
               <div className="px-bar hidden h-2 w-14 sm:block">
                 <div
@@ -836,12 +831,6 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                   style={{ width: `${codexPercent}%` }}
                 />
               </div>
-            </div>
-
-            {/* Bouquets Crafted Plate */}
-            <div className="px-plate hidden md:inline-flex">
-              <PixelUiIcon name="decor" size={13} />
-              <span>{garden.bouquetsCrafted} 束</span>
             </div>
 
             {/* Live Unified Honey Coin Wallet */}

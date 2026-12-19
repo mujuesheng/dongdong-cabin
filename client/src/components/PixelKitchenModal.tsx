@@ -1077,38 +1077,35 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       >
         {/* Warm Brick-Hearth & Copper Header */}
         <div className="px-modal-head flex-wrap gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410] shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
-              <PixelUiIcon name="firework" size={22} />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
+              <PixelUiIcon name="firework" size={20} />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 治愈像素烹饪厨房
-                </h2>
-                <span
-                  className="px-badge"
-                  style={{
-                    backgroundColor: chefTitle.badgeBg,
-                    borderColor: '#2a170b',
-                    color: chefTitle.badgeText,
-                  }}
-                >
-                  <PixelUiIcon name="crown" size={12} />
-                  <span>{chefTitle.title}</span>
-                </span>
-              </div>
-              <p className="mt-0.5 text-[11px] font-bold text-[#fde59c]/90">
-                暖炉铜锅掌勺 · 已解锁 {uniqueCookedCount}/{COOKING_RECIPES.length} 道菜谱 · 累计烹饪 {cookingState.totalCooked} 次 · 完美三星 {totalPerfectCount} 次 · 厨艺 {cookingState.chefXp} XP
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
+                像素厨房
+              </h2>
+              <span
+                className="px-badge"
+                style={{
+                  backgroundColor: chefTitle.badgeBg,
+                  borderColor: '#2a170b',
+                  color: chefTitle.badgeText,
+                }}
+              >
+                <PixelUiIcon name="crown" size={12} />
+                <span>{chefTitle.title}</span>
+              </span>
+              <span className="px-plate hidden !py-0.5 text-xs tabular-nums sm:inline-flex">
+                菜谱 {uniqueCookedCount}/{COOKING_RECIPES.length}
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="px-plate">
               <PixelUiIcon name="honey" size={14} />
-              <span className="text-xs font-black text-[#fef08a]">{coins}</span>
-              <span className="text-[10px] font-bold text-[#fdba74]">蜜罐币</span>
+              <span className="text-xs font-black tabular-nums text-[#fef08a]">{coins}</span>
             </div>
             <button
               type="button"

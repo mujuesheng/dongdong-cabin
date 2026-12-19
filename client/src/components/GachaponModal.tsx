@@ -515,14 +515,9 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="treasure" size={18} />
             </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
-                风语酒馆 · 幸运扭蛋机
-              </h2>
-              <p className="text-[11px] font-semibold text-[var(--px-head-fg)]/80 sm:text-xs">
-                转动像素摇杆，抽取 16 款限定毛绒玩偶与小镇纪念品！
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+              幸运扭蛋机
+            </h2>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -539,13 +534,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 className="px-btn"
               >
                 <PixelUiIcon name="cube3d" size={14} />
-                <span>3D 旋转展柜</span>
+                <span>3D 展柜</span>
               </button>
             )}
             <div className="px-plate text-xs sm:text-sm">
               <PixelUiIcon name="honey" size={14} />
-              <span>{coins}</span>
-              <span className="hidden text-[10px] font-bold opacity-80 sm:inline">蜜罐币</span>
+              <span className="tabular-nums">{coins}</span>
             </div>
             <span className="px-plate hidden text-[11px] sm:inline-flex">
               累计扭蛋 {meta.gachaSpins} 次

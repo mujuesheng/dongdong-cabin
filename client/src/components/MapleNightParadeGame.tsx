@@ -2430,7 +2430,7 @@ export function MapleNightParadeGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -2445,98 +2445,56 @@ export function MapleNightParadeGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="autumn" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide sm:text-lg">
-                    《{MAPLE_LOBBY_META.title}》
-                  </h1>
-                  {save.cleared && (
-                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
-                      <PixelUiIcon name="check" size={11} />
-                      <span>已护送归途</span>
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-[var(--px-muted)]">{MAPLE_LOBBY_META.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base font-black tracking-wide sm:text-lg">
+                  《{MAPLE_LOBBY_META.title}》
+                </h1>
+                {save.cleared && (
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                    <PixelUiIcon name="check" size={12} />
+                    <span>已通关</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_maple_parade.webp"
                 alt="《赤枫百灯夜行 · 狐面祭》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
-              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="autumn" size={12} />
-                  <span>赤枫百灯夜行 · 第一百盏灯</span>
-                </span>
-                <span className="hidden text-[10px] font-bold tracking-wider text-rose-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
+                <span className="text-xs font-bold tracking-wide text-rose-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                   {MAPLE_LOBBY_META.subtitle}
                 </span>
               </div>
             </div>
 
-            {/* Spoiler-Free Folklore Premise */}
-            <div className="px-card p-3 text-xs leading-relaxed">
-              <p>{MAPLE_LOBBY_META.premise}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {MAPLE_LOBBY_META.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
-                  >
-                    <PixelUiIcon name="autumn" size={11} />
-                    <span>{tag}</span>
-                  </span>
-                ))}
-              </div>
+            {/* Concise Premise */}
+            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+              <p className="line-clamp-3">{MAPLE_LOBBY_META.premise}</p>
             </div>
 
-            {/* Spoiler-Free 5-Character Furry Folklore Cast Roster */}
-            <div className="mt-3">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
-                <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
-                <span>赤枫秋夜五位同行者（5 位毛绒民俗角色 · 零剧透介绍）</span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {MAPLE_FOLK_NOTES.map((member) => (
-                  <div
-                    key={member.id}
-                    className="px-card px-2.5 py-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        {member.role} · {member.speciesLabel}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{member.bio}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Action Buttons */}
+            {/* Primary CTA Buttons */}
             <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startParadeJourney(savedRuleCount >= MAPLE_RULES.length)}
-                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+                className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <Flame className="h-4 w-4" />
                 <span>
                   {savedRuleCount > 0 && savedRuleCount < MAPLE_RULES.length
-                    ? `继续五幕奇案调查 (${savedRuleCount}/6)`
+                    ? `继续调查 (${savedRuleCount}/6)`
                     : save.cleared
-                      ? '重温赤枫五幕奇案'
-                      : '提红灯笼 · 查清第一百盏灯'}
+                      ? '重温赤枫五幕'
+                      : '提灯入镇 · 开始调查'}
                 </span>
               </button>
 
@@ -2546,28 +2504,55 @@ export function MapleNightParadeGame({
                   setNotebookTab('chapters');
                   setShowNotebook(true);
                 }}
-                className="px-btn !min-h-[38px] !py-2 !text-xs"
+                className="px-btn !min-h-[40px] !py-2 !text-xs"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>五幕剧情卷宗 ({save.discoveredRules.length}/6)</span>
+                <span>剧情卷宗 ({save.discoveredRules.length}/6)</span>
               </button>
             </div>
 
-            {/* 5 Interconnected Autumn Folklore Scenes Preview Strip */}
-            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-              {MAPLE_SCENE_ORDER.map((sid) => {
-                const sc = MAPLE_SCENES[sid];
-                return (
-                  <div
-                    key={sid}
-                    className="px-card px-2 py-1.5 text-center"
-                  >
-                    <div className="text-[10px] font-bold text-[var(--px-accent)]">{sc.stageTag}</div>
-                    <div className="truncate text-[10px] text-[var(--px-fg)]">{sc.name}</div>
-                  </div>
-                );
-              })}
-            </div>
+            {/* Progressive Disclosure: Cast & 5 Scenes Drawer (Default Collapsed) */}
+            <details className="px-card mt-3.5 overflow-hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
+                  <span>同行角色与 5 处民俗场景情报（点击展开）</span>
+                </span>
+                <span>▾</span>
+              </summary>
+              <div className="space-y-3 border-t border-[var(--px-card-border)] p-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {MAPLE_FOLK_NOTES.map((member) => (
+                    <div
+                      key={member.id}
+                      className="rounded border border-[var(--px-card-border)] px-2.5 py-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
+                        <span className="text-xs text-[var(--px-accent)]">
+                          {member.role} · {member.speciesLabel}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs leading-snug text-[var(--px-muted)]">{member.bio}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  {MAPLE_SCENE_ORDER.map((sid) => {
+                    const sc = MAPLE_SCENES[sid];
+                    return (
+                      <div
+                        key={sid}
+                        className="rounded border border-[var(--px-card-border)] px-2 py-1.5 text-center"
+                      >
+                        <div className="text-xs font-bold text-[var(--px-accent)]">{sc.stageTag}</div>
+                        <div className="truncate text-xs text-[var(--px-fg)]">{sc.name}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 

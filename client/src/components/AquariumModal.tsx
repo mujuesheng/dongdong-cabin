@@ -1921,23 +1921,18 @@ export function AquariumModal({
         {/* ==================== Top Header Bar ==================== */}
         <div className="px-modal-head flex-wrap gap-2">
           {/* Title & Progress */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 flex items-center justify-center bg-[#0f2c42] border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.2)]">
-              <PixelUiIcon name="compass" size={20} />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
+              <PixelUiIcon name="compass" size={19} />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fff4d2]">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 实时像素水族馆
-                </h2>
-                <span className="px-badge">
-                  <PixelUiIcon name="trophy" size={12} />
-                  <span>已入缸 {caughtSpecies.length}/{FISH_SPECIES.length} 种</span>
-                </span>
-              </div>
-              <p className="text-[11px] font-bold text-[#cfe6f2] leading-tight">
-                点击水面撒鱼食 · 点击游鱼查看图鉴 · 自由切换缸内光影氛围
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-black tracking-wide text-[#fff4d2] sm:text-lg">
+                像素水族馆
+              </h2>
+              <span className="px-badge">
+                <PixelUiIcon name="trophy" size={12} />
+                <span className="tabular-nums">{caughtSpecies.length}/{FISH_SPECIES.length} 种</span>
+              </span>
             </div>
           </div>
 

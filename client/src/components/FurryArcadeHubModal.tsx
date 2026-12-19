@@ -779,44 +779,44 @@ export function FurryArcadeHubModal({
             </div>
 
             {/* Arcade Cabinet Grid */}
-            <div className="grid grid-cols-1 gap-3 overflow-y-auto p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 overflow-y-auto p-4 sm:grid-cols-2 lg:grid-cols-3">
               {visibleGames.map((g) => (
                 <button
                   key={g.id}
                   type="button"
+                  title={`${g.title} · ${g.difficulty} — ${g.desc}`}
                   onClick={() => handleCardClick(g.id)}
-                  className={`px-card group flex flex-col justify-between bg-gradient-to-br p-3.5 text-left transition duration-150 hover:-translate-y-0.5 hover:brightness-110 ${g.gradient} ${g.border}`}
+                  className={`px-card group flex flex-col justify-between bg-gradient-to-br p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:brightness-110 ${g.gradient} ${g.border}`}
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <PixelArcadeCartridgeIcon id={g.id} size={32} />
-                      <span className="px-plate text-[10px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <PixelArcadeCartridgeIcon id={g.id} size={28} />
+                        <h3 className="truncate text-sm font-black text-white group-hover:text-cyan-200 sm:text-[15px]">
+                          {g.title}
+                        </h3>
+                      </div>
+                      <span className="px-plate shrink-0 !py-0.5 text-xs">
                         {g.tag}
                       </span>
                     </div>
-                    <h3 className="mt-2.5 text-base font-black text-white group-hover:text-cyan-200">
-                      {g.title}
-                    </h3>
-                    <div className="mt-0.5 text-[10px] font-bold text-cyan-300/90">
-                      {renderPixelCopy(g.difficulty)}
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--px-fg)]/85">
+                    <p className="mt-2 line-clamp-1 text-xs text-[var(--px-fg)]/85">
                       {renderPixelCopy(g.desc)}
                     </p>
                   </div>
                   <div
                     data-record-rev={recordRev}
-                    className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-[11px] font-black text-amber-300"
+                    className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-xs font-black text-amber-300"
                   >
                     <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="play" size={13} />
-                      立即开玩
+                      <PixelUiIcon name="play" size={12} />
+                      开玩
                     </span>
                     {(() => {
                       const best = readArcadeBestChip(g.id);
                       return best ? (
-                        <span className="inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950/75 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-200">
-                          <PixelUiIcon name="trophy" size={10} />
+                        <span className="inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950/75 px-1.5 py-0.5 font-mono text-xs font-black text-amber-200">
+                          <PixelUiIcon name="trophy" size={11} />
                           <span>{best}</span>
                         </span>
                       ) : (

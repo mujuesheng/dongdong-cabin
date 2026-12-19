@@ -2299,23 +2299,23 @@ export function MidnightTrainGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
           {/* Header with unmistakable Return button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="clock" size={20} />
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="clock" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide sm:text-lg">
-                    《{K404_LOBBY_META.title}》
-                  </h1>
-                  <span className="px-plate !py-0.5 !text-[10px]">
-                    剧情探索副本
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base font-black tracking-wide sm:text-lg">
+                  《{K404_LOBBY_META.title}》
+                </h1>
+                {save.clearedTrueEnding && (
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                    <PixelUiIcon name="check" size={12} />
+                    <span>已通关</span>
                   </span>
-                </div>
-                <p className="text-[11px] text-[var(--px-muted)]">{K404_LOBBY_META.subtitle}</p>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -2338,46 +2338,31 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_midnight_train.webp"
                 alt="《404 午夜专列 · 归途》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-36 w-full object-cover sm:h-44 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
-              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="clock" size={12} />
-                  <span>K404 · 00:04 午夜专列</span>
-                </span>
-                <span className="hidden text-[10px] font-bold tracking-wider text-amber-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 flex items-end justify-between gap-2">
+                <span className="text-xs font-bold tracking-wide text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                   {K404_LOBBY_META.subtitle}
                 </span>
               </div>
             </div>
 
-            {/* Spoiler-free Premise & Tags */}
-            <div className="px-card p-3 text-xs leading-relaxed">
-              <p>{K404_LOBBY_META.premise}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {K404_LOBBY_META.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
-                  >
-                    <PixelUiIcon name="sparkle" size={11} />
-                    <span>{tag}</span>
-                  </span>
-                ))}
-              </div>
+            {/* Concise Premise */}
+            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+              <p className="line-clamp-3">{K404_LOBBY_META.premise}</p>
               {save.clearedTrueEnding && (
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
-                  <span className="inline-flex items-center gap-1">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)] pt-2.5 text-xs text-[var(--px-badge-fg)]">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
                     <PixelUiIcon name="sparkle" size={13} />
-                    <span>午夜专列已通关！已解锁【星穹豪华观景车厢】与【海滨镇】</span>
+                    <span>已解锁星穹观景车厢与海滨镇</span>
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
@@ -2386,107 +2371,93 @@ export function MidnightTrainGame({
                         if (!mutedRef.current) soundEngine.playSecretUnlock();
                         setLoungeOpen(true);
                       }}
-                      className="px-btn px-btn-accent"
+                      className="px-btn px-btn-accent !text-xs"
                     >
-                      <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name="sparkle" size={13} />
-                        <span>进入观景车厢</span>
-                      </span>
+                      <span>观景车厢</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExitTrain('seaside')}
-                      className="px-btn"
+                      className="px-btn !text-xs"
                     >
-                      <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name="compass" size={13} />
-                        <span>去海滨镇 →</span>
-                      </span>
+                      <span>海滨镇 →</span>
                     </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Spoiler-free Cast Preview */}
-            <div className="mt-3">
-              <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--px-muted)]">
-                <PixelUiIcon name="paw" size={12} />
-                <span>本趟列车同行角色</span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {K404_LOBBY_META.castPreview.map((c) => (
-                  <div
-                    key={c.name}
-                    className="px-card flex items-center justify-between px-2.5 py-1.5 text-xs"
-                  >
-                    <span className="font-black text-[var(--px-badge-fg)]">{c.name}</span>
-                    <span className="text-[10px] text-[var(--px-muted)]">{c.role}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Action Buttons */}
+            {/* Primary CTA Row */}
             <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => startStoryRun(false)}
-                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+                onClick={() => startStoryRun(save.checkpointCarriage > 0)}
+                className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <TrainFront className="h-4 w-4" />
-                <span>从 01 号车厢启程</span>
+                <span>
+                  {save.checkpointCarriage > 0
+                    ? `继续第 0${save.checkpointCarriage + 1} 号车厢`
+                    : '从 01 号车厢启程'}
+                </span>
               </button>
-
-              {save.checkpointCarriage > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => startStoryRun(true)}
-                  className="px-btn !min-h-[38px] !py-2 !text-sm"
-                >
-                  <Compass className="h-4 w-4" />
-                  <span>继续第 0{save.checkpointCarriage + 1} 号车厢</span>
-                </button>
-              ) : (
-                <div className="px-card flex items-center justify-center gap-1.5 px-3 py-2 text-center text-[11px] text-[var(--px-muted)]">
-                  <PixelUiIcon name="sparkle" size={13} />
-                  <span>自由漫步 + 点击发光线索即可触发剧情演出，零难度、不卡关</span>
-                </div>
-              )}
 
               <button
                 type="button"
                 onClick={() => setShowArchive(true)}
-                className="px-btn !min-h-[36px] !py-2 !text-xs"
+                className="px-btn !min-h-[40px] !py-2 !text-xs"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>怪谈异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleExitTrain(returnZone)}
-                className="px-btn !min-h-[36px] !py-2 !text-xs"
-              >
-                <Home className="h-4 w-4" />
-                ← 返回上一场景
+                <span>异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
               </button>
             </div>
 
-            {/* 6 Carriages Chapter Strip */}
-            <div className="mt-3 grid grid-cols-3 gap-1 sm:grid-cols-6">
-              {K404_CARRIAGE_CHAPTERS.map((ch) => (
-                <div
-                  key={ch.index}
-                  className="px-card px-1 py-1.5 text-center"
+            {save.checkpointCarriage > 0 && (
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => startStoryRun(false)}
+                  className="text-xs font-bold text-[var(--px-muted)] underline-offset-4 hover:text-[var(--px-fg)] hover:underline"
                 >
-                  <div className="text-[9.5px] font-bold text-[var(--px-accent)]">{ch.code}</div>
-                  <div className="mt-0.5 text-[9.5px] leading-tight tracking-tight text-[var(--px-fg)]">
-                    {ch.name}
-                  </div>
+                  从 01 号车厢重新开始
+                </button>
+              </div>
+            )}
+
+            {/* Progressive Disclosure: Cast & Carriages Drawer (Default Collapsed) */}
+            <details className="px-card mt-3.5 overflow-hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelUiIcon name="paw" size={13} />
+                  <span>同行角色与 6 节车厢情报（点击展开）</span>
+                </span>
+                <span>▾</span>
+              </summary>
+              <div className="space-y-3 border-t border-[var(--px-card-border)] p-3">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {K404_LOBBY_META.castPreview.map((c) => (
+                    <div
+                      key={c.name}
+                      className="flex items-center justify-between rounded border border-[var(--px-card-border)] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="font-black text-[var(--px-badge-fg)]">{c.name}</span>
+                      <span className="text-xs text-[var(--px-muted)]">{c.role}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                  {K404_CARRIAGE_CHAPTERS.map((ch) => (
+                    <div
+                      key={ch.index}
+                      className="rounded border border-[var(--px-card-border)] px-1.5 py-1.5 text-center"
+                    >
+                      <div className="text-xs font-bold text-[var(--px-accent)]">{ch.code}</div>
+                      <div className="mt-0.5 truncate text-xs text-[var(--px-fg)]">{ch.name}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 

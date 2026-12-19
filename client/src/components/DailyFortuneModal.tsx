@@ -1800,20 +1800,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="fortune" size={20} />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘
-                </h2>
-                <span className="px-plate hidden sm:inline-flex text-[10px]">
-                  <PixelUiIcon name="sparkle" size={12} />
-                  <span>每日福运</span>
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-[11px] font-bold text-[#fde59c]">
-                每日免费摇一支像素灵签领连签蜜罐币，再转一发幸运转盘试试欧气！
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black tracking-wide sm:text-lg">
+              每日签筒与幸运转盘
+            </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -1905,14 +1894,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       poppedStickColor="#dc2626"
                     />
                     <p className="mt-2 text-center text-xs font-black text-[#3b210e] sm:text-sm">
-                      {isShaking
-                        ? '咔嗒咔嗒……竹签正在跳动，福运即将揭晓！'
-                        : '轻摇像素竹签筒，抽取今日专属福瑞灵签'}
-                    </p>
-                    <p className="mt-1 text-center text-[11px] font-bold text-[#754a26]">
-                      {EDITION.isPureGame
-                        ? '含 20 支定制冒险家 / 旅人 / 福瑞暖心签，抽签即领蜜罐币！'
-                        : '含 20 支定制程序员 / 学生 / 福瑞暖心签，抽签即领蜜罐币！'}
+                      {isShaking ? '竹签跳动中…' : '轻摇竹签筒，抽取今日灵签'}
                     </p>
                   </div>
                 ) : (
@@ -2039,8 +2021,8 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     <PixelUiIcon name="sparkle" size={15} />
                     <span>
                       {isShaking
-                        ? '正在摇晃像素签筒...'
-                        : `摇一摇抽今日免费签（领 +${
+                        ? '抽签中…'
+                        : `免费抽签（+${
                             BASE_CHECKIN_REWARD +
                             STREAK_BONUS_PER_DAY *
                               Math.min(effectiveStreakPreview + 1, MAX_STREAK_BONUS_DAYS)
@@ -2050,7 +2032,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                 ) : (
                   <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#e9ce9c] px-3 py-2 text-center text-xs font-black text-[#593318]">
                     <PixelUiIcon name="clock" size={13} />
-                    <span>今日灵签已珍藏，明天 00:00 刷新新一支签并续写连签！</span>
+                    <span>今日已签 · 明日 00:00 刷新</span>
                   </div>
                 )}
               </div>
@@ -2066,24 +2048,9 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       像素幸运大转盘
                     </h3>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1">
-                    <span className="px-plate px-1.5 py-0.5 text-[10px]">
-                      累计 {fortuneState.totalSpins} 转
-                    </span>
+                  <div className="flex items-center gap-1.5">
                     <span
-                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black ${
-                        extraSpinsRemainingToday > 0
-                          ? 'bg-[#fef3c7] text-[#78350f]'
-                          : 'bg-[#e7e5e4] text-[#57534e]'
-                      }`}
-                    >
-                      <PixelUiIcon name="clock" size={10} />
-                      <span>
-                        今日付费加转剩余 {extraSpinsRemainingToday}/{MAX_EXTRA_SPINS_PER_DAY}
-                      </span>
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black ${
+                      className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-xs font-black ${
                         hasFreeSpinToday
                           ? 'bg-[#dcfce7] text-[#166534]'
                           : 'bg-[#fae094] text-[#381e0c]'
@@ -2091,10 +2058,12 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                     >
                       <PixelUiIcon
                         name={hasFreeSpinToday ? 'chest' : 'honey'}
-                        size={11}
+                        size={12}
                       />
                       <span>
-                        {hasFreeSpinToday ? '免费 1 转' : `${EXTRA_SPIN_COST} / 转`}
+                        {hasFreeSpinToday
+                          ? '今日免费 1 转'
+                          : `加转余 ${extraSpinsRemainingToday}/${MAX_EXTRA_SPINS_PER_DAY}`}
                       </span>
                     </span>
                   </div>
@@ -2139,15 +2108,14 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                       <PixelUiIcon name="honey" size={13} />
                     </div>
                   ) : (
-                    <div className="flex w-full flex-wrap items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-3 py-1.5 text-center text-[11px] font-bold text-[#593318]">
-                      <span>含 8 格蜜罐宝藏 · 最高</span>
+                    <div className="flex w-full items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#f6e6c4] px-3 py-1.5 text-center text-xs font-bold text-[#593318]">
+                      <span>最高</span>
                       <span className="inline-flex items-center gap-0.5 font-black text-[#b91c1c]">
                         <PixelUiIcon name="crown" size={12} />
                         <span>+88</span>
                         <PixelUiIcon name="honey" size={12} />
-                        <span>大奖</span>
                       </span>
-                      <span>· 每日赠送 1 次免费转盘</span>
+                      <span>· 每日首转免费</span>
                     </div>
                   )}
                 </div>
@@ -2184,14 +2152,14 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                   />
                   <span>
                     {isSpinning
-                      ? '幸运转盘飞速旋转中...'
+                      ? '转盘旋转中…'
                       : hasFreeSpinToday
-                        ? '免费转动今日幸运大转盘！'
+                        ? '免费转动转盘'
                         : !canExtraSpinToday
-                          ? `今日付费加转已用完 (0 / ${MAX_EXTRA_SPINS_PER_DAY})`
+                          ? `今日加转已用完 (0/${MAX_EXTRA_SPINS_PER_DAY})`
                           : canAffordExtraSpin
-                            ? `花费 ${EXTRA_SPIN_COST} 蜜罐币再转一次（今日余 ${extraSpinsRemainingToday}/${MAX_EXTRA_SPINS_PER_DAY}）`
-                            : `蜜罐币不足（需要 ${EXTRA_SPIN_COST} 枚）`}
+                            ? `${EXTRA_SPIN_COST} 蜜罐币再转一次 (${extraSpinsRemainingToday}/${MAX_EXTRA_SPINS_PER_DAY})`
+                            : `蜜罐币不足（需 ${EXTRA_SPIN_COST}）`}
                   </span>
                 </button>
               </div>

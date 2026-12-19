@@ -796,31 +796,18 @@ export function TownJukeboxModal({
       <div className="px-modal w-full max-w-[52rem] max-h-[92vh] select-none">
         {/* ==================== Retro Oak & Brass Header ==================== */}
         <div className="px-modal-head flex-wrap gap-2.5">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 flex items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)] shrink-0 shadow-[inset_0_2px_0_var(--px-btn-hi),inset_0_-3px_0_var(--px-btn-lo)]">
-              <PixelUiIcon name="jukebox" size={22} />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)]">
+              <PixelUiIcon name="jukebox" size={20} />
             </div>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black tracking-wide text-[#fef3c7]">
-                  小镇黑胶点唱机 &amp; 调音台
-                </h2>
-                <span className="px-badge">
-                  <PixelUiIcon name="sparkle" size={13} />
-                  9 首场景原声
-                </span>
-              </div>
-              <p className="text-[11px] text-[#f6deb4] mt-0.5 truncate">
-                正在旋转：{activeTheme.emoji} 《{bgmStatus.title}》 ·{' '}
-                {bgmStatus.instruments} · {bgmStatus.skyLabel}
-                {bgmStatus.ambience !== 'off' && (
-                  <>
-                    {' '}
-                    · {activeAmbienceOption.emoji} {activeAmbienceOption.label}
-                  </>
-                )}
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-black tracking-wide text-[#fef3c7] sm:text-lg">
+                黑胶点唱机
+              </h2>
+              <span className="px-plate hidden max-w-[260px] truncate !py-0.5 text-xs sm:inline-flex">
+                《{bgmStatus.title}》
+              </span>
             </div>
           </div>
 
@@ -1272,29 +1259,23 @@ export function TownJukeboxModal({
           </div>
         </div>
 
-        {/* ==================== Cozy Wooden Footer Bar ==================== */}
-        <div className="px-4 sm:px-5 py-2.5 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] text-[var(--px-head-fg)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="text-[11px] font-bold flex items-center gap-1.5">
-            <PixelUiIcon name="music" size={15} />
-            <span>
-              {isLocked
-                ? '已开启全镇曲目锁定：漫步到任意场景都不会切歌'
-                : '提示：点击任意黑胶即可立即试听并在全镇锁定循环播放'}
-            </span>
+        {/* ==================== Compact Footer Bar ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2 text-[var(--px-head-fg)] sm:px-5">
+          <div className="flex items-center gap-1.5 text-xs font-bold">
+            <PixelUiIcon name="music" size={14} />
+            <span>{isLocked ? '全镇已锁定当前曲目' : '点击黑胶试听并锁定循环'}</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {onOpenMusicBox && (
-              <button
-                type="button"
-                onClick={handleOpenMusicBoxWorkshop}
-                className="px-btn px-btn-accent text-xs"
-              >
-                <PixelUiIcon name="musicbox" size={16} />
-                <span>打开像素八音盒作曲工坊</span>
-              </button>
-            )}
-          </div>
+          {onOpenMusicBox && (
+            <button
+              type="button"
+              onClick={handleOpenMusicBoxWorkshop}
+              className="px-btn px-btn-accent text-xs"
+            >
+              <PixelUiIcon name="musicbox" size={15} />
+              <span>八音盒作曲工坊</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

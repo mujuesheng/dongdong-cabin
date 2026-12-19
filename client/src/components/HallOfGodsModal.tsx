@@ -161,23 +161,23 @@ export function HallOfGodsModal({
         {/* Top Stone Header: Title + 3-Tier Medal Summary + Close */}
         <div className="px-modal-head flex-wrap gap-2 px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl [@media(max-height:540px)]:text-sm">
-              <PixelUiIcon name="crown" size={20} />
+            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+              <PixelUiIcon name="crown" size={19} />
               <span>众神殿堂</span>
             </h1>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-plate inline-flex items-center gap-1 border-amber-400/70 text-[10px] font-black text-amber-200 sm:text-[11px]">
-                <PixelUiIcon name="shield" size={14} />
+              <span className="px-plate inline-flex items-center gap-1 border-amber-400/70 text-xs font-black text-amber-200">
+                <PixelUiIcon name="shield" size={13} />
                 <span>普通 {summary.attunedCount}/{summary.total}</span>
               </span>
-              <span className="px-plate inline-flex items-center gap-1 border-violet-400/70 text-[10px] font-black text-violet-200 sm:text-[11px]">
-                <PixelUiIcon name="star" size={14} />
+              <span className="px-plate inline-flex items-center gap-1 border-violet-400/70 text-xs font-black text-violet-200">
+                <PixelUiIcon name="star" size={13} />
                 <span>进阶 {summary.ascendedCount}/{summary.total}</span>
               </span>
-              <span className="px-plate inline-flex items-center gap-1 border-cyan-300/80 text-[10px] font-black text-cyan-200 sm:text-[11px]">
-                <PixelUiIcon name="sparkle" size={14} />
-                <span>辐辉无伤 {summary.radiantCount}/{summary.total}</span>
+              <span className="px-plate inline-flex items-center gap-1 border-cyan-300/80 text-xs font-black text-cyan-200">
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>辐辉 {summary.radiantCount}/{summary.total}</span>
               </span>
             </div>
           </div>
@@ -192,9 +192,6 @@ export function HallOfGodsModal({
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>返回</span>
-            <span className="hidden rounded-[2px] bg-black/30 px-1 py-0.5 font-mono text-[9px] opacity-80 sm:inline">
-              ESC
-            </span>
           </button>
         </div>
 

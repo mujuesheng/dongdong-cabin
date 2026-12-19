@@ -657,21 +657,15 @@ export function PetCareModal({
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="pet" size={20} />
             </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-sm font-black sm:text-base">
-                萌宠亲密度养成与羁绊小屋
-              </h2>
-              <p className="truncate text-[11px] font-bold text-[#fde59c]">
-                梳毛投喂提升亲密度，解锁萌宠专属称号、升级礼盒与全镇幸运加成！
-              </p>
-            </div>
+            <h2 className="truncate text-base font-black sm:text-lg">
+              萌宠羁绊小屋
+            </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <div className="px-plate text-xs">
               <PixelUiIcon name="honey" size={14} />
               <span className="tabular-nums">{coins}</span>
-              <span className="text-[10px] font-bold opacity-85">蜜罐币</span>
             </div>
             <button
               type="button"

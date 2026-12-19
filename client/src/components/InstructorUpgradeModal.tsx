@@ -311,35 +311,20 @@ export function InstructorUpgradeModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-wrap gap-3 px-4 py-3 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <div className="px-plate mb-1.5 inline-flex items-center gap-1.5 text-[10px]">
-              <PixelUiIcon name="sparkle" size={12} />
-              <span>本局永久生效 · 消耗击败怪物掉落金币特训</span>
-            </div>
-            <h2 className="flex items-center gap-2 text-lg font-black tracking-wide text-[var(--px-head-fg)] sm:text-xl">
-              <PixelUiIcon name="paw" size={20} />
+        <div className="px-modal-head flex-wrap gap-2.5 px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+              <PixelUiIcon name="paw" size={19} />
               <span>柯基教官 · 天赋特训营</span>
             </h2>
-            <p className="mt-1 text-xs font-bold text-[#f7dca8]">
-              {classId === 'summoner'
-                ? '「汪！新兵召唤师！每项特训最多可叠加 3 层，先扩充灵契上限再挥长鞭指挥军团！」'
-                : classId === 'ranger'
-                ? '「汪！神射手！每项特训最多可叠加 3 层，叠满『疾风连射』体验狂风弹幕吧！」'
-                : classId === 'warrior'
-                ? '「汪！铁血战士！每项特训最多可叠加 3 层，叠满『狂刃横扫』一刀横扫半屏！」'
-                : classId === 'student'
-                ? '「汪！优等生同学！每项特训最多可叠加 3 层，德智体美劳全面冲刺满分！」'
-                : '「汪！秘法学者！每项特训最多可叠加 3 层，叠满『奥术洪流』化身无限魔能炮台！」'}
-            </p>
+            <span className="px-plate !py-0.5 text-xs">本局生效 · 最高 3 层</span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             {/* Current Gold Balance */}
-            <div className="px-plate gap-1.5 px-3 py-1.5 text-sm">
-              <PixelUiIcon name="coin" size={15} />
+            <div className="px-plate gap-1.5 px-2.5 py-1 text-xs">
+              <PixelUiIcon name="coin" size={14} />
               <span className="font-mono text-sm font-black text-[#fde59c]">{gold}</span>
-              <span className="text-xs font-black text-[#f7cc6a]">金币</span>
             </div>
 
             <button

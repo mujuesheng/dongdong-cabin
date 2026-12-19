@@ -1761,30 +1761,21 @@ export function PixelPhotoStudioModal({
         {/* ==================== Cozy Camera Studio Header ==================== */}
         <div className="px-modal-head flex-wrap gap-2">
           {/* Title */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 flex items-center justify-center bg-[#462410] border-2 border-[#2a170b] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
-              <PixelUiIcon name="camera" size={20} />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
+              <PixelUiIcon name="camera" size={19} />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="text-sm sm:text-base font-black tracking-wide text-[#fff3d1]">
-                  {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 像素拍立得相册
-                </h2>
-                <span className="hidden sm:inline-flex px-plate !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="map" size={12} />
-                  <span>{cleanZoneName}</span>
-                </span>
-                <span
-                  className="px-plate !py-0.5 !text-[10px]"
-                  title={`当前季节邮戳：${seasonMeta.desc}`}
-                >
-                  <PixelUiIcon name={townSeason} size={12} />
-                  <span>{seasonMeta.label}</span>
-                </span>
-              </div>
-              <p className="text-[11px] font-bold text-[#fde59c]/90 truncate">
-                自动盖上四季限定邮戳与可爱角标贴纸，把和 {petName} 的瞬间永久珍藏
-              </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
+                像素拍立得
+              </h2>
+              <span
+                className="px-plate !py-0.5 text-xs"
+                title={`当前地点：${cleanZoneName} · 季节邮戳：${seasonMeta.desc}`}
+              >
+                <PixelUiIcon name={townSeason} size={12} />
+                <span>{seasonMeta.label}</span>
+              </span>
             </div>
           </div>
 

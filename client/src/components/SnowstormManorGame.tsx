@@ -2523,7 +2523,7 @@ export function SnowstormManorGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -2538,58 +2538,56 @@ export function SnowstormManorGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="winter" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide sm:text-lg">
-                    《{MANOR_LOBBY_META.title}》
-                  </h1>
-                  {save.cleared && (
-                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] text-emerald-300">
-                      <PixelUiIcon name="check" size={11} />
-                      <span>已破案</span>
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-[var(--px-muted)]">{MANOR_LOBBY_META.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base font-black tracking-wide sm:text-lg">
+                  《{MANOR_LOBBY_META.title}》
+                </h1>
+                {save.cleared && (
+                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs text-emerald-300">
+                    <PixelUiIcon name="check" size={12} />
+                    <span>已破案</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_snowstorm.webp"
                 alt="《暴风雪山庄 · 雪松孤堡》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-28 w-full object-cover sm:h-34 [@media(max-height:460px)]:h-20"
+                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814] via-transparent to-transparent" />
-              <div className="pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-end justify-between gap-2">
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                  <PixelUiIcon name="winter" size={12} />
-                  <span>雪松孤堡 · 暴风雪密室</span>
-                </span>
-                <span className="hidden text-[10px] font-bold tracking-wider text-sky-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] sm:inline">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
+                <span className="text-xs font-bold tracking-wide text-sky-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                   {MANOR_LOBBY_META.subtitle}
                 </span>
               </div>
             </div>
 
-            {/* Primary CTA Buttons immediately above the fold on 1280×610! */}
-            <div className="mb-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {/* Concise Mystery Hook */}
+            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+              <p className="line-clamp-3">{MANOR_LOBBY_META.premise}</p>
+            </div>
+
+            {/* Primary CTA Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startInvestigation(!hasInProgressRun)}
-                className="px-btn px-btn-accent !min-h-[36px] !py-1.5 !text-sm"
+                className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <Snowflake className="h-4 w-4" />
                 <span>
                   {hasInProgressRun
                     ? `继续第 ${savedAct}/5 幕调查`
                     : save.cleared
-                      ? '重温五幕密室剧场'
-                      : '踏入雪松古堡 · 开启第 1 幕'}
+                      ? '重温密室剧场'
+                      : '踏入古堡 · 开始调查'}
                 </span>
               </button>
 
@@ -2599,68 +2597,53 @@ export function SnowstormManorGame({
                   setNotebookTab('clues');
                   setShowNotebook(true);
                 }}
-                className="px-btn !min-h-[36px] !py-1.5 !text-xs"
+                className="px-btn !min-h-[40px] !py-2 !text-xs"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>密室卷宗（第 {savedAct}/5 幕）</span>
               </button>
             </div>
 
-            {/* Spoiler-Free Mystery Hook */}
-            <div className="px-card p-2.5 text-xs leading-relaxed">
-              <p>{MANOR_LOBBY_META.premise}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {MANOR_LOBBY_META.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]"
-                  >
-                    <PixelUiIcon name="winter" size={11} />
-                    <span>{tag}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Spoiler-Free 5-Suspect Cast Roster */}
-            <div className="mt-2.5">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
-                <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
-                <span>暴雪孤堡滞留宾客（5 位关键人物 · 零剧透档案）</span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {MANOR_TESTIMONIES.map((member) => (
-                  <div
-                    key={member.id}
-                    className="px-card px-2.5 py-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        {member.role}
-                      </span>
+            {/* Progressive Disclosure: Suspects & 6 Rooms Drawer (Default Collapsed) */}
+            <details className="px-card mt-3.5 overflow-hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
+                  <span>滞留宾客与 6 处密室房间情报（点击展开）</span>
+                </span>
+                <span>▾</span>
+              </summary>
+              <div className="space-y-3 border-t border-[var(--px-card-border)] p-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {MANOR_TESTIMONIES.map((member) => (
+                    <div
+                      key={member.id}
+                      className="rounded border border-[var(--px-card-border)] px-2.5 py-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
+                        <span className="text-xs text-[var(--px-accent)]">{member.role}</span>
+                      </div>
+                      <p className="mt-1 text-xs leading-snug text-[var(--px-muted)]">{member.bio}</p>
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{member.bio}</p>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                  {MANOR_ROOM_ORDER.map((rid) => {
+                    const r = MANOR_ROOMS[rid];
+                    return (
+                      <div
+                        key={rid}
+                        className="rounded border border-[var(--px-card-border)] px-2 py-1.5 text-center"
+                      >
+                        <div className="text-xs font-bold text-[var(--px-accent)]">{r.floorTag}</div>
+                        <div className="truncate text-xs text-[var(--px-fg)]">{r.name}</div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-
-            {/* 6 Interconnected Rooms Preview Strip */}
-            <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-              {MANOR_ROOM_ORDER.map((rid) => {
-                const r = MANOR_ROOMS[rid];
-                return (
-                  <div
-                    key={rid}
-                    className="px-card px-2 py-1.5 text-center"
-                  >
-                    <div className="text-[10px] font-bold text-[var(--px-accent)]">{r.floorTag}</div>
-                    <div className="truncate text-[10px] text-[var(--px-fg)]">{r.name}</div>
-                  </div>
-                );
-              })}
-            </div>
+            </details>
           </div>
         </div>
 
