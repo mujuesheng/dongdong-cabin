@@ -24,6 +24,7 @@ import { ARC_04_MAPLE } from './storyArcs/arc04Maple';
 import { ARC_05_AURORA } from './storyArcs/arc05Aurora';
 import { ARC_06_FINALE } from './storyArcs/arc06Finale';
 import { STORY_CAST_COMPENDIUM, STORY_CAST_MAP } from './storyArcs/loreCast';
+import { isStoryCutsceneActive } from './storyArcs/cutsceneStaging';
 import type {
   StoryBeat,
   StoryCastEntry,
@@ -108,13 +109,24 @@ function createDefaultState(): MainStorySaveState {
   };
 }
 
+let cachedStoryRaw: string | null | undefined = undefined;
+let cachedStoryState: MainStorySaveState | null = null;
+
 export function loadMainStoryState(): MainStorySaveState {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createDefaultState();
     }
     const raw = window.localStorage.getItem(MAIN_STORY_STORAGE_KEY);
-    if (!raw) return createDefaultState();
+    if (raw === cachedStoryRaw && cachedStoryState) {
+      return cachedStoryState;
+    }
+    if (!raw) {
+      const def = createDefaultState();
+      cachedStoryRaw = null;
+      cachedStoryState = def;
+      return def;
+    }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object') return createDefaultState();
 
@@ -186,7 +198,7 @@ export function loadMainStoryState(): MainStorySaveState {
     const finaleTitleUnlocked =
       Boolean(parsed.finaleTitleUnlocked) || completedNodeIds.includes('q06_6');
 
-    return {
+    const state: MainStorySaveState = {
       version: 2,
       completedNodeIds,
       rewardedNodeIds,
@@ -198,6 +210,9 @@ export function loadMainStoryState(): MainStorySaveState {
           ? parsed.lastUpdatedAt
           : 0,
     };
+    cachedStoryRaw = raw;
+    cachedStoryState = state;
+    return state;
   } catch {
     return createDefaultState();
   }
@@ -206,7 +221,10 @@ export function loadMainStoryState(): MainStorySaveState {
 function saveMainStoryState(next: MainStorySaveState): MainStorySaveState {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(MAIN_STORY_STORAGE_KEY, JSON.stringify(next));
+      const serialized = JSON.stringify(next);
+      window.localStorage.setItem(MAIN_STORY_STORAGE_KEY, serialized);
+      cachedStoryRaw = serialized;
+      cachedStoryState = next;
       window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
     }
   } catch {
@@ -652,6 +670,7 @@ export function drawCanvasStorySpot(
   gateReady = true,
   hovered = false,
 ): void {
+  if (isStoryCutsceneActive()) return;
   const x = Math.round(cx);
   const y = Math.round(baseY);
   const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
@@ -680,15 +699,15 @@ export function drawCanvasStorySpot(
     ctx.fillRect(mx, my, 2, 2);
   }
 
-  // Bobbing golden [!] diamond beacon above the circle
-  drawCanvasQuestBeacon(ctx, x, y - 34, tSec, gateReady);
+  // Bobbing golden [!] diamond beacon floating cleanly above a standing NPC's head
+  drawCanvasQuestBeacon(ctx, x, y - 50, tSec, gateReady);
 
-  // Crisp 1-line floating label pill
+  // Crisp 1-line floating label pill above the beacon
   ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
   const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
   const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
   const bx = Math.round(x - tw / 2);
-  const by = y - 58;
+  const by = y - 72;
   ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';
   ctx.fillRect(bx, by, tw, 15);
   ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
@@ -766,6 +785,7 @@ export function drawCanvasQuestBeacon(
   tSec: number,
   gateReady = true,
 ): void {
+  if (isStoryCutsceneActive()) return;
   const bob = Math.round(Math.sin(tSec * 4.2) * 2.4);
   const x = Math.round(cx);
   const y = Math.round(topY + bob);

@@ -26,6 +26,7 @@ import {
 } from '../lib/mainStoryScript';
 import {
   drawZoneStoryAndLoreOverlays,
+  getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
 import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
@@ -1389,12 +1390,22 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       const s = liveRef.current;
 
       // 1. 2D WASD / Arrow or A* Click-to-Walk player movement with collision sliding
+      const activeCutscene = getActiveStoryCutscene();
       let vx = 0;
       let vy = 0;
-      if (s.keys.has('a') || s.keys.has('arrowleft')) vx -= 1;
-      if (s.keys.has('d') || s.keys.has('arrowright')) vx += 1;
-      if (s.keys.has('w') || s.keys.has('arrowup')) vy -= 1;
-      if (s.keys.has('s') || s.keys.has('arrowdown')) vy += 1;
+      if (activeCutscene.active) {
+        s.pathQueue = [];
+        s.pendingEnterZoo = false;
+        s.walking = false;
+        if (activeCutscene.zone === 'zoo_plaza' && Math.abs(activeCutscene.triggerX - s.playerX) > 3) {
+          s.facing = activeCutscene.triggerX >= s.playerX ? 'right' : 'left';
+        }
+      } else {
+        if (s.keys.has('a') || s.keys.has('arrowleft')) vx -= 1;
+        if (s.keys.has('d') || s.keys.has('arrowright')) vx += 1;
+        if (s.keys.has('w') || s.keys.has('arrowup')) vy -= 1;
+        if (s.keys.has('s') || s.keys.has('arrowdown')) vy += 1;
+      }
 
       if (vx !== 0 || vy !== 0) {
         const len = Math.hypot(vx, vy) || 1;

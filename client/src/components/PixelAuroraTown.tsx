@@ -57,11 +57,13 @@ import {
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
   drawCanvasQuestBeacon,
+  getActiveStoryGroundSpotForZone,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
 import {
   drawZoneStoryAndLoreOverlays,
+  getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
 
@@ -881,12 +883,21 @@ export function PixelAuroraTown({
       }
       const activeAction = playerActionRef.current;
 
+      const activeCutscene = getActiveStoryCutscene();
       // Update player position
       if (activeAction) {
         av.x = activeAction.x;
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
+      } else if (activeCutscene.active) {
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        pendingNpcRef.current = null;
+        av.moving = false;
+        if (activeCutscene.zone === 'aurora' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
+          av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
+        }
       } else if (!activePanelRef.current && !cameoResultRef.current) {
         let vx = 0;
         let vy = 0;
@@ -1040,42 +1051,96 @@ export function PixelAuroraTown({
       // Organic 2D strolling AI for living traveler 萧羽 when visiting Aurora Snow Town!
       const xy = xiaoyuRef.current;
       if (xy.active) {
-        const nowMs = Date.now();
-        if (!isPositionWalkable(xy.x, xy.y, AURORA_COLLISION)) {
-          const safeXy = findNearestWalkable(xy.x, xy.y, AURORA_COLLISION, 72);
-          if (safeXy) {
-            xy.x = safeXy.x;
-            xy.y = safeXy.y;
-          }
-        }
-        if (nowMs < xy.pauseUntil) {
+        const auroraStorySpot = getActiveStoryGroundSpotForZone('aurora');
+        const xiaoyuIsQuestTarget = Boolean(
+          activeCutscene.active &&
+            activeCutscene.zone === 'aurora' &&
+            activeCutscene.targetNpcIds.some((id) => id === 'npc_xiaoyu' || id === 'xiaoyu'),
+        );
+        const xiaoyuPinnedPreTrigger = Boolean(
+          !activeCutscene.active &&
+            auroraStorySpot &&
+            (auroraStorySpot.node.targetNpcIds[0] === 'npc_xiaoyu' ||
+              auroraStorySpot.node.targetNpcIds[0] === 'xiaoyu'),
+        );
+
+        if (activeCutscene.active) {
           xy.moving = false;
-        } else {
-          const xdx = xy.targetX - xy.x;
-          const xdy = xy.targetY - xy.y;
-          const xdist = Math.hypot(xdx, xdy);
-          if (xdist <= 3.5) {
-            xy.moving = false;
-            xy.pauseUntil = nowMs + 1900 + Math.random() * 2600;
-            for (let tries = 0; tries < 12; tries++) {
-              const rx = 120 + Math.random() * 340;
-              const ry = 266 + Math.random() * 68;
-              if (isPositionWalkable(rx, ry, AURORA_COLLISION) && Math.hypot(rx - xy.x, ry - xy.y) >= 36) {
-                xy.targetX = rx;
-                xy.targetY = ry;
-                break;
-              }
+          if (xiaoyuIsQuestTarget) {
+            const safeStage = isPositionWalkable(
+              activeCutscene.triggerX,
+              activeCutscene.triggerY,
+              AURORA_COLLISION,
+            )
+              ? { x: activeCutscene.triggerX, y: activeCutscene.triggerY }
+              : findNearestWalkable(
+                  activeCutscene.triggerX,
+                  activeCutscene.triggerY,
+                  AURORA_COLLISION,
+                  64,
+                );
+            if (safeStage) {
+              xy.x = safeStage.x;
+              xy.y = safeStage.y;
             }
+            if (Math.abs(av.x - xy.x) > 3) {
+              xy.facing = av.x < xy.x ? 'left' : 'right';
+            }
+          }
+          xy.targetX = xy.x;
+          xy.targetY = xy.y;
+        } else if (xiaoyuPinnedPreTrigger && auroraStorySpot) {
+          const safePin = isPositionWalkable(auroraStorySpot.x, auroraStorySpot.y, AURORA_COLLISION)
+            ? { x: auroraStorySpot.x, y: auroraStorySpot.y }
+            : findNearestWalkable(auroraStorySpot.x, auroraStorySpot.y, AURORA_COLLISION, 64);
+          if (safePin) {
+            xy.x = safePin.x;
+            xy.y = safePin.y;
+          }
+          xy.targetX = xy.x;
+          xy.targetY = xy.y;
+          xy.moving = false;
+          if (Math.hypot(av.x - xy.x, av.y - xy.y) <= 150 && Math.abs(av.x - xy.x) > 4) {
+            xy.facing = av.x < xy.x ? 'left' : 'right';
+          }
+        } else {
+          const nowMs = Date.now();
+          if (!isPositionWalkable(xy.x, xy.y, AURORA_COLLISION)) {
+            const safeXy = findNearestWalkable(xy.x, xy.y, AURORA_COLLISION, 72);
+            if (safeXy) {
+              xy.x = safeXy.x;
+              xy.y = safeXy.y;
+            }
+          }
+          if (nowMs < xy.pauseUntil) {
+            xy.moving = false;
           } else {
-            const xres = moveWithCollision(xy.x, xy.y, (xdx / xdist) * 0.78, (xdy / xdist) * 0.78, AURORA_COLLISION);
-            xy.x = xres.x;
-            xy.y = xres.y;
-            if (Math.abs(xdx) > 0.35) xy.facing = xdx < 0 ? 'left' : 'right';
-            xy.moving = xres.moved;
-            if (!xres.moved) {
-              xy.targetX = xy.x;
-              xy.targetY = xy.y;
-              xy.pauseUntil = nowMs + 1200;
+            const xdx = xy.targetX - xy.x;
+            const xdy = xy.targetY - xy.y;
+            const xdist = Math.hypot(xdx, xdy);
+            if (xdist <= 3.5) {
+              xy.moving = false;
+              xy.pauseUntil = nowMs + 1900 + Math.random() * 2600;
+              for (let tries = 0; tries < 12; tries++) {
+                const rx = 120 + Math.random() * 340;
+                const ry = 266 + Math.random() * 68;
+                if (isPositionWalkable(rx, ry, AURORA_COLLISION) && Math.hypot(rx - xy.x, ry - xy.y) >= 36) {
+                  xy.targetX = rx;
+                  xy.targetY = ry;
+                  break;
+                }
+              }
+            } else {
+              const xres = moveWithCollision(xy.x, xy.y, (xdx / xdist) * 0.78, (xdy / xdist) * 0.78, AURORA_COLLISION);
+              xy.x = xres.x;
+              xy.y = xres.y;
+              if (Math.abs(xdx) > 0.35) xy.facing = xdx < 0 ? 'left' : 'right';
+              xy.moving = xres.moved;
+              if (!xres.moved) {
+                xy.targetX = xy.x;
+                xy.targetY = xy.y;
+                xy.pauseUntil = nowMs + 1200;
+              }
             }
           }
         }

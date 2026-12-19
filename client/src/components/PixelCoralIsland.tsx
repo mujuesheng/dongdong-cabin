@@ -65,6 +65,7 @@ import {
 } from '../lib/mainStoryScript';
 import {
   drawZoneStoryAndLoreOverlays,
+  getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
 
@@ -808,12 +809,21 @@ export function PixelCoralIsland({
       }
       const activeAction = playerActionRef.current;
 
+      const activeCutscene = getActiveStoryCutscene();
       // Update player position
       if (activeAction) {
         av.x = activeAction.x;
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
+      } else if (activeCutscene.active) {
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        pendingCameoRef.current = null;
+        av.moving = false;
+        if (activeCutscene.zone === 'coral_island' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
+          av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
+        }
       } else if (!activePanelRef.current && !cameoResultRef.current) {
         let vx = 0;
         let vy = 0;

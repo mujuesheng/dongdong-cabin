@@ -16,6 +16,7 @@ import {
 } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
 import { MainStoryPuzzleStage } from './MainStoryPuzzleStage';
+import { setActiveStoryCutscene } from '../lib/storyArcs/cutsceneStaging';
 import {
   StoryBacklogModal,
   StoryBacklogTriggerButton,
@@ -115,6 +116,26 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     }
     return Math.max(26, Math.min(74, 50 + offset * 14));
   }, [activeSpeakerId]);
+
+  // Broadcast Cutscene Lock while side-quest Guardian-Tales bubbles are open so town NPCs pause calmly
+  useEffect(() => {
+    if (!open) {
+      setActiveStoryCutscene(null);
+      return;
+    }
+    setActiveStoryCutscene({
+      active: true,
+      kind: 'side',
+      zone: null,
+      triggerX: 320,
+      triggerY: 274,
+      targetNpcIds: activeSpeakerId ? [activeSpeakerId] : [],
+      activeSpeakerId,
+    });
+    return () => {
+      setActiveStoryCutscene(null);
+    };
+  }, [open, quest.id, activeSpeakerId]);
 
   useEffect(() => {
     if (!open || finished || !formattedText) return;

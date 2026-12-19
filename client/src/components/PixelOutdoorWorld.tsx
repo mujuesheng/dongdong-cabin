@@ -101,12 +101,14 @@ import {
 } from '../lib/townGameplayLoop';
 import {
   drawCanvasQuestBeacon,
+  getActiveStoryGroundSpotForZone,
   getMainStoryFriendLine,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
 import {
   drawZoneStoryAndLoreOverlays,
+  getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
 import {
@@ -2091,23 +2093,59 @@ export function PixelOutdoorWorld({
       const keys = keysRef.current;
       const av = avatarRef.current;
       const pt = petRef.current;
-      updateZoneNpcs(npcsRef.current, dtMs / 1000);
+      const activeCutscene = getActiveStoryCutscene();
+      const colMap = OUTDOOR_COLLISIONS[s.zone];
+
+      if (activeCutscene.active) {
+        // Cutscene Lock: freeze player movement, face the trigger spot, and stage beside NPC if far
+        pathQueueRef.current = [];
+        pendingActionRef.current = null;
+        av.moving = false;
+        if (activeCutscene.zone === s.zone) {
+          const distToTrigger = Math.hypot(
+            av.x - activeCutscene.triggerX,
+            av.y - activeCutscene.triggerY,
+          );
+          if (distToTrigger > 54) {
+            const preferSide = av.x <= activeCutscene.triggerX ? -1 : 1;
+            const candA = { x: activeCutscene.triggerX + preferSide * 28, y: activeCutscene.triggerY + 2 };
+            const candB = { x: activeCutscene.triggerX - preferSide * 28, y: activeCutscene.triggerY + 2 };
+            const staged = isPositionWalkable(candA.x, candA.y, colMap)
+              ? candA
+              : isPositionWalkable(candB.x, candB.y, colMap)
+                ? candB
+                : findNearestWalkable(candA.x, candA.y, colMap, 48);
+            if (staged) {
+              av.x = staged.x;
+              av.y = staged.y;
+            }
+          }
+          if (Math.abs(activeCutscene.triggerX - av.x) > 3) {
+            av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
+          }
+        }
+      }
+
+      updateZoneNpcs(npcsRef.current, dtMs / 1000, {
+        zone: s.zone,
+        playerPos: { x: av.x, y: av.y },
+      });
 
       const dtSec = dtMs / 1000;
       let dx = 0;
       let dy = 0;
-      const sprintMult = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1;
-      const speed = 128 * sprintMult * dtSec;
-      if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
-      if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
-      if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) dy -= speed;
-      if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) dy += speed;
-      if (dx !== 0 && dy !== 0) {
-        dx *= Math.SQRT1_2;
-        dy *= Math.SQRT1_2;
+      if (!activeCutscene.active) {
+        const sprintMult = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1;
+        const speed = 128 * sprintMult * dtSec;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) dy -= speed;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) dy += speed;
+        if (dx !== 0 && dy !== 0) {
+          dx *= Math.SQRT1_2;
+          dy *= Math.SQRT1_2;
+        }
       }
-
-      const colMap = OUTDOOR_COLLISIONS[s.zone];
 
       // Auto-expire short timed physical actions (coin toss, bell ring, tree shake, high-five, skip stone)
       const curAct = activeActionRef.current;
@@ -2460,6 +2498,7 @@ export function PixelOutdoorWorld({
           });
         }
 
+        const zoneStorySpot = getActiveStoryGroundSpotForZone(zone);
         for (const npc of npcsRef.current) {
           entities.push({
             y: npc.y,
@@ -2467,7 +2506,10 @@ export function PixelOutdoorWorld({
             draw: () => {
               drawTownNpc(ctx, npc, timeMs, hoveredNpcIdRef.current === npc.id);
               const questMarker = matchActiveMainStoryNpc(zone, npc.id);
-              if (questMarker) {
+              const alreadyUnderGroundSpot = Boolean(
+                zoneStorySpot && Math.hypot(npc.x - zoneStorySpot.x, npc.y - zoneStorySpot.y) <= 28,
+              );
+              if (questMarker && !alreadyUnderGroundSpot) {
                 drawCanvasQuestBeacon(
                   ctx,
                   npc.x,

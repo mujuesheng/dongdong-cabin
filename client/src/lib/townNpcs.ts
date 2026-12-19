@@ -9,8 +9,15 @@
  * pixel outlines (`#21130d`) and cached offscreen for silky 60fps performance.
  */
 
-import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from './collision';
+import {
+  findNearestWalkable,
+  isPositionWalkable,
+  moveWithCollision,
+  OUTDOOR_COLLISIONS,
+} from './collision';
 import type { CharacterSpecies } from './character';
+import { getActiveStoryGroundSpotForZone } from './mainStoryScript';
+import { getActiveStoryCutscene } from './storyArcs/cutsceneStaging';
 import {
   drawNb3ActionPose,
   drawNb3Sprite,
@@ -807,8 +814,64 @@ export function createZoneNpcs(
     }
   }
 
+  // Option A: pin the active Main Story quest-giver NPC cleanly at the golden [!] trigger spot on spawn
+  const initialStorySpot = getActiveStoryGroundSpotForZone(zone);
+  if (initialStorySpot) {
+    const pinnedIds = resolvePinnedQuestNpcIds(list, initialStorySpot.node.targetNpcIds);
+    pinnedIds.forEach((pid, idx) => {
+      const target = list.find((n) => n.id === pid);
+      if (!target) return;
+      const pt = resolveWalkableStagePoint(
+        zone,
+        idx === 0 ? initialStorySpot.x : initialStorySpot.x - 24,
+        idx === 0 ? initialStorySpot.y : initialStorySpot.y + 2,
+      );
+      target.x = pt.x;
+      target.y = pt.y;
+      target.targetX = pt.x;
+      target.targetY = pt.y;
+      target.walkPhase = 0;
+      target.idlePose = null;
+      target.pauseTimer = 0.6;
+    });
+  }
+
   preloadNb3Sprites(list.filter((npc) => NAMED_8F_NPC_SPECIES[npc.id]).map(townSpriteId));
   return list;
+}
+
+function resolveWalkableStagePoint(
+  zone: TownNpcZone,
+  rawX: number,
+  rawY: number,
+): { x: number; y: number } {
+  const colMap = OUTDOOR_COLLISIONS[zone];
+  const cx = Math.max(24, Math.min(616, rawX));
+  const cy = Math.max(200, Math.min(344, rawY));
+  if (isPositionWalkable(cx, cy, colMap)) return { x: cx, y: cy };
+  return findNearestWalkable(cx, cy, colMap, 64) ?? { x: cx, y: cy };
+}
+
+function resolvePinnedQuestNpcIds(
+  npcs: readonly TownNpcRuntime[],
+  targetNpcIds: readonly string[],
+): TownNpcId[] {
+  if (targetNpcIds.length === 0 || npcs.length === 0) return [];
+  const lowerTargets = targetNpcIds.map((id) => id.toLowerCase());
+  let primary: TownNpcRuntime | undefined;
+  for (const tid of lowerTargets) {
+    primary = npcs.find((n) => n.id.toLowerCase() === tid);
+    if (primary) break;
+  }
+  if (!primary) return [];
+  const result: TownNpcId[] = [primary.id];
+  // Keep inseparable duo 东东 & 脆脆鲨 neatly side-by-side if both participate in the same act
+  if (primary.id === 'dongdong' && lowerTargets.includes('cuicuisha')) {
+    if (npcs.some((n) => n.id === 'cuicuisha')) result.push('cuicuisha');
+  } else if (primary.id === 'cuicuisha' && lowerTargets.includes('dongdong')) {
+    if (npcs.some((n) => n.id === 'dongdong')) result.push('dongdong');
+  }
+  return result;
 }
 
 /**
@@ -849,17 +912,100 @@ function pickOrganicRoamTarget(npc: TownNpcRuntime): void {
   npc.stuckTime = 0;
 }
 
+export interface UpdateZoneNpcsOptions {
+  readonly zone?: TownNpcZone;
+  readonly playerPos?: { readonly x: number; readonly y: number };
+}
+
 /**
  * Advances organic 2D area-wandering with friendly pauses, occasional glance
  * turns, slight natural pace variation, and full collision-safe movement!
+ *
+ * Cutscene Staging & Option-A Quest-Giver Pinning:
+ * - While a Main Story or Side Quest cutscene bubble is open: ALL NPCs pause
+ *   roaming (`walkPhase = 0`, calm breathing idle) and the trigger NPC(s) stand
+ *   firmly at the trigger spot facing the player.
+ * - Before triggering an active Main Story act in this zone: the primary
+ *   quest-giver NPC waits calmly at the golden [!] trigger spot instead of
+ *   wandering away across the map.
  */
-export function updateZoneNpcs(npcs: TownNpcRuntime[], dtSec: number): void {
+export function updateZoneNpcs(
+  npcs: TownNpcRuntime[],
+  dtSec: number,
+  options?: UpdateZoneNpcsOptions,
+): void {
   const dt = Math.max(0, Math.min(0.1, Number.isFinite(dtSec) ? dtSec : 0.016));
   if (dt <= 0) return;
 
+  const cutscene = getActiveStoryCutscene();
+  if (cutscene.active) {
+    const activeZone = options?.zone ?? npcs[0]?.zone;
+    const shouldStageHere = !cutscene.zone || cutscene.zone === activeZone;
+    const stagedIds = shouldStageHere
+      ? resolvePinnedQuestNpcIds(npcs, cutscene.targetNpcIds)
+      : [];
+    const playerPos = options?.playerPos;
+
+    for (const npc of npcs) {
+      npc.walkPhase = 0;
+      npc.idlePose = null;
+      npc.stuckTime = 0;
+      npc.pauseTimer = Math.max(npc.pauseTimer, 0.45);
+      const stageIdx = stagedIds.indexOf(npc.id);
+      if (stageIdx >= 0) {
+        const pt = resolveWalkableStagePoint(
+          npc.zone,
+          stageIdx === 0 ? cutscene.triggerX : cutscene.triggerX + 26,
+          stageIdx === 0 ? cutscene.triggerY : cutscene.triggerY + 2,
+        );
+        npc.x = pt.x;
+        npc.y = pt.y;
+        npc.targetX = pt.x;
+        npc.targetY = pt.y;
+        if (playerPos && Math.abs(playerPos.x - npc.x) > 3) {
+          npc.facing = playerPos.x < npc.x ? 'left' : 'right';
+          npc.dir = npc.facing === 'left' ? -1 : 1;
+        }
+      }
+    }
+    return;
+  }
+
+  const activeZone = options?.zone ?? npcs[0]?.zone;
+  const activeStorySpot = activeZone ? getActiveStoryGroundSpotForZone(activeZone) : null;
+  const pinnedQuestIds = activeStorySpot
+    ? resolvePinnedQuestNpcIds(npcs, activeStorySpot.node.targetNpcIds)
+    : [];
   const cuicuishaLeader = npcs.find((n) => n.id === 'cuicuisha') ?? null;
 
   for (const npc of npcs) {
+    // Option A: Quest-giver NPC waits calmly at the golden [!] trigger spot ready to talk
+    const pinIdx = pinnedQuestIds.indexOf(npc.id);
+    if (activeStorySpot && pinIdx >= 0) {
+      const pt = resolveWalkableStagePoint(
+        npc.zone,
+        pinIdx === 0 ? activeStorySpot.x : activeStorySpot.x - 24,
+        pinIdx === 0 ? activeStorySpot.y : activeStorySpot.y + 2,
+      );
+      npc.x = pt.x;
+      npc.y = pt.y;
+      npc.targetX = pt.x;
+      npc.targetY = pt.y;
+      npc.walkPhase = 0;
+      npc.idlePose = null;
+      npc.stuckTime = 0;
+      npc.pauseTimer = 0.5;
+      if (
+        options?.playerPos &&
+        Math.hypot(options.playerPos.x - npc.x, options.playerPos.y - npc.y) <= 150 &&
+        Math.abs(options.playerPos.x - npc.x) > 4
+      ) {
+        npc.facing = options.playerPos.x < npc.x ? 'left' : 'right';
+        npc.dir = npc.facing === 'left' ? -1 : 1;
+      }
+      continue;
+    }
+
     // Tethered inseparable companion steering: 东东 always stays warmly beside 脆脆鲨!
     if (npc.id === 'dongdong' && cuicuishaLeader) {
       const colMap = OUTDOOR_COLLISIONS[npc.zone];

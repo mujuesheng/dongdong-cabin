@@ -22,6 +22,7 @@ import {
 } from './PixelPortrait';
 import { PixelUiIcon } from './PixelUiIcons';
 import { MainStoryPuzzleStage } from './MainStoryPuzzleStage';
+import { setActiveStoryCutscene } from '../lib/storyArcs/cutsceneStaging';
 import {
   StoryBacklogModal,
   StoryBacklogTriggerButton,
@@ -150,6 +151,29 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     const shiftedX = Math.max(24, Math.min(76, baseX + offset * 14));
     return { leftPct: shiftedX, bottomPct: baseBottom };
   }, [anchor, node.id, activeSpeakerId]);
+
+  // Broadcast live Cutscene Actor Staging & AI Freeze state while main story dialogue is open
+  useEffect(() => {
+    if (!open) {
+      setActiveStoryCutscene(null);
+      return;
+    }
+    const worldSpot = STORY_NODE_WORLD_SPOTS[node.id];
+    const triggerX = anchor ? (anchor.xPct / 100) * 640 : (worldSpot?.x ?? 320);
+    const triggerY = anchor ? (anchor.yPct / 100) * 360 : (worldSpot?.y ?? 274);
+    setActiveStoryCutscene({
+      active: true,
+      kind: 'main',
+      zone: node.targetZone,
+      triggerX,
+      triggerY,
+      targetNpcIds: node.targetNpcIds,
+      activeSpeakerId,
+    });
+    return () => {
+      setActiveStoryCutscene(null);
+    };
+  }, [open, node.id, node.targetZone, node.targetNpcIds, anchor, activeSpeakerId]);
 
   // Log spoken lines into Story Backlog
   useEffect(() => {

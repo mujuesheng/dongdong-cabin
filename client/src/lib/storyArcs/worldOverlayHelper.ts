@@ -18,6 +18,21 @@ import {
   getUncollectedLorePickupsForZone,
   triggerLorePickupInWorld,
 } from './worldLoreEggs';
+import {
+  getActiveStoryCutscene,
+  isStoryCutsceneActive,
+  setActiveStoryCutscene,
+  STORY_CUTSCENE_CHANGED_EVENT,
+  type ActiveStoryCutsceneState,
+} from './cutsceneStaging';
+
+export {
+  getActiveStoryCutscene,
+  isStoryCutsceneActive,
+  setActiveStoryCutscene,
+  STORY_CUTSCENE_CHANGED_EVENT,
+  type ActiveStoryCutsceneState,
+};
 
 export function drawZoneStoryAndLoreOverlays(
   ctx: CanvasRenderingContext2D,
@@ -34,21 +49,23 @@ export function drawZoneStoryAndLoreOverlays(
     drawCanvasLorePickup(ctx, item.spot.x, item.spot.y, tSec, item.spot.shortLabel, hovered);
   }
 
-  // 2. Active Main Story golden starlight ground spot + bobbing [!] beacon
-  const storySpot = getActiveStoryGroundSpotForZone(zone);
-  if (storySpot) {
-    const hovered = Boolean(
-      hoverPt && Math.hypot(hoverPt.x - storySpot.x, hoverPt.y - (storySpot.y - 16)) <= 34,
-    );
-    drawCanvasStorySpot(
-      ctx,
-      storySpot.x,
-      storySpot.y,
-      tSec,
-      storySpot.shortLabel,
-      storySpot.gateSatisfied,
-      hovered,
-    );
+  // 2. Active Main Story golden starlight ground spot + bobbing [!] beacon (hidden while cutscene is playing)
+  if (!isStoryCutsceneActive()) {
+    const storySpot = getActiveStoryGroundSpotForZone(zone);
+    if (storySpot) {
+      const hovered = Boolean(
+        hoverPt && Math.hypot(hoverPt.x - storySpot.x, hoverPt.y - (storySpot.y - 16)) <= 34,
+      );
+      drawCanvasStorySpot(
+        ctx,
+        storySpot.x,
+        storySpot.y,
+        tSec,
+        storySpot.shortLabel,
+        storySpot.gateSatisfied,
+        hovered,
+      );
+    }
   }
 }
 
