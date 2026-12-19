@@ -615,11 +615,11 @@ export function CharacterStudioModal({
       aria-label="魔法穿衣镜"
     >
       <div
-        className="px-modal max-h-[94vh] w-full max-w-5xl md:h-[min(720px,94vh)]"
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Warm Oak Cabin Header */}
-        <div className="px-modal-head shrink-0 flex-wrap px-3.5 py-2 sm:px-5 sm:py-2.5">
+        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="dressup" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
@@ -667,12 +667,12 @@ export function CharacterStudioModal({
         </div>
 
         {/* Body (independent column scroll on desktop so preview & footer never clip at 1280x610) */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-3 text-[var(--px-fg)] sm:p-4 md:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3.5 md:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
           {tab === 'character' ? (
-            <div className="flex flex-col gap-3.5 md:min-h-0 md:flex-1 md:flex-row md:gap-4">
+            <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-3.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
-              <div className="min-w-0 space-y-2.5 md:min-h-0 md:w-[304px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[328px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-3 sm:p-3.5">
+              <div className="min-w-0 space-y-2 md:min-h-0 md:w-[300px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[324px] [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-60 [[data-px-fullscreen=true]_&_canvas]:!w-56">
                   <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                     {isSpeciesNicknameLocked(character.species)
                       ? resolveSpeciesNickname(character.species, character.speciesNicknames)
@@ -851,9 +851,9 @@ export function CharacterStudioModal({
                 </div>
 
                 {/* Right: Pure Species Selection + 7 Bespoke Species-Tailored Outfits */}
-                <div className="min-w-0 space-y-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
+                <div className="min-w-0 space-y-2.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3.5">
                   {/* Species (1 Canonical Character per Species) */}
-                  <div className="px-card p-3 sm:p-3.5">
+                  <div className="px-card p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                         <PixelUiIcon name="dressup" size={14} />
@@ -863,7 +863,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-2 grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                    <div className="mt-2 grid max-h-44 grid-cols-3 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -921,7 +921,7 @@ export function CharacterStudioModal({
                   </div>
 
                   {/* 7 Bespoke Species-Tailored Outfits */}
-                  <div className="px-card p-3 sm:p-3.5">
+                  <div className="px-card p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                         <PixelUiIcon name="sparkle" size={14} />
@@ -933,7 +933,7 @@ export function CharacterStudioModal({
                         独立配色剪裁 · 贴合物种审美
                       </span>
                     </div>
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:xl:grid-cols-3">
                       {OUTFIT_OPTIONS.map((o) => {
                         const active = character.outfitStyle === o.id;
                         const bespoke = getSpeciesOutfitMeta(character.species, o.id);
@@ -987,9 +987,9 @@ export function CharacterStudioModal({
             </div>
           ) : (
             /* ========== TAB 2: PET STUDIO ========== */
-            <div className="flex flex-col gap-3.5 md:min-h-0 md:flex-1 md:flex-row md:gap-4">
-              <div className="min-w-0 space-y-3 md:min-h-0 md:w-[296px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[320px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-3.5">
+            <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-3.5 [[data-px-fullscreen=true]_&]:md:gap-5">
+              <div className="min-w-0 space-y-2.5 md:min-h-0 md:w-[292px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[316px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-3 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-52">
                   <div className="px-plate mb-2 max-w-full truncate text-xs">
                     <PixelUiIcon name="paw" size={12} />
                     <span>{pet.name || '小屋宠物'}</span>

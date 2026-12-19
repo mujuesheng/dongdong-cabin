@@ -1,13 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   api,
   type GuestbookCardColor,
   type GuestbookEntry,
 } from '../lib/api';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import {
+  SPECIES_OPTIONS,
+  type CharacterConfig,
+  type CharacterSpecies,
+} from '../lib/character';
 import { soundEngine } from '../lib/sound';
-import { getEquippedTitle, type PassportTitleDef } from '../lib/townPassport';
-import { PixelUiIcon } from './PixelUiIcons';
+import {
+  getEquippedTitle,
+  type PassportTitleDef,
+  type PassportTitleId,
+} from '../lib/townPassport';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface GuestbookModalProps {
   open: boolean;
@@ -20,6 +36,7 @@ const LIKED_STORAGE_KEY = 'dongdong_guestbook_liked_v1';
 interface PaperTheme {
   id: GuestbookCardColor;
   label: string;
+  shortLabel: string;
   swatch: string;
   cardBg: string;
   cardBorder: string;
@@ -35,6 +52,7 @@ const PAPER_THEMES: readonly PaperTheme[] = [
   {
     id: 'cream',
     label: '奶油信纸',
+    shortLabel: '奶油',
     swatch: '#fef3c7',
     cardBg: '#fffbeb',
     cardBorder: '#b45309',
@@ -48,6 +66,7 @@ const PAPER_THEMES: readonly PaperTheme[] = [
   {
     id: 'sakura',
     label: '樱花粉纸',
+    shortLabel: '樱花',
     swatch: '#ffe4e6',
     cardBg: '#fff1f2',
     cardBorder: '#be123c',
@@ -61,6 +80,7 @@ const PAPER_THEMES: readonly PaperTheme[] = [
   {
     id: 'sky',
     label: '晴空蓝纸',
+    shortLabel: '晴空',
     swatch: '#e0f2fe',
     cardBg: '#f0f9ff',
     cardBorder: '#0369a1',
@@ -74,6 +94,7 @@ const PAPER_THEMES: readonly PaperTheme[] = [
   {
     id: 'mint',
     label: '薄荷绿纸',
+    shortLabel: '薄荷',
     swatch: '#d1fae5',
     cardBg: '#ecfdf5',
     cardBorder: '#047857',
@@ -93,14 +114,172 @@ const PAPER_THEME_MAP: Record<GuestbookCardColor, PaperTheme> = {
   mint: PAPER_THEMES[3],
 };
 
-const MOOD_STICKERS: readonly { emoji: string; label: string }[] = [
-  { emoji: '◆', label: '闪亮心情' },
-  { emoji: '◆', label: '超级喜欢' },
-  { emoji: '◆', label: '踩个爪印' },
-  { emoji: '◆', label: '来局游戏' },
-  { emoji: '◆', label: '翻翻笔记' },
-  { emoji: '◆', label: '春日问候' },
+type MoodStickerId = 'sparkle' | 'heart' | 'paw' | 'gamepad' | 'books' | 'spring';
+
+interface MoodStickerDef {
+  readonly id: MoodStickerId;
+  readonly icon: PixelUiIconName;
+  readonly label: string;
+  readonly glyph: string;
+  /** Wire token compatible with Express ALLOWED_GUESTBOOK_STICKERS & staticApi storage */
+  readonly wire: string;
+}
+
+const MOOD_STICKERS: readonly MoodStickerDef[] = [
+  {
+    id: 'sparkle',
+    icon: 'sparkle',
+    label: '闪亮心情',
+    glyph: '✦',
+    wire: String.fromCodePoint(0x2728),
+  },
+  {
+    id: 'heart',
+    icon: 'heart',
+    label: '超级喜欢',
+    glyph: '★',
+    wire: String.fromCodePoint(0x2764, 0xfe0f),
+  },
+  {
+    id: 'paw',
+    icon: 'paw',
+    label: '踩个爪印',
+    glyph: '◆',
+    wire: String.fromCodePoint(0x1f43e),
+  },
+  {
+    id: 'gamepad',
+    icon: 'gamepad',
+    label: '来局游戏',
+    glyph: '★',
+    wire: String.fromCodePoint(0x1f3ae),
+  },
+  {
+    id: 'books',
+    icon: 'books',
+    label: '翻翻笔记',
+    glyph: '◆',
+    wire: String.fromCodePoint(0x1f4da),
+  },
+  {
+    id: 'spring',
+    icon: 'spring',
+    label: '春日问候',
+    glyph: '✦',
+    wire: String.fromCodePoint(0x1f338),
+  },
 ];
+
+const MOOD_STICKER_MAP: Record<MoodStickerId, MoodStickerDef> = {
+  sparkle: MOOD_STICKERS[0],
+  heart: MOOD_STICKERS[1],
+  paw: MOOD_STICKERS[2],
+  gamepad: MOOD_STICKERS[3],
+  books: MOOD_STICKERS[4],
+  spring: MOOD_STICKERS[5],
+};
+
+function resolveMoodSticker(raw?: string): MoodStickerDef {
+  const value = (raw || '').trim();
+  if (!value) return MOOD_STICKER_MAP.sparkle;
+  const byId = MOOD_STICKERS.find((st) => st.id === value || st.wire === value);
+  if (byId) return byId;
+  const cp = value.codePointAt(0);
+  if (cp === 0x2764 || cp === 0x1f496 || cp === 0x1f495) return MOOD_STICKER_MAP.heart;
+  if (cp === 0x1f43e) return MOOD_STICKER_MAP.paw;
+  if (cp === 0x1f3ae || cp === 0x1f579) return MOOD_STICKER_MAP.gamepad;
+  if (cp === 0x1f4da || cp === 0x1f4d6 || cp === 0x1f4d3) return MOOD_STICKER_MAP.books;
+  if (cp === 0x1f338 || cp === 0x1f33a || cp === 0x1f33c) return MOOD_STICKER_MAP.spring;
+  return MOOD_STICKER_MAP.sparkle;
+}
+
+const TITLE_ID_ICON_MAP: Readonly<Record<PassportTitleId, PixelUiIconName>> = {
+  newcomer: 'spring',
+  angler: 'compass',
+  farmer: 'sun',
+  botanist: 'spring',
+  chef: 'honey',
+  pet_lover: 'paw',
+  photographer: 'camera',
+  treasure_hunter: 'map',
+  dorm_guardian: 'shield',
+  dungeon_hero: 'sword',
+  arcade_star: 'arcade',
+  town_legend: 'crown',
+  starlight_watcher: 'star',
+};
+
+const OS_EMOJI_STRIP_RE = /[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D\u20E3]/gu;
+
+function stripOsEmojis(input: string): string {
+  return input.replace(OS_EMOJI_STRIP_RE, '').replace(/\s+/g, ' ').trim();
+}
+
+function resolveTitleIcon(titleText: string): PixelUiIconName {
+  if (titleText.includes('传奇')) return 'crown';
+  if (titleText.includes('守望') || titleText.includes('星穹')) return 'star';
+  if (titleText.includes('深渊') || titleText.includes('征服')) return 'sword';
+  if (titleText.includes('宿管') || titleText.includes('守护')) return 'shield';
+  if (titleText.includes('游艺') || titleText.includes('街机')) return 'arcade';
+  if (titleText.includes('寻宝') || titleText.includes('秘宝')) return 'map';
+  if (titleText.includes('摄影') || titleText.includes('相机')) return 'camera';
+  if (titleText.includes('萌宠') || titleText.includes('爪')) return 'paw';
+  if (titleText.includes('大厨') || titleText.includes('暖炉')) return 'honey';
+  if (titleText.includes('花匠') || titleText.includes('初访')) return 'spring';
+  if (titleText.includes('庄主') || titleText.includes('丰收')) return 'sun';
+  if (titleText.includes('垂钓')) return 'compass';
+  return 'star';
+}
+
+function resolveSpeciesIcon(species: CharacterSpecies): PixelUiIconName {
+  switch (species) {
+    case 'dongdong':
+      return 'music';
+    case 'cuicuisha':
+      return 'star';
+    case 'mingsu':
+      return 'firework';
+    case 'xiaoyu':
+    case 'snowleopard':
+      return 'winter';
+    case 'ramian':
+      return 'jukebox';
+    case 'rf_cui':
+      return 'wand';
+    case 'lingxun':
+      return 'compass';
+    case 'dragon':
+    case 'dragonwolf':
+      return 'crown';
+    case 'deer':
+      return 'spring';
+    case 'owl':
+      return 'book';
+    default:
+      return 'paw';
+  }
+}
+
+function resolveEntrySpeciesIcon(entry: GuestbookEntry): PixelUiIconName {
+  const nick = entry.nickname || '';
+  if (nick.includes('东东')) return 'music';
+  if (nick.includes('脆脆鲨')) return 'star';
+  if (nick.includes('拉面')) return 'jukebox';
+  if (nick.includes('溟溯')) return 'firework';
+  if (nick.includes('萧羽')) return 'winter';
+  if (nick.includes('崔铭哲')) return 'wand';
+  if (nick.includes('凌巽')) return 'compass';
+  if (nick.includes('教官')) return 'shield';
+  const cp = (entry.species_emoji || '').codePointAt(0);
+  if (cp === 0x1f35c) return 'honey'; // ramen bowl
+  if (cp === 0x1f98a) return 'music'; // fox
+  if (cp === 0x1f409 || cp === 0x1f432) return 'crown'; // dragon
+  if (cp === 0x1f989) return 'book'; // owl
+  return 'paw';
+}
+
+type GuestbookColorFilter = 'all' | GuestbookCardColor;
+type GuestbookSortMode = 'latest' | 'likes';
 
 const PIN_STYLES = [
   { head: '#dc2626', highlight: '#fca5a5', rim: '#7f1d1d', pos: 'left-4', tilt: '-rotate-[0.65deg]' },
@@ -139,11 +318,13 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
   const [nickname, setNickname] = useState(character.nickname || '绒谷旅人');
   const [cardColor, setCardColor] = useState<GuestbookCardColor>('cream');
-  const [moodSticker, setMoodSticker] = useState<string>('');
+  const [moodStickerId, setMoodStickerId] = useState<MoodStickerId>('sparkle');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [justPinnedId, setJustPinnedId] = useState<number | null>(null);
+  const [colorFilter, setColorFilter] = useState<GuestbookColorFilter>('all');
+  const [sortMode, setSortMode] = useState<GuestbookSortMode>('latest');
 
   const [likedIds, setLikedIds] = useState<Set<number>>(() => loadLikedIds());
   const [likingIds, setLikingIds] = useState<Set<number>>(() => new Set());
@@ -167,15 +348,47 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     };
   }, [clearPinnedTimer]);
 
-  const speciesEmoji = useMemo(() => {
+  const speciesLabel = useMemo(() => {
     const found = SPECIES_OPTIONS.find((opt) => opt.id === character.species);
-    return found?.emoji || '◆';
+    return found?.label || '福瑞旅人';
   }, [character.species]);
 
-  const formattedTitleBadge = useMemo(
-    () => `${equippedTitle.emoji} ${equippedTitle.name}`.trim(),
+  const speciesIcon = useMemo<PixelUiIconName>(
+    () => resolveSpeciesIcon(character.species),
+    [character.species]
+  );
+
+  const equippedTitleIcon = useMemo<PixelUiIconName>(
+    () => TITLE_ID_ICON_MAP[equippedTitle.id] ?? resolveTitleIcon(equippedTitle.name),
     [equippedTitle]
   );
+
+  const activeSticker = MOOD_STICKER_MAP[moodStickerId];
+
+  const colorCounts = useMemo<Record<GuestbookCardColor, number>>(() => {
+    const counts: Record<GuestbookCardColor, number> = {
+      cream: 0,
+      sakura: 0,
+      sky: 0,
+      mint: 0,
+    };
+    for (const item of entries) {
+      const key: GuestbookCardColor = item.card_color in counts ? item.card_color : 'cream';
+      counts[key] += 1;
+    }
+    return counts;
+  }, [entries]);
+
+  const displayedEntries = useMemo(() => {
+    const filtered =
+      colorFilter === 'all'
+        ? entries
+        : entries.filter((item) => (item.card_color || 'cream') === colorFilter);
+    if (sortMode === 'likes') {
+      return [...filtered].sort((a, b) => b.likes - a.likes || b.id - a.id);
+    }
+    return filtered;
+  }, [entries, colorFilter, sortMode]);
 
   const fetchEntries = useCallback(async () => {
     setLoading(true);
@@ -262,9 +475,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     try {
       const created = await api.postGuestbook({
         nickname: cleanNick,
-        species_emoji: speciesEmoji,
-        title_badge: formattedTitleBadge,
-        mood_sticker: moodSticker,
+        species_emoji: '✦',
+        title_badge: equippedTitle.name,
+        mood_sticker: activeSticker.wire,
         card_color: cardColor,
         message: cleanMsg,
       });
@@ -272,6 +485,9 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       soundEngine.playSecretUnlock();
       setEntries((prev) => [created, ...prev.filter((item) => item.id !== created.id)].slice(0, 60));
       setMessage('');
+      if (colorFilter !== 'all' && colorFilter !== cardColor) {
+        setColorFilter('all');
+      }
       setJustPinnedId(created.id);
       clearPinnedTimer();
       justPinnedTimerRef.current = window.setTimeout(() => {
@@ -342,7 +558,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onClick={() => {
         soundEngine.playClick();
         onClose();
@@ -353,26 +569,29 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     >
       {/* Handcrafted 16-bit Pixel RPG Modal Shell */}
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl"
+        className="px-modal group/modal max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Pixel Wooden Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
-              <PixelUiIcon name="mail" size={18} />
+        {/* Compact Single-Line Pixel Wooden Header */}
+        <div className="px-modal-head flex-nowrap !py-1.5 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="mail" size={16} />
             </span>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                访客留言板
-              </h2>
-              <span className="px-plate text-xs">
-                {entries.length} 张明信片
-              </span>
-            </div>
+            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              访客留言板
+            </h2>
+            <span className="px-plate shrink-0 !py-0.5 text-[11px]">
+              <PixelUiIcon name="sparkle" size={11} />
+              <span>{entries.length} 张明信片</span>
+            </span>
+            <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] md:inline-flex">
+              <PixelUiIcon name={speciesIcon} size={11} />
+              <span>{speciesLabel}</span>
+            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -381,11 +600,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               }}
               disabled={loading}
               title="刷新明信片墙"
-              className="px-btn disabled:opacity-60"
+              className="px-btn !min-h-[26px] !px-2.5 !py-1 text-[11px] disabled:opacity-60"
             >
               <PixelUiIcon
                 name="backup"
-                size={14}
+                size={13}
                 className={loading ? 'animate-pulse' : ''}
               />
               <span className="hidden sm:inline">{loading ? '刷新中' : '刷新'}</span>
@@ -398,16 +617,16 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               }}
               title="关闭 (ESC)"
               aria-label="关闭访客留言板"
-              className="px-close text-sm font-black"
+              className="px-close !h-7 !w-7 text-xs font-black"
             >
               ×
             </button>
           </div>
         </div>
 
-        {/* Inner Warm Corkboard Area */}
+        {/* Inner Warm Corkboard Two-Column Workspace (1280x610 zero-scroll balanced + Fullscreen 3-col) */}
         <div
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-3 lg:overflow-hidden group-data-[px-fullscreen=true]/modal:p-4"
           style={{
             backgroundColor: '#c99359',
             backgroundImage:
@@ -417,438 +636,564 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             boxShadow: 'inset 0 4px 0 rgba(42, 23, 11, 0.35)',
           }}
         >
-          {/* Top Postcard Composer */}
-          <form
-            onSubmit={handleSubmit}
-            className="relative mb-6 border-[3px] p-3.5 sm:p-4"
-            style={{
-              backgroundColor: activePaper.cardBg,
-              borderColor: '#2a170b',
-              boxShadow: `inset 0 0 0 2px ${activePaper.cardBorder}, 4px 4px 0 rgba(42, 23, 11, 0.45)`,
-            }}
-          >
-            {/* Square Pixel Brass Corner Tacks on Composer */}
-            <span
-              className="pointer-events-none absolute -top-2 left-4 h-3.5 w-3.5 border-2 border-[#2a170b] bg-[#f59e0b]"
-              style={{ boxShadow: '0 2px 0 rgba(42, 23, 11, 0.45)' }}
-            />
-            <span
-              className="pointer-events-none absolute -top-2 right-4 h-3.5 w-3.5 border-2 border-[#2a170b] bg-[#f59e0b]"
-              style={{ boxShadow: '0 2px 0 rgba(42, 23, 11, 0.45)' }}
-            />
-
-            {/* Composer Identity & Stamp Preview Row */}
-            <div
-              className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed pb-2.5"
-              style={{ borderColor: activePaper.headerBorder }}
-            >
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] group-data-[px-fullscreen=true]/modal:gap-4 group-data-[px-fullscreen=true]/modal:lg:grid-cols-[364px_minmax(0,1fr)]">
+            {/* ==================== Left Column: Compact Postcard Composer ==================== */}
+            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+              <form
+                onSubmit={handleSubmit}
+                className="relative border-[3px] p-3"
+                style={{
+                  backgroundColor: activePaper.cardBg,
+                  borderColor: '#2a170b',
+                  boxShadow: `inset 0 0 0 2px ${activePaper.cardBorder}, 4px 4px 0 rgba(42, 23, 11, 0.45)`,
+                }}
+              >
+                {/* Square Pixel Brass Corner Tacks on Composer */}
                 <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center border-2 text-lg"
-                  style={{
-                    backgroundColor: activePaper.stampBg,
-                    borderColor: activePaper.stampBorder,
-                  }}
-                  title="当前角色物种"
-                >
-                  {speciesEmoji}
-                </span>
+                  className="pointer-events-none absolute -top-2 left-4 h-3 w-3 border-2 border-[#2a170b] bg-[#f59e0b]"
+                  style={{ boxShadow: '0 2px 0 rgba(42, 23, 11, 0.45)' }}
+                />
+                <span
+                  className="pointer-events-none absolute -top-2 right-4 h-3 w-3 border-2 border-[#2a170b] bg-[#f59e0b]"
+                  style={{ boxShadow: '0 2px 0 rgba(42, 23, 11, 0.45)' }}
+                />
 
-                <div className="flex flex-col">
-                  <label
-                    htmlFor="guestbook-nickname"
-                    className="text-[11px] font-bold"
-                    style={{ color: activePaper.subTextColor }}
-                  >
-                    寄件访客（自动读取你的冒险者档案）
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      id="guestbook-nickname"
-                      type="text"
-                      value={nickname}
-                      maxLength={24}
-                      onChange={(e) => setNickname(e.target.value)}
-                      placeholder="你的昵称"
-                      className="w-36 border-2 bg-white/95 px-2 py-0.5 text-sm font-bold outline-none focus:bg-white sm:w-44"
-                      style={{
-                        borderColor: '#2a170b',
-                        color: activePaper.textColor,
-                      }}
-                    />
+                {/* Composer Identity & Stamp Preview Row */}
+                <div
+                  className="mb-2.5 flex items-center justify-between gap-2 border-b-2 border-dashed pb-2"
+                  style={{ borderColor: activePaper.headerBorder }}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span
-                      className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-xs font-bold"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center border-2"
                       style={{
-                        backgroundColor: equippedTitle.bg,
-                        color: equippedTitle.color,
-                        borderColor: equippedTitle.color,
+                        backgroundColor: activePaper.stampBg,
+                        borderColor: activePaper.stampBorder,
                       }}
-                      title="来自全站冒险者护照的当前佩戴称号"
+                      title={`当前角色：${speciesLabel}`}
                     >
-                      {formattedTitleBadge}
+                      <PixelUiIcon name={speciesIcon} size={18} />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <label
+                        htmlFor="guestbook-nickname"
+                        className="block text-[10px] font-black leading-tight"
+                        style={{ color: activePaper.subTextColor }}
+                      >
+                        寄件访客
+                      </label>
+                      <input
+                        id="guestbook-nickname"
+                        type="text"
+                        value={nickname}
+                        maxLength={24}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="你的昵称"
+                        className="mt-0.5 w-full min-w-0 border-2 bg-white/95 px-2 py-0.5 text-xs font-extrabold outline-none focus:bg-white"
+                        style={{
+                          borderColor: '#2a170b',
+                          color: activePaper.textColor,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Perforated Postage Stamp Preview */}
+                  <div
+                    className="flex h-10 w-10 shrink-0 flex-col items-center justify-center border-2 border-dashed"
+                    style={{
+                      backgroundColor: activePaper.stampBg,
+                      borderColor: activePaper.stampBorder,
+                    }}
+                    title={`邮票贴纸：${activeSticker.label}`}
+                  >
+                    <PixelUiIcon name={activeSticker.icon} size={17} />
+                    <span
+                      className="mt-0.5 text-[7px] font-extrabold tracking-tight leading-none"
+                      style={{ color: activePaper.subTextColor }}
+                    >
+                      POST
                     </span>
                   </div>
                 </div>
-              </div>
 
-              {/* Perforated Postage Stamp Preview */}
-              <div
-                className="flex h-11 w-11 shrink-0 flex-col items-center justify-center border-2 border-dashed"
-                style={{
-                  backgroundColor: activePaper.stampBg,
-                  borderColor: activePaper.stampBorder,
-                }}
-                title="明信片邮票贴纸预览"
-              >
-                <span className="text-xl leading-none">{moodSticker}</span>
-                <span
-                  className="mt-0.5 text-[8px] font-extrabold tracking-tighter"
-                  style={{ color: activePaper.subTextColor }}
-                >
-                  POST
-                </span>
-              </div>
-            </div>
-
-            {/* Paper Color + Mood Sticker Selectors */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-              {/* 4 Pastel Paper Options */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className="text-xs font-bold"
-                  style={{ color: activePaper.subTextColor }}
-                >
-                  信纸：
-                </span>
-                {PAPER_THEMES.map((paper) => {
-                  const selected = paper.id === cardColor;
-                  return (
-                    <button
-                      key={paper.id}
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setCardColor(paper.id);
-                      }}
-                      className={`flex cursor-pointer items-center gap-1 border-2 px-2 py-1 text-xs font-bold transition-transform active:translate-y-0.5 ${
-                        selected ? '-translate-y-0.5' : 'opacity-85 hover:opacity-100'
-                      }`}
-                      style={{
-                        backgroundColor: paper.swatch,
-                        borderColor: selected ? '#2a170b' : paper.cardBorder,
-                        color: paper.textColor,
-                        boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
-                      }}
-                    >
-                      <span
-                        className="inline-block h-2.5 w-2.5 border"
-                        style={{
-                          backgroundColor: paper.headerBorder,
-                          borderColor: '#2a170b',
-                        }}
-                      />
-                      {paper.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* 6 Cute Mood Stickers */}
-              <div className="flex flex-wrap items-center gap-1">
-                <span
-                  className="text-xs font-bold"
-                  style={{ color: activePaper.subTextColor }}
-                >
-                  贴纸：
-                </span>
-                {MOOD_STICKERS.map((st) => {
-                  const selected = st.emoji === moodSticker;
-                  return (
-                    <button
-                      key={st.emoji}
-                      type="button"
-                      title={st.label}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setMoodSticker(st.emoji);
-                      }}
-                      className={`flex h-7 w-7 cursor-pointer items-center justify-center border-2 text-sm transition-transform active:translate-y-0.5 ${
-                        selected ? '-translate-y-0.5' : 'bg-white/75 hover:bg-white'
-                      }`}
-                      style={{
-                        backgroundColor: selected ? activePaper.stampBg : undefined,
-                        borderColor: selected ? '#2a170b' : activePaper.stampBorder,
-                        boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
-                      }}
-                    >
-                      {st.emoji}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Postcard Message Textarea */}
-            <div className="relative">
-              <textarea
-                value={message}
-                maxLength={220}
-                rows={3}
-                onChange={(e) => {
-                  setMessage(e.target.value);
-                  if (submitError) setSubmitError('');
-                }}
-                onKeyDown={handleTextareaKeyDown}
-                placeholder="写下你的来访感言、心情小记、钓鱼战绩或游戏好友码吧～（Ctrl+Enter 快捷钉上墙）"
-                className="w-full resize-none border-2 bg-white/90 px-3 py-2 text-sm leading-6 outline-none focus:bg-white"
-                style={{
-                  borderColor: '#2a170b',
-                  color: activePaper.textColor,
-                  backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${activePaper.ruleColor} 24px)`,
-                }}
-              />
-            </div>
-
-            {/* Error + Submit Footer */}
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span
-                  className={`font-mono font-bold ${
-                    charCount > 200 ? 'text-rose-700' : ''
-                  }`}
-                  style={charCount <= 200 ? { color: activePaper.subTextColor } : undefined}
-                >
-                  {charCount} / 220 字
-                </span>
-                {submitError && (
-                  <span className="inline-flex items-center gap-1 border-2 border-[#991b1b] bg-rose-100 px-2 py-0.5 font-bold text-rose-800">
-                    <PixelUiIcon name="warning" size={13} />
-                    <span>{submitError}</span>
-                  </span>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting || message.trim().length < 2}
-                className="px-btn px-btn-accent px-4 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                {submitting ? (
-                  <>
-                    <PixelUiIcon name="clock" size={14} className="animate-pulse" />
-                    <span>正在钉上墙...</span>
-                  </>
-                ) : (
-                  <>
-                    <PixelUiIcon name="mail" size={14} />
-                    <span>钉上明信片墙</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-
-          {/* Corkboard Section Divider */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="px-plate text-xs">
-              <PixelUiIcon name="sparkle" size={13} />
-              <span>软木墙访客明信片（最新 {entries.length} 条）</span>
-            </div>
-            <span className="hidden items-center gap-1 text-xs font-bold text-[#3b210e] sm:inline-flex">
-              <span>点击明信片右下角</span>
-              <PixelUiIcon name="heart" size={13} />
-              <span>为喜欢的留言点赞</span>
-            </span>
-          </div>
-
-          {/* Gallery States */}
-          {loading && entries.length === 0 ? (
-            <div className="px-card flex flex-col items-center justify-center py-12 text-[var(--px-muted)]">
-              <PixelUiIcon name="clock" size={26} className="mb-2 animate-pulse" />
-              <p className="text-sm font-bold">正在擦拭软木墙、整理访客明信片...</p>
-            </div>
-          ) : loadError ? (
-            <div className="px-card flex flex-col items-center justify-center border-[#991b1b] bg-[#fef2f2] p-6 text-center text-[#991b1b]">
-              <p className="mb-3 inline-flex items-center gap-1.5 text-sm font-bold">
-                <PixelUiIcon name="warning" size={16} />
-                <span>{loadError}</span>
-              </p>
-              <button
-                type="button"
-                onClick={() => void fetchEntries()}
-                className="px-btn"
-              >
-                <PixelUiIcon name="backup" size={13} />
-                <span>重新加载明信片墙</span>
-              </button>
-            </div>
-          ) : entries.length === 0 ? (
-            <div className="px-card flex flex-col items-center justify-center py-12 text-center text-[var(--px-muted)]">
-              <PixelUiIcon name="mail" size={28} className="mb-2" />
-              <p className="text-sm font-bold">软木墙还是空空的，来钉上第一张像素明信片吧！</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {entries.map((entry) => {
-                const paper = PAPER_THEME_MAP[entry.card_color] || PAPER_THEME_MAP.cream;
-                const pin = PIN_STYLES[entry.id % PIN_STYLES.length];
-                const isLiked = likedIds.has(entry.id);
-                const isLiking = likingIds.has(entry.id);
-                const isFresh = justPinnedId === entry.id;
-
-                return (
-                  <article
-                    key={entry.id}
-                    className={`group relative flex min-w-0 flex-col justify-between border-[3px] p-3.5 pt-4 transition-transform duration-150 hover:rotate-0 hover:-translate-y-0.5 ${pin.tilt}`}
+                {/* Character Species + Equipped Passport Title Tag Badges */}
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className="inline-flex max-w-full items-center gap-1 truncate border px-1.5 py-0.5 text-[10px] font-black"
                     style={{
-                      backgroundColor: paper.cardBg,
-                      borderColor: '#2a170b',
-                      boxShadow: `inset 0 0 0 2px ${paper.cardBorder}, 4px 4px 0 rgba(42, 23, 11, 0.45)`,
+                      backgroundColor: activePaper.stampBg,
+                      borderColor: activePaper.stampBorder,
+                      color: activePaper.subTextColor,
                     }}
                   >
-                    {/* Playful Square Pixel Pushpin */}
-                    <div
-                      className={`pointer-events-none absolute -top-2 ${pin.pos} flex flex-col items-center`}
-                    >
-                      <span
-                        className="relative block h-3.5 w-3.5 border-2"
+                    <span>◆</span>
+                    <span className="truncate">{speciesLabel}</span>
+                  </span>
+                  <span
+                    className="inline-flex max-w-full items-center gap-1 truncate border-2 px-1.5 py-0.5 text-[10px] font-black"
+                    style={{
+                      backgroundColor: equippedTitle.bg,
+                      color: equippedTitle.color,
+                      borderColor: equippedTitle.color,
+                    }}
+                    title="来自全站冒险者护照的当前佩戴称号"
+                  >
+                    <PixelUiIcon name={equippedTitleIcon} size={11} />
+                    <span className="truncate">{equippedTitle.name}</span>
+                  </span>
+                </div>
+
+                {/* 4 Pastel Paper Theme Options */}
+                <div className="mb-2">
+                  <div className="mb-1 flex items-center justify-between text-[10px] font-black">
+                    <span style={{ color: activePaper.subTextColor }}>选择信纸</span>
+                    <span style={{ color: activePaper.textColor }}>✦ {activePaper.label}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {PAPER_THEMES.map((paper) => {
+                      const selected = paper.id === cardColor;
+                      return (
+                        <button
+                          key={paper.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCardColor(paper.id);
+                          }}
+                          className={`flex cursor-pointer items-center justify-center gap-1 border-2 px-1.5 py-1 text-[11px] font-black transition-transform active:translate-y-0.5 ${
+                            selected ? '-translate-y-0.5' : 'opacity-85 hover:opacity-100'
+                          }`}
+                          style={{
+                            backgroundColor: paper.swatch,
+                            borderColor: selected ? '#2a170b' : paper.cardBorder,
+                            color: paper.textColor,
+                            boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
+                          }}
+                        >
+                          <span
+                            className="inline-block h-2 w-2 shrink-0 border"
+                            style={{
+                              backgroundColor: paper.headerBorder,
+                              borderColor: '#2a170b',
+                            }}
+                          />
+                          <span>{paper.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Crisp Pixel Mood Stickers */}
+                <div className="mb-2.5">
+                  <div className="mb-1 flex items-center justify-between text-[10px] font-black">
+                    <span style={{ color: activePaper.subTextColor }}>邮票贴纸</span>
+                    <span style={{ color: activePaper.textColor }}>
+                      {activeSticker.glyph} {activeSticker.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1">
+                    {MOOD_STICKERS.map((st) => {
+                      const selected = st.id === moodStickerId;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          title={st.label}
+                          aria-label={`选择贴纸：${st.label}`}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setMoodStickerId(st.id);
+                          }}
+                          className={`flex h-7 cursor-pointer items-center justify-center border-2 transition-transform active:translate-y-0.5 ${
+                            selected ? '-translate-y-0.5' : 'bg-white/75 hover:bg-white'
+                          }`}
+                          style={{
+                            backgroundColor: selected ? activePaper.stampBg : undefined,
+                            borderColor: selected ? '#2a170b' : activePaper.stampBorder,
+                            boxShadow: selected ? '0 2px 0 #2a170b' : 'none',
+                          }}
+                        >
+                          <PixelUiIcon name={st.icon} size={15} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Postcard Message Textarea */}
+                <div className="relative">
+                  <textarea
+                    value={message}
+                    maxLength={220}
+                    rows={4}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (submitError) setSubmitError('');
+                    }}
+                    onKeyDown={handleTextareaKeyDown}
+                    placeholder="写下你的来访感言、心情小记、钓鱼战绩或好友码～（Ctrl+Enter 快捷钉上墙）"
+                    className="w-full resize-none border-2 bg-white/90 px-2.5 py-1.5 text-[13px] leading-6 outline-none focus:bg-white"
+                    style={{
+                      borderColor: '#2a170b',
+                      color: activePaper.textColor,
+                      backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${activePaper.ruleColor} 24px)`,
+                    }}
+                  />
+                </div>
+
+                {/* Error + Submit Footer */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`font-mono text-[11px] font-black ${
+                      charCount > 200 ? 'text-rose-700' : ''
+                    }`}
+                    style={charCount <= 200 ? { color: activePaper.subTextColor } : undefined}
+                  >
+                    {charCount} / 220 字
+                  </span>
+
+                  <button
+                    type="submit"
+                    disabled={submitting || message.trim().length < 2}
+                    className="px-btn px-btn-accent !min-h-[30px] !px-3.5 !py-1 text-xs disabled:cursor-not-allowed disabled:opacity-55"
+                  >
+                    {submitting ? (
+                      <>
+                        <PixelUiIcon name="clock" size={13} className="animate-pulse" />
+                        <span>正在钉上墙...</span>
+                      </>
+                    ) : (
+                      <>
+                        <PixelUiIcon name="mail" size={13} />
+                        <span>钉上明信片墙</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {submitError && (
+                  <div className="mt-2 flex items-center gap-1 border-2 border-[#991b1b] bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-800">
+                    <PixelUiIcon name="warning" size={13} />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+              </form>
+            </div>
+
+            {/* ==================== Right Column: Filter Tag Badges + Postcard Wall ==================== */}
+            <div className="flex min-h-0 flex-col">
+              {/* Filter & Sort Tag Bar */}
+              <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setColorFilter('all');
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black transition-transform active:translate-y-0.5 ${
+                      colorFilter === 'all'
+                        ? 'border-[#2a170b] bg-[#462410] text-[#fde59c]'
+                        : 'border-[#5c361a] bg-[#f8e7c2] text-[#451a03] hover:bg-[#fffbeb]'
+                    }`}
+                  >
+                    <span>★ 全部</span>
+                    <span className="font-mono text-[10px] opacity-85">{entries.length}</span>
+                  </button>
+
+                  {PAPER_THEMES.map((paper) => {
+                    const active = colorFilter === paper.id;
+                    const count = colorCounts[paper.id];
+                    return (
+                      <button
+                        key={paper.id}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setColorFilter(active ? 'all' : paper.id);
+                        }}
+                        className={`inline-flex cursor-pointer items-center gap-1 border-2 px-1.5 py-0.5 text-[11px] font-black transition-transform active:translate-y-0.5 ${
+                          active ? '-translate-y-0.5' : 'opacity-90 hover:opacity-100'
+                        }`}
                         style={{
-                          backgroundColor: pin.head,
-                          borderColor: '#2a170b',
-                          boxShadow: '0 2px 0 rgba(40, 20, 6, 0.45)',
+                          backgroundColor: paper.swatch,
+                          borderColor: active ? '#2a170b' : paper.cardBorder,
+                          color: paper.textColor,
+                          boxShadow: active ? '0 2px 0 #2a170b' : 'none',
                         }}
                       >
                         <span
-                          className="absolute left-0.5 top-0.5 h-1 w-1"
-                          style={{ backgroundColor: pin.highlight }}
+                          className="inline-block h-2 w-2 border"
+                          style={{
+                            backgroundColor: paper.headerBorder,
+                            borderColor: '#2a170b',
+                          }}
                         />
-                      </span>
-                    </div>
+                        <span>{paper.shortLabel}</span>
+                        <span className="font-mono text-[10px] opacity-80">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                    {/* Freshly Pinned Ribbon */}
-                    {isFresh && (
-                      <span className="px-badge absolute -right-2 -top-2.5 border-[#2a170b] bg-[#fde047] text-[11px] text-[#3b210e]">
-                        <PixelUiIcon name="sparkle" size={11} />
-                        <span>刚钉上！</span>
-                      </span>
-                    )}
+                {/* Sort Toggle Pills */}
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSortMode('latest');
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black ${
+                      sortMode === 'latest'
+                        ? 'border-[#2a170b] bg-[#fae094] text-[#381e0c]'
+                        : 'border-[#5c361a] bg-[#f6e4bc]/85 text-[#5c3010] hover:bg-[#fffbeb]'
+                    }`}
+                  >
+                    <PixelUiIcon name="clock" size={11} />
+                    <span>最新</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSortMode('likes');
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black ${
+                      sortMode === 'likes'
+                        ? 'border-[#2a170b] bg-[#ffe4e6] text-[#9f1239]'
+                        : 'border-[#5c361a] bg-[#f6e4bc]/85 text-[#5c3010] hover:bg-[#fffbeb]'
+                    }`}
+                  >
+                    <PixelUiIcon name="heart" size={11} />
+                    <span>最热</span>
+                  </button>
+                </div>
+              </div>
 
-                    {/* Top Identity + Perforated Stamp */}
-                    <div>
-                      <div
-                        className="mb-2.5 flex items-start justify-between gap-2 border-b-2 border-dashed pb-2"
-                        style={{ borderColor: paper.headerBorder }}
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center border-2 text-lg"
-                            style={{
-                              backgroundColor: paper.stampBg,
-                              borderColor: paper.stampBorder,
-                            }}
+              {/* Scrollable Postcard Gallery */}
+              <div className="min-h-0 flex-1 pt-1.5 lg:overflow-y-auto lg:pr-1">
+                {loading && entries.length === 0 ? (
+                  <div className="px-card flex flex-col items-center justify-center py-10 text-[var(--px-muted)]">
+                    <PixelUiIcon name="clock" size={24} className="mb-2 animate-pulse" />
+                    <p className="text-xs font-bold">正在擦拭软木墙、整理访客明信片...</p>
+                  </div>
+                ) : loadError ? (
+                  <div className="px-card flex flex-col items-center justify-center border-[#991b1b] bg-[#fef2f2] p-5 text-center text-[#991b1b]">
+                    <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-bold">
+                      <PixelUiIcon name="warning" size={15} />
+                      <span>{loadError}</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void fetchEntries()}
+                      className="px-btn"
+                    >
+                      <PixelUiIcon name="backup" size={13} />
+                      <span>重新加载明信片墙</span>
+                    </button>
+                  </div>
+                ) : entries.length === 0 ? (
+                  <div className="px-card flex flex-col items-center justify-center py-10 text-center text-[var(--px-muted)]">
+                    <PixelUiIcon name="mail" size={26} className="mb-2" />
+                    <p className="text-xs font-bold">软木墙还是空空的，来钉上第一张像素明信片吧！</p>
+                  </div>
+                ) : displayedEntries.length === 0 ? (
+                  <div className="px-card flex flex-col items-center justify-center gap-2 py-8 text-center text-[var(--px-muted)]">
+                    <PixelUiIcon name="sparkle" size={22} />
+                    <p className="text-xs font-bold">该信纸色系暂时还没有访客明信片～</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setColorFilter('all');
+                      }}
+                      className="px-btn text-xs"
+                    >
+                      <span>查看全部 {entries.length} 张明信片</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 group-data-[px-fullscreen=true]/modal:gap-3.5 group-data-[px-fullscreen=true]/modal:xl:grid-cols-3">
+                    {displayedEntries.map((entry) => {
+                      const paper = PAPER_THEME_MAP[entry.card_color] || PAPER_THEME_MAP.cream;
+                      const pin = PIN_STYLES[entry.id % PIN_STYLES.length];
+                      const isLiked = likedIds.has(entry.id);
+                      const isLiking = likingIds.has(entry.id);
+                      const isFresh = justPinnedId === entry.id;
+                      const entrySticker = resolveMoodSticker(entry.mood_sticker);
+                      const entrySpeciesIcon = resolveEntrySpeciesIcon(entry);
+                      const cleanTitle = stripOsEmojis(entry.title_badge || '');
+                      const titleIcon = resolveTitleIcon(cleanTitle);
+
+                      return (
+                        <article
+                          key={entry.id}
+                          className={`group relative flex min-w-0 flex-col justify-between border-[3px] p-3 pt-3.5 transition-transform duration-150 hover:rotate-0 hover:-translate-y-0.5 ${pin.tilt}`}
+                          style={{
+                            backgroundColor: paper.cardBg,
+                            borderColor: '#2a170b',
+                            boxShadow: `inset 0 0 0 2px ${paper.cardBorder}, 3px 3px 0 rgba(42, 23, 11, 0.45)`,
+                          }}
+                        >
+                          {/* Playful Square Pixel Pushpin */}
+                          <div
+                            className={`pointer-events-none absolute -top-2 ${pin.pos} flex flex-col items-center`}
                           >
-                            {entry.species_emoji || '◆'}
-                          </span>
-                          <div className="min-w-0">
-                            <div
-                              className="truncate text-sm font-extrabold"
-                              style={{ color: paper.textColor }}
+                            <span
+                              className="relative block h-3 w-3 border-2"
+                              style={{
+                                backgroundColor: pin.head,
+                                borderColor: '#2a170b',
+                                boxShadow: '0 2px 0 rgba(40, 20, 6, 0.45)',
+                              }}
                             >
-                              {entry.nickname}
-                            </div>
-                            {entry.title_badge ? (
                               <span
-                                className="mt-0.5 inline-block max-w-full truncate border px-1.5 py-0.5 text-[11px] font-bold"
+                                className="absolute left-0.5 top-0.5 h-1 w-1"
+                                style={{ backgroundColor: pin.highlight }}
+                              />
+                            </span>
+                          </div>
+
+                          {/* Freshly Pinned Ribbon */}
+                          {isFresh && (
+                            <span className="px-badge absolute -right-1.5 -top-2.5 border-[#2a170b] bg-[#fde047] text-[10px] text-[#3b210e]">
+                              <PixelUiIcon name="sparkle" size={10} />
+                              <span>刚钉上！</span>
+                            </span>
+                          )}
+
+                          {/* Top Identity + Perforated Stamp */}
+                          <div>
+                            <div
+                              className="mb-2 flex items-start justify-between gap-2 border-b-2 border-dashed pb-1.5"
+                              style={{ borderColor: paper.headerBorder }}
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center border-2"
+                                  style={{
+                                    backgroundColor: paper.stampBg,
+                                    borderColor: paper.stampBorder,
+                                  }}
+                                >
+                                  <PixelUiIcon name={entrySpeciesIcon} size={17} />
+                                </span>
+                                <div className="min-w-0">
+                                  <div
+                                    className="truncate text-[13px] font-black leading-tight"
+                                    style={{ color: paper.textColor }}
+                                  >
+                                    {entry.nickname}
+                                  </div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                    {cleanTitle ? (
+                                      <span
+                                        className="inline-flex max-w-full items-center gap-1 truncate border px-1.5 py-0.5 text-[10px] font-black leading-none"
+                                        style={{
+                                          backgroundColor: paper.stampBg,
+                                          borderColor: paper.stampBorder,
+                                          color: paper.subTextColor,
+                                        }}
+                                      >
+                                        <PixelUiIcon name={titleIcon} size={10} />
+                                        <span className="truncate">{cleanTitle}</span>
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold leading-none"
+                                        style={{
+                                          backgroundColor: paper.stampBg,
+                                          borderColor: paper.stampBorder,
+                                          color: paper.subTextColor,
+                                        }}
+                                      >
+                                        <span>◆ 小镇访客</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Corner Mood Postage Stamp */}
+                              <div
+                                className="flex h-9 w-9 shrink-0 flex-col items-center justify-center border-2 border-dashed"
                                 style={{
                                   backgroundColor: paper.stampBg,
                                   borderColor: paper.stampBorder,
-                                  color: paper.subTextColor,
                                 }}
+                                title={entrySticker.label}
                               >
-                                {entry.title_badge}
-                              </span>
-                            ) : (
-                              <span
-                                className="text-[11px] font-semibold"
-                                style={{ color: paper.subTextColor }}
-                              >
-                                小镇访客
-                              </span>
-                            )}
+                                <PixelUiIcon name={entrySticker.icon} size={15} />
+                                <span
+                                  className="mt-0.5 font-mono text-[7px] font-extrabold tracking-tight leading-none"
+                                  style={{ color: paper.subTextColor }}
+                                >
+                                  #{entry.id}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Postcard Ruled Message Body */}
+                            <p
+                              className="min-h-[54px] whitespace-pre-wrap break-words px-0.5 text-[13px] leading-6 font-medium"
+                              style={{
+                                color: paper.textColor,
+                                backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${paper.ruleColor} 24px)`,
+                              }}
+                            >
+                              {entry.message}
+                            </p>
                           </div>
-                        </div>
 
-                        {/* Corner Mood Postage Stamp */}
-                        <div
-                          className="flex h-10 w-10 shrink-0 flex-col items-center justify-center border-2 border-dashed"
-                          style={{
-                            backgroundColor: paper.stampBg,
-                            borderColor: paper.stampBorder,
-                          }}
-                        >
-                          <span className="text-lg leading-none">{entry.mood_sticker || ''}</span>
-                          <span
-                            className="mt-0.5 text-[7px] font-extrabold tracking-tight"
-                            style={{ color: paper.subTextColor }}
+                          {/* Footer: Timestamp + Paper Badge + Interactive Like Button */}
+                          <div
+                            className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5 text-xs"
+                            style={{ borderColor: paper.ruleColor }}
                           >
-                            #{entry.id}
-                          </span>
-                        </div>
-                      </div>
+                            <span
+                              className="inline-flex min-w-0 items-center gap-1 truncate font-mono text-[10px] font-semibold"
+                              style={{ color: paper.subTextColor }}
+                            >
+                              <PixelUiIcon name="clock" size={11} />
+                              <span className="truncate">{entry.created_at}</span>
+                            </span>
 
-                      {/* Postcard Ruled Message Body */}
-                      <p
-                        className="min-h-[66px] whitespace-pre-wrap break-words px-0.5 text-sm leading-6 font-medium"
-                        style={{
-                          color: paper.textColor,
-                          backgroundImage: `repeating-linear-gradient(transparent, transparent 23px, ${paper.ruleColor} 24px)`,
-                        }}
-                      >
-                        {entry.message}
-                      </p>
-                    </div>
-
-                    {/* Footer: Timestamp + Interactive Like Button */}
-                    <div
-                      className="mt-3 flex items-center justify-between border-t pt-2 text-xs"
-                      style={{ borderColor: paper.ruleColor }}
-                    >
-                      <span
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold"
-                        style={{ color: paper.subTextColor }}
-                      >
-                        <PixelUiIcon name="clock" size={12} />
-                        <span>{entry.created_at}</span>
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => void handleLike(entry.id)}
-                        disabled={isLiked || isLiking}
-                        title={isLiked ? '你已经给这张明信片点过赞啦' : '给这张明信片点赞'}
-                        className={`inline-flex cursor-pointer items-center gap-1 border-2 px-2.5 py-0.5 text-xs font-extrabold transition-transform ${
-                          isLiked
-                            ? 'cursor-default border-[#2a170b] bg-[#ffe4e6] text-[#be123c]'
-                            : 'border-[#2a170b] bg-white/95 text-[#be123c] hover:bg-[#fff1f2] active:translate-y-0.5'
-                        }`}
-                        style={{
-                          boxShadow: isLiked ? 'none' : '0 2px 0 #2a170b',
-                        }}
-                      >
-                        <PixelUiIcon
-                          name="heart"
-                          size={13}
-                          className={isLiked ? '' : 'opacity-75'}
-                        />
-                        <span>{isLiked ? '已赞' : '点赞'}</span>
-                        <span className="font-mono">{entry.likes}</span>
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                            <button
+                              type="button"
+                              onClick={() => void handleLike(entry.id)}
+                              disabled={isLiked || isLiking}
+                              title={isLiked ? '你已经给这张明信片点过赞啦' : '给这张明信片点赞'}
+                              className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-extrabold transition-transform ${
+                                isLiked
+                                  ? 'cursor-default border-[#2a170b] bg-[#ffe4e6] text-[#be123c]'
+                                  : 'border-[#2a170b] bg-white/95 text-[#be123c] hover:bg-[#fff1f2] active:translate-y-0.5'
+                              }`}
+                              style={{
+                                boxShadow: isLiked ? 'none' : '0 2px 0 #2a170b',
+                              }}
+                            >
+                              <PixelUiIcon
+                                name="heart"
+                                size={12}
+                                className={isLiked ? '' : 'opacity-75'}
+                              />
+                              <span>{isLiked ? '已赞' : '点赞'}</span>
+                              <span className="font-mono tabular-nums">{entry.likes}</span>
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

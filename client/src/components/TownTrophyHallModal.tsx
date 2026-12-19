@@ -3,8 +3,6 @@ import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   ACHIEVEMENT_CATEGORIES,
-  ACHIEVEMENT_CATEGORY_MAP,
-  TOWN_ACHIEVEMENTS,
   claimAchievementReward,
   claimAllReadyAchievements,
   getAllAchievementStatuses,
@@ -157,6 +155,7 @@ export interface TownTrophyHallModalProps {
 }
 
 type CategoryFilter = 'all' | AchievementCategory;
+type StatusFilter = 'all' | 'claimable' | 'unlocked' | 'locked';
 
 interface ClaimToastState {
   id: number;
@@ -170,6 +169,7 @@ export function TownTrophyHallModal({
   onOpenDailyQuests,
 }: TownTrophyHallModalProps) {
   const [activeTab, setActiveTab] = useState<CategoryFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [statuses, setStatuses] = useState<AchievementStatus[]>(() =>
     getAllAchievementStatuses()
   );
@@ -309,13 +309,40 @@ export function TownTrophyHallModal({
     return map;
   }, [statuses]);
 
-  const visibleStatuses = useMemo(() => {
-    const list =
+  const categoryStatuses = useMemo(
+    () =>
       activeTab === 'all'
         ? statuses
-        : statuses.filter((st) => st.def.category === activeTab);
-    return [...list].sort((a, b) => Number(b.claimable) - Number(a.claimable));
-  }, [activeTab, statuses]);
+        : statuses.filter((st) => st.def.category === activeTab),
+    [activeTab, statuses]
+  );
+
+  const statusCounts = useMemo(() => {
+    let claimable = 0;
+    let unlocked = 0;
+    let locked = 0;
+    for (const st of categoryStatuses) {
+      if (st.claimable) claimable += 1;
+      if (st.unlocked) unlocked += 1;
+      else locked += 1;
+    }
+    return {
+      all: categoryStatuses.length,
+      claimable,
+      unlocked,
+      locked,
+    };
+  }, [categoryStatuses]);
+
+  const visibleStatuses = useMemo(() => {
+    const filtered = categoryStatuses.filter((st) => {
+      if (statusFilter === 'claimable') return st.claimable;
+      if (statusFilter === 'unlocked') return st.unlocked;
+      if (statusFilter === 'locked') return !st.unlocked;
+      return true;
+    });
+    return [...filtered].sort((a, b) => Number(b.claimable) - Number(a.claimable));
+  }, [categoryStatuses, statusFilter]);
 
   const handleClaimSingle = useCallback(
     (id: string) => {
@@ -351,12 +378,17 @@ export function TownTrophyHallModal({
     setActiveTab(tab);
   }, []);
 
+  const handleSelectStatusFilter = useCallback((next: StatusFilter) => {
+    soundEngine.playClick();
+    setStatusFilter(next);
+  }, []);
+
   if (!open) return null;
 
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全站成就殿堂' : '东东小镇全站成就殿堂'}
@@ -368,20 +400,20 @@ export function TownTrophyHallModal({
       }}
     >
       {/* 16-Bit Warm-Oak Commercial RPG Trophy Hall Window */}
-      <div className="px-modal max-h-[92vh] w-full max-w-4xl">
+      <div className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-4xl">
         {/* ==================== Oak Ribbon Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2.5 px-4 py-2.5 sm:px-5">
+        <div className="px-modal-head flex-wrap gap-2 px-3.5 py-2 sm:px-4">
           {/* Title Crest */}
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
-              <PixelUiIcon name="trophy" size={18} />
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="trophy" size={16} />
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
                 成就殿堂
               </h2>
               <span className="px-plate !py-0.5 text-xs tabular-nums">
-                {summary.unlocked}/{summary.total}
+                {summary.unlocked}/{summary.total} · {summary.pct}%
               </span>
             </div>
           </div>
@@ -395,7 +427,7 @@ export function TownTrophyHallModal({
                   soundEngine.playClick();
                   onOpenDailyQuests();
                 }}
-                className="px-btn !text-xs"
+                className="px-btn !min-h-[28px] !px-2.5 !py-1 !text-xs"
               >
                 <PixelUiIcon name="notes" size={14} />
                 <span>每日悬赏</span>
@@ -432,12 +464,12 @@ export function TownTrophyHallModal({
         </div>
 
         {/* ==================== Compact Single-Row Progress & Claim-All Strip ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--px-ink)] bg-[#4a2612] px-4 py-2.5 text-[#fff3d1] sm:px-5">
-          <div className="flex min-w-[200px] flex-1 items-center gap-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[var(--px-ink)] bg-[#4a2612] px-3.5 py-2 text-[#fff3d1] sm:px-4">
+          <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
             <span className="shrink-0 text-xs font-black tabular-nums text-[#fef3c7]">
-              已解锁 {summary.pct}%
+              总完成度 {summary.pct}%
             </span>
-            <div className="px-bar h-3 flex-1">
+            <div className="px-bar h-2.5 flex-1">
               <div
                 className="px-bar-fill transition-all duration-300"
                 style={{
@@ -455,71 +487,115 @@ export function TownTrophyHallModal({
             <button
               type="button"
               onClick={handleClaimAll}
-              className="px-btn px-btn-accent shrink-0 px-3.5 py-1.5 text-xs"
+              className="px-btn px-btn-accent shrink-0 !min-h-[28px] px-3 py-1 text-xs"
             >
               <PixelUiIcon name="chest" size={14} />
               <span>一键领奖 +{summary.unclaimedCoins}</span>
               <PixelUiIcon name="honey" size={12} />
             </button>
           ) : (
-            <span className="px-plate shrink-0 !py-1 text-xs">
+            <span className="px-plate shrink-0 !py-0.5 text-xs">
               <PixelUiIcon name="check" size={13} />
               <span>{summary.claimed === summary.total ? '全部集齐' : '暂无待领'}</span>
             </span>
           )}
         </div>
 
-        {/* ==================== Category Filter Tabs ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b-2 border-[var(--px-ink)] bg-[#5a3118] px-4 py-2 sm:px-5">
-          {/* All Tab */}
-          <button
-            type="button"
-            onClick={() => handleSelectTab('all')}
-            data-active={activeTab === 'all' ? 'true' : undefined}
-            className="px-tab shrink-0"
-          >
-            <PixelUiIcon name="trophy" size={14} />
-            <span>全部</span>
-            <span className="ml-0.5 text-xs font-black tabular-nums opacity-85">
-              {summary.unlocked}/{summary.total}
-            </span>
-            {summary.unclaimedReady > 0 && (
-              <span className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#dc3b3b] px-1 text-xs font-black text-white">
-                {summary.unclaimedReady}
+        {/* ==================== Category Tabs + Status Quick-Filter Strip ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#5a3118] px-3.5 py-1.5 sm:px-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* All Tab */}
+            <button
+              type="button"
+              onClick={() => handleSelectTab('all')}
+              data-active={activeTab === 'all' ? 'true' : undefined}
+              className="px-tab shrink-0 !py-1 !text-xs"
+            >
+              <PixelUiIcon name="trophy" size={13} />
+              <span>全部</span>
+              <span className="ml-0.5 text-[11px] font-black tabular-nums opacity-85">
+                {summary.unlocked}/{summary.total}
               </span>
-            )}
-          </button>
-
-          {/* 4 Category Tabs */}
-          {ACHIEVEMENT_CATEGORIES.map((cat) => {
-            const st = categoryStats[cat.id];
-            const isActive = activeTab === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => handleSelectTab(cat.id)}
-                data-active={isActive ? 'true' : undefined}
-                className="px-tab shrink-0"
-              >
-                <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={14} />
-                <span>{cat.label}</span>
-                <span className="ml-0.5 text-xs font-black tabular-nums opacity-85">
-                  {st.unlocked}/{st.total}
+              {summary.unclaimedReady > 0 && (
+                <span className="absolute -top-2 -right-2 flex h-[17px] min-w-[17px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#dc3b3b] px-1 text-[10px] font-black text-white">
+                  {summary.unclaimedReady}
                 </span>
-                {st.claimable > 0 && (
-                  <span className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#dc3b3b] px-1 text-xs font-black text-white">
-                    {st.claimable}
+              )}
+            </button>
+
+            {/* 4 Category Tabs */}
+            {ACHIEVEMENT_CATEGORIES.map((cat) => {
+              const st = categoryStats[cat.id];
+              const isActive = activeTab === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleSelectTab(cat.id)}
+                  data-active={isActive ? 'true' : undefined}
+                  className="px-tab shrink-0 !py-1 !text-xs"
+                >
+                  <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={13} />
+                  <span>{cat.label}</span>
+                  <span className="ml-0.5 text-[11px] font-black tabular-nums opacity-85">
+                    {st.unlocked}/{st.total}
                   </span>
-                )}
-              </button>
-            );
-          })}
+                  {st.claimable > 0 && (
+                    <span className="absolute -top-2 -right-2 flex h-[17px] min-w-[17px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#dc3b3b] px-1 text-[10px] font-black text-white">
+                      {st.claimable}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Crisp Unlocked / Locked / Claimable Quick Filter Pills */}
+          <div
+            role="group"
+            aria-label="按解锁状态筛选成就"
+            className="flex shrink-0 items-center gap-0.5 border-2 border-[var(--px-ink)] bg-[#3e200e] p-0.5"
+          >
+            {(
+              [
+                { id: 'all' as const, label: '全部', count: statusCounts.all },
+                ...(statusCounts.claimable > 0 || statusFilter === 'claimable'
+                  ? [{ id: 'claimable' as const, label: '可领', count: statusCounts.claimable, accent: true }]
+                  : []),
+                { id: 'unlocked' as const, label: '已解锁', count: statusCounts.unlocked },
+                { id: 'locked' as const, label: '未解锁', count: statusCounts.locked },
+              ] as Array<{ id: StatusFilter; label: string; count: number; accent?: boolean }>
+            ).map((pill) => {
+              const active = statusFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => handleSelectStatusFilter(pill.id)}
+                  aria-pressed={active}
+                  className={`inline-flex cursor-pointer items-center gap-1 px-2 py-0.5 text-[11px] font-black transition ${
+                    active
+                      ? pill.accent
+                        ? 'bg-[#f59e0b] text-[#2a170b]'
+                        : 'bg-[#fae094] text-[#2a170b]'
+                      : pill.accent
+                        ? 'text-[#fde047] hover:bg-[#5a3118]'
+                        : 'text-[#e7c79a] hover:bg-[#5a3118] hover:text-[#fff3d1]'
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span className="font-mono text-[10px] tabular-nums opacity-85">
+                    {pill.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* ==================== Celebration Toast Banner ==================== */}
         {toast && (
-          <div className="shrink-0 bg-[#ebd1a1] px-4 pt-2.5 sm:px-5">
+          <div className="shrink-0 bg-[#ebd1a1] px-3.5 pt-2 sm:px-4">
             <div className="flex items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#fef3c7] px-3 py-1.5 text-xs font-extrabold text-[#3b210e]">
               <div className="flex items-center gap-2">
                 <PixelUiIcon name="firework" size={15} />
@@ -535,7 +611,7 @@ export function TownTrophyHallModal({
 
         {/* ==================== Parchment Trophy Cards Grid ==================== */}
         <div
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[var(--px-fg)] sm:p-5"
+          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-[var(--px-fg)] sm:p-4 [[data-px-fullscreen=true]_&]:space-y-3.5 [[data-px-fullscreen=true]_&]:p-5"
           style={{
             backgroundColor: '#ebd1a1',
             backgroundImage:
@@ -545,7 +621,7 @@ export function TownTrophyHallModal({
         >
           {/* Collapsible Story Relic Pedestals (Default Closed so Achievements are Instant) */}
           <details className="px-card overflow-hidden !bg-[#f6e6c4]">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-black text-[#4a2612]">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-1.5 text-xs font-black text-[#4a2612]">
               <span className="inline-flex items-center gap-1.5">
                 <PixelUiIcon name="crown" size={14} />
                 <span>
@@ -554,7 +630,7 @@ export function TownTrophyHallModal({
               </span>
               <span>▾</span>
             </summary>
-            <div className="grid grid-cols-1 gap-2 border-t border-[#d4b079] p-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 border-t border-[#d4b079] p-2.5 sm:grid-cols-3">
               {STORY_TROPHY_SHELF.map((item) => {
                 const unlocked = storySave.clearedBooks.includes(item.bookId);
                 const deathsFound = (storySave.discoveredDeaths[item.bookId] ?? []).length;
@@ -582,7 +658,26 @@ export function TownTrophyHallModal({
             </div>
           </details>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {visibleStatuses.length === 0 ? (
+            <div className="px-card flex flex-col items-center justify-center gap-2 !bg-[#fffaf0] px-4 py-8 text-center">
+              <PixelUiIcon name="sparkle" size={22} />
+              <div className="text-sm font-black text-[#3b210e]">
+                {statusFilter === 'claimable'
+                  ? '当前分类下的待领奖励已全部领完！'
+                  : statusFilter === 'unlocked'
+                    ? '当前分类下暂未解锁成就，快去小镇探索吧！'
+                    : '太棒了，当前分类下的成就已全部解锁！'}
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSelectStatusFilter('all')}
+                className="px-btn px-btn-accent !min-h-[28px] px-3 text-xs"
+              >
+                <span>查看全部成就</span>
+              </button>
+            </div>
+          ) : (
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 2xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
             {visibleStatuses.map((item) => {
               const { def, clampedProgress, pct, unlocked, claimed, claimable } =
                 item;
@@ -591,7 +686,7 @@ export function TownTrophyHallModal({
               return (
                 <div
                   key={def.id}
-                  className={`px-card flex flex-col justify-between gap-2.5 p-3 transition-all duration-150 ${
+                  className={`px-card flex flex-col justify-between gap-2 p-2.5 transition-all duration-150 [[data-px-fullscreen=true]_&]:p-3 ${
                     claimable
                       ? '!bg-[#fff7d6]'
                       : claimed
@@ -600,9 +695,9 @@ export function TownTrophyHallModal({
                   } ${isJustClaimed ? 'outline-2 outline-[#d97706]' : ''}`}
                 >
                   {/* Top Row: Medal Icon + Title & Concise 1-Line Condition */}
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] p-0.5 ${
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] p-0.5 ${
                         unlocked
                           ? 'bg-[#b47822]'
                           : 'bg-[#bfa070] grayscale-[55%] opacity-80'
@@ -613,7 +708,7 @@ export function TownTrophyHallModal({
                           unlocked ? 'bg-[#fae094]' : 'bg-[#dec59a]'
                         }`}
                       >
-                        <PixelUiIcon name={resolveAchievementIcon(def)} size={20} />
+                        <PixelUiIcon name={resolveAchievementIcon(def)} size={19} />
                       </div>
                     </div>
 
@@ -635,7 +730,7 @@ export function TownTrophyHallModal({
                   </div>
 
                   {/* Bottom Row: Compact Progress Bar + Action Button */}
-                  <div className="flex items-center gap-2.5 border-t border-[#d4b079]/70 pt-2">
+                  <div className="flex items-center gap-2 border-t border-[#d4b079]/70 pt-2">
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <div className="px-bar h-2.5 flex-1">
                         <div
@@ -656,7 +751,7 @@ export function TownTrophyHallModal({
                         <button
                           type="button"
                           onClick={() => handleClaimSingle(def.id)}
-                          className="px-btn px-btn-accent px-2.5 py-1 text-xs"
+                          className="px-btn px-btn-accent !min-h-[26px] px-2.5 py-0.5 text-xs"
                         >
                           <span>领取 +{def.rewardCoins}</span>
                           <PixelUiIcon name="honey" size={12} />
@@ -678,6 +773,7 @@ export function TownTrophyHallModal({
               );
             })}
           </div>
+          )}
         </div>
       </div>
     </div>

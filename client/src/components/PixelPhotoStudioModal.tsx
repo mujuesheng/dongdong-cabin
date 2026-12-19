@@ -1041,7 +1041,7 @@ function renderFramedPolaroid({
       ctx.fillRect(x, 456, 6, 3);
     }
 
-    const sakuraZoneText = `✿ ${zoneBadge}`;
+    const sakuraZoneText = `✦ ${zoneBadge}`;
     ctx.fillStyle = '#be185d';
     ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(sakuraZoneText, photoX + 4, 464, 300);
@@ -1051,7 +1051,7 @@ function renderFramedPolaroid({
     ctx.fillStyle = '#db2777';
     ctx.font = '600 13px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(
-      `${dates.display}  ♡  ${characterName} & ${petName}  ·  樱花限定纪念`,
+      `${dates.display}  ★  ${characterName} & ${petName}  ·  樱花限定纪念`,
       photoX + 4,
       488,
       585
@@ -1743,7 +1743,7 @@ export function PixelPhotoStudioModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1755,22 +1755,22 @@ export function PixelPhotoStudioModal({
       aria-label={EDITION.isPureGame ? '福瑞小镇像素拍立得相册与留念相机' : '东东小镇像素拍立得相册与留念相机'}
     >
       <div
-        className="px-modal w-full max-w-4xl max-h-[94vh] lg:h-[min(94vh,700px)]"
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* ==================== Cozy Camera Studio Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2">
+        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
           {/* Title */}
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
-              <PixelUiIcon name="camera" size={19} />
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
+              <PixelUiIcon name="camera" size={16} />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
                 像素拍立得
               </h2>
               <span
-                className="px-plate !py-0.5 text-xs"
+                className="px-plate shrink-0 !py-0.5 text-xs"
                 title={`当前地点：${cleanZoneName} · 季节邮戳：${seasonMeta.desc}`}
               >
                 <PixelUiIcon name={townSeason} size={12} />
@@ -1851,7 +1851,7 @@ export function PixelPhotoStudioModal({
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] gap-3 items-start lg:h-full lg:min-h-0 lg:items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-3 items-start lg:h-full lg:min-h-0 lg:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
               <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
                 <div className="relative flex flex-col p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] lg:flex-1 lg:min-h-0">
@@ -1861,9 +1861,9 @@ export function PixelPhotoStudioModal({
                     style={{ containerType: 'size' }}
                   >
                     <div
-                      className="relative overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
+                      className="px-fs-expand relative max-w-[760px] overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
                       style={{
-                        width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}), ${CANVAS_W}px)`,
+                        width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
                         aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
                       }}
                     >
@@ -2352,8 +2352,11 @@ export function PixelPhotoStudioModal({
               }
             }}
           >
-            <div className="px-modal w-full max-w-2xl max-h-[88vh] lg:h-[min(88vh,620px)]">
-              <div className="px-modal-head">
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[90dvh] w-full max-w-2xl lg:h-[min(90dvh,640px)]"
+            >
+              <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="px-plate !py-0.5 !text-[11px] shrink-0">
                     <PixelUiIcon name="map" size={11} />

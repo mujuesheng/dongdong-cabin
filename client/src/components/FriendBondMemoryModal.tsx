@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  FRIEND_BOND_CHANGED_EVENT,
   FRIEND_BOND_PROFILES,
+  FRIEND_BOND_THRESHOLDS,
+  getFriendBondInfo,
   type FriendBondId,
+  type FriendBondInfo,
 } from '../lib/friendBonding';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -751,6 +755,9 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const [revealSignal, setRevealSignal] = useState<number>(0);
   const [awardedCoins, setAwardedCoins] = useState<number>(0);
   const [alreadyUnlockedBefore, setAlreadyUnlockedBefore] = useState<boolean>(false);
+  const [bondInfo, setBondInfo] = useState<FriendBondInfo | null>(() =>
+    friendId ? getFriendBondInfo(friendId) : null
+  );
   const completionSavedRef = useRef<boolean>(false);
 
   const script = friendId ? FRIEND_MEMORY_SCRIPTS[friendId] : null;
@@ -765,7 +772,15 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     setRevealSignal(0);
     setAwardedCoins(0);
     setAlreadyUnlockedBefore(isFriendMemoryUnlocked(friendId));
+    setBondInfo(getFriendBondInfo(friendId));
     completionSavedRef.current = false;
+  }, [open, friendId]);
+
+  useEffect(() => {
+    if (!open || !friendId) return;
+    const syncBond = () => setBondInfo(getFriendBondInfo(friendId));
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
+    return () => window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
   }, [open, friendId]);
 
   const isFinaleCard = stepIndex >= 6;
@@ -894,6 +909,24 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
 
   const totalBeats = 6;
   const displayStep = Math.min(totalBeats, stepIndex + 1);
+  const maxTierLevel = FRIEND_BOND_THRESHOLDS.length;
+  const bondLevel = bondInfo?.level ?? maxTierLevel;
+  const bondIsMax = bondInfo?.isMax ?? true;
+  const bondXp = bondInfo?.xp ?? FRIEND_BOND_THRESHOLDS[maxTierLevel - 1];
+  const nextLevelXp = bondInfo?.nextLevelXp ?? null;
+  const currentLevelXp = bondInfo?.currentLevelXp ?? 0;
+  const bondTierPct =
+    bondIsMax || nextLevelXp === null
+      ? 100
+      : Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(((bondXp - currentLevelXp) / Math.max(1, nextLevelXp - currentLevelXp)) * 100)
+          )
+        );
+  const xpRemaining = nextLevelXp !== null ? Math.max(0, nextLevelXp - bondXp) : 0;
+  const activeBranchChoice = script.choices[chosenBranch ?? 0];
 
   return (
     <div
@@ -901,7 +934,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${profile.shortName} Lv.5 羁绊回忆小剧场`}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2.5 sm:p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => {
         e.stopPropagation();
@@ -911,35 +944,33 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         }
       }}
     >
-      <div className="px-modal flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden">
-        {/* ==================== Theater Header Bar ==================== */}
-        <div className="px-modal-head flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2">
+      <div className="px-modal group/modal flex max-h-[96dvh] w-full max-w-2xl flex-col overflow-hidden">
+        {/* ==================== Compact Single-Line Theater Header ==================== */}
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 !py-1.5 px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <PixelUiIcon name="book" size={16} />
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
-                {profile.shortName} · {script.keepsake.sceneTitle}
-              </h2>
-              <span className="px-plate !py-0.5 text-xs">
-                <PixelUiIcon name="crown" size={11} />
-                <span>{profile.maxBondTitle}</span>
-              </span>
-            </div>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="book" size={15} />
+            </span>
+            <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
+              {profile.shortName} · {script.keepsake.sceneTitle}
+            </h2>
+            <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] sm:inline-flex">
+              <PixelUiIcon name="crown" size={11} />
+              <span>{profile.maxBondTitle}</span>
+            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {!isFinaleCard && (
-              <span className="border-2 border-[var(--px-ink)] bg-[#451a03] px-2 py-0.5 font-mono text-[10px] font-black text-[#fde047]">
-                {displayStep} / {totalBeats}
-              </span>
-            )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="border-2 border-[var(--px-ink)] bg-[#451a03] px-2 py-0.5 font-mono text-[10px] font-black text-[#fde047]">
+              {isFinaleCard ? '★ 纪念已解锁' : `${displayStep} / ${totalBeats}`}
+            </span>
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 onClose();
               }}
-              className="px-close text-xs font-black"
+              className="px-close !h-7 !w-7 text-xs font-black"
               aria-label="关闭回忆小剧场"
             >
               ×
@@ -947,201 +978,280 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
           </div>
         </div>
 
-        {/* ==================== Scroll-Safe Theater Body ==================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-3 sm:p-4">
-          {!isFinaleCard && currentBeat ? (
-            <div className="flex flex-col gap-3">
-              {/* Atmospheric 16-Bit Pixel Stage Backdrop */}
-              <div className="relative h-[168px] w-full overflow-hidden border-[3px] border-[var(--px-ink)] shadow-[inset_0_2px_0_rgba(255,255,255,0.2)] sm:h-[196px]">
-                <PixelMemoryBackdrop backdrop={script.backdrop} />
+        {/* ==================== Scroll-Safe & Fullscreen-Ready Theater Body ==================== */}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-2.5 sm:p-3 group-data-[px-fullscreen=true]/modal:flex group-data-[px-fullscreen=true]/modal:flex-col group-data-[px-fullscreen=true]/modal:justify-center group-data-[px-fullscreen=true]/modal:p-5">
+          <div className="mx-auto flex w-full flex-col gap-2.5 group-data-[px-fullscreen=true]/modal:max-w-4xl group-data-[px-fullscreen=true]/modal:gap-3.5">
+            {/* Compact Bond Tier Progress & Chapter Stepper Strip */}
+            <div className="px-card flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-2.5 py-1.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black text-[#5c2b0a]">
+                  <PixelUiIcon name={bondIsMax ? 'crown' : 'heart'} size={11} />
+                  <span>LV.{bondLevel}</span>
+                  <span className="hidden sm:inline">· {bondInfo?.title ?? profile.maxBondTitle}</span>
+                </span>
 
-                {/* Top-left Location Plate */}
-                <div className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#2a170b]/90 px-2.5 py-1 text-[10px] font-black text-[#fef08a]">
-                  <PixelUiIcon name={script.keepsake.icon} size={12} />
-                  <span>{script.keepsake.sceneTitle}</span>
-                </div>
-
-                {/* Top-right Mood Tag */}
-                <div className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fff8e4]/95 px-2 py-0.5 text-[10px] font-black text-[#78350f]">
-                  <PixelUiIcon name="sparkle" size={11} />
-                  <span>{currentBeat.moodLabel}</span>
-                </div>
-
-                {/* Center Stage Portrait + Character Nameplate */}
-                <div className="absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-1.5">
-                  <PixelPortrait
-                    npcId={friendId}
-                    speakerName={profile.name}
-                    expression={currentBeat.expression}
-                    size="lg"
-                    tone="amber"
-                  />
-                  <div className="inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#2a170b]/92 px-3 py-0.5 text-[11px] font-black text-[#fef3c7]">
-                    <PixelUiIcon name="heart" size={11} />
-                    <span>{profile.name}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Crisp RPG Typewriter Dialogue Panel */}
-              <div
-                onClick={handleAdvance}
-                className="px-card relative cursor-pointer select-none p-3.5 transition hover:brightness-[1.01]"
-              >
-                <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                    <PixelUiIcon name="heart" size={12} />
-                    <span>{profile.shortName}</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-[#8c5a2b]">
-                    {isTyping
-                      ? '点击或按空格补全对话'
-                      : isChoiceStep
-                        ? '请选择你的暖心回应'
-                        : '点击或按空格继续'}
-                  </span>
-                </div>
-
-                <p className="min-h-[60px] text-sm leading-relaxed font-bold text-[#2e1809]">
-                  {visibleText}
-                  {isTyping && (
-                    <span className="ml-0.5 inline-block animate-pulse text-[#b45309]">▌</span>
-                  )}
-                </p>
-
-                {!isTyping && !isChoiceStep && (
-                  <div className="mt-2 flex justify-end">
-                    <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#78350f]">
-                      <PixelUiIcon name="play" size={10} />
-                      <span>{stepIndex === 5 ? '领取羁绊纪念品' : '下一句'}</span>
+                <div className="flex min-w-[120px] flex-1 flex-col gap-0.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-black leading-none text-[#6e3f1c]">
+                    <span>
+                      {bondIsMax
+                        ? `★ 满级金色羁绊 · 赠礼 ${bondInfo?.giftsGiven ?? 0} 次`
+                        : `距 LV.${bondLevel + 1} 还差 ${xpRemaining} XP`}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#92400e]">
+                      {bondIsMax || nextLevelXp === null
+                        ? `${bondXp} XP · MAX`
+                        : `${bondXp}/${nextLevelXp} (${bondTierPct}%)`}
                     </span>
                   </div>
-                )}
+                  <div className="px-bar h-2 w-full">
+                    <div
+                      className="px-bar-fill transition-all duration-200"
+                      style={{
+                        width: `${bondTierPct}%`,
+                        backgroundColor: bondIsMax ? '#facc15' : '#f59e0b',
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
 
-              {/* Interactive 2-Choice Affectionate Player Response */}
-              {isChoiceStep && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {script.choices.map((opt, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePickChoice(idx as 0 | 1);
-                      }}
-                      className="px-btn px-btn-accent justify-start !min-h-[42px] !px-3 !py-2 text-left text-xs leading-snug"
+              {/* 6-Beat Chapter Progress Indicators */}
+              <div
+                className="flex shrink-0 items-center gap-1"
+                aria-label={`回忆章节进度 ${isFinaleCard ? totalBeats : displayStep}/${totalBeats}`}
+              >
+                {Array.from({ length: totalBeats }, (_, idx) => {
+                  const beatNum = idx + 1;
+                  const completed = isFinaleCard || idx < stepIndex;
+                  const current = !isFinaleCard && idx === stepIndex;
+                  const isBranchNode = idx === 3;
+                  return (
+                    <span
+                      key={beatNum}
+                      title={
+                        isBranchNode
+                          ? `第 ${beatNum} 幕 · 心意分支`
+                          : beatNum === totalBeats
+                            ? `第 ${beatNum} 幕 · 纪念品终章`
+                            : `第 ${beatNum} 幕`
+                      }
+                      className={`inline-flex h-4 items-center justify-center border font-mono text-[9px] font-black leading-none ${
+                        current
+                          ? 'w-5 border-[#2a170b] bg-[#fde047] text-[#3b210e]'
+                          : completed
+                            ? 'w-3.5 border-[#78350f] bg-[#f59e0b] text-[#fffbeb]'
+                            : 'w-3.5 border-[#c8a26a] bg-[#f3e4c3] text-[#8c5a2b]'
+                      }`}
                     >
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fff8e4] font-mono text-[10px] font-black text-[#78350f]">
-                        {idx + 1}
-                      </span>
-                      <span className="font-black">{opt.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+                      {isBranchNode ? '◆' : beatNum === totalBeats ? '★' : beatNum}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-          ) : (
-            /* ==================== Finale Keepsake Award Card ==================== */
-            <div className="flex flex-col gap-3">
-              <div className="relative overflow-hidden border-[3px] border-[#b45309] bg-[#fffbeb] p-4 shadow-[inset_0_3px_0_#fef08a,3px_3px_0_#2a170b]">
-                <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:text-left">
-                  <PixelPortrait
-                    npcId={friendId}
-                    speakerName={profile.name}
-                    expression="happy"
-                    size="lg"
-                    tone="amber"
-                  />
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
-                      <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
-                        <PixelUiIcon name="crown" size={11} />
-                        <span>金色羁绊纪念品解锁</span>
-                      </span>
-                      {awardedCoins > 0 ? (
-                        <span className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]">
-                          <PixelUiIcon name="honey" size={11} />
-                          <span>首次回忆赏金 +{awardedCoins}</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#92400e]">
-                          <PixelUiIcon name="check" size={11} />
-                          <span>{alreadyUnlockedBefore ? '回忆重温 · 已永久珍藏' : '已永久珍藏'}</span>
-                        </span>
-                      )}
-                    </div>
+            {!isFinaleCard && currentBeat ? (
+              <>
+                {/* Atmospheric 16-Bit Pixel Stage Backdrop */}
+                <div className="relative h-[154px] w-full overflow-hidden border-[3px] border-[var(--px-ink)] shadow-[inset_0_2px_0_rgba(255,255,255,0.2)] sm:h-[168px] group-data-[px-fullscreen=true]/modal:h-[min(42dvh,310px)]">
+                  <PixelMemoryBackdrop backdrop={script.backdrop} />
 
-                    <div className="flex items-center justify-center gap-2 sm:justify-start">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde047] shadow-[2px_2px_0_#2a170b]">
-                        <PixelUiIcon name={script.keepsake.icon} size={18} />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="truncate text-base font-black text-[#3b210e] sm:text-lg">
-                          {script.keepsake.title}
-                        </h3>
-                        <p className="text-[11px] font-bold text-[#92400e]">
-                          {script.keepsake.subtitle}
-                        </p>
-                      </div>
-                    </div>
+                  {/* Top-left Location Plate */}
+                  <div className="absolute top-2 left-2.5 z-10 inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#2a170b]/90 px-2 py-0.5 text-[10px] font-black text-[#fef08a]">
+                    <PixelUiIcon name={script.keepsake.icon} size={12} />
+                    <span>{script.keepsake.sceneTitle}</span>
+                  </div>
 
-                    <div className="inline-flex items-center gap-1.5 border border-[#d97706] bg-[#fef3c7] px-2.5 py-1 text-[11px] font-black text-[#78350f]">
-                      <PixelUiIcon name="star" size={12} />
-                      <span>满级羁绊称号：{profile.maxBondTitle}</span>
+                  {/* Top-right Mood Tag */}
+                  <div className="absolute top-2 right-2.5 z-10 inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fff8e4]/95 px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>{currentBeat.moodLabel}</span>
+                  </div>
+
+                  {/* Center Stage Portrait + Character Nameplate */}
+                  <div className="absolute right-0 bottom-2.5 left-0 z-10 flex flex-col items-center gap-1 group-data-[px-fullscreen=true]/modal:bottom-5">
+                    <PixelPortrait
+                      npcId={friendId}
+                      speakerName={profile.name}
+                      expression={currentBeat.expression}
+                      size="lg"
+                      tone="amber"
+                    />
+                    <div className="inline-flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#2a170b]/92 px-2.5 py-0.5 text-[11px] font-black text-[#fef3c7]">
+                      <PixelUiIcon name="heart" size={11} />
+                      <span>{profile.name}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Official Lv.5 Golden Bond Quote */}
-                <div className="mt-3 border-t-2 border-dashed border-[#d97706]/55 pt-2.5 text-xs leading-relaxed font-bold text-[#5c3010]">
-                  <span className="mr-1.5 inline-flex items-center gap-1 text-[#b45309]">
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>{profile.shortName}的金色寄语：</span>
-                  </span>
-                  <span>{profile.maxBondQuote}</span>
+                {/* Crisp RPG Typewriter Dialogue Panel */}
+                <div
+                  onClick={handleAdvance}
+                  className="px-card relative cursor-pointer select-none p-3 transition hover:brightness-[1.01] group-data-[px-fullscreen=true]/modal:p-4"
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                      <PixelUiIcon name="heart" size={12} />
+                      <span>{profile.shortName}</span>
+                      <span className="border border-[#d4a359] bg-[#fef3c7] px-1.5 py-0.5 text-[9px] font-black text-[#92400e]">
+                        ✦ {currentBeat.moodLabel}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-bold text-[#8c5a2b]">
+                      {isTyping
+                        ? '点击或按空格补全对话'
+                        : isChoiceStep
+                          ? '请选择你的暖心回应 (按 1 / 2)'
+                          : '点击或按空格继续'}
+                    </span>
+                  </div>
+
+                  <p className="min-h-[52px] text-[13.5px] leading-relaxed font-bold text-[#2e1809] sm:text-sm group-data-[px-fullscreen=true]/modal:min-h-[68px] group-data-[px-fullscreen=true]/modal:text-[15px]">
+                    {visibleText}
+                    {isTyping && (
+                      <span className="ml-0.5 inline-block animate-pulse text-[#b45309]">▌</span>
+                    )}
+                  </p>
+
+                  {!isTyping && !isChoiceStep && (
+                    <div className="mt-1.5 flex justify-end">
+                      <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#78350f]">
+                        <PixelUiIcon name="play" size={10} />
+                        <span>{stepIndex === 5 ? '领取羁绊纪念品' : '下一句'}</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Interactive 2-Choice Affectionate Player Response */}
+                {isChoiceStep && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {script.choices.map((opt, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePickChoice(idx as 0 | 1);
+                        }}
+                        className="px-btn px-btn-accent justify-start !min-h-[38px] !px-2.5 !py-1.5 text-left text-xs leading-snug group-data-[px-fullscreen=true]/modal:!min-h-[46px] group-data-[px-fullscreen=true]/modal:!px-3.5"
+                      >
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fff8e4] font-mono text-[10px] font-black text-[#78350f]">
+                          {idx + 1}
+                        </span>
+                        <span className="font-black">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              /* ==================== Finale Keepsake Award Card ==================== */
+              <div className="flex flex-col gap-2.5 group-data-[px-fullscreen=true]/modal:gap-4">
+                <div className="relative overflow-hidden border-[3px] border-[#b45309] bg-[#fffbeb] p-3.5 shadow-[inset_0_3px_0_#fef08a,3px_3px_0_#2a170b] sm:p-4 group-data-[px-fullscreen=true]/modal:p-6">
+                  <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:text-left">
+                    <PixelPortrait
+                      npcId={friendId}
+                      speakerName={profile.name}
+                      expression="happy"
+                      size="lg"
+                      tone="amber"
+                    />
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+                        <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                          <PixelUiIcon name="crown" size={11} />
+                          <span>金色羁绊纪念品解锁</span>
+                        </span>
+                        {awardedCoins > 0 ? (
+                          <span className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]">
+                            <PixelUiIcon name="honey" size={11} />
+                            <span>首次回忆赏金 +{awardedCoins}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#92400e]">
+                            <PixelUiIcon name="check" size={11} />
+                            <span>{alreadyUnlockedBefore ? '回忆重温 · 已永久珍藏' : '已永久珍藏'}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-center gap-2 sm:justify-start">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde047] shadow-[2px_2px_0_#2a170b]">
+                          <PixelUiIcon name={script.keepsake.icon} size={18} />
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="truncate text-base font-black text-[#3b210e] sm:text-lg">
+                            {script.keepsake.title}
+                          </h3>
+                          <p className="text-[11px] font-bold text-[#92400e]">
+                            {script.keepsake.subtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+                        <span className="inline-flex items-center gap-1 border border-[#d97706] bg-[#fef3c7] px-2 py-0.5 text-[11px] font-black text-[#78350f]">
+                          <PixelUiIcon name="star" size={12} />
+                          <span>满级称号：{profile.maxBondTitle}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 border border-[#c8a26a] bg-[#fff8e4] px-2 py-0.5 text-[10px] font-bold text-[#78350f]">
+                          <span>✦ {activeBranchChoice.label}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Official Lv.5 Golden Bond Quote */}
+                  <div className="mt-2.5 border-t-2 border-dashed border-[#d97706]/55 pt-2 text-xs leading-relaxed font-bold text-[#5c3010]">
+                    <span className="mr-1.5 inline-flex items-center gap-1 text-[#b45309]">
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>{profile.shortName}的金色寄语：</span>
+                    </span>
+                    <span>{profile.maxBondQuote}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReplay}
+                    className="px-btn !min-h-[34px] !px-3.5 text-xs"
+                  >
+                    <PixelUiIcon name="play" size={12} />
+                    <span>再看一遍</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onClose();
+                    }}
+                    className="px-btn px-btn-accent !min-h-[34px] !px-4 text-xs"
+                  >
+                    <PixelUiIcon name="check" size={13} />
+                    <span>收好纪念品</span>
+                  </button>
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={handleReplay}
-                  className="px-btn !min-h-[34px] !px-3.5 text-xs"
-                >
-                  <PixelUiIcon name="play" size={12} />
-                  <span>再看一遍</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onClose();
-                  }}
-                  className="px-btn px-btn-accent !min-h-[34px] !px-4 text-xs"
-                >
-                  <PixelUiIcon name="check" size={13} />
-                  <span>收好纪念品</span>
-                </button>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* ==================== Compact Footer Bar ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 text-[10px] font-bold text-[var(--px-muted)]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-[10px] font-bold text-[var(--px-muted)] sm:px-4">
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name="sparkle" size={12} />
             <span>
               {isFinaleCard
                 ? '纪念品已自动存入冒险者护照 · 随时可重复温习'
-                : '按 Space / Enter 推进对话 · 按 ESC 可随时退出剧场'}
+                : 'Space / Enter 推进对话 · 1 / 2 选择分支 · ESC 退出'}
             </span>
           </span>
           <span className="inline-flex items-center gap-1 font-mono text-[#78350f]">
             <PixelUiIcon name="heart" size={11} />
-            <span>LV.5 MAX BOND</span>
+            <span>{script.chapterTag}</span>
           </span>
         </div>
       </div>

@@ -134,7 +134,7 @@ function TemplateThumb({ template }: { template: MuralTemplate }) {
       ref={ref}
       width={32}
       height={32}
-      className="h-9 w-9 shrink-0 border-2 border-[var(--px-ink)] bg-[#fffaf0]"
+      className="h-8 w-8 shrink-0 border-2 border-[var(--px-ink)] bg-[#fffaf0]"
       style={{ imageRendering: 'pixelated' }}
     />
   );
@@ -327,7 +327,7 @@ export function PixelCanvasStudioModal({
     }
   }, [open, grid, showGridLines, mirrorMode, hoverCell, tool, activeColor]);
 
-  // Render live miniature "🖼️ 客厅墙面挂画实时预览" (zero shadowBlur!)
+  // Render live miniature "客厅墙面挂画实时预览" (zero shadowBlur!)
   useEffect(() => {
     if (!open) return;
     const canvas = previewCanvasRef.current;
@@ -745,7 +745,7 @@ export function PixelCanvasStudioModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -756,21 +756,21 @@ export function PixelCanvasStudioModal({
       onClick={onClose}
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl"
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Warm Artist-Easel Header */}
-        <div className="px-modal-head flex-wrap gap-3 px-4 py-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
-              <PixelUiIcon name="decor" size={20} />
+        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="decor" size={16} />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
                 像素画板工坊
               </h2>
               {!firstRewardClaimed && (
-                <span className="px-badge">
+                <span className="px-badge shrink-0">
                   <PixelUiIcon name="sparkle" size={12} />
                   <span>首画 +15</span>
                   <PixelUiIcon name="honey" size={12} />
@@ -791,7 +791,7 @@ export function PixelCanvasStudioModal({
         {/* Status Toast Banner */}
         {statusToast && (
           <div
-            className={`flex items-center gap-1.5 border-b-2 border-[var(--px-ink)] px-5 py-2 text-xs font-black ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 border-[var(--px-ink)] px-4 py-1.5 text-xs font-black ${
               statusToast.tone === 'gold'
                 ? 'bg-[#fef08a] text-[#451a03]'
                 : statusToast.tone === 'green'
@@ -805,12 +805,12 @@ export function PixelCanvasStudioModal({
         )}
 
         {/* Main Easel Studio Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-4 text-[var(--px-fg)] sm:p-5">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2.5 text-[var(--px-fg)] sm:p-3 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
+          <div className="grid grid-cols-1 gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_308px] [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_348px]">
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Palette */}
-            <div className="flex flex-col gap-3.5">
+            <div className="flex min-h-0 flex-col gap-2 lg:h-full [[data-px-fullscreen=true]_&]:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
-              <div className="px-card flex flex-wrap items-center gap-1.5 p-2">
+              <div className="px-card flex shrink-0 flex-wrap items-center gap-1.5 p-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -923,25 +923,36 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Wooden Easel Canvas Stage */}
-              <div className="px-card flex flex-col items-center justify-center !bg-[#e6c996] p-3.5 sm:p-4">
-                <div className="border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]">
-                  <canvas
-                    ref={editorCanvasRef}
-                    width={EDITOR_CANVAS_PX}
-                    height={EDITOR_CANVAS_PX}
-                    onPointerDown={handlePointerDown}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={finishStroke}
-                    onPointerCancel={finishStroke}
-                    onPointerLeave={() => {
-                      setHoverCell(null);
+              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2.5 sm:p-3">
+                <div
+                  className="relative flex min-h-[256px] w-full flex-1 items-center justify-center lg:min-h-0"
+                  style={{ containerType: 'size' }}
+                >
+                  <div
+                    className="px-fs-expand aspect-square max-h-[340px] max-w-[340px] border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]"
+                    style={{
+                      width: 'min(100cqw, 100cqh)',
+                      height: 'min(100cqw, 100cqh)',
                     }}
-                    onContextMenu={(e) => e.preventDefault()}
-                    className="block h-[272px] w-[272px] cursor-crosshair touch-none select-none border-2 border-[#2a170b] bg-[#fffdf7] sm:h-[320px] sm:w-[320px]"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
+                  >
+                    <canvas
+                      ref={editorCanvasRef}
+                      width={EDITOR_CANVAS_PX}
+                      height={EDITOR_CANVAS_PX}
+                      onPointerDown={handlePointerDown}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={finishStroke}
+                      onPointerCancel={finishStroke}
+                      onPointerLeave={() => {
+                        setHoverCell(null);
+                      }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="block h-full w-full cursor-crosshair touch-none select-none border-2 border-[#2a170b] bg-[#fffdf7]"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  </div>
                 </div>
-                <div className="mt-2.5 flex w-full max-w-[336px] items-center justify-between text-[11px] font-bold text-[#4a2612]">
+                <div className="mt-1.5 flex w-full max-w-[420px] shrink-0 items-center justify-between text-[11px] font-bold text-[#4a2612] [[data-px-fullscreen=true]_&]:max-w-full">
                   <span>
                     {hoverCell
                       ? `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})`
@@ -954,8 +965,8 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* 24-Color Stardew / Neon Palette */}
-              <div className="px-card p-3">
-                <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="px-card shrink-0 p-2 sm:p-2.5">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                     <Palette className="h-3.5 w-3.5 text-amber-800" />
                     <span>24 色绒谷·霓虹调色盘</span>
@@ -987,7 +998,7 @@ export function PixelCanvasStudioModal({
                           soundEngine.playClick();
                         }}
                         style={{ backgroundColor: hex }}
-                        className={`h-7 w-full cursor-pointer border-2 transition-transform ${
+                        className={`h-6 w-full cursor-pointer border-2 transition-transform [[data-px-fullscreen=true]_&]:h-7 ${
                           selected
                             ? 'scale-110 border-[var(--px-ink)] outline-2 outline-[#facc15]'
                             : 'border-[#593318]/50 hover:scale-105 hover:border-[var(--px-ink)]'
@@ -1000,10 +1011,10 @@ export function PixelCanvasStudioModal({
             </div>
 
             {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Actions */}
-            <div className="flex flex-col gap-3.5">
+            <div className="flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
               {/* Live Miniature Living Room Wall Preview */}
-              <div className="px-card p-3">
-                <div className="mb-2 flex items-center justify-between">
+              <div className="px-card shrink-0 p-2.5">
+                <div className="mb-1.5 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                     <PixelUiIcon name="decor" size={14} />
                     <span>客厅墙面挂画实时预览</span>
@@ -1018,36 +1029,36 @@ export function PixelCanvasStudioModal({
                     {hasSavedOnWall ? '已挂墙展示' : '待挂墙'}
                   </span>
                 </div>
-                <div className="overflow-hidden border-2 border-[var(--px-ink)] bg-[#f3dfc0]">
+                <div className="flex justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#f3dfc0]">
                   <canvas
                     ref={previewCanvasRef}
                     width={224}
                     height={148}
-                    className="block h-auto w-full"
+                    className="block h-auto max-h-[136px] w-full object-contain [[data-px-fullscreen=true]_&]:max-h-[210px]"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 </div>
-                <p className="mt-2 text-[11px] font-semibold text-[#6b4222]">
+                <p className="mt-1.5 text-[11px] font-semibold text-[#6b4222]">
                   保存后将自动装裱在金边橡木画框中，挂在一楼客厅大床上方墙面！
                 </p>
               </div>
 
               {/* 4 Built-in Starter Templates */}
-              <div className="px-card p-3">
-                <div className="mb-2 flex items-center justify-between">
+              <div className="px-card shrink-0 p-2.5">
+                <div className="mb-1.5 flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                     <PixelUiIcon name="sparkle" size={14} />
                     <span>4 款可爱像素入门模板</span>
                   </span>
                   <span className="text-[10px] font-bold text-[#754a26]">点击一键载入</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   {MURAL_TEMPLATES.map((tpl) => (
                     <button
                       key={tpl.id}
                       type="button"
                       onClick={() => handleApplyTemplate(tpl)}
-                      className="flex cursor-pointer items-center gap-2 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-2 text-left transition-all hover:bg-[#fae094]"
+                      className="flex cursor-pointer items-center gap-2 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1.5 text-left transition-all hover:bg-[#fae094]"
                     >
                       <TemplateThumb template={tpl} />
                       <div className="min-w-0">
@@ -1062,7 +1073,7 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Primary Action Buttons */}
-              <div className="mt-auto flex flex-col gap-2">
+              <div className="mt-auto flex shrink-0 flex-col gap-1.5">
                 <button
                   type="button"
                   onClick={handleSaveToWall}

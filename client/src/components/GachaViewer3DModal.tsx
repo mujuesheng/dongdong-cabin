@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Lock, RotateCcw, User, X } from 'lucide-react';
-import { PixelUiIcon } from './PixelUiIcons';
-import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import {
+  SPECIES_OPTIONS,
+  type CharacterConfig,
+  type CharacterSpecies,
+} from '../lib/character';
 import {
   GACHA_ITEMS,
   TOWN_RARITY_META,
@@ -26,10 +30,65 @@ export interface GachaViewer3DModalProps {
 type StudioPresetId = 'cozy' | 'cyber' | 'sakura';
 type ShelfFilter = 'all' | 'owned' | 'high';
 
+const SPECIES_UI_ICON: Readonly<Record<CharacterSpecies, PixelUiIconName>> = {
+  human: 'dressup',
+  dongdong: 'crown',
+  fox: 'autumn',
+  cat: 'heart',
+  bunny: 'spring',
+  wolf: 'winter',
+  bear: 'honey',
+  panda: 'summer',
+  dragon: 'star',
+  deer: 'spring',
+  snowleopard: 'winter',
+  dragonwolf: 'sparkle',
+  tiger: 'firework',
+  owl: 'book',
+  corgi: 'sun',
+  panther: 'sword',
+  shiba: 'paw',
+  raccoon: 'compass',
+  otter: 'rain',
+  ramian: 'star',
+  rf_cui: 'wand',
+  lingxun: 'sparkle',
+  cuicuisha: 'shield',
+  xiaoyu: 'star',
+  mingsu: 'compass',
+};
+
+const GACHA_ICON_MAP: Readonly<Record<string, PixelUiIconName>> = {
+  sakura_onsen_duck: 'spring',
+  uji_matcha_cat_mug: 'heart',
+  furry_taiyaki_charm: 'honey',
+  forest_ticket_bookmark: 'passport',
+  pixel_carrot_plush: 'summer',
+  corgi_instructor_doll: 'shield',
+  dongdong_fox_figure: 'paw',
+  dream_hunter_chibi_charm: 'skull',
+  ramen_fox_apron_cat: 'fortune',
+  starlight_bunny_lamp: 'sunset',
+  terraria_stardust_dragon: 'sparkle',
+  golden_pixel_trophy: 'trophy',
+  mini_neon_arcade_model: 'arcade',
+  moon_shiba_wizard: 'wand',
+  celestial_cat_snowglobe: 'star',
+  eternal_dongdong_crown: 'crown',
+};
+
+function getGachaItemIcon(item: GachaItemDef): PixelUiIconName {
+  if (GACHA_ICON_MAP[item.id]) return GACHA_ICON_MAP[item.id];
+  if (item.rarity === 'legendary') return 'crown';
+  if (item.rarity === 'epic') return 'sparkle';
+  if (item.rarity === 'rare') return 'star';
+  return 'treasure';
+}
+
 interface StudioPreset {
   readonly id: StudioPresetId;
   readonly label: string;
-  readonly emoji: string;
+  readonly icon: PixelUiIconName;
   readonly bgStyle: string;
   readonly keyColor: number;
   readonly keyIntensity: number;
@@ -54,7 +113,7 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
   cozy: {
     id: 'cozy',
     label: '暖木书房',
-    emoji: '◆',
+    icon: 'sun',
     bgStyle:
       'radial-gradient(circle at 50% 35%, #5c3317 0%, #2d180c 58%, #160c07 100%)',
     keyColor: 0xffd194,
@@ -78,7 +137,7 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
   cyber: {
     id: 'cyber',
     label: '赛博霓虹',
-    emoji: '◆',
+    icon: 'sparkle',
     bgStyle:
       'radial-gradient(circle at 50% 32%, #1d1448 0%, #0d102b 58%, #060714 100%)',
     keyColor: 0xe0f2fe,
@@ -102,7 +161,7 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
   sakura: {
     id: 'sakura',
     label: '樱花星夜',
-    emoji: '◆',
+    icon: 'spring',
     bgStyle:
       'radial-gradient(circle at 50% 30%, #4d2254 0%, #27133a 56%, #120921 100%)',
     keyColor: 0xffd1e6,
@@ -2047,7 +2106,7 @@ export function GachaViewer3DModal({
     dom.addEventListener('webglcontextlost', onContextLost, false);
     dom.addEventListener('webglcontextrestored', onContextRestored, false);
 
-    // Responsive ResizeObserver
+    // Responsive ResizeObserver + window resize sync (e.g. GlobalModalFullscreenEnhancer toggle)
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const cr = entry.contentRect;
@@ -2055,6 +2114,11 @@ export function GachaViewer3DModal({
       }
     });
     resizeObserver.observe(container);
+
+    const onWindowResize = () => {
+      syncViewportSize(container.clientWidth, container.clientHeight);
+    };
+    window.addEventListener('resize', onWindowResize);
 
     rafId = window.requestAnimationFrame(tick);
 
@@ -2065,6 +2129,7 @@ export function GachaViewer3DModal({
         rafId = 0;
       }
       resizeObserver.disconnect();
+      window.removeEventListener('resize', onWindowResize);
       dom.removeEventListener('webglcontextlost', onContextLost);
       dom.removeEventListener('webglcontextrestored', onContextRestored);
       dom.removeEventListener('pointerdown', onPointerDown);
@@ -2111,7 +2176,7 @@ export function GachaViewer3DModal({
   return (
     <div
       data-px-theme="magic"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-3"
       style={
         {
           '--px-ink': '#090714',
@@ -2144,12 +2209,12 @@ export function GachaViewer3DModal({
       aria-modal="true"
       aria-label="3D 福瑞手办展示台"
     >
-      <div className="px-modal max-h-[90vh] w-full max-w-5xl text-stone-100">
+      <div className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl text-stone-100">
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap gap-3 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
-              <PixelUiIcon name="cube3d" size={18} />
+        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
+              <PixelUiIcon name="cube3d" size={16} />
             </div>
             <h2 className="truncate text-base font-black tracking-wide text-amber-100 sm:text-lg">
               3D 手办展示台
@@ -2176,18 +2241,18 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 bg-[#15121d] md:grid-cols-[1fr_308px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 bg-[#15121d] md:grid-cols-[minmax(0,1fr)_308px] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_340px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
           <div className="flex min-h-0 flex-col border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
             {/* WebGL Viewport */}
             <div
-              className="relative min-h-[300px] flex-1 overflow-hidden select-none"
+              className="relative min-h-[260px] flex-1 overflow-hidden select-none md:min-h-0"
               style={{ background: activeStudio.bgStyle }}
             >
               {/* Three.js Canvas Mount */}
               <div
                 ref={stageRef}
-                className="h-full w-full cursor-grab active:cursor-grabbing"
+                className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
               />
 
               {/* WebGL Fallback Notice */}
@@ -2216,7 +2281,7 @@ export function GachaViewer3DModal({
                       data-active={active ? 'true' : undefined}
                       className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
                     >
-                      <span>{p.emoji}</span>
+                      <PixelUiIcon name={p.icon} size={13} />
                       <span>{p.label}</span>
                     </button>
                   );
@@ -2266,12 +2331,12 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-4 py-3">
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
               {selectedId === 'avatar' || !activeItem ? (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-lg">{speciesMeta.emoji}</span>
+                      <PixelUiIcon name={SPECIES_UI_ICON[character.species] ?? 'paw'} size={18} />
                       <h3 className="truncate text-sm font-black text-amber-100">
                         {character.nickname}
                       </h3>
@@ -2291,7 +2356,11 @@ export function GachaViewer3DModal({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="text-lg">{isLocked ? '?' : activeItem.emoji}</span>
+                      {isLocked ? (
+                        <PixelUiIcon name="lock" size={16} />
+                      ) : (
+                        <PixelUiIcon name={getGachaItemIcon(activeItem)} size={18} />
+                      )}
                       <h3 className="truncate text-sm font-black text-stone-100">
                         {activeItem.name}
                       </h3>
@@ -2309,13 +2378,20 @@ export function GachaViewer3DModal({
                       )}
                     </div>
                     <span
-                      className={`shrink-0 border-2 px-2.5 py-0.5 text-[11px] font-bold ${
+                      className={`inline-flex shrink-0 items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-bold ${
                         isLocked
                           ? 'border-stone-600 bg-stone-900 text-stone-300'
                           : 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200'
                       }`}
                     >
-                      {isLocked ? '未解锁' : `✓ 已拥有 ×${activeOwnedCount}`}
+                      {isLocked ? (
+                        <span>未解锁</span>
+                      ) : (
+                        <>
+                          <PixelUiIcon name="check" size={12} />
+                          <span>已拥有 ×{activeOwnedCount}</span>
+                        </>
+                      )}
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-1 text-xs text-stone-300">
@@ -2347,8 +2423,8 @@ export function GachaViewer3DModal({
                     : 'border-[var(--px-ink)] bg-[#1f1930] hover:border-amber-400/60 hover:bg-[#27203d]'
                 }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70 text-lg">
-                  {speciesMeta.emoji}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70">
+                  <PixelUiIcon name={SPECIES_UI_ICON[character.species] ?? 'paw'} size={20} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -2423,13 +2499,17 @@ export function GachaViewer3DModal({
                       }`}
                     >
                       <div
-                        className="flex h-8 w-8 shrink-0 items-center justify-center border-2 text-base"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center border-2"
                         style={{
                           backgroundColor: owned ? rMeta.bgColor : '#18181b',
                           borderColor: owned ? rMeta.borderColor : '#3f3f46',
                         }}
                       >
-                        {owned ? item.emoji : '◆'}
+                        {owned ? (
+                          <PixelUiIcon name={getGachaItemIcon(item)} size={18} />
+                        ) : (
+                          <PixelUiIcon name="lock" size={14} className="opacity-70" />
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-bold text-stone-100">

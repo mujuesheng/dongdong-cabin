@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { soundEngine } from '../lib/sound';
 import { loadTreasureHuntState, TREASURE_CLUES, TREASURE_REWARD_COINS } from '../lib/townTreasureHunt';
+import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
+import { PASSPORT_TITLES } from '../lib/townPassport';
 import { EDITION } from '../lib/editionConfig';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -289,7 +291,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   seaside_cafe: {
     badge: '可进建筑',
-    tagline: '海獭阿浪小馆 ·  driftwood 海景咖啡馆内部',
+    tagline: '海獭阿浪小馆 · 漂流木海景咖啡馆内部',
     highlights: ['拜访甜点海豹学徒「珠珠」与现烤黄油可颂柜', '坐吧台品海盐焦糖拿铁（每日领赏金）', '伴着复古爵士黑胶原地摇摆起舞'],
     accentBorder: 'border-orange-700/50',
     accentBg: 'bg-orange-100/85',
@@ -542,12 +544,12 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'trophy',
     icon: 'trophy',
-    title: '45 项全球成就殿堂',
+    title: `${TOWN_ACHIEVEMENTS.length} 项全站成就殿堂`,
     category: '荣誉收藏',
     desc: EDITION.hasStudyFeatures
-      ? '横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 53 项全球成就勋章，达成即可领取蜜罐币！'
-      : '横跨漫游、垂钓、种植、25 款街机、地牢、羁绊与互动NPC的 53 项全球成就勋章，达成即可领取蜜罐币！',
-    badgeText: '45 项全球成就',
+      ? `横跨漫游、垂钓、种植、29 款街机、地牢、羁绊、刷题与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项全站成就勋章，达成即可领取蜜罐币！`
+      : `横跨漫游、垂钓、种植、25 款街机、地牢、羁绊与互动NPC的 ${TOWN_ACHIEVEMENTS.length} 项全站成就勋章，达成即可领取蜜罐币！`,
+    badgeText: `${TOWN_ACHIEVEMENTS.length} 项全站成就`,
     modal: 'trophy',
   },
   {
@@ -555,7 +557,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     icon: 'passport',
     title: '冒险者护照 & JSON 存档备份舱',
     category: '档案与备份',
-    desc: '实时生成六维雷达图与人物萌宠像素合照，自由佩戴 12 款荣耀称号；右上角直达全站 JSON 存档备份舱，一键导出/导入全站进度！',
+    desc: `实时生成六维雷达图与人物萌宠像素合照，自由佩戴 ${PASSPORT_TITLES.length} 款荣耀称号；右上角直达全站 JSON 存档备份舱，一键导出/导入全站进度！`,
     badgeText: '六维雷达 · 存档舱',
     modal: 'passport',
   },
@@ -642,7 +644,7 @@ const GUIDE_TABS: {
   label: string;
   shortLabel: string;
 }[] = [
-  { id: 'zones', icon: 'map', label: '11大地区 & 直达', shortLabel: '11大地区' },
+  { id: 'zones', icon: 'map', label: '全镇地区 & 直达', shortLabel: '全镇地区' },
   { id: 'features', icon: 'sparkle', label: '特色玩法大全', shortLabel: '特色玩法' },
   { id: 'controls', icon: 'keyboard', label: '操作与隐藏技巧', shortLabel: '操作技巧' },
   { id: 'secrets', icon: 'treasure', label: '彩蛋与解谜线索', shortLabel: '彩蛋线索' },
@@ -728,38 +730,37 @@ export function TownGuideModal({
 
   const renderZoneSection = (
     title: string,
-    subtitle: string,
     badgeIcon: PixelUiIconName,
     zones: typeof WORLD_ZONES
   ) => (
-    <section className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c89454]/65 pb-1.5">
+    <section className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c89454]/65 pb-1">
         <div className="flex items-center gap-2">
           <span className="flex h-6 w-6 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
-            <PixelUiIcon name={badgeIcon} size={14} />
+            <PixelUiIcon name={badgeIcon} size={13} />
           </span>
           <h3 className="text-sm font-black tracking-wide text-[#3b210e] sm:text-base">
             {title}
           </h3>
-          <span className="px-plate !py-0.5 text-xs">
+          <span className="px-plate !py-0.5 text-xs tabular-nums">
             {zones.length} 处
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 2xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
         {zones.map((zone) => {
           const meta = ZONE_HIGHLIGHTS[zone.id];
           return (
             <div
               key={zone.id}
               title={getGuideZoneDesc(zone)}
-              className="px-card group relative flex flex-col justify-between p-3"
+              className="px-card group relative flex flex-col justify-between p-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                    <PixelUiIcon name={ZONE_PIXEL_ICON[zone.id]} size={18} />
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                    <PixelUiIcon name={ZONE_PIXEL_ICON[zone.id]} size={16} />
                   </div>
                   <div className="min-w-0">
                     <h4 className="truncate text-sm font-black text-[#3b210e]">{zone.name}</h4>
@@ -773,17 +774,17 @@ export function TownGuideModal({
                   type="button"
                   onClick={() => handleJump(zone.id)}
                   disabled={!onJumpZone}
-                  className="px-btn px-btn-accent shrink-0 !min-h-[28px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                  className="px-btn px-btn-accent shrink-0 !min-h-[26px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span>前往</span>
                 </button>
               </div>
 
-              <div className="mt-2 flex flex-wrap gap-1 border-t border-[#c89454]/35 pt-2">
+              <div className="mt-1.5 flex flex-wrap gap-1 border-t border-[#c89454]/35 pt-1.5">
                 {meta.highlights.slice(0, 3).map((hl) => (
                   <span
                     key={hl}
-                    className="inline-flex items-center border border-[#b88246]/55 bg-[#f6e6c4] px-2 py-0.5 text-xs font-bold text-[#4a2810]"
+                    className="inline-flex items-center border border-[#b88246]/55 bg-[#f6e6c4] px-1.5 py-0.5 text-[11px] font-bold text-[#4a2810]"
                   >
                     {cleanGuideHighlight(hl)}
                   </span>
@@ -799,19 +800,19 @@ export function TownGuideModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇·漫游百科指南与全站快捷导航' : '东东小镇·漫游百科指南与全站快捷导航'}
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl"
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Warm Oak Header */}
-        <div className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="px-modal-head flex items-center justify-between gap-2 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="guide" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
               {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 漫游指南
@@ -830,7 +831,7 @@ export function TownGuideModal({
 
         {/* 4 Clean Warm-Oak Tab Buttons */}
         <nav
-          className="grid shrink-0 grid-cols-2 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd6ad] px-4 py-2 sm:grid-cols-4 sm:px-5"
+          className="grid shrink-0 grid-cols-2 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd6ad] px-3.5 py-1.5 sm:grid-cols-4 sm:px-4"
           role="tablist"
           aria-label="百科指南栏目切换"
         >
@@ -847,11 +848,11 @@ export function TownGuideModal({
                   soundEngine.playClick();
                   setActiveTab(tab.id);
                 }}
-                className={`px-btn justify-center !min-h-[30px] text-xs ${
+                className={`px-btn justify-center !min-h-[28px] !py-1 text-xs ${
                   active ? 'px-btn-accent' : ''
                 }`}
               >
-                <PixelUiIcon name={tab.icon} size={14} />
+                <PixelUiIcon name={tab.icon} size={13} />
                 <span className="truncate md:hidden">{tab.shortLabel}</span>
                 <span className="hidden truncate md:inline">{tab.label}</span>
               </button>
@@ -860,18 +861,18 @@ export function TownGuideModal({
         </nav>
 
         {/* Scrollable Parchment Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
-          {/* TAB 1: 11 Zones Overview & One-Click Teleport */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-4 sm:py-3.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4">
+          {/* TAB 1: All Zones Overview & One-Click Teleport */}
           {activeTab === 'zones' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {/* Compact Zone Filter Chips */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'all', icon: 'map' as PixelUiIconName, label: '全部 11 处' },
-                    { id: 'outdoor', icon: 'spring' as PixelUiIconName, label: '户外 6' },
-                    { id: 'indoor', icon: 'door' as PixelUiIconName, label: '室内 3' },
-                    { id: 'underground', icon: 'dungeon' as PixelUiIconName, label: '地下 2' },
+                    { id: 'all', icon: 'map' as PixelUiIconName, label: `全部 ${WORLD_ZONES.length} 处` },
+                    { id: 'outdoor', icon: 'spring' as PixelUiIconName, label: `户外 ${groupedZones.outdoor.length}` },
+                    { id: 'indoor', icon: 'door' as PixelUiIconName, label: `室内 ${groupedZones.indoor.length}` },
+                    { id: 'underground', icon: 'dungeon' as PixelUiIconName, label: `地下与副本 ${groupedZones.underground.length}` },
                   ] as const
                 ).map((item) => {
                   const selected = zoneFilter === item.id;
@@ -884,7 +885,7 @@ export function TownGuideModal({
                         soundEngine.playClick();
                         setZoneFilter(item.id);
                       }}
-                      className={`px-btn !min-h-[28px] !px-2.5 text-xs ${
+                      className={`px-btn !min-h-[26px] !px-2.5 !py-0.5 text-xs ${
                         selected ? 'px-btn-accent' : ''
                       }`}
                     >
@@ -897,24 +898,21 @@ export function TownGuideModal({
 
               {(zoneFilter === 'all' || zoneFilter === 'outdoor') &&
                 renderZoneSection(
-                  '户外风光 · 6 大主题景区',
-                  '从西到东横向连通，支持无缝散步漫游',
+                  '户外风光 · 主题景区与城镇',
                   'spring',
                   groupedZones.outdoor
                 )}
 
               {(zoneFilter === 'all' || zoneFilter === 'indoor') &&
                 renderZoneSection(
-                  '温馨木屋 · 3 大室内空间',
-                  '客厅装修混搭、阁楼电玩与玻璃花房',
+                  '温馨木屋 · 室内与可进建筑',
                   'door',
                   groupedZones.indoor
                 )}
 
               {(zoneFilter === 'all' || zoneFilter === 'underground') &&
                 renderZoneSection(
-                  '地下秘境 · 2 大深度玩法副本',
-                  '独立全屏高燃动作肉鸽与午夜反向塔防',
+                  '地下秘境 · 深度玩法与剧情副本',
                   'dungeon',
                   groupedZones.underground
                 )}
@@ -923,19 +921,19 @@ export function TownGuideModal({
 
           {/* TAB 2: Signature Features Directory */}
           {activeTab === 'features' && (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
               {FEATURE_CARDS.map((card) => {
                 const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone);
                 return (
                   <div
                     key={card.id}
-                    className="px-card flex flex-col justify-between gap-2.5 p-3"
+                    className="px-card flex flex-col justify-between gap-2 p-2.5"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                            <PixelUiIcon name={card.icon} size={16} />
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                            <PixelUiIcon name={card.icon} size={15} />
                           </span>
                           <h3 className="truncate text-sm font-black text-[#3b210e]">
                             {card.title}
@@ -945,7 +943,7 @@ export function TownGuideModal({
                           type="button"
                           onClick={() => handleOpenFeature(card)}
                           disabled={!canAction}
-                          className="px-btn px-btn-accent shrink-0 !min-h-[26px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                          className="px-btn px-btn-accent shrink-0 !min-h-[25px] !px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <span>打开</span>
                         </button>
@@ -953,7 +951,7 @@ export function TownGuideModal({
 
                       <p
                         title={card.desc}
-                        className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#5c3518]"
+                        className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#5c3518]"
                       >
                         {card.desc}
                       </p>
@@ -966,24 +964,24 @@ export function TownGuideModal({
 
           {/* TAB 3: Controls & Hidden Tips */}
           {activeTab === 'controls' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 {/* Overworld / Cabin */}
-                <div className="px-card p-4">
-                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                      <PixelUiIcon name="door" size={16} />
+                <div className="px-card p-3">
+                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2">
+                    <span className="flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                      <PixelUiIcon name="door" size={15} />
                     </span>
                     <div>
                       <h3 className="text-sm font-black text-[#3b210e]">大世界与小屋漫游</h3>
                       <p className="text-[11px] font-semibold text-[#754a26]">Overworld &amp; Cabin</p>
                     </div>
                   </div>
-                  <ul className="mt-3 space-y-2.5">
+                  <ul className="mt-2.5 space-y-2">
                     {OVERWORLD_CONTROLS.map((row) => (
                       <li
                         key={row.action}
-                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-2"
+                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1">
@@ -1002,17 +1000,17 @@ export function TownGuideModal({
                 </div>
 
                 {/* Roguelike Dungeon */}
-                <div className="px-card p-4">
-                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
-                      <PixelUiIcon name="sword" size={16} />
+                <div className="px-card p-3">
+                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2">
+                    <span className="flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
+                      <PixelUiIcon name="sword" size={15} />
                     </span>
                     <div>
                       <h3 className="text-sm font-black text-[#3b210e]">福瑞的地牢冒险</h3>
                       <p className="text-[11px] font-semibold text-[#754a26]">Roguelike Dungeon</p>
                     </div>
                   </div>
-                  <ul className="mt-3 space-y-2">
+                  <ul className="mt-2.5 space-y-2">
                     {DUNGEON_CONTROLS.map((row) => (
                       <li
                         key={row.action}
@@ -1035,21 +1033,21 @@ export function TownGuideModal({
                 </div>
 
                 {/* Lying Flat Dormitory */}
-                <div className="px-card p-4">
-                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)] bg-[#f6d99a]">
-                      <PixelUiIcon name="skull" size={16} />
+                <div className="px-card p-3">
+                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2">
+                    <span className="flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#f6d99a]">
+                      <PixelUiIcon name="skull" size={15} />
                     </span>
                     <div>
                       <h3 className="text-sm font-black text-[#3b210e]">躺平发育·猛鬼宿舍</h3>
                       <p className="text-[11px] font-semibold text-[#754a26]">Midnight Dormitory</p>
                     </div>
                   </div>
-                  <ul className="mt-3 space-y-2.5">
+                  <ul className="mt-2.5 space-y-2">
                     {DORM_CONTROLS.map((row) => (
                       <li
                         key={row.action}
-                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-2"
+                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1">
@@ -1070,14 +1068,14 @@ export function TownGuideModal({
 
               {/* Collapsible Pro Tips Drawer */}
               <details className="px-card overflow-hidden">
-                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-black text-[#3b210e] sm:text-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-black text-[#3b210e] sm:text-sm">
                   <span className="inline-flex items-center gap-1.5">
                     <PixelUiIcon name="sparkle" size={15} />
                     <span>实用小技巧（点击展开）</span>
                   </span>
                   <span>▾</span>
                 </summary>
-                <div className="grid grid-cols-1 gap-2 border-t border-[#c89454]/45 p-3.5 text-xs text-[#593318] sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 border-t border-[#c89454]/45 p-3 text-xs text-[#593318] sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-4">
                   <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
                     <strong className="font-black text-[#3b210e]">客厅装修：</strong>
                     6 套主题可单件混搭，也可一键随机灵感。
@@ -1101,8 +1099,8 @@ export function TownGuideModal({
 
           {/* TAB 4: Secrets & Easter Eggs (Crisp Spoiler-Free Cards) */}
           {activeTab === 'secrets' && (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
+              <article className="px-card flex flex-col justify-between gap-2 p-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
                     <PixelUiIcon name="chest" size={15} />
@@ -1124,7 +1122,7 @@ export function TownGuideModal({
                 </div>
               </article>
 
-              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+              <article className="px-card flex flex-col justify-between gap-2 p-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
@@ -1155,7 +1153,7 @@ export function TownGuideModal({
                 </div>
               </article>
 
-              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+              <article className="px-card flex flex-col justify-between gap-2 p-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
                     <PixelUiIcon name="dungeon" size={15} />
@@ -1177,7 +1175,7 @@ export function TownGuideModal({
                 </div>
               </article>
 
-              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+              <article className="px-card flex flex-col justify-between gap-2 p-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
                     <PixelUiIcon name="paw" size={15} />
@@ -1199,7 +1197,7 @@ export function TownGuideModal({
                 </div>
               </article>
 
-              <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+              <article className="px-card flex flex-col justify-between gap-2 p-3">
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
                     <PixelUiIcon name="save" size={15} />
@@ -1226,7 +1224,7 @@ export function TownGuideModal({
               </article>
 
               {EDITION.hasStudyFeatures && (
-                <article className="px-card flex flex-col justify-between gap-2.5 p-3.5">
+                <article className="px-card flex flex-col justify-between gap-2 p-3">
                   <div>
                     <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
                       <PixelUiIcon name="book" size={15} />

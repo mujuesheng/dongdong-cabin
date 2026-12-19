@@ -737,7 +737,7 @@ export function TownPassportModal({
     <div
       ref={dialogRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全站冒险者护照' : '东东小镇全站冒险者护照'}
@@ -749,10 +749,10 @@ export function TownPassportModal({
       }}
     >
       {/* Handcrafted 16-Bit Warm-Oak Pixel Journal Window (Master-Detail Left Sidebar) */}
-      <div className="px-modal flex max-h-[90vh] w-full max-w-5xl flex-col">
+      <div className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col">
         {/* ==================== Slim Warm-Oak Header ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="passport" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
               {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 冒险者手账
@@ -774,7 +774,7 @@ export function TownPassportModal({
                   onOpenBackup();
                 }}
                 title="导出或导入全站存档"
-                className="px-btn px-btn-accent !min-h-[30px] !px-2.5 text-xs"
+                className="px-btn px-btn-accent !min-h-[28px] !px-2.5 text-xs"
               >
                 <PixelUiIcon name="backup" size={13} />
                 <span>存档备份</span>
@@ -800,10 +800,10 @@ export function TownPassportModal({
           <aside
             role="tablist"
             aria-label="手账目录"
-            className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b-2 border-[#b88246] bg-[#ebd6ad] p-2 md:w-[192px] md:flex-col md:justify-between md:overflow-x-visible md:overflow-y-auto md:border-r-2 md:border-b-0 md:p-3"
+            className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b-2 border-[#b88246] bg-[#ebd6ad] p-1.5 md:w-[180px] md:flex-col md:justify-between md:overflow-x-visible md:overflow-y-auto md:border-r-2 md:border-b-0 md:p-2.5 [[data-px-fullscreen=true]_&]:md:w-[210px] [[data-px-fullscreen=true]_&]:md:p-3"
           >
-            <div className="flex flex-row gap-1 md:flex-col md:gap-1.5">
-              <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-black tracking-wider text-[#754a26]/85 md:block">
+            <div className="flex flex-row gap-1 md:flex-col md:gap-1">
+              <div className="hidden px-2 pt-0.5 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 md:block">
                 剧情手账
               </div>
               {(
@@ -874,18 +874,18 @@ export function TownPassportModal({
                       setActiveTab(item.tab);
                       setStorySubTab(item.sub);
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-2 border-2 px-2.5 py-2 text-left text-xs font-black transition ${
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-2 px-2 py-1.5 text-left text-xs font-black transition [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-2 ${
                       isSelected
                         ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
                         : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <PixelUiIcon name={item.icon} size={14} />
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <PixelUiIcon name={item.icon} size={13} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[11px] font-black tabular-nums ${
+                      className={`shrink-0 font-mono text-[10.5px] font-black tabular-nums ${
                         item.highlight
                           ? 'bg-[#dc2626] px-1.5 py-[1px] text-white'
                           : isSelected
@@ -899,8 +899,8 @@ export function TownPassportModal({
                 );
               })}
 
-              <div className="my-1.5 hidden border-t border-dashed border-[#b88246]/70 md:block" />
-              <div className="hidden px-2 pb-1 text-[11px] font-black tracking-wider text-[#754a26]/85 md:block">
+              <div className="my-1 hidden border-t border-dashed border-[#b88246]/70 md:block" />
+              <div className="hidden px-2 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 md:block">
                 小镇档案
               </div>
 
@@ -933,18 +933,18 @@ export function TownPassportModal({
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-2 border-2 px-2.5 py-2 text-left text-xs font-black transition ${
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-2 px-2 py-1.5 text-left text-xs font-black transition [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-2 ${
                       isSelected
                         ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
                         : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <PixelUiIcon name={item.icon} size={14} />
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <PixelUiIcon name={item.icon} size={13} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[11px] font-black tabular-nums ${
+                      className={`shrink-0 font-mono text-[10.5px] font-black tabular-nums ${
                         isSelected ? 'text-[#92400e]' : 'text-[#8c5a2b]'
                       }`}
                     >
@@ -955,17 +955,17 @@ export function TownPassportModal({
               })}
             </div>
 
-            <div className="mt-3 hidden border-t border-dashed border-[#b88246]/60 pt-2.5 text-[11px] font-bold text-[#754a26] md:block">
+            <div className="mt-2 hidden border-t border-dashed border-[#b88246]/60 pt-2 text-[11px] font-bold text-[#754a26] md:block">
               <div className="flex items-center gap-1.5">
                 <PixelUiIcon name="heart" size={12} />
                 <span className="truncate">萌宠 Lv.{profile.petLevel}</span>
               </div>
-              <div className="mt-1 text-[10px] opacity-80">按 ESC 或 J 合上手账</div>
+              <div className="mt-0.5 text-[10px] opacity-80">按 ESC 或 J 合上手账</div>
             </div>
           </aside>
 
           {/* Right Single-Focus Parchment Content Area */}
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-4 sm:p-6">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-5">
           {actionToast && (
             <div
               className={`mb-3 flex items-center gap-1.5 border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black ${
@@ -995,7 +995,7 @@ export function TownPassportModal({
             />
 
             {/* ==================== LEFT PAGE: Portrait, Rank Crest, Ribbon & 6-Axis Radar ==================== */}
-            <section className="relative flex flex-col gap-3.5 border-b-2 border-[#c8a26a] p-4 sm:p-5 lg:border-r-2 lg:border-b-0 lg:pr-6">
+            <section className="relative flex flex-col gap-2.5 border-b-2 border-[#c8a26a] p-3 sm:p-4 lg:border-r-2 lg:border-b-0 lg:pr-5">
               {/* Page Corner Label */}
               <div className="flex items-center justify-between border-b-2 border-dashed border-[#c8a26a] pb-1.5 text-[11px] font-black text-[#754a26]">
                 <span className="tracking-wider">PAGE 01 · 冒险者档案</span>
@@ -1005,7 +1005,7 @@ export function TownPassportModal({
               </div>
 
               {/* Portrait Canvas + Identity Card */}
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
                   {/* Side-by-Side Pixel Character & Pet Canvas Frame */}
                   <div className="px-card relative shrink-0 p-1.5">
@@ -1018,7 +1018,7 @@ export function TownPassportModal({
                     />
                     {/* Official Wax-Ink Passport Stamp */}
                     <div className="pointer-events-none absolute -right-2 -bottom-2 rotate-[-6deg] border-2 border-[var(--px-ink)] bg-[#b91c1c] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#fef2f2]">
-                      东东认证
+                      {EDITION.isPureGame ? '福瑞认证' : '东东认证'}
                     </div>
                   </div>
 
@@ -1227,8 +1227,8 @@ export function TownPassportModal({
               </div>
             </section>
 
-            {/* ==================== RIGHT PAGE: 12 Unlockable Adventurer Title Cabinet ==================== */}
-            <section className="relative flex flex-col gap-3 p-4 sm:p-5 lg:pl-6">
+            {/* ==================== RIGHT PAGE: Unlockable Adventurer Title Cabinet ==================== */}
+            <section className="relative flex flex-col gap-2.5 p-3 sm:p-4 lg:pl-5">
               {/* Page Corner Label */}
               <div className="flex items-center justify-between border-b-2 border-dashed border-[#c8a26a] pb-1.5 text-[11px] font-black text-[#754a26]">
                 <span className="tracking-wider">PAGE 02 · 荣耀称号徽章柜</span>
@@ -1238,19 +1238,14 @@ export function TownPassportModal({
               </div>
 
               {/* Cabinet Heading */}
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e] sm:text-base">
-                    <PixelUiIcon name="crown" size={16} />
-                    <span>12 款专属称号徽章柜</span>
-                  </h3>
-                  <p className="mt-0.5 text-[11px] font-semibold text-[#754a26]">
-                    解锁小镇各大玩法即可点亮限定徽章，点击即可切换佩戴
-                  </p>
-                </div>
-                <span className="px-plate shrink-0 text-xs">
-                  {profile.unlockedTitleCount} / {profile.totalTitleCount}
-                </span>
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                  <PixelUiIcon name="crown" size={15} />
+                  <span>{profile.totalTitleCount} 款专属称号徽章柜</span>
+                </h3>
+                <p className="mt-0.5 text-[11px] font-semibold text-[#754a26]">
+                  解锁小镇各大玩法点亮限定徽章，点击已解锁徽章立即切换佩戴
+                </p>
               </div>
 
               {/* Equip Confirmation Toast */}
@@ -1261,8 +1256,8 @@ export function TownPassportModal({
                 </div>
               )}
 
-              {/* 12 Title Badge Cards Grid */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {/* Title Badge Cards Grid */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
                 {titleStates.map(({ def, unlocked, equipped }) => (
                   <div
                     key={def.id}
@@ -1360,9 +1355,9 @@ export function TownPassportModal({
           {/* ==================== PAGE 03: 7 Core Friends 16-Bit Portrait Bond Gallery ==================== */}
           <section
             data-bond-version={bondVersion}
-            className="border-t-2 border-dashed border-[#c8a26a] bg-[#f8edd4]/65 p-4 sm:p-5"
+            className="border-t-2 border-dashed border-[#c8a26a] bg-[#f8edd4]/65 p-3 sm:p-4"
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-1.5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-1.5">
               <div className="flex items-center gap-2">
                 <PixelUiIcon name="heart" size={16} />
                 <span className="text-[11px] font-black tracking-wider text-[#754a26]">
@@ -1381,7 +1376,7 @@ export function TownPassportModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {FRIEND_BOND_IDS.map((fid) => {
                 const bond = getFriendBondInfo(fid);
                 const meta = FRIEND_BOND_PROFILES[fid];
@@ -1547,13 +1542,13 @@ export function TownPassportModal({
             </div>
 
             {/* 12 Cross-Scene Friend Cameo Easter Eggs Collection Tracker */}
-            <div className="mt-4 border-t-2 border-dashed border-[#c8a26a] pt-3.5">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3.5 border-t-2 border-dashed border-[#c8a26a] pt-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <PixelUiIcon name="sparkle" size={15} />
                   <div>
                     <h4 className="text-xs font-black tracking-wide text-[#3b210e] sm:text-sm">
-                      小镇奇遇彩蛋收集 {cameoSave.discoveredIds.length} / {FRIEND_CAMEO_DEFS.length}
+                      小镇奇遇彩蛋收集
                     </h4>
                     <p className="text-[10px] font-semibold text-[#754a26]">
                       造访外域城镇、小屋庭院与夜间建筑偶遇亲友彩蛋，首次发现奖励 +35 蜜罐币
@@ -1565,7 +1560,7 @@ export function TownPassportModal({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2.5">
                 {FRIEND_CAMEO_DEFS.map((cameo) => {
                   const discovered = cameoSave.discoveredIds.includes(cameo.id);
                   const hasSecret = cameoSave.secretTriggeredIds.includes(cameo.id);
@@ -1795,7 +1790,7 @@ export function TownPassportModal({
                         <h4 className="mb-2 text-xs font-black text-[#5c3416]">
                           已收录关键物证 ({st.collectedCaseClues.length})
                         </h4>
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
                           {st.collectedCaseClues.slice(0, 6).map((clue) => (
                             <div
                               key={clue.id}
@@ -1916,6 +1911,7 @@ export function TownPassportModal({
                           )}
                         </div>
 
+                        <div className="grid grid-cols-1 gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2.5">
                         {arc.nodes.map((node) => {
                           const status = getStoryNodeStatus(
                             node.id,
@@ -1924,7 +1920,7 @@ export function TownPassportModal({
                           return (
                             <div
                               key={node.id}
-                              className={`px-card flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between ${
+                              className={`px-card flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between ${
                                 status === 'completed'
                                   ? 'bg-[#eefce8]/90'
                                   : status === 'active_ready' || status === 'active_gated'
@@ -2058,6 +2054,7 @@ export function TownPassportModal({
                             </div>
                           );
                         })}
+                        </div>
                       </div>
                     );
                   })()}
@@ -2066,7 +2063,7 @@ export function TownPassportModal({
 
               {/* SUB-TAB 2: 12 Regional & Friend Side Quests */}
               {storySubTab === 'sidequests' && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
                   {SIDE_QUESTS.map((sq) => {
                     const completed = gameplaySnapshot.sideQuestState.completedIds.includes(
                       sq.id
@@ -2203,7 +2200,7 @@ export function TownPassportModal({
                       );
                     })()}
 
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
                     {WORLD_LORE_EGGS.map((egg) => {
                       const collected =
                         gameplaySnapshot.worldLoreState.collectedIds.includes(egg.id);
@@ -2306,7 +2303,7 @@ export function TownPassportModal({
 
               {/* SUB-TAB 4: 23-Character Progressive Cast Compendium */}
               {storySubTab === 'cast' && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
                   {STORY_CAST_COMPENDIUM.map((entry) => {
                     const met = gameplaySnapshot.storyState.metCharacterIds.includes(entry.id);
                     return (
@@ -2361,7 +2358,7 @@ export function TownPassportModal({
 
               {/* SUB-TAB 3: Classic 5-Chapter Coin Milestones (Preserved 100%) */}
               {storySubTab === 'milestones' && (
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-2.5 lg:[[data-px-fullscreen=true]_&]:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-3">
                   {gameplaySnapshot.chapters.map((ch) => {
                     const pct = Math.max(
                       0,
@@ -2466,10 +2463,10 @@ export function TownPassportModal({
 
           {/* ==================== PAGE 05: Town Prosperity Coin Sinks & 7 Friend Passive Perks ==================== */}
           {activeTab === 'prosperity' && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {/* TOP: 5 Town Prosperity Coin-Sink Projects */}
-              <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5">
-                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+              <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-3 sm:p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
                   <div className="flex items-center gap-2">
                     <PixelUiIcon name="crown" size={16} />
                     <div>
@@ -2499,7 +2496,7 @@ export function TownPassportModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
                   {TOWN_PROSPERITY_PROJECTS.map((proj) => {
                     const isBuilt = gameplaySnapshot.loopState.builtProjects.includes(proj.id);
                     const liveCost = getProsperityProjectCost(proj.id);
@@ -2595,7 +2592,7 @@ export function TownPassportModal({
               {/* BOTTOM: 7 Core Friend Passive Perks Live Status Table */}
               <section
                 data-bond-version={bondVersion}
-                className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-4 sm:p-5"
+                className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-3 sm:p-4"
               >
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
                   <div className="flex items-center gap-2">
