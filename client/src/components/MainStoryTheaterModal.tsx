@@ -456,20 +456,20 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       ) {
         return;
       }
+      if (backlogOpen) {
+        // StoryBacklogModal handles Escape & L cleanly on its own (prevents double-toggle race!)
+        return;
+      }
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        if (backlogOpen) {
-          setBacklogOpen(false);
-        } else {
-          soundEngine.playClick();
-          onClose();
-        }
+        soundEngine.playClick();
+        onClose();
         return;
       }
       if (ev.key === 'l' || ev.key === 'L') {
         ev.preventDefault();
         soundEngine.playClick();
-        setBacklogOpen((prev) => !prev);
+        setBacklogOpen(true);
         return;
       }
       if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {

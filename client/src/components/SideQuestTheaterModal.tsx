@@ -293,19 +293,20 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (backlogOpen) {
+        // StoryBacklogModal owns Escape & L while open (prevents double-toggle race!)
+        return;
+      }
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        if (backlogOpen) setBacklogOpen(false);
-        else {
-          soundEngine.playClick();
-          onClose();
-        }
+        soundEngine.playClick();
+        onClose();
         return;
       }
       if (ev.key === 'l' || ev.key === 'L') {
         ev.preventDefault();
         soundEngine.playClick();
-        setBacklogOpen((p) => !p);
+        setBacklogOpen(true);
         return;
       }
       if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {

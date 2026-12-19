@@ -236,6 +236,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       if (e.key === 'Escape' || (!inInput && (e.key === 'l' || e.key === 'L'))) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         onClose();
       }
@@ -250,7 +251,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-2 sm:p-4"
+      className="pointer-events-auto fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-2 sm:p-4"
       onClick={(e) => {
         e.stopPropagation();
         soundEngine.playClick();
