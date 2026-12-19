@@ -115,6 +115,9 @@ export interface TownNpcRuntime {
   /** Optional brief reactive true 8-frame emote (e.g. cheer_joy when player greets this NPC!) */
   reactPose?: Nb3ActionPose | null;
   reactUntilMs?: number;
+  /** Anti-chatter Schmitt-trigger follow state for tethered companions (e.g. 东东 -> 脆脆鲨) */
+  followActive?: boolean;
+  followSide?: -1 | 1;
 }
 
 export const NAMED_8F_NPC_SPECIES: Readonly<Partial<Record<TownNpcId, CharacterSpecies>>> = {
@@ -1006,15 +1009,28 @@ export function updateZoneNpcs(
       continue;
     }
 
-    // Tethered inseparable companion steering: 东东 always stays warmly beside 脆脆鲨!
+    // Tethered inseparable companion steering: 东东 always stays warmly beside 脆脆鲨
+    // with Schmitt-trigger hysteresis, proportional speed matching, and side-lock (ZERO chattering!).
     if (npc.id === 'dongdong' && cuicuishaLeader) {
       const colMap = OUTDOOR_COLLISIONS[npc.zone];
-      const offsetSide = cuicuishaLeader.facing === 'right' ? -24 : 24;
-      let desiredX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + offsetSide));
+      const leaderMoving = cuicuishaLeader.pauseTimer <= 0 && cuicuishaLeader.curSpeed > 4;
+
+      // Keep trailing side locked while leader is paused/glancing so casual head-turns never teleport target 48px!
+      if (npc.followSide === undefined) {
+        npc.followSide = npc.x <= cuicuishaLeader.x ? -1 : 1;
+      }
+      if (leaderMoving) {
+        npc.followSide = cuicuishaLeader.facing === 'right' ? -1 : 1;
+      }
+
+      const sideOffset = npc.followSide * 24;
+      let desiredX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + sideOffset));
       let desiredY = Math.max(npc.minY, Math.min(npc.maxY, cuicuishaLeader.y + 3));
       if (!isPositionWalkable(desiredX, desiredY, colMap)) {
-        const altX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x - offsetSide));
+        const altSide: -1 | 1 = npc.followSide === -1 ? 1 : -1;
+        const altX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + altSide * 24));
         if (isPositionWalkable(altX, desiredY, colMap)) {
+          npc.followSide = altSide;
           desiredX = altX;
         } else {
           desiredX = cuicuishaLeader.x;
@@ -1029,36 +1045,72 @@ export function updateZoneNpcs(
       const dist = Math.hypot(dx, dy);
       const leaderDist = Math.hypot(cuicuishaLeader.x - npc.x, cuicuishaLeader.y - npc.y);
 
-      if (dist > 7 || leaderDist > 34) {
+      // Schmitt-trigger hysteresis: start walking at >14px (or >38px from leader); stop only when settled <=5.5px
+      let following = Boolean(npc.followActive);
+      if (!following) {
+        if (dist > 14 || leaderDist > 38) {
+          following = true;
+        }
+      } else {
+        if (!leaderMoving && dist <= 5.5 && leaderDist <= 32) {
+          following = false;
+        } else if (leaderMoving && dist <= 2.0 && leaderDist <= 26) {
+          // Stay in smooth walk cadence matched to leader speed rather than snapping to idle!
+          following = true;
+        }
+      }
+      npc.followActive = following;
+
+      if (following) {
         npc.pauseTimer = 0;
         npc.idlePose = null;
-        const catchupSpeed = leaderDist > 54 ? 38 : npc.speed;
-        const stepLen = Math.min(dist, catchupSpeed * dt);
-        const vx = dist > 0.01 ? (dx / dist) * stepLen : 0;
-        const vy = dist > 0.01 ? (dy / dist) * stepLen : 0;
+        // Proportional speed matching eliminates overshoot chattering against CuiCuiSha's 22 px/s stroll
+        const leaderSpeed = Math.max(12, cuicuishaLeader.curSpeed || cuicuishaLeader.speed);
+        let desiredSpeed: number;
+        if (leaderDist > 54) {
+          desiredSpeed = 36;
+        } else if (leaderMoving) {
+          desiredSpeed = Math.max(leaderSpeed * 0.55, Math.min(30, leaderSpeed + (dist - 8) * 1.1));
+        } else {
+          desiredSpeed = Math.max(10, Math.min(npc.speed, dist * 2.2));
+        }
+        npc.curSpeed += (desiredSpeed - npc.curSpeed) * Math.min(1, dt * 8);
+        const stepLen = Math.min(dist, npc.curSpeed * dt);
+        const vx = dist > 0.05 ? (dx / dist) * stepLen : 0;
+        const vy = dist > 0.05 ? (dy / dist) * stepLen : 0;
         const moved = moveWithCollision(npc.x, npc.y, vx, vy, colMap);
         const nx = Math.max(npc.minX, Math.min(npc.maxX, moved.x));
         const ny = Math.max(npc.minY, Math.min(npc.maxY, moved.y));
         const actualDist = Math.hypot(nx - npc.x, ny - npc.y);
-        if (actualDist >= 0.06) {
+        if (actualDist >= 0.03 || leaderMoving) {
           npc.stuckTime = 0;
-          if (Math.abs(nx - npc.x) > 0.04) {
+          // Deadzone-guarded facing prevents bang-bang left/right twitching near obstacles
+          if (leaderMoving && dist < 16) {
+            npc.facing = cuicuishaLeader.facing;
+            npc.dir = npc.facing === 'left' ? -1 : 1;
+          } else if (Math.abs(dx) > 4.5 && Math.abs(nx - npc.x) > 0.12) {
             npc.dir = nx >= npc.x ? 1 : -1;
             npc.facing = npc.dir < 0 ? 'left' : 'right';
           }
           npc.x = nx;
           npc.y = ny;
-          npc.walkPhase = (npc.walkPhase + dt * 6.8) % 4;
+          npc.walkPhase = (npc.walkPhase + dt * 6.4) % 4;
         } else {
-          npc.walkPhase = 0;
-          npc.pauseTimer = 0.25;
+          npc.stuckTime += dt;
+          if (npc.stuckTime > 0.35) {
+            npc.followActive = false;
+            npc.curSpeed = 0;
+            npc.walkPhase = 0;
+            npc.pauseTimer = 0.4;
+          }
         }
       } else {
+        npc.curSpeed = 0;
         npc.walkPhase = 0;
         npc.pauseTimer = 0.35;
         // Mirror CuiCuiSha's cozy living-world pause activity right beside him!
         npc.idlePose = cuicuishaLeader.pauseTimer > 0 ? (cuicuishaLeader.idlePose ?? null) : null;
-        if (Math.abs(cuicuishaLeader.x - npc.x) > 4) {
+        if (Math.abs(cuicuishaLeader.x - npc.x) > 8) {
           npc.facing = cuicuishaLeader.x < npc.x ? 'left' : 'right';
           npc.dir = npc.facing === 'left' ? -1 : 1;
         }

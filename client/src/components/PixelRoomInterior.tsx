@@ -711,6 +711,7 @@ export function PixelRoomInterior({
     reactPose: Nb3ActionPose;
     greeting: string;
     statusLabel: string;
+    followSide: -1 | 1;
   }>({
     active: false,
     x: 370,
@@ -726,6 +727,7 @@ export function PixelRoomInterior({
     reactPose: 'cheer_joy',
     greeting: DONGDONG_PROFILE.livingGreeting,
     statusLabel: '',
+    followSide: 1,
   });
   const [ddDialogOpen, setDdDialogOpen] = useState(false);
   const [ddLineIdx, setDdLineIdx] = useState(-1);
@@ -2004,7 +2006,7 @@ export function PixelRoomInterior({
         }
       }
 
-      // 2c. Tethered inseparable companion AI for 东东 (Dongdong) — warmly trails & stands beside 脆脆鲨!
+      // 2c. Tethered inseparable companion AI for 东东 (Dongdong) — Schmitt-trigger hysteresis + speed match (ZERO chattering!)
       const dd = dongdongRef.current;
       if (dd.active && cs.active) {
         if (!isPositionWalkable(dd.x, dd.y, colMap)) {
@@ -2014,12 +2016,17 @@ export function PixelRoomInterior({
             dd.y = safeDd.y;
           }
         }
-        const sideOffset = cs.facing === 'right' ? -24 : 24;
-        let anchorX = Math.max(dd.minX, Math.min(dd.maxX, cs.x + sideOffset));
+        // Only change trailing side while 脆脆鲨 is actively walking (prevents 48px jump on casual idle glances!)
+        if (cs.moving) {
+          dd.followSide = cs.facing === 'right' ? -1 : 1;
+        }
+        let anchorX = Math.max(dd.minX, Math.min(dd.maxX, cs.x + dd.followSide * 24));
         let anchorY = Math.max(dd.minY, Math.min(dd.maxY, cs.y + 3));
         if (!isPositionWalkable(anchorX, anchorY, colMap)) {
-          const altX = Math.max(dd.minX, Math.min(dd.maxX, cs.x - sideOffset));
+          const altSide: -1 | 1 = dd.followSide === -1 ? 1 : -1;
+          const altX = Math.max(dd.minX, Math.min(dd.maxX, cs.x + altSide * 24));
           if (isPositionWalkable(altX, anchorY, colMap)) {
+            dd.followSide = altSide;
             anchorX = altX;
           } else {
             anchorX = cs.x;
@@ -2030,24 +2037,42 @@ export function PixelRoomInterior({
         const ddy = anchorY - dd.y;
         const ddist = Math.hypot(ddx, ddy);
         const leaderDist = Math.hypot(cs.x - dd.x, cs.y - dd.y);
-        if (ddist > 6.5 || leaderDist > 34) {
+
+        // Schmitt-trigger hysteresis: start walking at >14px, settle to idle only when cs stopped & <=5.5px
+        let shouldMove = dd.moving;
+        if (!shouldMove) {
+          if (ddist > 14 || leaderDist > 38) shouldMove = true;
+        } else if (!cs.moving && ddist <= 5.5 && leaderDist <= 32) {
+          shouldMove = false;
+        }
+
+        if (shouldMove) {
           dd.idlePose = null;
-          const step = leaderDist > 48 ? 1.15 : 0.78;
+          const step =
+            leaderDist > 48
+              ? 1.1
+              : cs.moving
+                ? Math.max(0.42, Math.min(0.95, 0.72 + (ddist - 8) * 0.035))
+                : Math.min(ddist, 0.72);
           const dres = moveWithCollision(
             dd.x,
             dd.y,
-            ddist > 0.01 ? (ddx / ddist) * step : 0,
-            ddist > 0.01 ? (ddy / ddist) * step : 0,
+            ddist > 0.05 ? (ddx / ddist) * Math.min(ddist, step) : 0,
+            ddist > 0.05 ? (ddy / ddist) * Math.min(ddist, step) : 0,
             colMap
           );
           dd.x = dres.x;
           dd.y = dres.y;
-          if (Math.abs(ddx) > 0.35) dd.facing = ddx < 0 ? 'left' : 'right';
-          dd.moving = dres.moved;
+          if (cs.moving && ddist < 16) {
+            dd.facing = cs.facing;
+          } else if (Math.abs(ddx) > 4.5) {
+            dd.facing = ddx < 0 ? 'left' : 'right';
+          }
+          dd.moving = dres.moved || cs.moving;
         } else {
           dd.moving = false;
           dd.idlePose = !cs.moving ? cs.idlePose : null;
-          if (Math.abs(cs.x - dd.x) > 4) {
+          if (Math.abs(cs.x - dd.x) > 8) {
             dd.facing = cs.x < dd.x ? 'left' : 'right';
           }
         }
