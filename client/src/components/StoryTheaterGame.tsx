@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
   BookOpen,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Compass,
   Lock,
   Map as MapIcon,
@@ -110,8 +113,8 @@ const GAG_ICON: Record<StoryDeathGagAnim, PixelUiIconName> = {
 
 function stripStoryUiEmoji(text: string): string {
   return text
-    .replace(/🍯/g, '蜜罐币')
-    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\u{1F36F}/gu, '蜜罐币')
+    .replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
@@ -612,7 +615,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         zoom: 1.54,
         durationSec: 2.3,
         shakeAmp: 2.4,
-        caption: '📽️ 全场巨幕实锤公开！',
+        caption: '◆ 全场巨幕实锤公开！',
         accentHex: '#38bdf8',
         shotKey: `projector_${currentAct?.id ?? 0}`,
       });
@@ -992,7 +995,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     setPhase('playing');
   }, [currentAct]);
 
-  // ---- Trigger Walk Action Button ([E] / ✨ 触发剧情) ----
+  // ---- Trigger Walk Action Button ([E] / 触发剧情) ----
   const handleWalkInteract = useCallback(() => {
     if (phase !== 'playing' || actStep !== 'walk' || !currentAct?.walkObjective) return;
     const obj = currentAct.walkObjective;
@@ -1061,7 +1064,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     [phase, currentAct, actStep, advanceBeat]
   );
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-3 / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-4 / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1081,16 +1084,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
 
       if (showBacklog) {
-        if (e.key === 'Escape') {
+        if (!e.repeat && (e.key === 'Escape' || e.key === 'l' || e.key === 'L')) {
           e.preventDefault();
+          soundEngine.playClick();
           setShowBacklog(false);
         }
         return;
       }
 
       if (showDeathGallery || showActDrawer || mobileMenuOpen) {
-        if (e.key === 'Escape') {
+        if (!e.repeat && e.key === 'Escape') {
           e.preventDefault();
+          soundEngine.playClick();
           setShowDeathGallery(false);
           setShowActDrawer(false);
           setMobileMenuOpen(false);
@@ -1098,9 +1103,25 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         return;
       }
 
-      if (phase === 'playing' && !e.repeat && (e.key === 'l' || e.key === 'L')) {
+      if (
+        !e.repeat &&
+        (e.key === 'l' || e.key === 'L') &&
+        (phase === 'playing' || phase === 'death_gag' || (phase === 'ending' && backlog.count > 0))
+      ) {
         e.preventDefault();
+        soundEngine.playClick();
         setShowBacklog((v) => !v);
+        return;
+      }
+
+      if (!e.repeat && e.key === 'Escape') {
+        e.preventDefault();
+        if (phase === 'death_gag' && deathCardReady) {
+          handleRewindChoice();
+        } else {
+          soundEngine.playClick();
+          onExit();
+        }
         return;
       }
 
@@ -1143,7 +1164,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         }
       } else if (actStep === 'choice') {
         if (e.repeat) return;
-        const idx = e.key === '1' ? 0 : e.key === '2' ? 1 : e.key === '3' ? 2 : -1;
+        const idx =
+          e.key === '1' ? 0 : e.key === '2' ? 1 : e.key === '3' ? 2 : e.key === '4' ? 3 : -1;
         if (idx >= 0 && currentAct.options[idx]) {
           e.preventDefault();
           handleSelectOption(currentAct.options[idx]);
@@ -1172,6 +1194,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     showActDrawer,
     mobileMenuOpen,
     phase,
+    backlog.count,
     deathCardReady,
     currentAct,
     actStep,
@@ -1179,6 +1202,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     handleWalkInteract,
     handleSelectOption,
     handleRewindChoice,
+    onExit,
   ]);
 
   // ---- Main 60 FPS Stage Canvas Render & Simulation Loop ----
@@ -1471,6 +1495,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             phase === 'playing' && actStep === 'walk' && currentAct.walkObjective
               ? {
                   ...currentAct.walkObjective,
+                  emoji: '◆',
+                  label: stripStoryUiEmoji(currentAct.walkObjective.label),
+                  hint: stripStoryUiEmoji(currentAct.walkObjective.hint),
                   targetX: clamp(currentAct.walkObjective.targetX, renderBounds.minX, renderBounds.maxX),
                   targetY: clamp(currentAct.walkObjective.targetY, renderBounds.minY, renderBounds.maxY),
                 }
@@ -1486,7 +1513,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             walkTargetPos: phase === 'playing' && actStep === 'walk' ? live.walkTarget : null,
             walkObjectiveNear: prevNear,
             showHints: showHintsRef.current,
-            screenDisplayText: currentAct.screenDisplayText,
+            screenDisplayText: currentAct.screenDisplayText
+              ? stripStoryUiEmoji(currentAct.screenDisplayText)
+              : undefined,
             activeFx: live.activeFx,
             fxTimer: live.elapsed - live.fxStartTime,
             projectorRevealed: live.projectorRevealed,
@@ -1568,12 +1597,24 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const pct = allDeaths.length > 0 ? Math.round((discoveredDeathIds.length / allDeaths.length) * 100) : 0;
 
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3">
-        <div className="px-modal max-h-[88dvh] w-full max-w-2xl">
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
+        onClick={() => {
+          soundEngine.playClick();
+          setShowDeathGallery(false);
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`《${book.title}》死亡图鉴`}
+          onClick={(e) => e.stopPropagation()}
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
+        >
           <div className="px-modal-head">
-            <div className="flex items-center gap-2.5">
-              <span className="px-plate !h-8 !w-8 justify-center !p-0">
-                <PixelUiIcon name="skull" size={16} />
+            <div className="flex items-center gap-2">
+              <span className="px-plate !h-7 !w-7 justify-center !p-0">
+                <PixelUiIcon name="skull" size={15} />
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-black sm:text-base">
@@ -1586,7 +1627,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setShowDeathGallery(false)}
+              onClick={() => {
+                soundEngine.playClick();
+                setShowDeathGallery(false);
+              }}
               className="px-close"
               aria-label="关闭死亡图鉴"
             >
@@ -1594,8 +1638,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </button>
           </div>
 
-          <div className="px-4 pt-3">
-            <div className="h-2.5 w-full overflow-hidden rounded border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+          <div className="px-3 pt-2 sm:px-4 sm:pt-2.5">
+            <div className="h-2 w-full overflow-hidden rounded border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
               <div
                 className="h-full bg-[var(--px-accent)] transition-all"
                 style={{ width: `${pct}%` }}
@@ -1603,15 +1647,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </div>
           </div>
 
-          <div className="grid flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-4 sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 sm:gap-2.5 sm:p-3.5">
             {allDeaths.map((entry, idx) => {
               const unlocked = discoveredDeathIds.includes(entry.id);
               return (
                 <div
                   key={entry.id}
-                  className={`px-card p-3 transition ${unlocked ? '' : 'opacity-70'}`}
+                  className={`px-card p-2.5 transition ${unlocked ? '' : 'opacity-75'}`}
                 >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="px-plate !py-0.5 !text-[10px]">
                       #{idx + 1} · 第 {entry.actNumber} 幕
                     </span>
@@ -1619,16 +1663,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   </div>
                   {unlocked ? (
                     <>
-                      <div className="text-sm font-black text-[var(--px-badge-fg)]">{entry.title}</div>
-                      <p className="mt-1 text-xs leading-relaxed text-[var(--px-fg)]">{entry.desc}</p>
-                      <div className="mt-2 flex items-start gap-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
+                      <div className="text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">{entry.title}</div>
+                      <p className="mt-1 text-xs leading-snug text-[var(--px-fg)]">{entry.desc}</p>
+                      <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                         <PixelUiIcon name="sparkle" size={12} className="mt-0.5 shrink-0" />
                         <span>{entry.comment}</span>
                       </div>
                     </>
                   ) : (
                     <>
-                      <div className="text-sm font-bold text-[var(--px-muted)]">??? · 未收录死法</div>
+                      <div className="text-xs font-bold text-[var(--px-muted)] sm:text-sm">??? · 未收录死法</div>
                       <p className="mt-1 text-xs text-[var(--px-muted)]">
                         提示：在第 {entry.actNumber} 幕的抉择中故意做出“作死/头铁”选项即可收录！
                       </p>
@@ -1646,25 +1690,52 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const renderActDrawerModal = () => {
     if (!showActDrawer) return null;
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3">
-        <div className="px-modal max-h-[86dvh] w-full max-w-xl">
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
+        onClick={() => {
+          soundEngine.playClick();
+          setShowActDrawer(false);
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="选幕跳转 · 章节目录"
+          onClick={(e) => e.stopPropagation()}
+          className="px-modal max-h-[96dvh] w-full max-w-xl"
+        >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
               <h3 className="text-sm font-black sm:text-base">选幕跳转 · 章节目录</h3>
+              <span className="px-plate !py-0.5 !text-[10px] tabular-nums">
+                死局 {discoveredDeathIds.length}/{allDeaths.length}
+              </span>
             </div>
             <button
               type="button"
-              onClick={() => setShowActDrawer(false)}
+              onClick={() => {
+                soundEngine.playClick();
+                setShowActDrawer(false);
+              }}
               aria-label="关闭目录"
               className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="flex-1 space-y-2 overflow-y-auto p-3.5">
+          <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
             {book.acts.map((act, idx) => {
               const unlocked = idx <= maxUnlockedAct;
+              const actPassed = bookCleared || idx < checkpointAct;
+              const isCurrent = phase !== 'lobby' && phase !== 'ending' && idx === actIndex;
+              const actDeathIds = act.options
+                .filter((opt) => !opt.correct)
+                .map((opt) => opt.deathId ?? `act_${act.id}_${opt.id}`);
+              const foundActDeaths = actDeathIds.filter((id) => discoveredDeathIds.includes(id)).length;
+              const hasMissingDeaths = unlocked && actDeathIds.length > 0 && foundActDeaths < actDeathIds.length;
+              const allActDeathsFound = actDeathIds.length > 0 && foundActDeaths === actDeathIds.length;
+
               return (
                 <button
                   key={act.id}
@@ -1674,25 +1745,56 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     soundEngine.playClick();
                     startAct(idx);
                   }}
-                  className={`px-btn w-full !min-h-[38px] !justify-between !px-3 !py-2 text-left ${
-                    unlocked ? '' : 'cursor-not-allowed opacity-55'
+                  data-active={isCurrent}
+                  className={`px-btn w-full !min-h-[34px] !justify-between gap-2 !px-3 !py-1.5 text-left ${
+                    isCurrent ? 'px-btn-accent' : unlocked ? '' : 'cursor-not-allowed opacity-55'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="px-plate !py-0.5 !text-[10px]">
-                        第 {idx + 1} 幕
-                      </span>
-                      <span className="truncate text-xs font-bold sm:text-sm">
-                        {act.chapter} · {act.title}
-                      </span>
-                    </div>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
+                      第 {idx + 1} 幕
+                    </span>
+                    <span className="truncate text-xs font-bold sm:text-sm">
+                      {act.chapter} · {act.title}
+                    </span>
                   </div>
-                  {unlocked ? (
-                    <ChevronRight className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <Lock className="h-4 w-4 shrink-0 opacity-60" />
-                  )}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {actPassed && (
+                      <span
+                        className="px-plate inline-flex items-center gap-0.5 !py-0.5 !text-[10px] !text-emerald-300"
+                        title="本幕真线已通关"
+                      >
+                        <PixelUiIcon name="check" size={10} />
+                        <span className="hidden sm:inline">已通</span>
+                      </span>
+                    )}
+                    {actDeathIds.length > 0 && unlocked && (
+                      <span
+                        className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] tabular-nums ${
+                          allActDeathsFound
+                            ? '!text-emerald-300'
+                            : hasMissingDeaths
+                              ? '!text-amber-300'
+                              : ''
+                        }`}
+                        title={
+                          allActDeathsFound
+                            ? '本幕全部死局分支已收录'
+                            : `本幕还有 ${actDeathIds.length - foundActDeaths} 个死局分支未探索`
+                        }
+                      >
+                        <PixelUiIcon name={allActDeathsFound ? 'star' : 'skull'} size={10} />
+                        <span>
+                          {foundActDeaths}/{actDeathIds.length}
+                        </span>
+                      </span>
+                    )}
+                    {unlocked ? (
+                      <ChevronRight className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <Lock className="h-4 w-4 shrink-0 opacity-60" />
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -1713,14 +1815,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
       >
         {/* Top Bar */}
-        <header className="px-stage-header safe-pl safe-pr flex h-11 shrink-0 items-center justify-between px-3 sm:px-5 [@media(max-height:460px)]:h-9">
+        <header className="px-stage-header safe-pl safe-pr flex h-10 shrink-0 items-center justify-between px-3 sm:h-11 sm:px-5 [@media(max-height:660px)]:h-9">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name={bookIcon} size={16} />
             <span className="truncate text-xs font-black sm:text-sm">{book.landmarkName}</span>
             {bookCleared && (
               <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
                 <PixelUiIcon name="check" size={11} />
-                <span>已通关</span>
+                <span>真结局已通关</span>
+              </span>
+            )}
+            {allDeaths.length > 0 && discoveredDeathIds.length === allDeaths.length && (
+              <span className="px-plate hidden shrink-0 items-center gap-1 !py-0.5 !text-[10px] !text-amber-300 sm:inline-flex">
+                <PixelUiIcon name="star" size={11} />
+                <span>全死局收集</span>
               </span>
             )}
           </div>
@@ -1755,9 +1863,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </header>
 
         {/* Main Lobby Body (my-auto avoids top-clipping overflow on short landscape viewports!) */}
-        <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-5 [@media(max-height:460px)]:p-2">
-          <div className="px-modal mx-auto my-auto w-full max-w-4xl">
-            <div className="p-4 sm:p-6 [@media(max-height:460px)]:p-3">
+        <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(max-height:660px)]:p-2.5 [@media(max-height:460px)]:p-2">
+          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96dvh] w-full max-w-4xl">
+            <div className="overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3.5 [@media(max-height:460px)]:p-3">
               <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-3 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
                 {/* Live Protagonist Pixel Furry Card */}
                 <div className="px-card flex flex-row items-center gap-3 p-3 md:flex-col md:text-center [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:p-2">
@@ -1884,6 +1992,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ============================================================================
 
   if (phase === 'ending') {
+    const remainingDeaths = Math.max(0, allDeaths.length - discoveredDeathIds.length);
     return (
       <div
         data-px-theme={pxTheme}
@@ -1891,7 +2000,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-30" />
 
-        <header className="px-stage-header safe-pl safe-pr flex h-11 shrink-0 items-center justify-between px-3 sm:px-5 [@media(max-height:460px)]:h-9">
+        <header className="px-stage-header safe-pl safe-pr flex h-10 shrink-0 items-center justify-between px-3 sm:h-11 sm:px-5 [@media(max-height:660px)]:h-9">
           <div className="flex min-w-0 items-center gap-2">
             <Trophy className="h-4 w-4 shrink-0 text-[var(--px-accent)]" />
             <span className="truncate text-xs font-black sm:text-sm">
@@ -1899,6 +2008,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {backlog.count > 0 && (
+              <StoryBacklogTriggerButton
+                count={backlog.count}
+                onClick={() => setShowBacklog(true)}
+                variant="warm"
+              />
+            )}
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
@@ -1918,41 +2034,57 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           </div>
         </header>
 
-        <main className="safe-pb relative z-10 flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-5 [@media(max-height:460px)]:p-2">
-          <div className="px-modal mx-auto my-auto w-full max-w-2xl">
-            <div className="px-modal-head justify-center">
+        <main className="safe-pb relative z-10 flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(max-height:660px)]:p-2">
+          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96dvh] w-full max-w-2xl">
+            <div className="px-modal-head justify-center [@media(max-height:660px)]:!py-1.5">
               <div className="inline-flex items-center gap-2 text-xs font-black">
                 <Award className="h-4 w-4 text-[var(--px-accent)]" />
                 <PixelUiIcon name="trophy" size={14} />
                 <span>解锁荣誉匾额：{book.trophyTitle}</span>
               </div>
             </div>
-            <div className="p-4 sm:p-6 [@media(max-height:460px)]:p-3">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
               <div className="text-center">
-                <h2 className="text-xl font-black text-[var(--px-badge-fg)] sm:text-2xl">
+                <h2 className="text-lg font-black text-[var(--px-badge-fg)] sm:text-2xl [@media(max-height:660px)]:text-lg">
                   {book.endingTitle}
                 </h2>
-                <p className="mt-1 text-xs font-semibold text-[var(--px-muted)] sm:text-sm">
+                <p className="mt-0.5 text-xs font-semibold text-[var(--px-muted)] sm:text-sm [@media(max-height:660px)]:text-xs">
                   {book.endingSubtitle}
                 </p>
 
-                {firstClearBonus && book.clearRewardCoins > 0 && (
-                  <div className="px-plate mt-2.5 inline-flex items-center gap-1 !py-1 !text-xs !text-emerald-300">
-                    <PixelUiIcon name="firework" size={13} />
-                    <span>首通大礼：已发放</span>
-                    <PixelUiIcon name="honey" size={12} />
-                    <span>+{book.clearRewardCoins} 蜜罐币！</span>
-                  </div>
-                )}
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 [@media(max-height:660px)]:mt-1.5">
+                  {firstClearBonus && book.clearRewardCoins > 0 && (
+                    <div className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                      <PixelUiIcon name="firework" size={13} />
+                      <span>首通大礼：已发放</span>
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>+{book.clearRewardCoins} 蜜罐币！</span>
+                    </div>
+                  )}
+                  {allDeaths.length > 0 && (
+                    <div
+                      className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[11px] ${
+                        remainingDeaths === 0 ? '!text-amber-300' : ''
+                      }`}
+                    >
+                      <PixelUiIcon name={remainingDeaths === 0 ? 'star' : 'skull'} size={11} />
+                      <span>
+                        {remainingDeaths === 0
+                          ? `★ 全死局分支 100% 收录 (${discoveredDeathIds.length}/${allDeaths.length})`
+                          : `✦ 还可选幕重玩补全 ${remainingDeaths} 个隐藏死局`}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div className="px-card mt-4 space-y-2.5 p-3.5 text-xs leading-relaxed sm:text-sm">
+              <div className="px-card mt-3 space-y-2 p-3 text-xs leading-relaxed sm:text-sm [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5 [@media(max-height:660px)]:text-xs [@media(max-height:660px)]:leading-snug">
                 {book.endingParagraphs.map((para, i) => (
                   <p key={i}>{para}</p>
                 ))}
               </div>
 
-              <div className="px-card mt-3 px-3.5 py-2.5 text-xs">
+              <div className="px-card mt-2.5 px-3 py-2 text-xs [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:px-2.5 [@media(max-height:660px)]:py-1.5">
                 <span className="inline-flex items-center gap-1 font-extrabold text-[var(--px-accent)]">
                   <PixelUiIcon name="sparkle" size={12} />
                   <span>副本系统终幕吐槽：</span>
@@ -1960,14 +2092,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 {book.endingSystemRoast}
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2 [@media(max-height:660px)]:mt-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
                     setShowDeathGallery(true);
                   }}
-                  className="px-btn !min-h-[36px] !px-4 !py-2 !text-xs sm:!text-sm"
+                  className="px-btn !min-h-[34px] !px-3.5 !py-1.5 !text-xs sm:!text-sm"
                 >
                   <Skull className="h-4 w-4 text-rose-300" />
                   死亡图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
@@ -1976,9 +2108,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
+                    setShowActDrawer(true);
+                  }}
+                  className="px-btn !min-h-[34px] !px-3.5 !py-1.5 !text-xs sm:!text-sm"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  {remainingDeaths > 0 ? '选幕补全分支' : '选幕重玩'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
                     setPhase('lobby');
                   }}
-                  className="px-btn !min-h-[36px] !px-4 !py-2 !text-xs sm:!text-sm"
+                  className="px-btn !min-h-[34px] !px-3.5 !py-1.5 !text-xs sm:!text-sm"
                 >
                   <RotateCcw className="h-4 w-4" />
                   剧场目录
@@ -1986,7 +2129,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <button
                   type="button"
                   onClick={onExit}
-                  className="px-btn px-btn-accent !min-h-[36px] !px-5 !py-2 !text-xs sm:!text-sm"
+                  className="px-btn px-btn-accent !min-h-[34px] !px-4 !py-1.5 !text-xs sm:!text-sm"
                 >
                   返回地标
                 </button>
@@ -1996,6 +2139,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </main>
 
         {renderDeathGalleryModal()}
+        {renderActDrawerModal()}
+        <StoryBacklogModal
+          open={showBacklog}
+          onClose={() => setShowBacklog(false)}
+          title={book.title}
+          entries={backlog.entries}
+          theme="warm"
+        />
       </div>
     );
   }
@@ -2032,7 +2183,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-[var(--px-fg)] select-none"
     >
       {/* Top Slim HUD Bar (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <header className="px-stage-header safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 px-2.5 sm:h-11 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 px-2.5 sm:h-11 sm:px-4 [@media(max-height:660px)]:h-9 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <span className="px-plate shrink-0">
             第 {actIndex + 1}/{book.acts.length} 幕
@@ -2160,14 +2311,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
       {/* Slim Dedicated System Roast / Walk Hint Strip ABOVE the 16:9 Stage (Desktop; hidden on mobile/compact fullscreen) */}
       {phase === 'playing' && (currentBeat?.systemNote || (actStep === 'walk' && currentAct?.walkObjective)) && (
-        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 sm:py-1.5 max-md:hidden [@media(max-height:540px)]:hidden">
+        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 sm:py-1.5 [@media(max-height:660px)]:py-0.5 max-md:hidden [@media(max-height:540px)]:hidden">
           {currentBeat?.systemNote ? (
-            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:460px)]:text-[10px]">
+            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:660px)]:text-[11px]">
               <PixelUiIcon name="sparkle" size={13} />
-              <span className="line-clamp-2 leading-snug sm:line-clamp-1">{currentBeat.systemNote}</span>
+              <span className="line-clamp-1 leading-snug">{currentBeat.systemNote}</span>
             </div>
           ) : (
-            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:460px)]:text-[10px]">
+            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:660px)]:text-[11px]">
               <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)] [@media(max-height:460px)]:h-3 [@media(max-height:460px)]:w-3" />
               <span className="line-clamp-1 leading-snug">{currentAct?.walkObjective?.hint}</span>
             </div>
@@ -2176,7 +2327,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       )}
 
       {/* Center 16:9 Stage Viewport — Fullscreen on Mobile/Compact, Crisp Framed 16:9 on Desktop */}
-      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
+      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 [@media(max-height:660px)]:py-0.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
           className="relative flex h-full w-full items-center justify-center"
           style={{ containerType: 'size' }}
@@ -2204,18 +2355,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             {/* Floating Pixel Speech Bubble — 100% Full Text Visible, Never Clipped! */}
             {phase === 'playing' && currentBeat && dialogueMode === 'bubble' && (() => {
               if (speakerAnchor) {
-                const leftPct = clamp((speakerAnchor.x / STAGE_W) * 100, 24, 76);
+                const leftPct = clamp((speakerAnchor.x / STAGE_W) * 100, 22, 78);
                 const bottomPct = clamp(
                   ((STAGE_H - (speakerAnchor.y - 96)) / STAGE_H) * 100,
-                  22,
-                  66
+                  20,
+                  62
                 );
                 const bubbleStyle: React.CSSProperties = {
                   left: `${leftPct}%`,
                   bottom: `${bottomPct}%`,
                   transform: `translateX(-${leftPct}%)`,
-                  maxWidth: 'min(340px, 66cqw)',
-                  minWidth: 'min(164px, 38cqw)',
+                  maxWidth: 'min(400px, 72cqw)',
+                  minWidth: 'min(180px, 40cqw)',
                 };
 
                 return (
@@ -2236,7 +2387,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       style={{
                         fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
                         lineHeight: 1.4,
-                        maxHeight: `min(46cqh, ${Math.max(24, 95 - bottomPct)}cqh)`,
+                        maxHeight: `min(48cqh, ${Math.max(26, 94 - bottomPct)}cqh)`,
                       }}
                     >
                       <div className="flex items-start gap-2.5">
@@ -2306,9 +2457,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   }}
                   style={{
                     left: '50%',
-                    top: '6%',
+                    top: '4%',
                     transform: 'translateX(-50%)',
-                    width: 'min(420px, 84cqw)',
+                    width: 'min(480px, 86cqw)',
                   }}
                   className="absolute z-25 cursor-pointer"
                   role="button"
@@ -2449,7 +2600,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向上移动"
               >
-                ▲
+                <ChevronUp className="h-4 w-4" />
               </button>
               <div />
               <button
@@ -2458,7 +2609,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向左移动"
               >
-                ◀
+                <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -2466,7 +2617,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向下移动"
               >
-                ▼
+                <ChevronDown className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -2474,7 +2625,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向右移动"
               >
-                ▶
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
@@ -2494,86 +2645,174 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           </>
         )}
 
-        {/* Dramatic Choice Overlay (uses full <main> viewport so 390x844 portrait & 844x390 landscape both display all options comfortably!) */}
-        {phase === 'playing' && actStep === 'choice' && currentAct && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-2.5 sm:p-4 [@media(max-height:460px)]:p-1.5">
-            <div className="px-modal max-h-full w-full max-w-xl">
-              <div className="px-modal-head">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
-                    抉择时刻
-                  </span>
-                  <h3 className="text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
-                    {currentAct.choicePrompt}
-                  </h3>
+        {/* Dramatic Choice Overlay (uses full <main> viewport so 1280×610, portrait & compact landscape display up to 4 options with zero bottom clipping!) */}
+        {phase === 'playing' && actStep === 'choice' && currentAct && (() => {
+          const actAlreadyPassed = bookCleared || actIndex < maxUnlockedAct;
+          const actDeathIds = currentAct.options
+            .filter((opt) => !opt.correct)
+            .map((opt) => opt.deathId ?? `act_${currentAct.id}_${opt.id}`);
+          const foundInActCount = actDeathIds.filter((id) => discoveredDeathIds.includes(id)).length;
+          const hasRewoundThisAct = foundInActCount > 0;
+          const maxShortcutKey = Math.min(4, currentAct.options.length);
+
+          return (
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-2 sm:p-3 [@media(max-height:660px)]:p-2 [@media(max-height:460px)]:p-1.5">
+              <div
+                data-no-fullscreen="true"
+                role="dialog"
+                aria-modal="true"
+                aria-label={currentAct.choicePrompt}
+                className="px-modal max-h-[min(100%,96dvh)] w-full max-w-xl"
+              >
+                <div className="px-modal-head [@media(max-height:660px)]:!py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
+                      抉择时刻
+                    </span>
+                    <h3 className="text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
+                      {currentAct.choicePrompt}
+                    </h3>
+                  </div>
+                  {currentAct.id === climaxSpec.actId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        horrorAudio.playLeverPull();
+                        setActiveMinigame(climaxSpec.gameId);
+                      }}
+                      className={`px-btn shrink-0 ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="sparkle" size={12} />
+                        <span>
+                          {climaxSolvedThisRun ? '重玩机关' : `${climaxSpec.shortBtnLabel} +25 蜜罐币`}
+                        </span>
+                      </span>
+                    </button>
+                  )}
                 </div>
-                {currentAct.id === climaxSpec.actId && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      horrorAudio.playLeverPull();
-                      setActiveMinigame(climaxSpec.gameId);
-                    }}
-                    className={`px-btn shrink-0 ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="sparkle" size={12} />
+
+                <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-3.5 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5 [@media(max-height:460px)]:space-y-1 [@media(max-height:460px)]:p-2">
+                  {currentAct.options.map((opt, idx) => {
+                    const optDeathId = !opt.correct
+                      ? (opt.deathId ?? `act_${currentAct.id}_${opt.id}`)
+                      : null;
+                    const isVisitedDeath = Boolean(
+                      optDeathId && discoveredDeathIds.includes(optDeathId)
+                    );
+                    const isKnownTrueRoute = actAlreadyPassed && opt.correct;
+                    const isUnexploredDeath = actAlreadyPassed && !opt.correct && !isVisitedDeath;
+                    const isNewBranchHint = !actAlreadyPassed && hasRewoundThisAct && !isVisitedDeath;
+
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectOption(opt)}
+                        className={`px-card group flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-all duration-100 hover:-translate-y-0.5 hover:border-[var(--px-accent)] hover:shadow-[3px_3px_0_0_var(--px-ink)] hover:brightness-105 focus-visible:-translate-y-0.5 focus-visible:border-[var(--px-accent)] focus-visible:ring-2 focus-visible:ring-[var(--px-accent)] focus-visible:outline-none active:translate-y-[1px] active:shadow-[1px_1px_0_0_var(--px-ink)] sm:px-3.5 sm:py-2 [@media(max-height:660px)]:min-h-[34px] [@media(max-height:660px)]:px-2.5 [@media(max-height:660px)]:py-1.5 ${
+                          isVisitedDeath ? 'opacity-80 hover:opacity-100' : ''
+                        }`}
+                      >
+                        <span className="px-plate flex !h-5 !w-5 shrink-0 items-center justify-center !p-0 !text-[11px] transition-colors group-hover:!bg-[var(--px-accent)] group-hover:!text-[var(--px-accent-fg)] group-focus-visible:!bg-[var(--px-accent)] group-focus-visible:!text-[var(--px-accent-fg)]">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-black text-[var(--px-fg)] sm:text-sm [@media(max-height:660px)]:text-xs">
+                              {opt.text}
+                            </span>
+                            {isVisitedDeath && (
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-rose-300">
+                                <PixelUiIcon name="skull" size={10} />
+                                <span>已收录死局</span>
+                              </span>
+                            )}
+                            {isKnownTrueRoute && (
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-emerald-300">
+                                <PixelUiIcon name="check" size={10} />
+                                <span>★ 真线已通</span>
+                              </span>
+                            )}
+                            {isUnexploredDeath && (
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-amber-300">
+                                <PixelUiIcon name="sparkle" size={10} />
+                                <span>✦ 未探索死局</span>
+                              </span>
+                            )}
+                            {isNewBranchHint && (
+                              <span className="px-plate inline-flex items-center gap-0.5 !px-1.5 !py-0.5 !text-[9.5px] !text-amber-200">
+                                <PixelUiIcon name="star" size={10} />
+                                <span>✦ 新分支</span>
+                              </span>
+                            )}
+                          </div>
+                          {opt.sublabel && (
+                            <div className="mt-0.5 text-[11px] leading-snug text-[var(--px-muted)] [@media(max-height:660px)]:text-[10.5px]">
+                              {opt.sublabel}
+                            </div>
+                          )}
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--px-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--px-accent)] group-focus-visible:translate-x-0.5 group-focus-visible:text-[var(--px-accent)]" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-[10px] font-bold text-[var(--px-muted)] [@media(max-height:460px)]:hidden">
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="keyboard" size={11} />
+                    <span>
+                      {maxShortcutKey > 1 ? `按 [1]-[${maxShortcutKey}] 快速抉择` : '按 [1] 确认抉择'} · [L] 剧情回放
+                    </span>
+                  </span>
+                  {actDeathIds.length > 0 && (
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <PixelUiIcon name={foundInActCount === actDeathIds.length ? 'star' : 'skull'} size={11} />
                       <span>
-                        {climaxSolvedThisRun ? '重玩机关' : `${climaxSpec.shortBtnLabel} +25 蜜罐币`}
+                        本幕死局 {foundInActCount}/{actDeathIds.length}
                       </span>
                     </span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-4 [@media(max-height:460px)]:space-y-1.5 [@media(max-height:460px)]:p-2.5">
-                {currentAct.options.map((opt, idx) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleSelectOption(opt)}
-                    className="px-card group flex min-h-[42px] w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 active:scale-[0.99] sm:min-h-0 sm:px-3.5 sm:py-2.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
-                  >
-                    <span className="px-plate mt-0.5 flex !h-5 !w-5 shrink-0 items-center justify-center !p-0 !text-[11px]">
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-black text-[var(--px-fg)] sm:text-sm [@media(max-height:460px)]:text-xs">{opt.text}</div>
-                      {opt.sublabel && (
-                        <div className="mt-0.5 text-[11px] text-[var(--px-muted)] [@media(max-height:460px)]:text-[10px]">{opt.sublabel}</div>
-                      )}
-                    </div>
-                  </button>
-                ))}
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Death Card Overlay (Reveals smoothly after 1.15s pixel gag, with [R] instant rewind!) */}
         {phase === 'death_gag' && activeDeath && deathCardReady && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-2.5 sm:p-4 [@media(max-height:460px)]:p-1.5">
-            <div className="px-modal max-h-full w-full max-w-lg">
-              <div className="px-modal-head flex-wrap">
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-2.5 sm:p-4 [@media(max-height:660px)]:p-2 [@media(max-height:460px)]:p-1.5">
+            <div
+              data-no-fullscreen="true"
+              role="dialog"
+              aria-modal="true"
+              aria-label={activeDeath.title}
+              className="px-modal max-h-[min(100%,96dvh)] w-full max-w-md"
+            >
+              <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-2">
                 <div className="flex items-center gap-2">
-                  <PixelUiIcon name="skull" size={18} />
-                  <h3 className="text-base font-black text-rose-200 sm:text-lg [@media(max-height:460px)]:text-sm">
+                  <PixelUiIcon name="skull" size={17} />
+                  <h3 className="text-sm font-black text-rose-200 sm:text-base [@media(max-height:460px)]:text-sm">
                     {activeDeath.title}
                   </h3>
                 </div>
-                {activeDeath.isNew && (
+                {activeDeath.isNew ? (
+                  <span className="px-plate !py-0.5 !text-[10px] !text-amber-300">
+                    ✦ NEW! 已收录至图鉴
+                  </span>
+                ) : (
                   <span className="px-plate !py-0.5 !text-[10px]">
-                    NEW! 已收录至死亡图鉴
+                    已收录死局
                   </span>
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 [@media(max-height:460px)]:p-2.5">
-                <p className="px-card p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 [@media(max-height:660px)]:p-3 [@media(max-height:460px)]:p-2.5">
+                <p className="px-card p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm [@media(max-height:660px)]:p-2.5 [@media(max-height:660px)]:text-xs">
                   {activeDeath.desc}
                 </p>
 
-                <div className="px-card mt-2.5 px-3 py-2 text-xs [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px]">
+                <div className="px-card mt-2 px-3 py-2 text-xs [@media(max-height:660px)]:mt-1.5 [@media(max-height:660px)]:px-2.5 [@media(max-height:660px)]:py-1.5 [@media(max-height:460px)]:text-[11px]">
                   <span className="inline-flex items-center gap-1 font-extrabold text-[var(--px-accent)]">
                     <PixelUiIcon name="sparkle" size={12} />
                     <span>副本系统毒舌评语：</span>
@@ -2581,24 +2820,24 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   {activeDeath.comment}
                 </div>
 
-                <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2 [@media(max-height:460px)]:mt-2">
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-2 [@media(max-height:660px)]:mt-2.5">
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
                       setShowDeathGallery(true);
                     }}
-                    className="px-btn !min-h-[34px] gap-1"
+                    className="px-btn !min-h-[32px] gap-1"
                   >
                     <PixelUiIcon name="skull" size={13} />
-                    <span>查看图鉴 ({discoveredDeathIds.length}/{allDeaths.length})</span>
+                    <span>图鉴 ({discoveredDeathIds.length}/{allDeaths.length})</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleRewindChoice}
-                    className="px-btn px-btn-accent !min-h-[34px] !px-4"
+                    className="px-btn px-btn-accent !min-h-[32px] !px-3.5"
                   >
-                    <RotateCcw className="h-4 w-4" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                     <span>时光倒流 · 重选本幕</span>
                     <span className="hidden text-[10px] font-extrabold opacity-75 sm:inline">[R]</span>
                   </button>
@@ -2898,7 +3137,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {phase === 'playing' && currentBeat && dialogueMode === 'bubble' && (
         <section
           onClick={advanceBeat}
-          className="px-stage-header safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 sm:h-10 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden"
+          className="px-stage-header safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 sm:h-10 sm:px-4 [@media(max-height:660px)]:h-9 max-md:hidden [@media(max-height:540px)]:hidden"
         >
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <span className="px-plate inline-flex min-w-0 items-center gap-1">
@@ -2951,63 +3190,74 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {phase === 'playing' && currentBeat && dialogueMode === 'footer' && (
         <section
           onClick={advanceBeat}
-          className="px-stage-header safe-pb shrink-0 cursor-pointer border-t-[3px] border-b-0 border-[var(--px-ink)] px-3 py-2 sm:px-5 sm:py-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
+          className="px-stage-header safe-pb shrink-0 cursor-pointer border-t-[3px] border-b-0 border-[var(--px-ink)] px-3 py-1.5 sm:px-5 sm:py-2 [@media(max-height:660px)]:py-1.5 max-md:hidden [@media(max-height:540px)]:hidden"
         >
-          <div className="mx-auto max-w-4xl">
-            <div className="mb-1 flex items-center justify-between gap-2 [@media(max-height:460px)]:mb-0.5">
-              <div className="px-plate inline-flex items-center gap-1">
-                <PixelUiIcon name="paw" size={12} />
-                <span>{currentBeat.speakerName}</span>
+          <div className="mx-auto flex max-w-4xl items-start gap-3">
+            {/* Omitting typedLength here avoids duplicate voice blips since the mobile footer portrait stays mounted */}
+            <StorySpeakerPortrait
+              speakerId={currentBeat.speakerId}
+              speakerName={currentBeat.speakerName}
+              dialogueText={fullBeatText}
+              isNarrator={!currentBeat.speakerId || currentBeat.speakerId === 'narrator'}
+              size="sm"
+              tone="amber"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center justify-between gap-2 [@media(max-height:660px)]:mb-0.5">
+                <div className="px-plate inline-flex items-center gap-1">
+                  <PixelUiIcon name="paw" size={12} />
+                  <span>{currentBeat.speakerName}</span>
+                </div>
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
+                    第 {beatIndex + 1}/{activeBeats.length} 句
+                  </span>
+                  <StoryBacklogTriggerButton
+                    count={backlog.count}
+                    onClick={() => setShowBacklog(true)}
+                    variant="warm"
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      soundEngine.playClick();
+                      setDialogueMode('bubble');
+                    }}
+                    title="切换为角色悬浮气泡模式"
+                    className="px-btn"
+                  >
+                    <PixelUiIcon name="notes" size={13} />
+                    <span className="hidden sm:inline">底栏模式</span>
+                    <span className="sm:hidden">底栏</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      advanceBeat();
+                    }}
+                    className="px-btn px-btn-accent"
+                  >
+                    {isTypewriterDone ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span>继续</span>
+                        <PixelUiIcon name="play" size={10} />
+                      </span>
+                    ) : (
+                      <span>显示全文</span>
+                    )}
+                    <span className="hidden text-[10px] opacity-75 sm:inline">[Space]</span>
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
-                  第 {beatIndex + 1}/{activeBeats.length} 句
-                </span>
-                <StoryBacklogTriggerButton
-                  count={backlog.count}
-                  onClick={() => setShowBacklog(true)}
-                  variant="warm"
-                />
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    soundEngine.playClick();
-                    setDialogueMode('bubble');
-                  }}
-                  title="切换为角色悬浮气泡模式"
-                  className="px-btn"
-                >
-                  <PixelUiIcon name="notes" size={13} />
-                  <span className="hidden sm:inline">底栏模式</span>
-                  <span className="sm:hidden">底栏</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    advanceBeat();
-                  }}
-                  className="px-btn px-btn-accent"
-                >
-                  {isTypewriterDone ? (
-                    <span className="inline-flex items-center gap-1">
-                      <span>继续</span>
-                      <PixelUiIcon name="play" size={10} />
-                    </span>
-                  ) : (
-                    <span>显示全文</span>
-                  )}
-                  <span className="hidden text-[10px] opacity-75 sm:inline">[Space]</span>
-                </button>
-              </div>
-            </div>
 
-            <div className="max-h-[6rem] min-h-[2.4rem] overflow-y-auto text-xs leading-relaxed text-[var(--px-head-fg)] sm:min-h-[2.8rem] sm:text-sm">
-              {fullBeatText.slice(0, typedChars)}
-              {!isTypewriterDone && (
-                <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[var(--px-accent)] align-middle" />
-              )}
+              <div className="max-h-[5.5rem] min-h-[2.2rem] overflow-y-auto text-xs leading-relaxed text-[var(--px-head-fg)] sm:min-h-[2.5rem] sm:text-sm [@media(max-height:660px)]:max-h-[4.4rem] [@media(max-height:660px)]:min-h-[2.1rem] [@media(max-height:660px)]:text-xs [@media(max-height:660px)]:leading-snug">
+                {fullBeatText.slice(0, typedChars)}
+                {!isTypewriterDone && (
+                  <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[var(--px-accent)] align-middle" />
+                )}
+              </div>
             </div>
           </div>
         </section>
