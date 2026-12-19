@@ -73,6 +73,20 @@ export type StoryMood =
   | 'action'
   | 'festival';
 
+export interface StoryCaseClue {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+}
+
+export interface StoryFollowUpBeat {
+  readonly speakerId?: string | null;
+  readonly speakerName: string;
+  readonly speakerTitle?: string;
+  readonly expression?: PortraitExpression;
+  readonly text: string;
+}
+
 export interface StoryChoice {
   readonly id: string;
   readonly label: string;
@@ -81,6 +95,25 @@ export interface StoryChoice {
   readonly replySpeakerTitle: string;
   readonly replyExpression?: PortraitExpression;
   readonly replyText: string;
+  /** Optional multi-beat follow-up exchange so decisive choices carry real dramatic weight */
+  readonly followUpBeats?: readonly StoryFollowUpBeat[];
+  /** Persistent narrative flags written into MainStorySaveState.storyFlags */
+  readonly setFlags?: readonly string[];
+  /** Optional contradiction/clue card recorded into the player's Case File */
+  readonly unlockClue?: StoryCaseClue;
+  /** Optional shift on the Truth vs Shelter multi-ending moral axis */
+  readonly stanceDelta?: {
+    readonly truth?: number;
+    readonly shelter?: number;
+  };
+  /** Optional character trust/friction shifts (e.g. { mingsu: +2, ramian: -1 }) */
+  readonly trustDelta?: Readonly<Record<string, number>>;
+  /** Brief consequence banner shown under top ribbon (e.g. "已记录证言矛盾 · 东东眼神躲闪") */
+  readonly consequenceTag?: string;
+  /** Marks a successful lie-exposure strike in a live Cross-Examination beat */
+  readonly isContradictionStrike?: boolean;
+  /** If true on a Cross-Examination miss, witness pushes back and player strikes again */
+  readonly retryOnMiss?: boolean;
 }
 
 export interface StoryBeat {
@@ -102,6 +135,14 @@ export interface StoryBeat {
   /** Supports `{player}` interpolation */
   readonly text: string;
   readonly choices?: readonly StoryChoice[];
+  /** Conditional branching: only play this beat if ALL required storyFlags are set */
+  readonly requireFlags?: readonly string[];
+  /** Conditional branching: skip this beat if ANY of these storyFlags are set */
+  readonly excludeFlags?: readonly string[];
+  /** Enables live Guardian-Tales Cross-Examination (举证对质) styling & contradiction mechanics */
+  readonly isCrossExam?: boolean;
+  /** Highlighted testimony line being challenged during Cross-Examination */
+  readonly testimonyQuote?: string;
 }
 
 // ---------------------------------------------------------------------------

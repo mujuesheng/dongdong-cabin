@@ -27,8 +27,10 @@ import { STORY_CAST_COMPENDIUM, STORY_CAST_MAP } from './storyArcs/loreCast';
 import { isStoryCutsceneActive } from './storyArcs/cutsceneStaging';
 import type {
   StoryBeat,
+  StoryCaseClue,
   StoryCastEntry,
   StoryChoice,
+  StoryFollowUpBeat,
   StoryGateRequirement,
   StoryMood,
   StoryQuestNode,
@@ -43,8 +45,10 @@ import type { WorldZone } from './world';
 
 export type {
   StoryBeat,
+  StoryCaseClue,
   StoryCastEntry,
   StoryChoice,
+  StoryFollowUpBeat,
   StoryGateRequirement,
   StoryMood,
   StoryQuestNode,
@@ -87,6 +91,17 @@ export interface MainStorySaveState {
   choices: Record<string, string>;
   metCharacterIds: string[];
   finaleTitleUnlocked: boolean;
+  /** Persistent narrative consequence flags unlocked by choices & cross-examinations */
+  storyFlags: string[];
+  /** Case-file contradiction clues discovered during story investigation */
+  collectedCaseClues: StoryCaseClue[];
+  /** Moral compass tracking Truth (直面残缺的真实) vs Shelter (续签温柔的谎言) for multi-ending routes */
+  stance: {
+    truth: number;
+    shelter: number;
+  };
+  /** Character trust/friction scores influenced by player stances & probing questions */
+  characterTrust: Record<string, number>;
   lastUpdatedAt: number;
 }
 
@@ -105,6 +120,10 @@ function createDefaultState(): MainStorySaveState {
     choices: {},
     metCharacterIds: [],
     finaleTitleUnlocked: false,
+    storyFlags: [],
+    collectedCaseClues: [],
+    stance: { truth: 0, shelter: 0 },
+    characterTrust: {},
     lastUpdatedAt: 0,
   };
 }
@@ -141,6 +160,10 @@ export function loadMainStoryState(): MainStorySaveState {
         choices: {},
         metCharacterIds: watchedActs.includes(0) ? ['dongdong', 'cuicuisha'] : [],
         finaleTitleUnlocked: finaleUnlocked,
+        storyFlags: [],
+        collectedCaseClues: [],
+        stance: { truth: 0, shelter: 0 },
+        characterTrust: {},
         lastUpdatedAt:
           typeof parsed.lastWatchedAt === 'number' ? parsed.lastWatchedAt : 0,
       };
@@ -198,6 +221,58 @@ export function loadMainStoryState(): MainStorySaveState {
     const finaleTitleUnlocked =
       Boolean(parsed.finaleTitleUnlocked) || completedNodeIds.includes('q06_6');
 
+    const storyFlags = Array.isArray(parsed.storyFlags)
+      ? Array.from(
+          new Set(
+            parsed.storyFlags.filter(
+              (f): f is string => typeof f === 'string' && f.trim().length > 0,
+            ),
+          ),
+        )
+      : [];
+
+    const collectedCaseClues: StoryCaseClue[] = [];
+    if (Array.isArray(parsed.collectedCaseClues)) {
+      const seenClue = new Set<string>();
+      for (const rawClue of parsed.collectedCaseClues) {
+        if (!rawClue || typeof rawClue !== 'object') continue;
+        const c = rawClue as Record<string, unknown>;
+        if (
+          typeof c.id === 'string' &&
+          typeof c.title === 'string' &&
+          typeof c.summary === 'string' &&
+          !seenClue.has(c.id)
+        ) {
+          seenClue.add(c.id);
+          collectedCaseClues.push({ id: c.id, title: c.title, summary: c.summary });
+        }
+      }
+    }
+
+    const rawStance =
+      parsed.stance && typeof parsed.stance === 'object'
+        ? (parsed.stance as Record<string, unknown>)
+        : {};
+    const stance = {
+      truth:
+        typeof rawStance.truth === 'number' && Number.isFinite(rawStance.truth)
+          ? rawStance.truth
+          : 0,
+      shelter:
+        typeof rawStance.shelter === 'number' && Number.isFinite(rawStance.shelter)
+          ? rawStance.shelter
+          : 0,
+    };
+
+    const characterTrust: Record<string, number> = {};
+    if (parsed.characterTrust && typeof parsed.characterTrust === 'object') {
+      for (const [k, v] of Object.entries(parsed.characterTrust as Record<string, unknown>)) {
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          characterTrust[k] = v;
+        }
+      }
+    }
+
     const state: MainStorySaveState = {
       version: 2,
       completedNodeIds,
@@ -205,6 +280,10 @@ export function loadMainStoryState(): MainStorySaveState {
       choices,
       metCharacterIds: Array.from(metSet),
       finaleTitleUnlocked,
+      storyFlags,
+      collectedCaseClues,
+      stance,
+      characterTrust,
       lastUpdatedAt:
         typeof parsed.lastUpdatedAt === 'number' && Number.isFinite(parsed.lastUpdatedAt)
           ? parsed.lastUpdatedAt
@@ -244,6 +323,78 @@ export function getStoryRegionArc(regionId: StoryRegionId): StoryRegionArcDef {
 export function formatStoryLine(raw: string, playerName?: string | null): string {
   const safeName = (playerName ?? '').trim() || '新旅人';
   return raw.replace(/\{player\}/g, safeName);
+}
+
+/** Evaluates conditional branching (`requireFlags` / `excludeFlags`) against current save state */
+export function matchesStoryBeatFlags(
+  beat: StoryBeat,
+  state?: MainStorySaveState,
+): boolean {
+  const s = state ?? loadMainStoryState();
+  const flags = new Set(s.storyFlags);
+  if (beat.requireFlags && beat.requireFlags.length > 0) {
+    for (const req of beat.requireFlags) {
+      if (!flags.has(req)) return false;
+    }
+  }
+  if (beat.excludeFlags && beat.excludeFlags.length > 0) {
+    for (const exc of beat.excludeFlags) {
+      if (flags.has(exc)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Persists a player choice's real narrative consequences immediately (storyFlags,
+ * Case File contradiction clue, Truth vs Shelter stance delta, and character trust shifts).
+ * Idempotent per choice id so replaying an act never inflates stance/trust scores!
+ */
+export function recordStoryChoiceOutcome(
+  nodeId: StoryQuestNodeId,
+  choice: StoryChoice,
+): MainStorySaveState {
+  const cur = loadMainStoryState();
+  const choiceRecordKey = `${nodeId}:${choice.id}`;
+  const alreadyRecorded = cur.choices[choiceRecordKey] === choice.id;
+
+  const nextFlags = new Set(cur.storyFlags);
+  if (choice.setFlags) {
+    for (const f of choice.setFlags) {
+      if (f.trim()) nextFlags.add(f.trim());
+    }
+  }
+
+  const nextClues = [...cur.collectedCaseClues];
+  if (choice.unlockClue && !nextClues.some((c) => c.id === choice.unlockClue!.id)) {
+    nextClues.push(choice.unlockClue);
+  }
+
+  const nextStance = { ...cur.stance };
+  const nextTrust = { ...cur.characterTrust };
+  if (!alreadyRecorded) {
+    if (choice.stanceDelta?.truth) nextStance.truth += choice.stanceDelta.truth;
+    if (choice.stanceDelta?.shelter) nextStance.shelter += choice.stanceDelta.shelter;
+    if (choice.trustDelta) {
+      for (const [charId, delta] of Object.entries(choice.trustDelta)) {
+        nextTrust[charId] = (nextTrust[charId] ?? 0) + delta;
+      }
+    }
+  }
+
+  return saveMainStoryState({
+    ...cur,
+    choices: {
+      ...cur.choices,
+      [nodeId]: choice.id,
+      [choiceRecordKey]: choice.id,
+    },
+    storyFlags: Array.from(nextFlags),
+    collectedCaseClues: nextClues,
+    stance: nextStance,
+    characterTrust: nextTrust,
+    lastUpdatedAt: Date.now(),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -534,6 +685,7 @@ export function completeStoryNode(
   );
 
   const nextState = saveMainStoryState({
+    ...prev,
     version: 2,
     completedNodeIds: orderedCompleted,
     rewardedNodeIds: orderedRewarded,
@@ -589,12 +741,12 @@ export interface StoryWorldSpotDef {
  */
 export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorldSpotDef>> = {
   // Region 1: 福瑞绒谷
-  q01_1: { x: 356, y: 274, shortLabel: '庭院风铃 · 东东' },
-  q01_2: { x: 224, y: 296, shortLabel: '农场田埂 · 麦兜' },
-  q01_3: { x: 438, y: 262, shortLabel: '鱼塘栈道 · 老木' },
-  q01_4: { x: 446, y: 312, shortLabel: '樱花温泉 · 红叶' },
-  q01_5: { x: 316, y: 292, shortLabel: '停摆站台 · 崔铭哲' },
-  q01_6: { x: 344, y: 288, shortLabel: 'K404 列车站台' },
+  q01_1: { x: 356, y: 274, shortLabel: '小屋庭院 · 东东' },
+  q01_2: { x: 224, y: 296, shortLabel: '像素农场 · 麦兜' },
+  q01_3: { x: 438, y: 262, shortLabel: '绒溪鱼塘 · 老木' },
+  q01_4: { x: 446, y: 312, shortLabel: '樱花温泉 · 凌巽' },
+  q01_5: { x: 316, y: 292, shortLabel: '森林车站 · 崔铭哲' },
+  q01_6: { x: 344, y: 288, shortLabel: 'K404 启程站台' },
   // Region 2: 潮汐灯塔海滨镇
   q02_1: { x: 492, y: 266, shortLabel: '浪花小馆 · 阿浪' },
   q02_2: { x: 306, y: 286, shortLabel: '潮汐滩 · 海难线索' },

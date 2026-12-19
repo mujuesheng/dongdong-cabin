@@ -5,6 +5,8 @@ import {
   formatStoryLine,
   getStoryNodeById,
   getStoryRegionArc,
+  matchesStoryBeatFlags,
+  recordStoryChoiceOutcome,
   STORY_NODE_WORLD_SPOTS,
   triggerMainStoryWayfindZone,
   type CompleteStoryNodeResult,
@@ -64,6 +66,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const [beatIndex, setBeatIndex] = useState(0);
   const [activeReply, setActiveReply] = useState<StoryChoice | null>(null);
+  const [replyFollowUpIdx, setReplyFollowUpIdx] = useState(-1);
+  const [consequenceToast, setConsequenceToast] = useState<{
+    text: string;
+    tone: 'strike' | 'note';
+  } | null>(null);
   const [chosenId, setChosenId] = useState<string | undefined>(undefined);
   const [revealSignal, setRevealSignal] = useState(0);
   const [isTyping, setIsTyping] = useState(false);
@@ -82,10 +89,23 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   // Track a stable speaker-slot side so multi-character exchanges bounce naturally left/right in-world
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
 
+  const findNextEligibleBeatIndex = useCallback(
+    (startIdx: number): number => {
+      for (let i = Math.max(0, startIdx); i < node.beats.length; i++) {
+        if (matchesStoryBeatFlags(node.beats[i])) return i;
+      }
+      return -1;
+    },
+    [node.beats],
+  );
+
   useEffect(() => {
     if (!open) return;
-    setBeatIndex(0);
+    const firstIdx = findNextEligibleBeatIndex(0);
+    setBeatIndex(firstIdx >= 0 ? firstIdx : 0);
     setActiveReply(null);
+    setReplyFollowUpIdx(-1);
+    setConsequenceToast(null);
     setChosenId(undefined);
     setRevealSignal(0);
     setPuzzleOpen(false);
@@ -97,7 +117,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
-  }, [open, nodeId, backlog.clearEntries]);
+  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex]);
+
+  useEffect(() => {
+    if (!consequenceToast) return;
+    const timer = window.setTimeout(() => setConsequenceToast(null), 3800);
+    return () => window.clearTimeout(timer);
+  }, [consequenceToast]);
 
   const finished = completionResult !== null;
   const isGrandFinale = node.id === 'q06_6';
@@ -105,22 +131,39 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     ? (node.puzzleTriggerBeatIndex ?? Math.max(1, Math.floor(node.beats.length * 0.55)))
     : -1;
   const currentBeat = node.beats[Math.min(beatIndex, node.beats.length - 1)];
+  const activeFollowUp =
+    activeReply && replyFollowUpIdx >= 0 && activeReply.followUpBeats
+      ? (activeReply.followUpBeats[replyFollowUpIdx] ?? null)
+      : null;
 
-  const activeSpeakerId: string | null = activeReply
-    ? activeReply.replySpeakerId
-    : (currentBeat?.speakerId ?? null);
-  const activeSpeakerName = activeReply
-    ? activeReply.replySpeakerName
-    : (currentBeat?.speakerName ?? '星轨纪事');
-  const activeSpeakerTitle = activeReply
-    ? activeReply.replySpeakerTitle
-    : currentBeat?.speakerTitle;
-  const activeExpression: PortraitExpression | undefined = activeReply
-    ? activeReply.replyExpression
-    : currentBeat?.expression;
+  const activeSpeakerId: string | null = activeFollowUp
+    ? (activeFollowUp.speakerId ?? null)
+    : activeReply
+      ? activeReply.replySpeakerId
+      : (currentBeat?.speakerId ?? null);
+  const activeSpeakerName = activeFollowUp
+    ? activeFollowUp.speakerName
+    : activeReply
+      ? activeReply.replySpeakerName
+      : (currentBeat?.speakerName ?? '404 档案记录');
+  const activeSpeakerTitle = activeFollowUp
+    ? activeFollowUp.speakerTitle
+    : activeReply
+      ? activeReply.replySpeakerTitle
+      : currentBeat?.speakerTitle;
+  const activeExpression: PortraitExpression | undefined = activeFollowUp
+    ? activeFollowUp.expression
+    : activeReply
+      ? activeReply.replyExpression
+      : currentBeat?.expression;
   const isNarratorBeat = !activeSpeakerId;
+  const isCrossExamBeat = Boolean(!activeReply && currentBeat?.isCrossExam);
 
-  const rawText = activeReply ? activeReply.replyText : (currentBeat?.text ?? '');
+  const rawText = activeFollowUp
+    ? activeFollowUp.text
+    : activeReply
+      ? activeReply.replyText
+      : (currentBeat?.text ?? '');
   const formattedText = useMemo(
     () => formatStoryLine(rawText, playerName),
     [rawText, playerName],
@@ -148,6 +191,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       if (beat.choices) {
         for (const ch of beat.choices) {
           add(ch.replySpeakerId, ch.replySpeakerName);
+          if (ch.followUpBeats) {
+            for (const fb of ch.followUpBeats) {
+              add(fb.speakerId, fb.speakerName);
+            }
+          }
         }
       }
     }
@@ -271,19 +319,47 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
-      soundEngine.playClick();
-      setChosenId(choice.id);
+      if (choice.isContradictionStrike) {
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playClick();
+      }
+      if (!choice.retryOnMiss) {
+        setChosenId(choice.id);
+        recordStoryChoiceOutcome(node.id, choice);
+      }
+      if (choice.consequenceTag) {
+        setConsequenceToast({
+          text: choice.consequenceTag,
+          tone: choice.isContradictionStrike ? 'strike' : 'note',
+        });
+      }
       backlog.pushEntry({
         speaker: playerName || '你',
         speakerId: null,
-        text: `「${choice.label}」`,
+        text: choice.isContradictionStrike
+          ? `【指证矛盾】「${choice.label}」`
+          : `「${choice.label}」`,
         chapter: `${regionArc.regionName} · ${node.title}`,
-        tag: 'choice',
+        tag: choice.isContradictionStrike ? 'clue' : 'choice',
       });
       setActiveReply(choice);
+      setReplyFollowUpIdx(-1);
       setRevealSignal(0);
     },
-    [regionArc.regionName, node.title, backlog, playerName],
+    [regionArc.regionName, node.id, node.title, backlog, playerName],
+  );
+
+  const advanceToNextBeatOrFinish = useCallback(
+    (fromIdx: number) => {
+      const nextIdx = findNextEligibleBeatIndex(fromIdx);
+      if (nextIdx < 0) {
+        finalizeNode();
+      } else {
+        setBeatIndex(nextIdx);
+      }
+    },
+    [findNextEligibleBeatIndex, finalizeNode],
   );
 
   const handleAdvance = useCallback(() => {
@@ -295,17 +371,26 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     }
     if (waitingForChoice) return;
     if (activeReply) {
+      const followUps = activeReply.followUpBeats ?? [];
+      if (replyFollowUpIdx + 1 < followUps.length) {
+        soundEngine.playPageTurn();
+        setReplyFollowUpIdx((i) => i + 1);
+        setRevealSignal(0);
+        return;
+      }
+      const shouldRetry = Boolean(activeReply.retryOnMiss);
       soundEngine.playPageTurn();
       setActiveReply(null);
+      setReplyFollowUpIdx(-1);
+      if (shouldRetry) {
+        // Witness pushed back on wrong strike — return immediately to the Cross-Examination choices
+        return;
+      }
       if (node.puzzle && !puzzleSolved && beatIndex === puzzleTriggerIndex) {
         setPuzzleOpen(true);
         return;
       }
-      if (beatIndex + 1 >= node.beats.length) {
-        finalizeNode();
-      } else {
-        setBeatIndex((idx) => idx + 1);
-      }
+      advanceToNextBeatOrFinish(beatIndex + 1);
       return;
     }
     if (node.puzzle && !puzzleSolved && beatIndex === puzzleTriggerIndex) {
@@ -314,11 +399,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       return;
     }
     soundEngine.playPageTurn();
-    if (beatIndex + 1 >= node.beats.length) {
-      finalizeNode();
-    } else {
-      setBeatIndex((idx) => idx + 1);
-    }
+    advanceToNextBeatOrFinish(beatIndex + 1);
   }, [
     finished,
     backlogOpen,
@@ -326,12 +407,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     isTyping,
     waitingForChoice,
     activeReply,
+    replyFollowUpIdx,
     node.puzzle,
     puzzleSolved,
     puzzleTriggerIndex,
     beatIndex,
-    node.beats.length,
-    finalizeNode,
+    advanceToNextBeatOrFinish,
   ]);
 
   const handlePuzzleSolved = useCallback(() => {
@@ -346,16 +427,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       chapter: `${regionArc.regionName} · ${node.title}`,
       tag: 'clue',
     });
-    if (beatIndex + 1 >= node.beats.length) {
-      finalizeNode();
-    } else {
-      setBeatIndex((idx) => idx + 1);
-    }
+    advanceToNextBeatOrFinish(beatIndex + 1);
   }, [
+    advanceToNextBeatOrFinish,
     backlog,
     beatIndex,
-    finalizeNode,
-    node.beats.length,
     node.puzzle,
     node.title,
     regionArc.regionName,
@@ -494,8 +570,27 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         </button>
       </div>
 
+      {/* Persistent Choice Consequence Toast (Telltale / Detective Case Note feedback) */}
+      {consequenceToast && !finished && !puzzleOpen && (
+        <div className="pointer-events-none fixed top-11 left-1/2 z-30 -translate-x-1/2 px-3">
+          <div
+            className={`inline-flex items-center gap-1.5 border-2 px-3 py-1 text-[11px] font-black shadow-[3px_3px_0_rgba(8,5,3,0.78)] ${
+              consequenceToast.tone === 'strike'
+                ? 'border-[#fde047] bg-[#7f1d1d]/95 text-[#fef9c3]'
+                : 'border-[#f59e0b] bg-[#1c130d]/92 text-[#fde68a]'
+            }`}
+          >
+            <PixelUiIcon
+              name={consequenceToast.tone === 'strike' ? 'sparkle' : 'book'}
+              size={11}
+            />
+            <span>{consequenceToast.text}</span>
+          </div>
+        </div>
+      )}
+
       {/* Optional Dramatic Intertitle Banner (flashbacks / plot twists) */}
-      {!finished && !puzzleOpen && chapterBanner && (
+      {!finished && !puzzleOpen && chapterBanner && !consequenceToast && (
         <div className="pointer-events-none fixed top-12 left-1/2 z-20 -translate-x-1/2 px-3">
           <div className="inline-flex items-center gap-2 border-y-2 border-[#facc15]/85 bg-[#120b06]/85 px-4 py-1 text-xs font-black tracking-widest text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
             <PixelUiIcon name="sparkle" size={11} />
@@ -685,11 +780,27 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         >
           <div
             className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
-              isNarratorBeat
-                ? 'border-amber-400/80 bg-[#0b182c]/94 text-amber-50'
-                : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+              isCrossExamBeat
+                ? 'border-[#dc2626] bg-[#fff7ed]/98 text-[#29170a]'
+                : isNarratorBeat
+                  ? 'border-amber-400/80 bg-[#0b182c]/94 text-amber-50'
+                  : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
             }`}
           >
+            {isCrossExamBeat && (
+              <div className="mb-2 flex items-center justify-between gap-2 border-b-2 border-[#dc2626]/40 bg-[#7f1d1d] px-2 py-1 text-[10px] font-black tracking-wide text-[#fef08a]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sparkle" size={10} />
+                  <span>举证对质 · 指出证言矛盾</span>
+                </span>
+                <span className="text-[#fecaca]">选错将被对方反驳</span>
+              </div>
+            )}
+            {isCrossExamBeat && currentBeat.testimonyQuote && (
+              <div className="mb-2 border-l-4 border-[#b91c1c] bg-[#fef2f2] px-2.5 py-1 text-[11px] font-black text-[#7f1d1d]">
+                「{currentBeat.testimonyQuote}」
+              </div>
+            )}
             <div className="flex items-start gap-2.5">
               <StorySpeakerPortrait
                 speakerId={activeSpeakerId ?? undefined}
