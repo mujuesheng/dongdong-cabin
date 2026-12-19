@@ -1,10 +1,10 @@
 /**
  * Cozy Stardew / Animal Crossing-style Pixel Flower Hybridization & Botanical Codex
- * for 《东东的小屋》 — 🌺 阳光花房·像素植物杂交与花束图鉴工坊.
+ * for 《东东的小屋》 — 阳光花房·像素植物杂交与花束图鉴工坊.
  *
  * Persists greenhouse state in `localStorage` under `dongdong_flower_garden_v1`
  * and integrates directly with:
- *  - Unified Town Honey Coin wallet (`🍯 蜜罐币`) from `./townEconomy`
+ *  - Unified Town Honey Coin wallet (`蜜罐币`) from `./townEconomy`
  *  - Pet Affection & Bonding XP progression from `./petBonding`
  */
 
@@ -53,7 +53,7 @@ export interface FlowerSpeciesDef {
   readonly rarity: RarityTier;
   /** True for the 4 base seeds always purchasable in the seed drawer. */
   readonly isBaseSeed: boolean;
-  /** Seed cost for base seeds (0–5 🍯), or replant cutting cost once a hybrid is discovered. */
+  /** Seed cost for base seeds (0–5 蜂蜜币), or replant cutting cost once a hybrid is discovered. */
   readonly seedCost: number;
   /** Honey Coin value when sold as a fresh bouquet. */
   readonly sellCoins: number;
@@ -161,12 +161,32 @@ export interface HarvestPotResult {
   message: string;
 }
 
+export interface WaterAllPotsResult {
+  readonly ok: boolean;
+  readonly state: FlowerGardenState;
+  readonly wateredCount: number;
+  readonly newlyBloomedCount: number;
+  readonly wateredPotIndices: number[];
+  readonly message: string;
+}
+
+export interface HarvestAllBloomingResult {
+  readonly ok: boolean;
+  readonly state: FlowerGardenState;
+  readonly harvestedCount: number;
+  readonly totalCoins: number;
+  readonly hybridCount: number;
+  readonly coinsTotal: number;
+  readonly harvestedPotIndices: number[];
+  readonly message: string;
+}
+
 // ---------------------------------------------------------------------------
 // 2. 12 Collectible Pixel Flowers (FLOWER_SPECIES)
 // ---------------------------------------------------------------------------
 
 export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
-  // ---- Base Seeds (4, common, seedCost 0–5 🍯) ----
+  // ---- Base Seeds (4, common, seedCost 0–5 蜂蜜币) ----
   {
     id: 'tulip_red',
     name: '绯红郁金香',
@@ -244,7 +264,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     glowColor: '#e2e8f0',
   },
 
-  // ---- Rare Hybrids (4, rare, sell 24–32 🍯) ----
+  // ---- Rare Hybrids (4, rare, sell 24–32 蜂蜜币) ----
   {
     id: 'sakura_lotus',
     name: '樱花雪莲',
@@ -322,7 +342,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     glowColor: '#34d399',
   },
 
-  // ---- Epic Hybrids (2, epic, sell 55–68 🍯) ----
+  // ---- Epic Hybrids (2, epic, sell 55–68 蜂蜜币) ----
   {
     id: 'night_rose',
     name: '暗夜星玫瑰',
@@ -362,7 +382,7 @@ export const FLOWER_SPECIES: readonly FlowerSpeciesDef[] = [
     glowColor: '#22d3ee',
   },
 
-  // ---- Legendary Hybrids (2, legendary, sell 110–140 🍯) ----
+  // ---- Legendary Hybrids (2, legendary, sell 110–140 蜂蜜币) ----
   {
     id: 'rainbow_glass',
     name: '彩虹琉璃花',
@@ -582,7 +602,7 @@ export function previewCrossPollination(
   const isAlreadyDiscovered = discovered.includes(resolved.species.id);
   const hintText = resolved.isExactHybrid
     ? isAlreadyDiscovered
-      ? `已知杂交配方：${resolved.species.emoji} ${resolved.species.name}`
+      ? `已知杂交配方：✦ ${resolved.species.name}`
       : '检测到隐藏杂交共鸣！立即授粉解锁全新稀有花卉！'
     : resolved.note;
 
@@ -869,8 +889,47 @@ export function plantFlowerInPot(
     coinsLeft,
     isNewDiscovery,
     message: isNewDiscovery
-      ? `在 ${potIdx + 1} 号盆播下新图鉴「${species.emoji} ${species.name}」花芽！记得浇水促花哦～`
-      : `在 ${potIdx + 1} 号盆种下了「${species.emoji} ${species.name}」花芽！`,
+      ? `在 ${potIdx + 1} 号盆播下新图鉴「${species.name}」花芽！记得浇水促花哦～`
+      : `在 ${potIdx + 1} 号盆种下了「${species.name}」花芽！`,
+  };
+}
+
+function isPotWaterableForGrowth(pot: FlowerPot): boolean {
+  return (
+    pot.speciesId !== null &&
+    getFlowerSpeciesById(pot.speciesId) !== undefined &&
+    pot.stage > 0 &&
+    pot.stage < 3
+  );
+}
+
+function advancePotWaterStep(
+  pot: FlowerPot,
+  now: number
+): {
+  nextPot: FlowerPot;
+  prevStage: FlowerStage;
+  nextStage: FlowerStage;
+  justBloomed: boolean;
+  refreshedSparkle: boolean;
+} {
+  const prevStage = pot.stage;
+  const refreshedSparkle = prevStage === 3;
+  const nextStage: FlowerStage =
+    prevStage < 3 ? ((prevStage + 1) as FlowerStage) : 3;
+  const justBloomed = prevStage < 3 && nextStage === 3;
+
+  return {
+    nextPot: {
+      ...pot,
+      stage: nextStage,
+      lastWateredAt: now,
+      sparkleTick: pot.sparkleTick + 1,
+    },
+    prevStage,
+    nextStage,
+    justBloomed,
+    refreshedSparkle,
   };
 }
 
@@ -909,21 +968,10 @@ export function waterFlowerPot(potIdx: number): WaterPotResult {
     };
   }
 
-  const prevStage = pot.stage;
-  const refreshedSparkle = prevStage === 3;
-  const nextStage: FlowerStage =
-    prevStage < 3 ? ((prevStage + 1) as FlowerStage) : 3;
-  const justBloomed = prevStage < 3 && nextStage === 3;
+  const step = advancePotWaterStep(pot, Date.now());
 
   const nextPots = state.pots.map((p, idx) =>
-    idx === potIdx
-      ? {
-          ...p,
-          stage: nextStage,
-          lastWateredAt: Date.now(),
-          sparkleTick: p.sparkleTick + 1,
-        }
-      : p
+    idx === potIdx ? step.nextPot : p
   );
 
   const nextState = saveFlowerGarden({
@@ -931,20 +979,73 @@ export function waterFlowerPot(potIdx: number): WaterPotResult {
     pots: nextPots,
   });
 
-  const message = justBloomed
-    ? `哇！${potIdx + 1} 号盆的「${species.emoji} ${species.name}」绚丽盛放啦！可以杂交或扎花束！`
-    : refreshedSparkle
-      ? `给盛放的「${species.emoji} ${species.name}」喷上了清凉晨雾，花瓣更加闪耀啦！`
-      : `细心浇水后，「${species.emoji} ${species.name}」已长成饱满含苞状态！`;
+  const message = step.justBloomed
+    ? `哇！${potIdx + 1} 号盆的「${species.name}」绚丽盛放啦！可以杂交或扎花束！`
+    : step.refreshedSparkle
+      ? `给盛放的「${species.name}」喷上了清凉晨雾，花瓣更加闪耀啦！`
+      : `细心浇水后，「${species.name}」已长成饱满含苞状态！`;
 
   return {
     ok: true,
     state: nextState,
     species,
-    prevStage,
-    nextStage,
-    justBloomed,
-    refreshedSparkle,
+    prevStage: step.prevStage,
+    nextStage: step.nextStage,
+    justBloomed: step.justBloomed,
+    refreshedSparkle: step.refreshedSparkle,
+    message,
+  };
+}
+
+/**
+ * Batch-waters every planted pot currently eligible for growth watering (`stage` 1 or 2).
+ * Reuses the exact stage-advance & storage logic as `waterFlowerPot`.
+ */
+export function waterAllFlowerPots(): WaterAllPotsResult {
+  const state = loadFlowerGarden();
+  const now = Date.now();
+  let wateredCount = 0;
+  let newlyBloomedCount = 0;
+  const wateredPotIndices: number[] = [];
+
+  const nextPots = state.pots.map((pot, idx) => {
+    if (!isPotWaterableForGrowth(pot)) return pot;
+    const step = advancePotWaterStep(pot, now);
+    wateredCount += 1;
+    if (step.justBloomed) {
+      newlyBloomedCount += 1;
+    }
+    wateredPotIndices.push(idx);
+    return step.nextPot;
+  });
+
+  if (wateredCount === 0) {
+    return {
+      ok: false,
+      state,
+      wateredCount: 0,
+      newlyBloomedCount: 0,
+      wateredPotIndices: [],
+      message: '当前没有需要浇水催花的幼苗或花苞哦！',
+    };
+  }
+
+  const nextState = saveFlowerGarden({
+    ...state,
+    pots: nextPots,
+  });
+
+  const message =
+    newlyBloomedCount > 0
+      ? `已为 ${wateredCount} 盆花卉一键浇水，其中 ${newlyBloomedCount} 盆绚丽盛放！`
+      : `已为 ${wateredCount} 盆花卉一键浇水，花芽都在茁壮成长！`;
+
+  return {
+    ok: true,
+    state: nextState,
+    wateredCount,
+    newlyBloomedCount,
+    wateredPotIndices,
     message,
   };
 }
@@ -1124,8 +1225,8 @@ export function crossPollinatePots(
     discoveryBonusCoins,
     coinsLeft,
     message: isNew
-      ? `杂交奇迹！首次育出「${resultSpecies.emoji} ${resultSpecies.name}」！${locationMsg}${bonusMsg}`
-      : `花粉杂交成功！获得「${resultSpecies.emoji} ${resultSpecies.name}」，${locationMsg}`,
+      ? `杂交奇迹！首次育出「${resultSpecies.name}」！${locationMsg}${bonusMsg}`
+      : `花粉杂交成功！获得「${resultSpecies.name}」，${locationMsg}`,
   };
 }
 
@@ -1232,7 +1333,7 @@ export function harvestFlowerPot(
       petNewLevel: petState.level,
       petLevelUpGiftCoins: 0,
       petTitle: getPetLevelInfo(petState.xp).title,
-      message: `精心扎好「${species.emoji} ${species.name}」花束售出，赚得 +${coinsEarned} 蜂蜜币！`,
+      message: `精心扎好「${species.name}」花束售出，赚得 +${coinsEarned} 蜂蜜币！`,
     };
   }
 
@@ -1280,8 +1381,8 @@ export function harvestFlowerPot(
     petLevelUpGiftCoins,
     petTitle: afterInfo.title,
     message: petLeveledUp
-      ? ` 萌宠收到「${species.emoji} ${species.name}」花束开心转圈！好感 +${species.petXp} XP，升至 Lv.${afterInfo.level}「${afterInfo.title}」！（附赠 +${totalCoinsEarned} 蜂蜜币）`
-      : ` 萌宠嗅着「${species.emoji} ${species.name}」花束蹭了蹭你！好感 +${species.petXp} XP，并叼回 +${petThankCoins} 蜂蜜币 幸运币！`,
+      ? `萌宠收到「${species.name}」花束开心转圈！好感 +${species.petXp} XP，升至 Lv.${afterInfo.level}「${afterInfo.title}」！（附赠 +${totalCoinsEarned} 蜂蜜币）`
+      : `萌宠嗅着「${species.name}」花束蹭了蹭你！好感 +${species.petXp} XP，并叼回 +${petThankCoins} 蜂蜜币！`,
   };
 }
 
@@ -1347,6 +1448,74 @@ export function harvestFlowerPotForFriend(
     isFavorite: giftRes.isFavorite,
     xpGained: giftRes.xpGained,
     message: giftRes.reply,
+  };
+}
+
+/**
+ * Batch-harvests all currently blooming pots (`stage === 3`) and sells them as fresh bouquets
+ * for Honey Coins, updating discovered species, harvested counts, bouquetsCrafted, and town wallet.
+ */
+export function harvestAllBloomingPots(): HarvestAllBloomingResult {
+  const state = loadFlowerGarden();
+  const currentCoins = getTownHoneyCoins();
+  let harvestedCount = 0;
+  let totalCoins = 0;
+  let hybridCount = 0;
+  const harvestedPotIndices: number[] = [];
+
+  const discoveredSet = new Set<string>(state.discovered);
+  const nextHarvested: Record<string, number> = { ...state.harvested };
+
+  const nextPots = state.pots.map((pot, idx) => {
+    const species = getFlowerSpeciesById(pot.speciesId);
+    if (!species || pot.stage !== 3) return pot;
+
+    harvestedCount += 1;
+    totalCoins += species.sellCoins;
+    if (!species.isBaseSeed) {
+      hybridCount += 1;
+    }
+    harvestedPotIndices.push(idx);
+    discoveredSet.add(species.id);
+    nextHarvested[species.id] = (nextHarvested[species.id] ?? 0) + 1;
+    return createEmptyPot(idx);
+  });
+
+  if (harvestedCount === 0) {
+    return {
+      ok: false,
+      state,
+      harvestedCount: 0,
+      totalCoins: 0,
+      hybridCount: 0,
+      coinsTotal: currentCoins,
+      harvestedPotIndices: [],
+      message: '目前还没有盛放的花卉可供一键收获哦！',
+    };
+  }
+
+  const nextState = saveFlowerGarden({
+    pots: nextPots,
+    discovered: Array.from(discoveredSet),
+    bouquetsCrafted: state.bouquetsCrafted + harvestedCount,
+    harvested: nextHarvested,
+  });
+
+  const coinsTotal =
+    totalCoins > 0 ? addTownHoneyCoins(totalCoins) : currentCoins;
+
+  const hybridSuffix =
+    hybridCount > 0 ? `（含 ${hybridCount} 束珍稀杂交花）` : '';
+
+  return {
+    ok: true,
+    state: nextState,
+    harvestedCount,
+    totalCoins,
+    hybridCount,
+    coinsTotal,
+    harvestedPotIndices,
+    message: `一键扎束售出 ${harvestedCount} 盆盛放花卉${hybridSuffix}，共赚得 +${totalCoins} 蜂蜜币！`,
   };
 }
 

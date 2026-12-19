@@ -36,11 +36,19 @@ import {
 } from '../lib/townCooking';
 import {
   FRIEND_BOND_CHANGED_EVENT,
+  FRIEND_BOND_IDS,
+  FRIEND_BOND_PROFILES,
   getFriendBondInfo,
+  type FriendBondId,
 } from '../lib/friendBonding';
 import {
+  FRIEND_PASSIVE_PERKS,
   GAMEPLAY_LOOP_CHANGED_EVENT,
+  equipDungeonMealFromPantry,
+  getEquippedDungeonMealBuff,
   getFreshFishStock,
+  getPantryDishList,
+  giftCookedDishToFriend,
   isSeafoodRecipe,
   loadGameplayLoopState,
 } from '../lib/townGameplayLoop';
@@ -104,6 +112,18 @@ function stripKitchenEmojis(raw: string): string {
     .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+function isFriendFavoriteRecipe(
+  friendId: FriendBondId,
+  recipe: CookingRecipeDef
+): boolean {
+  const perk = FRIEND_PASSIVE_PERKS.find((p) => p.friendId === friendId);
+  if (!perk) return false;
+  const combined = `${recipe.id} ${recipe.name}`.toLowerCase();
+  return perk.favoriteRecipeKeywords.some((kw) =>
+    combined.includes(kw.toLowerCase())
+  );
 }
 
 function drawPixelDishEmblem(
@@ -253,7 +273,8 @@ function drawBrickHearthScene(
   lockedGrade: CookGrade | null,
   needlePos: number,
   goldCenter: number,
-  effectiveGoldZoneWidth?: number
+  effectiveGoldZoneWidth?: number,
+  isFreshFishBoost = false
 ) {
   // 1. Warm brick hearth back wall
   ctx.fillStyle = '#532116';
@@ -538,10 +559,15 @@ function drawBrickHearthScene(
   ctx.fillStyle = '#fed7aa';
   ctx.fillText('普通 1.0×', BAR_X, BAR_Y + BAR_H + 8);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#fef08a';
-  ctx.fillText('黄金完美火候 1.45×', CANVAS_W / 2, BAR_Y + BAR_H + 8);
-  drawPixelStar(ctx, CANVAS_W / 2 - 58, BAR_Y + BAR_H + 13, '#fde047', 1);
-  drawPixelStar(ctx, CANVAS_W / 2 + 58, BAR_Y + BAR_H + 13, '#fde047', 1);
+  ctx.fillStyle = isFreshFishBoost ? '#7dd3fc' : '#fef08a';
+  ctx.fillText(
+    isFreshFishBoost ? '鲜鱼完美火候 +25%' : '黄金完美火候 1.45×',
+    CANVAS_W / 2,
+    BAR_Y + BAR_H + 8
+  );
+  const starColor = isFreshFishBoost ? '#38bdf8' : '#fde047';
+  drawPixelStar(ctx, CANVAS_W / 2 - 58, BAR_Y + BAR_H + 13, starColor, 1);
+  drawPixelStar(ctx, CANVAS_W / 2 + 58, BAR_Y + BAR_H + 13, starColor, 1);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#fdba74';
   ctx.fillText('美味 1.15×', BAR_X + BAR_W, BAR_Y + BAR_H + 8);
@@ -575,6 +601,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     () => loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
   );
   const [freshFishStock, setFreshFishStock] = useState<number>(() => getFreshFishStock());
+  const [usedFreshFishActive, setUsedFreshFishActive] = useState<boolean>(false);
+  const [pantryDishes, setPantryDishes] = useState(() => getPantryDishList());
+  const [equippedMeal, setEquippedMeal] = useState(() => getEquippedDungeonMealBuff());
+  const [giftingRecipeId, setGiftingRecipeId] = useState<string | null>(null);
   const [toast, setToast] = useState<KitchenToast | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -582,6 +612,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const lockedGradeRef = useRef<CookGrade | null>(null);
   const recipeRef = useRef<CookingRecipeDef>(COOKING_RECIPES[0]);
   const usedFreshFishRef = useRef<boolean>(false);
+  const freshFishStockRef = useRef<number>(getFreshFishStock());
   const needlePosRef = useRef<number>(0.15);
   const needleDirRef = useRef<1 | -1>(1);
   const goldCenterRef = useRef<number>(0.5);
@@ -604,6 +635,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   useEffect(() => {
     lockedGradeRef.current = lockedGrade;
   }, [lockedGrade]);
+
+  useEffect(() => {
+    freshFishStockRef.current = freshFishStock;
+  }, [freshFishStock]);
 
   const showToast = useCallback(
     (kind: KitchenToast['kind'], title: string, detail: string) => {
@@ -691,12 +726,22 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setHasSakuraGazebo(
         loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
       );
-      setFreshFishStock(getFreshFishStock());
+      const nextFish = getFreshFishStock();
+      setFreshFishStock(nextFish);
+      freshFishStockRef.current = nextFish;
+      const nextPantry = getPantryDishList();
+      setPantryDishes(nextPantry);
+      setEquippedMeal(getEquippedDungeonMealBuff());
+      setGiftingRecipeId((prev) =>
+        prev && nextPantry.some((item) => item.recipe.id === prev) ? prev : null
+      );
     };
     syncAll();
     setPhase('idle');
     setLockedGrade(null);
     setRamianUpgradedLastCook(false);
+    setUsedFreshFishActive(false);
+    setGiftingRecipeId(null);
     needlePosRef.current = 0.2;
     needleDirRef.current = 1;
     goldCenterRef.current = 0.5;
@@ -724,11 +769,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     if (phaseRef.current === 'cooking' || phaseRef.current === 'cooked') {
       refundCookingIngredients(recipeRef.current.id, usedFreshFishRef.current);
       usedFreshFishRef.current = false;
-      setFreshFishStock(getFreshFishStock());
+      setUsedFreshFishActive(false);
+      const nextFish = getFreshFishStock();
+      setFreshFishStock(nextFish);
+      freshFishStockRef.current = nextFish;
       setCoins(getTownHoneyCoins());
       setPhase('idle');
       setLockedGrade(null);
     }
+    setGiftingRecipeId(null);
     soundEngine.playClick();
     onClose();
   }, [onClose]);
@@ -737,7 +786,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     if (phaseRef.current !== 'idle') return;
     const result = startCookingRecipe(recipeRef.current.id);
     setCoins(result.coinsLeft);
-    setFreshFishStock(getFreshFishStock());
+    const nextFish = getFreshFishStock();
+    setFreshFishStock(nextFish);
+    freshFishStockRef.current = nextFish;
 
     if (!result.ok) {
       soundEngine.playHurt();
@@ -750,12 +801,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       return;
     }
 
-    usedFreshFishRef.current = Boolean(result.usedFreshFish);
-    if (result.usedFreshFish) {
+    const usedFish = Boolean(result.usedFreshFish);
+    usedFreshFishRef.current = usedFish;
+    setUsedFreshFishActive(usedFish);
+    if (usedFish) {
       showToast(
         'pantry',
-        '鲜鱼直供生效！',
-        `消耗 1 份鱼塘鲜鱼免除食材费，黄金完美火候区加宽 25%！`
+        '鲜鱼免费下锅生效！',
+        `消耗 1 份鲜鱼库存（余 ×${nextFish}），免除食材费且黄金完美火候区加宽 25%！`
       );
     }
 
@@ -812,10 +865,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       if (outcome.petLevelInfo) {
         setPetLevelInfo(outcome.petLevelInfo);
       }
+      const wasFreshFish = usedFreshFishRef.current;
       setPhase('idle');
       setLockedGrade(null);
       setRamianUpgradedLastCook(false);
       usedFreshFishRef.current = false;
+      setUsedFreshFishActive(false);
+      setPantryDishes(getPantryDishList());
+      setEquippedMeal(getEquippedDungeonMealBuff());
 
       const titleTag = outcome.chefTitleUpgraded
         ? ` · 晋升「${outcome.nextChefTitle.title}」！`
@@ -849,7 +906,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             `${COOK_GRADE_META[grade].shortLabel} · 厨艺 +${outcome.chefXpGained} XP（今日 ${DAILY_COOK_SELL_PROFIT_LIMIT} 份高利售卖已用完，推荐改选打包便当或投喂萌宠）${titleTag}`
           );
         } else {
-          const net = outcome.coinsEarned - recipe.ingredientCost;
+          const net = wasFreshFish
+            ? outcome.coinsEarned
+            : outcome.coinsEarned - recipe.ingredientCost;
           showToast(
             grade === 'perfect' ? 'perfect' : 'sell',
             `售卖「${recipe.name}」+${outcome.coinsEarned} 蜜罐币（今日余 ${outcome.dailySellRemaining}/${DAILY_COOK_SELL_PROFIT_LIMIT}）`,
@@ -876,7 +935,64 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     [showToast, spawnKitchenBurst]
   );
 
-  // Keyboard shortcuts: Escape closes modal, Space starts cooking or lifts pot
+  const handleEquipPantryDish = useCallback(
+    (recipeId: string) => {
+      const res = equipDungeonMealFromPantry(recipeId);
+      if (!res.ok || !res.buff) {
+        soundEngine.playHurt();
+        showToast('warn', '食橱库存不足', '该料理已用完，重新烹饪并打包进便当盒吧！');
+        return;
+      }
+      soundEngine.playSecretUnlock();
+      const nextPantry = getPantryDishList();
+      setPantryDishes(nextPantry);
+      setEquippedMeal(getEquippedDungeonMealBuff());
+      setGiftingRecipeId((prev) =>
+        prev && nextPantry.some((item) => item.recipe.id === prev) ? prev : null
+      );
+      showToast(
+        'pantry',
+        `已设「${res.recipeName}」为地牢便当`,
+        `${res.buff.name}（${res.buff.shortLabel}）将在下次进入地牢冒险时自动生效！`
+      );
+    },
+    [showToast]
+  );
+
+  const handleGiftPantryDish = useCallback(
+    (friendId: FriendBondId, recipeId: string) => {
+      const prevLevel = getFriendBondInfo(friendId).level;
+      const res = giftCookedDishToFriend(friendId, recipeId);
+      if (!res.ok) {
+        soundEngine.playHurt();
+        showToast('warn', '赠礼失败', stripKitchenEmojis(res.reply || '便当盒暂无该料理'));
+        return;
+      }
+      const nextInfo = getFriendBondInfo(friendId);
+      const leveledUp = nextInfo.level > prevLevel;
+      if (leveledUp) {
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playMagicSparkle();
+      }
+      const nextPantry = getPantryDishList();
+      setPantryDishes(nextPantry);
+      setRamianLv5Active(getFriendBondInfo('ramian').level >= 5);
+      setGiftingRecipeId((prev) =>
+        prev && nextPantry.some((item) => item.recipe.id === prev) ? prev : null
+      );
+      const friendName = FRIEND_BOND_PROFILES[friendId]?.shortName ?? '亲友';
+      const levelNote = leveledUp ? ` · 羁绊升至 Lv.${nextInfo.level}！` : '';
+      showToast(
+        res.isFavorite ? 'perfect' : 'pet',
+        `已赠「${res.recipeName}」给${friendName}（${res.isFavorite ? '偏爱料理 ' : ''}+${res.xpGained} 羁绊${levelNote}）`,
+        stripKitchenEmojis(res.reply)
+      );
+    },
+    [showToast]
+  );
+
+  // Keyboard shortcuts: Escape closes modal; Space / Enter locks fire heat during active cooking or starts cook on idle
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -885,20 +1001,42 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         handleClose();
         return;
       }
-      if (e.code === 'Space' || e.key === ' ') {
-        const target = e.target as HTMLElement | null;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      const inInput =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+
+      if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      const isSpace = e.code === 'Space' || e.key === ' ';
+      const isEnter = e.key === 'Enter';
+      if (!isSpace && !isEnter) return;
+
+      if (phaseRef.current === 'cooking') {
+        if (e.repeat) return;
+        e.preventDefault();
+        handleLiftPot();
+        return;
+      }
+
+      if (phaseRef.current === 'idle') {
+        if (e.repeat) return;
         if (
-          target &&
-          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
+          isEnter &&
+          (tag === 'BUTTON' || tag === 'A') &&
+          target?.dataset.cookStart !== 'true' &&
+          target?.dataset.recipeSelected !== 'true'
         ) {
           return;
         }
-        e.preventDefault();
-        if (phaseRef.current === 'cooking') {
-          handleLiftPot();
-        } else if (phaseRef.current === 'idle') {
-          handleStartCook();
+        if (isSpace && target?.dataset.kitchenControl === 'true') {
+          return;
         }
+        e.preventDefault();
+        handleStartCook();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -955,7 +1093,11 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
-          const effectiveGoldW = usedFreshFishRef.current
+          const showFreshFishBoost =
+            currentPhase === 'idle'
+              ? isSeafoodRecipe(currentRecipe.id) && freshFishStockRef.current > 0
+              : usedFreshFishRef.current;
+          const effectiveGoldW = showFreshFishBoost
             ? Math.min(0.45, currentRecipe.goldZoneWidth * 1.25)
             : currentRecipe.goldZoneWidth;
           drawBrickHearthScene(
@@ -966,7 +1108,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             lockedGradeRef.current,
             needlePosRef.current,
             goldCenterRef.current,
-            effectiveGoldW
+            effectiveGoldW,
+            showFreshFishBoost
           );
 
           // Update & render crisp pixel particles
@@ -1028,25 +1171,19 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     [cookingState.cookedCounts]
   );
 
-  const totalPerfectCount = useMemo(
-    () => Object.values(cookingState.perfectCounts).reduce((a, b) => a + b, 0),
-    [cookingState.perfectCounts]
-  );
-
   const ripePlotCount = useMemo(
     () => farmSave.plots.filter((p) => p.stage === 2).length,
     [farmSave.plots]
   );
 
-  const totalCaughtFish = useMemo(
-    () =>
-      Object.values(townMeta.caughtFish).reduce((sum, count) => sum + count, 0),
-    [townMeta.caughtFish]
-  );
-
   const caughtFishSpeciesCount = useMemo(
     () => Object.keys(townMeta.caughtFish).length,
     [townMeta.caughtFish]
+  );
+
+  const totalPantryCount = useMemo(
+    () => pantryDishes.reduce((sum, item) => sum + item.count, 0),
+    [pantryDishes]
   );
 
   const filteredRecipes = useMemo(() => {
@@ -1066,7 +1203,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   if (!open) return null;
 
-  const canAfford = coins >= selectedRecipe.ingredientCost;
+  const selectedIsSeafood = isSeafoodRecipe(selectedRecipe.id);
+  const willUseFreshFish = selectedIsSeafood && freshFishStock > 0;
+  const canStartCook = willUseFreshFish || coins >= selectedRecipe.ingredientCost;
   const sellStatus = getTodayCookSellStatus(cookingState);
   const pantryPackQty = hasSakuraGazebo ? 2 : 1;
   const selectedRarityMeta = TOWN_RARITY_META[selectedRecipe.rarity];
@@ -1092,50 +1231,49 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇·治愈像素烹饪厨房' : '东东小镇·治愈像素烹饪厨房'}
     >
       <div
-        className="px-modal max-h-[92vh] w-full max-w-4xl"
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Warm Brick-Hearth & Copper Header */}
-        <div className="px-modal-head flex-wrap gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
-              <PixelUiIcon name="firework" size={20} />
+        {/* Compact Single-Line Brick-Hearth & Copper Header (zero subtitles) */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
+              <PixelUiIcon name="firework" size={16} />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
-                像素厨房
-              </h2>
-              <span
-                className="px-badge"
-                style={{
-                  backgroundColor: chefTitle.badgeBg,
-                  borderColor: '#2a170b',
-                  color: chefTitle.badgeText,
-                }}
-              >
-                <PixelUiIcon name="crown" size={12} />
-                <span>{chefTitle.title}</span>
-              </span>
-              <span className="px-plate hidden !py-0.5 text-xs tabular-nums sm:inline-flex">
-                菜谱 {uniqueCookedCount}/{COOKING_RECIPES.length}
-              </span>
-            </div>
+            <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
+              像素厨房
+            </h2>
+            <span
+              className="px-badge hidden shrink-0 !py-0.5 text-[11px] sm:inline-flex"
+              style={{
+                backgroundColor: chefTitle.badgeBg,
+                borderColor: '#2a170b',
+                color: chefTitle.badgeText,
+              }}
+            >
+              <PixelUiIcon name="crown" size={11} />
+              <span>{chefTitle.title}</span>
+            </span>
+            <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] tabular-nums md:inline-flex">
+              菜谱 {uniqueCookedCount}/{COOKING_RECIPES.length}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="px-plate">
-              <PixelUiIcon name="honey" size={14} />
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="px-plate !py-0.5">
+              <PixelUiIcon name="honey" size={13} />
               <span className="text-xs font-black tabular-nums text-[#fef08a]">{coins}</span>
             </div>
             <button
               type="button"
+              data-kitchen-control="true"
               onClick={handleClose}
               aria-label="关闭像素烹饪厨房"
               className="px-close"
@@ -1145,67 +1283,54 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           </div>
         </div>
 
-        {/* Compact Farm & Pond Fresh Pantry Status Strip */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-4 py-1.5 text-[11px] sm:px-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-badge">
-              <PixelUiIcon name="chest" size={12} />
-              <span>小镇直供鲜材库</span>
-            </span>
-
-            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e6f7ec] px-2 py-0.5 font-bold text-[#14532d]">
-              <PixelUiIcon name="spring" size={12} />
-              <span>农场累计收获</span>
-              <strong className="font-black tabular-nums">
-                {farmSave.totalHarvested}
-              </strong>
-              <span>份</span>
+        {/* Compact Single-Strip Farm, Pond Fresh Fish & Stall Status Bar */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#2a170b] bg-[#ebd1a1] px-3 py-1 text-[11px] sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e6f7ec] px-1.5 py-0.5 font-bold text-[#14532d]">
+              <PixelUiIcon name="spring" size={11} />
+              <span>农场收获</span>
+              <strong className="font-black tabular-nums">{farmSave.totalHarvested}</strong>
               {ripePlotCount > 0 && (
-                <span className="ml-0.5 border border-[#2a170b] bg-[#248f55] px-1 py-0.2 text-[10px] font-black text-white">
+                <span className="ml-0.5 border border-[#2a170b] bg-[#248f55] px-1 text-[10px] font-black text-white">
                   {ripePlotCount} 块熟透
                 </span>
               )}
             </span>
 
             <span
-              className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#e0f2fe] px-2 py-0.5 font-bold text-[#0c4a6e]"
+              className="inline-flex items-center gap-1 border-2 border-[#0369a1] bg-[#e0f2fe] px-1.5 py-0.5 font-bold text-[#0c4a6e]"
               title="钓获鱼类自动补充鲜鱼库存，制作海鲜菜谱时免食材费并加宽 25% 完美火候区"
             >
-              <PixelUiIcon name="sparkle" size={12} />
-              <span>鲜鱼食材</span>
+              <PixelUiIcon name="sparkle" size={11} />
+              <span>鲜鱼库存</span>
               <strong className="font-black tabular-nums text-[#0369a1]">
                 ×{freshFishStock}
               </strong>
-              {isSeafoodRecipe(selectedRecipe.id) && freshFishStock > 0 && (
-                <span className="ml-0.5 border border-[#0369a1] bg-[#0284c7] px-1 text-[10px] font-black text-white">
-                  本菜免单+金区25%
-                </span>
-              )}
               <span className="hidden text-[10px] font-bold text-[#0369a1] sm:inline">
                 (鱼鉴 {caughtFishSpeciesCount}/{FISH_SPECIES.length})
               </span>
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-2 py-0.5 font-black text-[#78350f]">
-              <PixelUiIcon name="coin" size={12} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 font-black text-[#78350f]">
+              <PixelUiIcon name="coin" size={11} />
               <span>今日摆摊余 {sellStatus.remainingToday}/{sellStatus.limit}</span>
             </span>
             {ramianLv5Active && (
-              <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dbeafe] px-2 py-0.5 font-black text-[#1e3a8a]">
-                <PixelUiIcon name="star" size={12} />
-                <span>拉面 Lv.5 保底高星生效</span>
+              <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dbeafe] px-1.5 py-0.5 font-black text-[#1e3a8a]">
+                <PixelUiIcon name="star" size={11} />
+                <span>拉面 Lv.5 保底高星</span>
               </span>
             )}
           </div>
         </div>
 
-        {/* Toast Banner */}
+        {/* Compact Dismissible Toast Banner */}
         {toast && (
           <div
             key={toast.id}
-            className={`px-card mx-4 mt-3 flex items-start gap-2 px-3.5 py-2 text-xs ${
+            className={`px-card mx-3 mt-1.5 flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 text-[11px] sm:mx-4 [[data-px-fullscreen=true]_&]:mx-5 ${
               toast.kind === 'perfect'
                 ? '!bg-[#fef3c7] !text-[#451a03]'
                 : toast.kind === 'pantry'
@@ -1215,37 +1340,49 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     : toast.kind === 'warn'
                       ? '!bg-[#fee2e2] !text-[#7f1d1d]'
                       : '!bg-[#dcfce7] !text-[#14532d]'
-            } sm:mx-5`}
+            }`}
           >
-            <PixelUiIcon
-              name={
-                toast.kind === 'warn'
-                  ? 'warning'
-                  : toast.kind === 'pantry'
-                    ? 'chest'
-                    : toast.kind === 'pet'
-                      ? 'paw'
-                      : toast.kind === 'perfect'
-                        ? 'sparkle'
-                        : 'coin'
-              }
-              size={15}
-              className="mt-0.5 shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="font-black">{toast.title}</div>
-              <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
+            <div className="flex min-w-0 items-center gap-2">
+              <PixelUiIcon
+                name={
+                  toast.kind === 'warn'
+                    ? 'warning'
+                    : toast.kind === 'pantry'
+                      ? 'chest'
+                      : toast.kind === 'pet'
+                        ? 'paw'
+                        : toast.kind === 'perfect'
+                          ? 'sparkle'
+                          : 'coin'
+                }
+                size={14}
+                className="shrink-0"
+              />
+              <div className="min-w-0 truncate">
+                <strong className="font-black">{toast.title}</strong>
+                <span className="ml-1.5 font-semibold opacity-90">{toast.detail}</span>
+              </div>
             </div>
+            <button
+              type="button"
+              data-kitchen-control="true"
+              onClick={() => setToast(null)}
+              aria-label="关闭提示"
+              className="shrink-0 border border-[#2a170b]/40 bg-white/50 px-1.5 py-0.5 text-[10px] font-black hover:bg-white/80"
+            >
+              ×
+            </button>
           </div>
         )}
 
-        {/* Main 2-Column Kitchen Body */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 overflow-y-auto p-3.5 lg:grid-cols-12 sm:p-4">
-          {/* LEFT: 12-Recipe Illustrated Cookbook Grid */}
-          <div className="flex flex-col gap-3 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                <PixelUiIcon name="book" size={16} />
+        {/* Main 2-Column Kitchen Body (independent scroll on lg so 1280x610 has zero overflow; expands in fullscreen) */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-2.5 lg:grid-cols-12 lg:overflow-hidden sm:p-3 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+          {/* LEFT: 12-Recipe Illustrated Cookbook + Pinned Cooked Dish Pantry */}
+          <div className="flex min-h-0 flex-col gap-2 lg:col-span-7 lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3">
+            {/* Cookbook Filter Row */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
+                <PixelUiIcon name="book" size={15} />
                 <span>暖炉料理图鉴 ({COOKING_RECIPES.length} 道)</span>
               </div>
 
@@ -1264,12 +1401,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <button
                       key={tab.id}
                       type="button"
+                      data-kitchen-control="true"
                       data-active={active}
                       onClick={() => {
                         soundEngine.playClick();
                         setRarityFilter(tab.id);
                       }}
-                      className="px-tab !px-2.5 !py-1 !text-[11px]"
+                      className="px-tab !px-2 !py-0.5 !text-[11px]"
                     >
                       {tab.label}
                     </button>
@@ -1278,7 +1416,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {/* Scrollable Recipe Grid */}
+            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
               {filteredRecipes.map((recipe) => {
                 const isSelected = recipe.id === selectedRecipe.id;
                 const rarityMeta = TOWN_RARITY_META[recipe.rarity];
@@ -1287,40 +1426,43 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 const maxSell = Math.round(recipe.baseSellCoins * 1.45);
                 const baseProfit = recipe.baseSellCoins - recipe.ingredientCost;
                 const locked = phase !== 'idle';
+                const isSeafood = isSeafoodRecipe(recipe.id);
+                const freeSeafoodReady = isSeafood && freshFishStock > 0;
 
                 return (
                   <button
                     key={recipe.id}
                     type="button"
+                    data-recipe-selected={isSelected ? 'true' : undefined}
                     disabled={locked && !isSelected}
                     onClick={() => {
                       if (phase !== 'idle') return;
                       soundEngine.playClick();
                       setSelectedRecipeId(recipe.id);
                     }}
-                    className={`px-card group flex flex-col p-2.5 text-left transition-transform ${
+                    className={`px-card group flex flex-col p-2 text-left transition-transform ${
                       isSelected
-                        ? '!bg-[#fef0b8] ring-2 ring-[#e7a93b] -translate-y-0.5'
+                        ? '!bg-[#fef0b8] ring-2 ring-[#e7a93b]'
                         : 'hover:brightness-105'
                     } ${locked && !isSelected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7] shadow-[inset_0_2px_0_rgba(255,255,255,0.6)]">
-                          <PixelUiIcon name={getRecipePixelIcon(recipe)} size={20} />
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7] shadow-[inset_0_2px_0_rgba(255,255,255,0.6)]">
+                          <PixelUiIcon name={getRecipePixelIcon(recipe)} size={18} />
                         </div>
                         <div className="min-w-0">
                           <div className="truncate text-xs font-black text-[#3b210e]">
                             {recipe.name}
                           </div>
-                          <div className="mt-0.5 truncate text-[10px] font-bold text-[#754a26]">
+                          <div className="truncate text-[10px] font-bold text-[#754a26]">
                             {recipe.ingredientsLabel}
                           </div>
                         </div>
                       </div>
 
                       <span
-                        className="shrink-0 border-2 px-1.5 py-0.5 text-[10px] font-black"
+                        className="shrink-0 border-2 px-1.5 py-0.5 text-[10px] font-black leading-none"
                         style={{
                           backgroundColor: rarityMeta.bgColor,
                           borderColor: '#2a170b',
@@ -1331,37 +1473,63 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       </span>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1.5 text-[10px] font-bold">
-                      <span className="inline-flex items-center gap-0.5 text-[#9a3412]">
-                        <span>食材 -{recipe.ingredientCost}</span>
-                        <PixelUiIcon name="honey" size={11} />
+                    {isSeafood && (
+                      <div
+                        className={`mt-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
+                          freeSeafoodReady
+                            ? 'border-[#0369a1] bg-[#e0f2fe] text-[#0c4a6e]'
+                            : 'border-[#7dd3fc] bg-[#f0f9ff] text-[#0369a1]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-0.5">
+                          <PixelUiIcon name="sparkle" size={10} />
+                          <span>鲜鱼免费下锅 · 完美火候 +25%</span>
+                        </span>
+                        <span className="tabular-nums">鲜鱼库存 ×{freshFishStock}</span>
+                      </div>
+                    )}
+
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1 text-[10px] font-bold">
+                      <span
+                        className={`inline-flex items-center gap-0.5 ${
+                          freeSeafoodReady ? 'text-[#0369a1]' : 'text-[#9a3412]'
+                        }`}
+                      >
+                        {freeSeafoodReady ? (
+                          <span>鲜鱼免费 (省 {recipe.ingredientCost} 币)</span>
+                        ) : (
+                          <>
+                            <span>食材 -{recipe.ingredientCost}</span>
+                            <PixelUiIcon name="honey" size={10} />
+                          </>
+                        )}
                       </span>
                       <span className="inline-flex items-center gap-0.5 text-[#15803d]">
-                        <span>售价 {recipe.baseSellCoins}~{maxSell}</span>
-                        <PixelUiIcon name="honey" size={11} />
-                        <span>(净利+{baseProfit}+)</span>
+                        <span>售 {recipe.baseSellCoins}~{maxSell}</span>
+                        <PixelUiIcon name="honey" size={10} />
+                        <span>(+{baseProfit}+)</span>
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
-                      <span className="inline-flex items-center gap-1 font-bold text-[#be185d]">
-                        <PixelUiIcon name="paw" size={11} />
-                        <span>萌宠 +{recipe.petXp}~{Math.round(recipe.petXp * 1.4)} XP</span>
+                    <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
+                      <span className="inline-flex items-center gap-0.5 font-bold text-[#be185d]">
+                        <PixelUiIcon name="paw" size={10} />
+                        <span>萌宠 +{recipe.petXp}~{Math.round(recipe.petXp * 1.4)}</span>
                       </span>
                       <div className="flex items-center gap-1">
                         {cookedCount > 0 ? (
-                          <span className="border border-[#2a170b] bg-[#fde68a] px-1.5 py-0.5 font-black text-[#451a03]">
-                            已烹饪 ×{cookedCount}
+                          <span className="border border-[#2a170b] bg-[#fde68a] px-1 py-0.2 font-black text-[#451a03]">
+                            已做 ×{cookedCount}
                           </span>
                         ) : (
-                          <span className="border border-[#ba8447] bg-[#f3e5cc] px-1.5 py-0.5 font-bold text-[#754a26]">
+                          <span className="border border-[#ba8447] bg-[#f3e5cc] px-1 py-0.2 font-bold text-[#754a26]">
                             未制作
                           </span>
                         )}
                         {perfectCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fef08a] px-1.5 py-0.5 font-black text-[#854d0e]">
-                            <PixelUiIcon name="star" size={10} />
-                            完美 ×{perfectCount}
+                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fef08a] px-1 py-0.2 font-black text-[#854d0e]">
+                            <span>★</span>
+                            <span>×{perfectCount}</span>
                           </span>
                         )}
                       </div>
@@ -1370,57 +1538,192 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 );
               })}
             </div>
+
+            {/* Pinned Compact Cooked Dish Pantry (Always visible: 设为地牢便当 + 赠给亲友) */}
+            <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-3">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#d4a36a] pb-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                  <PixelUiIcon name="chest" size={14} />
+                  <span>便当食橱</span>
+                  <span className="border border-[#2a170b] bg-[#ede9fe] px-1.5 py-0.2 text-[10px] font-black tabular-nums text-[#4c1d95]">
+                    {totalPantryCount} 份
+                  </span>
+                </div>
+
+                {equippedMeal ? (
+                  <span className="inline-flex max-w-full items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+                    <PixelUiIcon name="dungeon" size={11} />
+                    <span className="truncate">
+                      当前地牢便当：{equippedMeal.recipeName}（{equippedMeal.buff.shortLabel}）
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold text-[#754a26]">
+                    未装备地牢便当 · 打包菜品可在此备战或赠友
+                  </span>
+                )}
+              </div>
+
+              {pantryDishes.length === 0 ? (
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#754a26]">
+                  <span>
+                    食橱暂无料理——出锅后点「打包进便当盒」，即可一键「设为地牢便当」或「赠给亲友」。
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-1.5 grid max-h-[112px] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:max-h-[208px] [[data-px-fullscreen=true]_&]:grid-cols-2">
+                  {pantryDishes.map(({ recipe, count, buff }) => {
+                    const isGiftOpen = giftingRecipeId === recipe.id;
+                    return (
+                      <div
+                        key={recipe.id}
+                        className="border-2 border-[#2a170b] bg-[#fffdf7] px-2 py-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <PixelUiIcon name={getRecipePixelIcon(recipe)} size={14} />
+                            <span className="truncate text-xs font-black text-[#3b210e]">
+                              {recipe.name}
+                            </span>
+                            <span className="shrink-0 border border-[#2a170b] bg-[#fde68a] px-1 text-[10px] font-black tabular-nums text-[#451a03]">
+                              ×{count}
+                            </span>
+                            <span className="hidden truncate text-[10px] font-bold text-[#6d28d9] sm:inline">
+                              {buff.shortLabel}
+                            </span>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              data-kitchen-control="true"
+                              onClick={() => handleEquipPantryDish(recipe.id)}
+                              className="px-btn !bg-[#6d48c7] !bg-none !px-2 !py-0.5 !text-[10px] !text-white"
+                              title={`${buff.name}：${buff.desc}`}
+                            >
+                              <PixelUiIcon name="dungeon" size={11} />
+                              <span>设为地牢便当</span>
+                            </button>
+                            <button
+                              type="button"
+                              data-kitchen-control="true"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setGiftingRecipeId((prev) =>
+                                  prev === recipe.id ? null : recipe.id
+                                );
+                              }}
+                              className={`px-btn !bg-none !px-2 !py-0.5 !text-[10px] !text-white ${
+                                isGiftOpen ? '!bg-[#be185d]' : '!bg-[#e8587a]'
+                              }`}
+                            >
+                              <PixelUiIcon name="heart" size={11} />
+                              <span>赠给亲友</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {isGiftOpen && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-[#e5c687] pt-1.5">
+                            <span className="text-[10px] font-black text-[#754a26]">
+                              选择亲友：
+                            </span>
+                            {FRIEND_BOND_IDS.map((fid) => {
+                              const profile = FRIEND_BOND_PROFILES[fid];
+                              const fav = isFriendFavoriteRecipe(fid, recipe);
+                              return (
+                                <button
+                                  key={fid}
+                                  type="button"
+                                  data-kitchen-control="true"
+                                  onClick={() => handleGiftPantryDish(fid, recipe.id)}
+                                  className={`border-2 px-1.5 py-0.5 text-[10px] font-black transition-transform hover:-translate-y-0.5 ${
+                                    fav
+                                      ? 'border-[#b45309] bg-[#fef08a] text-[#78350f]'
+                                      : 'border-[#2a170b] bg-[#fff5db] text-[#3b210e]'
+                                  }`}
+                                  title={
+                                    fav
+                                      ? `${profile.shortName}最爱这道菜！赠礼大幅提升羁绊`
+                                      : `赠给${profile.shortName}提升羁绊`
+                                  }
+                                >
+                                  {profile.shortName}
+                                  {fav ? ' ★最爱' : ''}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
-          <div className="flex flex-col gap-3 lg:col-span-5">
-            <div className="px-card flex flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-col gap-2 lg:col-span-5 lg:overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
+            <div className="px-card flex shrink-0 flex-col overflow-hidden">
               {/* Hearth Title Strip */}
-              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-3.5 py-2 text-[#fff3d1]">
+              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-3 py-1.5 text-[#fff3d1]">
                 <div className="flex items-center gap-1.5 text-xs font-black">
-                  <PixelUiIcon name="firework" size={15} />
+                  <PixelUiIcon name="firework" size={14} />
                   <span>黄金火候烹饪灶台</span>
                 </div>
                 <span className="px-plate !py-0.5 !text-[10px]">
                   <span>火候难度</span>
                   <span className="inline-flex items-center gap-0.5">
                     {Array.from({ length: speedStars }, (_, i) => (
-                      <PixelUiIcon key={i} name="star" size={11} />
+                      <PixelUiIcon key={i} name="star" size={10} />
                     ))}
                   </span>
                 </span>
               </div>
 
               {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas */}
-              <div className="border-b-2 border-[#2a170b] bg-[#2c120a] p-2">
+              <div className="border-b-2 border-[#2a170b] bg-[#2c120a] p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_W}
                   height={CANVAS_H}
-                  className="mx-auto block w-full max-w-[360px] border-2 border-[#b87c47]"
+                  onClick={() => {
+                    if (phase === 'cooking') {
+                      handleLiftPot();
+                    }
+                  }}
+                  title={
+                    phase === 'cooking'
+                      ? '点击灶台或按 Space / Enter 立刻起锅'
+                      : undefined
+                  }
+                  className={`px-fs-expand mx-auto block h-[170px] w-auto max-w-full border-2 border-[#b87c47] sm:h-[184px] [[data-px-fullscreen=true]_&]:h-[244px] ${
+                    phase === 'cooking' ? 'cursor-pointer' : ''
+                  }`}
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
 
               {/* Selected Dish Info & Interactive Controls */}
-              <div className="space-y-3 p-3.5">
-                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-2.5 shadow-[inset_0_0_0_2px_#e5c687]">
+              <div className="space-y-2 p-2.5 [[data-px-fullscreen=true]_&]:space-y-3 [[data-px-fullscreen=true]_&]:p-3.5">
+                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-2 shadow-[inset_0_0_0_2px_#e5c687]">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7]">
-                        <PixelUiIcon name={getRecipePixelIcon(selectedRecipe)} size={18} />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7]">
+                        <PixelUiIcon name={getRecipePixelIcon(selectedRecipe)} size={17} />
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-black text-[#3b210e]">
+                        <div className="truncate text-xs font-black text-[#3b210e] sm:text-sm">
                           {selectedRecipe.name}
                         </div>
-                        <div className="truncate text-[11px] font-bold text-[#754a26]">
+                        <div className="truncate text-[10px] font-bold text-[#754a26]">
                           配料：{selectedRecipe.ingredientsLabel}
                         </div>
                       </div>
                     </div>
                     <span
-                      className="shrink-0 border-2 px-2 py-0.5 text-[10px] font-black"
+                      className="shrink-0 border-2 px-1.5 py-0.5 text-[10px] font-black"
                       style={{
                         backgroundColor: selectedRarityMeta.bgColor,
                         borderColor: '#2a170b',
@@ -1430,33 +1733,64 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       {selectedRarityMeta.label}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c361a]">
+
+                  {selectedIsSeafood && (
+                    <div
+                      className={`mt-1.5 flex flex-wrap items-center justify-between gap-1 border-2 px-2 py-1 text-[10px] font-black ${
+                        willUseFreshFish || usedFreshFishActive
+                          ? 'border-[#0369a1] bg-[#e0f2fe] text-[#0c4a6e]'
+                          : 'border-[#7dd3fc] bg-[#f0f9ff] text-[#0369a1]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="sparkle" size={11} />
+                        <span>鲜鱼免费下锅 · 完美火候 +25%</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <span>鲜鱼库存 ×{freshFishStock}</span>
+                        {usedFreshFishActive && phase !== 'idle' && (
+                          <span className="border border-[#0369a1] bg-[#0284c7] px-1 text-white">
+                            本锅生效
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#5c361a] [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
                     {selectedRecipe.desc}
                   </p>
                 </div>
 
                 {/* PHASE 1: IDLE -> Ignite Stove */}
                 {phase === 'idle' && (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <button
                       type="button"
-                      disabled={!canAfford}
+                      data-cook-start="true"
+                      disabled={!canStartCook}
                       onClick={handleStartCook}
-                      className={`px-btn w-full !py-2.5 !text-sm ${
-                        canAfford
+                      className={`px-btn w-full !py-2 !text-sm ${
+                        canStartCook
                           ? 'px-btn-accent'
                           : '!cursor-not-allowed !opacity-55'
                       }`}
                     >
-                      <PixelUiIcon name="firework" size={16} />
-                      <span>开火烹饪 (-{selectedRecipe.ingredientCost}</span>
-                      <PixelUiIcon name="honey" size={13} />
-                      <span>)</span>
+                      <PixelUiIcon name={willUseFreshFish ? 'sparkle' : 'firework'} size={15} />
+                      {willUseFreshFish ? (
+                        <span>鲜鱼免费下锅 (鲜鱼 ×1 · 完美火候 +25%)</span>
+                      ) : (
+                        <>
+                          <span>开火烹饪 (-{selectedRecipe.ingredientCost}</span>
+                          <PixelUiIcon name="honey" size={12} />
+                          <span>)</span>
+                        </>
+                      )}
                     </button>
 
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#754a26]">
                       <span className="inline-flex items-center gap-0.5">
-                        完美三星最高售
+                        完美三星售
                         <strong className="text-[#15803d]">
                           +{perfectPreview.sellCoins}
                         </strong>
@@ -1470,39 +1804,47 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       </span>
                     </div>
                     <p className="text-center text-[10px] font-bold text-[#754a26]">
-                      提示：按空格键 <kbd className="border-2 border-[#2a170b] bg-[#fff5db] px-1.5 py-0.5 font-black text-[#3b210e]">Space</kbd> 可快速开火并在金色火候区起锅！
+                      快捷键：按{' '}
+                      <kbd className="border-2 border-[#2a170b] bg-[#fff5db] px-1 py-0.2 font-black text-[#3b210e]">
+                        Space
+                      </kbd>{' '}
+                      /{' '}
+                      <kbd className="border-2 border-[#2a170b] bg-[#fff5db] px-1 py-0.2 font-black text-[#3b210e]">
+                        Enter
+                      </kbd>{' '}
+                      快速开火并锁定黄金火候！
                     </p>
                   </div>
                 )}
 
                 {/* PHASE 2: COOKING -> Lift Pot! */}
                 {phase === 'cooking' && (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <button
                       type="button"
                       onClick={handleLiftPot}
-                      className="px-btn px-btn-accent w-full !py-3 !text-sm"
+                      className="px-btn px-btn-accent w-full !py-2.5 !text-sm"
                     >
-                      <PixelUiIcon name="sparkle" size={16} />
-                      <span>立刻起锅！(按 Space)</span>
+                      <PixelUiIcon name="sparkle" size={15} />
+                      <span>立刻起锅！(按 Space / Enter)</span>
                     </button>
-                    <p className="text-center text-xs font-bold text-[#9a3412]">
-                      盯紧金色火焰指针——停在「黄金完美火候区」立享 1.45× 售价 &amp; 1.4× 亲密度！
+                    <p className="text-center text-[11px] font-bold text-[#9a3412]">
+                      盯紧火焰指针，点击灶台或按 Space / Enter 停在黄金火候区享 1.45× 收益！
                     </p>
                   </div>
                 )}
 
                 {/* PHASE 3: COOKED -> Pack Pantry, Sell for Coins, or Feed Pet */}
                 {phase === 'cooked' && lockedGrade && activeRewards && (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <div
-                      className="border-2 border-[#2a170b] px-3 py-1.5 text-center shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
+                      className="border-2 border-[#2a170b] px-2.5 py-1 text-center shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
                       style={{
                         backgroundColor: COOK_GRADE_META[lockedGrade].badgeBg,
                         color: COOK_GRADE_META[lockedGrade].badgeText,
                       }}
                     >
-                      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 text-xs font-black sm:text-sm">
+                      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 text-xs font-black">
                         <PixelUiIcon
                           name={
                             lockedGrade === 'perfect'
@@ -1511,76 +1853,81 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                                 ? 'star'
                                 : 'check'
                           }
-                          size={14}
+                          size={13}
                         />
                         <span>
                           {COOK_GRADE_META[lockedGrade].shortLabel}{' '}
                           {COOK_GRADE_META[lockedGrade].sellMultiplier}×
                         </span>
                         {ramianUpgradedLastCook && (
-                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dbeafe] px-1.5 py-0.5 text-[10px] font-black text-[#1e3a8a]">
+                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dbeafe] px-1 py-0.2 text-[10px] font-black text-[#1e3a8a]">
                             <PixelUiIcon name="star" size={10} />
-                            <span>拉面 Lv.5 保底高星生效</span>
+                            <span>拉面 Lv.5 保底</span>
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-bold">
-                        热腾腾的「{selectedRecipe.name}」新鲜出锅！选择打包、售卖或投喂萌宠～
+                      <div className="mt-0.5 text-[10px] font-bold">
+                        「{selectedRecipe.name}」出锅！选择打包进便当盒、摆摊售卖或投喂萌宠
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                       <button
                         type="button"
+                        data-kitchen-control="true"
                         onClick={() => handleResolveDish('pantry')}
-                        className="px-btn flex-col !px-2 !py-1.5 !bg-[#6d48c7] !bg-none !text-white"
+                        className="px-btn flex-col !bg-[#6d48c7] !bg-none !px-1.5 !py-1.5 !text-white"
                       >
                         <span className="inline-flex items-center gap-1 text-[11px] font-black">
-                          <PixelUiIcon name="chest" size={13} />
+                          <PixelUiIcon name="chest" size={12} />
                           <span>打包进便当盒</span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#ede9fe]">
                           {hasSakuraGazebo
                             ? `入库 +${pantryPackQty} (茶亭+1)`
-                            : `入库 +${pantryPackQty} · 地牢/送礼`}
+                            : `入库 +${pantryPackQty} · 地牢/赠友`}
                         </span>
                       </button>
 
                       <button
                         type="button"
+                        data-kitchen-control="true"
                         onClick={() => handleResolveDish('sell')}
-                        className={`px-btn flex-col !px-2 !py-1.5 !bg-none !text-white ${
+                        className={`px-btn flex-col !bg-none !px-1.5 !py-1.5 !text-white ${
                           sellStatus.remainingToday > 0
                             ? '!bg-[#3bb873]'
                             : '!bg-[#78716c]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-1 text-[11px] font-black">
-                          <PixelUiIcon name="coin" size={13} />
+                          <PixelUiIcon name="coin" size={12} />
                           <span>
                             {sellStatus.remainingToday > 0
-                              ? `售卖换蜜罐币 (今日余 ${sellStatus.remainingToday}/${sellStatus.limit})`
-                              : `售卖返本 (今日余 0/${sellStatus.limit})`}
+                              ? `售卖 (${sellStatus.remainingToday}/${sellStatus.limit})`
+                              : `返本 (0/${sellStatus.limit})`}
                           </span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#dcfce7]">
                           {sellStatus.remainingToday > 0
-                            ? `+${activeRewards.sellCoins} 币 · 净赚 +${activeRewards.netProfit}`
-                            : `返还食材 +${selectedRecipe.ingredientCost} 币 · 保留厨艺`}
+                            ? usedFreshFishActive
+                              ? `+${activeRewards.sellCoins} 币 · 鲜鱼纯赚`
+                              : `+${activeRewards.sellCoins} 币 · 净 +${activeRewards.netProfit}`
+                            : `返本 +${selectedRecipe.ingredientCost} 币`}
                         </span>
                       </button>
 
                       <button
                         type="button"
+                        data-kitchen-control="true"
                         onClick={() => handleResolveDish('giftPet')}
-                        className="px-btn flex-col !px-2 !py-1.5 !bg-[#e8587a] !bg-none !text-white"
+                        className="px-btn flex-col !bg-[#e8587a] !bg-none !px-1.5 !py-1.5 !text-white"
                       >
                         <span className="inline-flex items-center gap-1 text-[11px] font-black">
-                          <PixelUiIcon name="paw" size={13} />
+                          <PixelUiIcon name="paw" size={12} />
                           <span>投喂萌宠</span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#ffe4e6]">
-                          +{activeRewards.petXp} XP · 小费 +{activeRewards.tastingTipCoins}
+                          +{activeRewards.petXp} XP · +{activeRewards.tastingTipCoins} 币
                         </span>
                       </button>
                     </div>
@@ -1590,39 +1937,39 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Cozy Chef & Pet Progress Strip */}
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="px-card px-3 py-2">
-                <div className="flex items-center gap-1.5 font-black text-[#3b210e]">
-                  <PixelUiIcon name="crown" size={13} />
+            <div className="grid shrink-0 grid-cols-2 gap-2 text-[11px]">
+              <div className="px-card px-2.5 py-1.5">
+                <div className="flex items-center gap-1 font-black text-[#3b210e]">
+                  <PixelUiIcon name="crown" size={12} />
                   <span className="truncate">{chefTitle.title}</span>
                 </div>
-                <div className="px-bar mt-1.5 h-2.5 w-full">
+                <div className="px-bar mt-1 h-2 w-full">
                   <div
                     className="px-bar-fill bg-[#e7a93b]"
                     style={{ width: `${chefProgressPct}%` }}
                   />
                 </div>
-                <div className="mt-1 font-bold text-[#754a26]">
+                <div className="mt-0.5 truncate text-[10px] font-bold text-[#754a26]">
                   {chefTitle.nextThreshold !== null
-                    ? `再烹饪 ${Math.max(0, chefTitle.nextThreshold - cookingState.totalCooked)} 道晋升下一称号`
-                    : `已达${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}最高厨神称号！`}
+                    ? `再做 ${Math.max(0, chefTitle.nextThreshold - cookingState.totalCooked)} 道晋升`
+                    : `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}最高厨神`}
                 </div>
               </div>
-              <div className="px-card px-3 py-2">
-                <div className="flex items-center gap-1.5 font-black text-[#9d174d]">
-                  <PixelUiIcon name="heart" size={13} />
+              <div className="px-card px-2.5 py-1.5">
+                <div className="flex items-center gap-1 font-black text-[#9d174d]">
+                  <PixelUiIcon name="heart" size={12} />
                   <span className="truncate">萌宠 Lv.{petLevelInfo.level} · {petLevelInfo.title}</span>
                 </div>
-                <div className="px-bar mt-1.5 h-2.5 w-full">
+                <div className="px-bar mt-1 h-2 w-full">
                   <div
                     className="px-bar-fill bg-[#f43f5e]"
                     style={{ width: `${petXpProgressPct}%` }}
                   />
                 </div>
-                <div className="mt-1 font-bold text-[#754a26]">
+                <div className="mt-0.5 truncate text-[10px] font-bold text-[#754a26]">
                   {petLevelInfo.isMaxLevel
-                    ? '已满级 · 灵魂挚友羁绊满格！'
-                    : `距 Lv.${petLevelInfo.level + 1} 还差 ${Math.max(0, petLevelInfo.xpNeededForNext - petLevelInfo.xpIntoLevel)} XP`}
+                    ? '已满级 · 灵魂挚友满格'
+                    : `距 Lv.${petLevelInfo.level + 1} 差 ${Math.max(0, petLevelInfo.xpNeededForNext - petLevelInfo.xpIntoLevel)} XP`}
                 </div>
               </div>
             </div>

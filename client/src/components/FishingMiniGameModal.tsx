@@ -265,44 +265,71 @@ export function FishingMiniGameModal({
     timersRef.current.push(biteTimer);
   }, [clearAllTimers, stopLoop]);
 
-  // Keyboard controls: Space / ArrowUp / W to lift bar; Space/Enter to cast when idle/done; Esc to close
+  const hookBiteNow = useCallback(() => {
+    clearAllTimers();
+    setPhase('reeling');
+    setHoldState(true);
+  }, [clearAllTimers, setHoldState]);
+
+  // Keyboard controls: Space / Enter / ArrowUp / W for full cast → bite hook → hold-to-reel → quick re-cast loop; Esc to close
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
-      if (e.key === 'Escape') {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         handleClose();
         return;
       }
 
+      if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
       if (tab !== 'play') return;
 
-      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-        if (phase === 'reeling' || phase === 'bite') {
-          e.preventDefault();
+      const isReelKey =
+        e.code === 'Space' ||
+        e.code === 'Enter' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'KeyW';
+      const isCastKey = e.code === 'Space' || e.code === 'Enter';
+
+      if (phase === 'bite' && isReelKey) {
+        e.preventDefault();
+        if (!e.repeat) {
+          hookBiteNow();
+        } else {
           setHoldState(true);
-        } else if (
-          !e.repeat &&
-          (phase === 'idle' || phase === 'caught' || phase === 'escaped') &&
-          e.code === 'Space'
-        ) {
-          e.preventDefault();
-          castLine();
         }
+      } else if (phase === 'reeling' && isReelKey) {
+        e.preventDefault();
+        setHoldState(true);
+      } else if (phase === 'waiting' && isCastKey) {
+        e.preventDefault();
       } else if (
-        e.code === 'Enter' &&
-        !e.repeat &&
-        (phase === 'idle' || phase === 'caught' || phase === 'escaped')
+        (phase === 'idle' || phase === 'caught' || phase === 'escaped') &&
+        isCastKey
       ) {
         e.preventDefault();
-        castLine();
+        if (!e.repeat) {
+          castLine();
+        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (
+        e.code === 'Space' ||
+        e.code === 'Enter' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'KeyW'
+      ) {
         setHoldState(false);
       }
     };
@@ -321,7 +348,7 @@ export function FishingMiniGameModal({
       window.removeEventListener('pointerup', releaseHold);
       window.removeEventListener('pointercancel', releaseHold);
     };
-  }, [open, tab, phase, handleClose, setHoldState, castLine]);
+  }, [open, tab, phase, handleClose, hookBiteNow, setHoldState, castLine]);
 
   // Draw peaceful idle/waiting tank preview when not actively reeling
   useEffect(() => {
@@ -1023,7 +1050,7 @@ export function FishingMiniGameModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2 sm:px-5">
+        <div className="px-modal-head flex-nowrap px-4 py-1.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59]">
               <PixelUiIcon name="compass" size={18} />
@@ -1156,7 +1183,10 @@ export function FishingMiniGameModal({
                   {/* Interactive Water Column */}
                   <div
                     onPointerDown={(e) => {
-                      if (phase === 'reeling' || phase === 'bite') {
+                      if (phase === 'bite') {
+                        e.preventDefault();
+                        hookBiteNow();
+                      } else if (phase === 'reeling') {
                         e.preventDefault();
                         setHoldState(true);
                       }
@@ -1223,7 +1253,11 @@ export function FishingMiniGameModal({
                       type="button"
                       onPointerDown={(e) => {
                         e.preventDefault();
-                        setHoldState(true);
+                        if (phase === 'bite') {
+                          hookBiteNow();
+                        } else {
+                          setHoldState(true);
+                        }
                       }}
                       onPointerUp={() => setHoldState(false)}
                       onPointerLeave={() => setHoldState(false)}
@@ -1234,7 +1268,11 @@ export function FishingMiniGameModal({
                           : 'bg-[#4ade80] text-[#052e16] shadow-[inset_0_3px_0_#bbf7d0,inset_0_-4px_0_#15803d,0_3px_0_0_var(--px-ink)] hover:brightness-105'
                       }`}
                     >
-                      {isHoldingInput ? '▲ 正在上浮！' : '▲ 按住上浮 (空格 / 长按)'}
+                      {phase === 'bite'
+                        ? '▲ 咬钩提竿! (空格 / 回车)'
+                        : isHoldingInput
+                          ? '▲ 正在上浮！'
+                          : '▲ 按住上浮 (空格 / 回车)'}
                     </button>
                   ) : (
                     <button
@@ -1250,8 +1288,8 @@ export function FishingMiniGameModal({
                         {phase === 'waiting'
                           ? '浮标漂荡中...'
                           : phase === 'caught' || phase === 'escaped'
-                            ? '再来一竿!'
-                            : '抛竿垂钓!'}
+                            ? '再来一竿! (空格)'
+                            : '抛竿垂钓! (空格)'}
                       </span>
                     </button>
                   )}
@@ -1312,8 +1350,19 @@ export function FishingMiniGameModal({
                             size={64}
                           />
                         </div>
-                        <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fff5d6] text-base">
-                          {outcome.species.emoji}
+                        <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fff5d6]">
+                          <PixelUiIcon
+                            name={
+                              outcome.species.rarity === 'legendary'
+                                ? 'crown'
+                                : outcome.species.rarity === 'epic'
+                                  ? 'sparkle'
+                                  : outcome.species.rarity === 'rare'
+                                    ? 'star'
+                                    : 'trophy'
+                            }
+                            size={15}
+                          />
                         </span>
                       </div>
 
@@ -1438,7 +1487,7 @@ export function FishingMiniGameModal({
                       <div className="border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-2">
                         <div className="text-[11px] font-bold text-[var(--px-muted)]">操作方式</div>
                         <div className="mt-0.5 font-black text-[var(--px-fg)]">
-                          长按水柱 / 按钮 / 空格
+                          长按水柱 / 空格 / 回车
                         </div>
                       </div>
                     </div>
@@ -1453,11 +1502,11 @@ export function FishingMiniGameModal({
                     <ol className="mt-2.5 space-y-1.5 text-xs font-medium text-[var(--px-muted)]">
                       <li>
                         <strong className="text-[var(--px-fg)]">1. 抛竿等待：</strong>
-                        点击 <strong>「抛竿垂钓!」</strong> 或按 <strong>空格键</strong>，静候浮标下沉咬钩。
+                        点击 <strong>「抛竿垂钓!」</strong> 或按 <strong>空格 / 回车键</strong>，浮标下沉时可立即提竿。
                       </li>
                       <li>
                         <strong className="text-[var(--px-fg)]">2. 控条博弈：</strong>
-                        按住 <strong>鼠标左键 / 空格键 / 触屏</strong> 让绿色浮条上升，松开则缓缓下沉。
+                        按住 <strong>鼠标左键 / 空格 / 回车 / 触屏</strong> 让绿色浮条上升，松开则缓缓下沉。
                       </li>
                       <li>
                         <strong className="text-[var(--px-fg)]">3. 收竿领奖：</strong>
@@ -1567,7 +1616,7 @@ export function FishingMiniGameModal({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-black text-[var(--px-fg)]">
-                          {selectedCodexFish.emoji} {selectedCodexFish.name}
+                          {selectedCodexFish.name}
                         </span>
                         <span
                           className="px-badge text-[10px]"
@@ -1664,7 +1713,7 @@ export function FishingMiniGameModal({
 
                       {/* Name & Rarity */}
                       <div className="mt-2 line-clamp-1 text-xs font-black text-[var(--px-fg)]">
-                        {caught ? `${fish.emoji} ${fish.name}` : '???'}
+                        {caught ? fish.name : '???'}
                       </div>
 
                       <div className="mt-1 flex items-center justify-center gap-1.5">

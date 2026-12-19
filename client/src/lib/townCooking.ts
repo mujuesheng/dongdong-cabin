@@ -218,7 +218,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '绒谷风味名厨',
-    emoji: '◆',
+    emoji: '✦',
     minCooked: 8,
     nextThreshold: 16,
     badgeBg: '#fce7f3',
@@ -227,7 +227,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '黄金火候大厨',
-    emoji: '‍',
+    emoji: '★',
     minCooked: 16,
     nextThreshold: 28,
     badgeBg: '#ede9fe',
@@ -236,7 +236,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
   },
   {
     title: '东东御膳食神',
-    emoji: '◆',
+    emoji: '★',
     minCooked: 28,
     nextThreshold: null,
     badgeBg: '#fef3c7',
@@ -615,7 +615,7 @@ export function computeDishRewards(
 
 /**
  * Pays the recipe's ingredient cost from the unified Town Honey Coin wallet
- * when the player ignites the stove (`🔥 开火烹饪`).
+ * when the player ignites the stove (`开火烹饪`).
  */
 export function startCookingRecipe(recipeId: string): StartCookingResult {
   const recipe = getCookingRecipeById(recipeId);

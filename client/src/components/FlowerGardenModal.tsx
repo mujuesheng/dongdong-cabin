@@ -12,11 +12,13 @@ import {
   clearFlowerPot,
   crossPollinatePots,
   getFlowerSpeciesById,
+  harvestAllBloomingPots,
   harvestFlowerPot,
   harvestFlowerPotForFriend,
   loadFlowerGarden,
   plantFlowerInPot,
   previewCrossPollination,
+  waterAllFlowerPots,
   waterFlowerPot,
   type FlowerGardenState,
   type FlowerPot,
@@ -409,18 +411,19 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
   const [seedTab, setSeedTab] = useState<'base' | 'cuttings'>('base');
   const [toast, setToast] = useState<GardenBannerToast | null>(null);
   const [recentAnimPot, setRecentAnimPot] = useState<{
-    potIdx: number;
+    potIndices: number[];
     kind: 'water' | 'plant' | 'breed';
     tick: number;
   } | null>(null);
   const animTimerRef = useRef<number | null>(null);
 
   const triggerPotAnim = useCallback(
-    (potIdx: number, kind: 'water' | 'plant' | 'breed') => {
+    (potIdx: number | number[], kind: 'water' | 'plant' | 'breed') => {
       if (animTimerRef.current !== null) {
         window.clearTimeout(animTimerRef.current);
       }
-      setRecentAnimPot({ potIdx, kind, tick: Date.now() });
+      const potIndices = Array.isArray(potIdx) ? potIdx : [potIdx];
+      setRecentAnimPot({ potIndices, kind, tick: Date.now() });
       animTimerRef.current = window.setTimeout(() => {
         setRecentAnimPot(null);
         animTimerRef.current = null;
@@ -556,6 +559,27 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
     () => garden.pots.findIndex((p) => p.speciesId === null && p.stage === 0),
     [garden.pots]
   );
+
+  const { waterableCount, bloomingCount, bloomingSellCoins } = useMemo(() => {
+    let waterable = 0;
+    let blooming = 0;
+    let sellSum = 0;
+    for (const pot of garden.pots) {
+      const sp = getFlowerSpeciesById(pot.speciesId);
+      if (!sp) continue;
+      if (pot.stage > 0 && pot.stage < 3) {
+        waterable += 1;
+      } else if (pot.stage === 3) {
+        blooming += 1;
+        sellSum += sp.sellCoins;
+      }
+    }
+    return {
+      waterableCount: waterable,
+      bloomingCount: blooming,
+      bloomingSellCoins: sellSum,
+    };
+  }, [garden.pots]);
 
   const codexList = useMemo(() => {
     if (codexFilter === 'all') return FLOWER_SPECIES;
@@ -826,12 +850,60 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
     [pushToast]
   );
 
+  const handleWaterAll = useCallback(() => {
+    const res = waterAllFlowerPots();
+    setGarden(res.state);
+    if (!res.ok) {
+      soundEngine.playClick();
+      pushToast('warn', '无需浇水', res.message);
+      return;
+    }
+    if (res.newlyBloomedCount > 0) {
+      soundEngine.playLevelUp();
+    } else {
+      soundEngine.playPlantWater();
+    }
+    if (res.wateredPotIndices.length > 0) {
+      triggerPotAnim(res.wateredPotIndices, 'water');
+    }
+    pushToast(
+      res.newlyBloomedCount > 0 ? 'bloom' : 'water',
+      res.newlyBloomedCount > 0
+        ? `一键浇水 · ${res.newlyBloomedCount} 盆盛放！`
+        : `一键浇水完成 (${res.wateredCount} 盆)`,
+      res.message
+    );
+  }, [pushToast, triggerPotAnim]);
+
+  const handleHarvestAll = useCallback(() => {
+    const res = harvestAllBloomingPots();
+    setGarden(res.state);
+    setCoins(res.coinsTotal);
+    setGiftFriendPotIdx(null);
+    if (!res.ok) {
+      soundEngine.playClick();
+      pushToast('warn', '暂无可收花卉', res.message);
+      return;
+    }
+    if (res.hybridCount > 0) {
+      soundEngine.playSecretUnlock();
+    } else {
+      soundEngine.playDoorOpen();
+    }
+    pushToast(
+      'sell',
+      `一键全收 +${res.totalCoins} 蜂蜜币`,
+      res.message,
+      res.hybridCount > 0 ? 'rare' : undefined
+    );
+  }, [pushToast]);
+
   if (!open) return null;
 
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2.5"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -842,26 +914,26 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
       aria-modal="true"
       aria-label="阳光花房·像素植物杂交与花束图鉴工坊"
     >
-      <div className="px-modal w-full max-w-4xl max-h-[92vh]">
-        {/* Top Sunlit Wooden-Glass Greenhouse Header */}
-        <div className="px-modal-head flex-wrap gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
-              <PixelUiIcon name="spring" size={19} />
+      <div className="px-modal w-full max-w-4xl max-h-[96dvh]">
+        {/* Compact Single-Line Wooden-Glass Greenhouse Header */}
+        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
+              <PixelUiIcon name="spring" size={16} />
             </div>
-            <h2 className="truncate text-base font-black tracking-wide text-[#fff3d1] sm:text-lg">
+            <h2 className="truncate text-sm font-black tracking-wide text-[#fff3d1] sm:text-[15px]">
               阳光花房
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Botanical Codex Progress Plate */}
-            <div className="px-plate text-xs">
-              <PixelUiIcon name="books" size={14} />
+            <div className="px-plate py-0.5 text-xs">
+              <PixelUiIcon name="books" size={13} />
               <span className="tabular-nums">
                 图鉴 {discoveredCount}/{totalSpeciesCount}
               </span>
-              <div className="px-bar hidden h-2 w-14 sm:block">
+              <div className="px-bar hidden h-2 w-12 sm:block">
                 <div
                   className="px-bar-fill bg-[#3bb873]"
                   style={{ width: `${codexPercent}%` }}
@@ -870,10 +942,10 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
             </div>
 
             {/* Live Unified Honey Coin Wallet */}
-            <div className="px-plate">
-              <PixelUiIcon name="honey" size={14} />
-              <span className="text-xs font-black text-[#fef08a]">{coins}</span>
-              <span className="text-[10px] font-bold text-[#fdba74]">蜜罐币</span>
+            <div className="px-plate py-0.5">
+              <PixelUiIcon name="honey" size={13} />
+              <span className="text-xs font-black tabular-nums text-[#fef08a]">{coins}</span>
+              <span className="hidden text-[10px] font-bold text-[#fdba74] sm:inline">蜜罐币</span>
             </div>
 
             <button
@@ -892,7 +964,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
         </div>
 
         {/* Scrollable Greenhouse Interior */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-3 py-3.5 sm:px-5 sm:py-4">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden px-3 py-2.5 sm:px-4 sm:py-3 [[data-px-fullscreen=true]_&]:space-y-4 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
           {/* Feedback / Celebration Toast Banner */}
           {toast && (
             <div
@@ -934,10 +1006,10 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
           )}
 
           {/* Seed & Cutting Selector Bar */}
-          <section className="px-card p-3">
+          <section className="px-card p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                <PixelUiIcon name="spring" size={15} />
+                <PixelUiIcon name="spring" size={14} />
                 <span>种子抽屉（选中后点击空陶盆立即播种）</span>
               </div>
               <div className="flex items-center gap-1">
@@ -976,7 +1048,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
             </div>
 
             {seedTab === 'base' ? (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
                 {baseSeeds.map((sp) => {
                   const selected = selectedSeedId === sp.id;
                   const affordable = coins >= sp.seedCost;
@@ -988,13 +1060,20 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                         soundEngine.playClick();
                         setSelectedSeedId(sp.id);
                       }}
-                      className={`flex items-center gap-2 border-2 px-2.5 py-2 text-left transition-transform cursor-pointer ${
+                      className={`flex items-center gap-2 border-2 px-2 py-1.5 text-left transition-transform cursor-pointer [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-2 ${
                         selected
                           ? 'border-[#2a170b] bg-[#dcfce7] shadow-[2px_2px_0_0_#2a170b] -translate-y-0.5'
                           : 'border-[#ba8447] bg-[#fffdf7] hover:border-[#2a170b]'
                       }`}
                     >
-                      <span className="text-xl leading-none">{sp.emoji}</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#2a170b]/70 bg-white">
+                        <PixelPotSprite
+                          species={sp}
+                          stage={3}
+                          size={28}
+                          showPot={false}
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-black text-[#3b210e]">
                           {sp.name}
@@ -1024,11 +1103,11 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                 })}
               </div>
             ) : discoveredCuttings.length === 0 ? (
-              <div className="border-2 border-dashed border-[#ba8447] bg-[#fffaf0] px-3 py-2.5 text-center text-xs font-bold text-[#754a26]">
+              <div className="border-2 border-dashed border-[#ba8447] bg-[#fffaf0] px-3 py-2 text-center text-xs font-bold text-[#754a26]">
                 还没有解锁杂交花卉呢！先用 1 号盆「绯红郁金香」+ 2 号盆「晨曦雏菊」试试首次花粉杂交吧～
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
                 {discoveredCuttings.map((sp) => {
                   const selected = selectedSeedId === sp.id;
                   const rStyle = RARITY_CARD_STYLE[sp.rarity];
@@ -1040,13 +1119,20 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                         soundEngine.playClick();
                         setSelectedSeedId(sp.id);
                       }}
-                      className={`flex items-center gap-2 border-2 px-2.5 py-1.5 text-left transition-transform cursor-pointer ${
+                      className={`flex items-center gap-2 border-2 px-2 py-1.5 text-left transition-transform cursor-pointer [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-2 ${
                         selected
                           ? 'border-[#2a170b] bg-[#dcfce7] shadow-[2px_2px_0_0_#2a170b] -translate-y-0.5'
                           : 'border-[#ba8447] bg-[#fffdf7] hover:border-[#2a170b]'
                       }`}
                     >
-                      <span className="text-xl leading-none">{sp.emoji}</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#2a170b]/70 bg-white">
+                        <PixelPotSprite
+                          species={sp}
+                          stage={3}
+                          size={28}
+                          showPot={false}
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1">
                           <span className="truncate text-xs font-black text-[#3b210e]">
@@ -1071,20 +1157,63 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
           </section>
 
           {/* 6-Pot Terracotta Greenhouse Shelf (3x2 grid) */}
-          <section className="px-card !bg-[#eef7e8] p-3 sm:p-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <PixelUiIcon name="decor" size={16} />
-                <h3 className="text-sm font-black text-[#3b210e]">
+          <section className="px-card !bg-[#eef7e8] p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="decor" size={15} />
+                <h3 className="truncate text-xs font-black text-[#3b210e] sm:text-sm">
                   阳光红陶花架（6 盆温室栽培位）
                 </h3>
+                <span className="px-badge hidden !bg-[#248f55] !text-[10px] !text-white md:inline-flex">
+                  浇水 2 次盛放
+                </span>
               </div>
-              <span className="px-badge !bg-[#248f55] !text-white">
-                浇水 2 次即盛放 · 盛放花卉可杂交或扎花束
-              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={waterableCount === 0}
+                  onClick={handleWaterAll}
+                  className={`px-btn !px-2 !py-1 !text-[11px] ${
+                    waterableCount > 0
+                      ? '!bg-[#4596e8] !bg-none !text-white'
+                      : '!cursor-not-allowed !opacity-45'
+                  }`}
+                  title={
+                    waterableCount > 0
+                      ? `一键为 ${waterableCount} 盆生长中的花卉浇水催花`
+                      : '当前没有待浇水的幼苗或花苞'
+                  }
+                >
+                  <PixelUiIcon name="rain" size={12} />
+                  <span>一键浇水 ({waterableCount})</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={bloomingCount === 0}
+                  onClick={handleHarvestAll}
+                  className={`px-btn !px-2 !py-1 !text-[11px] ${
+                    bloomingCount > 0
+                      ? 'px-btn-accent'
+                      : '!cursor-not-allowed !opacity-45'
+                  }`}
+                  title={
+                    bloomingCount > 0
+                      ? `一键收获 ${bloomingCount} 盆盛放花卉售出（共 +${bloomingSellCoins} 蜂蜜币）；如需赠亲友请点击单盆「赠亲友」`
+                      : '当前没有盛放花卉可供收获'
+                  }
+                >
+                  <PixelUiIcon name="coin" size={12} />
+                  <span>
+                    一键全收 ({bloomingCount})
+                    {bloomingCount > 0 ? ` +${bloomingSellCoins}` : ''}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3.5">
               {garden.pots.map((pot: FlowerPot) => {
                 const species = getFlowerSpeciesById(pot.speciesId);
                 const isEmpty = !species || pot.stage === 0;
@@ -1094,7 +1223,8 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                 const rStyle = species
                   ? RARITY_CARD_STYLE[species.rarity]
                   : RARITY_CARD_STYLE.common;
-                const isRecentlyAnimated = recentAnimPot?.potIdx === pot.id;
+                const isRecentlyAnimated =
+                  recentAnimPot?.potIndices.includes(pot.id) ?? false;
 
                 return (
                   <div
@@ -1187,8 +1317,8 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                             <div className="text-xs font-black text-[#5e3519]">
                               空闲红陶盆
                             </div>
-                            <div className="mt-0.5 text-[11px] font-bold text-[#754a26]">
-                              可种下：{activeSeed.emoji} {activeSeed.name}
+                            <div className="mt-0.5 truncate text-[11px] font-bold text-[#754a26]">
+                              可种下：{activeSeed.name}
                             </div>
                             <div className="mt-1 inline-block border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] font-black text-[#14532d]">
                               + 点击快速播种
@@ -1197,7 +1327,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                         ) : (
                           <>
                             <div className="truncate text-xs font-black text-[#3b210e]">
-                              {species.emoji} {species.name}
+                              {species.name}
                             </div>
                             <div className="mt-1 flex items-center gap-1.5">
                               <span
@@ -1366,7 +1496,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
           </section>
 
           {/* Dedicated Cross-Pollination Lab Panel */}
-          <section className="px-card !bg-[#f6edff] p-3.5">
+          <section className="px-card !bg-[#f6edff] p-3 [[data-px-fullscreen=true]_&]:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center border-2 border-[#2a170b] bg-[#9362e8] shadow-[inset_0_2px_0_rgba(255,255,255,0.28)]">
@@ -1408,7 +1538,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                         亲本 A · #{(parentPotA ?? 0) + 1} 号盆
                       </div>
                       <div className="truncate text-xs font-black text-[#3b210e]">
-                        {potASpecies.emoji} {potASpecies.name}
+                        {potASpecies.name}
                       </div>
                     </div>
                     <button
@@ -1449,7 +1579,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                         亲本 B · #{(parentPotB ?? 0) + 1} 号盆
                       </div>
                       <div className="truncate text-xs font-black text-[#3b210e]">
-                        {potBSpecies.emoji} {potBSpecies.name}
+                        {potBSpecies.name}
                       </div>
                     </div>
                     <button
@@ -1496,10 +1626,10 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="truncate text-xs font-black text-[#3b210e]">
                             {labPreview.isAlreadyDiscovered
-                              ? `${labPreview.resultSpecies.emoji} ${labPreview.resultSpecies.name}`
+                              ? labPreview.resultSpecies.name
                               : labPreview.isExactHybrid
                                 ? '未知杂交新品种！'
-                                : `${labPreview.resultSpecies.emoji} ${labPreview.resultSpecies.name}`}
+                                : labPreview.resultSpecies.name}
                           </span>
                           <span
                             className={`border border-[#2a170b] px-1 py-0.5 text-[9px] font-black ${
@@ -1557,8 +1687,8 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
           </section>
 
           {/* Bottom Botanical Codex: All 12 Pixel Flowers + Breeding Hints */}
-          <section className="px-card p-3.5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <section className="px-card p-3 [[data-px-fullscreen=true]_&]:p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <PixelUiIcon name="books" size={16} />
                 <h3 className="text-sm font-black text-[#3b210e]">
@@ -1592,7 +1722,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
               {codexList.map((sp) => {
                 const unlocked = garden.discovered.includes(sp.id);
                 const harvestCount = garden.harvested[sp.id] ?? 0;
@@ -1627,7 +1757,7 @@ export const FlowerGardenModal: React.FC<FlowerGardenModalProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1 truncate text-xs font-black text-[#3b210e]">
                           {!unlocked && <PixelUiIcon name="lock" size={11} />}
-                          <span>{unlocked ? `${sp.emoji} ${sp.name}` : '未解锁花卉'}</span>
+                          <span>{unlocked ? sp.name : '未解锁花卉'}</span>
                         </span>
                         <span
                           className={`border border-[#2a170b] px-1.5 py-0.5 text-[9px] font-black ${rStyle.badgeBg} ${rStyle.badgeText}`}

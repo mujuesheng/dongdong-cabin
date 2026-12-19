@@ -16,6 +16,7 @@ import {
   getLevelGiftCoins,
   getPetBondBonus,
   getPetLevelInfo,
+  getTierMetaForLevel,
   isDailyFreeBrushAvailable,
   loadPetBondState,
   performPetCareAction,
@@ -283,6 +284,24 @@ export function PetCareModal({
     () => getPetBondBonus(levelInfo.level),
     [levelInfo.level]
   );
+  const nextLevelPreview = useMemo(() => {
+    if (levelInfo.isMaxLevel) return null;
+    const nextLevel = levelInfo.level + 1;
+    const nextBonusPercent = nextLevel * 2;
+    const nextTier = getTierMetaForLevel(nextLevel);
+    const unlocksNewTitleNow = nextTier.title !== levelInfo.title;
+    const upcomingTier =
+      PET_TITLE_TIERS.find((t) => t.minLevel > levelInfo.level) ?? null;
+    return {
+      nextLevel,
+      giftCoins: levelInfo.nextLevelGiftCoins,
+      nextBonusPercent,
+      nextTier,
+      unlocksNewTitleNow,
+      upcomingTier,
+    };
+  }, [levelInfo]);
+
   const dailyBrushFree = useMemo(
     () => isDailyFreeBrushAvailable(bondState),
     [bondState]
@@ -340,12 +359,19 @@ export function PetCareModal({
     return () => window.clearInterval(timer);
   }, [open, homemadeCooldownUntil]);
 
-  // ESC key closes modal
+  // ESC key closes modal (guarded against IME & modifier chords like Alt+Enter)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.isComposing) return;
+      if (
+        event.key === 'Escape' &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
         event.preventDefault();
+        soundEngine.playClick();
         onClose();
       }
     };
@@ -648,18 +674,24 @@ export function PetCareModal({
       aria-label="萌宠亲密度养成与羁绊小屋"
     >
       <div
-        className="px-modal max-h-[96dvh] w-full max-w-3xl"
+        className="px-modal max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="px-modal-head shrink-0 flex-wrap gap-2 py-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
-              <PixelUiIcon name="pet" size={20} />
+        {/* Crisp Single-Line Header */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
+              <PixelUiIcon name="pet" size={18} />
             </div>
             <h2 className="truncate text-base font-black sm:text-lg">
               萌宠羁绊小屋
             </h2>
+            <span className="px-badge hidden shrink-0 sm:inline-flex">
+              <PixelUiIcon name="crown" size={12} />
+              <span>
+                Lv.{levelInfo.level} {levelInfo.title}
+              </span>
+            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -681,416 +713,444 @@ export function PetCareModal({
           </div>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-2.5 text-[#3b210e] sm:px-3.5">
-          {/* Feedback Toast */}
+        {/* Viewport-Fit 2-Column Body (Zero Vertical Scroll at 1280x610) */}
+        <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-2 text-[#3b210e] md:overflow-hidden">
+          {/* Non-Layout-Shifting Floating Feedback Toast */}
           {toast && (
             <div
               key={toast.id}
-              className={`px-card flex items-start gap-2.5 px-3.5 py-2.5 text-xs ${
+              className={`pointer-events-none absolute top-2 right-3 z-20 max-w-sm border-2 border-[#2a170b] px-3 py-2 text-xs shadow-[3px_3px_0_0_rgba(42,23,11,0.55)] ${
                 toast.kind === 'levelup'
-                  ? '!bg-[#fae094] text-[#351b09]'
+                  ? 'bg-[#fae094] text-[#351b09]'
                   : toast.kind === 'warn'
-                    ? '!bg-[#ffe4e6] text-[#881337]'
-                    : '!bg-[#dcfce7] text-[#14532d]'
+                    ? 'bg-[#ffe4e6] text-[#881337]'
+                    : 'bg-[#dcfce7] text-[#14532d]'
               }`}
             >
-              <PixelUiIcon
-                name={
-                  toast.kind === 'levelup'
-                    ? 'crown'
-                    : toast.kind === 'warn'
-                      ? 'warning'
-                      : 'heart'
-                }
-                size={16}
-                className="mt-0.5"
-              />
-              <div className="min-w-0">
-                <div className="font-black">{toast.title}</div>
-                <div className="mt-0.5 font-semibold opacity-90">{toast.detail}</div>
+              <div className="flex items-start gap-2">
+                <PixelUiIcon
+                  name={
+                    toast.kind === 'levelup'
+                      ? 'crown'
+                      : toast.kind === 'warn'
+                        ? 'warning'
+                        : 'heart'
+                  }
+                  size={15}
+                  className="mt-0.5"
+                />
+                <div className="min-w-0">
+                  <div className="truncate font-black">{toast.title}</div>
+                  <div className="mt-0.5 line-clamp-2 text-[11px] font-semibold opacity-90">
+                    {toast.detail}
+                  </div>
+                </div>
               </div>
             </div>
           )}
 
-          {/* Top Section: Animated Pet Preview Canvas + Affection Status */}
-          <div className="px-card grid grid-cols-1 gap-3 p-3 sm:grid-cols-[204px_1fr]">
-            {/* Interactive Canvas Column */}
-            <div className="flex flex-col items-center">
-              <div className="relative">
-                <canvas
-                  ref={canvasRef}
-                  width={220}
-                  height={160}
-                  onClick={handleCanvasPat}
-                  title="点击摸摸萌宠互动"
-                  className="pixel-art block h-[144px] w-[198px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] sm:h-[152px] sm:w-[209px]"
-                />
-                <span className="px-plate pointer-events-none absolute top-2 left-2 px-1.5 py-0.5 text-[10px]">
-                  Lv.{levelInfo.level}
-                </span>
-                <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
-                  <PixelUiIcon name="paw" size={11} />
-                  <span>点我贴贴</span>
-                </span>
+          <div className="grid grid-cols-1 gap-2.5 md:h-full md:grid-cols-[332px_1fr] lg:grid-cols-[364px_1fr]">
+            {/* Left Column: Live Pet Stage + Affection & Next-Bond-Level Reward Preview */}
+            <div className="flex min-w-0 flex-col gap-2">
+              {/* Interactive Pet Preview & Dialogue Card */}
+              <div className="px-card flex flex-col gap-2 p-2.5">
+                {/* Name + Mood + Passive Bonus */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black text-[#2a170b]">
+                    <PixelUiIcon name="pet" size={16} />
+                    <span className="truncate">{pet.name}</span>
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span
+                      className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black leading-none ${moodMeta.badgeClass}`}
+                    >
+                      <PixelUiIcon name={moodMeta.icon} size={11} />
+                      <span>{moodMeta.label}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#381e0c]">
+                      <PixelUiIcon name="sparkle" size={11} />
+                      <span>+{bondBonus.bonusPercent}% 幸运</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Interactive Cabin Canvas */}
+                <div className="relative mx-auto">
+                  <canvas
+                    ref={canvasRef}
+                    width={220}
+                    height={160}
+                    onClick={handleCanvasPat}
+                    title="点击摸摸萌宠互动"
+                    className="pixel-art block h-[142px] w-[196px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98]"
+                  />
+                  <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px]">
+                    Lv.{levelInfo.level}
+                  </span>
+                  <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
+                    <PixelUiIcon name="paw" size={11} />
+                    <span>点我贴贴</span>
+                  </span>
+                </div>
+
+                {/* Live Cute Dialogue Reaction Bubble */}
+                <div className="flex min-h-[38px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2.5 py-1.5 text-[11px] font-bold leading-snug text-[#3b210e]">
+                  <PixelUiIcon name="emote" size={13} className="mt-0.5 shrink-0" />
+                  <span className="line-clamp-2">“{dialogue}”</span>
+                </div>
+              </div>
+
+              {/* Affection Bar & Clear Next-Bond-Level Reward Preview */}
+              <div className="px-card flex flex-1 flex-col justify-between gap-2 p-2.5">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-black text-[#3b210e]">
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="heart" size={13} />
+                      <span>
+                        亲密度 Lv.{levelInfo.level} / {levelInfo.maxLevel}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] text-[#754a26]">
+                      {levelInfo.isMaxLevel
+                        ? `MAX · ${levelInfo.totalXp} XP`
+                        : `${levelInfo.xpIntoLevel} / ${levelInfo.xpNeededForNext} XP`}
+                    </span>
+                  </div>
+
+                  <div className="px-bar mt-1.5 h-3 w-full">
+                    <div
+                      className="px-bar-fill transition-all duration-300"
+                      style={{
+                        width: `${levelInfo.progressPercent}%`,
+                        backgroundColor: '#e8587a',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Next-Bond-Level Reward Preview Box */}
+                {nextLevelPreview ? (
+                  <div className="border-2 border-[#2a170b] bg-[#fae094]/65 px-2.5 py-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-1 font-black text-[#351b09]">
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="chest" size={13} />
+                        <span>下一级 Lv.{nextLevelPreview.nextLevel} 奖励预告</span>
+                      </span>
+                      <span className="tabular-nums text-[10px] text-[#754a26]">
+                        差 {Math.max(0, levelInfo.xpNeededForNext - levelInfo.xpIntoLevel)} XP
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-black">
+                      <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] text-[#351b09]">
+                        <PixelUiIcon name="honey" size={11} />
+                        <span>礼盒 +{nextLevelPreview.giftCoins} 蜜罐币</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] text-[#166534]">
+                        <PixelUiIcon name="sparkle" size={11} />
+                        <span>
+                          幸运 +{bondBonus.bonusPercent}% → +{nextLevelPreview.nextBonusPercent}%
+                        </span>
+                      </span>
+                    </div>
+
+                    {nextLevelPreview.unlocksNewTitleNow ? (
+                      <div className="mt-1 flex items-center gap-1 text-[10px] font-black text-[#7c2d12]">
+                        <PixelUiIcon name="crown" size={11} />
+                        <span>
+                          升级即解锁新称号「{nextLevelPreview.nextTier.title}」！
+                        </span>
+                      </div>
+                    ) : (
+                      nextLevelPreview.upcomingTier && (
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                          <PixelUiIcon name="star" size={11} />
+                          <span>
+                            Lv.{nextLevelPreview.upcomingTier.minLevel} 解锁下一称号「
+                            {nextLevelPreview.upcomingTier.title}」
+                          </span>
+                        </div>
+                      )
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#ede9fe] px-2.5 py-2 text-[11px] font-black text-[#5b21b6]">
+                    <PixelUiIcon name="crown" size={14} />
+                    <span>
+                      已达成满级灵魂羁绊！全镇幸运拉满 +{bondBonus.bonusPercent}%
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Pet Bond Stats Column */}
-            <div className="flex flex-col justify-between gap-2.5">
-              {/* Name + Mood + Title */}
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-lg font-black text-[#2a170b]">
-                    <PixelUiIcon name="pet" size={18} />
-                    <span>{pet.name}</span>
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black ${moodMeta.badgeClass}`}
-                  >
-                    <PixelUiIcon name={moodMeta.icon} size={12} />
-                    <span>{moodMeta.label}</span>
+            {/* Right Column: Care Actions + Homemade Dishes + Title Roadmap */}
+            <div className="flex min-w-0 flex-col justify-between gap-2">
+              {/* 4 Interactive Care & Treat Cards */}
+              <div className="px-card p-2.5">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
+                    <PixelUiIcon name="heart" size={14} />
+                    <span>贴心照料与美味零食</span>
+                  </h3>
+                  <span className="truncate text-[10px] font-bold text-[#754a26]">
+                    全镇探索 / 钓鱼 / 种田幸运 +{bondBonus.bonusPercent}%
                   </span>
                 </div>
 
-                {/* Active Title & Passive Town Perk Badges */}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span
-                    className="inline-flex items-center gap-1 border-2 px-2 py-0.5 text-xs font-black"
-                    style={{
-                      backgroundColor: levelInfo.tierMeta.accentBg,
-                      borderColor: '#2a170b',
-                      color: levelInfo.tierMeta.accentText,
-                    }}
-                  >
-                    <PixelUiIcon name="crown" size={13} />
-                    <span>{levelInfo.title}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-xs font-black text-[#381e0c]">
-                    <PixelUiIcon name="sparkle" size={13} />
-                    <span>{bondBonus.label}</span>
-                  </span>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {PET_CARE_ACTIONS.map((action) => {
+                    const isBrush = action.id === 'brush';
+                    const effectiveXp =
+                      isBrush && dailyBrushFree
+                        ? (action.dailyFirstXp ?? action.xp)
+                        : action.xp;
+                    const canAfford = action.cost === 0 || coins >= action.cost;
+
+                    return (
+                      <button
+                        key={action.id}
+                        type="button"
+                        onClick={() => handleCareAction(action.id)}
+                        className={`px-card group flex cursor-pointer flex-col justify-between p-2 text-left transition-transform ${
+                          canAfford
+                            ? 'hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                            : '!bg-[#e9ce9c] opacity-80 hover:opacity-95'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105">
+                              <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={16} />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1">
+                                <span className="truncate text-xs font-black text-[#2a170b]">
+                                  {action.name}
+                                </span>
+                                {isBrush && dailyBrushFree && (
+                                  <span className="shrink-0 border border-[#2a170b] bg-[#dc3b3b] px-1 py-0.5 text-[9px] font-black leading-none text-[#fff6f6]">
+                                    首梳
+                                  </span>
+                                )}
+                              </div>
+                              <div className="truncate text-[10px] font-bold text-[#754a26]">
+                                {isBrush
+                                  ? dailyBrushFree
+                                    ? '今日首次免费双倍'
+                                    : '随时可免费温柔梳毛'
+                                  : action.description}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span className="border border-[#2a170b] bg-[#ffe4e6] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#9f1239]">
+                              +{effectiveXp} XP
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                                action.cost === 0
+                                  ? 'bg-[#dcfce7] text-[#166534]'
+                                  : canAfford
+                                    ? 'bg-[#fae094] text-[#381e0c]'
+                                    : 'bg-[#ffe4e6] text-[#9f1239]'
+                              }`}
+                            >
+                              {action.cost === 0 ? (
+                                '免费'
+                              ) : (
+                                <>
+                                  <span>{action.cost}</span>
+                                  <PixelUiIcon name="honey" size={10} />
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Affection Lv.1 - Lv.10 Progress Bar */}
-              <div className="border-2 border-[#2a170b] bg-[#f6e6c4] p-2.5">
-                <div className="flex items-center justify-between text-xs font-black text-[#3b210e]">
-                  <span className="inline-flex items-center gap-1">
-                    <PixelUiIcon name="heart" size={14} />
-                    <span>
-                      亲密度 Lv.{levelInfo.level} / {levelInfo.maxLevel}
+              {/* Kitchen -> Pet Homemade Dish Feeding Cross-Link */}
+              <div className="px-card p-2.5">
+                <div className="mb-1.5 flex items-center justify-between gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <PixelUiIcon name="honey" size={14} />
+                    <h3 className="truncate text-xs font-black text-[#3b210e] sm:text-sm">
+                      投喂亲手料理
+                    </h3>
+                    <span className="px-plate shrink-0 !py-0.5 text-[10px]">
+                      像素厨房联动
                     </span>
-                  </span>
-                  <span className="font-mono text-[11px] text-[#754a26]">
-                    {levelInfo.isMaxLevel
-                      ? `MAX · ${levelInfo.totalXp} XP`
-                      : `${levelInfo.xpIntoLevel} / ${levelInfo.xpNeededForNext} XP`}
-                  </span>
-                </div>
-
-                <div className="px-bar mt-1.5 h-3.5 w-full">
-                  <div
-                    className="px-bar-fill transition-all duration-300"
-                    style={{
-                      width: `${levelInfo.progressPercent}%`,
-                      backgroundColor: '#e8587a',
-                    }}
-                  />
-                </div>
-
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#593318]">
-                  {levelInfo.isMaxLevel ? (
-                    <span className="inline-flex items-center gap-1 font-black text-[#7c3aed]">
-                      <PixelUiIcon name="crown" size={13} />
-                      <span>已达成满级灵魂羁绊！全镇幸运拉满 +{bondBonus.bonusPercent}%</span>
+                  </div>
+                  {homemadeCooldownSec > 0 ? (
+                    <span className="px-plate shrink-0 !py-0.5 text-[10px]">
+                      <PixelUiIcon name="clock" size={11} />
+                      <span>消化中 · {homemadeCooldownSec}s</span>
+                    </span>
+                  ) : recentCookedDishes.length > 0 ? (
+                    <span className="truncate text-[10px] font-bold text-[#754a26]">
+                      免费爱心加餐 · 最近 {recentCookedDishes.length} 道拿手菜
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="chest" size={13} />
-                      <span>
-                        升至 Lv.{levelInfo.level + 1} 领升级礼盒 +{levelInfo.nextLevelGiftCoins}
-                      </span>
-                      <PixelUiIcon name="honey" size={12} />
+                    <span className="shrink-0 text-[10px] font-bold text-[#754a26]">
+                      尚未解锁厨房料理
                     </span>
                   )}
-                  <span className="text-[10px] opacity-85">
-                    梳毛 {bondState.brushesCount} · 投喂 {bondState.feedsCount} · 逗玩 {bondState.playsCount}
-                  </span>
                 </div>
-              </div>
 
-              {/* Live Cute Dialogue Reaction Bubble */}
-              <div className="flex items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-3 py-2 text-xs font-bold leading-relaxed text-[#3b210e]">
-                <PixelUiIcon name="emote" size={14} className="mt-0.5" />
-                <span>“{dialogue}”</span>
-              </div>
-            </div>
-          </div>
+                {recentCookedDishes.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {recentCookedDishes.map((dish) => {
+                      const cookedCount = cookingState.cookedCounts[dish.id] ?? 0;
+                      const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
+                      const xpReward = getHomemadeDishXp(dish, perfectCount);
+                      const rarityMeta = TOWN_RARITY_META[dish.rarity];
+                      const coolingDown = homemadeCooldownSec > 0;
 
-          {/* 4 Interactive Care & Treat Cards */}
-          <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-              <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                <PixelUiIcon name="heart" size={15} />
-                <span>贴心照料与美味零食</span>
-              </h3>
-              <span className="text-[11px] font-bold text-[#754a26]">
-                {bondBonus.perkDescription}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {PET_CARE_ACTIONS.map((action) => {
-                const isBrush = action.id === 'brush';
-                const effectiveXp =
-                  isBrush && dailyBrushFree
-                    ? (action.dailyFirstXp ?? action.xp)
-                    : action.xp;
-                const canAfford = action.cost === 0 || coins >= action.cost;
-
-                return (
-                  <button
-                    key={action.id}
-                    type="button"
-                    onClick={() => handleCareAction(action.id)}
-                    className={`px-card group flex cursor-pointer flex-col justify-between p-3 text-left transition-transform ${
-                      canAfford
-                        ? 'hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
-                        : '!bg-[#e9ce9c] opacity-80 hover:opacity-95'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105">
-                          <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={18} />
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-black text-[#2a170b]">
-                              {action.name}
+                      return (
+                        <button
+                          key={dish.id}
+                          type="button"
+                          onClick={() => handleFeedHomemadeDish(dish)}
+                          className={`px-card group flex flex-col justify-between p-2 text-left transition-transform ${
+                            coolingDown
+                              ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
+                              : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="truncate text-xs font-black text-[#2a170b]">
+                              {dish.name}
                             </span>
-                            {isBrush && dailyBrushFree && (
-                              <span className="border-2 border-[#2a170b] bg-[#dc3b3b] px-1.5 py-0.5 text-[10px] font-black text-[#fff6f6]">
-                                今日首梳
+                            <span
+                              className="shrink-0 border px-1 py-0.5 text-[9px] font-black leading-none"
+                              style={{
+                                backgroundColor: rarityMeta.bgColor,
+                                borderColor: '#2a170b',
+                                color: rarityMeta.textColor,
+                              }}
+                            >
+                              {rarityMeta.label}
+                            </span>
+                          </div>
+
+                          <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-[#754a26]">
+                            <span>已做 ×{cookedCount}</span>
+                            {perfectCount > 0 && (
+                              <span className="inline-flex items-center gap-0.5 font-black text-[#b45309]">
+                                <span>·</span>
+                                <PixelUiIcon name="star" size={10} />
+                                <span>×{perfectCount}</span>
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] font-bold text-[#754a26]">
-                            {isBrush
-                              ? dailyBrushFree
-                                ? '每日首次免费 +15 XP'
-                                : '随时可重复温柔梳毛'
-                              : action.subtitle}
-                          </div>
-                        </div>
-                      </div>
 
-                      <div className="flex flex-col items-end gap-1">
-                        <span className="border-2 border-[#2a170b] bg-[#ffe4e6] px-1.5 py-0.5 text-[11px] font-black text-[#9f1239]">
-                          +{effectiveXp} XP
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[11px] font-black ${
-                            action.cost === 0
-                              ? 'bg-[#dcfce7] text-[#166534]'
-                              : canAfford
-                                ? 'bg-[#fae094] text-[#381e0c]'
-                                : 'bg-[#ffe4e6] text-[#9f1239]'
-                          }`}
-                        >
-                          {action.cost === 0 ? (
-                            '免费'
-                          ) : (
-                            <>
-                              <span>{action.cost}</span>
-                              <PixelUiIcon name="honey" size={11} />
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="mt-2 text-[11px] font-semibold leading-snug text-[#593318]">
-                      {action.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Kitchen -> Pet Homemade Dish Feeding Cross-Link */}
-          <div className="px-card p-3">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1.5">
-                <PixelUiIcon name="honey" size={15} />
-                <h3 className="text-sm font-black text-[#3b210e]">
-                  投喂亲手料理
-                </h3>
-                <span className="px-plate text-[10px]">
-                  像素厨房联动
-                </span>
-              </div>
-              {homemadeCooldownSec > 0 ? (
-                <span className="px-plate text-[11px]">
-                  <PixelUiIcon name="clock" size={12} />
-                  <span>细嚼慢咽中 · {homemadeCooldownSec}s</span>
-                </span>
-              ) : recentCookedDishes.length > 0 ? (
-                <span className="text-[11px] font-bold text-[#754a26]">
-                  免费爱心加餐 · 展示最近解锁 {recentCookedDishes.length} 道拿手菜
-                </span>
-              ) : (
-                <span className="text-[11px] font-bold text-[#754a26]">
-                  尚未解锁厨房料理
-                </span>
-              )}
-            </div>
-
-            {recentCookedDishes.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {recentCookedDishes.map((dish) => {
-                  const cookedCount = cookingState.cookedCounts[dish.id] ?? 0;
-                  const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
-                  const xpReward = getHomemadeDishXp(dish, perfectCount);
-                  const rarityMeta = TOWN_RARITY_META[dish.rarity];
-                  const coolingDown = homemadeCooldownSec > 0;
-
-                  return (
-                    <button
-                      key={dish.id}
-                      type="button"
-                      onClick={() => handleFeedHomemadeDish(dish)}
-                      className={`px-card group flex flex-col justify-between p-2.5 text-left transition-transform ${
-                        coolingDown
-                          ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
-                          : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-1.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] transition-transform group-hover:scale-105">
-                          <PixelUiIcon name="honey" size={16} />
-                        </span>
-                        <span
-                          className="border-2 px-1.5 py-0.5 text-[10px] font-black"
-                          style={{
-                            backgroundColor: rarityMeta.bgColor,
-                            borderColor: '#2a170b',
-                            color: rarityMeta.textColor,
-                          }}
-                        >
-                          {rarityMeta.label}
-                        </span>
-                      </div>
-
-                      <div className="mt-1.5">
-                        <div className="truncate text-xs font-black text-[#2a170b]">
-                          {dish.name}
-                        </div>
-                        <div className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-[#754a26]">
-                          <span>已烹饪 ×{cookedCount}</span>
-                          {perfectCount > 0 && (
-                            <span className="inline-flex items-center gap-0.5 font-black text-[#b45309]">
-                              <span>·</span>
-                              <PixelUiIcon name="star" size={10} />
-                              <span>完美×{perfectCount}</span>
+                          <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[#ba8447] pt-1 text-[10px] font-black">
+                            <span className="text-[#9f1239]">+{xpReward} XP</span>
+                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 leading-none text-[#166534]">
+                              {coolingDown ? (
+                                `${homemadeCooldownSec}s`
+                              ) : (
+                                <>
+                                  <PixelUiIcon name="heart" size={10} />
+                                  <span>投喂</span>
+                                </>
+                              )}
                             </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-2 flex items-center justify-between gap-1 border-t-2 border-[#ba8447] pt-1.5 text-[10px] font-black">
-                        <span className="text-[#9f1239]">+{xpReward} XP</span>
-                        <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 text-[#166534]">
-                          {coolingDown ? (
-                            `${homemadeCooldownSec}s`
-                          ) : (
-                            <>
-                              <PixelUiIcon name="heart" size={10} />
-                              <span>投喂</span>
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5 border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-3 py-2.5 text-xs font-semibold text-[#593318]">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094]">
-                  <PixelUiIcon name="firework" size={18} />
-                </span>
-                <p className="leading-relaxed">
-                  还没有亲手烹饪过料理哦～先去{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的{' '}
-                  <strong className="font-black text-[#9a3412]">
-                    「像素烹饪厨房」
-                  </strong>{' '}
-                  掌勺解锁任意一道暖炉菜谱，就能在这里免费投喂给 {pet.name}{' '}
-                  品尝啦！
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Bond Title Roadmap */}
-          <div className="px-card !bg-[#ebd1a1] px-3 py-2.5">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black text-[#3b210e]">
-              <PixelUiIcon name="trophy" size={14} />
-              <span>亲密度称号成长路线（每级 +2% 全镇幸运，升级必送蜜罐币礼盒）</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {PET_TITLE_TIERS.map((tier) => {
-                const unlocked = levelInfo.level >= tier.minLevel;
-                const isCurrent =
-                  levelInfo.level >= tier.minLevel &&
-                  levelInfo.level <= tier.maxLevel;
-                return (
-                  <span
-                    key={tier.title}
-                    className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-bold ${
-                      isCurrent
-                        ? 'border-[#2a170b] bg-[#fae094] font-black text-[#2a170b]'
-                        : unlocked
-                          ? 'border-[#2a170b] bg-[#fff6e0] text-[#3b210e]'
-                          : 'border-[#6b3d1e]/60 bg-[#e9ce9c] text-[#754a26]'
-                    }`}
-                  >
-                    <PixelUiIcon
-                      name={isCurrent ? 'crown' : unlocked ? 'star' : 'lock'}
-                      size={11}
-                    />
-                    <span>
-                      Lv.{tier.minLevel} {tier.title}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-2.5 py-2 text-[11px] font-semibold text-[#593318]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094]">
+                      <PixelUiIcon name="firework" size={15} />
                     </span>
+                    <p className="leading-snug">
+                      先去{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的{' '}
+                      <strong className="font-black text-[#9a3412]">
+                        「像素烹饪厨房」
+                      </strong>{' '}
+                      掌勺解锁任意暖炉菜谱，即可在此免费投喂给 {pet.name} 品尝！
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Bond Title Roadmap */}
+              <div className="px-card !bg-[#ebd1a1] px-2.5 py-2">
+                <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px] font-black text-[#3b210e]">
+                  <span className="inline-flex items-center gap-1">
+                    <PixelUiIcon name="trophy" size={13} />
+                    <span>亲密度称号成长路线</span>
                   </span>
-                );
-              })}
+                  <span className="text-[10px] font-bold text-[#754a26]">
+                    每升 1 级 +2% 全镇幸运 · 必送蜜罐币礼盒
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PET_TITLE_TIERS.map((tier) => {
+                    const unlocked = levelInfo.level >= tier.minLevel;
+                    const isCurrent =
+                      levelInfo.level >= tier.minLevel &&
+                      levelInfo.level <= tier.maxLevel;
+                    return (
+                      <span
+                        key={tier.title}
+                        className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-bold ${
+                          isCurrent
+                            ? 'border-[#2a170b] bg-[#fae094] font-black text-[#2a170b]'
+                            : unlocked
+                              ? 'border-[#2a170b] bg-[#fff6e0] text-[#3b210e]'
+                              : 'border-[#6b3d1e]/60 bg-[#e9ce9c] text-[#754a26]'
+                        }`}
+                      >
+                        <PixelUiIcon
+                          name={isCurrent ? 'crown' : unlocked ? 'star' : 'lock'}
+                          size={10}
+                        />
+                        <span>
+                          Lv.{tier.minLevel} {tier.title}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-4 py-2 sm:px-5 sm:py-2.5">
-          {onOpenPetStudio ? (
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenPetStudio();
-              }}
-              className="px-btn px-btn-accent px-3.5 py-2 text-xs sm:text-sm"
-            >
-              <PixelUiIcon name="dressup" size={15} />
-              <span>宠物换装与品种工坊</span>
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#593318]">
-              <PixelUiIcon name="sparkle" size={14} />
-              <span>多多陪伴 {pet.name}，羁绊值会保存在本地存档中</span>
+        {/* Compact Single-Line Footer */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-3.5 py-1.5 sm:px-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenPetStudio ? (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onOpenPetStudio();
+                }}
+                className="px-btn px-btn-accent px-3 py-1.5 text-xs"
+              >
+                <PixelUiIcon name="dressup" size={14} />
+                <span>宠物换装与品种工坊</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#593318]">
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>多多陪伴 {pet.name}，羁绊自动存档</span>
+              </span>
+            )}
+            <span className="hidden text-[11px] font-bold text-[#754a26] sm:inline">
+              梳毛 {bondState.brushesCount} · 投喂 {bondState.feedsCount} · 逗玩 {bondState.playsCount}
             </span>
-          )}
+          </div>
 
           <button
             type="button"
@@ -1098,7 +1158,7 @@ export function PetCareModal({
               soundEngine.playClick();
               onClose();
             }}
-            className="px-btn px-4 py-2 text-xs sm:text-sm"
+            className="px-btn px-3.5 py-1.5 text-xs"
           >
             稍后再陪它
           </button>

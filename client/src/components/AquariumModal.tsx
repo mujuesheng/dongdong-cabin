@@ -38,7 +38,6 @@ type TankThemeId = 'daylight' | 'midnight' | 'sakura';
 interface TankThemeConfig {
   readonly id: TankThemeId;
   readonly label: string;
-  readonly emoji: string;
   readonly waterStops: readonly [string, string, string, string];
   readonly surfaceColor: string;
   readonly surfaceHighlight: string;
@@ -63,7 +62,6 @@ const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
   daylight: {
     id: 'daylight',
     label: '日光珊瑚缸',
-    emoji: '◆',
     waterStops: ['#169bb8', '#0d7390', '#0a4d68', '#073042'],
     surfaceColor: 'rgba(186, 244, 255, 0.35)',
     surfaceHighlight: 'rgba(255, 253, 224, 0.72)',
@@ -86,7 +84,6 @@ const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
   midnight: {
     id: 'midnight',
     label: '深夜发光蓝',
-    emoji: '◆',
     waterStops: ['#0d2e5c', '#082047', '#061533', '#030b1f'],
     surfaceColor: 'rgba(125, 211, 252, 0.26)',
     surfaceHighlight: 'rgba(186, 230, 253, 0.62)',
@@ -109,7 +106,6 @@ const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
   sakura: {
     id: 'sakura',
     label: '樱花水草缸',
-    emoji: '◆',
     waterStops: ['#5e8fa8', '#3c6e8a', '#284d69', '#1b3147'],
     surfaceColor: 'rgba(253, 207, 232, 0.36)',
     surfaceHighlight: 'rgba(255, 241, 245, 0.76)',
@@ -477,6 +473,35 @@ function pxRect(
 ) {
   ctx.fillStyle = color;
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function drawPixelHeart(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  color: string,
+  scale = 2
+) {
+  const s = Math.max(1, Math.round(scale));
+  const ox = Math.round(cx - 2.5 * s);
+  const oy = Math.round(cy - 2 * s);
+  const pattern = [
+    [0, 1, 0, 1, 0],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 0],
+    [0, 0, 1, 0, 0],
+  ];
+  ctx.fillStyle = color;
+  for (let row = 0; row < pattern.length; row++) {
+    for (let col = 0; col < pattern[row].length; col++) {
+      if (pattern[row][col]) {
+        ctx.fillRect(ox + col * s, oy + row * s, s, s);
+      }
+    }
+  }
+  ctx.fillStyle = '#fff1f2';
+  ctx.fillRect(ox + s, oy + s, s, s);
 }
 
 function drawPixelStarSparkle(
@@ -1038,20 +1063,6 @@ export function AquariumModal({
     };
   }, [open]);
 
-  // ESC key dismissal
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        soundEngine.playClick();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
   // Cleanup toast timer & bloop audio context on unmount
   useEffect(() => {
     return () => {
@@ -1226,6 +1237,38 @@ export function AquariumModal({
     const randomCenter = 160 + Math.random() * (CANVAS_W - 320);
     dropFoodPellets(randomCenter, WATER_TOP_Y + 12, 6);
   }, [dropFoodPellets]);
+
+  // Keyboard shortcuts: Escape to close, Space to quick-feed (guarded cleanly for inputs & Alt+Enter fullscreen)
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+
+      if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) {
+          handleSprinkleButton();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose, handleSprinkleButton]);
 
   const handlePelletEaten = useCallback(() => {
     const nextCount = pelletsEatenRef.current + 1;
@@ -1770,10 +1813,7 @@ export function AquariumModal({
           ctx.fillStyle = pt.color;
           ctx.fillText('+1', Math.round(pt.x), Math.round(pt.y));
         } else if (pt.kind === 'heart') {
-          ctx.font = 'bold 13px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#fda4af';
-          ctx.fillText('♥', Math.round(pt.x), Math.round(pt.y));
+          drawPixelHeart(ctx, pt.x, pt.y, pt.color, 2);
         }
         ctx.restore();
       }
@@ -1919,17 +1959,17 @@ export function AquariumModal({
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame */}
       <div className="px-modal w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh]">
         {/* ==================== Top Header Bar ==================== */}
-        <div className="px-modal-head flex-wrap gap-2 py-2">
+        <div className="px-modal-head flex-nowrap gap-2 py-1.5">
           {/* Title & Progress */}
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
-              <PixelUiIcon name="compass" size={19} />
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
+              <PixelUiIcon name="compass" size={17} />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-base font-black tracking-wide text-[#fff4d2] sm:text-lg">
                 像素水族馆
               </h2>
-              <span className="px-badge">
+              <span className="px-badge shrink-0">
                 <PixelUiIcon name="trophy" size={12} />
                 <span className="tabular-nums">{caughtSpecies.length}/{FISH_SPECIES.length} 种</span>
               </span>
@@ -1937,7 +1977,7 @@ export function AquariumModal({
           </div>
 
           {/* Right Controls: Theme Switcher + Honey Coins + Close */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* 3 Tank Themes */}
             <div className="flex items-center gap-1">
               {(
@@ -1994,7 +2034,7 @@ export function AquariumModal({
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
-            <div className="px-arcade-stage min-h-[210px]">
+            <div className="px-arcade-stage min-h-[210px] lg:min-h-0">
               <div
                 className="px-arcade-frame overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
                 style={{
@@ -2038,9 +2078,6 @@ export function AquariumModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <div className="flex min-w-0 items-center gap-1">
-                          <span className="text-sm leading-none">
-                            {selectedEntry.emoji}
-                          </span>
                           <span className="truncate text-xs font-black text-[#fff4d2]">
                             {!selectedEntry.isVisitor && selectedOwnedCount === 0
                               ? `？？？`
@@ -2129,17 +2166,21 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] shrink-0 flex flex-col gap-2 justify-between">
+          <div className="w-full lg:w-[292px] xl:w-[312px] shrink-0 min-h-0 flex flex-col gap-2">
             {/* Feeding & Tank Controls Panel */}
-            <div className="px-card p-2.5 flex flex-col justify-between gap-2">
+            <div className="px-card p-2.5 flex flex-col justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleSprinkleButton}
+                  title="快捷键：空格键 (Space)"
                   className="px-btn px-btn-accent flex-1"
                 >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
+                  <span className="border border-current/35 bg-black/15 px-1 py-0.5 text-[9px] leading-none">
+                    Space
+                  </span>
                 </button>
                 {onGoFishing && hasCaughtAnyFish && (
                   <button
@@ -2194,51 +2235,69 @@ export function AquariumModal({
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div className="px-card p-2.5 flex flex-1 items-center gap-2.5">
-                <div
-                  className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
-                  style={{
-                    backgroundColor: selectedRarity.bgColor,
-                  }}
-                >
-                  <PixelFishIcon
-                    bodyColor={selectedEntry.bodyColor}
-                    finColor={selectedEntry.finColor}
-                    locked={!selectedEntry.isVisitor && selectedOwnedCount === 0}
-                    size={44}
-                  />
+              <div className="px-card p-2.5 flex flex-1 min-h-0 flex-col justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
+                    style={{
+                      backgroundColor: selectedRarity.bgColor,
+                    }}
+                  >
+                    <PixelFishIcon
+                      bodyColor={selectedEntry.bodyColor}
+                      finColor={selectedEntry.finColor}
+                      locked={!selectedEntry.isVisitor && selectedOwnedCount === 0}
+                      size={44}
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <h3 className="text-xs font-black text-[#102a40] truncate">
+                        {!selectedEntry.isVisitor && selectedOwnedCount === 0
+                          ? `？？？ (${selectedEntry.name})`
+                          : selectedEntry.name}
+                      </h3>
+                      <span
+                        className="border-2 border-[#0a1f30] px-1 py-0.5 text-[10px] font-black leading-none"
+                        style={{
+                          backgroundColor: selectedRarity.bgColor,
+                          color: selectedRarity.textColor,
+                        }}
+                      >
+                        {selectedRarity.label}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <span className="px-badge !text-[10px]">
+                        {selectedEntry.isVisitor
+                          ? '友善访客'
+                          : selectedOwnedCount > 0
+                          ? `已捕获 ×${selectedOwnedCount}`
+                          : '尚未捕获'}
+                      </span>
+                      {!selectedEntry.isVisitor && (
+                        <span className="px-plate !py-0.5 !text-[10px]">
+                          <PixelUiIcon name="honey" size={10} />
+                          <span>{selectedEntry.coins}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-sm leading-none">{selectedEntry.emoji}</span>
-                    <h3 className="text-xs font-black text-[#102a40] truncate">
-                      {!selectedEntry.isVisitor && selectedOwnedCount === 0
-                        ? `？？？ (${selectedEntry.name})`
-                        : selectedEntry.name}
-                    </h3>
-                    <span
-                      className="border-2 border-[#0a1f30] px-1 py-0.5 text-[10px] font-black"
-                      style={{
-                        backgroundColor: selectedRarity.bgColor,
-                        color: selectedRarity.textColor,
-                      }}
-                    >
-                      {selectedRarity.label}
-                    </span>
-                    <span className="px-badge !text-[10px]">
-                      {selectedEntry.isVisitor
-                        ? '友善访客'
-                        : selectedOwnedCount > 0
-                        ? `已捕获 ×${selectedOwnedCount}`
-                        : '尚未捕获'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-bold text-[#3c6582] mt-1 line-clamp-2 leading-snug">
-                    {!selectedEntry.isVisitor && selectedOwnedCount === 0
-                      ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
-                      : selectedEntry.desc}
-                  </p>
+                <p className="text-[11px] font-bold text-[#3c6582] line-clamp-3 leading-snug">
+                  {!selectedEntry.isVisitor && selectedOwnedCount === 0
+                    ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
+                    : selectedEntry.desc}
+                </p>
+
+                <div className="flex items-center justify-between gap-1 border-t border-[#4e8ab0]/40 pt-1.5 text-[10px] font-bold text-[#3c6582]">
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <PixelUiIcon name="keyboard" size={11} />
+                    <span>点击水面 / Space 撒食</span>
+                  </span>
+                  <span className="shrink-0 text-[#0f2c42]">点击游鱼观察</span>
                 </div>
               </div>
             )}
@@ -2285,7 +2344,19 @@ export function AquariumModal({
                   >
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <span className="inline-flex items-center text-xs leading-none">
-                        {owned ? fish.emoji : <PixelUiIcon name="lock" size={12} />}
+                        {owned ? (
+                          fish.rarity === 'legendary' ? (
+                            <PixelUiIcon name="crown" size={12} />
+                          ) : fish.rarity === 'epic' ? (
+                            <PixelUiIcon name="sparkle" size={12} />
+                          ) : fish.rarity === 'rare' ? (
+                            <PixelUiIcon name="star" size={12} />
+                          ) : (
+                            <span className="text-[11px] font-black text-[#3c6582]">✦</span>
+                          )
+                        ) : (
+                          <PixelUiIcon name="lock" size={12} />
+                        )}
                       </span>
                       <span
                         className="border border-[#0a1f30] text-[10px] font-black px-1"
