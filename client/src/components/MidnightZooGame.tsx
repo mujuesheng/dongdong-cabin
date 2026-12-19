@@ -459,8 +459,9 @@ export function MidnightZooGame({
   mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
-  // Canvas & animation refs
+  // Canvas, header & animation refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveZooState>(createZoneLiveState(ZOO_ZONES.gate_plaza));
   const toastCounterRef = useRef(0);
@@ -488,7 +489,7 @@ export function MidnightZooGame({
     activeMinigameId !== null ||
     activeDeathId !== null;
 
-  // Keep 💀 死局 X/2 HUD counter synced whenever a fatal taboo death triggers or closes
+  // Keep 死局 X/2 HUD counter synced whenever a fatal taboo death triggers or closes
   useEffect(() => {
     const id = window.setTimeout(() => {
       setZooDeathCount(countZooDeaths());
@@ -1564,6 +1565,21 @@ export function MidnightZooGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
+  // Close any open header <details> dropdown whenever a modal/overlay opens
+  useEffect(() => {
+    if (
+      showNotebook ||
+      showBacklog ||
+      mobileMenuOpen ||
+      activeMinigameId !== null ||
+      activeDeathId !== null
+    ) {
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
+    }
+  }, [showNotebook, showBacklog, mobileMenuOpen, activeMinigameId, activeDeathId]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1575,40 +1591,47 @@ export function MidnightZooGame({
             target.tagName === 'TEXTAREA' ||
             target.isContentEditable)
       );
-      if (e.key === 'Escape' && showBacklog) {
-        e.preventDefault();
-        setShowBacklog(false);
-        return;
-      }
-      if (activeDeathId !== null) return;
+
       if (e.key === 'Escape') {
-        if (activeMinigameId !== null) {
-          handleMinigameClose();
+        if (activeDeathId !== null) return;
+        if (showBacklog) {
+          e.preventDefault();
+          setShowBacklog(false);
           return;
         }
+        if (activeMinigameId !== null) return;
         if (mobileMenuOpen) {
+          e.preventDefault();
           setMobileMenuOpen(false);
           return;
         }
         if (showNotebook) {
+          e.preventDefault();
           setShowNotebook(false);
           return;
         }
-        if (phaseRef.current === 'lobby') {
+        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
+        if (openHeaderDetails && openHeaderDetails.length > 0) {
+          e.preventDefault();
+          openHeaderDetails.forEach((d) => d.removeAttribute('open'));
+          return;
+        }
+        if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitZoo();
           return;
         }
+        return;
       }
 
+      if (activeMinigameId !== null || activeDeathId !== null) return;
       if (phaseRef.current !== 'playing') return;
+      if (inInput) return;
 
       if (
-        !inInput &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
-        !mobileMenuOpen &&
-        activeMinigameId === null
+        !mobileMenuOpen
       ) {
         e.preventDefault();
         setShowBacklog((v) => !v);
@@ -1616,7 +1639,7 @@ export function MidnightZooGame({
       }
 
       if (e.key === 'Tab') {
-        if (showBacklog || activeMinigameId !== null) return;
+        if (showBacklog) return;
         e.preventDefault();
         setShowNotebook((v) => !v);
         return;
@@ -1687,7 +1710,6 @@ export function MidnightZooGame({
     activeMinigameId,
     advanceBeat,
     handleExitZoo,
-    handleMinigameClose,
     mobileMenuOpen,
     showBacklog,
     showNotebook,
@@ -1862,7 +1884,7 @@ export function MidnightZooGame({
                 y: r.y,
                 w: r.w,
                 h: r.h,
-                emoji: h.emoji,
+                emoji: '◆',
                 label: h.label,
                 completed: Boolean(
                   (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
@@ -2260,7 +2282,7 @@ export function MidnightZooGame({
     s.pendingExitZone = null;
   };
 
-  // ---- Shared 🦁 动物园守则手账 (Rule & Clue Notebook Modal) ----
+  // ---- Shared 动物园守则手账 (Rule & Clue Notebook Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
     return (
@@ -2269,7 +2291,7 @@ export function MidnightZooGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head">
@@ -2432,7 +2454,7 @@ export function MidnightZooGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -2461,14 +2483,14 @@ export function MidnightZooGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_midnight_zoo.webp"
                 alt="《404 午夜动物园 · 怪谈守则》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
@@ -2479,12 +2501,12 @@ export function MidnightZooGame({
             </div>
 
             {/* Concise Premise */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+            <div className="px-card p-3 text-[13px] leading-relaxed">
               <p className="line-clamp-3">{ZOO_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startExploration(savedClueCount >= ZOO_CLUES.length)}
@@ -2514,7 +2536,7 @@ export function MidnightZooGame({
             </div>
 
             {/* Progressive Disclosure: Staff & 5 Zones Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden">
+            <details className="px-card mt-3 overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
@@ -2572,7 +2594,7 @@ export function MidnightZooGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
@@ -2583,26 +2605,24 @@ export function MidnightZooGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="trophy" size={20} />
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black sm:text-lg">
-                    {ZOO_ENDING_META.title}
-                  </h2>
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                    <PixelUiIcon name="crown" size={11} />
-                    <span>{ZOO_ENDING_META.badge}</span>
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--px-muted)]">{ZOO_ENDING_META.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-black sm:text-lg">
+                  {ZOO_ENDING_META.title}
+                </h2>
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="crown" size={11} />
+                  <span>{ZOO_ENDING_META.badge}</span>
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
+            <div className="px-card space-y-1.5 p-3 text-xs leading-relaxed sm:text-sm">
+              <p className="text-xs font-bold text-[var(--px-accent)]">{ZOO_ENDING_META.subtitle}</p>
               {ZOO_ENDING_META.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
@@ -2639,7 +2659,7 @@ export function MidnightZooGame({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startExploration(true)}
@@ -2689,7 +2709,10 @@ export function MidnightZooGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
-      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header
+        ref={headerRef}
+        className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
+      >
         {/* Left: 返回 + Single-Icon 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
@@ -2789,7 +2812,10 @@ export function MidnightZooGame({
               </div>
               <button
                 type="button"
-                onClick={() => setShowWayfinder((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowWayfinder((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
               >
                 <span>路径指引</span>
@@ -2797,7 +2823,10 @@ export function MidnightZooGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowHints((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowHints((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
               >
                 <span>线索框</span>
@@ -2805,7 +2834,10 @@ export function MidnightZooGame({
               </button>
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setMuted((m) => !m);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2813,7 +2845,8 @@ export function MidnightZooGame({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
                   clearTimers();
                   cancelCinematicShot(liveRef.current.cinematicCam);
                   setActiveMinigameId(null);

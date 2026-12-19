@@ -415,7 +415,7 @@ export function MapleNightParadeGame({
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const minigameIntroSeenRef = useRef<Set<string>>(new Set());
 
-  // 16+ Taboo Jumpscare Death Trap modal & persistent Death Codex counter (💀 死局 X/2)
+  // 16+ Taboo Jumpscare Death Trap modal & persistent Death Codex counter (死局 X/2)
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
   const [unlockedDeaths, setUnlockedDeaths] = useState<HorrorDeathId[]>(() => loadHorrorDeaths());
   const mapleDeathCount = useMemo(
@@ -446,6 +446,7 @@ export function MapleNightParadeGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
+  const headerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveMapleState>(createSceneLiveState(MAPLE_SCENES.torii_steps));
@@ -1490,12 +1491,18 @@ export function MapleNightParadeGame({
     stageMode,
   ]);
 
-  // Pause held walk keys when opening Story Backlog
+  const closeHeaderDetails = useCallback(() => {
+    headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+      el.removeAttribute('open');
+    });
+  }, []);
+
+  // Pause held walk keys when opening Notebook or Story Backlog
   useEffect(() => {
-    if (!showBacklog) return;
+    if (!showBacklog && !showNotebook) return;
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showBacklog]);
+  }, [showBacklog, showNotebook]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1519,37 +1526,50 @@ export function MapleNightParadeGame({
             target.isContentEditable)
       );
       if (e.key === 'Escape') {
+        if (activeDeathId !== null) {
+          return;
+        }
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeDeathId !== null) {
-          return;
-        }
         if (activeMinigame !== null) {
+          e.preventDefault();
           handleMinigameClose();
           return;
         }
         if (showNotebook) {
+          e.preventDefault();
           setShowNotebook(false);
           return;
         }
         if (mobileMenuOpen) {
+          e.preventDefault();
           setMobileMenuOpen(false);
           return;
         }
-        if (phaseRef.current === 'lobby') {
+        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
+        if (openHeaderDetails && openHeaderDetails.length > 0) {
+          e.preventDefault();
+          openHeaderDetails.forEach((el) => el.removeAttribute('open'));
+          return;
+        }
+        if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitParade();
           return;
         }
+        return;
       }
 
       if (phaseRef.current !== 'playing') return;
+      if (inInput) return;
 
       if (
-        !inInput &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
         !mobileMenuOpen &&
@@ -1557,12 +1577,22 @@ export function MapleNightParadeGame({
         activeDeathId === null
       ) {
         e.preventDefault();
+        closeHeaderDetails();
         setShowBacklog((v) => !v);
         return;
       }
 
-      if (e.key === 'Tab' && !showBacklog && activeMinigame === null && activeDeathId === null) {
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key === 'Tab' &&
+        !showBacklog &&
+        activeMinigame === null &&
+        activeDeathId === null
+      ) {
         e.preventDefault();
+        closeHeaderDetails();
         setShowNotebook((v) => !v);
         return;
       }
@@ -1633,6 +1663,7 @@ export function MapleNightParadeGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    closeHeaderDetails,
     handleExitParade,
     handleMinigameClose,
     mobileMenuOpen,
@@ -1838,7 +1869,7 @@ export function MapleNightParadeGame({
                     y: box.y,
                     w: box.w,
                     h: box.h,
-                    emoji: h.emoji,
+                    emoji: h.kind === 'folk' ? '✦' : '◆',
                     label: h.label,
                     completed: Boolean(
                       (h.ruleId && sessionRulesRef.current.includes(h.ruleId)) ||
@@ -1853,7 +1884,7 @@ export function MapleNightParadeGame({
               id: 'taboo_100th_lantern',
               kind: 'taboo',
               ...MAPLE_MECHANISM_RECTS.taboo100thLantern,
-              emoji:'◆',
+              emoji: '◆',
               label: '禁忌 · 第100盏惨白鬼灯',
               completed: false,
             });
@@ -1861,7 +1892,7 @@ export function MapleNightParadeGame({
               id: 'mech_talisman_seal',
               kind: 'mech',
               ...MAPLE_MECHANISM_RECTS.talismanSealStone,
-              emoji:'◆',
+              emoji: '✦',
               label: talismanSealSolvedRef.current ? '四象镇印已成' : '鸟居四象镇魂印',
               completed: talismanSealSolvedRef.current,
             });
@@ -1870,7 +1901,7 @@ export function MapleNightParadeGame({
               id: 'taboo_shadowless_cup',
               kind: 'taboo',
               ...MAPLE_MECHANISM_RECTS.tabooShadowlessCup,
-              emoji:'◆',
+              emoji: '◆',
               label: '禁忌 · 无影白瓷毒茶',
               completed: false,
             });
@@ -1879,7 +1910,7 @@ export function MapleNightParadeGame({
               id: 'mech_left_fox_switch',
               kind: 'mech',
               ...MAPLE_MECHANISM_RECTS.leftFoxSwitch,
-              emoji:'◆',
+              emoji: '✦',
               label: foxStatueActiveRef.current ? '左石狐铜铃 · 已启' : '转动左石狐铜铃机关',
               completed: foxStatueActiveRef.current,
             });
@@ -1897,7 +1928,7 @@ export function MapleNightParadeGame({
             playerName: playerDisplayName,
             hasRedUmbrella: sessionRulesRef.current.includes('red_umbrella_rule'),
             actors: visibleActors,
-            // Exact 1:1 sprite boxes; drawn ONLY when player toggles `🔍 提示框` ON!
+            // Exact 1:1 sprite boxes; drawn ONLY when player toggles 线索框 ON!
             hotspots: renderHotspots,
             hoveredHotspotId: s.hoveredHotspotId,
             nearbyHotspotId: s.nearbyHotspotId,
@@ -2246,7 +2277,7 @@ export function MapleNightParadeGame({
     s.pendingExitScene = null;
   };
 
-  // ---- Shared 📖 五幕剧情卷宗 & 民俗线索 (5-Act Case & Folklore Dossier Modal) ----
+  // ---- Shared 五幕剧情卷宗 & 民俗线索 (5-Act Case & Folklore Dossier Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
     return (
@@ -2255,7 +2286,7 @@ export function MapleNightParadeGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head">
@@ -2305,7 +2336,7 @@ export function MapleNightParadeGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3">
             {notebookTab === 'chapters'
               ? MAPLE_CHAPTERS.map((chap, idx) => {
                   const unlocked = idx <= currentChapterIndex;
@@ -2430,7 +2461,7 @@ export function MapleNightParadeGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -2459,17 +2490,17 @@ export function MapleNightParadeGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
+            <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_maple_parade.webp"
                 alt="《赤枫百灯夜行 · 狐面祭》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-40 [@media(max-height:640px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
-              <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
+              <div className="pointer-events-none absolute right-3 bottom-2 left-3">
                 <span className="text-xs font-bold tracking-wide text-rose-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                   {MAPLE_LOBBY_META.subtitle}
                 </span>
@@ -2477,12 +2508,12 @@ export function MapleNightParadeGame({
             </div>
 
             {/* Concise Premise */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+            <div className="px-card p-2.5 text-[13px] leading-relaxed sm:p-3">
               <p className="line-clamp-3">{MAPLE_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startParadeJourney(savedRuleCount >= MAPLE_RULES.length)}
@@ -2512,7 +2543,7 @@ export function MapleNightParadeGame({
             </div>
 
             {/* Progressive Disclosure: Cast & 5 Scenes Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden">
+            <details className="px-card mt-2.5 overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
@@ -2572,7 +2603,7 @@ export function MapleNightParadeGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
@@ -2583,32 +2614,32 @@ export function MapleNightParadeGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="trophy" size={20} />
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black sm:text-lg">
-                    {MAPLE_ENDING_META.title}
-                  </h2>
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                    <PixelUiIcon name="crown" size={11} />
-                    <span>{MAPLE_ENDING_META.badge}</span>
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--px-muted)]">{MAPLE_ENDING_META.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-black sm:text-lg">
+                  {MAPLE_ENDING_META.title}
+                </h2>
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="crown" size={11} />
+                  <span>{MAPLE_ENDING_META.badge}</span>
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+            <p className="mb-2 text-xs font-bold text-[var(--px-muted)]">
+              {MAPLE_ENDING_META.subtitle}
+            </p>
+            <div className="px-card space-y-1.5 p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm">
               {MAPLE_ENDING_META.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
               <div className="px-card p-2 text-center">
                 <div className="text-[10px] text-[var(--px-muted)]">红灯笼守则</div>
                 <div className="text-sm font-black text-[var(--px-badge-fg)]">
@@ -2639,7 +2670,7 @@ export function MapleNightParadeGame({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startParadeJourney(true)}
@@ -2689,7 +2720,10 @@ export function MapleNightParadeGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (返回 + Scene Strip + Rule Notebook) */}
-      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header
+        ref={headerRef}
+        className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden"
+      >
         {/* Left: 返回 + Current Scene Badge */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
@@ -2767,7 +2801,10 @@ export function MapleNightParadeGame({
           {otherworldUnlocked && (
             <button
               type="button"
-              onClick={handleToggleOtherworldView}
+              onClick={() => {
+                closeHeaderDetails();
+                handleToggleOtherworldView();
+              }}
               title={inOtherworld ? '切回表世界' : '切入逢魔血枫里世界'}
               className={`px-btn shrink-0 ${inOtherworld ? 'px-btn-accent' : ''}`}
             >
@@ -2780,7 +2817,10 @@ export function MapleNightParadeGame({
 
           <button
             type="button"
-            onClick={handleProgressiveHint}
+            onClick={() => {
+              closeHeaderDetails();
+              handleProgressiveHint();
+            }}
             title="获取渐进式解谜提示并高亮目标位置"
             className="px-btn px-btn-accent shrink-0"
           >
@@ -2793,6 +2833,7 @@ export function MapleNightParadeGame({
           <button
             type="button"
             onClick={() => {
+              closeHeaderDetails();
               setNotebookTab('chapters');
               setShowNotebook(true);
             }}
@@ -2806,7 +2847,10 @@ export function MapleNightParadeGame({
 
           <StoryBacklogTriggerButton
             count={backlog.count}
-            onClick={() => setShowBacklog(true)}
+            onClick={() => {
+              closeHeaderDetails();
+              setShowBacklog(true);
+            }}
             variant="mystery"
           />
 
@@ -2826,7 +2870,10 @@ export function MapleNightParadeGame({
               </div>
               <button
                 type="button"
-                onClick={() => setShowWayfinder((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowWayfinder((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
               >
                 <span>路径指引</span>
@@ -2834,7 +2881,10 @@ export function MapleNightParadeGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowHints((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowHints((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
               >
                 <span>线索框</span>
@@ -2842,7 +2892,10 @@ export function MapleNightParadeGame({
               </button>
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setMuted((m) => !m);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2850,7 +2903,8 @@ export function MapleNightParadeGame({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
                   clearTimers();
                   cancelCinematicShot(liveRef.current.cinematicCam);
                   setShowBacklog(false);

@@ -179,11 +179,7 @@ function stripTrainUiEmoji(text: string): string {
 }
 
 function getCleanClueTitle(clue: K404CluePoint): string {
-  const trimmed = clue.label.trim();
-  if (clue.emoji && trimmed.startsWith(clue.emoji)) {
-    return trimmed.slice(clue.emoji.length).trim();
-  }
-  return trimmed;
+  return stripTrainUiEmoji(clue.label);
 }
 
 const TRAIN_DEATH_IDS: readonly HorrorDeathId[] = [
@@ -360,6 +356,7 @@ export function MidnightTrainGame({
   // Live animation & DOM refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
+  const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
   const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
   const pendingMinigameClueRef = useRef<K404CluePoint | null>(null);
   const toastCounterRef = useRef(0);
@@ -1442,7 +1439,13 @@ export function MidnightTrainGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
-        if (activeDeathId !== null) return;
+        if (e.repeat) return;
+        if (activeDeathId !== null || liveRef.current.dawnAnimating) return;
+        if (toolsMenuRef.current?.open) {
+          e.preventDefault();
+          toolsMenuRef.current.removeAttribute('open');
+          return;
+        }
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
@@ -1473,7 +1476,14 @@ export function MidnightTrainGame({
           setShowArchive(false);
           return;
         }
-        if (phaseRef.current === 'lobby') {
+        if (phaseRef.current === 'playing') {
+          e.preventDefault();
+          clearTimers();
+          cancelCinematicShot(liveRef.current.cinematicCam);
+          setPhase('lobby');
+          return;
+        }
+        if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitTrain(returnZone);
           return;
@@ -1484,11 +1494,19 @@ export function MidnightTrainGame({
       if (phaseRef.current !== 'playing') return;
 
       const target = e.target as HTMLElement | null;
-      const inInput =
+      const inInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      );
+      if (inInput) return;
 
-      if (!inInput && (e.key === 'l' || e.key === 'L')) {
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'l' || e.key === 'L')
+      ) {
         if (
           activeMinigame !== null ||
           activeDeathId !== null ||
@@ -1500,6 +1518,7 @@ export function MidnightTrainGame({
           return;
         }
         e.preventDefault();
+        toolsMenuRef.current?.removeAttribute('open');
         setShowBacklog((v) => !v);
         return;
       }
@@ -1507,6 +1526,7 @@ export function MidnightTrainGame({
       if (e.key === 'Tab') {
         if (activeMinigame !== null || activeDeathId !== null || showBacklog) return;
         e.preventDefault();
+        toolsMenuRef.current?.removeAttribute('open');
         setShowManual((v) => {
           if (!v && !muted) horrorAudio.playPaperRustle();
           return !v;
@@ -1588,6 +1608,7 @@ export function MidnightTrainGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    clearTimers,
     handleExitTrain,
     handleGoNextCarriage,
     handleMinigameClose,
@@ -1766,9 +1787,9 @@ export function MidnightTrainGame({
             storyClues:
               stageModeRef.current === 'explore'
                 ? chapter.clues.map((c) => {
-                    const cleanLabel = c.label.startsWith(c.emoji)
-                      ? c.label.slice(c.emoji.length).trim()
-                      : c.label;
+                    const cleanLabel = getCleanClueTitle(c);
+                    const hasMinigame =
+                      getClueMinigameId(s.carriageIndex, c.id, solvedMinigamesRef.current) !== null;
                     const cr = getClueHitRect(c);
                     return {
                       id: c.id,
@@ -1776,7 +1797,7 @@ export function MidnightTrainGame({
                       y: cr.y,
                       w: cr.w,
                       h: cr.h,
-                      emoji: c.emoji,
+                      emoji: hasMinigame ? '◆' : c.required ? '★' : '✦',
                       label: cleanLabel,
                       inspected: inspectedCluesRef.current.includes(c.id),
                       required: c.required,
@@ -1785,7 +1806,7 @@ export function MidnightTrainGame({
                 : [],
             nextDoorBeacon:
               doorUnlockedRef.current && chapter.index < K404_CARRIAGE_CHAPTERS.length - 1
-                ? { x: EXIT_DOOR_X, y: EXIT_DOOR_Y, label: chapter.nextDoorLabel }
+                ? { x: EXIT_DOOR_X, y: EXIT_DOOR_Y, label: stripTrainUiEmoji(chapter.nextDoorLabel) }
                 : null,
             walkTargetX: stageModeRef.current === 'explore' ? s.walkTargetX : null,
             playerHopY,
@@ -2005,6 +2026,7 @@ export function MidnightTrainGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    toolsMenuRef.current?.removeAttribute('open');
     if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
 
     if (stageModeRef.current === 'cutscene') {
@@ -2087,10 +2109,10 @@ export function MidnightTrainGame({
         onClick={() => setShowManual(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
+          <div className="px-modal-head [@media(max-height:660px)]:!py-1.5">
             <div className="flex items-center gap-2">
               <PixelUiIcon name="book" size={15} />
               <span className="text-sm font-black tracking-wide">
@@ -2126,7 +2148,7 @@ export function MidnightTrainGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
             {manualTab === 'rules' ? (
               OFFICIAL_RULES.map((rule) => {
                 const noteId = contradictedRuleMap.get(rule.no);
@@ -2231,10 +2253,10 @@ export function MidnightTrainGame({
         onClick={() => setShowArchive(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl"
+          className="px-modal max-h-[96dvh] w-full max-w-3xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
+          <div className="px-modal-head [@media(max-height:660px)]:!py-1.5">
             <div className="flex items-center gap-2">
               <PixelUiIcon name="books" size={15} />
               <span className="text-sm font-black">
@@ -2250,7 +2272,7 @@ export function MidnightTrainGame({
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 [@media(max-height:660px)]:p-2.5">
             {TRAIN_ANOMALIES.map((entry) => {
               const found = save.discoveredAnomalies.includes(entry.id);
               return (
@@ -2299,9 +2321,9 @@ export function MidnightTrainGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with unmistakable Return button */}
-          <div className="px-modal-head flex-wrap">
+          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex items-center gap-2.5">
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="clock" size={18} />
@@ -2338,14 +2360,14 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] [@media(max-height:660px)]:mb-2.5">
               <img
                 src="./scenes/hd/mystery_midnight_train.webp"
                 alt="《404 午夜专列 · 归途》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3 flex items-end justify-between gap-2">
@@ -2356,7 +2378,7 @@ export function MidnightTrainGame({
             </div>
 
             {/* Concise Premise */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+            <div className="px-card p-3.5 text-[13px] leading-relaxed [@media(max-height:660px)]:p-2.5">
               <p className="line-clamp-3">{K404_LOBBY_META.premise}</p>
               {save.clearedTrueEnding && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)] pt-2.5 text-xs text-[var(--px-badge-fg)]">
@@ -2388,7 +2410,7 @@ export function MidnightTrainGame({
             </div>
 
             {/* Primary CTA Row */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:660px)]:mt-2.5">
               <button
                 type="button"
                 onClick={() => startStoryRun(save.checkpointCarriage > 0)}
@@ -2425,7 +2447,7 @@ export function MidnightTrainGame({
             )}
 
             {/* Progressive Disclosure: Cast & Carriages Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden">
+            <details className="px-card mt-3.5 overflow-hidden [@media(max-height:660px)]:mt-2.5">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <PixelUiIcon name="paw" size={13} />
@@ -2491,21 +2513,18 @@ export function MidnightTrainGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-3">
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="sunset" size={20} />
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
+            <div className="flex items-center gap-2.5">
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="sunset" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black sm:text-lg">{ending.title}</h2>
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                    <PixelUiIcon name="trophy" size={11} />
-                    <span>{ending.badge}</span>
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--px-muted)]">{ending.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-black sm:text-lg">{ending.title}</h2>
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="trophy" size={11} />
+                  <span>{ending.badge}</span>
+                </span>
               </div>
             </div>
             <button
@@ -2518,14 +2537,17 @@ export function MidnightTrainGame({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
+            <p className="mb-2.5 text-xs font-bold text-[var(--px-muted)] [@media(max-height:660px)]:mb-2">
+              {ending.subtitle}
+            </p>
+            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5">
               {ending.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2 [@media(max-height:660px)]:mt-2">
               <div className="px-card p-2 text-center">
                 <div className="text-[10px] text-[var(--px-muted)]">收录批注</div>
                 <div className="text-sm font-black text-[var(--px-badge-fg)]">
@@ -2547,7 +2569,7 @@ export function MidnightTrainGame({
               </div>
             </div>
 
-            <div className="px-card mt-3 p-3">
+            <div className="px-card mt-3 p-3 [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:p-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">
                 <PixelUiIcon name="sparkle" size={14} />
                 <span>已永久解锁【K404 炫酷星穹专列皮肤】与【潮汐灯塔海滨镇】！</span>
@@ -2578,7 +2600,7 @@ export function MidnightTrainGame({
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:660px)]:mt-2">
               <button
                 type="button"
                 onClick={() => startStoryRun(false)}
@@ -2702,6 +2724,7 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={() => {
+              toolsMenuRef.current?.removeAttribute('open');
               if (!muted) horrorAudio.playPaperRustle();
               setHighlightNoteId(null);
               setShowManual(true);
@@ -2718,11 +2741,14 @@ export function MidnightTrainGame({
 
           <StoryBacklogTriggerButton
             count={backlog.count}
-            onClick={() => setShowBacklog(true)}
+            onClick={() => {
+              toolsMenuRef.current?.removeAttribute('open');
+              setShowBacklog(true);
+            }}
             variant="mystery"
           />
 
-          <details className="relative z-40">
+          <details ref={toolsMenuRef} className="relative z-40">
             <summary className="px-btn shrink-0 cursor-pointer list-none">
               <PixelUiIcon name="settings" size={13} />
               <span>工具</span>
@@ -2738,7 +2764,10 @@ export function MidnightTrainGame({
               </div>
               <button
                 type="button"
-                onClick={() => setShowWayfinder((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowWayfinder((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
               >
                 <span>路径指引</span>
@@ -2746,7 +2775,10 @@ export function MidnightTrainGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowHints((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowHints((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
               >
                 <span>线索框</span>
@@ -2754,7 +2786,10 @@ export function MidnightTrainGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowArchive(true)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowArchive(true);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 <BookOpen className="h-3.5 w-3.5" />
@@ -2762,7 +2797,10 @@ export function MidnightTrainGame({
               </button>
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setMuted((m) => !m);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2770,7 +2808,10 @@ export function MidnightTrainGame({
               </button>
               <button
                 type="button"
-                onClick={onOpenMap}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  onOpenMap();
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 <MapIcon className="h-3.5 w-3.5" />
@@ -2778,7 +2819,8 @@ export function MidnightTrainGame({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
                   clearTimers();
                   cancelCinematicShot(liveRef.current.cinematicCam);
                   setPhase('lobby');
@@ -3595,7 +3637,7 @@ export function MidnightTrainGame({
                 <button
                   type="button"
                   onClick={handleGoNextCarriage}
-                  title={currentChapter.nextDoorLabel}
+                  title={stripTrainUiEmoji(currentChapter.nextDoorLabel)}
                   className="px-btn px-btn-accent"
                 >
                   {carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 ? (

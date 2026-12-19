@@ -388,8 +388,9 @@ export function SnowstormManorGame({
   mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
-  // Canvas & animation refs
+  // Canvas, header & animation refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveManorState>(createRoomLiveState(MANOR_ROOMS.hall));
   const toastCounterRef = useRef(0);
@@ -552,6 +553,31 @@ export function SnowstormManorGame({
     }
     setShowWineTrapPrompt(true);
   }, [muted]);
+
+  const handleDrinkPoisonWine = useCallback(() => {
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    resetHorrorChase(liveRef.current.chase, false);
+    setShowWineTrapPrompt(false);
+    pushBacklogEntry({
+      speaker: playerDisplayName,
+      text: '抉择：未验毒便直接举杯尝了一口黑莓酒（触发禁忌死局）。',
+      chapter: MANOR_ROOMS[liveRef.current.roomId].name,
+      tag: 'choice',
+    });
+    if (!muted) horrorAudio.playGlassChime();
+    setActiveDeathId('manor_poison_wine');
+  }, [muted, playerDisplayName, pushBacklogEntry]);
+
+  const handleDeclinePoisonWine = useCallback(() => {
+    setShowWineTrapPrompt(false);
+    pushBacklogEntry({
+      speaker: playerDisplayName,
+      text: '抉择：冷静收手，拒绝饮用未验毒的黑莓酒杯。',
+      chapter: MANOR_ROOMS[liveRef.current.roomId].name,
+      tag: 'choice',
+    });
+    pushToast('冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
+  }, [playerDisplayName, pushBacklogEntry, pushToast]);
 
   const triggerChimneyBladeTrap = useCallback(() => {
     const s = liveRef.current;
@@ -1399,7 +1425,7 @@ export function SnowstormManorGame({
         setSave(recordSnowstormManorClue(finishedHs.clueId));
         const clueMeta = MANOR_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
-          pushToast(`案卷收录：${clueMeta.emoji} ${clueMeta.title}`,'clue', 3200);
+          pushToast(`案卷收录：◆ ${clueMeta.title}`, 'clue', 3200);
           pushBacklogEntry({
             speaker: '案卷物证',
             text: `案卷收录物证 #${clueMeta.index}「${clueMeta.title}」：${clueMeta.summary}`,
@@ -1507,7 +1533,23 @@ export function SnowstormManorGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
+  // Close any open header <details> dropdown whenever a modal/overlay opens
+  useEffect(() => {
+    if (
+      showNotebook ||
+      showBacklog ||
+      mobileMenuOpen ||
+      activeMinigame !== null ||
+      activeDeathId !== null ||
+      showWineTrapPrompt
+    ) {
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
+    }
+  }, [showNotebook, showBacklog, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
+
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
@@ -1518,37 +1560,63 @@ export function SnowstormManorGame({
             target.tagName === 'TEXTAREA' ||
             target.isContentEditable)
       );
-      if (e.key === 'Escape' && showBacklog) {
-        e.preventDefault();
-        setShowBacklog(false);
-        return;
-      }
-      if (activeMinigame !== null || activeDeathId !== null) return;
 
       if (e.key === 'Escape') {
+        if (activeDeathId !== null) return;
+        if (showBacklog) {
+          e.preventDefault();
+          setShowBacklog(false);
+          return;
+        }
+        if (activeMinigame !== null) return;
         if (showWineTrapPrompt) {
+          e.preventDefault();
           setShowWineTrapPrompt(false);
           return;
         }
         if (mobileMenuOpen) {
+          e.preventDefault();
           setMobileMenuOpen(false);
           return;
         }
         if (showNotebook) {
+          e.preventDefault();
           setShowNotebook(false);
           return;
         }
-        if (phaseRef.current === 'lobby') {
+        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
+        if (openHeaderDetails && openHeaderDetails.length > 0) {
+          e.preventDefault();
+          openHeaderDetails.forEach((d) => d.removeAttribute('open'));
+          return;
+        }
+        if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitManor();
           return;
         }
+        return;
       }
 
+      if (activeMinigame !== null || activeDeathId !== null) return;
       if (phaseRef.current !== 'playing') return;
+      if (inInput) return;
+
+      if (showWineTrapPrompt && !showBacklog) {
+        if (e.key === '1') {
+          e.preventDefault();
+          handleDrinkPoisonWine();
+          return;
+        }
+        if (e.key === '2') {
+          e.preventDefault();
+          handleDeclinePoisonWine();
+          return;
+        }
+        return;
+      }
 
       if (
-        !inInput &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
         !mobileMenuOpen &&
@@ -1635,6 +1703,8 @@ export function SnowstormManorGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    handleDeclinePoisonWine,
+    handleDrinkPoisonWine,
     handleExitManor,
     mobileMenuOpen,
     muted,
@@ -1855,7 +1925,7 @@ export function SnowstormManorGame({
                     y: h.y - h.h / 2,
                     w: h.w,
                     h: h.h,
-                    emoji: h.emoji,
+                    emoji: '◆',
                     label: h.label,
                     completed: Boolean(
                       (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
@@ -2379,7 +2449,7 @@ export function SnowstormManorGame({
     s.pendingMechanism = null;
   };
 
-  // ---- Shared 📖 雪松古堡案卷与供词弹窗 ----
+  // ---- Shared 雪松古堡案卷与供词弹窗 ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
     return (
@@ -2388,14 +2458,14 @@ export function SnowstormManorGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head">
             <div className="flex items-center gap-2">
               <PixelUiIcon name="book" size={16} />
               <span className="text-sm font-black tracking-wide">
-                雪松古堡密室卷宗 · {currentActMeta.badge.replace(/^ \s*/,'')}
+                雪松古堡密室卷宗 · {currentActMeta.badge.trim()}
               </span>
             </div>
             <button
@@ -2523,7 +2593,7 @@ export function SnowstormManorGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -2552,14 +2622,14 @@ export function SnowstormManorGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
+            <div className="relative mb-3 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_snowstorm.webp"
                 alt="《暴风雪山庄 · 雪松孤堡》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-44 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
@@ -2570,12 +2640,12 @@ export function SnowstormManorGame({
             </div>
 
             {/* Concise Mystery Hook */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+            <div className="px-card p-3 text-[13px] leading-relaxed">
               <p className="line-clamp-3">{MANOR_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startInvestigation(!hasInProgressRun)}
@@ -2605,7 +2675,7 @@ export function SnowstormManorGame({
             </div>
 
             {/* Progressive Disclosure: Suspects & 6 Rooms Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden">
+            <details className="px-card mt-3 overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
@@ -2663,7 +2733,7 @@ export function SnowstormManorGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
@@ -2674,26 +2744,24 @@ export function SnowstormManorGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="trophy" size={20} />
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black sm:text-lg">
-                    {MANOR_ENDING_META.title}
-                  </h2>
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                    <PixelUiIcon name="crown" size={11} />
-                    <span>{MANOR_ENDING_META.badge}</span>
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--px-muted)]">{MANOR_ENDING_META.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-black sm:text-lg">
+                  {MANOR_ENDING_META.title}
+                </h2>
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="crown" size={11} />
+                  <span>{MANOR_ENDING_META.badge}</span>
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4">
+            <div className="px-card space-y-1.5 p-3 text-xs leading-relaxed sm:text-sm">
+              <p className="text-xs font-bold text-[var(--px-accent)]">{MANOR_ENDING_META.subtitle}</p>
               {MANOR_ENDING_META.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
@@ -2726,7 +2794,7 @@ export function SnowstormManorGame({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startInvestigation(true)}
@@ -2786,7 +2854,10 @@ export function SnowstormManorGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Exit + Dramatic 5-Act Chapter Progress Capsule + Floor Strip) */}
-      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header
+        ref={headerRef}
+        className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden"
+      >
         {/* Left: 返回 + 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
@@ -2806,7 +2877,7 @@ export function SnowstormManorGame({
             className="px-plate min-w-0 shrink cursor-pointer hover:brightness-110"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
-            <span className="truncate">{currentActMeta.badge.replace(/^ \s*/,'')}</span>
+            <span className="truncate">{currentActMeta.badge.trim()}</span>
           </button>
         </div>
 
@@ -2903,7 +2974,10 @@ export function SnowstormManorGame({
               </div>
               <button
                 type="button"
-                onClick={() => setShowWayfinder((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowWayfinder((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
               >
                 <span>路径指引</span>
@@ -2911,7 +2985,10 @@ export function SnowstormManorGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowHints((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowHints((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
               >
                 <span>线索框</span>
@@ -2919,7 +2996,10 @@ export function SnowstormManorGame({
               </button>
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setMuted((m) => !m);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2927,7 +3007,8 @@ export function SnowstormManorGame({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
                   clearTimers();
                   cancelCinematicShot(liveRef.current.cinematicCam);
                   resetHorrorChase(liveRef.current.chase, false);
@@ -3352,7 +3433,7 @@ export function SnowstormManorGame({
             <span>返回</span>
           </button>
           <div className="px-plate truncate !py-1 !text-[11px]">
-            {currentActMeta.badge.replace(/^ \s*/,'')} · {currentRoom.name}
+            {currentActMeta.badge.trim()} · {currentRoom.name}
           </div>
         </div>
 
@@ -3744,7 +3825,8 @@ export function SnowstormManorGame({
           onClick={() => setShowWineTrapPrompt(false)}
         >
           <div
-            className="px-modal w-full max-w-md"
+            data-no-fullscreen="true"
+            className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
@@ -3756,48 +3838,29 @@ export function SnowstormManorGame({
                 16+ 高危死局
               </span>
             </div>
-            <div className="p-4">
+            <div className="flex-1 overflow-y-auto p-3.5">
               <p className="px-card p-3 text-xs leading-relaxed">
                 餐桌右端这只银边高脚杯盛满深紫黑莓酒，杯面泛着诡异的猩红光泽，鼻尖隐约飘来一丝微苦的杏仁气味……
                 你确定要在未查验杯底残渣前，直接举杯尝一口吗？
               </p>
-              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    cancelCinematicShot(liveRef.current.cinematicCam);
-                    resetHorrorChase(liveRef.current.chase, false);
-                    setShowWineTrapPrompt(false);
-                    pushBacklogEntry({
-                      speaker: playerDisplayName,
-                      text: '抉择：未验毒便直接举杯尝了一口黑莓酒（触发禁忌死局）。',
-                      chapter: currentRoom.name,
-                      tag: 'choice',
-                    });
-                    if (!muted) horrorAudio.playGlassChime();
-                    setActiveDeathId('manor_poison_wine');
-                  }}
+                  onClick={handleDrinkPoisonWine}
                   className="px-btn px-btn-accent inline-flex !min-h-[34px] items-center justify-center gap-1.5"
                 >
                   <PixelUiIcon name="skull" size={13} />
                   <span>直接喝一口（触发禁忌）</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[1]</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowWineTrapPrompt(false);
-                    pushBacklogEntry({
-                      speaker: playerDisplayName,
-                      text: '抉择：冷静收手，拒绝饮用未验毒的黑莓酒杯。',
-                      chapter: currentRoom.name,
-                      tag: 'choice',
-                    });
-                    pushToast('冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
-                  }}
+                  onClick={handleDeclinePoisonWine}
                   className="px-btn inline-flex !min-h-[34px] items-center justify-center gap-1.5"
                 >
                   <PixelUiIcon name="shield" size={13} />
                   <span>谨慎收手</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[2]</span>
                 </button>
               </div>
             </div>

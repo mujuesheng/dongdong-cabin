@@ -327,21 +327,21 @@ const PROP_SPRITE_BOUNDS: Record<string, SpriteRect> = {
 const DECK_MECHANISM_BOUNDS: Partial<
   Record<
     GhostShipDeckId,
-    { id: 'mech_sail_halyard' | 'mech_bell_cord'; rect: SpriteRect; emoji: string; label: string }
+    { id: 'mech_sail_halyard' | 'mech_bell_cord'; rect: SpriteRect; glyph: string; label: string }
   >
 > = {
   // quarterdeck: mainmast halyard pulley winch anchored right beside real HD mainmast
   quarterdeck: {
     id: 'mech_sail_halyard',
     rect: { x: 310, y: 200, w: 36, h: 98 },
-    emoji:'◆',
+    glyph: '✦',
     label: '拉起主桅扬帆索',
   },
   // cargo_hold: braided 铜钟暗索 cord & gleaming brass pull ring hanging directly below real HD bronze bell
   cargo_hold: {
     id: 'mech_bell_cord',
     rect: { x: 344, y: 174, w: 40, h: 98 },
-    emoji:'◆',
+    glyph: '✦',
     label: '铜钟暗索拉绳',
   },
 };
@@ -354,7 +354,7 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
       id: 'trap_ship_cursed_chest' | 'trap_ship_abyssal_chains';
       deathId: HorrorDeathId;
       rect: SpriteRect;
-      emoji: string;
+      glyph: string;
       label: string;
     }
   >
@@ -364,7 +364,7 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
     id: 'trap_ship_cursed_chest',
     deathId: 'ship_cursed_chest',
     rect: { x: 446, y: 220, w: 58, h: 66 },
-    emoji:'◆',
+    glyph: '◆',
     label: '禁忌 · 血封红漆木箱',
   },
   // cargo_hold: red-rusted deck bilge wheel valve on left coiled anchor chains & wet deck (x=162..234, y=238..296)
@@ -372,7 +372,7 @@ const DECK_TABOO_TRAP_BOUNDS: Partial<
     id: 'trap_ship_abyssal_chains',
     deathId: 'ship_abyssal_chains',
     rect: { x: 162, y: 238, w: 72, h: 58 },
-    emoji:'◆',
+    glyph: '◆',
     label: '禁忌 · 锈蚀漏水暗阀',
   },
 };
@@ -598,6 +598,7 @@ export function GhostShipMysteryGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
+  const headerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveShipState>(createDeckLiveState(GHOST_SHIP_DECKS.quarterdeck));
@@ -788,7 +789,7 @@ export function GhostShipMysteryGame({
     []
   );
 
-  // ---- Progressive 2-Tier Puzzle Hint Handler (💡 提示) ----
+  // ---- Progressive 2-Tier Puzzle Hint Handler (提示) ----
   const triggerProgressiveHint = useCallback(() => {
     const wf = wayfinderInfoRef.current;
     hintPulseUntilRef.current = performance.now() + 8500;
@@ -1889,6 +1890,19 @@ export function GhostShipMysteryGame({
     });
   }, [phase, stageMode, currentBeat, currentDeck, playerDisplayName, backlog.pushEntry]);
 
+  const closeHeaderDetails = useCallback(() => {
+    headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+      el.removeAttribute('open');
+    });
+  }, []);
+
+  // Pause held walk keys when opening Notebook or Story Backlog
+  useEffect(() => {
+    if (!showBacklog && !showNotebook) return;
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, [showBacklog, showNotebook]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1903,32 +1917,44 @@ export function GhostShipMysteryGame({
           return;
         }
         if (activeMinigame !== null) {
+          e.preventDefault();
           handleMinigameClose();
           return;
         }
         if (showNotebook) {
+          e.preventDefault();
           setShowNotebook(false);
           return;
         }
         if (mobileMenuOpen) {
+          e.preventDefault();
           setMobileMenuOpen(false);
           return;
         }
-        if (phaseRef.current === 'lobby') {
+        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
+        if (openHeaderDetails && openHeaderDetails.length > 0) {
+          e.preventDefault();
+          openHeaderDetails.forEach((el) => el.removeAttribute('open'));
+          return;
+        }
+        if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitShip();
           return;
         }
+        return;
       }
 
       if (phaseRef.current !== 'playing') return;
 
       const target = e.target as HTMLElement | null;
-      const inInput =
+      const inInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      );
+      if (inInput) return;
 
-      if (!inInput && (e.key === 'l' || e.key === 'L')) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'l' || e.key === 'L')) {
         if (
           activeMinigame !== null ||
           activeDeathId !== null ||
@@ -1938,12 +1964,22 @@ export function GhostShipMysteryGame({
           return;
         }
         e.preventDefault();
+        closeHeaderDetails();
         setShowBacklog((v) => !v);
         return;
       }
 
-      if (e.key === 'Tab' && activeMinigame === null && activeDeathId === null && !showBacklog) {
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key === 'Tab' &&
+        activeMinigame === null &&
+        activeDeathId === null &&
+        !showBacklog
+      ) {
         e.preventDefault();
+        closeHeaderDetails();
         if (!mutedRef.current) horrorAudio.playPaperRustle();
         setShowNotebook((v) => !v);
         return;
@@ -2014,6 +2050,7 @@ export function GhostShipMysteryGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    closeHeaderDetails,
     handleExitShip,
     handleMinigameClose,
     mobileMenuOpen,
@@ -2224,7 +2261,7 @@ export function GhostShipMysteryGame({
                       y: box.y,
                       w: box.w,
                       h: box.h,
-                      emoji: h.emoji,
+                      emoji: h.kind === 'crew' ? '✦' : '◆',
                       label: h.label,
                       completed,
                     };
@@ -2238,7 +2275,7 @@ export function GhostShipMysteryGame({
                           y: deckMech.rect.y,
                           w: deckMech.rect.w,
                           h: deckMech.rect.h,
-                          emoji: deckMech.emoji,
+                          emoji: deckMech.glyph,
                           label:
                             deckMech.id === 'mech_sail_halyard' && sailMechanismOpenRef.current
                               ? '主桅金帆索（已锁）'
@@ -2261,7 +2298,7 @@ export function GhostShipMysteryGame({
                           y: deckTrap.rect.y,
                           w: deckTrap.rect.w,
                           h: deckTrap.rect.h,
-                          emoji: deckTrap.emoji,
+                          emoji: deckTrap.glyph,
                           label: deckTrap.label,
                           completed:
                             deckTrap.deathId === 'ship_cursed_chest'
@@ -2556,7 +2593,7 @@ export function GhostShipMysteryGame({
     s.pendingExitDeck = null;
   };
 
-  // ---- Shared 🧭 珍珠航海手账 (Pearl Nautical Evidence & Crew Notebook Modal) ----
+  // ---- Shared 珍珠航海手账 (Pearl Nautical Evidence & Crew Notebook Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
     return (
@@ -2565,7 +2602,7 @@ export function GhostShipMysteryGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head">
@@ -2606,7 +2643,7 @@ export function GhostShipMysteryGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3">
             {notebookTab === 'clues'
               ? GHOST_SHIP_CLUES.map((clue) => {
                   const found = sessionClues.includes(clue.id);
@@ -2711,7 +2748,7 @@ export function GhostShipMysteryGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
@@ -2740,17 +2777,17 @@ export function GhostShipMysteryGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
+            <div className="relative mb-2.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
               <img
                 src="./scenes/hd/mystery_ghostship.webp"
                 alt="《幽灵海盗船 · 星潮号》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
+                className="h-36 w-full object-cover sm:h-40 [@media(max-height:640px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
-              <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
+              <div className="pointer-events-none absolute right-3 bottom-2 left-3">
                 <span className="text-xs font-bold tracking-wide text-cyan-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                   {GHOST_SHIP_LOBBY_META.subtitle}
                 </span>
@@ -2758,12 +2795,12 @@ export function GhostShipMysteryGame({
             </div>
 
             {/* Concise Premise */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+            <div className="px-card p-2.5 text-[13px] leading-relaxed sm:p-3">
               <p className="line-clamp-3">{GHOST_SHIP_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startExploration(!hasMidRun)}
@@ -2793,7 +2830,7 @@ export function GhostShipMysteryGame({
             </div>
 
             {/* Progressive Disclosure: Crew & 5 Decks Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden">
+            <details className="px-card mt-2.5 overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
@@ -2852,7 +2889,7 @@ export function GhostShipMysteryGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
@@ -2863,32 +2900,32 @@ export function GhostShipMysteryGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0">
-                <PixelUiIcon name="trophy" size={20} />
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
+                <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black sm:text-lg">
-                    {GHOST_SHIP_ENDING_META.title}
-                  </h2>
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
-                    <PixelUiIcon name="crown" size={11} />
-                    <span>{GHOST_SHIP_ENDING_META.badge}</span>
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--px-muted)]">{GHOST_SHIP_ENDING_META.subtitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-black sm:text-lg">
+                  {GHOST_SHIP_ENDING_META.title}
+                </h2>
+                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                  <PixelUiIcon name="crown" size={11} />
+                  <span>{GHOST_SHIP_ENDING_META.badge}</span>
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+            <p className="mb-2 text-xs font-bold text-[var(--px-muted)]">
+              {GHOST_SHIP_ENDING_META.subtitle}
+            </p>
+            <div className="px-card space-y-1.5 p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm">
               {GHOST_SHIP_ENDING_META.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
               <div className="px-card p-2 text-center">
                 <div className="text-[10px] text-[var(--px-muted)]">五幕主线 · 双机关</div>
                 <div className="text-sm font-black text-[var(--px-badge-fg)]">
@@ -2919,7 +2956,7 @@ export function GhostShipMysteryGame({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => startExploration(true)}
@@ -2984,7 +3021,10 @@ export function GhostShipMysteryGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <header className="px-stage-header relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden">
+      <header
+        ref={headerRef}
+        className="px-stage-header relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden"
+      >
         {/* Left: 返回 + Dynamic 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
@@ -3061,7 +3101,10 @@ export function GhostShipMysteryGame({
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={triggerProgressiveHint}
+            onClick={() => {
+              closeHeaderDetails();
+              triggerProgressiveHint();
+            }}
             className="px-btn px-btn-accent shrink-0"
             title="获取渐进式解谜提示并脉冲高亮当前目标"
           >
@@ -3074,6 +3117,7 @@ export function GhostShipMysteryGame({
           <button
             type="button"
             onClick={() => {
+              closeHeaderDetails();
               if (!mutedRef.current) {
                 try {
                   horrorAudio.playPaperRustle();
@@ -3092,7 +3136,10 @@ export function GhostShipMysteryGame({
 
           <StoryBacklogTriggerButton
             count={backlog.count}
-            onClick={() => setShowBacklog(true)}
+            onClick={() => {
+              closeHeaderDetails();
+              setShowBacklog(true);
+            }}
             variant="mystery"
           />
 
@@ -3112,7 +3159,10 @@ export function GhostShipMysteryGame({
               </div>
               <button
                 type="button"
-                onClick={() => setShowWayfinder((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowWayfinder((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
               >
                 <span>路径指引</span>
@@ -3120,7 +3170,10 @@ export function GhostShipMysteryGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowHints((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowHints((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
               >
                 <span>线索框</span>
@@ -3128,7 +3181,10 @@ export function GhostShipMysteryGame({
               </button>
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setMuted((m) => !m);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -3136,7 +3192,8 @@ export function GhostShipMysteryGame({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
                   clearTimers();
                   activeMinigameRef.current = null;
                   modalOpenRef.current = false;

@@ -401,6 +401,7 @@ export function LighthouseMysteryGame({
   // Live animation & DOM refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
+  const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
   const liveRef = useRef<LiveLighthouseState>(
     createFloorLiveState(getLighthouseFloor('watchroom'), 'left')
   );
@@ -1527,7 +1528,13 @@ export function LighthouseMysteryGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         if (activeDeathIdRef.current || liveRef.current.symphonyAnimating) return;
+        if (toolsMenuRef.current?.open) {
+          e.preventDefault();
+          toolsMenuRef.current.removeAttribute('open');
+          return;
+        }
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
@@ -1548,7 +1555,15 @@ export function LighthouseMysteryGame({
           setMobileMenuOpen(false);
           return;
         }
-        if (phaseRef.current === 'lobby') {
+        if (phaseRef.current === 'playing') {
+          e.preventDefault();
+          clearTimers();
+          cancelCinematicShot(liveRef.current.cinematicCam);
+          setActiveMinigame(null);
+          setPhase('lobby');
+          return;
+        }
+        if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitLighthouse();
           return;
@@ -1568,13 +1583,22 @@ export function LighthouseMysteryGame({
       }
 
       const target = e.target as HTMLElement | null;
-      const inInput =
+      const inInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      );
+      if (inInput) return;
 
-      if (!inInput && (e.key === 'l' || e.key === 'L')) {
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'l' || e.key === 'L')
+      ) {
         if (showNotebook || mobileMenuOpen) return;
         e.preventDefault();
+        toolsMenuRef.current?.removeAttribute('open');
         setShowBacklog((v) => !v);
         return;
       }
@@ -1582,6 +1606,7 @@ export function LighthouseMysteryGame({
       if (e.key === 'Tab') {
         if (mobileMenuOpen || showBacklog) return;
         e.preventDefault();
+        toolsMenuRef.current?.removeAttribute('open');
         setShowNotebook((v) => !v);
         return;
       }
@@ -1681,6 +1706,7 @@ export function LighthouseMysteryGame({
     };
   }, [
     advanceBeat,
+    clearTimers,
     handleClimbStairs,
     handleExitLighthouse,
     handleMinigameClose,
@@ -1907,7 +1933,7 @@ export function LighthouseMysteryGame({
               y: box.y,
               w: box.w,
               h: box.h,
-              emoji: c.emoji,
+              emoji: c.requiresMinigame ? '◆' : '✦',
               label: c.label,
               inspected: foundCluesRef.current.includes(c.id),
             };
@@ -1969,7 +1995,7 @@ export function LighthouseMysteryGame({
               y: prismBox.y,
               w: prismBox.w,
               h: prismBox.h,
-              emoji: PRISM_LENS_HOTSPOT.emoji,
+              emoji: allFound ? '★' : '✦',
               label: allFound
                 ? PRISM_LENS_HOTSPOT.labelReady
                 : PRISM_LENS_HOTSPOT.labelWaiting,
@@ -2301,6 +2327,7 @@ export function LighthouseMysteryGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    toolsMenuRef.current?.removeAttribute('open');
     if (modalOpenRef.current || liveRef.current.symphonyAnimating) return;
 
     if (stageModeRef.current === 'cutscene') {
@@ -2455,10 +2482,10 @@ export function LighthouseMysteryGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+          className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
+          <div className="px-modal-head [@media(max-height:660px)]:!py-1.5">
             <div className="flex items-center gap-2">
               <PixelUiIcon name="book" size={15} />
               <span className="text-sm font-black tracking-wide">
@@ -2475,7 +2502,7 @@ export function LighthouseMysteryGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
             {/* 5-Act Summary Strip (unreached future chapters masked!) */}
             <div className="px-card grid grid-cols-1 gap-1.5 p-2 sm:grid-cols-5">
               {LIGHTHOUSE_CHAPTERS.map((ch) => {
@@ -2599,9 +2626,9 @@ export function LighthouseMysteryGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
-          <div className="px-modal-head flex-wrap">
+          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
@@ -2630,14 +2657,14 @@ export function LighthouseMysteryGame({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             {/* Bespoke 1280×720 HD Pixel-Art Key Art Banner */}
-            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814]">
+            <div className="relative mb-3.5 overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] [@media(max-height:660px)]:mb-2.5">
               <img
                 src="./scenes/hd/mystery_lighthouse.webp"
                 alt="《雾海灯塔 · 守夜人回声》高清像素艺术主视觉"
                 style={{ imageRendering: 'pixelated' }}
-                className="h-40 w-full object-cover sm:h-48 [@media(max-height:460px)]:h-24"
+                className="h-40 w-full object-cover sm:h-48 [@media(max-height:660px)]:h-32 [@media(max-height:460px)]:h-24"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090814]/90 via-transparent to-transparent" />
               <div className="pointer-events-none absolute right-3 bottom-2.5 left-3">
@@ -2648,12 +2675,12 @@ export function LighthouseMysteryGame({
             </div>
 
             {/* Concise 1998 Suspense Hook */}
-            <div className="px-card p-3.5 text-[13px] leading-relaxed">
+            <div className="px-card p-3.5 text-[13px] leading-relaxed [@media(max-height:660px)]:p-2.5">
               <p className="line-clamp-3">{LIGHTHOUSE_LOBBY_META.premise}</p>
             </div>
 
             {/* Primary CTA Buttons */}
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:660px)]:mt-2.5">
               <button
                 type="button"
                 onClick={() => startExploration(save.cleared)}
@@ -2680,7 +2707,7 @@ export function LighthouseMysteryGame({
             </div>
 
             {/* Progressive Disclosure: Cast & 5-Act Drawer (Default Collapsed) */}
-            <details className="px-card mt-3.5 overflow-hidden">
+            <details className="px-card mt-3.5 overflow-hidden [@media(max-height:660px)]:mt-2.5">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--px-muted)] hover:text-[var(--px-fg)]">
                 <span className="inline-flex items-center gap-1.5">
                   <PixelUiIcon name="paw" size={13} />
@@ -2747,8 +2774,8 @@ export function LighthouseMysteryGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
             <button
               type="button"
               onClick={handleExitLighthouse}
@@ -2763,13 +2790,13 @@ export function LighthouseMysteryGame({
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
             <div className="flex items-center gap-3">
-              <div className="px-plate !h-11 !w-11 shrink-0 justify-center !p-0">
+              <div className="px-plate !h-11 !w-11 shrink-0 justify-center !p-0 [@media(max-height:660px)]:!h-9 [@media(max-height:660px)]:!w-9">
                 <PixelUiIcon name="star" size={22} />
               </div>
               <div>
-                <h2 className="text-lg font-black text-[var(--px-badge-fg)] sm:text-xl">
+                <h2 className="text-lg font-black text-[var(--px-badge-fg)] sm:text-xl [@media(max-height:660px)]:text-base">
                   {LIGHTHOUSE_ENDING_META.title}
                 </h2>
                 <p className="text-xs text-[var(--px-muted)]">
@@ -2778,13 +2805,13 @@ export function LighthouseMysteryGame({
               </div>
             </div>
 
-            <div className="px-card mt-3 space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+            <div className="px-card mt-3 space-y-2 p-3 text-xs leading-relaxed sm:text-sm [@media(max-height:660px)]:mt-2 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:p-2.5">
               {LIGHTHOUSE_ENDING_META.epilogue.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-3 gap-2 [@media(max-height:660px)]:mt-2">
               <div className="px-card p-2 text-center">
                 <div className="text-[10px] text-[var(--px-muted)]">五幕主线剧情</div>
                 <div className="text-sm font-black text-emerald-300">
@@ -2815,7 +2842,7 @@ export function LighthouseMysteryGame({
               </div>
             </div>
 
-            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:660px)]:mt-2.5">
               <button
                 type="button"
                 onClick={() => startExploration(true)}
@@ -2940,7 +2967,10 @@ export function LighthouseMysteryGame({
 
           <button
             type="button"
-            onClick={() => setShowNotebook(true)}
+            onClick={() => {
+              toolsMenuRef.current?.removeAttribute('open');
+              setShowNotebook(true);
+            }}
             className={`px-btn ${allCluesCollected ? 'px-btn-accent' : ''}`}
             title="打开 1998 海难案卷手账 (Tab)"
           >
@@ -2957,11 +2987,14 @@ export function LighthouseMysteryGame({
 
           <StoryBacklogTriggerButton
             count={backlog.count}
-            onClick={() => setShowBacklog(true)}
+            onClick={() => {
+              toolsMenuRef.current?.removeAttribute('open');
+              setShowBacklog(true);
+            }}
             variant="mystery"
           />
 
-          <details className="relative z-40">
+          <details ref={toolsMenuRef} className="relative z-40">
             <summary className="px-btn shrink-0 cursor-pointer list-none">
               <PixelUiIcon name="settings" size={13} />
               <span>工具</span>
@@ -2977,7 +3010,10 @@ export function LighthouseMysteryGame({
               </div>
               <button
                 type="button"
-                onClick={() => setShowWayfinder((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowWayfinder((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showWayfinder ? 'px-btn-accent' : ''}`}
               >
                 <span>路径指引</span>
@@ -2985,7 +3021,10 @@ export function LighthouseMysteryGame({
               </button>
               <button
                 type="button"
-                onClick={() => setShowHints((v) => !v)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setShowHints((v) => !v);
+                }}
                 className={`px-btn !justify-between !text-xs ${showHints ? 'px-btn-accent' : ''}`}
               >
                 <span>线索框</span>
@@ -2993,7 +3032,10 @@ export function LighthouseMysteryGame({
               </button>
               <button
                 type="button"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
+                  setMuted((m) => !m);
+                }}
                 className="px-btn !justify-start !text-xs"
               >
                 {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -3001,7 +3043,8 @@ export function LighthouseMysteryGame({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.closest('details')?.removeAttribute('open');
                   clearTimers();
                   cancelCinematicShot(liveRef.current.cinematicCam);
                   setActiveMinigame(null);
