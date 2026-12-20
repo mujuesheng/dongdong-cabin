@@ -326,8 +326,10 @@ export function MidnightTrainGame({
   // Sub-modals, tactile minigames, 16+ death traps, wayfinder & hint toggle
   const [showManual, setShowManual] = useState(false);
   const [manualTab, setManualTab] = useState<'rules' | 'notes'>('rules');
+  const [noteFilter, setNoteFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
+  const [archiveFilter, setArchiveFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [showBacklog, setShowBacklog] = useState(false);
   const backlog = useStoryBacklog(240);
   const [showHints, setShowHints] = useState(false);
@@ -2132,6 +2134,21 @@ export function MidnightTrainGame({
   // ---- Shared Rule & Clue Manual Modal ----
   const renderManualModal = () => {
     if (!showManual) return null;
+    const totalNotes = TRUTH_NOTES.length;
+    const verifiedCount = TRUTH_NOTES.filter((n) => collectedNotes.includes(n.id)).length;
+    const pendingCount = Math.max(0, totalNotes - verifiedCount);
+    const notesPct = totalNotes > 0 ? Math.round((verifiedCount / totalNotes) * 100) : 0;
+    const allNotesComplete = totalNotes > 0 && verifiedCount >= totalNotes;
+    const filteredNotes = TRUTH_NOTES.map((note, idx) => ({
+      note,
+      idx,
+      found: collectedNotes.includes(note.id),
+    })).filter((item) => {
+      if (noteFilter === 'verified') return item.found;
+      if (noteFilter === 'pending') return !item.found;
+      return true;
+    });
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2158,23 +2175,79 @@ export function MidnightTrainGame({
             </button>
           </div>
 
-          <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setManualTab('rules')}
-              data-active={manualTab === 'rules'}
-              className={`px-btn ${manualTab === 'rules' ? 'px-btn-accent' : ''}`}
-            >
-              官方乘客守则（10条）
-            </button>
-            <button
-              type="button"
-              onClick={() => setManualTab('notes')}
-              data-active={manualTab === 'notes'}
-              className={`px-btn ${manualTab === 'notes' ? 'px-btn-accent' : ''}`}
-            >
-              铅笔批注线索（已收录 {collectedNotes.length}/{TRUTH_NOTES.length}）
-            </button>
+          {/* Pinned Deduction Evidence Progress Bar */}
+          <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 [@media(max-height:660px)]:py-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 tabular-nums text-[var(--px-fg)]">
+                <PixelUiIcon name={allNotesComplete ? 'check' : 'notes'} size={12} />
+                <span>
+                  已收录证物 {verifiedCount}/{totalNotes} · {notesPct}%
+                </span>
+              </span>
+              {allNotesComplete ? (
+                <span className="inline-flex items-center border border-emerald-400/70 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                  ✓ 全案证物齐备
+                </span>
+              ) : (
+                <span className="tabular-nums text-[10px] text-[var(--px-muted)]">
+                  已查明 {verifiedCount} · 待勘查 {pendingCount}
+                </span>
+              )}
+            </div>
+            <div className="px-bar mt-1 h-2 w-full">
+              <div
+                className={`px-bar-fill transition-all duration-300 ${
+                  allNotesComplete
+                    ? 'bg-emerald-400'
+                    : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300'
+                }`}
+                style={{ width: `${notesPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs [@media(max-height:660px)]:py-1">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setManualTab('rules')}
+                data-active={manualTab === 'rules'}
+                className={`px-btn !min-h-[28px] !px-2.5 !py-0.5 !text-xs ${manualTab === 'rules' ? 'px-btn-accent' : ''}`}
+              >
+                官方乘客守则（{OFFICIAL_RULES.length}条）
+              </button>
+              <button
+                type="button"
+                onClick={() => setManualTab('notes')}
+                data-active={manualTab === 'notes'}
+                className={`px-btn tabular-nums !min-h-[28px] !px-2.5 !py-0.5 !text-xs ${manualTab === 'notes' ? 'px-btn-accent' : ''}`}
+              >
+                铅笔批注线索（{verifiedCount}/{totalNotes}）
+              </button>
+            </div>
+            {manualTab === 'notes' && (
+              <div className="flex items-center gap-1 text-[11px]" role="group" aria-label="证物筛选">
+                {(
+                  [
+                    { id: 'all', label: `全部 ${totalNotes}` },
+                    { id: 'verified', label: `已查明 ${verifiedCount}` },
+                    { id: 'pending', label: `待勘查 ${pendingCount}` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setNoteFilter(f.id)}
+                    data-active={noteFilter === f.id}
+                    className={`px-btn tabular-nums !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                      noteFilter === f.id ? 'px-btn-accent' : ''
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
@@ -2182,31 +2255,52 @@ export function MidnightTrainGame({
               OFFICIAL_RULES.map((rule) => {
                 const noteId = contradictedRuleMap.get(rule.no);
                 const isDebunked = Boolean(noteId);
+                const ruleCode = `规则 ${String(rule.no).padStart(2, '0')}`;
                 return (
                   <div
                     key={rule.no}
-                    className="px-card p-2.5"
+                    className={`px-card !border-2 p-2.5 ${
+                      isDebunked
+                        ? '!border-amber-400/80 bg-amber-950/20'
+                        : '!border-[var(--px-accent)]/55'
+                    }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="font-bold text-[var(--px-badge-fg)]">
-                        第 {rule.no} 条 · {rule.title}
-                      </span>
-                      {isDebunked && noteId && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 font-mono text-[10px] font-black tracking-wider tabular-nums ${
+                            isDebunked
+                              ? 'border-amber-300/80 bg-amber-900/75 text-amber-100'
+                              : 'border-[var(--px-accent)]/75 bg-[var(--px-badge-bg)] text-[var(--px-badge-fg)]'
+                          }`}
+                        >
+                          {ruleCode}
+                        </span>
+                        <span className="font-black text-[var(--px-badge-fg)]">
+                          {rule.title}
+                        </span>
+                      </div>
+                      {isDebunked && noteId ? (
                         <button
                           type="button"
                           onClick={() => {
                             setHighlightNoteId(noteId);
+                            setNoteFilter('all');
                             setManualTab('notes');
                           }}
                           className="px-btn px-btn-accent !min-h-[22px] !px-2 !py-0.5 !text-[10px]"
                         >
                           <PixelUiIcon name="notes" size={11} />
-                          <span>已找到铅笔批注 · 点击查看真相</span>
+                          <span>已识破伪造 · 查看批注</span>
                         </button>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center border border-[var(--px-card-border)] bg-[var(--px-bg-2)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--px-muted)]">
+                          现行守则
+                        </span>
                       )}
                     </div>
                     <p
-                      className={`mt-1 leading-relaxed ${
+                      className={`mt-1.5 leading-relaxed ${
                         isDebunked
                           ? 'text-[var(--px-muted)] line-through decoration-amber-400/80 decoration-2'
                           : 'text-[var(--px-fg)]'
@@ -2219,46 +2313,71 @@ export function MidnightTrainGame({
               })
             ) : (
               <div className="space-y-2">
-                {TRUTH_NOTES.map((note, idx) => {
-                  const found = collectedNotes.includes(note.id);
-                  const isHighlighted = highlightNoteId === note.id;
-                  return (
-                    <div
-                      key={note.id}
-                      className={`px-card p-2.5 transition ${
-                        isHighlighted
-                          ? 'ring-2 ring-[var(--px-accent)]'
-                          : found
-                            ? ''
-                            : 'opacity-65'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[var(--px-badge-fg)]">
-                          #{idx + 1} {found ? note.title : `0${note.carriageIndex + 1}号车厢 · 待调查批注`}
-                        </span>
-                        <span className="px-plate !py-0.5 !text-[10px]">
-                          {found ? note.authorHint : `位于 0${note.carriageIndex + 1}号车厢`}
-                        </span>
+                {filteredNotes.length === 0 ? (
+                  <div className="px-card p-4 text-center text-xs text-[var(--px-muted)]">
+                    {noteFilter === 'pending'
+                      ? '✓ 全案证物齐备，已无待勘查的铅笔批注！'
+                      : '尚未收录任何铅笔批注，请在各节车厢点击发光线索核查。'}
+                  </div>
+                ) : (
+                  filteredNotes.map(({ note, idx, found }) => {
+                    const isHighlighted = highlightNoteId === note.id;
+                    return (
+                      <div
+                        key={note.id}
+                        className={`px-card p-2.5 transition ${
+                          isHighlighted
+                            ? 'ring-2 ring-[var(--px-accent)]'
+                            : found
+                              ? ''
+                              : 'opacity-75'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 font-black text-[var(--px-badge-fg)]">
+                            <span className="border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[10px] tabular-nums">
+                              #{String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span>
+                              {found ? note.title : `0${note.carriageIndex + 1}号车厢 · 待调查批注`}
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {found ? (
+                              <span className="inline-flex shrink-0 items-center border border-emerald-400/65 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                ✓ 已核实
+                              </span>
+                            ) : (
+                              <span className="inline-flex shrink-0 items-center border border-amber-400/55 bg-amber-950/65 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                                待勘查
+                              </span>
+                            )}
+                            <span className="px-plate !py-0.5 !text-[10px]">
+                              {found ? note.authorHint : `位于 0${note.carriageIndex + 1}号车厢`}
+                            </span>
+                          </div>
+                        </div>
+                        {found ? (
+                          <>
+                            <p className="mt-1.5 leading-relaxed text-[var(--px-fg)]">{note.text}</p>
+                            {note.contradictsRuleNo && (
+                              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold tabular-nums text-[var(--px-accent)]">
+                                <PixelUiIcon name="sparkle" size={11} />
+                                <span>
+                                  戳穿官方守则 规则 {String(note.contradictsRuleNo).padStart(2, '0')} 伪造条款
+                                </span>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <p className="mt-1 text-[var(--px-muted)]">
+                            在对应车厢漫步并点击发光线索，即可自动收录此条批注。
+                          </p>
+                        )}
                       </div>
-                      {found ? (
-                        <>
-                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{note.text}</p>
-                          {note.contradictsRuleNo && (
-                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-accent)]">
-                              <PixelUiIcon name="sparkle" size={11} />
-                              <span>戳穿官方守则第 {note.contradictsRuleNo} 条伪造条款</span>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <p className="mt-1 text-[var(--px-muted)]">
-                          在对应车厢漫步并点击发光线索，即可自动收录此条批注。
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             )}
           </div>
@@ -2276,6 +2395,23 @@ export function MidnightTrainGame({
       高危: 'bg-orange-900/70 text-orange-200 border-orange-500/40',
       禁忌: 'bg-rose-900/80 text-rose-200 border-rose-500/50',
     };
+    const totalAnomalies = TRAIN_ANOMALIES.length;
+    const foundAnomalies = TRAIN_ANOMALIES.filter((entry) =>
+      save.discoveredAnomalies.includes(entry.id)
+    ).length;
+    const pendingAnomalies = Math.max(0, totalAnomalies - foundAnomalies);
+    const archivePct =
+      totalAnomalies > 0 ? Math.round((foundAnomalies / totalAnomalies) * 100) : 0;
+    const allAnomaliesComplete = totalAnomalies > 0 && foundAnomalies >= totalAnomalies;
+    const filteredAnomalies = TRAIN_ANOMALIES.map((entry) => ({
+      entry,
+      found: save.discoveredAnomalies.includes(entry.id),
+    })).filter((item) => {
+      if (archiveFilter === 'verified') return item.found;
+      if (archiveFilter === 'pending') return !item.found;
+      return true;
+    });
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2288,8 +2424,8 @@ export function MidnightTrainGame({
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2">
               <PixelUiIcon name="books" size={15} className="shrink-0" />
-              <span className="truncate text-sm font-black">
-                《K404 怪谈异常档案》（已收录 {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}）
+              <span className="truncate text-sm font-black tabular-nums">
+                《K404 怪谈异常档案》（{foundAnomalies}/{totalAnomalies}）
               </span>
             </div>
             <button
@@ -2301,22 +2437,89 @@ export function MidnightTrainGame({
               <X className="h-4 w-4" />
             </button>
           </div>
+
+          {/* Pinned Archive Progress + Compact 1-Line Filter Bar */}
+          <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 [@media(max-height:660px)]:py-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 tabular-nums text-[var(--px-fg)]">
+                <PixelUiIcon name={allAnomaliesComplete ? 'check' : 'books'} size={12} />
+                <span>
+                  已收录证物 {foundAnomalies}/{totalAnomalies} · {archivePct}%
+                </span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {allAnomaliesComplete && (
+                  <span className="inline-flex items-center border border-emerald-400/70 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                    ✓ 全案证物齐备
+                  </span>
+                )}
+                <div className="flex items-center gap-1" role="group" aria-label="档案筛选">
+                  {(
+                    [
+                      { id: 'all', label: `全部 ${totalAnomalies}` },
+                      { id: 'verified', label: `已查明 ${foundAnomalies}` },
+                      { id: 'pending', label: `待勘查 ${pendingAnomalies}` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setArchiveFilter(f.id)}
+                      data-active={archiveFilter === f.id}
+                      className={`px-btn tabular-nums !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                        archiveFilter === f.id ? 'px-btn-accent' : ''
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="px-bar mt-1 h-2 w-full">
+              <div
+                className={`px-bar-fill transition-all duration-300 ${
+                  allAnomaliesComplete
+                    ? 'bg-emerald-400'
+                    : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300'
+                }`}
+                style={{ width: `${archivePct}%` }}
+              />
+            </div>
+          </div>
+
           <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2 [@media(max-height:660px)]:p-2.5">
-            {TRAIN_ANOMALIES.map((entry) => {
-              const found = save.discoveredAnomalies.includes(entry.id);
-              return (
+            {filteredAnomalies.length === 0 ? (
+              <div className="px-card col-span-full p-4 text-center text-xs text-[var(--px-muted)]">
+                {archiveFilter === 'pending'
+                  ? '✓ 全案证物齐备，所有异常档案均已收录！'
+                  : '尚未收录任何异常档案，请登车展开调查。'}
+              </div>
+            ) : (
+              filteredAnomalies.map(({ entry, found }) => (
                 <div
                   key={entry.id}
-                  className={`px-card p-2.5 text-xs ${found ? '' : 'opacity-60'}`}
+                  className={`px-card p-2.5 text-xs ${found ? '' : 'opacity-70'}`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 font-bold text-[var(--px-badge-fg)]">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1 font-bold tabular-nums text-[var(--px-badge-fg)]">
                       <PixelUiIcon name={found ? 'warning' : 'lock'} size={12} />
                       <span>{found ? `${entry.code} · ${entry.title}` : `${entry.code} · 未知异常`}</span>
                     </span>
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] ${dangerStyle[entry.danger]}`}>
-                      {entry.danger}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      {found ? (
+                        <span className="inline-flex shrink-0 items-center border border-emerald-400/65 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                          ✓ 已核实
+                        </span>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center border border-amber-400/55 bg-amber-950/65 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                          待勘查
+                        </span>
+                      )}
+                      <span className={`border px-1.5 py-0.5 text-[10px] font-bold ${dangerStyle[entry.danger]}`}>
+                        {entry.danger}
+                      </span>
+                    </div>
                   </div>
                   <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">{entry.carriage}</div>
                   {found ? (
@@ -2331,8 +2534,8 @@ export function MidnightTrainGame({
                     <p className="mt-1 text-[var(--px-muted)]">在 {entry.carriage} 调查发光线索后即可解锁档案。</p>
                   )}
                 </div>
-              );
-            })}
+              ))
+            )}
           </div>
         </div>
       </div>

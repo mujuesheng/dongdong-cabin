@@ -5,6 +5,7 @@ import {
   formatStoryLine,
   getStoryNodeById,
   getStoryRegionArc,
+  loadMainStoryState,
   matchesStoryBeatFlags,
   recordStoryChoiceOutcome,
   STORY_NODE_WORLD_SPOTS,
@@ -46,10 +47,73 @@ export interface MainStoryTheaterModalProps {
   onNodeCompleted?: (result: CompleteStoryNodeResult) => void;
 }
 
-const OS_EMOJI_STRIP_RE = /[\u{1F300}-\u{1FAFF}\uFE0E\uFE0F\u200D]/gu;
+const OS_EMOJI_STRIP_RE = /[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu;
 
 function sanitizeStoryText(text: string): string {
   return text.replace(OS_EMOJI_STRIP_RE, '');
+}
+
+const VN_AUTO_SPEED_STORAGE_KEY = 'dongdong_vn_auto_speed_v1';
+type VnAutoPlaySpeed = 1 | 1.5 | 2;
+const VN_AUTO_SPEED_OPTIONS: readonly VnAutoPlaySpeed[] = [1, 1.5, 2];
+
+function loadVnAutoSpeed(): VnAutoPlaySpeed {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 1;
+    const raw = window.localStorage.getItem(VN_AUTO_SPEED_STORAGE_KEY);
+    if (raw === '1.5') return 1.5;
+    if (raw === '2') return 2;
+    if (raw === '1') return 1;
+  } catch {
+    // Ignore storage quota or restricted context errors
+  }
+  return 1;
+}
+
+function saveVnAutoSpeed(speed: VnAutoPlaySpeed): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(VN_AUTO_SPEED_STORAGE_KEY, String(speed));
+  } catch {
+    // Ignore storage quota or restricted context errors
+  }
+}
+
+function nextVnAutoSpeed(current: VnAutoPlaySpeed): VnAutoPlaySpeed {
+  const idx = VN_AUTO_SPEED_OPTIONS.indexOf(current);
+  return VN_AUTO_SPEED_OPTIONS[(idx + 1) % VN_AUTO_SPEED_OPTIONS.length];
+}
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function isInteractiveControlTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return Boolean(
+    target.closest(
+      'button, a[href], [role="button"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"], summary',
+    ),
+  );
+}
+
+function exitActiveModalFullscreen(): boolean {
+  const fsModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
+  ).filter((el) => el.getClientRects().length > 0);
+  const topFs = fsModals[fsModals.length - 1];
+  if (!topFs) return false;
+  topFs.removeAttribute('data-px-fullscreen');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  fsBtn?.setAttribute('aria-pressed', 'false');
+  soundEngine.playClick();
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  return true;
 }
 
 /**
@@ -87,6 +151,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     useState<CompleteStoryNodeResult | null>(null);
   const [titleEquipped, setTitleEquipped] = useState(false);
   const [backlogOpen, setBacklogOpen] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [autoSpeed, setAutoSpeed] = useState<VnAutoPlaySpeed>(() => loadVnAutoSpeed());
+  const [wasNodeCompleted, setWasNodeCompleted] = useState<boolean>(() =>
+    loadMainStoryState().completedNodeIds.includes(nodeId),
+  );
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
   const lastCueKeyRef = useRef<string>('');
@@ -108,7 +177,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setAutoPlay(false);
+      return;
+    }
     const firstIdx = findNextEligibleBeatIndex(0);
     setBeatIndex(firstIdx >= 0 ? firstIdx : 0);
     setActiveReply(null);
@@ -121,11 +193,25 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setCompletionResult(null);
     setTitleEquipped(false);
     setBacklogOpen(false);
+    setAutoPlay(false);
+    setAutoSpeed(loadVnAutoSpeed());
+    setWasNodeCompleted(loadMainStoryState().completedNodeIds.includes(nodeId));
     completedRef.current = false;
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
   }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === VN_AUTO_SPEED_STORAGE_KEY) {
+        setAutoSpeed(loadVnAutoSpeed());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [open]);
 
   useEffect(() => {
     if (!consequenceToast) return;
@@ -330,18 +416,39 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     backlog.pushEntry,
   ]);
 
-  const { visibleText, shownCount } = useTypewriterText(
+  const typewriterIntervalMs = autoPlay ? Math.max(8, Math.round(18 / autoSpeed)) : 18;
+  const {
+    visibleText,
+    isTyping: typewriterIsTyping,
+    shownCount,
+  } = useTypewriterText(
     open && !finished ? formattedText : '',
-    18,
+    typewriterIntervalMs,
     activeSpeakerId ?? 'narrator',
     revealSignal,
     setIsTyping,
   );
+  const isLineTyping = isTyping || typewriterIsTyping;
+
+  const toggleAutoPlay = useCallback(() => {
+    soundEngine.playClick();
+    setAutoPlay((prev) => !prev);
+  }, []);
+
+  const cycleAutoSpeed = useCallback(() => {
+    soundEngine.playClick();
+    setAutoSpeed((prev) => {
+      const next = nextVnAutoSpeed(prev);
+      saveVnAutoSpeed(next);
+      return next;
+    });
+  }, []);
 
   const finalizeNode = useCallback(
     (choiceOverride?: string) => {
       if (completedRef.current) return;
       completedRef.current = true;
+      setAutoPlay(false);
       const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
       setCompletionResult(result);
       if (node.id === 'q06_6') {
@@ -408,7 +515,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const handleAdvance = useCallback(() => {
     if (finished || backlogOpen || puzzleOpen) return;
-    if (isTyping) {
+    if (isLineTyping) {
       soundEngine.playClick();
       setRevealSignal((n) => n + 1);
       return;
@@ -448,7 +555,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     finished,
     backlogOpen,
     puzzleOpen,
-    isTyping,
+    isLineTyping,
     waitingForChoice,
     activeReply,
     replyFollowUpIdx,
@@ -457,6 +564,43 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     puzzleTriggerIndex,
     beatIndex,
     advanceToNextBeatOrFinish,
+  ]);
+
+  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on choices, puzzles, backlog, or typing
+  useEffect(() => {
+    if (
+      !open ||
+      !autoPlay ||
+      finished ||
+      backlogOpen ||
+      puzzleOpen ||
+      waitingForChoice ||
+      isLineTyping ||
+      !currentBeat
+    ) {
+      return;
+    }
+    const baseDelayMs = Math.min(4600, Math.max(1350, 1100 + formattedText.length * 36));
+    const delayMs = Math.max(550, Math.round(baseDelayMs / autoSpeed));
+    const timer = window.setTimeout(() => {
+      handleAdvance();
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [
+    open,
+    autoPlay,
+    autoSpeed,
+    finished,
+    backlogOpen,
+    puzzleOpen,
+    waitingForChoice,
+    isLineTyping,
+    currentBeat,
+    beatIndex,
+    activeReply,
+    replyFollowUpIdx,
+    formattedText.length,
+    handleAdvance,
   ]);
 
   const handlePuzzleSolved = useCallback(() => {
@@ -487,27 +631,38 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setTitleEquipped(true);
   }, []);
 
-  // Keyboard shortcuts: Space/Enter advance, 1-4 choice pick, L toggle backlog, Esc close
+  // Keyboard ergonomics: Space/Enter instant reveal or next line (guarded for button/input/IME),
+  // 1-4 choice pick, A toggle Auto-play, L toggle Backlog, fullscreen-first Escape
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return;
-      const target = ev.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
+        ev.defaultPrevented ||
+        ev.altKey ||
+        ev.ctrlKey ||
+        ev.metaKey ||
+        ev.isComposing ||
+        ev.keyCode === 229
       ) {
         return;
       }
+      if (isEditableKeyboardTarget(ev.target)) {
+        return;
+      }
       if (backlogOpen) {
-        // StoryBacklogModal handles Escape & L cleanly on its own (prevents double-toggle race!)
+        // StoryBacklogModal handles fullscreen-first Escape & L cleanly on its own (prevents double-toggle race!)
         return;
       }
       if (ev.key === 'Escape') {
         if (ev.repeat) return;
+        if (exitActiveModalFullscreen()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
+        if (document.fullscreenElement) {
+          return;
+        }
         ev.preventDefault();
         ev.stopPropagation();
         soundEngine.playClick();
@@ -520,6 +675,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         ev.stopPropagation();
         soundEngine.playClick();
         setBacklogOpen(true);
+        return;
+      }
+      if (!finished && !puzzleOpen && (ev.key === 'a' || ev.key === 'A')) {
+        if (ev.repeat) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleAutoPlay();
         return;
       }
       if (
@@ -539,7 +701,16 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           return;
         }
       }
-      if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {
+      if (
+        !backlogOpen &&
+        !finished &&
+        !puzzleOpen &&
+        !ev.repeat &&
+        (ev.key === ' ' || ev.key === 'Enter')
+      ) {
+        if (isInteractiveControlTarget(ev.target)) {
+          return;
+        }
         ev.preventDefault();
         ev.stopPropagation();
         handleAdvance();
@@ -547,7 +718,18 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, backlogOpen, finished, puzzleOpen, waitingForChoice, currentBeat, handleSelectChoice, handleAdvance, onClose]);
+  }, [
+    open,
+    backlogOpen,
+    finished,
+    puzzleOpen,
+    waitingForChoice,
+    currentBeat,
+    handleSelectChoice,
+    handleAdvance,
+    toggleAutoPlay,
+    onClose,
+  ]);
 
   if (!open) return null;
 
@@ -600,28 +782,76 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           <PixelUiIcon name={isGrandFinale ? 'crown' : 'star'} size={10} />
           <span>{node.code}</span>
         </span>
-        <span className="max-w-[200px] truncate text-[11px] font-black sm:max-w-[280px]">
+        <span className="max-w-[160px] truncate text-[11px] font-black sm:max-w-[220px]">
           {node.title}
         </span>
         {!finished && (
+          <span
+            className={`inline-flex shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black ${
+              wasNodeCompleted
+                ? 'border-emerald-400/70 bg-emerald-950/75 text-emerald-200'
+                : 'border-amber-300/70 bg-amber-950/70 text-amber-200'
+            }`}
+            title={wasNodeCompleted ? '本幕主线已通关（重温模式）' : '首次阅读本幕主线'}
+          >
+            <PixelUiIcon name={wasNodeCompleted ? 'check' : 'sparkle'} size={9} />
+            <span>{wasNodeCompleted ? '已通' : '未读'}</span>
+          </span>
+        )}
+        {!finished && (
           <span className="shrink-0 font-mono text-[10px] font-bold text-[#fde68a] tabular-nums">
-            {beatIndex + 1}/{node.beats.length}
+            第 {beatIndex + 1}/{node.beats.length} 句
           </span>
         )}
         {!finished && !puzzleOpen && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              soundEngine.playClick();
-              setBubbleMode((v) => !v);
-            }}
-            className="inline-flex cursor-pointer items-center gap-1 border border-[#c88e52] bg-[#5a3217] px-1.5 py-0.5 text-[10px] font-black text-[#fef3c7] hover:bg-[#6e3e1e]"
-            title="切换气泡模式 / 底部字幕模式"
-          >
-            <MessageCircle className="h-3 w-3" />
-            <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundEngine.playClick();
+                setBubbleMode((v) => !v);
+              }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 border border-[#c88e52] bg-[#5a3217] px-1.5 py-0.5 text-[10px] font-black text-[#fef3c7] hover:bg-[#6e3e1e]"
+              title="切换气泡模式 / 底部字幕模式"
+            >
+              <MessageCircle className="h-3 w-3 shrink-0" />
+              <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={autoPlay}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleAutoPlay();
+              }}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border px-1.5 py-0.5 text-[10px] font-black transition ${
+                autoPlay
+                  ? 'border-[#fde047] bg-[#b45309] text-[#fef9c3]'
+                  : 'border-[#c88e52] bg-[#462410] text-[#fde68a] hover:bg-[#5a3217]'
+              }`}
+              title={autoPlay ? '关闭自动播放（快捷键 A）' : '开启自动播放（快捷键 A）'}
+            >
+              <PixelUiIcon name={autoPlay ? 'clock' : 'play'} size={9} />
+              <span>{autoPlay ? '自动中' : '自动'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                cycleAutoSpeed();
+              }}
+              className={`inline-flex shrink-0 cursor-pointer items-center border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums transition ${
+                autoPlay
+                  ? 'border-[#fde047] bg-[#78350f] text-[#fef08a] hover:bg-[#92400e]'
+                  : 'border-[#c88e52] bg-[#2a170b] text-[#fde68a] hover:bg-[#462410]'
+              }`}
+              title={`切换自动播放速度（当前 ${autoSpeed}×，可选 1× / 1.5× / 2×）`}
+              aria-label={`自动播放速度 ${autoSpeed} 倍，点击切换`}
+            >
+              {autoSpeed}×
+            </button>
+          </>
         )}
         <StoryBacklogTriggerButton
           count={backlog.count}
@@ -636,7 +866,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               soundEngine.playClick();
               finalizeNode();
             }}
-            className="inline-flex cursor-pointer items-center gap-0.5 border border-[#c88e52] bg-[#2a170b] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a] hover:bg-[#462410]"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#c88e52] bg-[#2a170b] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a] hover:bg-[#462410]"
           >
             <PixelUiIcon name="play" size={9} />
             <span>跳过</span>
@@ -649,7 +879,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             soundEngine.playClick();
             onClose();
           }}
-          className="inline-flex h-5 w-5 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626]"
+          className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626]"
           aria-label="结束本次对话"
           title="退出 (Esc)"
         >
@@ -710,7 +940,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               boxShadow: 'inset 0 0 0 2px #b45309, 0 6px 0 rgba(10,6,3,0.75)',
             }}
           >
-            <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03]">
+            <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03] tabular-nums">
               <PixelUiIcon name={isGrandFinale ? 'crown' : 'check'} size={12} />
               <span>
                 {isGrandFinale
@@ -727,7 +957,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
             <h3 className="text-base font-black text-[#2e1809]">{node.title}</h3>
             {isGrandFinale && (
-              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-black">
+              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-black tabular-nums">
                 <span className="border border-[#991b1b] bg-[#fee2e2] px-2 py-0.5 text-[#7f1d1d]">
                   直面真实 {completionResult.state.stance.truth}
                 </span>
@@ -954,8 +1184,15 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-black opacity-65">
-                    {waitingForChoice ? '请选择' : isTyping ? '…' : '▼'}
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black opacity-75 tabular-nums">
+                    {autoPlay && !waitingForChoice && (
+                      <span className="border border-amber-500/55 bg-amber-500/15 px-1 py-0.2 font-mono text-[9.5px]">
+                        自动 {autoSpeed}×
+                      </span>
+                    )}
+                    <span>
+                      {waitingForChoice ? '请选择' : isLineTyping ? '展开' : '▼'}
+                    </span>
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-[13px]">
@@ -1078,13 +1315,20 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 tone="amber"
               />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-300">
-                  <span>
-                    {activeSpeakerName}
-                    {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
-                  </span>
-                  <span className="text-[10px] text-amber-200/75">
-                    {waitingForChoice ? '按键 1-4 选择' : '点击 / Space 继续 · L 回放 ▼'}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-amber-300">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate">
+                      {activeSpeakerName}
+                      {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] font-bold text-amber-200/80 tabular-nums">
+                      第 {beatIndex + 1}/{node.beats.length} 句
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[10px] text-amber-200/75 tabular-nums">
+                    {waitingForChoice
+                      ? '按键 1-4 选择'
+                      : `${isLineTyping ? 'Space 展开全文' : 'Space 下一句'} · A ${autoPlay ? `自动中 ${autoSpeed}×` : `自动 ${autoSpeed}×`} · L 回放 ▼`}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-sm">

@@ -364,6 +364,7 @@ export function SnowstormManorGame({
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'testimonies'>('clues');
+  const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
   const [showWineTrapPrompt, setShowWineTrapPrompt] = useState(false);
@@ -942,6 +943,7 @@ export function SnowstormManorGame({
       setShowBacklog(false);
       if (resetSession) {
         clearBacklogEntries();
+        setClueFilter('all');
       }
       setMobileMenuOpen(false);
       setShowWineTrapPrompt(false);
@@ -2497,6 +2499,18 @@ export function SnowstormManorGame({
   // ---- Shared 雪松古堡案卷与供词弹窗 ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const totalClues = MANOR_CLUES.length;
+    const verifiedClueCount = MANOR_CLUES.filter((c) => sessionClues.includes(c.id)).length;
+    const pendingClueCount = Math.max(0, totalClues - verifiedClueCount);
+    const cluePct = totalClues > 0 ? Math.round((verifiedClueCount / totalClues) * 100) : 0;
+    const allCluesCollected = totalClues > 0 && verifiedClueCount >= totalClues;
+    const filteredClues = MANOR_CLUES.filter((clue) => {
+      const found = sessionClues.includes(clue.id);
+      if (clueFilter === 'verified') return found;
+      if (clueFilter === 'pending') return !found;
+      return true;
+    });
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2523,21 +2537,66 @@ export function SnowstormManorGame({
             </button>
           </div>
 
+          <div className="border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-black">
+              <span
+                className={`inline-flex items-center gap-1.5 tabular-nums ${
+                  allCluesCollected ? 'text-emerald-300' : 'text-[var(--px-fg)]'
+                }`}
+              >
+                <PixelUiIcon name={allCluesCollected ? 'check' : 'notes'} size={12} />
+                <span>
+                  已收录证物 {verifiedClueCount}/{totalClues} · {cluePct}%
+                </span>
+              </span>
+              {allCluesCollected ? (
+                <span className="inline-flex shrink-0 items-center rounded-sm border border-emerald-400/75 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap text-emerald-300">
+                  ✓ 全案证物齐备
+                </span>
+              ) : (
+                <span className="shrink-0 text-[10px] font-bold whitespace-nowrap text-[var(--px-muted)] tabular-nums">
+                  尚缺 {pendingClueCount} 项待勘查
+                </span>
+              )}
+            </div>
+            <div
+              role="progressbar"
+              aria-label="证物收录进度"
+              aria-valuenow={verifiedClueCount}
+              aria-valuemin={0}
+              aria-valuemax={totalClues}
+              className="relative mt-1 h-2 w-full overflow-hidden border border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_1px_0_rgba(0,0,0,0.5)]"
+            >
+              <div
+                className={`h-full transition-all duration-300 ${
+                  allCluesCollected
+                    ? 'bg-emerald-400 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
+                    : 'bg-[var(--px-accent)] shadow-[inset_0_2px_0_rgba(255,255,255,0.35)]'
+                }`}
+                style={{ width: `${cluePct}%` }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0px,transparent_14px,rgba(0,0,0,0.22)_14px,rgba(0,0,0,0.22)_16px)]"
+              />
+            </div>
+          </div>
+
           <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('clues')}
               data-active={notebookTab === 'clues'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="notes" size={13} />
-              <span>现场物证（{sessionClues.length}/{MANOR_CLUES.length}）</span>
+              <span>现场物证（{verifiedClueCount}/{totalClues}）</span>
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('testimonies')}
               data-active={notebookTab === 'testimonies'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'testimonies' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'testimonies' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={13} />
               <span>嫌疑人供词（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）</span>
@@ -2545,75 +2604,175 @@ export function SnowstormManorGame({
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
-            {notebookTab === 'clues'
-              ? MANOR_CLUES.map((clue) => {
-                  const found = sessionClues.includes(clue.id);
-                  return (
-                    <div
-                      key={clue.id}
-                      className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+            {notebookTab === 'clues' ? (
+              <>
+                <div className="flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto border-b border-[var(--px-card-border)]/50 pb-2">
+                  <div className="flex shrink-0 flex-nowrap items-center gap-1">
+                    {(
+                      [
+                        { key: 'all', label: '全部', count: totalClues },
+                        { key: 'verified', label: '已查明', count: verifiedClueCount },
+                        { key: 'pending', label: '待勘查', count: pendingClueCount },
+                      ] as const
+                    ).map((opt) => {
+                      const active = clueFilter === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setClueFilter(opt.key)}
+                          data-active={active}
+                          aria-pressed={active}
+                          className={`px-btn !min-h-0 !px-2 !py-0.5 !text-[11px] whitespace-nowrap tabular-nums ${
+                            active ? 'px-btn-accent' : ''
+                          }`}
+                        >
                           <span>
-                            {found
-                              ? `物证 #${clue.index} · ${clue.title}`
-                              : `物证 #${clue.index} · 待勘查`}
+                            {opt.label} ({opt.count})
                           </span>
-                        </span>
-                        <span className="px-plate !py-0.5 !text-[10px]">
-                          {clue.roomLabel}
-                        </span>
-                      </div>
-                      {found ? (
-                        <>
-                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
-                          <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                            <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
-                            <span>推理笔录：{clue.deductionNote}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="hidden shrink-0 text-[10px] font-bold text-[var(--px-muted)] tabular-nums sm:inline">
+                    交叉比对 · {verifiedClueCount}/{totalClues}
+                  </span>
+                </div>
+                {filteredClues.length === 0 ? (
+                  <div className="px-card flex items-center justify-between gap-2 !border-2 !border-[var(--px-card-border)]/80 p-3">
+                    <span
+                      className={`font-bold ${
+                        clueFilter === 'pending' && allCluesCollected
+                          ? 'text-emerald-300'
+                          : 'text-[var(--px-muted)]'
+                      }`}
+                    >
+                      {clueFilter === 'pending' && allCluesCollected
+                        ? '✓ 全案证物齐备，已无待勘查条目。'
+                        : '尚未查明任何现场物证，前往各房间勘查发光线索即可收录入卷。'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setClueFilter('all')}
+                      className="px-btn shrink-0 !min-h-0 !px-2 !py-0.5 !text-[11px]"
+                    >
+                      <span>查看全部</span>
+                    </button>
+                  </div>
+                ) : (
+                  filteredClues.map((clue) => {
+                    const found = sessionClues.includes(clue.id);
+                    return (
+                      <div
+                        key={clue.id}
+                        className={`px-card p-2.5 !border-2 ${
+                          found
+                            ? '!border-emerald-400/70 shadow-[inset_3px_0_0_0_rgba(52,211,153,0.85)]'
+                            : '!border-[var(--px-card-border)]/90 opacity-90'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black tracking-wider whitespace-nowrap tabular-nums ${
+                                found
+                                  ? 'border-[var(--px-accent)] bg-[var(--px-badge-bg)] text-[var(--px-accent)]'
+                                  : 'border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
+                              }`}
+                            >
+                              规则 {String(clue.index).padStart(2, '0')}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                              <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                              <span>
+                                {found
+                                  ? `物证 #${clue.index} · ${clue.title}`
+                                  : `物证 #${clue.index} · 待勘查`}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span
+                              className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                                found
+                                  ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-300'
+                                  : 'border-amber-400/75 bg-amber-950/75 text-amber-200'
+                              }`}
+                            >
+                              {found ? '✓ 已核实' : '待勘查'}
+                            </span>
+                            <span className="px-plate !py-0.5 !text-[10px]">
+                              {clue.roomLabel}
+                            </span>
+                          </div>
+                        </div>
+                        {found ? (
+                          <>
+                            <p className="mt-1.5 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
+                            <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-accent)]/55 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                              <PixelUiIcon name="sparkle" size={12} className="mt-0.5 shrink-0" />
+                              <span>推理笔录：{clue.deductionNote}</span>
+                            </p>
+                          </>
+                        ) : (
+                          <p className="mt-1.5 text-[var(--px-muted)]">
+                            前往「{clue.roomLabel}」勘查发光物证或机关即可收录入卷。
                           </p>
-                        </>
-                      ) : (
-                        <p className="mt-1 text-[var(--px-muted)]">
-                          前往「{clue.roomLabel}」勘查发光物证或机关即可收录入卷。
-                        </p>
-                      )}
-                    </div>
-                  );
-                })
-              : MANOR_TESTIMONIES.map((t) => {
-                  const heard = sessionTestimonies.includes(t.id);
-                  return (
-                    <div
-                      key={t.id}
-                      className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name="paw" size={12} />
-                          <span>
-                            {t.name} · {t.role}
-                          </span>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </>
+            ) : (
+              MANOR_TESTIMONIES.map((t) => {
+                const heard = sessionTestimonies.includes(t.id);
+                return (
+                  <div
+                    key={t.id}
+                    className={`px-card p-2.5 !border-2 ${
+                      heard
+                        ? '!border-emerald-400/60 shadow-[inset_3px_0_0_0_rgba(52,211,153,0.75)]'
+                        : '!border-[var(--px-card-border)]/85 opacity-85'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                        <PixelUiIcon name="paw" size={12} />
+                        <span>
+                          {t.name} · {t.role}
+                        </span>
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                            heard
+                              ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-300'
+                              : 'border-amber-400/75 bg-amber-950/75 text-amber-200'
+                          }`}
+                        >
+                          {heard ? '✓ 已核实' : '待勘查'}
                         </span>
                         <span className="px-plate !py-0.5 !text-[10px]">
                           {t.roomLabel}
                         </span>
                       </div>
-                      <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
-                      {heard ? (
-                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name="emote" size={12} className="mt-0.5" />
-                          <span>供词：{t.testimony}</span>
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-[11px] text-[var(--px-muted)]">
-                          在「{t.roomLabel}」与该宾客对质即可记录供词。
-                        </p>
-                      )}
                     </div>
-                  );
-                })}
+                    <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
+                    {heard ? (
+                      <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-accent)]/50 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                        <PixelUiIcon name="emote" size={12} className="mt-0.5 shrink-0" />
+                        <span>供词：{t.testimony}</span>
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-[var(--px-muted)]">
+                        在「{t.roomLabel}」与该宾客对质即可记录供词。
+                      </p>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </div>

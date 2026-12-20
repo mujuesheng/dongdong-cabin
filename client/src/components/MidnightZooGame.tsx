@@ -273,16 +273,16 @@ function getHotspotRenderedRect(
 function getVerdictBadgeStyle(verdict: ZooRuleVerdict): string {
   switch (verdict) {
     case 'tampered':
-      return 'border-rose-400/50 bg-rose-950/70 text-rose-200';
+      return 'border-rose-400/75 bg-rose-950/80 text-rose-200';
     case 'verified':
-      return 'border-emerald-400/50 bg-emerald-950/70 text-emerald-200';
+      return 'border-emerald-400/75 bg-emerald-950/80 text-emerald-200';
     case 'secret_key':
-      return 'border-sky-400/50 bg-sky-950/70 text-sky-200';
+      return 'border-sky-400/75 bg-sky-950/80 text-sky-200';
     case 'truth_file':
-      return 'border-amber-300/70 bg-amber-900/70 text-amber-100';
+      return 'border-amber-300/80 bg-amber-900/80 text-amber-100';
     case 'half_true':
     default:
-      return 'border-amber-400/50 bg-amber-950/70 text-amber-200';
+      return 'border-amber-400/75 bg-amber-950/80 text-amber-200';
   }
 }
 
@@ -444,6 +444,7 @@ export function MidnightZooGame({
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'rules' | 'staff'>('rules');
+  const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [activeMinigameId, setActiveMinigameId] = useState<MysteryMinigameId | null>(null);
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
   const [zooDeathCount, setZooDeathCount] = useState<number>(() => countZooDeaths());
@@ -831,6 +832,7 @@ export function MidnightZooGame({
       setShowBacklog(false);
       if (resetSession) {
         clearBacklogEntries();
+        setClueFilter('all');
       }
       setMobileMenuOpen(false);
       setPhase('playing');
@@ -2327,6 +2329,18 @@ export function MidnightZooGame({
   // ---- Shared 动物园守则手账 (Rule & Clue Notebook Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const totalClues = ZOO_CLUES.length;
+    const verifiedClueCount = ZOO_CLUES.filter((c) => sessionClues.includes(c.id)).length;
+    const pendingClueCount = Math.max(0, totalClues - verifiedClueCount);
+    const cluePct = totalClues > 0 ? Math.round((verifiedClueCount / totalClues) * 100) : 0;
+    const allCluesCollected = totalClues > 0 && verifiedClueCount >= totalClues;
+    const filteredClues = ZOO_CLUES.filter((clue) => {
+      const found = sessionClues.includes(clue.id);
+      if (clueFilter === 'verified') return found;
+      if (clueFilter === 'pending') return !found;
+      return true;
+    });
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2353,21 +2367,66 @@ export function MidnightZooGame({
             </button>
           </div>
 
+          <div className="border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-black">
+              <span
+                className={`inline-flex items-center gap-1.5 tabular-nums ${
+                  allCluesCollected ? 'text-emerald-300' : 'text-[var(--px-fg)]'
+                }`}
+              >
+                <PixelUiIcon name={allCluesCollected ? 'check' : 'notes'} size={12} />
+                <span>
+                  已收录证物 {verifiedClueCount}/{totalClues} · {cluePct}%
+                </span>
+              </span>
+              {allCluesCollected ? (
+                <span className="inline-flex shrink-0 items-center rounded-sm border border-emerald-400/75 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap text-emerald-300">
+                  ✓ 全案证物齐备
+                </span>
+              ) : (
+                <span className="shrink-0 text-[10px] font-bold whitespace-nowrap text-[var(--px-muted)] tabular-nums">
+                  尚缺 {pendingClueCount} 项待勘查
+                </span>
+              )}
+            </div>
+            <div
+              role="progressbar"
+              aria-label="证物收录进度"
+              aria-valuenow={verifiedClueCount}
+              aria-valuemin={0}
+              aria-valuemax={totalClues}
+              className="relative mt-1 h-2 w-full overflow-hidden border border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_1px_0_rgba(0,0,0,0.5)]"
+            >
+              <div
+                className={`h-full transition-all duration-300 ${
+                  allCluesCollected
+                    ? 'bg-emerald-400 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
+                    : 'bg-[var(--px-accent)] shadow-[inset_0_2px_0_rgba(255,255,255,0.35)]'
+                }`}
+                style={{ width: `${cluePct}%` }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0px,transparent_14px,rgba(0,0,0,0.22)_14px,rgba(0,0,0,0.22)_16px)]"
+              />
+            </div>
+          </div>
+
           <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('rules')}
               data-active={notebookTab === 'rules'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="notes" size={13} />
-              <span>守则铁证档案（{sessionClues.length}/{ZOO_CLUES.length}）</span>
+              <span>守则铁证档案（{verifiedClueCount}/{totalClues}）</span>
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('staff')}
               data-active={notebookTab === 'staff'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'staff' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'staff' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={13} />
               <span>园区证人笔录（{sessionTestimonies.length}/{ZOO_STAFF_RECORDS.length}）</span>
@@ -2377,68 +2436,157 @@ export function MidnightZooGame({
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {notebookTab === 'rules' ? (
               <>
-                {ZOO_CLUES.map((clue) => {
-                  const found = sessionClues.includes(clue.id);
-                  return (
-                    <div
-                      key={clue.id}
-                      className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                <div className="flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto border-b border-[var(--px-card-border)]/50 pb-2">
+                  <div className="flex shrink-0 flex-nowrap items-center gap-1">
+                    {(
+                      [
+                        { key: 'all', label: '全部', count: totalClues },
+                        { key: 'verified', label: '已查明', count: verifiedClueCount },
+                        { key: 'pending', label: '待勘查', count: pendingClueCount },
+                      ] as const
+                    ).map((opt) => {
+                      const active = clueFilter === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setClueFilter(opt.key)}
+                          data-active={active}
+                          aria-pressed={active}
+                          className={`px-btn !min-h-0 !px-2 !py-0.5 !text-[11px] whitespace-nowrap tabular-nums ${
+                            active ? 'px-btn-accent' : ''
+                          }`}
+                        >
                           <span>
-                            {found
-                              ? `守则线索 #${clue.index} · ${clue.title}`
-                              : `守则线索 #${clue.index} · 待探索`}
+                            {opt.label} ({opt.count})
                           </span>
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {found && (
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="hidden shrink-0 text-[10px] font-bold text-[var(--px-muted)] tabular-nums sm:inline">
+                    交叉比对 · {verifiedClueCount}/{totalClues}
+                  </span>
+                </div>
+                {filteredClues.length === 0 ? (
+                  <div className="px-card flex items-center justify-between gap-2 !border-2 !border-[var(--px-card-border)]/80 p-3">
+                    <span
+                      className={`font-bold ${
+                        clueFilter === 'pending' && allCluesCollected
+                          ? 'text-emerald-300'
+                          : 'text-[var(--px-muted)]'
+                      }`}
+                    >
+                      {clueFilter === 'pending' && allCluesCollected
+                        ? '✓ 全案证物齐备，已无待勘查守则。'
+                        : '尚未查明任何守则线索，前往各园区点击发光物证即可收录辨真。'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setClueFilter('all')}
+                      className="px-btn shrink-0 !min-h-0 !px-2 !py-0.5 !text-[11px]"
+                    >
+                      <span>查看全部</span>
+                    </button>
+                  </div>
+                ) : (
+                  filteredClues.map((clue) => {
+                    const found = sessionClues.includes(clue.id);
+                    return (
+                      <div
+                        key={clue.id}
+                        className={`px-card p-2.5 !border-2 ${
+                          found
+                            ? '!border-emerald-400/70 shadow-[inset_3px_0_0_0_rgba(52,211,153,0.85)]'
+                            : '!border-[var(--px-card-border)]/90 opacity-90'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                             <span
-                              className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getVerdictBadgeStyle(clue.verdict)}`}
+                              className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black tracking-wider whitespace-nowrap tabular-nums ${
+                                found
+                                  ? 'border-[var(--px-accent)] bg-[var(--px-badge-bg)] text-[var(--px-accent)]'
+                                  : 'border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
+                              }`}
                             >
-                              {clue.verdictLabel}
+                              规则 {String(clue.index).padStart(2, '0')}
                             </span>
-                          )}
-                          <span className="px-plate !py-0.5 !text-[10px]">
-                            {clue.zoneLabel}
-                          </span>
+                            <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                              <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                              <span>
+                                {found
+                                  ? `守则线索 #${clue.index} · ${clue.title}`
+                                  : `守则线索 #${clue.index} · 待勘查`}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap items-center gap-1">
+                            <span
+                              className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                                found
+                                  ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-300'
+                                  : 'border-amber-400/75 bg-amber-950/75 text-amber-200'
+                              }`}
+                            >
+                              {found ? '✓ 已核实' : '待勘查'}
+                            </span>
+                            {found && (
+                              <span
+                                className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${getVerdictBadgeStyle(clue.verdict)}`}
+                              >
+                                {clue.verdictLabel}
+                              </span>
+                            )}
+                            <span className="px-plate !py-0.5 !text-[10px]">
+                              {clue.zoneLabel}
+                            </span>
+                          </div>
                         </div>
+                        {found ? (
+                          <>
+                            <p className="mt-1.5 rounded border-2 border-[var(--px-accent)]/60 bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-[var(--px-fg)]">
+                              {clue.ruleQuote}
+                            </p>
+                            <p className="mt-1.5 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
+                            <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-accent)]/55 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                              <PixelUiIcon name="sparkle" size={12} className="mt-0.5 shrink-0" />
+                              <span>真假辨析：{clue.deductionNote}</span>
+                            </p>
+                          </>
+                        ) : (
+                          <p className="mt-1.5 text-[var(--px-muted)]">
+                            前往「{clue.zoneLabel}」点击发光线索即可自动收录并辨别真假守则。
+                          </p>
+                        )}
                       </div>
-                      {found ? (
-                        <>
-                          <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-[var(--px-fg)]">
-                            {clue.ruleQuote}
-                          </p>
-                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
-                          <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                            <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
-                            <span>真假辨析：{clue.deductionNote}</span>
-                          </p>
-                        </>
-                      ) : (
-                        <p className="mt-1 text-[var(--px-muted)]">
-                          前往「{clue.zoneLabel}」点击发光线索即可自动收录并辨别真假守则。
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-                {mirrorMazeSolved && (
-                  <div className="px-card p-2.5">
+                    );
+                  })
+                )}
+                {mirrorMazeSolved && clueFilter !== 'pending' && (
+                  <div className="px-card p-2.5 !border-2 !border-fuchsia-400/75 shadow-[inset_3px_0_0_0_rgba(232,121,249,0.85)]">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-1 font-black text-fuchsia-200">
-                        <PixelUiIcon name="wand" size={12} />
-                        <span>隐藏馆长密档 · 检票镜廊紫外备忘（04 号封存）</span>
-                      </span>
-                      <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300">
-                        <PixelUiIcon name="check" size={11} />
-                        <span>已获 +30</span>
-                        <PixelUiIcon name="honey" size={11} />
-                      </span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="inline-flex shrink-0 items-center rounded-sm border border-fuchsia-400/75 bg-fuchsia-950/80 px-1.5 py-0.5 text-[10px] font-black tracking-wider whitespace-nowrap text-fuchsia-200 tabular-nums">
+                          密档 04
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-black text-fuchsia-200">
+                          <PixelUiIcon name="wand" size={12} />
+                          <span>隐藏馆长密档 · 检票镜廊紫外备忘（04 号封存）</span>
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="inline-flex shrink-0 items-center rounded-sm border border-emerald-400/75 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap text-emerald-300">
+                          ✓ 已核实
+                        </span>
+                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-emerald-300 tabular-nums">
+                          <PixelUiIcon name="check" size={11} />
+                          <span>已获 +30</span>
+                          <PixelUiIcon name="honey" size={11} />
+                        </span>
+                      </div>
                     </div>
-                    <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-fuchsia-100">
+                    <p className="mt-1.5 rounded border-2 border-fuchsia-400/55 bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-fuchsia-100">
                       「检票镜廊三棱镜校准备忘：若 00:04 迷雾再度锁死海岸，唯有紫光折返之眼能照出未被涂改的建园初衷——老园长夜鸮亲笔。」
                     </p>
                   </div>
@@ -2450,7 +2598,11 @@ export function MidnightZooGame({
                   return (
                     <div
                       key={t.id}
-                      className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
+                      className={`px-card p-2.5 !border-2 ${
+                        heard
+                          ? '!border-emerald-400/60 shadow-[inset_3px_0_0_0_rgba(52,211,153,0.75)]'
+                          : '!border-[var(--px-card-border)]/85 opacity-85'
+                      }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
@@ -2459,14 +2611,25 @@ export function MidnightZooGame({
                             {t.name} · {t.role}
                           </span>
                         </span>
-                        <span className="px-plate !py-0.5 !text-[10px]">
-                          {t.zoneLabel}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <span
+                            className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                              heard
+                                ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-300'
+                                : 'border-amber-400/75 bg-amber-950/75 text-amber-200'
+                            }`}
+                          >
+                            {heard ? '✓ 已核实' : '待勘查'}
+                          </span>
+                          <span className="px-plate !py-0.5 !text-[10px]">
+                            {t.zoneLabel}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name="emote" size={12} className="mt-0.5" />
+                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-accent)]/50 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="emote" size={12} className="mt-0.5 shrink-0" />
                           <span>午夜证言：{t.testimony}</span>
                         </p>
                       ) : (

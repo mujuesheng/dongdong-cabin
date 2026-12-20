@@ -217,6 +217,69 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+const VN_AUTO_SPEED_STORAGE_KEY = 'dongdong_vn_auto_speed_v1';
+type VnAutoPlaySpeed = 1 | 1.5 | 2;
+const VN_AUTO_SPEED_OPTIONS: readonly VnAutoPlaySpeed[] = [1, 1.5, 2];
+
+function loadVnAutoSpeed(): VnAutoPlaySpeed {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 1;
+    const raw = window.localStorage.getItem(VN_AUTO_SPEED_STORAGE_KEY);
+    if (raw === '1.5') return 1.5;
+    if (raw === '2') return 2;
+    if (raw === '1') return 1;
+  } catch {
+    // Ignore storage quota or restricted context errors
+  }
+  return 1;
+}
+
+function saveVnAutoSpeed(speed: VnAutoPlaySpeed): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(VN_AUTO_SPEED_STORAGE_KEY, String(speed));
+  } catch {
+    // Ignore storage quota or restricted context errors
+  }
+}
+
+function nextVnAutoSpeed(current: VnAutoPlaySpeed): VnAutoPlaySpeed {
+  const idx = VN_AUTO_SPEED_OPTIONS.indexOf(current);
+  return VN_AUTO_SPEED_OPTIONS[(idx + 1) % VN_AUTO_SPEED_OPTIONS.length];
+}
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function isInteractiveControlTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return Boolean(
+    target.closest(
+      'button, a[href], [role="button"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"], summary'
+    )
+  );
+}
+
+function exitActiveModalFullscreen(): boolean {
+  const fsModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
+  ).filter((el) => el.getClientRects().length > 0);
+  const topFs = fsModals[fsModals.length - 1];
+  if (!topFs) return false;
+  topFs.removeAttribute('data-px-fullscreen');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  fsBtn?.setAttribute('aria-pressed', 'false');
+  soundEngine.playClick();
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  return true;
+}
+
 function playBeatFoleySfx(beat: StoryDialogueBeat): void {
   const txt = `${beat.text} ${beat.systemNote ?? ''}`;
   const hasEnvelopePose = beat.actions?.some((a) => a.pose === 'hold_envelope');
@@ -297,6 +360,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const backlog = useStoryBacklog(240);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [dialogueMode, setDialogueMode] = useState<'bubble' | 'footer'>('bubble');
+  const [autoPlay, setAutoPlay] = useState<boolean>(false);
+  const [autoSpeed, setAutoSpeed] = useState<VnAutoPlaySpeed>(() => loadVnAutoSpeed());
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const [climaxSolvedThisRun, setClimaxSolvedThisRun] = useState<boolean>(false);
   const [minigameRewardToast, setMinigameRewardToast] = useState<string | null>(null);
@@ -327,16 +392,48 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   const climaxSpec = CLIMAX_MINIGAME_MAP[book.id];
 
-  // Reset per-run mini-game completion state cleanly if book prop switches
+  // Reset per-run mini-game completion & auto-play state cleanly if book prop switches
   useEffect(() => {
     setClimaxSolvedThisRun(false);
     climaxSolvedRef.current = false;
     setActiveMinigame(null);
     setMinigameRewardToast(null);
     setShowBacklog(false);
+    setAutoPlay(false);
+    setAutoSpeed(loadVnAutoSpeed());
     backlog.clearEntries();
     pendingPostWalkRef.current = false;
   }, [book.id, backlog.clearEntries]);
+
+  useEffect(() => {
+    if (phase !== 'playing') {
+      setAutoPlay(false);
+    }
+  }, [phase]);
+
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === VN_AUTO_SPEED_STORAGE_KEY) {
+        setAutoSpeed(loadVnAutoSpeed());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const toggleAutoPlay = useCallback(() => {
+    soundEngine.playClick();
+    setAutoPlay((prev) => !prev);
+  }, []);
+
+  const cycleAutoSpeed = useCallback(() => {
+    soundEngine.playClick();
+    setAutoSpeed((prev) => {
+      const next = nextVnAutoSpeed(prev);
+      saveVnAutoSpeed(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -637,11 +734,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (!currentBeat || phase !== 'playing') return;
     if (typedChars >= fullBeatText.length) return;
 
+    const charDelayMs = autoPlay ? Math.max(10, Math.round(24 / autoSpeed)) : 24;
     const timer = window.setTimeout(() => {
       setTypedChars((c) => Math.min(fullBeatText.length, c + 1));
-    }, 24);
+    }, charDelayMs);
     return () => window.clearTimeout(timer);
-  }, [currentBeat, phase, typedChars, fullBeatText]);
+  }, [currentBeat, phase, typedChars, fullBeatText, autoPlay, autoSpeed]);
 
   // ---- Transition after reaching Walk Objective (with Climax Tactile Mini-Game Hook!) ----
   const proceedAfterWalk = useCallback(() => {
@@ -775,6 +873,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     horrorAudio.playPaperRustle();
     if (beatIndex + 1 < activeBeats.length) {
+      setTypedChars(0);
       setBeatIndex((i) => i + 1);
       return;
     }
@@ -831,6 +930,45 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     backlog.pushEntry,
     book,
     startAct,
+  ]);
+
+  // ---- Persisted VN Auto-Play Dwell Timer (1x / 1.5x / 2x) ----
+  const isAnyOverlayModalOpen =
+    showBacklog ||
+    showDeathGallery ||
+    showActDrawer ||
+    mobileMenuOpen ||
+    activeMinigame !== null;
+
+  useEffect(() => {
+    if (
+      !autoPlay ||
+      phase !== 'playing' ||
+      (actStep !== 'intro' && actStep !== 'post_walk' && actStep !== 'success') ||
+      !currentBeat ||
+      !isTypewriterDone ||
+      isAnyOverlayModalOpen
+    ) {
+      return;
+    }
+    const baseDelayMs = Math.min(4600, Math.max(1350, 1100 + fullBeatText.length * 36));
+    const delayMs = Math.max(550, Math.round(baseDelayMs / autoSpeed));
+    const timer = window.setTimeout(() => {
+      advanceBeat();
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [
+    autoPlay,
+    autoSpeed,
+    phase,
+    actStep,
+    currentBeat,
+    isTypewriterDone,
+    isAnyOverlayModalOpen,
+    fullBeatText.length,
+    actIndex,
+    beatIndex,
+    advanceBeat,
   ]);
 
   // ---- Handle Dramatic Choice Selection ----
@@ -1064,18 +1202,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     [phase, currentAct, actStep, advanceBeat]
   );
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-4 / L / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-4 / A / L / Fullscreen-first Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const targetEl = e.target as HTMLElement | null;
       if (
-        targetEl &&
-        (targetEl.tagName === 'INPUT' ||
-          targetEl.tagName === 'TEXTAREA' ||
-          targetEl.tagName === 'SELECT' ||
-          targetEl.isContentEditable)
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.isComposing ||
+        e.keyCode === 229
       ) {
+        return;
+      }
+      if (isEditableKeyboardTarget(e.target)) {
         return;
       }
 
@@ -1084,22 +1224,38 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
 
       if (showBacklog) {
-        if (!e.repeat && (e.key === 'Escape' || e.key === 'l' || e.key === 'L')) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setShowBacklog(false);
-        }
+        // StoryBacklogModal owns fullscreen-first Escape & L while open (avoids double-toggle race)
         return;
       }
 
-      if (showDeathGallery || showActDrawer || mobileMenuOpen) {
-        if (!e.repeat && e.key === 'Escape') {
+      if (!e.repeat && e.key === 'Escape') {
+        if (exitActiveModalFullscreen()) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if (document.fullscreenElement) {
+          return;
+        }
+        if (showDeathGallery || showActDrawer || mobileMenuOpen) {
           e.preventDefault();
           soundEngine.playClick();
           setShowDeathGallery(false);
           setShowActDrawer(false);
           setMobileMenuOpen(false);
+          return;
         }
+        e.preventDefault();
+        if (phase === 'death_gag' && deathCardReady) {
+          handleRewindChoice();
+        } else {
+          soundEngine.playClick();
+          onExit();
+        }
+        return;
+      }
+
+      if (showDeathGallery || showActDrawer || mobileMenuOpen) {
         return;
       }
 
@@ -1114,21 +1270,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         return;
       }
 
-      if (!e.repeat && e.key === 'Escape') {
-        e.preventDefault();
-        if (phase === 'death_gag' && deathCardReady) {
-          handleRewindChoice();
-        } else {
-          soundEngine.playClick();
-          onExit();
-        }
-        return;
-      }
-
       if (phase === 'death_gag') {
-        if (!e.repeat && (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') && deathCardReady) {
-          e.preventDefault();
-          handleRewindChoice();
+        if (!e.repeat && deathCardReady) {
+          if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            handleRewindChoice();
+          } else if ((e.key === ' ' || e.key === 'Enter') && !isInteractiveControlTarget(e.target)) {
+            e.preventDefault();
+            handleRewindChoice();
+          }
         }
         return;
       }
@@ -1153,22 +1303,37 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           e.preventDefault();
           liveRef.current.keys.right = true;
           liveRef.current.walkTarget = null;
-        } else if (!e.repeat && (k === 'e' || e.key === ' ' || e.key === 'Enter')) {
+        } else if (!e.repeat && k === 'e') {
           e.preventDefault();
           handleWalkInteract();
+        } else if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+          if (!isInteractiveControlTarget(e.target)) {
+            e.preventDefault();
+            handleWalkInteract();
+          }
         }
-      } else if (actStep === 'intro' || actStep === 'post_walk' || actStep === 'success') {
-        if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+      } else {
+        if (!e.repeat && (e.key === 'a' || e.key === 'A')) {
           e.preventDefault();
-          advanceBeat();
+          toggleAutoPlay();
+          return;
         }
-      } else if (actStep === 'choice') {
-        if (e.repeat) return;
-        const idx =
-          e.key === '1' ? 0 : e.key === '2' ? 1 : e.key === '3' ? 2 : e.key === '4' ? 3 : -1;
-        if (idx >= 0 && currentAct.options[idx]) {
-          e.preventDefault();
-          handleSelectOption(currentAct.options[idx]);
+        if (actStep === 'intro' || actStep === 'post_walk' || actStep === 'success') {
+          if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+            if (isInteractiveControlTarget(e.target)) {
+              return;
+            }
+            e.preventDefault();
+            advanceBeat();
+          }
+        } else if (actStep === 'choice') {
+          if (e.repeat) return;
+          const idx =
+            e.key === '1' ? 0 : e.key === '2' ? 1 : e.key === '3' ? 2 : e.key === '4' ? 3 : -1;
+          if (idx >= 0 && currentAct.options[idx]) {
+            e.preventDefault();
+            handleSelectOption(currentAct.options[idx]);
+          }
         }
       }
     };
@@ -1199,6 +1364,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     currentAct,
     actStep,
     advanceBeat,
+    toggleAutoPlay,
     handleWalkInteract,
     handleSelectOption,
     handleRewindChoice,
@@ -1611,19 +1777,17 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
         >
-          <div className="px-modal-head">
-            <div className="flex items-center gap-2">
-              <span className="px-plate !h-7 !w-7 justify-center !p-0">
+          <div className="px-modal-head flex-nowrap gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="px-plate !h-7 !w-7 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="skull" size={15} />
               </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-black sm:text-base">
-                  《{book.title}》死亡图鉴
-                </h3>
-                <span className="px-plate !py-0.5 text-xs tabular-nums">
-                  {discoveredDeathIds.length}/{allDeaths.length} ({pct}%)
-                </span>
-              </div>
+              <h3 className="truncate text-sm font-black sm:text-base">
+                《{book.title}》死亡图鉴
+              </h3>
+              <span className="px-plate shrink-0 !py-0.5 text-xs tabular-nums">
+                {discoveredDeathIds.length}/{allDeaths.length} ({pct}%)
+              </span>
             </div>
             <button
               type="button"
@@ -1631,7 +1795,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 soundEngine.playClick();
                 setShowDeathGallery(false);
               }}
-              className="px-close"
+              className="px-close shrink-0"
               aria-label="关闭死亡图鉴"
             >
               <X className="h-4 w-4" />
@@ -1689,6 +1853,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   const renderActDrawerModal = () => {
     if (!showActDrawer) return null;
+    const completedActsCount = bookCleared
+      ? book.acts.length
+      : clamp(checkpointAct, 0, book.acts.length);
     return (
       <div
         className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
@@ -1704,11 +1871,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="px-modal max-h-[96dvh] w-full max-w-xl"
         >
-          <div className="px-modal-head">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
-              <h3 className="text-sm font-black sm:text-base">选幕跳转 · 章节目录</h3>
-              <span className="px-plate !py-0.5 !text-[10px] tabular-nums">
+          <div className="px-modal-head flex-nowrap gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <BookOpen className="h-4 w-4 shrink-0 text-[var(--px-accent)]" />
+              <h3 className="truncate text-sm font-black sm:text-base">选幕跳转 · 章节目录</h3>
+              <span className="px-plate shrink-0 !py-0.5 !text-[10px] !text-emerald-300 tabular-nums">
+                已通 {completedActsCount}/{book.acts.length}
+              </span>
+              <span className="px-plate hidden shrink-0 !py-0.5 !text-[10px] tabular-nums sm:inline-flex">
                 死局 {discoveredDeathIds.length}/{allDeaths.length}
               </span>
             </div>
@@ -1719,7 +1889,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 setShowActDrawer(false);
               }}
               aria-label="关闭目录"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1729,6 +1899,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               const unlocked = idx <= maxUnlockedAct;
               const actPassed = bookCleared || idx < checkpointAct;
               const isCurrent = phase !== 'lobby' && phase !== 'ending' && idx === actIndex;
+              const isUnread = unlocked && !actPassed && !isCurrent;
               const actDeathIds = act.options
                 .filter((opt) => !opt.correct)
                 .map((opt) => opt.deathId ?? `act_${act.id}_${opt.id}`);
@@ -1751,7 +1922,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
+                    <span className="px-plate shrink-0 !py-0.5 !text-[10px] tabular-nums">
                       第 {idx + 1} 幕
                     </span>
                     <span className="truncate text-xs font-bold sm:text-sm">
@@ -1759,13 +1930,37 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    {actPassed && (
+                    {actPassed ? (
                       <span
                         className="px-plate inline-flex items-center gap-0.5 !py-0.5 !text-[10px] !text-emerald-300"
                         title="本幕真线已通关"
                       >
                         <PixelUiIcon name="check" size={10} />
-                        <span className="hidden sm:inline">已通</span>
+                        <span>已通关</span>
+                      </span>
+                    ) : isCurrent ? (
+                      <span
+                        className="px-plate inline-flex items-center gap-0.5 !py-0.5 !text-[10px] !text-amber-200"
+                        title="当前正在阅读本幕"
+                      >
+                        <PixelUiIcon name="play" size={10} />
+                        <span>阅读中</span>
+                      </span>
+                    ) : isUnread ? (
+                      <span
+                        className="px-plate inline-flex items-center gap-0.5 !py-0.5 !text-[10px] !text-sky-200"
+                        title="本幕已解锁且尚未通关"
+                      >
+                        <PixelUiIcon name="sparkle" size={10} />
+                        <span>未读</span>
+                      </span>
+                    ) : (
+                      <span
+                        className="px-plate inline-flex items-center gap-0.5 !py-0.5 !text-[10px] opacity-75"
+                        title="通关前置幕数后解锁"
+                      >
+                        <PixelUiIcon name="lock" size={10} />
+                        <span className="hidden sm:inline">未解锁</span>
                       </span>
                     )}
                     {actDeathIds.length > 0 && unlocked && (
@@ -2036,11 +2231,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         <main className="safe-pb relative z-10 flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(max-height:660px)]:p-2">
           <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96dvh] w-full max-w-2xl">
-            <div className="px-modal-head justify-center [@media(max-height:660px)]:!py-1.5">
-              <div className="inline-flex items-center gap-2 text-xs font-black">
-                <Award className="h-4 w-4 text-[var(--px-accent)]" />
+            <div className="px-modal-head flex-nowrap justify-center gap-2 [@media(max-height:660px)]:!py-1.5">
+              <div className="flex min-w-0 items-center gap-2 text-xs font-black">
+                <Award className="h-4 w-4 shrink-0 text-[var(--px-accent)]" />
                 <PixelUiIcon name="trophy" size={14} />
-                <span>解锁荣誉匾额：{book.trophyTitle}</span>
+                <span className="truncate">解锁荣誉匾额：{book.trophyTitle}</span>
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3">
@@ -2185,7 +2380,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {/* Top Slim HUD Bar (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
       <header className="px-stage-header safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 px-2.5 sm:h-11 sm:px-4 [@media(max-height:660px)]:h-9 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <span className="px-plate shrink-0">
+          <span className="px-plate shrink-0 tabular-nums">
             第 {actIndex + 1}/{book.acts.length} 幕
           </span>
           <span className="truncate text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
@@ -2250,7 +2445,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           >
             <PixelUiIcon name="skull" size={14} />
             <span className="hidden sm:inline">图鉴</span>
-            <span className="opacity-85">
+            <span className="opacity-85 tabular-nums">
               {discoveredDeathIds.length}/{allDeaths.length}
             </span>
           </button>
@@ -2406,6 +2601,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                               <span className="truncate">{currentBeat.speakerName}</span>
                             </span>
                             <div className="flex shrink-0 items-center gap-1.5">
+                              <span className="font-mono text-[0.76em] font-bold text-[#6b4d34] tabular-nums">
+                                第 {beatIndex + 1}/{activeBeats.length} 句
+                              </span>
+                              {autoPlay && (
+                                <span className="rounded border border-amber-600/50 bg-amber-100 px-1 py-0.2 font-mono text-[0.74em] font-black text-amber-900 tabular-nums">
+                                  自动 {autoSpeed}×
+                                </span>
+                              )}
                               <StoryBacklogTriggerButton
                                 count={backlog.count}
                                 onClick={() => setShowBacklog(true)}
@@ -2485,6 +2688,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                             <span>{currentBeat.speakerName}</span>
                           </span>
                           <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="font-mono text-[0.76em] font-bold text-amber-200/80 tabular-nums">
+                              第 {beatIndex + 1}/{activeBeats.length} 句
+                            </span>
+                            {autoPlay && (
+                              <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1 py-0.2 font-mono text-[0.74em] font-black text-amber-200 tabular-nums">
+                                自动 {autoSpeed}×
+                              </span>
+                            )}
                             <StoryBacklogTriggerButton
                               count={backlog.count}
                               onClick={() => setShowBacklog(true)}
@@ -2541,14 +2752,19 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       <span className="inline-flex items-center gap-1">
                         <span>{currentBeat.speakerName}</span>
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {autoPlay && (
+                          <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1 py-0.2 font-mono text-[10px] font-black text-amber-200 tabular-nums">
+                            自动 {autoSpeed}×
+                          </span>
+                        )}
                         <StoryBacklogTriggerButton
                           count={backlog.count}
                           onClick={() => setShowBacklog(true)}
                           variant="compact"
                         />
-                        <span className="text-[10px] text-slate-400">
-                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                        <span className="font-mono text-[10px] text-slate-300 tabular-nums">
+                          第 {beatIndex + 1}/{activeBeats.length} 句 · {isTypewriterDone ? '继续 ▼' : '展开'}
                         </span>
                       </div>
                     </div>
@@ -2664,12 +2880,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 aria-label={currentAct.choicePrompt}
                 className="px-modal max-h-[min(100%,96dvh)] w-full max-w-xl"
               >
-                <div className="px-modal-head [@media(max-height:660px)]:!py-2">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="px-modal-head flex-nowrap gap-2 [@media(max-height:660px)]:!py-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
                       抉择时刻
                     </span>
-                    <h3 className="text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
+                    <h3
+                      className="truncate text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs"
+                      title={currentAct.choicePrompt}
+                    >
                       {currentAct.choicePrompt}
                     </h3>
                   </div>
@@ -2789,19 +3008,22 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               aria-label={activeDeath.title}
               className="px-modal max-h-[min(100%,96dvh)] w-full max-w-md"
             >
-              <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-2">
-                <div className="flex items-center gap-2">
+              <div className="px-modal-head flex-nowrap gap-2 [@media(max-height:660px)]:!py-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <PixelUiIcon name="skull" size={17} />
-                  <h3 className="text-sm font-black text-rose-200 sm:text-base [@media(max-height:460px)]:text-sm">
+                  <h3
+                    className="truncate text-sm font-black text-rose-200 sm:text-base [@media(max-height:460px)]:text-sm"
+                    title={activeDeath.title}
+                  >
                     {activeDeath.title}
                   </h3>
                 </div>
                 {activeDeath.isNew ? (
-                  <span className="px-plate !py-0.5 !text-[10px] !text-amber-300">
+                  <span className="px-plate shrink-0 !py-0.5 !text-[10px] !text-amber-300">
                     ✦ NEW! 已收录至图鉴
                   </span>
                 ) : (
-                  <span className="px-plate !py-0.5 !text-[10px]">
+                  <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
                     已收录死局
                   </span>
                 )}
@@ -2862,7 +3084,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           >
             <span>← 返回</span>
           </button>
-          <span className="px-plate min-w-0 truncate !py-1 !text-[10px]">
+          <span className="px-plate min-w-0 truncate !py-1 !text-[10px] tabular-nums">
             <span className="shrink-0">
               第{actIndex + 1}/{book.acts.length}幕
             </span>
@@ -2939,6 +3161,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <div className="grid grid-cols-3 gap-1">
                   {book.acts.map((act, idx) => {
                     const unlocked = idx <= maxUnlockedAct;
+                    const actPassed = bookCleared || idx < checkpointAct;
                     const active = idx === actIndex;
                     return (
                       <button
@@ -2951,12 +3174,26 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           startAct(idx);
                         }}
                         data-active={active}
-                        className={`px-btn !min-h-[24px] !px-1.5 !text-[10px] ${
+                        className={`px-btn !min-h-[24px] !px-1.5 !text-[10px] tabular-nums ${
                           active ? 'px-btn-accent' : unlocked ? '' : 'opacity-50'
                         }`}
+                        title={
+                          actPassed
+                            ? `第 ${idx + 1} 幕（已通关）`
+                            : unlocked
+                              ? `第 ${idx + 1} 幕（未读）`
+                              : `第 ${idx + 1} 幕（未解锁）`
+                        }
                       >
                         {unlocked ? (
-                          `第 ${idx + 1} 幕`
+                          <span className="inline-flex items-center gap-0.5">
+                            {actPassed ? (
+                              <PixelUiIcon name="check" size={9} />
+                            ) : !active ? (
+                              <PixelUiIcon name="sparkle" size={9} />
+                            ) : null}
+                            <span>第 {idx + 1} 幕</span>
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-0.5">
                             <PixelUiIcon name="lock" size={10} />
@@ -3025,6 +3262,26 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   >
                     <PixelUiIcon name={dialogueMode === 'bubble' ? 'emote' : 'notes'} size={13} />
                     <span>{dialogueMode === 'bubble' ? '气泡模式' : '字幕模式'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={autoPlay}
+                    onClick={toggleAutoPlay}
+                    data-active={autoPlay}
+                    className={`px-btn !justify-start ${autoPlay ? 'px-btn-accent' : ''}`}
+                  >
+                    <PixelUiIcon name={autoPlay ? 'clock' : 'play'} size={13} />
+                    <span>自动：{autoPlay ? '开' : '关'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={cycleAutoSpeed}
+                    className="px-btn !justify-start tabular-nums"
+                  >
+                    <PixelUiIcon name="clock" size={13} />
+                    <span>倍速：{autoSpeed}×</span>
                   </button>
 
                   <button
@@ -3144,12 +3401,41 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <PixelUiIcon name="paw" size={12} />
               <span className="truncate">{currentBeat.speakerName}</span>
             </span>
-            <span className="shrink-0 text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
+            <span className="shrink-0 font-mono text-[10px] font-bold text-[var(--px-muted)] tabular-nums sm:text-xs">
               第 {beatIndex + 1}/{activeBeats.length} 句
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              aria-pressed={autoPlay}
+              data-active={autoPlay}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleAutoPlay();
+              }}
+              title={autoPlay ? '关闭自动播放（快捷键 A）' : '开启自动播放（快捷键 A）'}
+              className={`px-btn ${autoPlay ? 'px-btn-accent' : ''}`}
+            >
+              <PixelUiIcon name={autoPlay ? 'clock' : 'play'} size={12} />
+              <span>{autoPlay ? '自动中' : '自动'}</span>
+              <span className="hidden text-[10px] opacity-75 lg:inline">[A]</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                cycleAutoSpeed();
+              }}
+              title={`切换自动播放倍速（当前 ${autoSpeed}×，可选 1× / 1.5× / 2×）`}
+              aria-label={`自动播放倍速 ${autoSpeed} 倍，点击切换`}
+              className="px-btn font-mono tabular-nums"
+            >
+              {autoSpeed}×
+            </button>
+
             <button
               type="button"
               onClick={(e) => {
@@ -3203,15 +3489,41 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               tone="amber"
             />
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between gap-2 [@media(max-height:660px)]:mb-0.5">
-                <div className="px-plate inline-flex items-center gap-1">
+              <div className="mb-1 flex flex-nowrap items-center justify-between gap-2 [@media(max-height:660px)]:mb-0.5">
+                <div className="px-plate inline-flex min-w-0 items-center gap-1">
                   <PixelUiIcon name="paw" size={12} />
-                  <span>{currentBeat.speakerName}</span>
+                  <span className="truncate">{currentBeat.speakerName}</span>
                 </div>
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  <span className="shrink-0 font-mono text-[10px] font-bold text-[var(--px-muted)] tabular-nums sm:text-xs">
                     第 {beatIndex + 1}/{activeBeats.length} 句
                   </span>
+                  <button
+                    type="button"
+                    aria-pressed={autoPlay}
+                    data-active={autoPlay}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleAutoPlay();
+                    }}
+                    title={autoPlay ? '关闭自动播放（快捷键 A）' : '开启自动播放（快捷键 A）'}
+                    className={`px-btn ${autoPlay ? 'px-btn-accent' : ''}`}
+                  >
+                    <PixelUiIcon name={autoPlay ? 'clock' : 'play'} size={12} />
+                    <span>{autoPlay ? '自动中' : '自动'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cycleAutoSpeed();
+                    }}
+                    title={`切换自动播放倍速（当前 ${autoSpeed}×，可选 1× / 1.5× / 2×）`}
+                    aria-label={`自动播放倍速 ${autoSpeed} 倍，点击切换`}
+                    className="px-btn font-mono tabular-nums"
+                  >
+                    {autoSpeed}×
+                  </button>
                   <StoryBacklogTriggerButton
                     count={backlog.count}
                     onClick={() => setShowBacklog(true)}

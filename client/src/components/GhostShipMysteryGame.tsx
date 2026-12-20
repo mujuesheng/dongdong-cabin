@@ -206,6 +206,38 @@ const COMPACT_DECK_LABELS: Record<GhostShipDeckId, string> = {
   compass_vault: '珍珠祭台',
 };
 
+const GHOST_SHIP_VOYAGE_RULES: readonly {
+  no: number;
+  title: string;
+  tag: '禁忌' | '高危' | '规程' | '守则';
+  text: string;
+}[] = [
+  {
+    no: 1,
+    title: '船长密室红漆木箱禁忌',
+    tag: '禁忌',
+    text: '甲板二船长密室右侧的血封红漆木箱封存沉船怨念，切勿因好奇擅自撬启未登记箱锁。',
+  },
+  {
+    no: 2,
+    title: '底层货舱暗阀禁忌',
+    tag: '禁忌',
+    text: '甲板四底层货舱左侧的锈蚀漏水暗阀直通暗海铁链，未查清底舱水密门真相前切忌强行旋动。',
+  },
+  {
+    no: 3,
+    title: '双机关联动开舱规程',
+    tag: '规程',
+    text: '船底珍珠罗盘祭台的水密铁门受主甲板方向舵与观测舱黄铜星盘双重联锁，须先搜集上层物证并逐一校准。',
+  },
+  {
+    no: 4,
+    title: '证物与船员证言互证',
+    tag: '守则',
+    text: '各层甲板的船员各执一词，请结合火漆日志、珊瑚密瓶与铜铃记录交叉核验，勿轻信单方托词。',
+  },
+];
+
 interface GhostShipWayfinderInfo {
   objectiveKey: string;
   targetDeckId: GhostShipDeckId | null;
@@ -584,7 +616,8 @@ export function GhostShipMysteryGame({
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
   const backlog = useStoryBacklog(240);
-  const [notebookTab, setNotebookTab] = useState<'clues' | 'crew'>('clues');
+  const [notebookTab, setNotebookTab] = useState<'clues' | 'crew' | 'rules'>('clues');
+  const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -2646,6 +2679,32 @@ export function GhostShipMysteryGame({
   // ---- Shared 珍珠航海手账 (Pearl Nautical Evidence & Crew Notebook Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const totalClues = GHOST_SHIP_CLUES.length;
+    const verifiedCount = GHOST_SHIP_CLUES.filter((c) => sessionClues.includes(c.id)).length;
+    const pendingCount = Math.max(0, totalClues - verifiedCount);
+    const cluePct = totalClues > 0 ? Math.round((verifiedCount / totalClues) * 100) : 0;
+    const allComplete = totalClues > 0 && verifiedCount >= totalClues;
+    const filteredClues = GHOST_SHIP_CLUES.map((clue) => ({
+      clue,
+      found: sessionClues.includes(clue.id),
+    })).filter((item) => {
+      if (clueFilter === 'verified') return item.found;
+      if (clueFilter === 'pending') return !item.found;
+      return true;
+    });
+    const ruleBorderStyle: Record<'禁忌' | '高危' | '规程' | '守则', string> = {
+      禁忌: '!border-rose-400/80 bg-rose-950/20',
+      高危: '!border-amber-400/80 bg-amber-950/20',
+      规程: '!border-sky-400/70',
+      守则: '!border-cyan-300/75',
+    };
+    const ruleBadgeStyle: Record<'禁忌' | '高危' | '规程' | '守则', string> = {
+      禁忌: 'border-rose-400/80 bg-rose-950/85 text-rose-200',
+      高危: 'border-amber-400/80 bg-amber-950/85 text-amber-200',
+      规程: 'border-sky-400/75 bg-sky-950/80 text-sky-200',
+      守则: 'border-cyan-300/75 bg-cyan-950/80 text-cyan-200',
+    };
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2672,109 +2731,241 @@ export function GhostShipMysteryGame({
             </button>
           </div>
 
-          <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setNotebookTab('clues')}
-              data-active={notebookTab === 'clues'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
-            >
-              <PixelUiIcon name="notes" size={13} />
-              <span>沉船物证（{sessionClues.length}/{GHOST_SHIP_CLUES.length}）</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setNotebookTab('crew')}
-              data-active={notebookTab === 'crew'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'crew' ? 'px-btn-accent' : ''}`}
-            >
-              <PixelUiIcon name="compass" size={13} />
-              <span>船员证言（{sessionTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）</span>
-            </button>
+          {/* Pinned Evidence Progress Bar */}
+          <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 [@media(max-height:660px)]:py-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 tabular-nums text-[var(--px-fg)]">
+                <PixelUiIcon name={allComplete ? 'check' : 'notes'} size={12} />
+                <span>
+                  已收录证物 {verifiedCount}/{totalClues} · {cluePct}%
+                </span>
+              </span>
+              {allComplete ? (
+                <span className="inline-flex items-center border border-emerald-400/70 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                  ✓ 全案证物齐备
+                </span>
+              ) : (
+                <span className="tabular-nums text-[10px] text-[var(--px-muted)]">
+                  已查明 {verifiedCount} · 待勘查 {pendingCount}
+                </span>
+              )}
+            </div>
+            <div className="px-bar mt-1 h-2 w-full">
+              <div
+                className={`px-bar-fill transition-all duration-300 ${
+                  allComplete
+                    ? 'bg-emerald-400'
+                    : 'bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300'
+                }`}
+                style={{ width: `${cluePct}%` }}
+              />
+            </div>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3">
-            {notebookTab === 'clues'
-              ? GHOST_SHIP_CLUES.map((clue) => {
-                  const found = sessionClues.includes(clue.id);
-                  return (
-                    <div
-                      key={clue.id}
-                      className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
-                          <span>
-                            {found
-                              ? `物证 #${clue.index} · ${clue.title}`
-                              : `物证 #${clue.index} · 待勘验`}
-                          </span>
+          {/* Tabs + Compact 1-Line Clue Filter Bar */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs [@media(max-height:660px)]:py-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setNotebookTab('clues')}
+                data-active={notebookTab === 'clues'}
+                className={`px-btn inline-flex items-center gap-1 tabular-nums !min-h-[28px] !px-2 !py-0.5 !text-xs ${
+                  notebookTab === 'clues' ? 'px-btn-accent' : ''
+                }`}
+              >
+                <PixelUiIcon name="notes" size={12} />
+                <span>沉船物证（{verifiedCount}/{totalClues}）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNotebookTab('crew')}
+                data-active={notebookTab === 'crew'}
+                className={`px-btn inline-flex items-center gap-1 tabular-nums !min-h-[28px] !px-2 !py-0.5 !text-xs ${
+                  notebookTab === 'crew' ? 'px-btn-accent' : ''
+                }`}
+              >
+                <PixelUiIcon name="compass" size={12} />
+                <span>船员证言（{sessionTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNotebookTab('rules')}
+                data-active={notebookTab === 'rules'}
+                className={`px-btn inline-flex items-center gap-1 tabular-nums !min-h-[28px] !px-2 !py-0.5 !text-xs ${
+                  notebookTab === 'rules' ? 'px-btn-accent' : ''
+                }`}
+              >
+                <PixelUiIcon name="warning" size={12} />
+                <span>航海戒律（{GHOST_SHIP_VOYAGE_RULES.length}条）</span>
+              </button>
+            </div>
+            {notebookTab === 'clues' && (
+              <div className="flex items-center gap-1 text-[11px]" role="group" aria-label="证物筛选">
+                {(
+                  [
+                    { id: 'all', label: `全部 ${totalClues}` },
+                    { id: 'verified', label: `已查明 ${verifiedCount}` },
+                    { id: 'pending', label: `待勘查 ${pendingCount}` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setClueFilter(f.id)}
+                    data-active={clueFilter === f.id}
+                    className={`px-btn tabular-nums !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                      clueFilter === f.id ? 'px-btn-accent' : ''
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3 [@media(max-height:660px)]:p-2.5">
+            {notebookTab === 'clues' ? (
+              filteredClues.length === 0 ? (
+                <div className="px-card p-4 text-center text-xs text-[var(--px-muted)]">
+                  {clueFilter === 'pending'
+                    ? '✓ 全案证物齐备，已无待勘查的沉船物证！'
+                    : '尚未归档任何沉船物证，请随主线探索各层甲板。'}
+                </div>
+              ) : (
+                filteredClues.map(({ clue, found }) => (
+                  <div
+                    key={clue.id}
+                    className={`px-card p-2.5 ${found ? '' : 'opacity-75'}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 font-black text-[var(--px-badge-fg)]">
+                        <span className="border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[10px] tabular-nums">
+                          #{String(clue.index).padStart(2, '0')}
                         </span>
-                        <div className="flex items-center gap-1">
-                          {found && (
-                            <span
-                              className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${getClueTagBadgeStyle(clue.tag)}`}
-                            >
-                              {clue.tagLabel}
-                            </span>
-                          )}
-                          <span className="px-plate !py-0.5 !text-[10px]">
-                            {clue.deckLabel}
+                        <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                        <span>
+                          {found
+                            ? `物证 · ${clue.title}`
+                            : '待勘验物证'}
+                        </span>
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {found ? (
+                          <span className="inline-flex shrink-0 items-center border border-emerald-400/65 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                            ✓ 已核实
                           </span>
-                        </div>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center border border-amber-400/55 bg-amber-950/65 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                            待勘查
+                          </span>
+                        )}
+                        {found && (
+                          <span
+                            className={`border px-1.5 py-0.5 text-[10px] font-black ${getClueTagBadgeStyle(clue.tag)}`}
+                          >
+                            {clue.tagLabel}
+                          </span>
+                        )}
+                        <span className="px-plate !py-0.5 !text-[10px]">
+                          {clue.deckLabel}
+                        </span>
                       </div>
-                      {found ? (
-                        <>
-                          <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-[var(--px-fg)]">
-                            {clue.inscription}
-                          </p>
-                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
-                          <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                            <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
-                            <span>推理结论：{clue.voyageNote}</span>
-                          </p>
-                        </>
-                      ) : (
-                        <p className="mt-1 text-[var(--px-muted)]">
-                          随主线推进前往「{clue.deckLabel}」勘验或校准机关即可归档此项铁证。
-                        </p>
-                      )}
                     </div>
-                  );
-                })
-              : GHOST_SHIP_CREW_RECORDS.map((m) => {
-                  const heard = sessionTestimonies.includes(m.id);
-                  return (
-                    <div
-                      key={m.id}
-                      className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name="compass" size={12} />
-                          <span>
-                            {m.name} · {m.role}
-                          </span>
+                    {found ? (
+                      <>
+                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-[var(--px-fg)]">
+                          {clue.inscription}
+                        </p>
+                        <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
+                        <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                          <PixelUiIcon name="sparkle" size={12} className="mt-0.5" />
+                          <span>推理结论：{clue.voyageNote}</span>
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-[var(--px-muted)]">
+                        随主线推进前往「{clue.deckLabel}」勘验或校准机关即可归档此项铁证。
+                      </p>
+                    )}
+                  </div>
+                ))
+              )
+            ) : notebookTab === 'crew' ? (
+              GHOST_SHIP_CREW_RECORDS.map((m) => {
+                const heard = sessionTestimonies.includes(m.id);
+                return (
+                  <div
+                    key={m.id}
+                    className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                        <PixelUiIcon name="compass" size={12} />
+                        <span>
+                          {m.name} · {m.role}
                         </span>
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {heard ? (
+                          <span className="inline-flex shrink-0 items-center border border-emerald-400/65 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                            ✓ 已核实
+                          </span>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center border border-amber-400/55 bg-amber-950/65 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                            待勘查
+                          </span>
+                        )}
                         <span className="px-plate !py-0.5 !text-[10px]">
                           {m.deckLabel}
                         </span>
                       </div>
-                      <p className="mt-1 text-[var(--px-fg)]">{m.bio}</p>
-                      {heard ? (
-                        <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                          <PixelUiIcon name="emote" size={12} className="mt-0.5" />
-                          <span>关键证言：{m.testimony}</span>
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-[11px] text-[var(--px-muted)]">
-                          在「{m.deckLabel}」与这位船员对质交谈即可记录其证言。
-                        </p>
-                      )}
                     </div>
-                  );
-                })}
+                    <p className="mt-1 text-[var(--px-fg)]">{m.bio}</p>
+                    {heard ? (
+                      <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                        <PixelUiIcon name="emote" size={12} className="mt-0.5" />
+                        <span>关键证言：{m.testimony}</span>
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-[var(--px-muted)]">
+                        在「{m.deckLabel}」与这位船员对质交谈即可记录其证言。
+                      </p>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="space-y-2">
+                {GHOST_SHIP_VOYAGE_RULES.map((rule) => (
+                  <div
+                    key={rule.no}
+                    className={`px-card !border-2 p-2.5 ${ruleBorderStyle[rule.tag]}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 font-mono text-[10px] font-black tracking-wider tabular-nums ${ruleBadgeStyle[rule.tag]}`}
+                        >
+                          规则 {String(rule.no).padStart(2, '0')}
+                        </span>
+                        <span className="font-black text-[var(--px-badge-fg)]">
+                          {rule.title}
+                        </span>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 text-[10px] font-black ${ruleBadgeStyle[rule.tag]}`}
+                      >
+                        {rule.tag}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-[var(--px-fg)]">
+                      {rule.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

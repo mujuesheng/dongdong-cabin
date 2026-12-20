@@ -434,6 +434,7 @@ export function MapleNightParadeGame({
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'chapters' | 'rules' | 'folk'>('chapters');
+  const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Ending celebration stats
@@ -932,6 +933,7 @@ export function MapleNightParadeGame({
       setShowBacklog(false);
       if (resetSession) {
         clearBacklogEntries();
+        setClueFilter('all');
       }
       setPhase('playing');
 
@@ -2314,6 +2316,18 @@ export function MapleNightParadeGame({
   // ---- Shared 五幕剧情卷宗 & 民俗线索 (5-Act Case & Folklore Dossier Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const totalClues = MAPLE_RULES.length;
+    const verifiedClueCount = MAPLE_RULES.filter((r) => sessionRules.includes(r.id)).length;
+    const pendingClueCount = Math.max(0, totalClues - verifiedClueCount);
+    const cluePct = totalClues > 0 ? Math.round((verifiedClueCount / totalClues) * 100) : 0;
+    const allCluesCollected = totalClues > 0 && verifiedClueCount >= totalClues;
+    const filteredRules = MAPLE_RULES.filter((rule) => {
+      const found = sessionRules.includes(rule.id);
+      if (clueFilter === 'verified') return found;
+      if (clueFilter === 'pending') return !found;
+      return true;
+    });
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2340,12 +2354,57 @@ export function MapleNightParadeGame({
             </button>
           </div>
 
+          <div className="border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-black">
+              <span
+                className={`inline-flex items-center gap-1.5 tabular-nums ${
+                  allCluesCollected ? 'text-emerald-300' : 'text-[var(--px-fg)]'
+                }`}
+              >
+                <PixelUiIcon name={allCluesCollected ? 'check' : 'notes'} size={12} />
+                <span>
+                  已收录证物 {verifiedClueCount}/{totalClues} · {cluePct}%
+                </span>
+              </span>
+              {allCluesCollected ? (
+                <span className="inline-flex shrink-0 items-center rounded-sm border border-emerald-400/75 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap text-emerald-300">
+                  ✓ 全案证物齐备
+                </span>
+              ) : (
+                <span className="shrink-0 text-[10px] font-bold whitespace-nowrap text-[var(--px-muted)] tabular-nums">
+                  尚缺 {pendingClueCount} 项待勘查
+                </span>
+              )}
+            </div>
+            <div
+              role="progressbar"
+              aria-label="证物收录进度"
+              aria-valuenow={verifiedClueCount}
+              aria-valuemin={0}
+              aria-valuemax={totalClues}
+              className="relative mt-1 h-2 w-full overflow-hidden border border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_1px_0_rgba(0,0,0,0.5)]"
+            >
+              <div
+                className={`h-full transition-all duration-300 ${
+                  allCluesCollected
+                    ? 'bg-emerald-400 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
+                    : 'bg-[var(--px-accent)] shadow-[inset_0_2px_0_rgba(255,255,255,0.35)]'
+                }`}
+                style={{ width: `${cluePct}%` }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0px,transparent_14px,rgba(0,0,0,0.22)_14px,rgba(0,0,0,0.22)_16px)]"
+              />
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('chapters')}
               data-active={notebookTab === 'chapters'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'chapters' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'chapters' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="book" size={13} />
               <span>五幕进度（第 {currentChapter.act}/5 幕）</span>
@@ -2354,16 +2413,16 @@ export function MapleNightParadeGame({
               type="button"
               onClick={() => setNotebookTab('rules')}
               data-active={notebookTab === 'rules'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="autumn" size={13} />
-              <span>民俗守则与物证（{sessionRules.length}/{MAPLE_RULES.length}）</span>
+              <span>民俗守则与物证（{verifiedClueCount}/{totalClues}）</span>
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('folk')}
               data-active={notebookTab === 'folk'}
-              className={`px-btn inline-flex items-center gap-1 ${notebookTab === 'folk' ? 'px-btn-accent' : ''}`}
+              className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'folk' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={13} />
               <span>引路人证言（{sessionNotes.length}/{MAPLE_FOLK_NOTES.length}）</span>
@@ -2406,46 +2465,135 @@ export function MapleNightParadeGame({
                   );
                 })
               : notebookTab === 'rules'
-                ? MAPLE_RULES.map((rule) => {
-                    const found = sessionRules.includes(rule.id);
-                    return (
-                      <div
-                        key={rule.id}
-                        className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                            <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
-                            <span>
-                              {found ? rule.title : `线索${rule.numeral} · 待查证`}
-                            </span>
-                          </span>
-                          <span className="px-plate !py-0.5 !text-[10px]">
-                            {rule.sceneLabel}
-                          </span>
-                        </div>
-                        {found ? (
-                          <>
-                            <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{rule.summary}</p>
-                            <p className="mt-1 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                              <PixelUiIcon name="autumn" size={12} className="mt-0.5" />
-                              <span>民俗注记：{rule.folkloreNote}</span>
-                            </p>
-                          </>
-                        ) : (
-                          <p className="mt-1 text-[var(--px-muted)]">
-                            前往「{rule.sceneLabel}」查验发光物证或完成古器交互即可载入卷宗。
-                          </p>
-                        )}
+                ? (
+                  <>
+                    <div className="flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto border-b border-[var(--px-card-border)]/50 pb-2">
+                      <div className="flex shrink-0 flex-nowrap items-center gap-1">
+                        {(
+                          [
+                            { key: 'all', label: '全部', count: totalClues },
+                            { key: 'verified', label: '已查明', count: verifiedClueCount },
+                            { key: 'pending', label: '待勘查', count: pendingClueCount },
+                          ] as const
+                        ).map((opt) => {
+                          const active = clueFilter === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setClueFilter(opt.key)}
+                              data-active={active}
+                              aria-pressed={active}
+                              className={`px-btn !min-h-0 !px-2 !py-0.5 !text-[11px] whitespace-nowrap tabular-nums ${
+                                active ? 'px-btn-accent' : ''
+                              }`}
+                            >
+                              <span>
+                                {opt.label} ({opt.count})
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    );
-                  })
+                      <span className="hidden shrink-0 text-[10px] font-bold text-[var(--px-muted)] tabular-nums sm:inline">
+                        交叉比对 · {verifiedClueCount}/{totalClues}
+                      </span>
+                    </div>
+                    {filteredRules.length === 0 ? (
+                      <div className="px-card flex items-center justify-between gap-2 !border-2 !border-[var(--px-card-border)]/80 p-3">
+                        <span
+                          className={`font-bold ${
+                            clueFilter === 'pending' && allCluesCollected
+                              ? 'text-emerald-300'
+                              : 'text-[var(--px-muted)]'
+                          }`}
+                        >
+                          {clueFilter === 'pending' && allCluesCollected
+                            ? '✓ 全案证物齐备，已无待勘查守则。'
+                            : '尚未查明任何守则物证，前往各境勘查发光线索即可录入。'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setClueFilter('all')}
+                          className="px-btn shrink-0 !min-h-0 !px-2 !py-0.5 !text-[11px]"
+                        >
+                          <span>查看全部</span>
+                        </button>
+                      </div>
+                    ) : (
+                      filteredRules.map((rule) => {
+                        const found = sessionRules.includes(rule.id);
+                        return (
+                          <div
+                            key={rule.id}
+                            className={`px-card p-2.5 !border-2 ${
+                              found
+                                ? '!border-emerald-400/70 shadow-[inset_3px_0_0_0_rgba(52,211,153,0.85)]'
+                                : '!border-[var(--px-card-border)]/90 opacity-90'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black tracking-wider whitespace-nowrap tabular-nums ${
+                                    found
+                                      ? 'border-[var(--px-accent)] bg-[var(--px-badge-bg)] text-[var(--px-accent)]'
+                                      : 'border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
+                                  }`}
+                                >
+                                  规则 {String(rule.index).padStart(2, '0')}
+                                </span>
+                                <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
+                                  <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                                  <span>
+                                    {found ? rule.title : `线索${rule.numeral} · 待查证`}
+                                  </span>
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <span
+                                  className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                                    found
+                                      ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-300'
+                                      : 'border-amber-400/75 bg-amber-950/75 text-amber-200'
+                                  }`}
+                                >
+                                  {found ? '✓ 已核实' : '待勘查'}
+                                </span>
+                                <span className="px-plate !py-0.5 !text-[10px]">
+                                  {rule.sceneLabel}
+                                </span>
+                              </div>
+                            </div>
+                            {found ? (
+                              <>
+                                <p className="mt-1.5 leading-relaxed text-[var(--px-fg)]">{rule.summary}</p>
+                                <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-accent)]/55 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                                  <PixelUiIcon name="autumn" size={12} className="mt-0.5 shrink-0" />
+                                  <span>民俗注记：{rule.folkloreNote}</span>
+                                </p>
+                              </>
+                            ) : (
+                              <p className="mt-1.5 text-[var(--px-muted)]">
+                                前往「{rule.sceneLabel}」查验发光物证或完成古器交互即可载入卷宗。
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </>
+                )
                 : MAPLE_FOLK_NOTES.map((f) => {
                     const met = sessionNotes.includes(f.id);
                     return (
                       <div
                         key={f.id}
-                        className={`px-card p-2.5 ${met ? '' : 'opacity-75'}`}
+                        className={`px-card p-2.5 !border-2 ${
+                          met
+                            ? '!border-emerald-400/60 shadow-[inset_3px_0_0_0_rgba(52,211,153,0.75)]'
+                            : '!border-[var(--px-card-border)]/85 opacity-85'
+                        }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
                           <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
@@ -2455,6 +2603,15 @@ export function MapleNightParadeGame({
                             </span>
                           </span>
                           <div className="flex items-center gap-1">
+                            <span
+                              className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${
+                                met
+                                  ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-300'
+                                  : 'border-amber-400/75 bg-amber-950/75 text-amber-200'
+                              }`}
+                            >
+                              {met ? '✓ 已核实' : '待勘查'}
+                            </span>
                             <span className="px-plate !py-0.5 !text-[10px]">
                               {f.speciesLabel}
                             </span>
@@ -2465,8 +2622,8 @@ export function MapleNightParadeGame({
                         </div>
                         <p className="mt-1 text-[var(--px-fg)]">{f.bio}</p>
                         {met ? (
-                          <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
-                            <PixelUiIcon name="emote" size={12} className="mt-0.5" />
+                          <p className="mt-1.5 flex items-start gap-1 rounded border border-[var(--px-accent)]/50 bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
+                            <PixelUiIcon name="emote" size={12} className="mt-0.5 shrink-0" />
                             <span>关键证言：{f.whisper}</span>
                           </p>
                         ) : (

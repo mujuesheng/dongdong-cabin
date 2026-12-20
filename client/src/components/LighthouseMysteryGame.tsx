@@ -123,6 +123,38 @@ const FLOOR_WAYFINDER_NAMES: Readonly<Record<LighthouseFloorId, string>> = {
   lantern_deck: '四楼星穹灯台',
 };
 
+const LIGHTHOUSE_WATCHMAN_RULES: readonly {
+  no: number;
+  title: string;
+  tag: '禁忌' | '高危' | '规程' | '终章';
+  text: string;
+}[] = [
+  {
+    no: 1,
+    title: '迎海泄水铁门禁忌',
+    tag: '禁忌',
+    text: '一楼左侧迎海泄水铁门常年受海雾侵蚀，暴雨夜切忌徒手撬开未锁闭的泄水暗闸。',
+  },
+  {
+    no: 2,
+    title: '三楼铜轮稳频顺序',
+    tag: '高危',
+    text: '三楼机械层主轴铜齿咬合极重，配重未校准前切勿探手触碰异响暗齿槽，应先核查配重机括与离合。',
+  },
+  {
+    no: 3,
+    title: '1998 案卷逐层核验',
+    tag: '规程',
+    text: '海难真相散落于一至三楼的值班簿、航海日志与雾号铜管之间，请逐层勘查并比对时间线与油压记录。',
+  },
+  {
+    no: 4,
+    title: '星穹主光与归航雾笛',
+    tag: '终章',
+    text: '唯有补齐全部案卷证物并稳频铜齿后，方可登上四楼启动菲涅尔主棱镜，以「短·短·长」归航雾笛破开迷雾。',
+  },
+];
+
 interface LighthouseObjectiveTarget {
   floorId: LighthouseFloorId;
   propId: string;
@@ -376,6 +408,8 @@ export function LighthouseMysteryGame({
 
   // Modals, mobile menu, wayfinder & toast
   const [showNotebook, setShowNotebook] = useState(false);
+  const [notebookTab, setNotebookTab] = useState<'clues' | 'rules'>('clues');
+  const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [showBacklog, setShowBacklog] = useState(false);
   const backlog = useStoryBacklog(240);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -2515,6 +2549,33 @@ export function LighthouseMysteryGame({
   // ---- 1998 Case Dossier / Notebook Modal ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const totalClues = LIGHTHOUSE_CLUES.length;
+    const verifiedCount = LIGHTHOUSE_CLUES.filter((c) => foundClues.includes(c.id)).length;
+    const pendingCount = Math.max(0, totalClues - verifiedCount);
+    const cluePct = totalClues > 0 ? Math.round((verifiedCount / totalClues) * 100) : 0;
+    const allComplete = totalClues > 0 && verifiedCount >= totalClues;
+    const filteredClues = LIGHTHOUSE_CLUES.map((clue, idx) => ({
+      clue,
+      idx,
+      found: foundClues.includes(clue.id),
+    })).filter((item) => {
+      if (clueFilter === 'verified') return item.found;
+      if (clueFilter === 'pending') return !item.found;
+      return true;
+    });
+    const ruleBorderStyle: Record<'禁忌' | '高危' | '规程' | '终章', string> = {
+      禁忌: '!border-rose-400/80 bg-rose-950/20',
+      高危: '!border-amber-400/80 bg-amber-950/20',
+      规程: '!border-sky-400/70',
+      终章: '!border-cyan-300/75',
+    };
+    const ruleBadgeStyle: Record<'禁忌' | '高危' | '规程' | '终章', string> = {
+      禁忌: 'border-rose-400/80 bg-rose-950/85 text-rose-200',
+      高危: 'border-amber-400/80 bg-amber-950/85 text-amber-200',
+      规程: 'border-sky-400/75 bg-sky-950/80 text-sky-200',
+      终章: 'border-cyan-300/75 bg-cyan-950/80 text-cyan-200',
+    };
+
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
@@ -2541,113 +2602,248 @@ export function LighthouseMysteryGame({
             </button>
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
-            {/* 5-Act Summary Strip (unreached future chapters masked!) */}
-            <div className="px-card grid grid-cols-1 gap-1.5 p-2 sm:grid-cols-5">
-              {LIGHTHOUSE_CHAPTERS.map((ch) => {
-                const done = chapterProgress.completedActs.has(ch.act);
-                const active = chapterProgress.currentAct === ch.act;
-                const unlocked = save.cleared || done || active || ch.act <= chapterProgress.currentAct;
-                return (
-                  <div
-                    key={ch.act}
-                    className={`px-plate !flex-col !items-center !justify-center !py-1 text-center !text-[10px] ${
-                      done
-                        ? '!text-emerald-300'
-                        : active
-                          ? 'ring-2 ring-[var(--px-accent)]'
-                          : 'opacity-65'
+          {/* Pinned Evidence Progress Bar */}
+          <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 [@media(max-height:660px)]:py-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 tabular-nums text-[var(--px-fg)]">
+                <PixelUiIcon name={allComplete ? 'check' : 'notes'} size={12} />
+                <span>
+                  已收录证物 {verifiedCount}/{totalClues} · {cluePct}%
+                </span>
+              </span>
+              {allComplete ? (
+                <span className="inline-flex items-center border border-emerald-400/70 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                  ✓ 全案证物齐备
+                </span>
+              ) : (
+                <span className="tabular-nums text-[10px] text-[var(--px-muted)]">
+                  已查明 {verifiedCount} · 待勘查 {pendingCount}
+                </span>
+              )}
+            </div>
+            <div className="px-bar mt-1 h-2 w-full">
+              <div
+                className={`px-bar-fill transition-all duration-300 ${
+                  allComplete
+                    ? 'bg-emerald-400'
+                    : 'bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300'
+                }`}
+                style={{ width: `${cluePct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Tabs + Compact 1-Line Clue Filter Bar */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs [@media(max-height:660px)]:py-1">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setNotebookTab('clues')}
+                data-active={notebookTab === 'clues'}
+                className={`px-btn inline-flex items-center gap-1 tabular-nums !min-h-[28px] !px-2.5 !py-0.5 !text-xs ${
+                  notebookTab === 'clues' ? 'px-btn-accent' : ''
+                }`}
+              >
+                <PixelUiIcon name="notes" size={12} />
+                <span>海难物证（{verifiedCount}/{totalClues}）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNotebookTab('rules')}
+                data-active={notebookTab === 'rules'}
+                className={`px-btn inline-flex items-center gap-1 tabular-nums !min-h-[28px] !px-2.5 !py-0.5 !text-xs ${
+                  notebookTab === 'rules' ? 'px-btn-accent' : ''
+                }`}
+              >
+                <PixelUiIcon name="warning" size={12} />
+                <span>守夜规程（{LIGHTHOUSE_WATCHMAN_RULES.length}条）</span>
+              </button>
+            </div>
+            {notebookTab === 'clues' && (
+              <div className="flex items-center gap-1 text-[11px]" role="group" aria-label="证物筛选">
+                {(
+                  [
+                    { id: 'all', label: `全部 ${totalClues}` },
+                    { id: 'verified', label: `已查明 ${verifiedCount}` },
+                    { id: 'pending', label: `待勘查 ${pendingCount}` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setClueFilter(f.id)}
+                    data-active={clueFilter === f.id}
+                    className={`px-btn tabular-nums !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                      clueFilter === f.id ? 'px-btn-accent' : ''
                     }`}
                   >
-                    <div className="inline-flex items-center justify-center gap-0.5">
-                      {done ? (
-                        <PixelUiIcon name="check" size={10} />
-                      ) : !unlocked ? (
-                        <PixelUiIcon name="lock" size={10} />
-                      ) : null}
-                      <span>{unlocked ? ch.badge : `第 ${ch.act} 幕`}</span>
-                    </div>
-                    <div className="max-w-full truncate">
-                      {unlocked ? ch.title : '？？？'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {LIGHTHOUSE_CLUES.map((clue) => {
-              const found = foundClues.includes(clue.id);
-              return (
-                <div
-                  key={clue.id}
-                  className={`px-card p-2.5 transition ${found ? '' : 'opacity-70'}`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
-                      <span>第 {clue.act} 幕 ·</span>
-                      <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
-                      <span>
-                        {found
-                          ? clue.notebookTitle
-                          : `${clue.floorShortLabel} · 未勘验线索`}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowNotebook(false);
-                        if (
-                          phase === 'playing' &&
-                          stageMode === 'explore' &&
-                          floorId !== clue.floorId
-                        ) {
-                          if (!muted) horrorAudio.playMetalClank();
-                          enterFloor(clue.floorId, 'left');
-                        }
-                      }}
-                      className="px-btn !min-h-[22px] !px-2 !py-0.5 !text-[10px]"
-                    >
-                      {clue.floorShortLabel}
-                    </button>
-                  </div>
-                  {found ? (
-                    <>
-                      <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
-                        {clue.notebookSummary}
-                      </p>
-                      <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
-                        {clue.notebookQuote}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="mt-1 text-[var(--px-muted)]">
-                      前往 {clue.floorShortLabel} 勘验「未勘验线索」，查明真相后即可收录进 1998 案卷。
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-
-            <div className="px-card p-2.5">
-              <div className="inline-flex items-center gap-1 font-black text-[var(--px-accent)]">
-                <PixelUiIcon
-                  name={save.cleared || chapterProgress.currentAct >= 4 ? 'star' : 'lock'}
-                  size={12}
-                />
-                <span>
-                  {save.cleared || chapterProgress.currentAct >= 4
-                    ? '第 4/5 幕 · 四楼菲涅尔三棱镜聚光与归航雾笛 → 终幕昭雪'
-                    : '第 4/5 幕 · ？？？'}
-                </span>
+                    {f.label}
+                  </button>
+                ))}
               </div>
-              <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
-                {allCluesCollected
-                  ? '全部案卷证物与百年铜齿已校准完毕！立刻登上四楼「星穹菲涅尔灯台」，完成三棱镜聚光与「短·短·长」归航雾笛，见证全港鸣笛昭雪！'
-                  : save.cleared || chapterProgress.currentAct >= 4
-                    ? '完成前三幕查证与三楼百年铜齿校准后，登上四楼启动菲涅尔主棱镜即可迎来终幕高潮。'
-                    : '随着前三幕案卷逐层揭开，灯塔顶层的尘封真相也将浮出水面……'}
-              </p>
-            </div>
+            )}
+          </div>
+
+          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs [@media(max-height:660px)]:p-2.5">
+            {notebookTab === 'clues' ? (
+              <>
+                {/* 5-Act Summary Strip (unreached future chapters masked!) */}
+                <div className="px-card grid grid-cols-1 gap-1.5 p-2 sm:grid-cols-5">
+                  {LIGHTHOUSE_CHAPTERS.map((ch) => {
+                    const done = chapterProgress.completedActs.has(ch.act);
+                    const active = chapterProgress.currentAct === ch.act;
+                    const unlocked = save.cleared || done || active || ch.act <= chapterProgress.currentAct;
+                    return (
+                      <div
+                        key={ch.act}
+                        className={`px-plate !flex-col !items-center !justify-center !py-1 text-center !text-[10px] ${
+                          done
+                            ? '!text-emerald-300'
+                            : active
+                              ? 'ring-2 ring-[var(--px-accent)]'
+                              : 'opacity-65'
+                        }`}
+                      >
+                        <div className="inline-flex items-center justify-center gap-0.5 tabular-nums">
+                          {done ? (
+                            <PixelUiIcon name="check" size={10} />
+                          ) : !unlocked ? (
+                            <PixelUiIcon name="lock" size={10} />
+                          ) : null}
+                          <span>{unlocked ? ch.badge : `第 ${ch.act} 幕`}</span>
+                        </div>
+                        <div className="max-w-full truncate">
+                          {unlocked ? ch.title : '？？？'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {filteredClues.length === 0 ? (
+                  <div className="px-card p-4 text-center text-xs text-[var(--px-muted)]">
+                    {clueFilter === 'pending'
+                      ? '✓ 全案证物齐备，已无待勘查的海难物证！'
+                      : '尚未查明任何案卷证物，请从一楼值班桌开始调查。'}
+                  </div>
+                ) : (
+                  filteredClues.map(({ clue, idx, found }) => (
+                    <div
+                      key={clue.id}
+                      className={`px-card p-2.5 transition ${found ? '' : 'opacity-75'}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 font-black text-[var(--px-badge-fg)]">
+                          <span className="border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[10px] tabular-nums">
+                            #{String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="tabular-nums">第 {clue.act} 幕 ·</span>
+                          <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
+                          <span>
+                            {found
+                              ? clue.notebookTitle
+                              : `${clue.floorShortLabel} · 未勘验线索`}
+                          </span>
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {found ? (
+                            <span className="inline-flex shrink-0 items-center border border-emerald-400/65 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                              ✓ 已核实
+                            </span>
+                          ) : (
+                            <span className="inline-flex shrink-0 items-center border border-amber-400/55 bg-amber-950/65 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                              待勘查
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowNotebook(false);
+                              if (
+                                phase === 'playing' &&
+                                stageMode === 'explore' &&
+                                floorId !== clue.floorId
+                              ) {
+                                if (!muted) horrorAudio.playMetalClank();
+                                enterFloor(clue.floorId, 'left');
+                              }
+                            }}
+                            className="px-btn !min-h-[22px] !px-2 !py-0.5 !text-[10px]"
+                          >
+                            {clue.floorShortLabel}
+                          </button>
+                        </div>
+                      </div>
+                      {found ? (
+                        <>
+                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
+                            {clue.notebookSummary}
+                          </p>
+                          <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
+                            {clue.notebookQuote}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-1 text-[var(--px-muted)]">
+                          前往 {clue.floorShortLabel} 勘验「未勘验线索」，查明真相后即可收录进 1998 案卷。
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
+
+                <div className="px-card p-2.5">
+                  <div className="inline-flex items-center gap-1 font-black text-[var(--px-accent)]">
+                    <PixelUiIcon
+                      name={save.cleared || chapterProgress.currentAct >= 4 ? 'star' : 'lock'}
+                      size={12}
+                    />
+                    <span>
+                      {save.cleared || chapterProgress.currentAct >= 4
+                        ? '第 4/5 幕 · 四楼菲涅尔三棱镜聚光与归航雾笛 → 终幕昭雪'
+                        : '第 4/5 幕 · ？？？'}
+                    </span>
+                  </div>
+                  <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
+                    {allCluesCollected
+                      ? '全部案卷证物与百年铜齿已校准完毕！立刻登上四楼「星穹菲涅尔灯台」，完成三棱镜聚光与「短·短·长」归航雾笛，见证全港鸣笛昭雪！'
+                      : save.cleared || chapterProgress.currentAct >= 4
+                        ? '完成前三幕查证与三楼百年铜齿校准后，登上四楼启动菲涅尔主棱镜即可迎来终幕高潮。'
+                        : '随着前三幕案卷逐层揭开，灯塔顶层的尘封真相也将浮出水面……'}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                {LIGHTHOUSE_WATCHMAN_RULES.map((rule) => (
+                  <div
+                    key={rule.no}
+                    className={`px-card !border-2 p-2.5 ${ruleBorderStyle[rule.tag]}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 font-mono text-[10px] font-black tracking-wider tabular-nums ${ruleBadgeStyle[rule.tag]}`}
+                        >
+                          规则 {String(rule.no).padStart(2, '0')}
+                        </span>
+                        <span className="font-black text-[var(--px-badge-fg)]">
+                          {rule.title}
+                        </span>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 text-[10px] font-black ${ruleBadgeStyle[rule.tag]}`}
+                      >
+                        {rule.tag}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-[var(--px-fg)]">
+                      {rule.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
