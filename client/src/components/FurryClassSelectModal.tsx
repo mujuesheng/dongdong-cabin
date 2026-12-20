@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Shuffle } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -21,6 +21,10 @@ import {
   toggleDungeonBinding,
   type DungeonBindingId,
 } from '../lib/dungeonBindings';
+import {
+  computeDungeonLifetimeTelemetry,
+  type DungeonRunGradeTier,
+} from '../lib/dungeonClearRecords';
 import { getHallOfGodsSummary } from '../lib/hallOfGods';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -126,6 +130,22 @@ function resolveStarterWeaponIcon(
   return CLASS_ICON_MAP[classId];
 }
 
+const MASTERY_GRADE_COLOR: Record<DungeonRunGradeTier, string> = {
+  'S+': '#fde047',
+  S: '#38bdf8',
+  A: '#34d399',
+  B: '#cbd5e1',
+};
+
+function formatCompactClearClock(ms: number): string {
+  const totalSec = Math.max(1, Math.floor(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
 const ENDLESS_BEST_FLOOR_KEY = 'dongdong_endless_tower_best_v1';
 const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
 const HOLLOW_SAVE_KEY = 'dongdong_hollow_save_v1';
@@ -223,6 +243,7 @@ export function FurryClassSelectModal({
     () => loadSavedBindingPrefs().length > 0
   );
   const bindingRules = resolveBindingRules(selectedBindings);
+  const telemetry = useMemo(() => computeDungeonLifetimeTelemetry(), []);
   const [careerStats, setCareerStats] = useState<AbyssCareerStats>(() => readAbyssCareerStats());
   const [townBonuses, setTownBonuses] = useState(() => readTownDungeonBonuses());
 
@@ -287,12 +308,43 @@ export function FurryClassSelectModal({
         className="px-modal my-auto max-h-[calc(100dvh-0.75rem)] w-full max-w-5xl outline-none sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
       >
         {/* Dungeon Tavern Stone Header */}
-        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="flex items-center gap-1.5 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+        <div className="px-modal-head flex-nowrap gap-2 px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <h1 className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
               <PixelUiIcon name="paw" size={19} />
-              <span className="truncate">福瑞的地牢冒险</span>
+              <span>福瑞的地牢冒险</span>
             </h1>
+
+            {telemetry.totalClears > 0 && (
+              <div
+                title={`冒险履历：累计通关 ${telemetry.totalClears} 次 · 累计击败 ${telemetry.totalEnemiesDefeated} 名强敌${
+                  telemetry.fastestOverallMs !== null
+                    ? ` · 最快 ${formatCompactClearClock(telemetry.fastestOverallMs)}`
+                    : ''
+                }`}
+                className="hidden min-w-0 items-center gap-1.5 overflow-hidden rounded-[2px] border border-amber-400/45 bg-[#1b1429]/90 px-2 py-0.5 text-[11px] font-bold text-slate-200 tabular-nums md:inline-flex [@media(max-height:540px)]:text-[10px]"
+              >
+                <span className="inline-flex shrink-0 items-center gap-1 font-black text-amber-300">
+                  <PixelUiIcon name="passport" size={12} />
+                  <span>冒险履历</span>
+                </span>
+                <span className="truncate whitespace-nowrap">
+                  累计通关 {telemetry.totalClears} 次
+                  {telemetry.favoriteClassName && ` · 常用: ${telemetry.favoriteClassName}`}
+                  {telemetry.bestOverallGrade && (
+                    <>
+                      {' · 最佳 '}
+                      <span
+                        style={{ color: MASTERY_GRADE_COLOR[telemetry.bestOverallGrade] }}
+                        className="font-black"
+                      >
+                        {telemetry.bestOverallGrade}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -398,6 +450,7 @@ export function FurryClassSelectModal({
               ? getFurryWeaponDef(cls.secondaryStarterWeaponId)
               : null;
             const active = selected === cls.id;
+            const classStat = telemetry.byClass[cls.id];
             return (
               <button
                 key={cls.id}
@@ -501,6 +554,45 @@ export function FurryClassSelectModal({
                     ))}
                   </div>
                 </div>
+
+                {/* Per-Class Mastery Telemetry Strip */}
+                {classStat && classStat.clearCount > 0 ? (
+                  <div
+                    title={`最高连击 ${classStat.bestCombo} · 累计击败 ${classStat.totalEnemies} 名强敌`}
+                    className="mt-1.5 flex items-center gap-1 rounded-[2px] border border-amber-400/35 bg-[#1a1326]/90 px-2 py-0.5 text-[10px] font-bold text-amber-200 tabular-nums [@media(max-height:540px)]:mt-1 [@media(max-height:540px)]:text-[9px]"
+                  >
+                    <PixelUiIcon name="trophy" size={11} className="shrink-0" />
+                    <span className="truncate">
+                      通关 {classStat.clearCount} 次
+                      {classStat.bestGrade && (
+                        <>
+                          {' · 最佳 '}
+                          <span
+                            style={{ color: MASTERY_GRADE_COLOR[classStat.bestGrade] }}
+                            className="font-black"
+                          >
+                            {classStat.bestGrade}
+                          </span>
+                        </>
+                      )}
+                      {classStat.fastestMs !== null && (
+                        <>
+                          {' · '}
+                          <span className="font-mono text-slate-200">
+                            {formatCompactClearClock(classStat.fastestMs)}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mt-1.5 flex items-center [@media(max-height:540px)]:mt-1">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--px-card-border)]/70 bg-[var(--px-badge-bg)]/70 px-1.5 py-0.5 text-[10px] font-bold text-[var(--px-muted)] [@media(max-height:540px)]:text-[9px]">
+                      <PixelUiIcon name="compass" size={10} />
+                      <span>待首通</span>
+                    </span>
+                  </div>
+                )}
               </button>
             );
           })}

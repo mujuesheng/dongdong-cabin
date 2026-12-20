@@ -364,3 +364,151 @@ export function compareRunWithHistory(
     totalClears: prior.totalClears + 1,
   };
 }
+
+export interface DungeonClassMasteryStat {
+  classId: string;
+  className: string;
+  clearCount: number;
+  bestGrade: DungeonRunGradeTier | null;
+  fastestMs: number | null;
+  bestCombo: number;
+  totalEnemies: number;
+}
+
+export interface DungeonLifetimeTelemetry {
+  totalClears: number;
+  totalEnemiesDefeated: number;
+  bestOverallGrade: DungeonRunGradeTier | null;
+  fastestOverallMs: number | null;
+  favoriteClassId: string | null;
+  favoriteClassName: string | null;
+  byClass: Record<string, DungeonClassMasteryStat>;
+}
+
+/**
+ * Pure, Node-testable lifetime and per-class mastery telemetry aggregator
+ * derived strictly from DungeonClearRecord entries (zero schema migration).
+ */
+export function computeDungeonLifetimeTelemetry(
+  records?: readonly DungeonClearRecord[]
+): DungeonLifetimeTelemetry {
+  const source = records ?? loadDungeonClearRecords();
+
+  let totalClears = 0;
+  let totalEnemiesDefeated = 0;
+  let bestOverallGrade: DungeonRunGradeTier | null = null;
+  let bestOverallGradeRank = 0;
+  let fastestOverallMs: number | null = null;
+  const byClass: Record<string, DungeonClassMasteryStat> = {};
+
+  for (const rec of source) {
+    if (!rec || typeof rec !== 'object') continue;
+
+    totalClears += 1;
+
+    const enemies =
+      typeof rec.enemiesDefeated === 'number' && Number.isFinite(rec.enemiesDefeated)
+        ? Math.max(0, Math.floor(rec.enemiesDefeated))
+        : 0;
+    totalEnemiesDefeated += enemies;
+
+    const elapsedMs =
+      typeof rec.elapsedMs === 'number' &&
+      Number.isFinite(rec.elapsedMs) &&
+      rec.elapsedMs > 0
+        ? rec.elapsedMs
+        : null;
+    if (elapsedMs !== null && (fastestOverallMs === null || elapsedMs < fastestOverallMs)) {
+      fastestOverallMs = elapsedMs;
+    }
+
+    const gradeTier = computeDungeonRunGrade(rec).grade;
+    const gradeRank = GRADE_TIER_RANK[gradeTier];
+    if (gradeRank > bestOverallGradeRank) {
+      bestOverallGradeRank = gradeRank;
+      bestOverallGrade = gradeTier;
+    }
+
+    const maxCombo =
+      typeof rec.maxCombo === 'number' && Number.isFinite(rec.maxCombo)
+        ? Math.max(0, Math.floor(rec.maxCombo))
+        : 0;
+
+    const classId =
+      typeof rec.classId === 'string' && rec.classId.trim().length > 0
+        ? rec.classId.trim()
+        : 'unknown';
+    const className =
+      typeof rec.className === 'string' && rec.className.trim().length > 0
+        ? rec.className.trim()
+        : classId;
+
+    let stat = byClass[classId];
+    if (!stat) {
+      stat = {
+        classId,
+        className,
+        clearCount: 0,
+        bestGrade: null,
+        fastestMs: null,
+        bestCombo: 0,
+        totalEnemies: 0,
+      };
+      byClass[classId] = stat;
+    } else if (stat.className === stat.classId && className !== classId) {
+      stat.className = className;
+    }
+
+    stat.clearCount += 1;
+    stat.totalEnemies += enemies;
+    if (maxCombo > stat.bestCombo) {
+      stat.bestCombo = maxCombo;
+    }
+    if (elapsedMs !== null && (stat.fastestMs === null || elapsedMs < stat.fastestMs)) {
+      stat.fastestMs = elapsedMs;
+    }
+    if (stat.bestGrade === null || gradeRank > GRADE_TIER_RANK[stat.bestGrade]) {
+      stat.bestGrade = gradeTier;
+    }
+  }
+
+  let favorite: DungeonClassMasteryStat | null = null;
+  for (const stat of Object.values(byClass)) {
+    if (!favorite) {
+      favorite = stat;
+      continue;
+    }
+    if (stat.clearCount !== favorite.clearCount) {
+      if (stat.clearCount > favorite.clearCount) favorite = stat;
+      continue;
+    }
+    const statRank = stat.bestGrade ? GRADE_TIER_RANK[stat.bestGrade] : 0;
+    const favRank = favorite.bestGrade ? GRADE_TIER_RANK[favorite.bestGrade] : 0;
+    if (statRank !== favRank) {
+      if (statRank > favRank) favorite = stat;
+      continue;
+    }
+    if (stat.fastestMs !== favorite.fastestMs) {
+      if (
+        stat.fastestMs !== null &&
+        (favorite.fastestMs === null || stat.fastestMs < favorite.fastestMs)
+      ) {
+        favorite = stat;
+      }
+      continue;
+    }
+    if (stat.totalEnemies > favorite.totalEnemies) {
+      favorite = stat;
+    }
+  }
+
+  return {
+    totalClears,
+    totalEnemiesDefeated,
+    bestOverallGrade,
+    fastestOverallMs,
+    favoriteClassId: favorite ? favorite.classId : null,
+    favoriteClassName: favorite ? favorite.className : null,
+    byClass,
+  };
+}

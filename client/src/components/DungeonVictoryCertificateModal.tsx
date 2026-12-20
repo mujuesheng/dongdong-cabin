@@ -149,6 +149,155 @@ function resolveCertificateGrade(record: DungeonClearRecord): CertificateGradeBa
   };
 }
 
+interface GradeCriteriaAxis {
+  id: 'speed' | 'combo' | 'enemies' | 'rooms';
+  label: string;
+  icon: PixelUiIconName;
+  valueText: string;
+  targetHint: string;
+  tier: DungeonRunGradeTier;
+  pips: 1 | 2 | 3 | 4;
+}
+
+const GRADE_TIER_ORDER: Record<DungeonRunGradeTier, number> = {
+  B: 1,
+  A: 2,
+  S: 3,
+  'S+': 4,
+};
+
+/**
+ * Breaks a cleared run down along the 4 core grading axes aligned with `computeDungeonRunGrade`
+ * thresholds so players can immediately inspect how `S+ / S / A / B` was earned.
+ */
+function computeGradeCriteriaBreakdown(record: DungeonClearRecord): GradeCriteriaAxis[] {
+  const elapsedMs =
+    typeof record.elapsedMs === 'number' &&
+    Number.isFinite(record.elapsedMs) &&
+    record.elapsedMs > 0
+      ? record.elapsedMs
+      : Number.POSITIVE_INFINITY;
+  const maxCombo =
+    typeof record.maxCombo === 'number' && Number.isFinite(record.maxCombo)
+      ? Math.max(0, Math.floor(record.maxCombo))
+      : 0;
+  const enemiesDefeated =
+    typeof record.enemiesDefeated === 'number' && Number.isFinite(record.enemiesDefeated)
+      ? Math.max(0, Math.floor(record.enemiesDefeated))
+      : 0;
+  const roomsCleared =
+    typeof record.roomsCleared === 'number' && Number.isFinite(record.roomsCleared)
+      ? Math.max(0, Math.floor(record.roomsCleared))
+      : 0;
+
+  let speedTier: DungeonRunGradeTier = 'B';
+  let speedPips: 1 | 2 | 3 | 4 = 1;
+  let speedHint = '>12分';
+  if (elapsedMs <= 6 * 60 * 1000) {
+    speedTier = 'S+';
+    speedPips = 4;
+    speedHint = '<=6分';
+  } else if (elapsedMs <= 8 * 60 * 1000) {
+    speedTier = 'S';
+    speedPips = 3;
+    speedHint = '<=8分';
+  } else if (elapsedMs <= 12 * 60 * 1000) {
+    speedTier = 'A';
+    speedPips = 2;
+    speedHint = '<=12分';
+  }
+
+  let comboTier: DungeonRunGradeTier = 'B';
+  let comboPips: 1 | 2 | 3 | 4 = 1;
+  let comboHint = '<15连';
+  if (maxCombo >= 30) {
+    comboTier = 'S+';
+    comboPips = 4;
+    comboHint = '>=30连';
+  } else if (maxCombo >= 25) {
+    comboTier = 'S';
+    comboPips = 3;
+    comboHint = '>=25连';
+  } else if (maxCombo >= 15) {
+    comboTier = 'A';
+    comboPips = 2;
+    comboHint = '>=15连';
+  }
+
+  let enemiesTier: DungeonRunGradeTier = 'B';
+  let enemiesPips: 1 | 2 | 3 | 4 = 1;
+  let enemiesHint = '<25敌';
+  if (enemiesDefeated >= 55) {
+    enemiesTier = 'S+';
+    enemiesPips = 4;
+    enemiesHint = '>=55敌';
+  } else if (enemiesDefeated >= 40) {
+    enemiesTier = 'S';
+    enemiesPips = 3;
+    enemiesHint = '>=40敌';
+  } else if (enemiesDefeated >= 25) {
+    enemiesTier = 'A';
+    enemiesPips = 2;
+    enemiesHint = '>=25敌';
+  }
+
+  let roomsTier: DungeonRunGradeTier = 'B';
+  let roomsPips: 1 | 2 | 3 | 4 = 1;
+  let roomsHint = '<14房';
+  if (roomsCleared >= 21) {
+    roomsTier = 'S+';
+    roomsPips = 4;
+    roomsHint = '>=21房';
+  } else if (roomsCleared >= 18) {
+    roomsTier = 'S';
+    roomsPips = 3;
+    roomsHint = '>=18房';
+  } else if (roomsCleared >= 14) {
+    roomsTier = 'A';
+    roomsPips = 2;
+    roomsHint = '>=14房';
+  }
+
+  return [
+    {
+      id: 'speed',
+      label: '速通效率',
+      icon: 'clock',
+      valueText: Number.isFinite(elapsedMs) ? formatCompactDuration(elapsedMs) : '--',
+      targetHint: speedHint,
+      tier: speedTier,
+      pips: speedPips,
+    },
+    {
+      id: 'combo',
+      label: '连击峰值',
+      icon: 'star',
+      valueText: `${maxCombo}连`,
+      targetHint: comboHint,
+      tier: comboTier,
+      pips: comboPips,
+    },
+    {
+      id: 'enemies',
+      label: '讨伐敌数',
+      icon: 'sword',
+      valueText: `${enemiesDefeated}敌`,
+      targetHint: enemiesHint,
+      tier: enemiesTier,
+      pips: enemiesPips,
+    },
+    {
+      id: 'rooms',
+      label: '房间探索',
+      icon: 'compass',
+      valueText: `${roomsCleared}房`,
+      targetHint: roomsHint,
+      tier: roomsTier,
+      pips: roomsPips,
+    },
+  ];
+}
+
 function PixelHonorGradeStampSvg({
   badge,
   size = 24,
@@ -273,9 +422,11 @@ export function DungeonVictoryCertificateModal({
 }: DungeonVictoryCertificateModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const [selectedId, setSelectedId] = useState<string>(currentRecord.id);
+  const [classFilter, setClassFilter] = useState<FurryClassId | 'all'>('all');
 
   useEffect(() => {
     setSelectedId(currentRecord.id);
+    setClassFilter('all');
   }, [currentRecord.id]);
 
   const records = useMemo(() => {
@@ -283,9 +434,101 @@ export function DungeonVictoryCertificateModal({
     return exists ? allRecords : [currentRecord, ...allRecords];
   }, [allRecords, currentRecord]);
 
+  const clearedClassOptions = useMemo(() => {
+    const map = new Map<
+      FurryClassId,
+      {
+        classId: FurryClassId;
+        className: string;
+        count: number;
+        bestGrade: DungeonRunGradeTier;
+      }
+    >();
+    for (const rec of records) {
+      const cleanName = stripOsEmojis(rec.className) || rec.className;
+      const recGrade = computeDungeonRunGrade(rec).grade;
+      const existing = map.get(rec.classId);
+      if (!existing) {
+        map.set(rec.classId, {
+          classId: rec.classId,
+          className: cleanName,
+          count: 1,
+          bestGrade: recGrade,
+        });
+      } else {
+        existing.count += 1;
+        if (GRADE_TIER_ORDER[recGrade] > GRADE_TIER_ORDER[existing.bestGrade]) {
+          existing.bestGrade = recGrade;
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [records]);
+
+  const effectiveClassFilter: FurryClassId | 'all' = useMemo(() => {
+    if (classFilter === 'all') return 'all';
+    return clearedClassOptions.some((opt) => opt.classId === classFilter)
+      ? classFilter
+      : 'all';
+  }, [classFilter, clearedClassOptions]);
+
+  const filteredRecords = useMemo(() => {
+    if (effectiveClassFilter === 'all') return records;
+    return records.filter((r) => r.classId === effectiveClassFilter);
+  }, [records, effectiveClassFilter]);
+
+  const fastestFilteredId = useMemo(() => {
+    if (filteredRecords.length <= 1) return null;
+    let bestId: string | null = null;
+    let bestMs = Number.POSITIVE_INFINITY;
+    for (const rec of filteredRecords) {
+      if (
+        typeof rec.elapsedMs === 'number' &&
+        Number.isFinite(rec.elapsedMs) &&
+        rec.elapsedMs > 0 &&
+        rec.elapsedMs < bestMs
+      ) {
+        bestMs = rec.elapsedMs;
+        bestId = rec.id;
+      }
+    }
+    return bestId;
+  }, [filteredRecords]);
+
+  const handleSelectClassFilter = (nextFilter: FurryClassId | 'all') => {
+    soundEngine.playClick();
+    setClassFilter(nextFilter);
+    if (nextFilter === 'all') return;
+    const matching = records.filter((r) => r.classId === nextFilter);
+    if (matching.length > 0 && !matching.some((r) => r.id === selectedId)) {
+      setSelectedId(matching[0].id);
+    }
+  };
+
   const activeRecord = useMemo(
     () => records.find((r) => r.id === selectedId) ?? currentRecord,
     [records, selectedId, currentRecord]
+  );
+
+  const classClearInfo = useMemo(() => {
+    const sameClass = records
+      .filter((r) => r.classId === activeRecord.classId)
+      .slice()
+      .sort((a, b) => {
+        if (a.runNumber !== b.runNumber) return a.runNumber - b.runNumber;
+        return a.clearedAt - b.clearedAt;
+      });
+    const idx = sameClass.findIndex((r) => r.id === activeRecord.id);
+    const ordinal = idx >= 0 ? idx + 1 : Math.max(1, sameClass.length);
+    return {
+      ordinal,
+      total: Math.max(1, sameClass.length),
+    };
+  }, [records, activeRecord]);
+
+  const gradeCriteriaAxes = useMemo(
+    () => computeGradeCriteriaBreakdown(activeRecord),
+    [activeRecord]
   );
 
   const allTimeBest = useMemo(() => getDungeonBestRunStats(records), [records]);
@@ -389,19 +632,19 @@ export function DungeonVictoryCertificateModal({
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               {isCurrentFresh ? '星穹荣耀登顶 · 通关证书' : '地牢荣耀殿堂 · 通关记录'}
             </h2>
-            <span className="px-plate shrink-0 font-mono text-[10px]">
+            <span className="px-plate shrink-0 font-mono text-[10px] tabular-nums">
               第 {activeRecord.runNumber} 次
             </span>
             <span className="hidden shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-black text-[var(--px-fg)] sm:inline-flex">
               <PixelUiIcon name={activeClassIcon} size={11} />
               <span>{activeClassName}</span>
             </span>
-            <span className="hidden shrink-0 items-center gap-1 font-mono text-[10px] font-bold text-sky-300 md:inline-flex">
+            <span className="hidden shrink-0 items-center gap-1 font-mono text-[10px] font-bold tabular-nums text-sky-300 md:inline-flex">
               <PixelUiIcon name="clock" size={11} />
               <span>{formatRunDuration(activeRecord.elapsedMs)}</span>
             </span>
             {activeRecord.clearedAt > 0 && (
-              <span className="hidden shrink-0 font-mono text-[10px] font-bold text-[var(--px-muted)] lg:inline">
+              <span className="hidden shrink-0 font-mono text-[10px] font-bold tabular-nums text-[var(--px-muted)] lg:inline">
                 {formatClearDate(activeRecord.clearedAt)}
               </span>
             )}
@@ -471,13 +714,19 @@ export function DungeonVictoryCertificateModal({
                       {activeClassName}
                     </span>
                     <span>·</span>
-                    <span className="font-mono text-sky-300">
+                    <span className="font-mono tabular-nums text-sky-300">
                       第 {activeRecord.runNumber} 次登顶 ({formatRunDuration(activeRecord.elapsedMs)})
+                    </span>
+                    <span>·</span>
+                    <span className="font-mono tabular-nums text-amber-200">
+                      本职业第 {classClearInfo.ordinal} 次通关
                     </span>
                     {activeRecord.clearedAt > 0 && (
                       <>
                         <span>·</span>
-                        <span className="font-mono">{formatClearDate(activeRecord.clearedAt)}</span>
+                        <span className="font-mono tabular-nums">
+                          {formatClearDate(activeRecord.clearedAt)}
+                        </span>
                       </>
                     )}
                   </div>
@@ -485,7 +734,7 @@ export function DungeonVictoryCertificateModal({
               </div>
               <div className="flex items-center gap-2.5">
                 {activeSynergies.length > 0 && (
-                  <span className="px-plate border-violet-400/70 px-2.5 py-1 text-xs text-violet-200">
+                  <span className="px-plate border-violet-400/70 px-2.5 py-1 text-xs tabular-nums text-violet-200">
                     <PixelUiIcon name="sparkle" size={12} />
                     <span>{activeSynergies.length} 组套装羁绊</span>
                   </span>
@@ -518,42 +767,96 @@ export function DungeonVictoryCertificateModal({
               </div>
             </div>
 
-            {/* History Record Switcher (compact single strip if multiple clears exist) */}
+            {/* History Class Filter Pills & Filtered Record Switcher */}
             {records.length > 1 && (
-              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                <span className="shrink-0 text-[10px] font-black text-[var(--px-muted)]">
-                  历史通关：
-                </span>
-                {records.slice(0, 12).map((rec) => {
-                  const active = rec.id === activeRecord.id;
-                  const recGrade = resolveCertificateGrade(rec);
-                  return (
-                    <button
-                      key={rec.id}
-                      type="button"
-                      data-active={active ? 'true' : undefined}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setSelectedId(rec.id);
-                      }}
-                      className={`px-btn shrink-0 px-2 py-0.5 text-[11px] ${
-                        active ? 'px-btn-accent' : ''
-                      }`}
-                    >
-                      <span>#{rec.runNumber}</span>
-                      <PixelUiIcon name={getClassPixelIcon(rec.classId)} size={12} />
-                      <span
-                        style={{ color: active ? undefined : recGrade.accentHex }}
-                        className="font-mono text-[9px] font-black"
+              <div className="space-y-1">
+                <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+                  <span className="shrink-0 text-[10px] font-black text-[var(--px-muted)]">
+                    职业筛选：
+                  </span>
+                  <button
+                    type="button"
+                    data-active={effectiveClassFilter === 'all' ? 'true' : undefined}
+                    onClick={() => handleSelectClassFilter('all')}
+                    className={`px-btn shrink-0 px-2 py-0.5 text-[10px] ${
+                      effectiveClassFilter === 'all' ? 'px-btn-accent' : ''
+                    }`}
+                  >
+                    <span>全部职业</span>
+                    <span className="font-mono text-[9px] tabular-nums opacity-85">
+                      {records.length}
+                    </span>
+                  </button>
+                  {clearedClassOptions.map((opt) => {
+                    const active = effectiveClassFilter === opt.classId;
+                    return (
+                      <button
+                        key={opt.classId}
+                        type="button"
+                        data-active={active ? 'true' : undefined}
+                        title={`${opt.className} · 累计通关 ${opt.count} 次 · 最高评级 ${opt.bestGrade}`}
+                        onClick={() => handleSelectClassFilter(opt.classId)}
+                        className={`px-btn shrink-0 px-2 py-0.5 text-[10px] ${
+                          active ? 'px-btn-accent' : ''
+                        }`}
                       >
-                        {recGrade.grade}
-                      </span>
-                      <span className="font-mono text-[9px] opacity-85">
-                        {formatRunDuration(rec.elapsedMs)}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <PixelUiIcon name={getClassPixelIcon(opt.classId)} size={11} />
+                        <span>{opt.className}</span>
+                        <span className="font-mono text-[9px] tabular-nums opacity-85">
+                          {opt.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <span className="shrink-0 text-[10px] font-black text-[var(--px-muted)]">
+                    历史通关：
+                  </span>
+                  {filteredRecords.slice(0, 12).map((rec) => {
+                    const active = rec.id === activeRecord.id;
+                    const recGrade = resolveCertificateGrade(rec);
+                    const isFastestInView = rec.id === fastestFilteredId;
+                    return (
+                      <button
+                        key={rec.id}
+                        type="button"
+                        data-active={active ? 'true' : undefined}
+                        title={
+                          isFastestInView
+                            ? `#${rec.runNumber} 当前筛选最快通关 · 评级 ${recGrade.grade}`
+                            : `#${rec.runNumber} · 评级 ${recGrade.grade}`
+                        }
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedId(rec.id);
+                        }}
+                        className={`px-btn shrink-0 px-2 py-0.5 text-[11px] ${
+                          active ? 'px-btn-accent' : ''
+                        }`}
+                      >
+                        {isFastestInView && <PixelUiIcon name="crown" size={10} />}
+                        <span className="font-mono tabular-nums">#{rec.runNumber}</span>
+                        <PixelUiIcon name={getClassPixelIcon(rec.classId)} size={12} />
+                        <span
+                          style={{ color: active ? undefined : recGrade.accentHex }}
+                          className="font-mono text-[9px] font-black"
+                        >
+                          {recGrade.grade}
+                        </span>
+                        <span className="font-mono text-[9px] tabular-nums opacity-85">
+                          {formatRunDuration(rec.elapsedMs)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {filteredRecords.length > 12 && (
+                    <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-[var(--px-muted)]">
+                      +{filteredRecords.length - 12}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
@@ -571,9 +874,17 @@ export function DungeonVictoryCertificateModal({
                     <PixelUiIcon name="crown" size={12} />
                     <span>历史荣誉对比</span>
                   </span>
+                  <span
+                    title={`${activeClassName} 累计通关 ${classClearInfo.total} 次`}
+                    className="inline-flex shrink-0 items-center gap-1 border border-amber-400/75 bg-[#251836] px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-amber-100"
+                  >
+                    <PixelUiIcon name={activeClassIcon} size={11} />
+                    <span>本职业第 {classClearInfo.ordinal} 次通关</span>
+                  </span>
                   {runComparison.isNewSpeedRecord && (
-                    <span className="inline-flex shrink-0 items-center gap-1 border-2 border-amber-300 bg-[#3a220d] px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-200 shadow-[inset_0_0_0_1px_rgba(254,240,138,0.35)]">
-                      <span>★ 新速通纪录!</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 border-2 border-amber-300 bg-[#3a220d] px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-amber-200 shadow-[inset_0_0_0_1px_rgba(254,240,138,0.35)]">
+                      <PixelUiIcon name="star" size={10} />
+                      <span>新速通纪录!</span>
                       {speedDeltaSec !== null && (
                         <span className="text-emerald-300">-{speedDeltaSec}s</span>
                       )}
@@ -581,16 +892,18 @@ export function DungeonVictoryCertificateModal({
                   )}
                   {runComparison.isNewBestGrade && (
                     <span className="inline-flex shrink-0 items-center gap-1 border-2 border-sky-300 bg-[#0f2940] px-1.5 py-0.5 text-[10px] font-black text-sky-200 shadow-[inset_0_0_0_1px_rgba(125,211,252,0.35)]">
-                      <span>★ 历史最高评级!</span>
+                      <PixelUiIcon name="star" size={10} />
+                      <span>历史最高评级!</span>
                     </span>
                   )}
                   {runComparison.isNewComboRecord && (
                     <span className="inline-flex shrink-0 items-center gap-1 border-2 border-fuchsia-300 bg-[#2e1238] px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
-                      <span>★ 新连击纪录!</span>
+                      <PixelUiIcon name="star" size={10} />
+                      <span>新连击纪录!</span>
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold text-[var(--px-fg)] [[data-px-fullscreen=true]_&]:text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold tabular-nums text-[var(--px-fg)] [[data-px-fullscreen=true]_&]:text-[11px]">
                   <span>
                     累计通关{' '}
                     <strong className="font-black text-amber-200">{allTimeBest.totalClears}</strong>{' '}
@@ -650,7 +963,7 @@ export function DungeonVictoryCertificateModal({
                     <span>
                       {bindingRules.isMasteryGlow ? '辐辉神居全锁印记' : '深渊束缚通关印记'}
                     </span>
-                    <span className="ml-1 font-mono text-[10px] text-amber-300">
+                    <span className="ml-1 font-mono text-[10px] tabular-nums text-amber-300">
                       ({bindingRules.count} 锁 · 蜂蜜币 ×{bindingRules.honeyMult.toFixed(2)})
                     </span>
                   </span>
@@ -702,7 +1015,7 @@ export function DungeonVictoryCertificateModal({
                   <PixelUiIcon name="clock" size={11} />
                   通关用时
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
+                <div className="mt-0.5 font-mono text-sm font-black tabular-nums text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
                   {formatRunDuration(activeRecord.elapsedMs)}
                 </div>
               </div>
@@ -711,7 +1024,7 @@ export function DungeonVictoryCertificateModal({
                   <PixelUiIcon name="sword" size={11} />
                   击败敌人
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
+                <div className="mt-0.5 font-mono text-sm font-black tabular-nums text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
                   {activeRecord.enemiesDefeated}
                 </div>
               </div>
@@ -720,7 +1033,7 @@ export function DungeonVictoryCertificateModal({
                   <PixelUiIcon name="coin" size={11} />
                   结余金币
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-black text-amber-200 [[data-px-fullscreen=true]_&]:text-base">
+                <div className="mt-0.5 font-mono text-sm font-black tabular-nums text-amber-200 [[data-px-fullscreen=true]_&]:text-base">
                   {activeRecord.goldCollected}G
                 </div>
               </div>
@@ -729,7 +1042,7 @@ export function DungeonVictoryCertificateModal({
                   <PixelUiIcon name="chest" size={11} />
                   开启宝箱
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
+                <div className="mt-0.5 font-mono text-sm font-black tabular-nums text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
                   {activeRecord.chestsOpened}
                 </div>
               </div>
@@ -738,9 +1051,110 @@ export function DungeonVictoryCertificateModal({
                   <PixelUiIcon name="star" size={11} />
                   最高连击
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-black text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
+                <div className="mt-0.5 font-mono text-sm font-black tabular-nums text-[var(--px-head-fg)] [[data-px-fullscreen=true]_&]:text-base">
                   {activeRecord.maxCombo}
                 </div>
+              </div>
+            </div>
+
+            {/* Compact Grade Criteria Breakdown Bar (评级评分拆解条) */}
+            <div className="px-card px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] [[data-px-fullscreen=true]_&]:text-[11px]">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="inline-flex shrink-0 items-center gap-1 font-black text-amber-200">
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>评级评分拆解</span>
+                  </span>
+                  <span className="text-[var(--px-muted)]">·</span>
+                  <span className="truncate font-bold text-[var(--px-fg)]/85">
+                    {activeGrade.sublabel}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {bindingRules && (
+                    <span className="inline-flex items-center gap-1 border border-amber-400/70 bg-[#2b1912] px-1.5 py-0.5 font-mono text-[9px] font-black tabular-nums text-amber-200">
+                      <PixelUiIcon
+                        name={bindingRules.isRadiant ? 'skull' : 'lock'}
+                        size={10}
+                      />
+                      <span>
+                        {bindingRules.isRadiant
+                          ? '辐辉直达 S+'
+                          : `束缚加权 +${bindingRules.count}锁`}
+                      </span>
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      borderColor: activeGrade.borderHex,
+                      backgroundColor: activeGrade.bgHex,
+                      color: activeGrade.accentHex,
+                    }}
+                    className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[9px] font-black tracking-wide"
+                  >
+                    <span>总评 {activeGrade.grade}</span>
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2">
+                {gradeCriteriaAxes.map((axis) => {
+                  const axisPalette = GRADE_PALETTE[axis.tier];
+                  return (
+                    <div
+                      key={axis.id}
+                      title={`${axis.label}：${axis.valueText}（档位 ${axis.tier} · ${axis.targetHint}）`}
+                      className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1"
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                        <span className="inline-flex min-w-0 items-center gap-1 font-bold text-[var(--px-fg)]">
+                          <PixelUiIcon name={axis.icon} size={11} />
+                          <span className="truncate">{axis.label}</span>
+                        </span>
+                        <span className="shrink-0 font-mono font-black tabular-nums text-[var(--px-head-fg)]">
+                          {axis.valueText}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-1.5">
+                        <div
+                          className="flex flex-1 items-center gap-0.5"
+                          aria-label={`${axis.label} ${axis.pips}/4 格`}
+                        >
+                          {[1, 2, 3, 4].map((pip) => {
+                            const filled = pip <= axis.pips;
+                            return (
+                              <span
+                                key={pip}
+                                style={
+                                  filled
+                                    ? {
+                                        backgroundColor: axisPalette.rimHex,
+                                        borderColor: axisPalette.accentHex,
+                                      }
+                                    : undefined
+                                }
+                                className={`h-1.5 flex-1 border ${
+                                  filled
+                                    ? ''
+                                    : 'border-[#2f2546] bg-[#0e0a18]'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                        <span
+                          style={{
+                            color: axisPalette.accentHex,
+                            borderColor: axisPalette.borderHex,
+                            backgroundColor: axisPalette.bgHex,
+                          }}
+                          className="shrink-0 border px-1 font-mono text-[9px] font-black leading-tight"
+                        >
+                          {axis.tier}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -751,7 +1165,7 @@ export function DungeonVictoryCertificateModal({
                 <span className="text-[var(--px-muted)]">征服路线：</span>
                 {activeRecord.biomes.map((b, i) => (
                   <span key={`${b}-${i}`} className="inline-flex items-center gap-1">
-                    <span className="px-plate text-[10px]">
+                    <span className="px-plate text-[10px] tabular-nums">
                       {i + 1}阶 · {stripOsEmojis(b) || b}
                     </span>
                     {i < activeRecord.biomes.length - 1 && (
@@ -770,7 +1184,7 @@ export function DungeonVictoryCertificateModal({
             {/* Carried Weapons Showcase (Compact 4-Col Grid — Zero Emoji Leaks) */}
             <div className="px-card px-2.5 py-2 [[data-px-fullscreen=true]_&]:p-3.5">
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-amber-200 [[data-px-fullscreen=true]_&]:text-xs">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <PixelUiIcon name="sword" size={13} />
                   通关携带武器 ({activeRecord.weapons.length})
                 </span>
@@ -799,7 +1213,9 @@ export function DungeonVictoryCertificateModal({
                         <div className="truncate text-[11px] font-black text-[var(--px-head-fg)]">
                           {cleanName}
                           {w.upgradeLv > 0 && (
-                            <span className="ml-1 font-mono text-amber-300">+{w.upgradeLv}</span>
+                            <span className="ml-1 font-mono tabular-nums text-amber-300">
+                              +{w.upgradeLv}
+                            </span>
                           )}
                         </div>
                         <div className="text-[9px] font-black" style={{ color: rMeta.hex }}>
@@ -816,7 +1232,7 @@ export function DungeonVictoryCertificateModal({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 [[data-px-fullscreen=true]_&]:gap-3">
               {/* Talents */}
               <div className="px-card px-2.5 py-2 sm:col-span-5 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black text-sky-200 [[data-px-fullscreen=true]_&]:text-xs">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black tabular-nums text-sky-200 [[data-px-fullscreen=true]_&]:text-xs">
                   <PixelUiIcon name="shield" size={13} />
                   教官天赋 ({activeTalentEntries.length})
                 </div>
@@ -830,7 +1246,7 @@ export function DungeonVictoryCertificateModal({
                       <span key={def.id} className="px-plate text-[10px] text-sky-200">
                         <PixelUiIcon name={def.icon} size={11} />
                         <span>{def.name}</span>
-                        <span className="font-mono text-amber-300">Lv.{level}</span>
+                        <span className="font-mono tabular-nums text-amber-300">Lv.{level}</span>
                       </span>
                     ))}
                   </div>
@@ -840,12 +1256,12 @@ export function DungeonVictoryCertificateModal({
               {/* Active Synergy Badges & Relics */}
               <div className="px-card px-2.5 py-2 sm:col-span-7 [[data-px-fullscreen=true]_&]:p-3">
                 <div className="mb-1.5 flex items-center justify-between gap-1.5 text-[11px] font-black text-violet-200 [[data-px-fullscreen=true]_&]:text-xs">
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <PixelUiIcon name="sparkle" size={13} />
                     羁绊圣物 ({activeRecord.relicIds.length})
                   </span>
                   {activeSynergies.length > 0 && (
-                    <span className="font-mono text-[10px] font-bold text-amber-300">
+                    <span className="font-mono text-[10px] font-bold tabular-nums text-amber-300">
                       已激活 {activeSynergies.length} 组羁绊
                     </span>
                   )}
@@ -865,7 +1281,7 @@ export function DungeonVictoryCertificateModal({
                               borderColor: syn.meta.badgeBorder,
                               color: syn.meta.badgeText,
                             }}
-                            className="inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black"
+                            className="inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black tabular-nums"
                           >
                             <PixelUiIcon name="sparkle" size={10} />
                             <span>
@@ -898,7 +1314,7 @@ export function DungeonVictoryCertificateModal({
 
         {/* Footer Primary CTA */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-3">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-200/90">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tabular-nums text-amber-200/90">
             <PixelUiIcon name="trophy" size={14} />
             <span>累计通关 {records.length} 次 · 已永久刻碑</span>
           </div>
