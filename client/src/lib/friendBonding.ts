@@ -7,6 +7,7 @@
  */
 
 import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import type { PixelUiIconName } from '../components/PixelUiIcons';
 
 export const FRIEND_BOND_STORAGE_KEY = 'dongdong_friend_bonding_v1';
 export const FRIEND_BOND_CHANGED_EVENT = 'dongdong:friend-bond-changed';
@@ -1006,4 +1007,122 @@ export function getFriendBondSummary(): FriendBondSummary {
     maxBondCount,
     totalGifts,
   };
+}
+
+export interface FriendKeepsakeDef {
+  readonly friendId: FriendBondId;
+  readonly name: string;
+  readonly icon: PixelUiIconName;
+  readonly accent: string;
+  readonly quote: string;
+  readonly passiveNote: string;
+}
+
+/**
+ * Handcrafted Lv.5 Max-Bond Keepsake Medals for all 7 core Furry Town friends.
+ * Each keepsake reflects its character's signature lore, voice, and shared memory.
+ */
+export const FRIEND_KEEPSAKES: Readonly<Record<FriendBondId, FriendKeepsakeDef>> = {
+  dongdong: {
+    friendId: 'dongdong',
+    name: '黑胶音符铜徽',
+    icon: 'music',
+    accent: '#f59e0b',
+    quote: '「休止符从不是旋律的终点，而是等你在小屋暖灯下落座、一起翻开 B 面黑胶的温柔留白。」',
+    passiveNote: '铭刻着阁楼留声机 33 转余韵的暖铜徽章，每次推开小屋木门，耳畔都仿佛飘来柑橘茶香与轻快爵士节拍。',
+  },
+  cuicuisha: {
+    friendId: 'cuicuisha',
+    name: '潮汐蓝铃星坠',
+    icon: 'star',
+    accent: '#38bdf8',
+    quote: '「右耳的小蓝铃铛早就记熟了你的脚步拍子——不管走去哪片星滩与雾海，摇响它我就会立刻跑来并肩！」',
+    passiveNote: '缀着星海磷光与清脆铃音的深蓝星坠，见证着游艺厅机台与月光栈桥永远为你留着的头号搭档席位。',
+  },
+  mingsu: {
+    friendId: 'mingsu',
+    name: '流云黄铜旧票夹',
+    icon: 'firework',
+    accent: '#facc15',
+    quote: '「红 M 帽檐下走过无数异常风口，最踏实的站牌永远写着：回夜市吧台，和你并肩嗦一碗滚烫豚骨面。」',
+    passiveNote: '刻有金白流云纹与 K404 巡街记号的旧黄铜票夹，夹层里似乎还留着深夜拉面馆的暖帘香气。',
+  },
+  xiaoyu: {
+    friendId: 'xiaoyu',
+    name: '极光霜羽金翎',
+    icon: 'winter',
+    accent: '#7dd3fc',
+    quote: '「飞越再多风雪与云海，只要掌心还留着这枚霜羽的微光，绒谷的暖灯就是我永不偏航的归航坐标。」',
+    passiveNote: '沾染极光雪镇初晴晨光的冰蓝羽翎徽记，夹在随身旅途手账里时，仿佛能听见雪松钟楼的清越风声。',
+  },
+  ramian: {
+    friendId: 'ramian',
+    name: '暖炉秘汤金勺',
+    icon: 'jukebox',
+    accent: '#38bdf8',
+    quote: '「耳机里的鼓点不停，锅里的十二时辰高汤常沸——吧台最暖和的 VIP 黄金座，从今天起刻上你的名字！」',
+    passiveNote: '镌刻着拉面馆头汤火候秘诀的黄金音浪小勺，凭此信物踏入夜市吧台，随时能唤起热气腾腾的烟火节拍。',
+  },
+  rf_cui: {
+    friendId: 'rf_cui',
+    name: '星弦频率金徽',
+    icon: 'wand',
+    accent: '#60a5fa',
+    quote: '「监听了七年的 104.2MHz 孤寂频段，终于因你的回声织出最清澈的和弦——愿这缕星弦泛音长留晚风中。」',
+    passiveNote: '以古铜星盘与示波器谐波铸就的魔导徽章，静夜贴近耳畔，能捕捉到星弦琴轻柔而安定的淡金色共振。',
+  },
+  lingxun: {
+    friendId: 'lingxun',
+    name: '青蓝龙鳞风铃',
+    icon: 'compass',
+    accent: '#38bdf8',
+    quote: '「清风无拘，代码随心；往后无论在哪片外域风口遇上风浪，听见这枚风铃轻响，便知老友就在身后。」',
+    passiveNote: '系着青蓝风鳞的古铜小铃，悬在风语酒馆与旅人行囊之间，夜风拂过时会荡出只有熟客才懂的清朗暗号。',
+  },
+};
+
+export function getFriendKeepsake(friendId: FriendBondId): FriendKeepsakeDef {
+  return FRIEND_KEEPSAKES[friendId];
+}
+
+export function getUnlockedFriendKeepsakeIds(): FriendBondId[] {
+  const state = loadFriendBondState();
+  const unlocked: FriendBondId[] = [];
+  for (const id of FRIEND_BOND_IDS) {
+    const entry = state[id];
+    if (entry && computeLevelFromXp(entry.xp).isMax) {
+      unlocked.push(id);
+    }
+  }
+  return unlocked;
+}
+
+export interface FriendKeepsakeStatus {
+  friendId: FriendBondId;
+  name: string;
+  shortName: string;
+  level: number;
+  unlocked: boolean;
+  keepsake: FriendKeepsakeDef;
+  xp: number;
+  nextThreshold: number | null;
+}
+
+export function getAllFriendKeepsakeStatuses(): FriendKeepsakeStatus[] {
+  const state = loadFriendBondState();
+  return FRIEND_BOND_IDS.map((friendId) => {
+    const profile = FRIEND_BOND_PROFILES[friendId];
+    const progress = state[friendId] ?? { xp: 0, giftsGiven: 0 };
+    const { level, nextLevelXp, isMax } = computeLevelFromXp(progress.xp);
+    return {
+      friendId,
+      name: profile.name,
+      shortName: profile.shortName,
+      level,
+      unlocked: isMax,
+      keepsake: FRIEND_KEEPSAKES[friendId],
+      xp: progress.xp,
+      nextThreshold: nextLevelXp,
+    };
+  });
 }

@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FRIEND_BOND_CHANGED_EVENT,
+  FRIEND_BOND_IDS,
   FRIEND_BOND_PROFILES,
   FRIEND_BOND_THRESHOLDS,
   getFriendBondInfo,
+  getFriendKeepsake,
+  getUnlockedFriendKeepsakeIds,
   type FriendBondId,
   type FriendBondInfo,
+  type FriendKeepsakeDef,
 } from '../lib/friendBonding';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -739,6 +743,120 @@ function PixelMemoryBackdrop({ backdrop }: { backdrop: MemoryBackdropId }) {
   );
 }
 
+interface FriendKeepsakePlaqueProps {
+  keepsake: FriendKeepsakeDef;
+  level: number;
+  xp: number;
+  maxBondXp: number;
+}
+
+const FriendKeepsakePlaque: React.FC<FriendKeepsakePlaqueProps> = ({
+  keepsake,
+  level,
+  xp,
+  maxBondXp,
+}) => {
+  const unlocked = level >= FRIEND_BOND_THRESHOLDS.length;
+  const remainingXp = Math.max(0, maxBondXp - xp);
+  const maxProgressPct = unlocked
+    ? 100
+    : Math.max(0, Math.min(100, Math.round((xp / Math.max(1, maxBondXp)) * 100)));
+
+  if (unlocked) {
+    return (
+      <div
+        className="relative overflow-hidden border-[3px] border-[#b45309] bg-gradient-to-r from-[#fffbeb] via-[#fef9c3]/75 to-[#fffbeb] px-2.5 py-2 shadow-[inset_0_2px_0_#fef08a,2px_2px_0_#2a170b] group-data-[px-fullscreen=true]/modal:px-4 group-data-[px-fullscreen=true]/modal:py-3"
+        aria-label={`Lv.5 满绊专属信物 ${keepsake.name} 已授予`}
+      >
+        <div className="flex items-start gap-2.5">
+          <div
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde047] shadow-[inset_0_2px_0_#fffbeb,2px_2px_0_#2a170b]"
+            style={{ outline: `2px solid ${keepsake.accent}`, outlineOffset: '-4px' }}
+          >
+            <PixelUiIcon name={keepsake.icon} size={18} />
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="border border-[#d97706] bg-[#fef3c7] px-1.5 py-0.5 text-[9px] font-black tracking-wide text-[#92400e]">
+                  Lv.5 满绊专属信物
+                </span>
+                <span className="truncate text-xs font-black text-[#3b210e] sm:text-[13px]">
+                  {keepsake.name}
+                </span>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+                <PixelUiIcon name="crown" size={11} />
+                <span>已授予 · Lv.5 满绊</span>
+              </span>
+            </div>
+
+            <p className="text-[11px] leading-snug font-bold text-[#451a03] group-data-[px-fullscreen=true]/modal:text-xs">
+              {keepsake.quote}
+            </p>
+
+            <div className="flex items-start gap-1 border-t border-dashed border-[#d97706]/50 pt-1 text-[10px] leading-snug font-bold text-[#854d0e] group-data-[px-fullscreen=true]/modal:text-[11px]">
+              <PixelUiIcon name="sparkle" size={11} className="mt-0.5 shrink-0" />
+              <span>{keepsake.passiveNote}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="relative overflow-hidden border-2 border-dashed border-[#bfa175] bg-[#f4ebd4]/95 px-2.5 py-2 shadow-[inset_0_1px_0_#fff8e6] group-data-[px-fullscreen=true]/modal:px-4 group-data-[px-fullscreen=true]/modal:py-3"
+      aria-label={`Lv.5 满绊专属信物 ${keepsake.name} 尚未解锁`}
+    >
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#9a7b4f] bg-[#e5d5b5]">
+          <PixelUiIcon name={keepsake.icon} size={18} className="opacity-45 grayscale" />
+          <span className="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center border border-[#2a170b] bg-[#78350f]">
+            <PixelUiIcon name="lock" size={9} />
+          </span>
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="border border-[#bfa175] bg-[#ede0c2] px-1.5 py-0.5 text-[9px] font-black text-[#7c5329]">
+                Lv.5 满绊专属信物
+              </span>
+              <span className="truncate text-xs font-black text-[#7c5329]">{keepsake.name}</span>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 border border-[#b48a54] bg-[#efe2c4] px-1.5 py-0.5 text-[10px] font-black text-[#6e461d]">
+              <PixelUiIcon name="lock" size={10} />
+              <span>{`需 Lv.5 解锁（当前 Lv.${level} · 距满绊还差 ${remainingXp} XP）`}</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="px-bar h-2 flex-1">
+              <div
+                className="px-bar-fill transition-all duration-200"
+                style={{
+                  width: `${maxProgressPct}%`,
+                  backgroundColor: '#d97706',
+                }}
+              />
+            </div>
+            <span className="shrink-0 font-mono text-[10px] font-black tabular-nums text-[#7c5329]">
+              {xp}/{maxBondXp} XP ({maxProgressPct}%)
+            </span>
+          </div>
+
+          <p className="text-[10px] leading-snug font-bold text-[#8c6438]">
+            赠送暖茶、拉面、手作蜂蜜蛋糕或亲手料理提升羁绊，达成 Lv.5 满绊即可永久铭刻此专属信物。
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export interface FriendBondMemoryModalProps {
   open: boolean;
   friendId: FriendBondId | null;
@@ -758,10 +876,14 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const [bondInfo, setBondInfo] = useState<FriendBondInfo | null>(() =>
     friendId ? getFriendBondInfo(friendId) : null
   );
+  const [unlockedKeepsakeCount, setUnlockedKeepsakeCount] = useState<number>(
+    () => getUnlockedFriendKeepsakeIds().length
+  );
   const completionSavedRef = useRef<boolean>(false);
 
   const script = friendId ? FRIEND_MEMORY_SCRIPTS[friendId] : null;
   const profile = friendId ? FRIEND_BOND_PROFILES[friendId] : null;
+  const keepsakeMedal = friendId ? getFriendKeepsake(friendId) : null;
 
   // Reset theater state whenever opened or friend changes
   useEffect(() => {
@@ -773,12 +895,16 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     setAwardedCoins(0);
     setAlreadyUnlockedBefore(isFriendMemoryUnlocked(friendId));
     setBondInfo(getFriendBondInfo(friendId));
+    setUnlockedKeepsakeCount(getUnlockedFriendKeepsakeIds().length);
     completionSavedRef.current = false;
   }, [open, friendId]);
 
   useEffect(() => {
     if (!open || !friendId) return;
-    const syncBond = () => setBondInfo(getFriendBondInfo(friendId));
+    const syncBond = () => {
+      setBondInfo(getFriendBondInfo(friendId));
+      setUnlockedKeepsakeCount(getUnlockedFriendKeepsakeIds().length);
+    };
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
     return () => window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncBond);
   }, [open, friendId]);
@@ -905,16 +1031,20 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, isFinaleCard, isChoiceStep, isTyping, handleAdvance, handlePickChoice, onClose]);
 
-  if (!open || !friendId || !script || !profile) return null;
+  if (!open || !friendId || !script || !profile || !keepsakeMedal) return null;
 
   const totalBeats = 6;
   const displayStep = Math.min(totalBeats, stepIndex + 1);
+  const totalFriends = FRIEND_BOND_IDS.length;
   const maxTierLevel = FRIEND_BOND_THRESHOLDS.length;
-  const bondLevel = bondInfo?.level ?? maxTierLevel;
-  const bondIsMax = bondInfo?.isMax ?? true;
-  const bondXp = bondInfo?.xp ?? FRIEND_BOND_THRESHOLDS[maxTierLevel - 1];
-  const nextLevelXp = bondInfo?.nextLevelXp ?? null;
-  const currentLevelXp = bondInfo?.currentLevelXp ?? 0;
+  const maxBondXp = FRIEND_BOND_THRESHOLDS[maxTierLevel - 1];
+  const liveBondInfo =
+    bondInfo && bondInfo.friendId === friendId ? bondInfo : getFriendBondInfo(friendId);
+  const bondLevel = liveBondInfo.level;
+  const bondIsMax = liveBondInfo.isMax;
+  const bondXp = liveBondInfo.xp;
+  const nextLevelXp = liveBondInfo.nextLevelXp;
+  const currentLevelXp = liveBondInfo.currentLevelXp;
   const bondTierPct =
     bondIsMax || nextLevelXp === null
       ? 100
@@ -980,21 +1110,21 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
 
         {/* ==================== Scroll-Safe & Fullscreen-Ready Theater Body ==================== */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-2.5 sm:p-3 group-data-[px-fullscreen=true]/modal:flex group-data-[px-fullscreen=true]/modal:flex-col group-data-[px-fullscreen=true]/modal:justify-center group-data-[px-fullscreen=true]/modal:p-5">
-          <div className="mx-auto flex w-full flex-col gap-2.5 group-data-[px-fullscreen=true]/modal:max-w-4xl group-data-[px-fullscreen=true]/modal:gap-3.5">
-            {/* Compact Bond Tier Progress & Chapter Stepper Strip */}
-            <div className="px-card flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-2.5 py-1.5">
+          <div className="mx-auto flex w-full flex-col gap-2 group-data-[px-fullscreen=true]/modal:max-w-4xl group-data-[px-fullscreen=true]/modal:gap-3.5">
+            {/* Compact Bond Tier Progress, Keepsake Counter & Chapter Stepper Strip */}
+            <div className="px-card flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 px-2.5 py-1.5">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black text-[#5c2b0a]">
                   <PixelUiIcon name={bondIsMax ? 'crown' : 'heart'} size={11} />
                   <span>LV.{bondLevel}</span>
-                  <span className="hidden sm:inline">· {bondInfo?.title ?? profile.maxBondTitle}</span>
+                  <span className="hidden sm:inline">· {liveBondInfo.title}</span>
                 </span>
 
-                <div className="flex min-w-[120px] flex-1 flex-col gap-0.5">
+                <div className="flex min-w-[110px] flex-1 flex-col gap-0.5">
                   <div className="flex items-center justify-between gap-2 text-[10px] font-black leading-none text-[#6e3f1c]">
                     <span>
                       {bondIsMax
-                        ? `★ 满级金色羁绊 · 赠礼 ${bondInfo?.giftsGiven ?? 0} 次`
+                        ? `★ 满级金色羁绊 · 赠礼 ${liveBondInfo.giftsGiven} 次`
                         : `距 LV.${bondLevel + 1} 还差 ${xpRemaining} XP`}
                     </span>
                     <span className="font-mono tabular-nums text-[#92400e]">
@@ -1015,45 +1145,64 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                 </div>
               </div>
 
-              {/* 6-Beat Chapter Progress Indicators */}
-              <div
-                className="flex shrink-0 items-center gap-1"
-                aria-label={`回忆章节进度 ${isFinaleCard ? totalBeats : displayStep}/${totalBeats}`}
-              >
-                {Array.from({ length: totalBeats }, (_, idx) => {
-                  const beatNum = idx + 1;
-                  const completed = isFinaleCard || idx < stepIndex;
-                  const current = !isFinaleCard && idx === stepIndex;
-                  const isBranchNode = idx === 3;
-                  return (
-                    <span
-                      key={beatNum}
-                      title={
-                        isBranchNode
-                          ? `第 ${beatNum} 幕 · 心意分支`
-                          : beatNum === totalBeats
-                            ? `第 ${beatNum} 幕 · 纪念品终章`
-                            : `第 ${beatNum} 幕`
-                      }
-                      className={`inline-flex h-4 items-center justify-center border font-mono text-[9px] font-black leading-none ${
-                        current
-                          ? 'w-5 border-[#2a170b] bg-[#fde047] text-[#3b210e]'
-                          : completed
-                            ? 'w-3.5 border-[#78350f] bg-[#f59e0b] text-[#fffbeb]'
-                            : 'w-3.5 border-[#c8a26a] bg-[#f3e4c3] text-[#8c5a2b]'
-                      }`}
-                    >
-                      {isBranchNode ? '◆' : beatNum === totalBeats ? '★' : beatNum}
-                    </span>
-                  );
-                })}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {/* Compact Keepsake Collection Progress Badge */}
+                <span
+                  title={`已收集 ${unlockedKeepsakeCount} / ${totalFriends} 位亲友的 Lv.5 满绊专属信物`}
+                  className={`inline-flex shrink-0 items-center gap-1 border-2 px-1.5 py-0.5 font-mono text-[10px] font-black leading-none ${
+                    unlockedKeepsakeCount >= totalFriends
+                      ? 'border-[#b45309] bg-[#fde047] text-[#5c2b0a]'
+                      : unlockedKeepsakeCount > 0
+                        ? 'border-[#b45309] bg-[#fef3c7] text-[#78350f]'
+                        : 'border-[#bfa175] bg-[#f3e4c3] text-[#7c5329]'
+                  }`}
+                >
+                  <PixelUiIcon name="trophy" size={11} />
+                  <span>
+                    羁绊信物 {unlockedKeepsakeCount} / {totalFriends}
+                  </span>
+                </span>
+
+                {/* 6-Beat Chapter Progress Indicators */}
+                <div
+                  className="flex shrink-0 items-center gap-1"
+                  aria-label={`回忆章节进度 ${isFinaleCard ? totalBeats : displayStep}/${totalBeats}`}
+                >
+                  {Array.from({ length: totalBeats }, (_, idx) => {
+                    const beatNum = idx + 1;
+                    const completed = isFinaleCard || idx < stepIndex;
+                    const current = !isFinaleCard && idx === stepIndex;
+                    const isBranchNode = idx === 3;
+                    return (
+                      <span
+                        key={beatNum}
+                        title={
+                          isBranchNode
+                            ? `第 ${beatNum} 幕 · 心意分支`
+                            : beatNum === totalBeats
+                              ? `第 ${beatNum} 幕 · 纪念品终章`
+                              : `第 ${beatNum} 幕`
+                        }
+                        className={`inline-flex h-4 items-center justify-center border font-mono text-[9px] font-black leading-none ${
+                          current
+                            ? 'w-5 border-[#2a170b] bg-[#fde047] text-[#3b210e]'
+                            : completed
+                              ? 'w-3.5 border-[#78350f] bg-[#f59e0b] text-[#fffbeb]'
+                              : 'w-3.5 border-[#c8a26a] bg-[#f3e4c3] text-[#8c5a2b]'
+                        }`}
+                      >
+                        {isBranchNode ? '◆' : beatNum === totalBeats ? '★' : beatNum}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
             {!isFinaleCard && currentBeat ? (
               <>
                 {/* Atmospheric 16-Bit Pixel Stage Backdrop */}
-                <div className="relative h-[154px] w-full overflow-hidden border-[3px] border-[var(--px-ink)] shadow-[inset_0_2px_0_rgba(255,255,255,0.2)] sm:h-[168px] group-data-[px-fullscreen=true]/modal:h-[min(42dvh,310px)]">
+                <div className="relative h-[136px] w-full overflow-hidden border-[3px] border-[var(--px-ink)] shadow-[inset_0_2px_0_rgba(255,255,255,0.2)] sm:h-[148px] group-data-[px-fullscreen=true]/modal:h-[min(40dvh,300px)]">
                   <PixelMemoryBackdrop backdrop={script.backdrop} />
 
                   {/* Top-left Location Plate */}
@@ -1069,7 +1218,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                   </div>
 
                   {/* Center Stage Portrait + Character Nameplate */}
-                  <div className="absolute right-0 bottom-2.5 left-0 z-10 flex flex-col items-center gap-1 group-data-[px-fullscreen=true]/modal:bottom-5">
+                  <div className="absolute right-0 bottom-2 left-0 z-10 flex flex-col items-center gap-1 group-data-[px-fullscreen=true]/modal:bottom-5">
                     <PixelPortrait
                       npcId={friendId}
                       speakerName={profile.name}
@@ -1087,7 +1236,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                 {/* Crisp RPG Typewriter Dialogue Panel */}
                 <div
                   onClick={handleAdvance}
-                  className="px-card relative cursor-pointer select-none p-3 transition hover:brightness-[1.01] group-data-[px-fullscreen=true]/modal:p-4"
+                  className="px-card relative cursor-pointer select-none p-2.5 transition hover:brightness-[1.01] sm:p-3 group-data-[px-fullscreen=true]/modal:p-4"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1">
                     <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
@@ -1106,7 +1255,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                     </span>
                   </div>
 
-                  <p className="min-h-[52px] text-[13.5px] leading-relaxed font-bold text-[#2e1809] sm:text-sm group-data-[px-fullscreen=true]/modal:min-h-[68px] group-data-[px-fullscreen=true]/modal:text-[15px]">
+                  <p className="min-h-[44px] text-[13px] leading-relaxed font-bold text-[#2e1809] sm:text-sm group-data-[px-fullscreen=true]/modal:min-h-[68px] group-data-[px-fullscreen=true]/modal:text-[15px]">
                     {visibleText}
                     {isTyping && (
                       <span className="ml-0.5 inline-block animate-pulse text-[#b45309]">▌</span>
@@ -1114,7 +1263,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                   </p>
 
                   {!isTyping && !isChoiceStep && (
-                    <div className="mt-1.5 flex justify-end">
+                    <div className="mt-1 flex justify-end">
                       <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#78350f]">
                         <PixelUiIcon name="play" size={10} />
                         <span>{stepIndex === 5 ? '领取羁绊纪念品' : '下一句'}</span>
@@ -1134,7 +1283,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                           e.stopPropagation();
                           handlePickChoice(idx as 0 | 1);
                         }}
-                        className="px-btn px-btn-accent justify-start !min-h-[38px] !px-2.5 !py-1.5 text-left text-xs leading-snug group-data-[px-fullscreen=true]/modal:!min-h-[46px] group-data-[px-fullscreen=true]/modal:!px-3.5"
+                        className="px-btn px-btn-accent justify-start !min-h-[36px] !px-2.5 !py-1.5 text-left text-xs leading-snug group-data-[px-fullscreen=true]/modal:!min-h-[46px] group-data-[px-fullscreen=true]/modal:!px-3.5"
                       >
                         <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fff8e4] font-mono text-[10px] font-black text-[#78350f]">
                           {idx + 1}
@@ -1144,11 +1293,19 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                     ))}
                   </div>
                 )}
+
+                {/* Dedicated Lv.5 Max-Bond Keepsake Medal Plaque */}
+                <FriendKeepsakePlaque
+                  keepsake={keepsakeMedal}
+                  level={bondLevel}
+                  xp={bondXp}
+                  maxBondXp={maxBondXp}
+                />
               </>
             ) : (
               /* ==================== Finale Keepsake Award Card ==================== */
-              <div className="flex flex-col gap-2.5 group-data-[px-fullscreen=true]/modal:gap-4">
-                <div className="relative overflow-hidden border-[3px] border-[#b45309] bg-[#fffbeb] p-3.5 shadow-[inset_0_3px_0_#fef08a,3px_3px_0_#2a170b] sm:p-4 group-data-[px-fullscreen=true]/modal:p-6">
+              <div className="flex flex-col gap-2.5 group-data-[px-fullscreen=true]/modal:gap-3.5">
+                <div className="relative overflow-hidden border-[3px] border-[#b45309] bg-[#fffbeb] p-3 shadow-[inset_0_3px_0_#fef08a,3px_3px_0_#2a170b] sm:p-3.5 group-data-[px-fullscreen=true]/modal:p-5">
                   <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:text-left">
                     <PixelPortrait
                       npcId={friendId}
@@ -1212,6 +1369,14 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                     <span>{profile.maxBondQuote}</span>
                   </div>
                 </div>
+
+                {/* Dedicated Lv.5 Max-Bond Keepsake Medal Plaque */}
+                <FriendKeepsakePlaque
+                  keepsake={keepsakeMedal}
+                  level={bondLevel}
+                  xp={bondXp}
+                  maxBondXp={maxBondXp}
+                />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button

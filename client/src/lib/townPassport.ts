@@ -1,17 +1,27 @@
 /**
  * Unified Global Adventurer Passport & Equippable Title System for 《东东的小屋》:
- * 🪪 东东小镇 · 全站冒险者护照与可装备称号系统
+ * ◆ 东东小镇 · 全站冒险者护照与可装备称号系统
  *
  * Persists equipped title ID in `localStorage` under `'dongdong_equipped_title_v1'`
  * and aggregates live progress across all town subsystems (Farm, Fishing,
  * Pixel Kitchen, Hot Spring, Gachapon, Photo Studio, Chapter 2 Treasure
- * Hunt, Dungeon Roguelike, Lying Flat Dormitory, Pet Bonding, and Global Achievements).
+ * Hunt, Dungeon Roguelike, Lying Flat Dormitory, Pet Bonding, Friend Bonding,
+ * Arcade Hall, Main Story, and Global Achievements).
  */
 
+import { getArcadeMasteryTier, loadArcadeMeta } from './arcadeMeta';
 import { loadExplorationProgress } from './character';
+import { computeDungeonRunGrade, loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadDiscoveredRelics } from './dungeonRelics';
 import { loadFarmSave } from './farmState';
+import {
+  FRIEND_BOND_IDS,
+  FRIEND_BOND_PROFILES,
+  getFriendBondInfo,
+  type FriendBondId,
+} from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
+import { ALL_STORY_NODES, loadMainStoryState } from './mainStoryScript';
 import { getPetLevelInfo, loadPetBondState } from './petBonding';
 import {
   getAchievementSummary,
@@ -19,8 +29,8 @@ import {
 } from './townAchievements';
 import { loadCookingState } from './townCooking';
 import { getTownHoneyCoins, loadTownMeta } from './townEconomy';
+import { loadGameplayLoopState } from './townGameplayLoop';
 import { loadTreasureHuntState } from './townTreasureHunt';
-import { loadMainStoryState } from './mainStoryScript';
 
 // ---------------------------------------------------------------------------
 // 1. Storage Constants & Public Types
@@ -84,6 +94,29 @@ export interface PassportRadarAxis {
   readonly detail: string;
 }
 
+export interface PassportMasterySummary {
+  readonly freshCropStock: number;
+  readonly farmStarHarvests?: number;
+  readonly arcadePlayedGames: number;
+  readonly arcadeTotalStars: number;
+  readonly dungeonClearedCount: number;
+  readonly dungeonBestGrade: string | null;
+  readonly mainStoryActsCleared: number;
+  readonly mainStoryTotalActs: number;
+  readonly maxBondFriends: number;
+  readonly totalFriends: number;
+  readonly uniqueDishesCooked: number;
+}
+
+export interface PassportFriendBondEntry {
+  readonly id: FriendBondId;
+  readonly shortName: string;
+  readonly accent: string;
+  readonly level: number;
+  readonly isMaxBond: boolean;
+  readonly maxBondTitle: string;
+}
+
 export interface PassportProfile {
   readonly axes: readonly PassportRadarAxis[];
   readonly totalScore: number; // 0..600
@@ -99,6 +132,8 @@ export interface PassportProfile {
   readonly petLevel: number;
   readonly petBondTitle: string;
   readonly petBondEmoji: string;
+  readonly mastery: PassportMasterySummary;
+  readonly friendBonds: readonly PassportFriendBondEntry[];
   readonly stats: {
     readonly farmHarvests: number;
     readonly fishCaughtTotal: number;
@@ -120,6 +155,20 @@ export interface PassportProfile {
 // ---------------------------------------------------------------------------
 // 2. Safe Live Readers for Auxiliary Storage Keys
 // ---------------------------------------------------------------------------
+
+const OS_EMOJI_STRIP_RE = /[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu;
+
+function sanitizePassportGlyph(raw: string, fallback = '★'): string {
+  const cleaned = raw.replace(OS_EMOJI_STRIP_RE, '').trim();
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+const DUNGEON_GRADE_ORDER: Readonly<Record<string, number>> = {
+  'S+': 4,
+  S: 3,
+  A: 2,
+  B: 1,
+};
 
 function clampScore(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -173,14 +222,14 @@ function getFarmHarvestTotal(): number {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 12 Unlockable Adventurer Titles (PASSPORT_TITLES)
+// 3. 13 Unlockable Adventurer Titles (PASSPORT_TITLES)
 // ---------------------------------------------------------------------------
 
 export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'newcomer',
     name: '绒谷初访者',
-    emoji: '🌱',
+    emoji: '✦',
     color: '#166534',
     bg: '#dcfce7',
     unlockHint: '初到东东小镇默认解锁',
@@ -189,7 +238,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'angler',
     name: '垂钓达人',
-    emoji: '🎣',
+    emoji: '◆',
     color: '#075985',
     bg: '#e0f2fe',
     unlockHint: '在绒溪鱼塘成功钓起至少 1 条鱼',
@@ -198,7 +247,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'farmer',
     name: '丰收庄主',
-    emoji: '🌾',
+    emoji: '✦',
     color: '#92400e',
     bg: '#fef3c7',
     unlockHint: '在像素农场成功收获至少 1 份作物',
@@ -207,7 +256,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'botanist',
     name: '星露农庄主',
-    emoji: '🌻',
+    emoji: '✦',
     color: '#9d174d',
     bg: '#fce7f3',
     unlockHint: '在像素农场累计丰收至少 6 次作物',
@@ -216,7 +265,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'chef',
     name: '暖炉大厨',
-    emoji: '🍳',
+    emoji: '◆',
     color: '#9a3412',
     bg: '#ffedd5',
     unlockHint: '在像素烹饪厨房成功烹制至少 1 道料理',
@@ -225,7 +274,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'pet_lover',
     name: '萌宠知音',
-    emoji: '🐾',
+    emoji: '★',
     color: '#be123c',
     bg: '#ffe4e6',
     unlockHint: '将专属像素萌宠的羁绊等级提升至 Lv.2 及以上',
@@ -234,7 +283,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'photographer',
     name: '像素摄影师',
-    emoji: '📸',
+    emoji: '◆',
     color: '#115e59',
     bg: '#ccfbf1',
     unlockHint: '使用像素拍立得相机保存至少 1 张留念照片',
@@ -243,7 +292,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'treasure_hunter',
     name: '星穹寻宝王',
-    emoji: '🗺️',
+    emoji: '★',
     color: '#854d0e',
     bg: '#fef9c3',
     unlockHint: '解开第二章《星穹秘宝》四地星辰密码锁',
@@ -252,7 +301,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'dorm_guardian',
     name: '午夜宿管王',
-    emoji: '🌙',
+    emoji: '◆',
     color: '#3730a3',
     bg: '#e0e7ff',
     unlockHint: '在《躺平发育》赢下 1 局胜利或防守至第 2 波',
@@ -264,7 +313,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'dungeon_hero',
     name: '深渊征服者',
-    emoji: '⚔️',
+    emoji: '★',
     color: '#6b21a8',
     bg: '#f3e8ff',
     unlockHint: '在地牢肉鸽发掘 1 件遗物或踏入深渊地牢探索',
@@ -276,7 +325,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'arcade_star',
     name: '游艺厅常客',
-    emoji: '🕹️',
+    emoji: '★',
     color: '#0f766e',
     bg: '#cffafe',
     unlockHint: '累计解锁至少 8 项全站小镇成就',
@@ -285,7 +334,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'town_legend',
     name: '东东小镇传奇',
-    emoji: '👑',
+    emoji: '★',
     color: '#78350f',
     bg: '#fde68a',
     unlockHint: '累计解锁至少 16 项全站小镇成就',
@@ -294,7 +343,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   {
     id: 'starlight_watcher',
     name: '星穹归航守望者',
-    emoji: '⭐',
+    emoji: '★',
     color: '#451a03',
     bg: '#fef08a',
     unlockHint: '观看六幕主线终章《星穹归航大祭典》并立下归航誓约',
@@ -467,7 +516,7 @@ export function computePassportProfile(): PassportProfile {
   const fishSpeciesCount = getUniqueFishCount();
   const flowersDiscovered = 0;
   const dishesCooked = cooking.totalCooked;
-  const uniqueDishes = Object.keys(cooking.cookedCounts).length;
+  const uniqueDishes = Object.values(cooking.cookedCounts).filter((c) => c > 0).length;
   const hotSpringSoaks = meta.hotSpringSoaks;
   const gachaOwnedCount = getUniqueGachaCount();
   const starsDiscovered = meta.discoveredStars.length;
@@ -481,6 +530,52 @@ export function computePassportProfile(): PassportProfile {
     lyingFlat.powerBoostLv;
   const treasureCluesFound = treasure.foundClues.length;
   const treasureSolved = treasure.solved;
+
+  // Cross-system mastery & 7-friend bond summary
+  const loopState = loadGameplayLoopState();
+  const freshCropStock = loopState.freshCropStock ?? 0;
+
+  const arcadeMeta = loadArcadeMeta();
+  let arcadePlayedGames = 0;
+  let arcadeTotalStars = 0;
+  for (const count of Object.values(arcadeMeta.playedCounts)) {
+    if (count > 0) {
+      arcadePlayedGames += 1;
+      arcadeTotalStars += getArcadeMasteryTier(count).stars;
+    }
+  }
+
+  const dungeonRecords = loadDungeonClearRecords();
+  const dungeonClearedCount = dungeonRecords.length;
+  let dungeonBestGrade: string | null = null;
+  let bestGradeRank = 0;
+  for (const rec of dungeonRecords) {
+    const grade = computeDungeonRunGrade(rec).grade;
+    const rankVal = DUNGEON_GRADE_ORDER[grade] ?? 0;
+    if (rankVal > bestGradeRank) {
+      bestGradeRank = rankVal;
+      dungeonBestGrade = grade;
+    }
+  }
+
+  const mainStoryState = loadMainStoryState();
+  const mainStoryTotalActs = ALL_STORY_NODES.length;
+  const mainStoryActsCleared = mainStoryState.completedNodeIds.length;
+
+  const friendBonds: readonly PassportFriendBondEntry[] = FRIEND_BOND_IDS.map((fid) => {
+    const info = getFriendBondInfo(fid);
+    const def = FRIEND_BOND_PROFILES[fid];
+    return {
+      id: fid,
+      shortName: def.shortName,
+      accent: def.accent,
+      level: info.level,
+      isMaxBond: info.isMax || info.level >= 5,
+      maxBondTitle: def.maxBondTitle,
+    };
+  });
+  const totalFriends = FRIEND_BOND_IDS.length;
+  const maxBondFriends = friendBonds.filter((f) => f.isMaxBond).length;
 
   // Pillar 1: 田园生活 (farm harvests, fish species, cooking, hot spring — totals 100 pts)
   const farmScore =
@@ -551,42 +646,42 @@ export function computePassportProfile(): PassportProfile {
     {
       key: 'pastoral',
       label: '田园生活',
-      emoji: '🌾',
+      emoji: '✦',
       score: pastoralScore,
       detail: `丰收 ${farmHarvests} · 鱼种 ${fishSpeciesCount} · 料理 ${dishesCooked} · 温泉 ${hotSpringSoaks}`,
     },
     {
       key: 'dungeon',
       label: '地牢肉鸽',
-      emoji: '⚔️',
+      emoji: '★',
       score: dungeonScore,
       detail: `遗物 ${relicsDiscovered} 件${hollowBossDefeated ? ' · 首领已克' : ''}`,
     },
     {
       key: 'dorm',
       label: '躺平宿舍',
-      emoji: '🌙',
+      emoji: '◆',
       score: dormScore,
       detail: `胜场 ${dormWins} · 最高 ${dormBestWave} 波 · 强化 ${dormUpgrades} 级`,
     },
     {
       key: 'arcade',
       label: '街机游艺',
-      emoji: '🕹️',
+      emoji: '★',
       score: arcadeScore,
       detail: `街机成就 ${arcadeUnlocked}/${arcadeStatuses.length}`,
     },
     {
       key: 'collection',
       label: '收藏图鉴',
-      emoji: '🎁',
+      emoji: '◆',
       score: collectionScore,
       detail: `扭蛋 ${gachaOwnedCount} · 星座 ${starsDiscovered} · 照片 ${photosSaved}`,
     },
     {
       key: 'pet',
       label: '萌宠羁绊',
-      emoji: '🐾',
+      emoji: '✦',
       score: petScore,
       detail: `Lv.${petBond.level} · 互动 ${totalCareActions} 次`,
     },
@@ -612,7 +707,20 @@ export function computePassportProfile(): PassportProfile {
     equippedTitle,
     petLevel: petLevelInfo.level,
     petBondTitle: petLevelInfo.title,
-    petBondEmoji: petLevelInfo.titleEmoji,
+    petBondEmoji: sanitizePassportGlyph(petLevelInfo.titleEmoji, '★'),
+    mastery: {
+      freshCropStock,
+      arcadePlayedGames,
+      arcadeTotalStars,
+      dungeonClearedCount,
+      dungeonBestGrade,
+      mainStoryActsCleared,
+      mainStoryTotalActs,
+      maxBondFriends,
+      totalFriends,
+      uniqueDishesCooked: uniqueDishes,
+    },
+    friendBonds,
     stats: {
       farmHarvests,
       fishCaughtTotal,

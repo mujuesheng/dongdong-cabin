@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ARCADE_META_UPDATED_EVENT } from '../lib/arcadeMeta';
 import {
   SPECIES_OPTIONS,
   type CharacterConfig,
@@ -458,6 +459,7 @@ export function TownPassportModal({
     window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
+    window.addEventListener(ARCADE_META_UPDATED_EVENT, handleRefresh);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, handleRefresh);
     window.addEventListener(SIDE_QUESTS_CHANGED_EVENT, handleRefresh);
     window.addEventListener(WORLD_LORE_CHANGED_EVENT, handleRefresh);
@@ -472,6 +474,7 @@ export function TownPassportModal({
       window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleRefresh);
+      window.removeEventListener(ARCADE_META_UPDATED_EVENT, handleRefresh);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(SIDE_QUESTS_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(WORLD_LORE_CHANGED_EVENT, handleRefresh);
@@ -983,7 +986,187 @@ export function TownPassportModal({
           )}
 
           {activeTab === 'archive' && (
-          <>
+          <div className="space-y-3 [[data-px-fullscreen=true]_&]:space-y-3.5">
+          {/* ==================== Compact Cross-System Mastery Strip ==================== */}
+          <section
+            aria-label="小镇精通总览"
+            className="border-2 border-[#b88246] bg-[#fff8e7] p-2.5 sm:p-3"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 border-b border-dashed border-[#d4b078] pb-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                <PixelUiIcon name="compass" size={14} />
+                <span>小镇精通总览</span>
+              </div>
+              <span className="px-plate !py-0.5 font-mono text-[10px]">
+                综合评分 {profile.totalScore} / {profile.maxScore}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2.5">
+              {/* Tile 1: Main Story */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playPageTurn();
+                  setActiveTab('story');
+                  setStorySubTab('arcs');
+                }}
+                className="px-card flex min-w-0 cursor-pointer items-center gap-2 px-2.5 py-2 text-left transition hover:brightness-105"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                  <PixelUiIcon name="book" size={14} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                    主线剧情
+                  </div>
+                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                    {profile.mastery.mainStoryActsCleared}/{profile.mastery.mainStoryTotalActs}
+                  </div>
+                </div>
+              </button>
+
+              {/* Tile 2: Arcade Hall */}
+              <div className="px-card flex min-w-0 items-center gap-2 px-2.5 py-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                  <PixelUiIcon name="arcade" size={14} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                    游艺厅
+                  </div>
+                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                    <span className="text-[#b45309]">★</span>
+                    {profile.mastery.arcadeTotalStars}
+                    {profile.mastery.arcadePlayedGames > 0 && (
+                      <span className="ml-1 text-[10px] font-bold text-[#754a26]">
+                        ({profile.mastery.arcadePlayedGames}款)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Tile 3: Abyssal Dungeon */}
+              <div className="px-card flex min-w-0 items-center gap-2 px-2.5 py-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                  <PixelUiIcon name="sword" size={14} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                    深渊地牢
+                  </div>
+                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                    {profile.mastery.dungeonClearedCount}通
+                    {profile.mastery.dungeonBestGrade ? (
+                      <span className="ml-1 text-[10.5px] font-black text-[#92400e]">
+                        (最高 {profile.mastery.dungeonBestGrade})
+                      </span>
+                    ) : (
+                      <span className="ml-1 text-[10px] font-bold text-[#8c5a2b]">
+                        (待通关)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Tile 4: Fresh Crop Stock & Recipes */}
+              <div className="px-card flex min-w-0 items-center gap-2 px-2.5 py-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                  <PixelUiIcon name="spring" size={14} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                    鲜蔬储备 / 菜谱
+                  </div>
+                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                    ×{profile.mastery.freshCropStock} / {profile.mastery.uniqueDishesCooked}道
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ==================== Compact 7-Friend Bond Keepsake Shelf ==================== */}
+          <section
+            aria-label="七友羁绊信物架"
+            data-bond-version={bondVersion}
+            className="border-2 border-[#b88246] bg-[#fff8e7] p-2.5 sm:p-3"
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#d4b078] pb-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                <PixelUiIcon name="heart" size={14} />
+                <span>七友羁绊信物架</span>
+              </div>
+              <span className="px-plate !py-0.5 font-mono text-[10px]">
+                已集齐 {profile.mastery.maxBondFriends} / {profile.mastery.totalFriends} 枚满绊信物
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7 [[data-px-fullscreen=true]_&]:gap-2">
+              {profile.friendBonds.map((fb) => (
+                <button
+                  key={fb.id}
+                  type="button"
+                  title={
+                    fb.isMaxBond
+                      ? `${fb.shortName} · ${fb.maxBondTitle}（点击重温满绊回忆剧场）`
+                      : `${fb.shortName} · Lv.${fb.level}（Lv.5 解锁满绊信物「${fb.maxBondTitle}」）`
+                  }
+                  onClick={() => {
+                    if (fb.isMaxBond) {
+                      soundEngine.playDoorOpen();
+                      setMemoryFriendId(fb.id);
+                    } else {
+                      soundEngine.playClick();
+                      setSelectedFriendId(fb.id);
+                    }
+                  }}
+                  className={`relative flex min-w-0 cursor-pointer flex-col justify-between gap-1 overflow-hidden border-2 px-2 py-1.5 text-left transition active:translate-y-[1px] ${
+                    fb.isMaxBond
+                      ? 'border-[#b45309] bg-gradient-to-b from-[#fffbeb] via-[#fef08a]/80 to-[#fde68a]/90 shadow-[inset_0_1px_0_#ffffff,0_0_8px_rgba(245,158,11,0.35)] hover:brightness-105'
+                      : 'border-[#c8a26a] bg-[#fffaf0] hover:border-[#92400e] hover:bg-[#fef3c7]/70'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 right-0 left-0 h-[3px]"
+                    style={{ backgroundColor: fb.accent }}
+                  />
+                  <div className="flex items-center justify-between gap-1 pt-0.5">
+                    <span className="truncate text-[11px] font-black text-[#3b210e]">
+                      {fb.shortName}
+                    </span>
+                    <span
+                      className={`shrink-0 border px-1 py-[1px] font-mono text-[9px] font-black tabular-nums ${
+                        fb.isMaxBond
+                          ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
+                          : 'border-[#c8a26a] bg-[#fef3c7] text-[#754a26]'
+                      }`}
+                    >
+                      Lv.{fb.level}
+                    </span>
+                  </div>
+                  <div
+                    className={`truncate text-[9.5px] font-black ${
+                      fb.isMaxBond ? 'text-[#92400e]' : 'text-[#8c5a2b]/85'
+                    }`}
+                  >
+                    {fb.isMaxBond ? (
+                      <span className="inline-flex items-center gap-0.5">
+                        <span className="animate-pulse text-[#d97706]">★</span>
+                        <span>满绊信物</span>
+                      </span>
+                    ) : (
+                      <span>Lv.5 解锁信物</span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
           <div className="relative grid grid-cols-1 border-2 border-[var(--px-ink)] bg-[#fdf6e3] lg:grid-cols-2">
             {/* Central Stitched Book Spine (Desktop) */}
             <div
@@ -1541,7 +1724,7 @@ export function TownPassportModal({
               })}
             </div>
 
-            {/* 12 Cross-Scene Friend Cameo Easter Eggs Collection Tracker */}
+            {/* 20 Cross-Scene Friend Cameo Easter Eggs Collection Tracker */}
             <div className="mt-3.5 border-t-2 border-dashed border-[#c8a26a] pt-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1638,7 +1821,7 @@ export function TownPassportModal({
               </div>
             </div>
           </section>
-          </>
+          </div>
           )}
 
           {/* ==================== STORY JOURNAL SECTIONS (Single-Focus, Zero Stacked Sub-Tabs) ==================== */}
