@@ -5,6 +5,8 @@ import {
   FISH_SPECIES,
   TOWN_RARITY_META,
   addTownHoneyCoins,
+  claimFishingMilestoneReward,
+  getFishingMilestoneStatus,
   getTownHoneyCoins,
   loadTownMeta,
   type FishSpeciesDef,
@@ -1000,9 +1002,11 @@ export function AquariumModal({
   const [isHoveringFish, setIsHoveringFish] = useState<boolean>(false);
   const [bubbleCurtainActive, setBubbleCurtainActive] = useState<boolean>(false);
   const [pelletsEaten, setPelletsEaten] = useState<number>(0);
+  const [feedingCombo, setFeedingCombo] = useState<number>(0);
   const [sessionRewardsClaimed, setSessionRewardsClaimed] = useState<number>(0);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<TankThemeId>(themeId);
   const selectedIdRef = useRef<string | null>(selectedSpeciesId);
@@ -1010,6 +1014,7 @@ export function AquariumModal({
   const hoveredUidRef = useRef<string | null>(null);
   const crownSpeciesRef = useRef<ReadonlySet<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
+  const feedingComboTimerRef = useRef<number | null>(null);
   const bloopAudioCtxRef = useRef<AudioContext | null>(null);
 
   // Simulation state refs (kept out of React state for buttery 60fps canvas animation)
@@ -1021,6 +1026,7 @@ export function AquariumModal({
   const chestCycleRef = useRef<number>(0);
   const lastMunchSoundRef = useRef<number>(0);
   const pelletsEatenRef = useRef<number>(0);
+  const feedingComboRef = useRef<number>(0);
   const sessionRewardsRef = useRef<number>(0);
   const bubbleCurtainTimerRef = useRef<number>(0);
   const bubbleCurtainEmitAccRef = useRef<number>(0);
@@ -1080,6 +1086,30 @@ export function AquariumModal({
 
   const hasCaughtAnyFish = caughtSpecies.length > 0;
 
+  const milestoneStatus = useMemo(
+    () => getFishingMilestoneStatus(meta),
+    [meta]
+  );
+
+  const handleClaimFishingMilestone = useCallback(
+    (tierId: string) => {
+      const res = claimFishingMilestoneReward(tierId);
+      setMeta(res.meta);
+      setHoneyCoins(res.coinsTotal);
+      if (res.ok) {
+        soundEngine.playHeal();
+        const matched = milestoneStatus.milestones.find(
+          (entry) => entry.milestone.id === tierId
+        );
+        const titleLabel = matched?.milestone.badgeTitle ?? '鱼种里程碑';
+        showToast(`里程碑达成！解锁「${titleLabel}」，获得 +${res.reward} 蜂蜜币！`);
+      } else {
+        soundEngine.playClick();
+      }
+    },
+    [milestoneStatus.milestones, showToast]
+  );
+
   const sortedCodexStrip = useMemo(() => {
     const rarityOrder: Record<RarityTier, number> = {
       legendary: 4,
@@ -1119,11 +1149,17 @@ export function AquariumModal({
     setMeta(freshMeta);
     setHoneyCoins(getTownHoneyCoins());
     setPelletsEaten(0);
+    setFeedingCombo(0);
     setSessionRewardsClaimed(0);
     setInspectorVisible(false);
     setIsHoveringFish(false);
     setBubbleCurtainActive(false);
     pelletsEatenRef.current = 0;
+    feedingComboRef.current = 0;
+    if (feedingComboTimerRef.current !== null) {
+      window.clearTimeout(feedingComboTimerRef.current);
+      feedingComboTimerRef.current = null;
+    }
     sessionRewardsRef.current = 0;
     pelletsRef.current = [];
     particlesRef.current = [];
@@ -1163,11 +1199,14 @@ export function AquariumModal({
     };
   }, [open]);
 
-  // Cleanup toast timer & bloop audio context on unmount
+  // Cleanup toast timer, feeding combo timer & bloop audio context on unmount
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (feedingComboTimerRef.current !== null) {
+        window.clearTimeout(feedingComboTimerRef.current);
       }
       if (bloopAudioCtxRef.current) {
         bloopAudioCtxRef.current.close().catch(() => {});
@@ -1338,11 +1377,11 @@ export function AquariumModal({
     dropFoodPellets(randomCenter, WATER_TOP_Y + 12, 6);
   }, [dropFoodPellets]);
 
-  // Keyboard shortcuts: Escape to close, Space to quick-feed (guarded cleanly for inputs & Alt+Enter fullscreen)
+  // Keyboard shortcuts: Fullscreen-first Escape to close, Space to quick-feed
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -1351,6 +1390,7 @@ export function AquariumModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -1374,6 +1414,19 @@ export function AquariumModal({
     const nextCount = pelletsEatenRef.current + 1;
     pelletsEatenRef.current = nextCount;
     setPelletsEaten(nextCount);
+
+    // Track playful feeding combo with automatic 4.5s cooldown reset
+    const nextCombo = feedingComboRef.current + 1;
+    feedingComboRef.current = nextCombo;
+    setFeedingCombo(nextCombo);
+    if (feedingComboTimerRef.current !== null) {
+      window.clearTimeout(feedingComboTimerRef.current);
+    }
+    feedingComboTimerRef.current = window.setTimeout(() => {
+      feedingComboRef.current = 0;
+      setFeedingCombo(0);
+      feedingComboTimerRef.current = null;
+    }, 4500);
 
     // Every PELLETS_PER_REWARD pellets eaten -> grant cozy viewing reward up to session cap
     if (
@@ -2103,7 +2156,7 @@ export function AquariumModal({
       }}
     >
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame (Fullscreenable .px-modal) */}
-      <div className="px-modal w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh]">
+      <div ref={modalRef} className="px-modal w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh]">
         {/* ==================== Top Single-Line Header Bar ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 py-1.5">
           {/* Title & Progress */}
@@ -2305,6 +2358,24 @@ export function AquariumModal({
                 </div>
               )}
 
+              {/* Playful Feeding Combo Pill (Bottom-Right of Tank when fish are munching) */}
+              {feedingCombo > 0 && (
+                <div
+                  className={`pointer-events-none absolute right-2.5 z-20 inline-flex items-center gap-1 border-2 border-[#0a1f30] px-2.5 py-1 text-xs font-black tabular-nums shadow-[3px_3px_0_0_rgba(10,31,48,0.65)] ${
+                    hasCaughtAnyFish ? 'bottom-2.5' : 'bottom-14'
+                  } ${
+                    feedingCombo >= 10
+                      ? 'bg-[#fde047] text-[#451a03]'
+                      : feedingCombo >= 5
+                        ? 'bg-[#fdba74] text-[#431407]'
+                        : 'bg-[#bae6fd] text-[#0c4a6e]'
+                  }`}
+                >
+                  <PixelUiIcon name={feedingCombo >= 5 ? 'firework' : 'sparkle'} size={13} />
+                  <span>投喂连击 ×{feedingCombo}</span>
+                </div>
+              )}
+
               {/* Empty Tank Starter Visitor Welcome Banner */}
               {!hasCaughtAnyFish && (
                 <div className="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#0d273b]/95 border-2 border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153]">
@@ -2397,6 +2468,65 @@ export function AquariumModal({
               </div>
             </div>
 
+            {/* Compact Fish Species Collection Milestone Strip */}
+            <div className="px-card shrink-0 p-1.5 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-1.5 text-[10px] font-black text-[#102a40]">
+                <span className="inline-flex min-w-0 items-center gap-1 tabular-nums">
+                  <PixelUiIcon name="trophy" size={12} />
+                  <span className="truncate">
+                    鱼种图鉴 {milestoneStatus.caughtUniqueCount}/{milestoneStatus.totalSpeciesCount}
+                  </span>
+                </span>
+                {milestoneStatus.nextClaimable ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleClaimFishingMilestone(milestoneStatus.nextClaimable!.milestone.id)
+                    }
+                    className="px-btn px-btn-accent shrink-0 !px-1.5 !py-0.5 !text-[10px] tabular-nums"
+                  >
+                    <PixelUiIcon name="honey" size={10} />
+                    <span>领取 +{milestoneStatus.nextClaimable.milestone.rewardCoins}</span>
+                  </button>
+                ) : milestoneStatus.nextMilestone && !milestoneStatus.nextMilestone.claimed ? (
+                  <span className="shrink-0 text-[10px] font-bold tabular-nums text-[#3c6582]">
+                    下档 {milestoneStatus.nextMilestone.targetCount}种 (+
+                    {milestoneStatus.nextMilestone.milestone.rewardCoins})
+                  </span>
+                ) : (
+                  <span className="shrink-0 border border-[#166534] bg-[#dcfce7] px-1 py-0.5 text-[9px] font-black leading-none text-[#14532d]">
+                    全里程碑 ✓
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {milestoneStatus.milestones.map((entry) => {
+                  const { milestone, claimed, claimable } = entry;
+                  return (
+                    <button
+                      key={milestone.id}
+                      type="button"
+                      disabled={!claimable}
+                      onClick={() => {
+                        if (claimable) handleClaimFishingMilestone(milestone.id);
+                      }}
+                      title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜂蜜币）`}
+                      className={`flex items-center justify-center gap-0.5 border px-1 py-0.5 text-[9px] font-black leading-none tabular-nums transition ${
+                        claimable
+                          ? 'cursor-pointer border-[#92400e] bg-[#fef08a] text-[#451a03] hover:brightness-105'
+                          : claimed
+                            ? 'cursor-default border-[#166534] bg-[#dcfce7] text-[#14532d]'
+                            : 'cursor-default border-[#4e8ab0]/60 bg-[#e8f4fa] text-[#3c6582]'
+                      }`}
+                    >
+                      <span>{milestone.targetCount}</span>
+                      <span>{claimable ? `领+${milestone.rewardCoins}` : claimed ? '✓' : `+${milestone.rewardCoins}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
               <div className="px-card p-2.5 flex flex-1 min-h-0 flex-col justify-between gap-1.5">
@@ -2471,7 +2601,7 @@ export function AquariumModal({
                   </div>
                 )}
 
-                <p className="text-[11px] font-bold text-[#3c6582] line-clamp-3 leading-snug">
+                <p className="text-[11px] font-bold text-[#3c6582] line-clamp-2 leading-snug">
                   {!selectedEntry.isVisitor && selectedOwnedCount === 0
                     ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
                     : selectedEntry.desc}
@@ -2523,10 +2653,18 @@ export function AquariumModal({
                   </span>
                 )}
               </div>
-              <span className="px-plate !py-0.5 !text-[10px] shrink-0">
-                <PixelUiIcon name="compass" size={12} />
-                <span className="tabular-nums">已投喂 {pelletsEaten} 颗</span>
-              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {feedingCombo > 0 && (
+                  <span className="inline-flex items-center gap-1 border-2 border-[#0a1f30] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#451a03]">
+                    <PixelUiIcon name="firework" size={11} />
+                    <span>投喂连击 ×{feedingCombo}</span>
+                  </span>
+                )}
+                <span className="px-plate !py-0.5 !text-[10px] shrink-0">
+                  <PixelUiIcon name="compass" size={12} />
+                  <span className="tabular-nums">已投喂 {pelletsEaten} 颗</span>
+                </span>
+              </div>
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-0.5">

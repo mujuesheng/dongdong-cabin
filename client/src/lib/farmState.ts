@@ -1127,3 +1127,126 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     events,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Crop Almanac & Seasonal ROI Telemetry (Pure, Node-testable helpers)
+// ---------------------------------------------------------------------------
+
+export type CropAlmanacRoiTier = '高回报' | '速生优选' | '稳健收益';
+
+export interface CropAlmanacMetrics {
+  cropId: string;
+  seedCost: number;
+  baseSell: number;
+  netProfit: number;
+  growMinutes: number;
+  profitPerHour: number;
+  roiTier: '高回报' | '速生优选' | '稳健收益';
+  seasonBonusLabel: string | null;
+}
+
+type AlmanacSeasonKey = 'spring' | 'summer' | 'autumn' | 'winter';
+
+const CROP_SEASON_BONUSES: Readonly<
+  Record<string, Readonly<Partial<Record<AlmanacSeasonKey, string>>>>
+> = {
+  sweet_strawberry: {
+    spring: '当季加成 · 春日鲜甜',
+    summer: '当季加成 · 盛夏蜜果',
+  },
+  crunchy_carrot: {
+    spring: '当季加成 · 春泥脆嫩',
+    autumn: '当季加成 · 秋实甘脆',
+  },
+  sunflower: {
+    summer: '当季加成 · 仲夏盛阳',
+  },
+  golden_pumpkin: {
+    autumn: '当季加成 · 金秋丰收',
+  },
+  moon_blueberry: {
+    winter: '当季加成 · 初雪星辉',
+  },
+  rainbow_radish: {
+    winter: '当季加成 · 冬霜灵根',
+  },
+};
+
+function normalizeAlmanacSeasonKey(season?: string): AlmanacSeasonKey | null {
+  if (typeof season !== 'string') return null;
+  const trimmed = season.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed === 'spring' || trimmed.includes('春')) return 'spring';
+  if (trimmed === 'summer' || trimmed.includes('夏')) return 'summer';
+  if (trimmed === 'autumn' || trimmed === 'fall' || trimmed.includes('秋')) return 'autumn';
+  if (trimmed === 'winter' || trimmed.includes('冬')) return 'winter';
+  return null;
+}
+
+function findFarmCropStrict(cropId: string): FarmCropDef | null {
+  if (typeof cropId !== 'string') return null;
+  const trimmed = cropId.trim();
+  if (!trimmed) return null;
+  const canonical = CROP_ID_ALIASES[trimmed] ?? trimmed;
+  return getFarmCropById(canonical) ?? null;
+}
+
+function resolveCropAlmanacRoiTier(
+  netProfit: number,
+  growMinutes: number,
+  profitPerHour: number
+): CropAlmanacRoiTier {
+  if (profitPerHour >= 2.5 || netProfit >= 20) return '高回报';
+  if (growMinutes <= 240) return '速生优选';
+  return '稳健收益';
+}
+
+/**
+ * Pure helper computing ROI & seasonal almanac telemetry for a single crop.
+ * Returns `null` when `cropId` does not match any known farm crop.
+ */
+export function computeCropAlmanacMetrics(
+  cropId: string,
+  currentSeason?: string
+): CropAlmanacMetrics | null {
+  const crop = findFarmCropStrict(cropId);
+  if (!crop) return null;
+
+  const seedCost = crop.seedCost;
+  const baseSell = crop.sellCoins;
+  const netProfit = baseSell - seedCost;
+  const growMs = getCropBatchDurationMs(crop, false);
+  const growMinutes = Math.max(1, Math.round(growMs / 60_000));
+  const profitPerHour = Number(((netProfit * 60) / growMinutes).toFixed(2));
+  const roiTier = resolveCropAlmanacRoiTier(netProfit, growMinutes, profitPerHour);
+
+  const seasonKey = normalizeAlmanacSeasonKey(currentSeason);
+  const seasonBonusLabel = seasonKey
+    ? (CROP_SEASON_BONUSES[crop.id]?.[seasonKey] ?? null)
+    : null;
+
+  return {
+    cropId: crop.id,
+    seedCost,
+    baseSell,
+    netProfit,
+    growMinutes,
+    profitPerHour,
+    roiTier,
+    seasonBonusLabel,
+  };
+}
+
+/**
+ * Pure helper returning Crop Almanac ROI metrics for all registered `FARM_CROPS`.
+ */
+export function getAllCropAlmanacMetrics(currentSeason?: string): CropAlmanacMetrics[] {
+  const results: CropAlmanacMetrics[] = [];
+  for (const crop of FARM_CROPS) {
+    const metrics = computeCropAlmanacMetrics(crop.id, currentSeason);
+    if (metrics) {
+      results.push(metrics);
+    }
+  }
+  return results;
+}

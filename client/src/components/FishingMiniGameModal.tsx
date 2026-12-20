@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FISH_SPECIES,
   TOWN_RARITY_META,
+  claimFishingMilestoneReward,
   getDailyFishingForecast,
+  getFishingMilestoneStatus,
   getTownHoneyCoins,
   loadTownMeta,
   recordFishCatch,
@@ -160,6 +162,7 @@ export function FishingMiniGameModal({
   const [isHoldingInput, setIsHoldingInput] = useState<boolean>(false);
   const [sessionCatches, setSessionCatches] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
+  const [milestoneNotice, setMilestoneNotice] = useState<string | null>(null);
 
   const dailyForecast = useMemo(() => {
     void open;
@@ -169,10 +172,12 @@ export function FishingMiniGameModal({
   const dailyForecastRef = useRef(dailyForecast);
   dailyForecastRef.current = dailyForecast;
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiParticlesRef = useRef<KoiParticle[]>([]);
   const holdingRef = useRef<boolean>(false);
   const timersRef = useRef<number[]>([]);
+  const milestoneNoticeTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const openRef = useRef<boolean>(open);
   openRef.current = open;
@@ -214,10 +219,15 @@ export function FishingMiniGameModal({
       setIsOverlapping(true);
       holdingRef.current = false;
       setIsHoldingInput(false);
+      setMilestoneNotice(null);
       koiParticlesRef.current = [];
     } else {
       clearAllTimers();
       stopLoop();
+      if (milestoneNoticeTimerRef.current !== null) {
+        window.clearTimeout(milestoneNoticeTimerRef.current);
+        milestoneNoticeTimerRef.current = null;
+      }
       holdingRef.current = false;
       setIsHoldingInput(false);
       koiParticlesRef.current = [];
@@ -229,6 +239,10 @@ export function FishingMiniGameModal({
     return () => {
       clearAllTimers();
       stopLoop();
+      if (milestoneNoticeTimerRef.current !== null) {
+        window.clearTimeout(milestoneNoticeTimerRef.current);
+        milestoneNoticeTimerRef.current = null;
+      }
     };
   }, [clearAllTimers, stopLoop]);
 
@@ -291,7 +305,7 @@ export function FishingMiniGameModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -300,6 +314,8 @@ export function FishingMiniGameModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        // Fullscreen-first Escape: allow GlobalModalFullscreenEnhancer to exit fullscreen first
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         e.preventDefault();
         handleClose();
         return;
@@ -1052,6 +1068,34 @@ export function FishingMiniGameModal({
     });
   }, [meta.caughtFish]);
 
+  const milestoneStatus = useMemo(
+    () => getFishingMilestoneStatus(meta),
+    [meta]
+  );
+
+  const handleClaimMilestone = useCallback((tierId: string) => {
+    const res = claimFishingMilestoneReward(tierId);
+    setMeta(res.meta);
+    setCoins(res.coinsTotal);
+    if (res.ok) {
+      soundEngine.playHeal();
+      const matched = milestoneStatus.milestones.find(
+        (entry) => entry.milestone.id === tierId
+      );
+      const titleLabel = matched?.milestone.badgeTitle ?? '图鉴里程碑';
+      setMilestoneNotice(`已领取「${titleLabel}」奖励 +${res.reward} 蜂蜜币！`);
+      if (milestoneNoticeTimerRef.current !== null) {
+        window.clearTimeout(milestoneNoticeTimerRef.current);
+      }
+      milestoneNoticeTimerRef.current = window.setTimeout(() => {
+        setMilestoneNotice(null);
+        milestoneNoticeTimerRef.current = null;
+      }, 3200);
+    } else {
+      soundEngine.playClick();
+    }
+  }, [milestoneStatus.milestones]);
+
   if (!open) return null;
 
   const progressColor =
@@ -1087,6 +1131,7 @@ export function FishingMiniGameModal({
       aria-label="绒溪鱼塘 · 像素垂钓挑战"
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-[820px] sm:max-h-[94dvh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1117,7 +1162,7 @@ export function FishingMiniGameModal({
             )}
             <div className="px-plate text-xs sm:text-sm">
               <PixelUiIcon name="honey" size={14} />
-              <span>{coins}</span>
+              <span className="tabular-nums">{coins}</span>
               <span className="hidden text-[10px] font-bold opacity-80 sm:inline">蜜罐币</span>
             </div>
             <button
@@ -1643,29 +1688,94 @@ export function FishingMiniGameModal({
                   </div>
                 )}
 
-                {/* Pond Codex Progress & Rarity Summary Card */}
-                <div className="px-card p-2.5">
-                  <div className="flex items-center justify-between text-xs font-black text-[var(--px-fg)]">
+                {/* Pond Codex Progress, Collection Milestones & Rarity Summary Card */}
+                <div className="px-card p-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-black text-[var(--px-fg)]">
                     <span className="flex items-center gap-1.5">
                       <PixelUiIcon name="trophy" size={14} />
-                      <span>鱼塘图鉴收集进度</span>
+                      <span className="tabular-nums">
+                        鱼种图鉴 {unlockedCount}/{FISH_SPECIES.length}
+                      </span>
+                      {milestoneStatus.highestUnlockedTitle && (
+                        <span className="border border-[#0369a1] bg-[#e0f2fe] px-1.5 py-0.5 text-[10px] font-black text-[#0c4a6e]">
+                          {milestoneStatus.highestUnlockedTitle}
+                        </span>
+                      )}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+                      <span className="border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#78350f]">
                         ★ 皇冠 {crownedSpeciesCount}/{FISH_SPECIES.length}
                       </span>
-                      <span className="px-plate text-[11px]">
-                        {unlockedCount} / {FISH_SPECIES.length} 种
-                      </span>
+                      {milestoneStatus.nextClaimable ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleClaimMilestone(milestoneStatus.nextClaimable!.milestone.id)
+                          }
+                          className="px-btn px-btn-accent !px-2 !py-0.5 !text-[10px] tabular-nums"
+                        >
+                          <PixelUiIcon name="honey" size={11} />
+                          <span>
+                            领取 +{milestoneStatus.nextClaimable.milestone.rewardCoins} 蜂蜜币
+                          </span>
+                        </button>
+                      ) : milestoneStatus.nextMilestone && !milestoneStatus.nextMilestone.claimed ? (
+                        <span className="border border-[var(--px-card-border)] bg-[var(--px-bg)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[var(--px-muted)]">
+                          下一档 {milestoneStatus.nextMilestone.targetCount} 种 · +
+                          {milestoneStatus.nextMilestone.milestone.rewardCoins}
+                        </span>
+                      ) : (
+                        <span className="border border-[#166534] bg-[#dcfce7] px-1.5 py-0.5 text-[10px] font-black text-[#14532d]">
+                          里程碑全领 ✓
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div className="px-bar mt-1.5 h-2.5 w-full">
+                  <div className="px-bar mt-1.5 h-2 w-full">
                     <div
                       className="px-bar-fill bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 transition-all duration-300"
                       style={{ width: `${(unlockedCount / FISH_SPECIES.length) * 100}%` }}
                     />
                   </div>
-                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {/* Compact 4-Tier Collection Milestone Strip */}
+                  <div className="mt-1.5 grid grid-cols-4 gap-1">
+                    {milestoneStatus.milestones.map((entry) => {
+                      const { milestone, claimed, claimable } = entry;
+                      return (
+                        <button
+                          key={milestone.id}
+                          type="button"
+                          disabled={!claimable}
+                          onClick={() => {
+                            if (claimable) handleClaimMilestone(milestone.id);
+                          }}
+                          title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜂蜜币）`}
+                          className={`flex items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black tabular-nums transition ${
+                            claimable
+                              ? 'cursor-pointer border-[#b45309] bg-[#fef08a] text-[#451a03] shadow-[inset_0_1px_0_#fffbeb] hover:brightness-105'
+                              : claimed
+                                ? 'cursor-default border-[#166534] bg-[#dcfce7] text-[#14532d]'
+                                : 'cursor-default border-[var(--px-card-border)] bg-[var(--px-bg)] text-[var(--px-muted)]'
+                          }`}
+                        >
+                          <span>{milestone.targetCount}种</span>
+                          <span>
+                            {claimable
+                              ? `领+${milestone.rewardCoins}`
+                              : claimed
+                                ? '已领 ✓'
+                                : `+${milestone.rewardCoins}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {milestoneNotice && (
+                    <div className="mt-1 border border-[#166534] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]">
+                      {milestoneNotice}
+                    </div>
+                  )}
+                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                     {rarityCounts.map(({ tier, owned, total }) => {
                       const rm = TOWN_RARITY_META[tier];
                       return (
@@ -1700,10 +1810,10 @@ export function FishingMiniGameModal({
               <div className="px-card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-black text-[var(--px-fg)]">
                   <PixelUiIcon name="books" size={16} />
-                  <span>
-                    绒溪鱼塘全图鉴：{unlockedCount} / {FISH_SPECIES.length}
+                  <span className="tabular-nums">
+                    鱼种图鉴 {unlockedCount}/{FISH_SPECIES.length}
                   </span>
-                  <span className="px-badge border-[#92400e] bg-[#fef08a] text-[11px] text-[#78350f]">
+                  <span className="px-badge border-[#92400e] bg-[#fef08a] text-[11px] tabular-nums text-[#78350f]">
                     <PixelUiIcon name="crown" size={11} />
                     <span>
                       ★ 皇冠 {crownedSpeciesCount}/{FISH_SPECIES.length}
@@ -1716,7 +1826,7 @@ export function FishingMiniGameModal({
                     return (
                       <span
                         key={tier}
-                        className="px-badge text-[11px]"
+                        className="px-badge text-[11px] tabular-nums"
                         style={{
                           backgroundColor: rm.bgColor,
                           borderColor: rm.borderColor,
@@ -1728,6 +1838,52 @@ export function FishingMiniGameModal({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Compact Collection Milestones Strip in Codex */}
+              <div className="px-card grid grid-cols-2 gap-1.5 p-2 sm:grid-cols-4">
+                {milestoneStatus.milestones.map((entry) => {
+                  const { milestone, currentCount, targetCount, claimed, claimable } = entry;
+                  return (
+                    <div
+                      key={milestone.id}
+                      className={`flex flex-col justify-between gap-1 border-2 px-2 py-1.5 ${
+                        claimable
+                          ? 'border-[#b45309] bg-[#fef9c3]'
+                          : claimed
+                            ? 'border-[#166534] bg-[#dcfce7]'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-bg)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px] font-black">
+                        <span className="truncate text-[var(--px-fg)]">{milestone.badgeTitle}</span>
+                        <span className="shrink-0 tabular-nums text-[var(--px-muted)]">
+                          {currentCount}/{targetCount}
+                        </span>
+                      </div>
+                      {claimable ? (
+                        <button
+                          type="button"
+                          onClick={() => handleClaimMilestone(milestone.id)}
+                          className="px-btn px-btn-accent w-full justify-center !py-0.5 !text-[10px] tabular-nums"
+                        >
+                          <PixelUiIcon name="honey" size={10} />
+                          <span>领取 +{milestone.rewardCoins}</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-between text-[10px] font-bold tabular-nums">
+                          <span className={claimed ? 'text-[#14532d]' : 'text-[var(--px-muted)]'}>
+                            {claimed ? '已领取 ✓' : `需 ${targetCount} 种`}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 font-black text-[#92400e]">
+                            <PixelUiIcon name="honey" size={10} />
+                            <span>+{milestone.rewardCoins}</span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Selected Fish Spotlight (when user clicks a caught fish) */}

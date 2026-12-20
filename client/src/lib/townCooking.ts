@@ -38,11 +38,35 @@ import {
 // ---------------------------------------------------------------------------
 
 export const COOKING_STORAGE_KEY = 'dongdong_cooking_v1';
+export const KITCHEN_MASTERY_STORAGE_KEY = 'dongdong_kitchen_mastery_v1';
 /** Daily cap for full retail-profit dish sales; extra sales refund ingredient cost + grant Chef XP. */
 export const DAILY_COOK_SELL_PROFIT_LIMIT = 8;
 
 export type CookGrade = 'perfect' | 'good' | 'ok';
 export type CookAction = 'sell' | 'giftPet' | 'feed' | 'pantry';
+export type DishMasteryStars = 1 | 2 | 3;
+
+export interface DishMasteryRecord {
+  readonly dishId: string;
+  readonly cookCount: number;
+  readonly bestStars: DishMasteryStars;
+  readonly lastCookedAt: number;
+}
+
+export type KitchenMasteryMap = Record<string, DishMasteryRecord>;
+
+export interface KitchenMasterySummary {
+  readonly discoveredDishes: number;
+  readonly threeStarDishes: number;
+  readonly totalDishes: number;
+  readonly totalCooked: number;
+}
+
+export interface RecordCookOutcomeOptions {
+  readonly usedFreshIngredient?: boolean;
+  readonly stars?: DishMasteryStars;
+  readonly skipMastery?: boolean;
+}
 
 export interface CookingRecipeDef {
   readonly id: string;
@@ -578,6 +602,137 @@ export function saveCookingState(state: CookingState): CookingState {
   return sanitized;
 }
 
+function getSafeLocalStorage(): Storage | null {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      return globalThis.localStorage;
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch {
+    // Ignore restricted/private storage access errors.
+  }
+  return null;
+}
+
+function sanitizeMasteryStars(value: unknown): DishMasteryStars {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
+  if (value >= 3) return 3;
+  if (value >= 2) return 2;
+  return 1;
+}
+
+function sanitizeKitchenMasteryMap(value: unknown): KitchenMasteryMap {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: KitchenMasteryMap = {};
+  for (const [key, rawEntry] of Object.entries(value as Record<string, unknown>)) {
+    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      continue;
+    }
+    const entry = rawEntry as Record<string, unknown>;
+    const dishId =
+      typeof entry.dishId === 'string' && entry.dishId.trim().length > 0
+        ? entry.dishId.trim()
+        : typeof key === 'string' && key.trim().length > 0
+          ? key.trim()
+          : '';
+    if (!dishId) continue;
+    const cookCount = toSafeNonNegInt(entry.cookCount, 0);
+    if (cookCount <= 0) continue;
+    const bestStars = sanitizeMasteryStars(entry.bestStars);
+    const lastCookedAt = toSafeNonNegInt(entry.lastCookedAt, 0);
+    out[dishId] = {
+      dishId,
+      cookCount,
+      bestStars,
+      lastCookedAt,
+    };
+  }
+  return out;
+}
+
+export function loadKitchenMastery(): KitchenMasteryMap {
+  try {
+    const storage = getSafeLocalStorage();
+    if (!storage) return {};
+    const raw = storage.getItem(KITCHEN_MASTERY_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeKitchenMasteryMap(parsed);
+  } catch {
+    return {};
+  }
+}
+
+export function saveKitchenMastery(mastery: KitchenMasteryMap): KitchenMasteryMap {
+  const sanitized = sanitizeKitchenMasteryMap(mastery);
+  try {
+    const storage = getSafeLocalStorage();
+    if (storage) {
+      storage.setItem(KITCHEN_MASTERY_STORAGE_KEY, JSON.stringify(sanitized));
+    }
+  } catch {
+    // Ignore quota or private-mode errors gracefully.
+  }
+  return sanitized;
+}
+
+export function recordDishCooked(
+  dishId: string,
+  stars: DishMasteryStars = 1,
+  now: number = Date.now()
+): KitchenMasteryMap {
+  const current = loadKitchenMastery();
+  const safeId = typeof dishId === 'string' ? dishId.trim() : '';
+  if (!safeId) return current;
+
+  const safeStars = sanitizeMasteryStars(stars);
+  const prev = current[safeId];
+  const nextRecord: DishMasteryRecord = {
+    dishId: safeId,
+    cookCount: (prev?.cookCount ?? 0) + 1,
+    bestStars: prev
+      ? (Math.max(prev.bestStars, safeStars) as DishMasteryStars)
+      : safeStars,
+    lastCookedAt: toSafeNonNegInt(now, Date.now()),
+  };
+
+  return saveKitchenMastery({
+    ...current,
+    [safeId]: nextRecord,
+  });
+}
+
+export function computeKitchenMasterySummary(
+  mastery?: KitchenMasteryMap
+): KitchenMasterySummary {
+  const map = mastery ?? loadKitchenMastery();
+  let discoveredDishes = 0;
+  let threeStarDishes = 0;
+  let totalCooked = 0;
+
+  for (const rec of Object.values(map)) {
+    if (!rec || rec.cookCount <= 0) continue;
+    discoveredDishes += 1;
+    totalCooked += rec.cookCount;
+    if (rec.bestStars >= 3) {
+      threeStarDishes += 1;
+    }
+  }
+
+  return {
+    discoveredDishes,
+    threeStarDishes,
+    totalDishes: COOKING_RECIPES.length,
+    totalCooked,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // 5. Lookups, Rewards & Outcome Recording
 // ---------------------------------------------------------------------------
@@ -724,7 +879,8 @@ export function refundCookingIngredients(
 export function recordCookOutcome(
   recipeId: string,
   grade: CookGrade,
-  action: CookAction
+  action: CookAction,
+  options?: RecordCookOutcomeOptions
 ): CookOutcomeResult {
   const currentState = loadCookingState();
   const prevChefTitle = getChefTitle(currentState.totalCooked);
@@ -757,6 +913,16 @@ export function recordCookOutcome(
   }
 
   const rewards = computeDishRewards(recipe, grade);
+  if (!options?.skipMastery) {
+    const masteryStars: DishMasteryStars =
+      options?.stars ??
+      (options?.usedFreshIngredient || grade === 'perfect'
+        ? 3
+        : grade === 'good'
+          ? 2
+          : 1);
+    recordDishCooked(recipe.id, masteryStars);
+  }
   const prevCookCount = currentState.cookedCounts[recipe.id] ?? 0;
   const prevPerfectCount = currentState.perfectCounts[recipe.id] ?? 0;
   const isFirstCook = prevCookCount === 0;

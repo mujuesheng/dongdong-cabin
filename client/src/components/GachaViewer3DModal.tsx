@@ -8,10 +8,14 @@ import {
   type CharacterSpecies,
 } from '../lib/character';
 import {
+  GACHA_DUPLICATE_REFUND_COINS,
   GACHA_ITEMS,
   GACHA_PITY_EPIC_THRESHOLD,
   GACHA_PITY_LEGENDARY_THRESHOLD,
   TOWN_RARITY_META,
+  claimGachaCollectionSetBonus,
+  getGachaCollectionSetStatus,
+  getTownHoneyCoins,
   loadTownMeta,
   type GachaItemDef,
   type RarityTier,
@@ -1727,12 +1731,15 @@ export function GachaViewer3DModal({
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const [ownedOnly, setOwnedOnly] = useState<boolean>(false);
   const [townMeta, setTownMeta] = useState<TownMetaState>(() => loadTownMeta());
+  const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
+  const [setBonusToast, setSetBonusToast] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const gachaOwned = townMeta.gachaOwned;
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const setBonusToastTimerRef = useRef<number | null>(null);
   const autoSpinRef = useRef<boolean>(autoSpin);
   const studioRef = useRef<StudioPresetId>(studioId);
   const onCloseRef = useRef(onClose);
@@ -1783,10 +1790,12 @@ export function GachaViewer3DModal({
     orb.targetDistance = HERO_CAMERA_DISTANCE;
   }, []);
 
-  // Sync initial selection & refresh owned/pity state whenever modal opens
+  // Sync initial selection & refresh owned/pity/coin state whenever modal opens
   useEffect(() => {
     if (!open) return;
     setTownMeta(loadTownMeta());
+    setHoneyCoins(getTownHoneyCoins());
+    setSetBonusToast(null);
     setSelectedId(initialItemId || 'avatar');
     orbitRef.current.yaw = HERO_CAMERA_YAW;
     orbitRef.current.targetYaw = HERO_CAMERA_YAW;
@@ -1797,10 +1806,27 @@ export function GachaViewer3DModal({
 
     const onStorage = () => {
       setTownMeta(loadTownMeta());
+      setHoneyCoins(getTownHoneyCoins());
+    };
+    const onCoinsChanged = () => {
+      setHoneyCoins(getTownHoneyCoins());
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    };
   }, [open, initialItemId]);
+
+  useEffect(() => {
+    return () => {
+      if (setBonusToastTimerRef.current !== null) {
+        window.clearTimeout(setBonusToastTimerRef.current);
+        setBonusToastTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Keyboard shortcuts: Fullscreen-first Escape + R to reset camera view
   useEffect(() => {
@@ -1897,6 +1923,35 @@ export function GachaViewer3DModal({
   const speciesMeta = useMemo(
     () => SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0],
     [character.species]
+  );
+
+  const collectionSetStatus = useMemo(
+    () => getGachaCollectionSetStatus(townMeta),
+    [townMeta]
+  );
+
+  const handleClaimSetBonus = useCallback(
+    (setId: string) => {
+      const res = claimGachaCollectionSetBonus(setId);
+      setTownMeta(res.meta);
+      setHoneyCoins(res.coinsTotal);
+      if (res.ok) {
+        soundEngine.playHeal();
+        const matched = collectionSetStatus.sets.find((s) => s.set.id === setId);
+        const title = matched?.set.title ?? '主题套装';
+        setSetBonusToast(`已领取「${title}」集齐奖励 +${res.reward} 蜂蜜币！`);
+        if (setBonusToastTimerRef.current !== null) {
+          window.clearTimeout(setBonusToastTimerRef.current);
+        }
+        setBonusToastTimerRef.current = window.setTimeout(() => {
+          setSetBonusToast(null);
+          setBonusToastTimerRef.current = null;
+        }, 3200);
+      } else {
+        soundEngine.playClick();
+      }
+    },
+    [collectionSetStatus.sets]
   );
 
   // Swap active 3D figurine cleanly whenever selection/character/ownership changes
@@ -2409,8 +2464,14 @@ export function GachaViewer3DModal({
 
           <div className="flex shrink-0 items-center gap-2">
             <span className="px-plate hidden shrink-0 whitespace-nowrap sm:inline-flex">
+              <PixelUiIcon name="honey" size={14} />
+              <span className="tabular-nums">{honeyCoins.toLocaleString()}</span>
+            </span>
+            <span className="px-plate hidden shrink-0 whitespace-nowrap sm:inline-flex">
               <PixelUiIcon name="treasure" size={14} />
-              <span>已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}</span>
+              <span className="tabular-nums">
+                已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}
+              </span>
             </span>
             <button
               type="button"
@@ -2525,9 +2586,110 @@ export function GachaViewer3DModal({
                 </div>
               )}
 
+              {/* Claimed Set Bonus Floating Toast */}
+              {setBonusToast && (
+                <div className="pointer-events-none absolute right-2.5 bottom-2 z-20 border-2 border-amber-300 bg-[#2b1f47]/95 px-3 py-1 text-xs font-black text-amber-100 shadow-[3px_3px_0_#090714]">
+                  {setBonusToast}
+                </div>
+              )}
+
               {/* Bottom-left Interaction Hint */}
               <div className="pointer-events-none absolute bottom-2 left-2.5 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
                 拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放 · R 重置视角
+              </div>
+            </div>
+
+            {/* Curated Themed Figurine Collection Sets Compact Strip */}
+            <div
+              className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#141020] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2"
+              aria-label="手办主题图鉴套装"
+            >
+              <div className="flex items-center justify-between gap-2 text-[10px] font-black">
+                <span className="inline-flex items-center gap-1.5 text-amber-200">
+                  <PixelUiIcon name="trophy" size={12} />
+                  <span>手办主题图鉴套装</span>
+                  <span className="font-bold tabular-nums text-stone-300">
+                    {collectionSetStatus.completedCount}/{collectionSetStatus.totalSets} 齐套
+                  </span>
+                </span>
+                {collectionSetStatus.claimableCount > 0 ? (
+                  <span className="border border-amber-300 bg-amber-950/85 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-amber-200">
+                    可领 {collectionSetStatus.claimableCount} 组套装赏金
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold text-stone-400">
+                    集齐主题手办可领蜂蜜币赏金
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {collectionSetStatus.sets.map((entry) => {
+                  const { set, ownedCount, totalCount, claimed, claimable } = entry;
+                  const pct =
+                    totalCount > 0 ? Math.min(100, Math.round((ownedCount / totalCount) * 100)) : 0;
+                  const focusTargetId =
+                    set.itemIds.find((id) => (gachaOwned[id] ?? 0) > 0) ?? set.itemIds[0];
+
+                  return (
+                    <div
+                      key={set.id}
+                      onClick={() => {
+                        if (focusTargetId) {
+                          soundEngine.playClick();
+                          setSelectedId(focusTargetId);
+                        }
+                      }}
+                      title={`${set.title}：${set.subtitle}`}
+                      className={`flex cursor-pointer flex-col justify-between gap-1 border-2 px-2 py-1 transition ${
+                        claimable
+                          ? 'border-amber-300 bg-[#2a1f3f] shadow-[inset_0_1px_0_rgba(253,224,71,0.3)]'
+                          : claimed
+                            ? 'border-emerald-500/70 bg-[#132620]'
+                            : 'border-[var(--px-ink)] bg-[#1c172b] hover:border-[#6f5ca3]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px] leading-tight">
+                        <span className="truncate font-black text-stone-100">{set.title}</span>
+                        <span className="shrink-0 font-black tabular-nums text-amber-200">
+                          {ownedCount}/{totalCount}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden border border-black/70 bg-[#090714]">
+                        <div
+                          className="h-full transition-all duration-300"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: claimed ? '#34d399' : set.accentColor,
+                          }}
+                        />
+                      </div>
+                      {claimable ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClaimSetBonus(set.id);
+                          }}
+                          className="px-btn px-btn-accent w-full justify-center !px-1 !py-0.5 !text-[10px] tabular-nums"
+                        >
+                          <PixelUiIcon name="honey" size={10} />
+                          <span>+{set.rewardCoins} 蜂蜜币</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-between text-[9px] font-bold leading-none tabular-nums">
+                          <span className={claimed ? 'text-emerald-300' : 'text-stone-400'}>
+                            {claimed ? '已领 ✓' : '集齐奖励'}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
+                            <PixelUiIcon name="honey" size={9} />
+                            <span>+{set.rewardCoins} 蜂蜜币</span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -2578,22 +2740,30 @@ export function GachaViewer3DModal({
                         </span>
                       )}
                     </div>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-bold ${
-                        isLocked
-                          ? 'border-stone-600 bg-stone-900 text-stone-300'
-                          : 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200'
-                      }`}
-                    >
-                      {isLocked ? (
-                        <span>未解锁</span>
-                      ) : (
-                        <>
-                          <PixelUiIcon name="check" size={12} />
-                          <span>已拥有 ×{activeOwnedCount}</span>
-                        </>
-                      )}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-400/50 bg-amber-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-200">
+                        <PixelUiIcon name="honey" size={10} />
+                        <span>
+                          重复自动返还 +{GACHA_DUPLICATE_REFUND_COINS[activeItem.rarity]}
+                        </span>
+                      </span>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                          isLocked
+                            ? 'border-stone-600 bg-stone-900 text-stone-300'
+                            : 'border-emerald-400/70 bg-emerald-950/80 text-emerald-200'
+                        }`}
+                      >
+                        {isLocked ? (
+                          <span>未解锁</span>
+                        ) : (
+                          <>
+                            <PixelUiIcon name="check" size={12} />
+                            <span>已拥有 ×{activeOwnedCount}</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
                   </div>
                   <p className="mt-1 line-clamp-1 text-xs text-stone-300">
                     {isLocked
@@ -2653,13 +2823,13 @@ export function GachaViewer3DModal({
                     <PixelUiIcon name="fortune" size={12} />
                     <span>保底进度</span>
                   </span>
-                  <span className="text-stone-400">累计 {townMeta.gachaSpins} 抽</span>
+                  <span className="tabular-nums text-stone-400">累计 {townMeta.gachaSpins} 抽</span>
                 </div>
 
                 {/* Epic Pity Row */}
                 <div className="mt-1 space-y-1">
                   <div>
-                    <div className="flex items-center justify-between text-[10px] leading-tight">
+                    <div className="flex items-center justify-between text-[10px] leading-tight tabular-nums">
                       <span className="font-bold text-purple-300">
                         史诗 {pityStats.epicCount}/{GACHA_PITY_EPIC_THRESHOLD}
                       </span>
@@ -2683,7 +2853,7 @@ export function GachaViewer3DModal({
 
                   {/* Legendary Pity Row */}
                   <div>
-                    <div className="flex items-center justify-between text-[10px] leading-tight">
+                    <div className="flex items-center justify-between text-[10px] leading-tight tabular-nums">
                       <span className="font-bold text-amber-300">
                         传说 {pityStats.legendaryCount}/{GACHA_PITY_LEGENDARY_THRESHOLD}
                       </span>
@@ -2704,6 +2874,17 @@ export function GachaViewer3DModal({
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Duplicate Auto-Refund Indicator */}
+                <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[#3b2f5c] pt-1 text-[9px] font-bold tabular-nums">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-amber-200">
+                    <PixelUiIcon name="honey" size={10} />
+                    <span>重复自动返还</span>
+                  </span>
+                  <span className="truncate text-stone-300">
+                    普+{GACHA_DUPLICATE_REFUND_COINS.common} · 稀+{GACHA_DUPLICATE_REFUND_COINS.rare} · 史+{GACHA_DUPLICATE_REFUND_COINS.epic} · 传+{GACHA_DUPLICATE_REFUND_COINS.legendary}
+                  </span>
                 </div>
               </div>
 
@@ -2759,7 +2940,7 @@ export function GachaViewer3DModal({
 
               {/* Subtle Filter Count + Owned-Only Toggle Strip */}
               <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10px]">
-                <span className="truncate font-bold text-stone-300">
+                <span className="truncate font-bold tabular-nums text-stone-300">
                   显示 {filteredItems.length} 件 · 已拥有 {rarityStats[rarityFilter].owned}/
                   {rarityStats[rarityFilter].total}
                 </span>
@@ -2842,7 +3023,7 @@ export function GachaViewer3DModal({
                       </div>
                       <div className="shrink-0">
                         {owned ? (
-                          <span className="border border-emerald-400/60 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                          <span className="border border-emerald-400/60 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-emerald-200">
                             ×{count}
                           </span>
                         ) : (

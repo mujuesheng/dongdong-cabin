@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
@@ -22,17 +22,22 @@ import {
   COOK_GRADE_META,
   DAILY_COOK_SELL_PROFIT_LIMIT,
   computeDishRewards,
+  computeKitchenMasterySummary,
   getChefTitle,
   getCookingRecipeById,
   getTodayCookSellStatus,
   loadCookingState,
+  loadKitchenMastery,
   recordCookOutcome,
+  recordDishCooked,
   refundCookingIngredients,
   startCookingRecipe,
   type CookAction,
   type CookGrade,
   type CookingRecipeDef,
   type CookingState,
+  type DishMasteryStars,
+  type KitchenMasteryMap,
 } from '../lib/townCooking';
 import {
   FRIEND_BOND_CHANGED_EVENT,
@@ -62,6 +67,7 @@ export interface PixelKitchenModalProps {
 
 type KitchenPhase = 'idle' | 'cooking' | 'cooked';
 type RarityFilter = 'all' | RarityTier;
+type MasteryFilter = 'all' | 'freshFree' | 'threeStar' | 'uncooked';
 
 interface KitchenParticle {
   x: number;
@@ -593,6 +599,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [cookingState, setCookingState] = useState<CookingState>(() =>
     loadCookingState()
   );
+  const [masteryMap, setMasteryMap] = useState<KitchenMasteryMap>(() =>
+    loadKitchenMastery()
+  );
   const [farmSave, setFarmSave] = useState<FarmSaveState>(() =>
     loadFarmSave()
   );
@@ -607,6 +616,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     COOKING_RECIPES[0].id
   );
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
+  const [masteryFilter, setMasteryFilter] = useState<MasteryFilter>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [phase, setPhase] = useState<KitchenPhase>('idle');
   const [lockedGrade, setLockedGrade] = useState<CookGrade | null>(null);
   const [ramianLv5Active, setRamianLv5Active] = useState<boolean>(
@@ -625,6 +636,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [giftingRecipeId, setGiftingRecipeId] = useState<string | null>(null);
   const [toast, setToast] = useState<KitchenToast | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
   const lockedGradeRef = useRef<CookGrade | null>(null);
@@ -742,6 +754,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     if (!open) return;
     const syncAll = () => {
       setCookingState(loadCookingState());
+      setMasteryMap(loadKitchenMastery());
       setFarmSave(loadFarmSave());
       setTownMeta(loadTownMeta());
       setCoins(getTownHoneyCoins());
@@ -908,17 +921,27 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       if (phaseRef.current !== 'cooked' || !lockedGradeRef.current) return;
       const grade = lockedGradeRef.current;
       const recipe = recipeRef.current;
-      const outcome = recordCookOutcome(recipe.id, grade, action);
+      const wasFreshIngredient =
+        usedFreshFishRef.current || usedFreshCropRef.current;
+      const masteryStars: DishMasteryStars =
+        wasFreshIngredient || grade === 'perfect'
+          ? 3
+          : grade === 'good'
+            ? 2
+            : 1;
+      const outcome = recordCookOutcome(recipe.id, grade, action, {
+        skipMastery: true,
+      });
 
       if (!outcome.ok) return;
 
+      const nextMastery = recordDishCooked(recipe.id, masteryStars);
+      setMasteryMap(nextMastery);
       setCookingState(outcome.state);
       setCoins(outcome.coinsTotal);
       if (outcome.petLevelInfo) {
         setPetLevelInfo(outcome.petLevelInfo);
       }
-      const wasFreshIngredient =
-        usedFreshFishRef.current || usedFreshCropRef.current;
       setPhase('idle');
       setLockedGrade(null);
       setRamianUpgradedLastCook(false);
@@ -1047,12 +1070,36 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     [showToast]
   );
 
-  // Keyboard shortcuts: Escape closes modal; Space / Enter locks fire heat during active cooking or starts cook on idle
+  // Keyboard shortcuts: Escape exits fullscreen first, then closes modal; Space / Enter locks fire heat or starts cook
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const active = document.activeElement as HTMLElement | null;
+        if (
+          active &&
+          (active.tagName === 'INPUT' ||
+            active.tagName === 'TEXTAREA' ||
+            active.tagName === 'SELECT' ||
+            active.isContentEditable)
+        ) {
+          e.preventDefault();
+          active.blur();
+          return;
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn =
+            modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          return;
+        }
         e.preventDefault();
+        e.stopPropagation();
         handleClose();
         return;
       }
@@ -1231,9 +1278,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     [cookingState.totalCooked]
   );
 
-  const uniqueCookedCount = useMemo(
-    () => Object.keys(cookingState.cookedCounts).length,
-    [cookingState.cookedCounts]
+  const masterySummary = useMemo(
+    () => computeKitchenMasterySummary(masteryMap),
+    [masteryMap]
   );
 
   const ripePlotCount = useMemo(
@@ -1251,10 +1298,57 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     [pantryDishes]
   );
 
+  const masteryFilterCounts = useMemo(() => {
+    let freshFree = 0;
+    let threeStar = 0;
+    let uncooked = 0;
+    for (const r of COOKING_RECIPES) {
+      const isSeafood = isSeafoodRecipe(r.id);
+      const isFreshReady =
+        (isSeafood && freshFishStock > 0) ||
+        (!isSeafood && isFarmProduceRecipe(r.id) && freshCropStock > 0);
+      if (isFreshReady) freshFree += 1;
+      const rec = masteryMap[r.id];
+      if ((rec?.bestStars ?? 0) >= 3) threeStar += 1;
+      if ((rec?.cookCount ?? 0) === 0) uncooked += 1;
+    }
+    return {
+      all: COOKING_RECIPES.length,
+      freshFree,
+      threeStar,
+      uncooked,
+    };
+  }, [freshFishStock, freshCropStock, masteryMap]);
+
   const filteredRecipes = useMemo(() => {
-    if (rarityFilter === 'all') return COOKING_RECIPES;
-    return COOKING_RECIPES.filter((r) => r.rarity === rarityFilter);
-  }, [rarityFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return COOKING_RECIPES.filter((r) => {
+      if (rarityFilter !== 'all' && r.rarity !== rarityFilter) return false;
+      if (masteryFilter === 'freshFree') {
+        const isSeafood = isSeafoodRecipe(r.id);
+        const isFreshReady =
+          (isSeafood && freshFishStock > 0) ||
+          (!isSeafood && isFarmProduceRecipe(r.id) && freshCropStock > 0);
+        if (!isFreshReady) return false;
+      } else if (masteryFilter === 'threeStar') {
+        if ((masteryMap[r.id]?.bestStars ?? 0) < 3) return false;
+      } else if (masteryFilter === 'uncooked') {
+        if ((masteryMap[r.id]?.cookCount ?? 0) > 0) return false;
+      }
+      if (q) {
+        const hay = `${r.name} ${r.ingredientsLabel} ${r.desc}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [
+    rarityFilter,
+    masteryFilter,
+    searchQuery,
+    freshFishStock,
+    freshCropStock,
+    masteryMap,
+  ]);
 
   const activeRewards = useMemo(() => {
     if (!lockedGrade) return null;
@@ -1309,6 +1403,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       aria-label={EDITION.isPureGame ? '福瑞小镇·治愈像素烹饪厨房' : '东东小镇·治愈像素烹饪厨房'}
     >
       <div
+        ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1332,8 +1427,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               <PixelUiIcon name="crown" size={11} />
               <span>{chefTitle.title}</span>
             </span>
-            <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] tabular-nums md:inline-flex">
-              菜谱 {uniqueCookedCount}/{COOKING_RECIPES.length}
+            <span
+              className="px-plate hidden shrink-0 !py-0.5 text-[11px] tabular-nums md:inline-flex"
+              title={`累计烹饪 ${masterySummary.totalCooked} 次`}
+            >
+              <PixelUiIcon name="star" size={11} />
+              <span>
+                厨艺精通 {masterySummary.discoveredDishes}/{masterySummary.totalDishes} · 三星{' '}
+                {masterySummary.threeStarDishes} 道
+              </span>
             </span>
           </div>
 
@@ -1395,7 +1497,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 font-black text-[#78350f]">
+            <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 font-black tabular-nums text-[#78350f]">
               <PixelUiIcon name="coin" size={11} />
               <span>今日摆摊余 {sellStatus.remainingToday}/{sellStatus.limit}</span>
             </span>
@@ -1465,7 +1567,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
                 <PixelUiIcon name="book" size={15} />
-                <span>暖炉料理图鉴 ({COOKING_RECIPES.length} 道)</span>
+                <span className="tabular-nums">
+                  暖炉料理图鉴 ({filteredRecipes.length}/{COOKING_RECIPES.length})
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-1">
@@ -1498,13 +1602,94 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
             </div>
 
+            {/* Compact Recipe Search + Mastery Filter Pills */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { id: 'all', label: '全部食谱', count: masteryFilterCounts.all },
+                    { id: 'freshFree', label: '可鲜摘零币', count: masteryFilterCounts.freshFree },
+                    { id: 'threeStar', label: '已三星', count: masteryFilterCounts.threeStar },
+                    { id: 'uncooked', label: '未烹饪', count: masteryFilterCounts.uncooked },
+                  ] as const
+                ).map((pill) => {
+                  const active = masteryFilter === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      data-kitchen-control="true"
+                      data-active={active}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setMasteryFilter(pill.id);
+                      }}
+                      className="px-tab inline-flex items-center gap-1 !px-2 !py-0.5 !text-[10px]"
+                    >
+                      <span>{pill.label}</span>
+                      <span className="tabular-nums opacity-80">{pill.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative flex items-center">
+                <Search className="pointer-events-none absolute left-1.5 h-3 w-3 text-[#754a26]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜菜名/配料..."
+                  aria-label="搜索食谱"
+                  className="h-6 w-32 border-2 border-[#2a170b] bg-[#fffdf7] pl-5 pr-5 text-[11px] font-bold text-[#3b210e] placeholder:text-[#a1784e] focus:bg-white focus:outline-none sm:w-36"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    data-kitchen-control="true"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="清空食谱搜索"
+                    className="absolute right-1 text-[11px] font-black leading-none text-[#754a26] hover:text-[#3b210e]"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Scrollable Recipe Grid */}
             <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
-              {filteredRecipes.map((recipe) => {
+              {filteredRecipes.length === 0 ? (
+                <div className="px-card col-span-full flex flex-col items-center justify-center gap-2 p-5 text-center">
+                  <div className="text-xs font-black text-[#3b210e]">
+                    暂无符合当前筛选条件的食谱
+                  </div>
+                  <div className="text-[11px] font-bold text-[#754a26]">
+                    {masteryFilter === 'freshFree'
+                      ? '收获农场熟作物或池塘钓鱼补充库存后，即可解锁鲜摘零币下锅。'
+                      : '尝试切换筛选标签或清空关键词查看全部 12 道暖炉料理。'}
+                  </div>
+                  <button
+                    type="button"
+                    data-kitchen-control="true"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setRarityFilter('all');
+                      setMasteryFilter('all');
+                      setSearchQuery('');
+                    }}
+                    className="px-btn !px-3 !py-1 !text-[11px]"
+                  >
+                    重置筛选
+                  </button>
+                </div>
+              ) : (
+                filteredRecipes.map((recipe) => {
                 const isSelected = recipe.id === selectedRecipe.id;
                 const rarityMeta = TOWN_RARITY_META[recipe.rarity];
-                const cookedCount = cookingState.cookedCounts[recipe.id] ?? 0;
-                const perfectCount = cookingState.perfectCounts[recipe.id] ?? 0;
+                const dishMastery = masteryMap[recipe.id];
+                const cookedCount = dishMastery?.cookCount ?? 0;
+                const bestStars = dishMastery?.bestStars ?? 0;
                 const maxSell = Math.round(recipe.baseSellCoins * 1.45);
                 const baseProfit = recipe.baseSellCoins - recipe.ingredientCost;
                 const locked = phase !== 'idle';
@@ -1590,7 +1775,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       </div>
                     )}
 
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1 text-[10px] font-bold">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1 text-[10px] font-bold tabular-nums">
                       <span
                         className={`inline-flex items-center gap-0.5 ${
                           freeSeafoodReady
@@ -1619,31 +1804,40 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     </div>
 
                     <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
-                      <span className="inline-flex items-center gap-0.5 font-bold text-[#be185d]">
+                      <span className="inline-flex items-center gap-0.5 font-bold tabular-nums text-[#be185d]">
                         <PixelUiIcon name="paw" size={10} />
                         <span>萌宠 +{recipe.petXp}~{Math.round(recipe.petXp * 1.4)}</span>
                       </span>
                       <div className="flex items-center gap-1">
+                        {bestStars > 0 && (
+                          <span
+                            className={`border px-1 py-0.2 font-black tracking-tight ${
+                              bestStars >= 3
+                                ? 'border-[#b45309] bg-[#fef08a] text-[#92400e]'
+                                : bestStars === 2
+                                  ? 'border-[#c2410c] bg-[#ffedd5] text-[#9a3412]'
+                                  : 'border-[#64748b] bg-[#f1f5f9] text-[#334155]'
+                            }`}
+                            title={`最高星级：${bestStars} 星`}
+                          >
+                            {'★'.repeat(bestStars)}
+                          </span>
+                        )}
                         {cookedCount > 0 ? (
-                          <span className="border border-[#2a170b] bg-[#fde68a] px-1 py-0.2 font-black text-[#451a03]">
-                            已做 ×{cookedCount}
+                          <span className="border border-[#2a170b] bg-[#fde68a] px-1 py-0.2 font-black tabular-nums text-[#451a03]">
+                            已烹 {cookedCount} 次
                           </span>
                         ) : (
                           <span className="border border-[#ba8447] bg-[#f3e5cc] px-1 py-0.2 font-bold text-[#754a26]">
-                            未制作
-                          </span>
-                        )}
-                        {perfectCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fef08a] px-1 py-0.2 font-black text-[#854d0e]">
-                            <span>★</span>
-                            <span>×{perfectCount}</span>
+                            未烹饪
                           </span>
                         )}
                       </div>
                     </div>
                   </button>
                 );
-              })}
+              })
+              )}
             </div>
 
             {/* Pinned Compact Cooked Dish Pantry (Always visible: 设为地牢便当 + 赠给亲友) */}

@@ -812,7 +812,11 @@ export interface TownMetaState {
   fishRecordSizes?: Record<string, number>;
   /** Count of Crown Giant catches per fish species ID. */
   fishCrownCounts?: Record<string, number>;
+  /** Claimed fishing species-collection milestone tier IDs. */
+  claimedFishingMilestones?: string[];
   gachaOwned: Record<string, number>;
+  /** Claimed gachapon themed collection set IDs. */
+  claimedGachaSets?: string[];
   discoveredStars: string[];
   farmHarvests: number;
   hotSpringSoaks: number;
@@ -827,7 +831,9 @@ export const DEFAULT_TOWN_META: Readonly<TownMetaState> = {
   caughtFish: {},
   fishRecordSizes: {},
   fishCrownCounts: {},
+  claimedFishingMilestones: [],
   gachaOwned: {},
+  claimedGachaSets: [],
   discoveredStars: [],
   farmHarvests: 0,
   hotSpringSoaks: 0,
@@ -882,7 +888,9 @@ export function loadTownMeta(): TownMetaState {
     caughtFish: {},
     fishRecordSizes: {},
     fishCrownCounts: {},
+    claimedFishingMilestones: [],
     gachaOwned: {},
+    claimedGachaSets: [],
     discoveredStars: [],
     farmHarvests: 0,
     hotSpringSoaks: 0,
@@ -907,7 +915,9 @@ export function loadTownMeta(): TownMetaState {
       caughtFish: sanitizeCountMap(obj.caughtFish),
       fishRecordSizes: sanitizeSizeMap(obj.fishRecordSizes),
       fishCrownCounts: sanitizeCountMap(obj.fishCrownCounts),
+      claimedFishingMilestones: sanitizeStringList(obj.claimedFishingMilestones),
       gachaOwned: sanitizeCountMap(obj.gachaOwned),
+      claimedGachaSets: sanitizeStringList(obj.claimedGachaSets),
       discoveredStars: sanitizeStringList(obj.discoveredStars),
       farmHarvests: toSafeNonNegInt(obj.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(obj.hotSpringSoaks, 0),
@@ -927,7 +937,9 @@ export function saveTownMeta(meta: TownMetaState): void {
       caughtFish: sanitizeCountMap(meta.caughtFish),
       fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes),
       fishCrownCounts: sanitizeCountMap(meta.fishCrownCounts),
+      claimedFishingMilestones: sanitizeStringList(meta.claimedFishingMilestones),
       gachaOwned: sanitizeCountMap(meta.gachaOwned),
+      claimedGachaSets: sanitizeStringList(meta.claimedGachaSets),
       discoveredStars: sanitizeStringList(meta.discoveredStars),
       farmHarvests: toSafeNonNegInt(meta.farmHarvests, 0),
       hotSpringSoaks: toSafeNonNegInt(meta.hotSpringSoaks, 0),
@@ -1674,5 +1686,360 @@ export function recordFarmHarvest(cropId?: string, bonusCoins = 0): FarmHarvestR
     crop,
     coinsEarned,
     coinsTotal,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 9. Fishing Collection Milestones & Gachapon Themed Collection Sets
+// ---------------------------------------------------------------------------
+
+export interface FishingMilestoneDef {
+  readonly id: string;
+  readonly targetCount: number;
+  readonly rewardCoins: number;
+  readonly badgeTitle: string;
+  readonly desc: string;
+}
+
+export const FISHING_COLLECTION_MILESTONES: readonly FishingMilestoneDef[] = [
+  {
+    id: 'fish_milestone_4',
+    targetCount: Math.min(4, FISH_SPECIES.length),
+    rewardCoins: 30,
+    badgeTitle: '溪畔见习钓手',
+    desc: '累计解锁 4 种绒溪鱼类图鉴',
+  },
+  {
+    id: 'fish_milestone_8',
+    targetCount: Math.min(8, FISH_SPECIES.length),
+    rewardCoins: 60,
+    badgeTitle: '清波赏鳞达人',
+    desc: '累计解锁 8 种绒溪鱼类图鉴',
+  },
+  {
+    id: 'fish_milestone_12',
+    targetCount: Math.min(12, FISH_SPECIES.length),
+    rewardCoins: 100,
+    badgeTitle: '绒溪秘境钓师',
+    desc: '累计解锁 12 种绒溪鱼类图鉴',
+  },
+  {
+    id: 'fish_milestone_16',
+    targetCount: Math.min(16, FISH_SPECIES.length),
+    rewardCoins: 180,
+    badgeTitle: '星穹全图鉴宗师',
+    desc: '集齐全部绒溪鱼类图鉴',
+  },
+] as const;
+
+export interface FishingMilestoneStatusEntry {
+  readonly milestone: FishingMilestoneDef;
+  readonly currentCount: number;
+  readonly targetCount: number;
+  readonly unlocked: boolean;
+  readonly claimed: boolean;
+  readonly claimable: boolean;
+}
+
+export interface FishingMilestoneStatusSummary {
+  readonly caughtUniqueCount: number;
+  readonly totalSpeciesCount: number;
+  readonly milestones: readonly FishingMilestoneStatusEntry[];
+  readonly claimableCount: number;
+  readonly nextClaimable: FishingMilestoneStatusEntry | null;
+  readonly nextMilestone: FishingMilestoneStatusEntry | null;
+  readonly highestUnlockedTitle: string | null;
+}
+
+export interface ClaimMilestoneRewardResult {
+  readonly ok: boolean;
+  readonly reward: number;
+  readonly coinsTotal: number;
+  readonly meta: TownMetaState;
+  readonly reason?: string;
+}
+
+/**
+ * Evaluates unique caught fish species progress against all 4 Fishing Collection Milestones.
+ */
+export function getFishingMilestoneStatus(
+  metaOverride?: TownMetaState
+): FishingMilestoneStatusSummary {
+  const meta = metaOverride ?? loadTownMeta();
+  const caughtUniqueCount = FISH_SPECIES.filter(
+    (f) => (meta.caughtFish[f.id] ?? 0) > 0
+  ).length;
+  const claimedSet = new Set(meta.claimedFishingMilestones ?? []);
+
+  const milestones: FishingMilestoneStatusEntry[] = FISHING_COLLECTION_MILESTONES.map(
+    (milestone) => {
+      const unlocked = caughtUniqueCount >= milestone.targetCount;
+      const claimed = claimedSet.has(milestone.id);
+      return {
+        milestone,
+        currentCount: Math.min(caughtUniqueCount, milestone.targetCount),
+        targetCount: milestone.targetCount,
+        unlocked,
+        claimed,
+        claimable: unlocked && !claimed,
+      };
+    }
+  );
+
+  const claimableList = milestones.filter((m) => m.claimable);
+  const nextClaimable = claimableList[0] ?? null;
+  const nextMilestone =
+    milestones.find((m) => !m.claimed) ??
+    milestones[milestones.length - 1] ??
+    null;
+
+  let highestUnlockedTitle: string | null = null;
+  for (const entry of milestones) {
+    if (entry.unlocked) {
+      highestUnlockedTitle = entry.milestone.badgeTitle;
+    }
+  }
+
+  return {
+    caughtUniqueCount,
+    totalSpeciesCount: FISH_SPECIES.length,
+    milestones,
+    claimableCount: claimableList.length,
+    nextClaimable,
+    nextMilestone,
+    highestUnlockedTitle,
+  };
+}
+
+/**
+ * Idempotently claims a completed Fishing Collection Milestone Honey Coin reward once.
+ */
+export function claimFishingMilestoneReward(
+  tierId: string
+): ClaimMilestoneRewardResult {
+  const meta = loadTownMeta();
+  const milestone = FISHING_COLLECTION_MILESTONES.find((m) => m.id === tierId);
+  if (!milestone) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: '未找到对应的鱼种图鉴里程碑档位',
+    };
+  }
+
+  const prevClaimed = meta.claimedFishingMilestones ?? [];
+  if (prevClaimed.includes(tierId)) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: '该档位里程碑奖励已领取',
+    };
+  }
+
+  const caughtUniqueCount = FISH_SPECIES.filter(
+    (f) => (meta.caughtFish[f.id] ?? 0) > 0
+  ).length;
+  if (caughtUniqueCount < milestone.targetCount) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: `还需解锁 ${milestone.targetCount - caughtUniqueCount} 种新鱼`,
+    };
+  }
+
+  const nextMeta: TownMetaState = {
+    ...meta,
+    claimedFishingMilestones: [...prevClaimed, tierId],
+  };
+  saveTownMeta(nextMeta);
+  const coinsTotal = addTownHoneyCoins(milestone.rewardCoins);
+
+  return {
+    ok: true,
+    reward: milestone.rewardCoins,
+    coinsTotal,
+    meta: nextMeta,
+  };
+}
+
+export interface GachaCollectionSetDef {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly itemIds: readonly string[];
+  readonly rewardCoins: number;
+  readonly accentColor: string;
+}
+
+export const GACHA_COLLECTION_SETS: readonly GachaCollectionSetDef[] = [
+  {
+    id: 'cozy_stroll_set',
+    title: '温泉茶点手账组',
+    subtitle: '泡汤小鸭、抹茶猫杯、鲷鱼烧与森林车票',
+    itemIds: [
+      'sakura_onsen_duck',
+      'uji_matcha_cat_mug',
+      'furry_taiyaki_charm',
+      'forest_ticket_bookmark',
+    ],
+    rewardCoins: 40,
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 'furry_pals_set',
+    title: '小镇萌友守护团',
+    subtitle: '胡萝卜抱枕、柯基教官、东东小狐狸与绒兔灯',
+    itemIds: [
+      'pixel_carrot_plush',
+      'corgi_instructor_doll',
+      'dongdong_fox_figure',
+      'starlight_bunny_lamp',
+    ],
+    rewardCoins: 65,
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'night_arcade_set',
+    title: '夜市电玩霓虹组',
+    subtitle: '猎梦者挂件、拉面招财猫、霓虹街机与黄金奖杯',
+    itemIds: [
+      'dream_hunter_chibi_charm',
+      'ramen_fox_apron_cat',
+      'mini_neon_arcade_model',
+      'golden_pixel_trophy',
+    ],
+    rewardCoins: 90,
+    accentColor: '#c084fc',
+  },
+  {
+    id: 'celestial_legend_set',
+    title: '星穹传说典藏组',
+    subtitle: '云霄龙、月影柴犬、星穹神猫与永恒东东金皇冠',
+    itemIds: [
+      'terraria_stardust_dragon',
+      'moon_shiba_wizard',
+      'celestial_cat_snowglobe',
+      'eternal_dongdong_crown',
+    ],
+    rewardCoins: 120,
+    accentColor: '#fbbf24',
+  },
+] as const;
+
+export interface GachaCollectionSetStatusEntry {
+  readonly set: GachaCollectionSetDef;
+  readonly items: readonly GachaItemDef[];
+  readonly ownedCount: number;
+  readonly totalCount: number;
+  readonly completed: boolean;
+  readonly claimed: boolean;
+  readonly claimable: boolean;
+}
+
+export interface GachaCollectionSetStatusSummary {
+  readonly sets: readonly GachaCollectionSetStatusEntry[];
+  readonly completedCount: number;
+  readonly claimedCount: number;
+  readonly claimableCount: number;
+  readonly totalSets: number;
+}
+
+/**
+ * Evaluates ownership & claim status for all curated Gachapon Themed Collection Sets.
+ */
+export function getGachaCollectionSetStatus(
+  metaOverride?: TownMetaState
+): GachaCollectionSetStatusSummary {
+  const meta = metaOverride ?? loadTownMeta();
+  const claimedSet = new Set(meta.claimedGachaSets ?? []);
+
+  const sets: GachaCollectionSetStatusEntry[] = GACHA_COLLECTION_SETS.map((set) => {
+    const items = set.itemIds
+      .map((id) => getGachaItemById(id))
+      .filter((item): item is GachaItemDef => item !== undefined);
+    const ownedCount = items.filter((item) => (meta.gachaOwned[item.id] ?? 0) > 0).length;
+    const totalCount = items.length;
+    const completed = totalCount > 0 && ownedCount >= totalCount;
+    const claimed = claimedSet.has(set.id);
+    return {
+      set,
+      items,
+      ownedCount,
+      totalCount,
+      completed,
+      claimed,
+      claimable: completed && !claimed,
+    };
+  });
+
+  return {
+    sets,
+    completedCount: sets.filter((s) => s.completed).length,
+    claimedCount: sets.filter((s) => s.claimed).length,
+    claimableCount: sets.filter((s) => s.claimable).length,
+    totalSets: sets.length,
+  };
+}
+
+/**
+ * Idempotently claims a completed Gachapon Themed Collection Set Honey Coin bonus once.
+ */
+export function claimGachaCollectionSetBonus(
+  setId: string
+): ClaimMilestoneRewardResult {
+  const meta = loadTownMeta();
+  const targetSet = GACHA_COLLECTION_SETS.find((s) => s.id === setId);
+  if (!targetSet) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: '未找到对应的手办主题图鉴套装',
+    };
+  }
+
+  const prevClaimed = meta.claimedGachaSets ?? [];
+  if (prevClaimed.includes(setId)) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: '该手办套装奖励已领取',
+    };
+  }
+
+  const missingCount = targetSet.itemIds.filter(
+    (id) => (meta.gachaOwned[id] ?? 0) <= 0
+  ).length;
+  if (missingCount > 0) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: `还差 ${missingCount} 件手办即可集齐套装`,
+    };
+  }
+
+  const nextMeta: TownMetaState = {
+    ...meta,
+    claimedGachaSets: [...prevClaimed, setId],
+  };
+  saveTownMeta(nextMeta);
+  const coinsTotal = addTownHoneyCoins(targetSet.rewardCoins);
+
+  return {
+    ok: true,
+    reward: targetSet.rewardCoins,
+    coinsTotal,
+    meta: nextMeta,
   };
 }

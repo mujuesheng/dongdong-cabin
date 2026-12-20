@@ -1,27 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { FARM_CROPS } from '../lib/townEconomy';
 import {
   SPRINKLER_COST,
+  computeCropAlmanacMetrics,
   formatDurationZh,
+  getAllCropAlmanacMetrics,
   getCropBatchDurationMs,
   getFarmGrowthSummary,
   harvestAllMaturePlots,
   normalizeFarmCropId,
   plantAllEmptyPlots,
   waterAllFarmPlots,
+  type CropAlmanacMetrics,
   type FarmSaveState,
 } from '../lib/farmState';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getFreshCropStock,
 } from '../lib/townGameplayLoop';
+import {
+  getTownSeasonMeta,
+  loadTownSeason,
+  type TownSeason,
+} from '../lib/townSeason';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FarmSeedBarProps {
   farmState: FarmSaveState;
   honeyCoins: number;
+  currentSeason?: string;
   onSelectSeed: (cropId: string) => void;
   onBuySprinkler: () => void;
   onToggleAutoFarm: () => void;
@@ -50,6 +59,28 @@ function getCropIcon(cropId: string): PixelUiIconName {
 
 function formatCompactDuration(ms: number): string {
   return formatDurationZh(ms).replace('小时', '时').replace('不到 1 分钟', '<1分');
+}
+
+function getRoiTierBadgeClass(tier: CropAlmanacMetrics['roiTier']): string {
+  switch (tier) {
+    case '高回报':
+      return 'border-[#b45309] bg-[#fef3c7] text-[#451a03]';
+    case '速生优选':
+      return 'border-[#0369a1] bg-[#e0f2fe] text-[#0c4a6e]';
+    default:
+      return 'border-[#4338ca] bg-[#e0e7ff] text-[#1e1b4b]';
+  }
+}
+
+function resolveDisplayTownSeason(raw?: string): TownSeason {
+  if (typeof raw === 'string') {
+    const norm = raw.trim().toLowerCase();
+    if (norm === 'summer' || norm.includes('夏')) return 'summer';
+    if (norm === 'autumn' || norm === 'fall' || norm.includes('秋')) return 'autumn';
+    if (norm === 'winter' || norm.includes('冬')) return 'winter';
+    if (norm === 'spring' || norm.includes('春')) return 'spring';
+  }
+  return 'spring';
 }
 
 function isEmptyPlot(plot: FarmSaveState['plots'][number]): boolean {
@@ -81,12 +112,16 @@ function isWaterablePlot(plot: FarmSaveState['plots'][number]): boolean {
 export function FarmSeedBar({
   farmState,
   honeyCoins,
+  currentSeason,
   onSelectSeed,
   onBuySprinkler,
   onToggleAutoFarm,
   onFarmStateChange,
 }: FarmSeedBarProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [seedPillHovered, setSeedPillHovered] = useState(false);
+  const [hoveredSeedId, setHoveredSeedId] = useState<string | null>(null);
+  const [townSeason, setTownSeason] = useState<TownSeason>(() => loadTownSeason());
   const [localFarmState, setLocalFarmState] = useState<FarmSaveState>(farmState);
   const [freshCropStock, setFreshCropStock] = useState<number>(() => getFreshCropStock());
   const [batchToast, setBatchToast] = useState<FarmBatchToast | null>(null);
@@ -100,14 +135,43 @@ export function FarmSeedBar({
     const syncFreshCrops = () => {
       setFreshCropStock(getFreshCropStock());
     };
+    const syncSeason = (evt?: Event) => {
+      const detail = (evt as CustomEvent<TownSeason> | undefined)?.detail;
+      if (detail === 'spring' || detail === 'summer' || detail === 'autumn' || detail === 'winter') {
+        setTownSeason(detail);
+        return;
+      }
+      setTownSeason(loadTownSeason());
+    };
     syncFreshCrops();
+    syncSeason();
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncFreshCrops);
+    window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener('storage', syncFreshCrops);
+    window.addEventListener('storage', syncSeason);
     return () => {
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncFreshCrops);
+      window.removeEventListener('dongdong:season-changed', syncSeason);
       window.removeEventListener('storage', syncFreshCrops);
+      window.removeEventListener('storage', syncSeason);
     };
   }, []);
+
+  useEffect(() => {
+    if (!pickerOpen) {
+      setHoveredSeedId(null);
+      return;
+    }
+    const handleKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === 'Escape') {
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [pickerOpen]);
 
   useEffect(() => {
     return () => {
@@ -148,6 +212,31 @@ export function FarmSeedBar({
 
   const selectedId = normalizeFarmCropId(localFarmState.selectedSeedId);
   const activeCrop = FARM_CROPS.find((c) => c.id === selectedId) ?? FARM_CROPS[0];
+  const activeSeason = currentSeason ?? townSeason;
+  const seasonMeta = getTownSeasonMeta(resolveDisplayTownSeason(activeSeason));
+  const almanacById = useMemo(() => {
+    const list = getAllCropAlmanacMetrics(activeSeason);
+    return new Map<string, CropAlmanacMetrics>(list.map((item) => [item.cropId, item]));
+  }, [activeSeason]);
+  const selectedMetrics =
+    almanacById.get(selectedId) ?? computeCropAlmanacMetrics(selectedId, activeSeason);
+  const previewCropId = hoveredSeedId ?? selectedId;
+  const previewCrop = FARM_CROPS.find((c) => c.id === previewCropId) ?? activeCrop;
+  const previewMetrics =
+    almanacById.get(previewCrop.id) ?? computeCropAlmanacMetrics(previewCrop.id, activeSeason);
+
+  const getDisplayGrowMinutes = (cropId: string, baseGrowMinutes: number): number => {
+    if (!localFarmState.hasSprinkler) return baseGrowMinutes;
+    return Math.max(1, Math.round(getCropBatchDurationMs(cropId, true) / 60_000));
+  };
+
+  const selectedGrowMinutes = selectedMetrics
+    ? getDisplayGrowMinutes(selectedMetrics.cropId, selectedMetrics.growMinutes)
+    : Math.max(1, Math.round(getCropBatchDurationMs(activeCrop, localFarmState.hasSprinkler) / 60_000));
+  const previewGrowMinutes = previewMetrics
+    ? getDisplayGrowMinutes(previewMetrics.cropId, previewMetrics.growMinutes)
+    : selectedGrowMinutes;
+
   const canAffordSprinkler = honeyCoins >= SPRINKLER_COST;
   const autoOn = Boolean(localFarmState.autoManaged);
   const growthSummary = getFarmGrowthSummary(localFarmState);
@@ -283,15 +372,32 @@ export function FarmSeedBar({
             soundEngine.playClick();
             setPickerOpen((v) => !v);
           }}
+          onMouseEnter={() => setSeedPillHovered(true)}
+          onMouseLeave={() => setSeedPillHovered(false)}
+          onFocus={() => setSeedPillHovered(true)}
+          onBlur={() => setSeedPillHovered(false)}
+          aria-expanded={pickerOpen}
+          aria-controls="farm-seed-almanac-popover"
           data-active={pickerOpen}
-          title={`当前种子：${activeCrop.name}（${growthStatusLabel}）· 点击切换作物`}
-          className="px-btn"
+          title={
+            selectedMetrics
+              ? `当前种子：${activeCrop.name}（${growthStatusLabel}）· 净利 +${selectedMetrics.netProfit} · 约 ${selectedGrowMinutes}分 · ${selectedMetrics.roiTier}${
+                  selectedMetrics.seasonBonusLabel ? ` · ${selectedMetrics.seasonBonusLabel}` : ''
+                } · 点击切换作物`
+              : `当前种子：${activeCrop.name}（${growthStatusLabel}）· 点击切换作物`
+          }
+          className="px-btn focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b]"
         >
           <PixelUiIcon name={getCropIcon(activeCrop.id)} size={13} />
           <span>{activeCrop.name}</span>
-          <span className="hidden font-mono text-[10px] opacity-85 sm:inline">
+          <span className="hidden font-mono text-[10px] tabular-nums opacity-85 sm:inline">
             · {growthStatusLabel}
           </span>
+          {selectedMetrics?.seasonBonusLabel && (
+            <span className="hidden border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] leading-none font-black text-[#14532d] sm:inline-flex">
+              当季加成
+            </span>
+          )}
           {pickerOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
         </button>
 
@@ -320,7 +426,7 @@ export function FarmSeedBar({
               ? `全自动托管运行中（累计躺赚 +${localFarmState.autoEarnedCoins} 蜜罐币）· 点击暂停`
               : '开启全自动农场托管（自动浇水/收获/售卖/补种）'
           }
-          className={`px-btn ${autoOn ? 'px-btn-accent' : ''}`}
+          className={`px-btn focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${autoOn ? 'px-btn-accent' : ''}`}
         >
           <PixelUiIcon name={autoOn ? 'sparkle' : 'settings'} size={13} />
           <span>{autoOn ? '托管中' : '托管'}</span>
@@ -342,11 +448,11 @@ export function FarmSeedBar({
               onBuySprinkler();
             }}
             title={`购买自动洒水器（${SPRINKLER_COST} 蜜罐币，1.5× 加速）`}
-            className={`px-btn ${canAffordSprinkler ? '' : 'opacity-65'}`}
+            className={`px-btn focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${canAffordSprinkler ? '' : 'opacity-65'}`}
           >
             <PixelUiIcon name="rain" size={13} />
             <PixelUiIcon name="honey" size={12} />
-            <span className="font-mono">{SPRINKLER_COST}</span>
+            <span className="font-mono tabular-nums">{SPRINKLER_COST}</span>
           </button>
         )}
       </div>
@@ -361,7 +467,7 @@ export function FarmSeedBar({
               ? `一键收获全部 ${matureCount} 块成熟作物（触发星级优品与鲜蔬入厨）`
               : '当前暂无成熟作物'
           }
-          className={`px-btn !px-2 !py-0.5 !text-[11px] ${
+          className={`px-btn !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             matureCount > 0 ? 'px-btn-accent' : 'opacity-65'
           }`}
         >
@@ -375,7 +481,7 @@ export function FarmSeedBar({
           title={`用「${activeCrop.name}」（${activeCrop.seedCost} 币/块）一键播满可种田块${
             plantableCount > 0 ? `（预计 ${plantableCount * activeCrop.seedCost} 币）` : ''
           }`}
-          className={`px-btn !px-2 !py-0.5 !text-[11px] ${
+          className={`px-btn !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             plantableCount > 0 ? 'px-btn-accent' : 'opacity-65'
           }`}
         >
@@ -391,7 +497,7 @@ export function FarmSeedBar({
               ? `一键浇灌 ${waterableCount} 块生长中的菜地，加快成熟`
               : '当前无待浇水的生长中地块'
           }
-          className={`px-btn !px-2 !py-0.5 !text-[11px] ${
+          className={`px-btn !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             waterableCount > 0
               ? '!border-[#0369a1] !bg-[#e0f2fe] !bg-none !text-[#0c4a6e]'
               : 'opacity-65'
@@ -403,6 +509,31 @@ export function FarmSeedBar({
           </span>
         </button>
       </div>
+
+      {/* Non-shifting Hover/Focus Selected-Seed ROI Telemetry Pill (compact when popover closed) */}
+      {!pickerOpen && seedPillHovered && selectedMetrics && !batchToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="px-card pointer-events-none absolute top-full left-1/2 z-30 mt-1 flex max-w-[min(94vw,460px)] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap !border-[#78350f] !bg-[#fef9ec] px-2.5 py-1 text-[10.5px] font-bold !text-[#2a170b] shadow-lg"
+        >
+          <PixelUiIcon name={getCropIcon(activeCrop.id)} size={12} />
+          <span className="font-mono font-bold tabular-nums">
+            净利 +{selectedMetrics.netProfit} · 约 {selectedGrowMinutes}分 ·
+          </span>
+          <span
+            className={`border px-1 py-[1px] text-[9.5px] leading-none font-black ${getRoiTierBadgeClass(selectedMetrics.roiTier)}`}
+          >
+            {selectedMetrics.roiTier}
+          </span>
+          {selectedMetrics.seasonBonusLabel && (
+            <span className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9.5px] leading-none font-black text-[#14532d]">
+              <PixelUiIcon name={seasonMeta.iconId} size={10} />
+              <span>当季加成</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Crisp Dismissible Batch Feedback Toast */}
       {batchToast && (
@@ -443,41 +574,82 @@ export function FarmSeedBar({
             type="button"
             onClick={() => setBatchToast(null)}
             aria-label="关闭提示"
-            className="ml-0.5 shrink-0 border border-current/35 bg-white/45 px-1 text-[10px] font-black hover:bg-white/75"
+            className="ml-0.5 shrink-0 border border-current/35 bg-white/45 px-1 text-[10px] font-black hover:bg-white/75 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#f59e0b]"
           >
             ×
           </button>
         </div>
       )}
 
-      {/* Collapsible 3x2 Pixel Seed Bag Popover (opens downward, never blocks bottom!) */}
+      {/* Collapsible 3x2 Pixel Seed Bag & Crop Almanac Popover (opens downward, never blocks bottom!) */}
       {pickerOpen && (
         <div
+          id="farm-seed-almanac-popover"
           data-no-fullscreen="true"
-          className="px-modal mt-0.5 w-[min(94vw,364px)]"
+          className="px-modal mt-0.5 w-[min(94vw,408px)]"
         >
           <div className="px-modal-head px-2.5 py-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black">
               <PixelUiIcon name="spring" size={13} />
-              <span>种子袋 · {growthStatusLabel}</span>
+              <span className="tabular-nums">种子袋 · {growthStatusLabel}</span>
+              <span className="inline-flex items-center gap-0.5 border border-current/30 bg-black/15 px-1 py-[1px] text-[9.5px] leading-none font-bold">
+                <PixelUiIcon name={seasonMeta.iconId} size={10} />
+                <span>{seasonMeta.shortLabel}季</span>
+              </span>
             </span>
             <button
               type="button"
               onClick={() => setPickerOpen(false)}
-              className="px-close h-6 w-6 text-[10px]"
+              className="px-close h-6 w-6 text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b]"
               aria-label="收起种子袋"
             >
               <X className="h-3 w-3" />
             </button>
           </div>
+
+          {/* Live Hovered / Selected Seed ROI & Seasonal Almanac Telemetry Strip */}
+          {previewMetrics && (
+            <div
+              className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[#78350f]/40 bg-[#fef9ec] px-2.5 py-1 text-[10px] font-bold text-[#2a170b]"
+              aria-live="polite"
+            >
+              <span className="inline-flex items-center gap-1 font-black">
+                <PixelUiIcon name={getCropIcon(previewCrop.id)} size={12} />
+                <span>{previewCrop.name}</span>
+              </span>
+              <span className="font-mono tabular-nums">
+                净利 +{previewMetrics.netProfit} · 约 {previewGrowMinutes}分 ·
+              </span>
+              <span
+                className={`border px-1 py-[1px] text-[9px] leading-none font-black ${getRoiTierBadgeClass(previewMetrics.roiTier)}`}
+              >
+                {previewMetrics.roiTier}
+              </span>
+              {previewMetrics.seasonBonusLabel && (
+                <span
+                  title={previewMetrics.seasonBonusLabel}
+                  className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] leading-none font-black text-[#14532d]"
+                >
+                  <PixelUiIcon name={seasonMeta.iconId} size={9} />
+                  <span>当季加成</span>
+                </span>
+              )}
+              <span className="ml-auto font-mono text-[9.5px] font-bold text-[#78350f] tabular-nums">
+                +{previewMetrics.profitPerHour.toFixed(1)}币/时
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-1.5 p-2">
             {FARM_CROPS.map((crop) => {
               const isSelected = selectedId === crop.id;
-              const profit = crop.sellCoins - crop.seedCost;
+              const metrics =
+                almanacById.get(crop.id) ?? computeCropAlmanacMetrics(crop.id, activeSeason);
+              const profit = metrics ? metrics.netProfit : crop.sellCoins - crop.seedCost;
+              const cropGrowMinutes = metrics
+                ? getDisplayGrowMinutes(crop.id, metrics.growMinutes)
+                : Math.max(1, Math.round(getCropBatchDurationMs(crop, localFarmState.hasSprinkler) / 60_000));
               const plantedCount = plantedCounts.get(crop.id) ?? 0;
-              const batchDuration = formatCompactDuration(
-                getCropBatchDurationMs(crop, localFarmState.hasSprinkler)
-              );
               const canAfford = honeyCoins >= crop.seedCost;
 
               return (
@@ -489,8 +661,19 @@ export function FarmSeedBar({
                     onSelectSeed(crop.id);
                     setPickerOpen(false);
                   }}
+                  onMouseEnter={() => setHoveredSeedId(crop.id)}
+                  onMouseLeave={() => setHoveredSeedId((prev) => (prev === crop.id ? null : prev))}
+                  onFocus={() => setHoveredSeedId(crop.id)}
+                  onBlur={() => setHoveredSeedId((prev) => (prev === crop.id ? null : prev))}
                   data-active={isSelected}
-                  className={`px-btn flex-col items-start gap-1 px-2 py-1.5 text-left ${
+                  title={
+                    metrics
+                      ? `${crop.name}：种子 ${metrics.seedCost} → 售价 ${metrics.baseSell}（净利 +${metrics.netProfit} · 约 ${cropGrowMinutes}分 · ${metrics.roiTier}${
+                          metrics.seasonBonusLabel ? ` · ${metrics.seasonBonusLabel}` : ''
+                        }）`
+                      : crop.name
+                  }
+                  className={`px-btn flex-col items-start gap-1 px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
                     isSelected ? 'px-btn-accent' : ''
                   } ${!canAfford && !isSelected ? 'opacity-75' : ''}`}
                 >
@@ -501,25 +684,42 @@ export function FarmSeedBar({
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1">
                       {plantedCount > 0 && (
-                        <span className="border border-current/35 bg-black/20 px-1 font-mono text-[9px] leading-tight">
+                        <span className="border border-current/35 bg-black/20 px-1 font-mono text-[9px] leading-tight tabular-nums">
                           ×{plantedCount}
                         </span>
                       )}
                       {isSelected && <PixelUiIcon name="check" size={11} />}
                     </span>
                   </div>
-                  <div className="flex w-full items-center justify-between gap-1 font-mono text-[9.5px] font-bold opacity-90">
-                    <span className="inline-flex items-center gap-0.5">
-                      <PixelUiIcon name="honey" size={10} />
-                      <span>
-                        {crop.seedCost}→{crop.sellCoins}(+{profit})
-                      </span>
+                  <div className="flex w-full items-center justify-between gap-1 font-mono text-[9.5px] font-bold tabular-nums opacity-95">
+                    <span>
+                      净利 +{profit} · 约 {cropGrowMinutes}分
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-0.5 opacity-85">
-                      <PixelUiIcon name="clock" size={10} />
-                      <span>{batchDuration}</span>
+                      <PixelUiIcon name="honey" size={10} />
+                      <span>
+                        {crop.seedCost}→{crop.sellCoins}
+                      </span>
                     </span>
                   </div>
+                  {metrics && (
+                    <div className="flex w-full items-center gap-1">
+                      <span
+                        className={`border px-1 py-[1px] text-[9px] leading-none font-black ${getRoiTierBadgeClass(metrics.roiTier)}`}
+                      >
+                        {metrics.roiTier}
+                      </span>
+                      {metrics.seasonBonusLabel && (
+                        <span
+                          title={metrics.seasonBonusLabel}
+                          className="inline-flex items-center gap-0.5 border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] leading-none font-black text-[#14532d]"
+                        >
+                          <PixelUiIcon name={seasonMeta.iconId} size={9} />
+                          <span>当季加成</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </button>
               );
             })}
