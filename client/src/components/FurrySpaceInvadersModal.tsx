@@ -206,6 +206,7 @@ interface HudSnapshot {
   phase: GamePhase;
   waveNumber: number;
   score: number;
+  isNewRecord: boolean;
   lives: number;
   bombs: number;
   combo: number;
@@ -330,6 +331,53 @@ const POWERUP_LIST: readonly PowerUpKind[] = ['spread', 'laser', 'shield', 'wing
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getInvadersHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 18000) {
+    return {
+      grade: 'S',
+      title: '星穹王牌',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 10000) {
+    return {
+      grade: 'A',
+      title: '精英机师',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 4500) {
+    return {
+      grade: 'B',
+      title: '巡航卫士',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '新兵出击',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -1082,6 +1130,7 @@ export function FurrySpaceInvadersModal({
     phase: 'ready',
     waveNumber: 1,
     score: 0,
+    isNewRecord: false,
     lives: STARTING_LIVES,
     bombs: STARTING_BOMBS,
     combo: 0,
@@ -1103,6 +1152,7 @@ export function FurrySpaceInvadersModal({
     phase: 'ready' as GamePhase,
     waveNumber: 1,
     score: 0,
+    previousBest: best.bestScore,
     lives: STARTING_LIVES,
     bombs: STARTING_BOMBS,
     combo: 0,
@@ -1226,6 +1276,7 @@ export function FurrySpaceInvadersModal({
       phase: s.phase,
       waveNumber: s.waveNumber,
       score: s.score,
+      isNewRecord: s.score > 0 && s.score > s.previousBest,
       lives: s.lives,
       bombs: s.bombs,
       combo: s.combo,
@@ -1357,6 +1408,7 @@ export function FurrySpaceInvadersModal({
   const startFreshRun = useCallback(
     (startWave = 1) => {
       const s = stateRef.current;
+      s.previousBest = bestRef.current.bestScore;
       s.score = 0;
       s.lives = STARTING_LIVES;
       s.bombs = STARTING_BOMBS;
@@ -1402,6 +1454,12 @@ export function FurrySpaceInvadersModal({
     const s = stateRef.current;
     if (s.phase === 'playing') {
       s.phase = 'paused';
+      s.keys.up = false;
+      s.keys.down = false;
+      s.keys.left = false;
+      s.keys.right = false;
+      s.keys.fire = false;
+      s.mouseDown = false;
       playSfx('click');
       syncHudNow();
     } else if (s.phase === 'paused') {
@@ -1516,6 +1574,7 @@ export function FurrySpaceInvadersModal({
     setBest(fresh);
 
     const s = stateRef.current;
+    s.previousBest = fresh.bestScore;
     s.score = 0;
     s.lives = STARTING_LIVES;
     s.bombs = STARTING_BOMBS;
@@ -1541,26 +1600,51 @@ export function FurrySpaceInvadersModal({
     loadWave(1, 'ready');
   }, [open, loadWave]);
 
-  // Keyboard Listeners (WASD / Arrows / Space Smart Bomb / P / Esc)
+  // Keyboard Listeners (WASD / Arrows / Space Smart Bomb / P Pause / R Restart / Esc Fullscreen-First)
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const s = stateRef.current;
-      if (e.code === 'Escape') {
+      if (e.code === 'Escape' || e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx('click');
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
+
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
+
       if (e.code === 'KeyP') {
         e.preventDefault();
-        togglePause();
+        if (!e.repeat) {
+          togglePause();
+        }
+        return;
+      }
+      if (e.code === 'KeyR') {
+        if (!e.repeat && (s.phase === 'paused' || s.phase === 'gameover')) {
+          e.preventDefault();
+          startFreshRun(1);
+        }
         return;
       }
       if (e.code === 'Space') {
         e.preventDefault();
-        if (s.phase === 'ready' || s.phase === 'gameover') {
+        if (e.repeat) return;
+        if (s.phase === 'paused') {
+          togglePause();
+        } else if (s.phase === 'ready' || s.phase === 'gameover') {
           startFreshRun(1);
         } else if (s.phase === 'victory') {
           continueEndless();
@@ -1613,7 +1697,7 @@ export function FurrySpaceInvadersModal({
       s.keys.fire = false;
       s.mouseDown = false;
     };
-  }, [open, onClose, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
+  }, [open, onClose, playSfx, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
 
   // Main 60fps Arcade Loop
   useEffect(() => {
@@ -1984,8 +2068,9 @@ export function FurrySpaceInvadersModal({
 
     const updateSimulation = (dt: number, nowSec: number) => {
       const s = stateRef.current;
+      if (s.phase === 'paused') return;
 
-      // Always scroll parallax starfield even on ready/victory/paused
+      // Always scroll parallax starfield even on ready/victory/gameover
       const starMult = s.phase === 'playing' ? 1 : 0.35;
       for (const st of s.stars) {
         st.y += st.speed * dt * starMult;
@@ -1995,10 +2080,8 @@ export function FurrySpaceInvadersModal({
         }
       }
 
-      // Keep koi victory/explosion particles cascading smoothly except when paused
-      if (s.phase !== 'paused') {
-        updateKoiParticles(s.koiParticles, dt);
-      }
+      // Keep koi victory/explosion particles cascading smoothly (paused already returned above)
+      updateKoiParticles(s.koiParticles, dt);
 
       if (s.phase !== 'playing') return;
 
@@ -2811,6 +2894,7 @@ export function FurrySpaceInvadersModal({
 
   const currentWaveMeta = getWaveMeta(hud.waveNumber);
   const maxUnlockedWave = Math.min(5, Math.max(1, best.maxWave));
+  const honorGrade = getInvadersHonorGrade(hud.score);
 
   return (
     <div
@@ -2823,13 +2907,13 @@ export function FurrySpaceInvadersModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="galaga" size={24} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               星穹像素弹幕防御战
             </h2>
-            <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+            <span className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] sm:inline-flex">
               <PixelUiIcon name={currentWaveMeta.icon} size={11} />
               <span>
                 {hud.waveNumber > 5 ? `无尽 Wave ${hud.waveNumber}` : `Wave ${hud.waveNumber}/5`}
@@ -2837,9 +2921,9 @@ export function FurrySpaceInvadersModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
-              <PixelUiIcon name="honey" size={14} />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={13} />
               <span>{walletCoins}</span>
             </div>
             <button
@@ -2849,33 +2933,42 @@ export function FurrySpaceInvadersModal({
                 playSfx('click');
               }}
               data-active={autoFire ? 'true' : undefined}
-              className={`px-btn text-[11px] ${autoFire ? 'px-btn-accent' : ''}`}
+              className={`px-btn shrink-0 whitespace-nowrap text-[11px] ${autoFire ? 'px-btn-accent' : ''}`}
               title="切换自动开火"
             >
               <Crosshair className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">自动火:{autoFire ? '开' : '关'}</span>
+              <span className="hidden md:inline">自动火:{autoFire ? '开' : '关'}</span>
             </button>
             <button
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn px-btn-icon disabled:opacity-40"
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
               title="暂停 / 继续 (P)"
             >
-              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {hud.phase === 'paused' ? (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => startFreshRun(1)}
-              className="px-btn px-btn-icon"
-              title="重新开始"
+              className="px-btn px-btn-icon shrink-0"
+              title="重新开始 (R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2883,7 +2976,7 @@ export function FurrySpaceInvadersModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -2994,56 +3087,83 @@ export function FurrySpaceInvadersModal({
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#131d47] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <Pause className="h-6 w-6 text-cyan-200" />
-                  </div>
-                  <h3 className="mt-1 text-xl font-black text-white">星舰悬停暂停</h3>
-                  <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
-                    <span>当前波次：Wave {hud.waveNumber} (</span>
-                    <PixelUiIcon name={currentWaveMeta.icon} size={13} />
-                    <span>{currentWaveMeta.name}) · 得分 {hud.score}</span>
-                  </p>
-                  <div className="mt-4 flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePause();
-                      }}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>继续战斗 (P)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startFreshRun(1);
-                      }}
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重开</span>
-                    </button>
+                  <div className="px-card w-full max-w-sm bg-[#0f1024]/96 px-5 py-5 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#131d47] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-cyan-200" />
+                    </div>
+                    <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P / Space] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-[11px] text-slate-400">
+                      <span>Wave {hud.waveNumber} (</span>
+                      <PixelUiIcon name={currentWaveMeta.icon} size={12} />
+                      <span>{currentWaveMeta.name}) · 得分 {hud.score.toLocaleString()}</span>
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePause();
+                        }}
+                        className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续战斗 [P / Space]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startFreshRun(1);
+                        }}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
 
               {/* Wave 5 Boss Victory Overlay */}
               {hud.phase === 'victory' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#140a26]/94 px-5 text-center">
-                  <div className="mb-1.5 flex items-center justify-center gap-2">
-                    <PixelUiIcon name="sparkle" size={20} />
-                    <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                      <PixelUiIcon name="crown" size={28} />
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#140a26]/94 px-4 py-3 text-center">
+                  <div className="mb-1 flex items-center justify-center gap-2">
+                    <PixelUiIcon name="sparkle" size={18} />
+                    <div className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <PixelUiIcon name="crown" size={24} />
                     </div>
-                    <PixelUiIcon name="sparkle" size={20} />
+                    <PixelUiIcon name="sparkle" size={18} />
                   </div>
-                  <h3 className="mt-1 text-2xl font-black text-amber-200">
+                  <h3 className="mt-0.5 text-xl font-black text-amber-200 sm:text-2xl">
                     星穹胜利！暗影巨舰母体已击毁！
                   </h3>
-                  <p className="mt-1 text-xs text-slate-300">
+
+                  {/* Honor Grade Medal + New Record Badge */}
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-xs font-black tracking-wide">
+                        评级 {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewRecord && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2.5 py-0.5 text-xs font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-xs text-slate-300">
                     最终得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> · 最高连击{' '}
                     <strong className="text-pink-300">{hud.maxCombo}x</strong> · 母舰悬赏{' '}
                     <strong className="inline-flex items-center gap-0.5 align-bottom text-amber-300">
@@ -3051,16 +3171,16 @@ export function FurrySpaceInvadersModal({
                       <PixelUiIcon name="honey" size={13} />
                     </strong>
                   </p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                  <div className="mt-3.5 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         continueEndless();
                       }}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
+                      className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
-                      <Zap className="h-4 w-4" />
+                      <Zap className="h-3.5 w-3.5" />
                       <span>挑战无尽 Wave 6+ (+1命 +1星爆弹)</span>
                     </button>
                     <button
@@ -3069,7 +3189,7 @@ export function FurrySpaceInvadersModal({
                         e.stopPropagation();
                         startFreshRun(1);
                       }}
-                      className="px-btn px-4 py-2 text-xs"
+                      className="px-btn px-3.5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>重玩 Wave 1</span>
@@ -3080,7 +3200,7 @@ export function FurrySpaceInvadersModal({
                         e.stopPropagation();
                         onClose();
                       }}
-                      className="px-btn px-4 py-2 text-xs"
+                      className="px-btn px-3.5 py-2 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>
@@ -3090,12 +3210,34 @@ export function FurrySpaceInvadersModal({
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-5 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name="skull" size={28} />
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-4 py-3 text-center">
+                  <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="skull" size={24} />
                   </div>
-                  <h3 className="mt-1 text-2xl font-black text-rose-200">战机护甲耗尽</h3>
-                  <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
+                  <h3 className="mt-0.5 text-2xl font-black text-rose-200">战机护甲耗尽</h3>
+
+                  {/* Honor Grade Medal + New Record Badge */}
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-xs font-black tracking-wide">
+                        评级 {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewRecord && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2.5 py-0.5 text-xs font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-2 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
                     <span>止步于 Wave {hud.waveNumber} (</span>
                     <PixelUiIcon name={currentWaveMeta.icon} size={13} />
                     <span>{currentWaveMeta.name}) · 得分</span>
@@ -3109,7 +3251,7 @@ export function FurrySpaceInvadersModal({
                       <span>本局共收获 +{hud.sessionCoins} 蜜罐币！</span>
                     </div>
                   )}
-                  <div className="mt-4 flex gap-2.5">
+                  <div className="mt-3.5 flex gap-2.5">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -3119,7 +3261,7 @@ export function FurrySpaceInvadersModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再次出击</span>
+                      <span>再次出击 [Space / R]</span>
                     </button>
                     <button
                       type="button"
@@ -3337,6 +3479,7 @@ export function FurrySpaceInvadersModal({
             <strong className="text-slate-200">WASD·方向键</strong> ·{' '}
             <strong className="text-amber-300">Space / 右键</strong> 清屏星爆弹 ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
+            <strong className="text-slate-200">R</strong> 重开 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">

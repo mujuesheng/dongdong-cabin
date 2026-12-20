@@ -657,6 +657,7 @@ interface PinballGameState {
   phase: GamePhase;
   score: number;
   bestScore: number;
+  previousBest: number;
   ballsLeft: number;
   multIndex: number; // index into MULTIPLIER_STEPS
   maxMultiplier: number;
@@ -716,6 +717,7 @@ interface HudSnapshot {
   phase: GamePhase;
   score: number;
   bestScore: number;
+  isNewRecord: boolean;
   ballsLeft: number;
   multiplier: number;
   maxMultiplier: number;
@@ -739,6 +741,53 @@ interface HudSnapshot {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getPinballHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 15000) {
+    return {
+      grade: 'S',
+      title: '星穹弹王',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 8000) {
+    return {
+      grade: 'A',
+      title: '霓虹高手',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 3500) {
+    return {
+      grade: 'B',
+      title: '街机新锐',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '初试锋芒',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -799,6 +848,7 @@ function createInitialState(bestScore: number): PinballGameState {
     phase: 'playing',
     score: 0,
     bestScore,
+    previousBest: bestScore,
     ballsLeft: INITIAL_BALLS,
     multIndex: 0,
     maxMultiplier: 1,
@@ -1060,6 +1110,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       phase: s.phase,
       score: s.score,
       bestScore: s.bestScore,
+      isNewRecord: false,
       ballsLeft: s.ballsLeft,
       multiplier: MULTIPLIER_STEPS[s.multIndex],
       maxMultiplier: s.maxMultiplier,
@@ -1102,6 +1153,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       phase: s.phase,
       score: s.score,
       bestScore: s.bestScore,
+      isNewRecord: s.score > 0 && s.score > s.previousBest,
       ballsLeft: s.ballsLeft,
       multiplier: MULTIPLIER_STEPS[s.multIndex],
       maxMultiplier: s.maxMultiplier,
@@ -1417,14 +1469,29 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Keyboard controls (A/Z/ArrowLeft, D///ArrowRight, Space, W/ArrowUp, Escape)
+  // Keyboard controls (A/Z/ArrowLeft, D///ArrowRight, Space, W/ArrowUp, P Pause, R Restart, Esc Fullscreen-First)
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          if (!mutedRef.current) soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
+        return;
+      }
+
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
         return;
       }
 
@@ -1440,7 +1507,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       } else if (e.code === 'Space' || key === ' ') {
         e.preventDefault();
         if (!e.repeat) {
-          startPlungerHold();
+          const phase = stateRef.current.phase;
+          if (phase === 'paused') {
+            togglePause();
+          } else if (phase === 'gameover') {
+            restartGame();
+          } else {
+            startPlungerHold();
+          }
         }
       } else if (lower === 'w' || key === 'ArrowUp') {
         e.preventDefault();
@@ -1450,13 +1524,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       } else if (lower === 'p' && !e.repeat) {
         e.preventDefault();
         togglePause();
-      } else if (lower === 'r' && stateRef.current.phase === 'gameover') {
+      } else if (lower === 'r' && !e.repeat && (stateRef.current.phase === 'paused' || stateRef.current.phase === 'gameover')) {
         e.preventDefault();
         restartGame();
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
       const key = e.key;
       const lower = key.toLowerCase();
 
@@ -2944,6 +3019,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
   const activeTheme = PINBALL_THEMES[themeId];
   const targetsHitCount = hud.dropTargetsDown.filter(Boolean).length;
+  const honorGrade = getPinballHonorGrade(hud.score);
 
   return (
     <div
@@ -2957,20 +3033,20 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
         <div
-          className="px-modal-head flex-wrap gap-2 px-3.5 py-2"
+          className="px-modal-head flex-nowrap gap-2 px-3 py-2"
         >
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="pinball" size={22} className="!h-8 !w-8" />
-            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="pinball" size={22} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               霓虹弹珠台
             </h2>
-            <span className="px-badge hidden sm:inline-flex text-xs">
+            <span className="px-badge hidden shrink-0 whitespace-nowrap !px-1.5 text-[10px] sm:inline-flex">
               TIER {hud.difficultyTier}
             </span>
           </div>
 
           {/* 3 Table Theme Selector Pills */}
-          <div className="flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-1">
+          <div className="flex shrink-0 items-center gap-0.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-0.5">
             {THEME_LIST.map((t) => {
               const selected = t.id === themeId;
               return (
@@ -2981,7 +3057,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     setThemeId(t.id);
                     if (!muted) soundEngine.playClick();
                   }}
-                  className={`inline-flex items-center px-2 py-1 text-[11px] font-bold border transition cursor-pointer ${
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap px-1.5 py-0.5 text-[11px] font-bold border transition cursor-pointer ${
                     selected
                       ? 'border-cyan-300 bg-[#2a1554] text-white'
                       : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
@@ -2996,32 +3072,41 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           </div>
 
           {/* Wallet + Controls */}
-          <div className="flex items-center gap-1.5">
-            <div className="px-plate text-xs text-amber-200">
-              <PixelUiIcon name="honey" size={14} />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200">
+              <PixelUiIcon name="honey" size={13} />
               <span>{walletCoins}</span>
             </div>
             <button
               type="button"
               onClick={togglePause}
               disabled={hud.phase === 'gameover'}
-              className="px-btn px-btn-icon disabled:opacity-40"
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
               title="暂停 / 继续 (P)"
             >
-              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {hud.phase === 'paused' ? (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+              </span>
             </button>
             <button
               type="button"
               onClick={restartGame}
-              className="px-btn px-btn-icon"
-              title="重开一局"
+              className="px-btn px-btn-icon shrink-0"
+              title="重开一局 (R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -3029,7 +3114,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -3062,59 +3147,91 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/88 px-5 text-center">
-                  <PixelArcadeCartridgeIcon id="pinball" size={32} className="mb-2" />
-                  <h3 className="text-xl font-black tracking-wide text-white">
-                    弹珠台已暂停
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    按 P 键或点击下方按钮继续游戏
-                  </p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={togglePause}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      <span>继续游戏</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={restartGame}
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重开一局</span>
-                    </button>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
+                  <div className="px-card w-full max-w-[300px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1a1342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-cyan-200" />
+                    </div>
+                    <h3 className="text-lg font-black tracking-wide text-white">
+                      游戏已暂停
+                    </h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P / Space] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      得分 {hud.score.toLocaleString()} · 倍率 ×{hud.multiplier}
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePause}
+                        className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续游戏 [P / Space]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={restartGame}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
 
               {/* Game Over Summary Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/94 px-5 text-center">
-                  {hud.score > 0 && hud.score >= hud.bestScore ? (
-                    <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                      <PixelUiIcon name="trophy" size={28} />
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/94 px-3.5 py-3 text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    {hud.isNewRecord ? (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                        <PixelUiIcon name="trophy" size={24} />
+                      </div>
+                    ) : (
+                      <PixelArcadeCartridgeIcon id="pinball" size={26} className="!h-10 !w-10 shrink-0" />
+                    )}
+                    <div className="text-left">
+                      <h3 className="text-lg font-black leading-tight tracking-wide text-white">
+                        弹珠台结算
+                      </h3>
+                      <p className="inline-flex items-center gap-1 text-[11px] text-slate-300">
+                        <PixelUiIcon name={activeTheme.icon} size={12} />
+                        <span>{activeTheme.label}</span>
+                      </p>
                     </div>
-                  ) : (
-                    <PixelArcadeCartridgeIcon id="pinball" size={32} className="mb-1.5" />
-                  )}
-                  <h3 className="mt-1 text-2xl font-black tracking-wide text-white">
-                    弹珠台结算
-                  </h3>
-                  <p className="mt-0.5 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
-                    <PixelUiIcon name={activeTheme.icon} size={13} />
-                    <span>{activeTheme.label}</span>
-                  </p>
+                  </div>
 
-                  <div className="px-card mt-3 w-full max-w-[270px] p-3">
-                    <div className="text-[11px] font-bold text-slate-400">最终得分</div>
-                    <div className="font-mono text-3xl font-black text-cyan-200">
+                  {/* Honor Grade Medal + New Record Badge */}
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[11px] font-black tracking-wide">
+                        评级 {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewRecord && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="px-card mt-2.5 w-full max-w-[270px] p-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">最终得分</div>
+                    <div className="font-mono text-2xl font-black text-cyan-200">
                       {hud.score.toLocaleString()}
                     </div>
-                    <div className="mt-2 grid grid-cols-3 gap-1.5 border-t border-slate-800 pt-2 text-[10px]">
+                    <div className="mt-1.5 grid grid-cols-3 gap-1.5 border-t border-slate-800 pt-1.5 text-[10px]">
                       <div>
                         <div className="text-slate-400">最高倍率</div>
                         <div className="font-mono text-xs font-black text-amber-300">
@@ -3137,25 +3254,25 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   </div>
 
                   {hud.sessionCoinsAwarded > 0 && (
-                    <div className="mt-3 inline-flex items-center gap-1.5 border-2 border-amber-400 bg-[#2b1908] px-3.5 py-1.5 text-xs font-black text-amber-200">
+                    <div className="mt-2.5 inline-flex items-center gap-1.5 border-2 border-amber-400 bg-[#2b1908] px-3 py-1 text-xs font-black text-amber-200">
                       <PixelUiIcon name="honey" size={14} />
                       <span>获得 +{hud.sessionCoinsAwarded} 蜜罐币！</span>
                     </div>
                   )}
 
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={restartGame}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
+                      className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局</span>
+                      <span>再来一局 [R]</span>
                     </button>
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-btn px-4 py-2 text-xs"
+                      className="px-btn px-3.5 py-1.5 text-xs"
                     >
                       <span>返回游艺厅</span>
                     </button>

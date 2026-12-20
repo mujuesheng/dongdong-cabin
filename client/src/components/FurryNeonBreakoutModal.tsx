@@ -75,6 +75,7 @@ const BEST_STORAGE_KEY = 'dongdong_breakout_best_v1';
 // ---------------------------------------------------------------------------
 
 type GamePhase = 'ready' | 'playing' | 'paused' | 'stageClear' | 'victory' | 'gameover';
+type BreakoutRank = 'S' | 'A' | 'B' | 'C';
 type PowerUpType = 'multi' | 'wide' | 'fire' | 'laser' | 'magnet' | 'life';
 type BrickKind =
   | 'normal'
@@ -215,6 +216,7 @@ interface HudSnapshot {
   buffs: ActiveBuffHud;
   lastRewardCoins: number;
   totalSessionCoins: number;
+  isNewBest: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -408,6 +410,39 @@ const STAGES: readonly StageMeta[] = [
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
 }
+
+function computeBreakoutRank(
+  score: number,
+  stageIndex: number,
+  loop: number,
+  phase: GamePhase
+): BreakoutRank {
+  if (phase === 'victory' || loop > 0 || score >= 8500) return 'S';
+  if (stageIndex >= 3 || score >= 4500) return 'A';
+  if (stageIndex >= 1 || score >= 1800) return 'B';
+  return 'C';
+}
+
+const BREAKOUT_RANK_STYLES: Readonly<
+  Record<BreakoutRank, { badgeClass: string; subtitle: string }>
+> = {
+  S: {
+    badgeClass: 'from-amber-300 via-yellow-200 to-orange-400 text-slate-950 border-yellow-200',
+    subtitle: '霓虹大师',
+  },
+  A: {
+    badgeClass: 'from-sky-300 via-cyan-200 to-blue-400 text-slate-950 border-sky-200',
+    subtitle: '破壁精英',
+  },
+  B: {
+    badgeClass: 'from-emerald-300 via-teal-200 to-green-400 text-slate-950 border-emerald-200',
+    subtitle: '稳健街机手',
+  },
+  C: {
+    badgeClass: 'from-rose-400 via-pink-300 to-rose-500 text-slate-950 border-rose-200',
+    subtitle: '初试锋芒',
+  },
+};
 
 function loadBestRecord(): BreakoutBestRecord {
   try {
@@ -859,6 +894,7 @@ export function FurryNeonBreakoutModal({
   onClose: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [best, setBest] = useState<BreakoutBestRecord>(() => loadBestRecord());
@@ -880,6 +916,7 @@ export function FurryNeonBreakoutModal({
     buffs: { wide: 0, fire: 0, laser: 0, magnet: 0 },
     lastRewardCoins: 0,
     totalSessionCoins: 0,
+    isNewBest: false,
   });
 
   // Mutable simulation state stored in ref for 60fps loop
@@ -894,6 +931,8 @@ export function FurryNeonBreakoutModal({
     bricksBrokenRun: 0,
     lastRewardCoins: 0,
     totalSessionCoins: 0,
+    runStartBestScore: 0,
+    isNewBest: false,
     gameOverRewardPaid: false,
 
     paddleX: (CANVAS_W - PADDLE_BASE_W) / 2,
@@ -1027,10 +1066,15 @@ export function FurryNeonBreakoutModal({
       },
       lastRewardCoins: s.lastRewardCoins,
       totalSessionCoins: s.totalSessionCoins,
+      isNewBest: s.isNewBest,
     });
   }, []);
 
   const updateBestIfNeeded = useCallback((score: number, reachedStageNumber: number) => {
+    const s = stateRef.current;
+    if (score > 0 && score > s.runStartBestScore) {
+      s.isNewBest = true;
+    }
     const prev = bestRef.current;
     if (score > prev.bestScore || reachedStageNumber > prev.maxStage) {
       const next: BreakoutBestRecord = {
@@ -1114,6 +1158,8 @@ export function FurryNeonBreakoutModal({
       s.maxCombo = 0;
       s.bricksBrokenRun = 0;
       s.lastRewardCoins = 0;
+      s.runStartBestScore = bestRef.current.bestScore;
+      s.isNewBest = false;
       s.gameOverRewardPaid = false;
       loadStage(startStageIndex, 0, 'playing');
       playSfx('door');
@@ -1142,6 +1188,9 @@ export function FurryNeonBreakoutModal({
     const s = stateRef.current;
     if (s.phase === 'playing') {
       s.phase = 'paused';
+      s.keys.left = false;
+      s.keys.right = false;
+      s.keys.space = false;
       playSfx('click');
       syncHudNow();
     } else if (s.phase === 'paused') {
@@ -1324,25 +1373,56 @@ export function FurryNeonBreakoutModal({
     s.lives = STARTING_LIVES;
     s.totalSessionCoins = 0;
     s.lastRewardCoins = 0;
+    s.runStartBestScore = freshBest.bestScore;
+    s.isNewBest = false;
     s.gameOverRewardPaid = false;
     loadStage(0, 0, 'ready');
   }, [open, loadStage]);
 
-  // Keyboard Listeners (A/D, Left/Right, Space, P, Esc)
+  // Keyboard Listeners (A/D, Left/Right, Space, P, R, Esc)
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       const s = stateRef.current;
       if (e.code === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx('click');
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
-      if (e.code === 'KeyP') {
-        e.preventDefault();
-        togglePause();
+      if (e.code === 'KeyP' && !e.repeat) {
+        if (s.phase === 'playing' || s.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+      if (e.code === 'KeyR' && !e.repeat) {
+        if (s.phase === 'paused' || s.phase === 'gameover' || s.phase === 'victory') {
+          e.preventDefault();
+          startFreshRun(0);
+        }
         return;
       }
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
@@ -1383,7 +1463,7 @@ export function FurryNeonBreakoutModal({
       s.keys.right = false;
       s.keys.space = false;
     };
-  }, [open, onClose, togglePause, handlePrimaryAction]);
+  }, [open, onClose, playSfx, togglePause, startFreshRun, handlePrimaryAction]);
 
   // Main 60fps Game & Render Loop
   useEffect(() => {
@@ -1530,10 +1610,10 @@ export function FurryNeonBreakoutModal({
           playSfx('heal');
           if (s.lives < MAX_LIVES) {
             s.lives += 1;
-            spawnFloater(drop.x, PADDLE_Y - 18, '♥ 生命 +1!', meta.light, 1.15);
+            spawnFloater(drop.x, PADDLE_Y - 18, '+1 生命!', meta.light, 1.15);
           } else {
             s.score += 350;
-            spawnFloater(drop.x, PADDLE_Y - 18, '♥ 满命奖励 +350', meta.light, 1.1);
+            spawnFloater(drop.x, PADDLE_Y - 18, '★ 满命奖励 +350', meta.light, 1.1);
           }
           break;
         }
@@ -1916,6 +1996,7 @@ export function FurryNeonBreakoutModal({
 
     const stepSimulation = (dt: number) => {
       const s = stateRef.current;
+      if (s.phase === 'paused') return;
 
       // Always animate background stars, particles, pixelfx, floaters & brick pop-in
       for (const b of s.bricks) {
@@ -2890,6 +2971,8 @@ export function FurryNeonBreakoutModal({
 
   const currentStage = STAGES[hud.stageIndex] ?? STAGES[0];
   const maxUnlockedIdx = Math.min(STAGES.length - 1, Math.max(0, best.maxStage - 1));
+  const runRank = computeBreakoutRank(hud.score, hud.stageIndex, hud.loop, hud.phase);
+  const runRankStyle = BREAKOUT_RANK_STYLES[runRank];
 
   return (
     <div
@@ -2898,17 +2981,18 @@ export function FurryNeonBreakoutModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-[960px] text-slate-100 h-[min(94dvh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="breakout" size={24} className="!h-7 !w-7 shrink-0" />
+            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               福瑞霓虹像素打砖块
             </h2>
-            <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+            <span className="px-plate hidden shrink-0 items-center gap-1 text-[10px] sm:inline-flex">
               <PixelUiIcon name={currentStage.icon} size={11} />
               <span>
                 {hud.loop > 0 ? `无尽 Loop+${hud.loop + 1}` : `第 ${currentStage.number}/5 关`}
@@ -2916,7 +3000,7 @@ export function FurryNeonBreakoutModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <div className="px-plate py-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
@@ -2925,11 +3009,11 @@ export function FurryNeonBreakoutModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn disabled:opacity-40"
+              className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
               title="暂停 / 继续 (P)"
             >
               {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续' : '暂停'}</span>
+              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
             </button>
             <button
               type="button"
@@ -2962,7 +3046,7 @@ export function FurryNeonBreakoutModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[220px] w-full">
+            <div className="px-arcade-stage min-h-[200px] w-full md:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#090b18] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -3047,40 +3131,44 @@ export function FurryNeonBreakoutModal({
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <Pause className="h-6 w-6 text-cyan-200" />
-                  </div>
-                  <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
-                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
-                    <span>当前关卡：</span>
-                    <PixelUiIcon name={currentStage.icon} size={13} />
-                    <span>
-                      {currentStage.name} · 得分 {hud.score}
-                    </span>
-                  </p>
-                  <div className="mt-4 flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePause();
-                      }}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>继续游戏 (P)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startFreshRun(0);
-                      }}
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重开</span>
-                    </button>
+                  <div className="px-card flex max-w-sm flex-col items-center bg-[#120d26]/95 px-6 py-5 shadow-[4px_4px_0_0_#070412]">
+                    <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-cyan-200" />
+                    </div>
+                    <h3 className="mt-0.5 text-lg font-black tracking-wide text-white">
+                      游戏已暂停 · [P] 继续 · [R] 重开
+                    </h3>
+                    <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
+                      <span>当前关卡：</span>
+                      <PixelUiIcon name={currentStage.icon} size={13} />
+                      <span>
+                        {currentStage.name} · 得分 {hud.score.toLocaleString()}
+                      </span>
+                    </p>
+                    <div className="mt-4 flex gap-2.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePause();
+                        }}
+                        className="px-btn px-btn-accent px-5 py-2 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续游戏 [P]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startFreshRun(0);
+                        }}
+                        className="px-btn px-4 py-2 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -3124,18 +3212,34 @@ export function FurryNeonBreakoutModal({
               {/* Full 5-Stage Victory Overlay */}
               {hud.phase === 'victory' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120922]/94 px-5 text-center">
-                  <div className="mb-1.5 flex items-center justify-center gap-2">
-                    <PixelUiIcon name="sparkle" size={20} />
-                    <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                      <PixelUiIcon name="crown" size={28} />
+                  <div className="mb-2 flex items-center justify-center gap-3">
+                    <div
+                      className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${runRankStyle.badgeClass}`}
+                    >
+                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                        RANK
+                      </span>
+                      <span className="font-mono text-3xl font-black leading-none">{runRank}</span>
                     </div>
-                    <PixelUiIcon name="sparkle" size={20} />
+                    <div className="text-left">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-plate inline-flex items-center gap-1 border-amber-300 px-2 py-0.5 text-[10px] text-amber-200">
+                          <PixelUiIcon name="crown" size={12} />
+                          <span>{runRankStyle.subtitle}</span>
+                        </span>
+                        {hud.isNewBest && (
+                          <span className="inline-flex items-center gap-1 border-2 border-yellow-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-[2px_2px_0_0_#070412]">
+                            ★ 刷新最高纪录!
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 text-xl font-black text-amber-200 sm:text-2xl">
+                        全 5 关制霸！暗影机甲首领已击破！
+                      </h3>
+                    </div>
                   </div>
-                  <h3 className="mt-1 text-2xl font-black text-amber-200">
-                    全 5 关制霸！暗影机甲首领已击破！
-                  </h3>
                   <p className="mt-1 text-xs text-slate-300">
-                    最终得分 <strong className="text-white">{hud.score}</strong> · 最高连击{' '}
+                    最终得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> · 最高连击{' '}
                     <strong className="text-pink-300">{hud.maxCombo}x</strong> · 本关奖励{' '}
                     <strong className="inline-flex items-center gap-0.5 align-bottom text-amber-300">
                       <span>+{hud.lastRewardCoins}</span>
@@ -3163,7 +3267,7 @@ export function FurryNeonBreakoutModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重新从第 1 关</span>
+                      <span>重新从第 1 关 [R]</span>
                     </button>
                     <button
                       type="button"
@@ -3182,10 +3286,32 @@ export function FurryNeonBreakoutModal({
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-5 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name="skull" size={28} />
+                  <div className="mb-2 flex items-center justify-center gap-3">
+                    <div
+                      className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${runRankStyle.badgeClass}`}
+                    >
+                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                        RANK
+                      </span>
+                      <span className="font-mono text-3xl font-black leading-none">{runRank}</span>
+                    </div>
+                    <div className="text-left">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-plate inline-flex items-center gap-1 px-2 py-0.5 text-[10px] text-rose-200">
+                          <PixelUiIcon name="skull" size={12} />
+                          <span>{runRankStyle.subtitle}</span>
+                        </span>
+                        {hud.isNewBest && (
+                          <span className="inline-flex items-center gap-1 border-2 border-yellow-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-[2px_2px_0_0_#070412]">
+                            ★ 刷新最高纪录!
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 text-xl font-black text-rose-200 sm:text-2xl">
+                        弹球能量耗尽
+                      </h3>
+                    </div>
                   </div>
-                  <h3 className="mt-1 text-2xl font-black text-rose-200">弹球能量耗尽</h3>
                   <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-xs text-slate-300">
                     <span>止步于</span>
                     <PixelUiIcon name={currentStage.icon} size={13} />
@@ -3193,7 +3319,7 @@ export function FurryNeonBreakoutModal({
                       {currentStage.name}
                       {hud.loop > 0 ? ` (Loop+${hud.loop + 1})` : ''} · 得分{' '}
                     </span>
-                    <strong className="text-white">{hud.score}</strong>
+                    <strong className="text-white">{hud.score.toLocaleString()}</strong>
                     <span>· 最高连击</span>
                     <strong className="text-cyan-300">{hud.maxCombo}x</strong>
                   </p>
@@ -3215,7 +3341,7 @@ export function FurryNeonBreakoutModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局</span>
+                      <span>再来一局 [R]</span>
                     </button>
                     <button
                       type="button"

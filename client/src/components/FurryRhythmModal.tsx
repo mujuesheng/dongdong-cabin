@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Flame,
   Music,
@@ -2109,11 +2109,13 @@ export function FurryRhythmModal({
   });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<RhythmAudioController | null>(null);
   const runtimeRef = useRef<RuntimeEngineState>(createInitialRuntime(SONGS[0], 'select'));
   const wasTownBgmPlayingRef = useRef(false);
   const fallbackStartPerfRef = useRef(0);
   const pausedAtPerfRef = useRef(0);
+  const pausedRenderNowRef = useRef(0);
   const pointerReleaseTimersRef = useRef<Set<number>>(new Set());
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
@@ -2190,7 +2192,7 @@ export function FurryRhythmModal({
       // Persist best score per song in localStorage
       const currentBest = loadBestRecords();
       const prev = currentBest[rt.song.id];
-      const isNewBest = !prev || rt.score > prev.score;
+      const isNewBest = rt.score > 0 && (!prev || rt.score > prev.score);
       if (isNewBest || (prev && accuracy > prev.accuracy)) {
         const nextBest: BestRecordsMap = {
           ...currentBest,
@@ -2564,8 +2566,13 @@ export function FurryRhythmModal({
     const rt = runtimeRef.current;
     if (rt.phase === 'playing') {
       rt.phase = 'paused';
-      pausedAtPerfRef.current = performance.now();
+      rt.laneDown = [false, false, false, false];
+      setActivePadVisual([false, false, false, false]);
+      const nowPerf = performance.now();
+      pausedAtPerfRef.current = nowPerf;
+      pausedRenderNowRef.current = nowPerf;
       audioRef.current?.pause();
+      if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
     } else if (rt.phase === 'paused') {
       rt.phase = 'playing';
@@ -2573,7 +2580,9 @@ export function FurryRhythmModal({
         fallbackStartPerfRef.current += performance.now() - pausedAtPerfRef.current;
         pausedAtPerfRef.current = 0;
       }
+      pausedRenderNowRef.current = 0;
       audioRef.current?.resume();
+      if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
     }
   }, [syncHudFromRuntime]);
@@ -2664,7 +2673,7 @@ export function FurryRhythmModal({
     }
   }, [open, selectedSong, syncHudFromRuntime]);
 
-  // Keyboard listener (D / F / J / K + Space pause + M mute + Esc close)
+  // Keyboard listener (D / F / J / K + P/Space pause + R restart + M mute + Esc close)
   useEffect(() => {
     if (!open) return;
 
@@ -2679,8 +2688,28 @@ export function FurryRhythmModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
 
       if (e.code === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          if (!mutedRef.current) soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         stopAudioEngine();
         onClose();
@@ -2693,11 +2722,20 @@ export function FurryRhythmModal({
         return;
       }
 
-      if (e.code === 'Space' && !e.repeat) {
+      if ((e.code === 'KeyP' || e.code === 'Space') && !e.repeat) {
         const ph = runtimeRef.current.phase;
         if (ph === 'playing' || ph === 'paused') {
           e.preventDefault();
           togglePause();
+          return;
+        }
+      }
+
+      if (e.code === 'KeyR' && !e.repeat) {
+        const ph = runtimeRef.current.phase;
+        if (ph === 'paused' || ph === 'results') {
+          e.preventDefault();
+          startSong(runtimeRef.current.song.id);
           return;
         }
       }
@@ -2726,7 +2764,7 @@ export function FurryRhythmModal({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [open, handleLanePress, handleLaneRelease, togglePause, toggleMute, stopAudioEngine, onClose]);
+  }, [open, handleLanePress, handleLaneRelease, togglePause, toggleMute, startSong, stopAudioEngine, onClose]);
 
   // 60 FPS Main Simulation, Audio Lookahead Scheduler, and Canvas Render Loop
   useEffect(() => {
@@ -2741,6 +2779,16 @@ export function FurryRhythmModal({
       lastFrameMs = nowMs;
 
       const rt = runtimeRef.current;
+
+      if (rt.phase === 'paused') {
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (ctx) {
+          renderRhythmCanvas(ctx, rt, character, pausedRenderNowRef.current || nowMs);
+        }
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
 
       // Update ambient stage petals
       for (const p of rt.stagePetals) {
@@ -2930,30 +2978,48 @@ export function FurryRhythmModal({
       aria-modal="true"
       aria-label="福瑞像素节奏大师"
     >
-      <div className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100">
+      <div
+        ref={modalRef}
+        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-[820px] text-slate-100"
+      >
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="rhythm" size={24} className="!h-7 !w-7 shrink-0" />
+            <h2 className="truncate text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
               福瑞像素节奏大师
             </h2>
-            <span className="px-plate text-[11px] text-sky-200">
+            <span className="px-plate hidden shrink-0 text-[11px] text-sky-200 sm:inline-flex">
               4-Key · D F J K
             </span>
             {hud.fever && hud.phase === 'playing' && (
-              <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-pink-600/80 to-amber-600/80 px-2 py-0.5 text-[11px] font-black text-yellow-200">
+              <span className="inline-flex shrink-0 items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-pink-600/80 to-amber-600/80 px-2 py-0.5 text-[11px] font-black text-yellow-200">
                 <Flame className="h-3 w-3 text-amber-300" />
                 FEVER ×2
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <div className="px-plate py-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span>{honeyCoins}</span>
             </div>
+
+            <button
+              type="button"
+              onClick={togglePause}
+              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+              title="暂停 / 继续 (P / Space)"
+              className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
+            >
+              {hud.phase === 'paused' ? (
+                <Play className="h-3.5 w-3.5 text-amber-300" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+            </button>
 
             <button
               type="button"
@@ -2965,20 +3031,6 @@ export function FurryRhythmModal({
                 <VolumeX className="h-4 w-4 text-rose-400" />
               ) : (
                 <Volume2 className="h-4 w-4 text-emerald-300" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={togglePause}
-              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              title="暂停 / 继续 (Space)"
-              className="px-btn px-btn-icon disabled:opacity-40"
-            >
-              {hud.phase === 'paused' ? (
-                <Play className="h-4 w-4 text-amber-300" />
-              ) : (
-                <Pause className="h-4 w-4" />
               )}
             </button>
 
@@ -2999,16 +3051,10 @@ export function FurryRhythmModal({
 
         {/* Main 720x520 Canvas Stage */}
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden bg-[#060814] p-2">
-          <div
-            className="relative flex min-h-[220px] w-full flex-1 items-center justify-center"
-            style={{ containerType: 'size' }}
-          >
+          <div className="px-arcade-stage min-h-[200px] w-full md:min-h-0">
             <div
-              className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]"
-              style={{
-                width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-              }}
+              className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#070a18] shadow-[4px_4px_0_0_#070412]"
+              style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
             >
               <canvas
                 ref={canvasRef}
@@ -3123,16 +3169,18 @@ export function FurryRhythmModal({
 
             {/* Pause Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88">
-                <div className="px-card bg-[#0e0c1d]/95 px-7 py-5 text-center">
-                  <div className="inline-flex items-center justify-center gap-1.5 text-lg font-black text-amber-200">
-                    <Pause className="h-4 w-4 text-amber-300" />
-                    <span>演奏已暂停</span>
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 px-4">
+                <div className="px-card flex max-w-sm flex-col items-center bg-[#0e0c1d]/95 px-6 py-5 text-center shadow-[4px_4px_0_0_#070412]">
+                  <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-5 w-5 text-amber-300" />
                   </div>
-                  <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-400">
+                  <div className="text-base font-black tracking-wide text-amber-200 sm:text-lg">
+                    游戏已暂停 · [P] 继续 · [R] 重开
+                  </div>
+                  <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-300">
                     <PixelUiIcon name={selectedSong.icon} size={13} />
                     <span>
-                      {selectedSong.title} · {selectedSong.bpm} BPM
+                      {selectedSong.title} · {selectedSong.bpm} BPM · 得分 {hud.score.toLocaleString()}
                     </span>
                   </p>
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -3142,7 +3190,7 @@ export function FurryRhythmModal({
                       className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      继续演奏
+                      <span>继续演奏 [P]</span>
                     </button>
                     <button
                       type="button"
@@ -3150,14 +3198,14 @@ export function FurryRhythmModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      重新开始
+                      <span>重新开始 [R]</span>
                     </button>
                     <button
                       type="button"
                       onClick={returnToSongSelect}
                       className="px-btn px-4 py-2 text-xs"
                     >
-                      返回选曲
+                      <span>返回选曲</span>
                     </button>
                   </div>
                 </div>
@@ -3182,9 +3230,8 @@ export function FurryRhythmModal({
                           </span>
                         )}
                         {results.isNewBest && (
-                          <span className="px-plate inline-flex items-center gap-1 border-sky-300 text-[10px] text-sky-200">
-                            <PixelUiIcon name="trophy" size={11} />
-                            <span>NEW BEST!</span>
+                          <span className="inline-flex items-center gap-1 border-2 border-yellow-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-[2px_2px_0_0_#070412]">
+                            ★ 刷新最高纪录!
                           </span>
                         )}
                       </div>
@@ -3277,7 +3324,7 @@ export function FurryRhythmModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      再挑战一次
+                      <span>再挑战一次 [R]</span>
                     </button>
                     {nextSong && (
                       <button

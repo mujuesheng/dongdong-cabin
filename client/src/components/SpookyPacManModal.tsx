@@ -408,6 +408,7 @@ interface GameWorld {
   phase: GamePhase;
   score: number;
   bestScore: number;
+  previousBest: number;
   lives: number;
   pelletsLeft: number;
   totalPellets: number;
@@ -454,6 +455,7 @@ interface HudSnapshot {
   stageSubtitle: string;
   score: number;
   bestScore: number;
+  isNewRecord: boolean;
   lives: number;
   pelletsLeft: number;
   totalPellets: number;
@@ -555,6 +557,53 @@ function normalizeAngleDiff(target: number, current: number): number {
 // ---------------------------------------------------------------------------
 // World Construction Helpers
 // ---------------------------------------------------------------------------
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getPacManHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 6000) {
+    return {
+      grade: 'S',
+      title: '幽影猎手',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 3200) {
+    return {
+      grade: 'A',
+      title: '星光斥候',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 1500) {
+    return {
+      grade: 'B',
+      title: '夜行探险',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '微光见习',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 function loadBestScore(): number {
   try {
@@ -662,6 +711,7 @@ function buildStageWorld(
     phase: GamePhase;
     score: number;
     bestScore: number;
+    previousBest: number;
     lives: number;
     ghostsEatenTotal: number;
     coinsEarnedRun: number;
@@ -729,6 +779,7 @@ function buildStageWorld(
     phase: carry.phase,
     score: carry.score,
     bestScore: carry.bestScore,
+    previousBest: carry.previousBest,
     lives: carry.lives,
     pelletsLeft: totalPellets,
     totalPellets,
@@ -1160,6 +1211,7 @@ export function SpookyPacManModal({
       stageSubtitle: cfg.subtitle,
       score: 0,
       bestScore: loadBestScore(),
+      isNewRecord: false,
       lives: 3,
       pelletsLeft: 0,
       totalPellets: 0,
@@ -1185,6 +1237,7 @@ export function SpookyPacManModal({
       stageSubtitle: w.config.subtitle,
       score: w.score,
       bestScore: w.bestScore,
+      isNewRecord: w.score > 0 && w.score > w.previousBest,
       lives: w.lives,
       pelletsLeft: w.pelletsLeft,
       totalPellets: w.totalPellets,
@@ -1205,6 +1258,7 @@ export function SpookyPacManModal({
         phase: startImmediately ? 'playing' : 'ready',
         score: 0,
         bestScore: best,
+        previousBest: best,
         lives: 3,
         ghostsEatenTotal: 0,
         coinsEarnedRun: 0,
@@ -1225,6 +1279,7 @@ export function SpookyPacManModal({
       phase: 'playing',
       score: w.score,
       bestScore: w.bestScore,
+      previousBest: w.previousBest,
       lives: Math.min(3, w.lives),
       ghostsEatenTotal: w.ghostsEatenTotal,
       coinsEarnedRun: w.coinsEarnedRun,
@@ -1296,11 +1351,32 @@ export function SpookyPacManModal({
     };
   }, [open, initFreshGame]);
 
-  // Keyboard bindings (WASD, Arrow Keys, Space/P Pause, M Mute, Esc Close)
+  // Keyboard bindings (WASD, Arrow Keys, P/Space Pause, R Restart, M Mute, Esc Fullscreen-First Close)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
+      if (key === 'escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
+        e.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
+        return;
+      }
+
       if (
         key === 'arrowup' ||
         key === 'arrowdown' ||
@@ -1315,16 +1391,28 @@ export function SpookyPacManModal({
         e.preventDefault();
       }
 
-      if (key === 'escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (key === 'm') {
+      if (key === 'm' && !e.repeat) {
         toggleMute();
         return;
       }
-      if (key === 'p' || key === ' ') {
+      if (key === 'r' && !e.repeat) {
+        const w = worldRef.current;
+        if (w?.phase === 'paused' || w?.phase === 'gameover') {
+          e.preventDefault();
+          soundEngine.playClick();
+          initFreshGame(true);
+        }
+        return;
+      }
+      if (key === 'p' && !e.repeat) {
+        const w = worldRef.current;
+        if (w?.phase === 'playing' || w?.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+      if (key === ' ' && !e.repeat) {
         const w = worldRef.current;
         if (w?.phase === 'ready') {
           w.phase = 'playing';
@@ -1333,12 +1421,12 @@ export function SpookyPacManModal({
           advanceToNextStage();
         } else if (w?.phase === 'gameover') {
           initFreshGame(true);
-        } else {
+        } else if (w?.phase === 'playing' || w?.phase === 'paused') {
           togglePause();
         }
         return;
       }
-      if (key === 'enter') {
+      if (key === 'enter' && !e.repeat) {
         const w = worldRef.current;
         if (w?.phase === 'ready') {
           w.phase = 'playing';
@@ -1927,6 +2015,7 @@ export function SpookyPacManModal({
     };
 
     const stepSimulation = (w: GameWorld, dt: number) => {
+      if (w.phase === 'paused') return;
       w.elapsed += dt;
 
       // Drift ambient dust motes even while ready/paused
@@ -2444,6 +2533,7 @@ export function SpookyPacManModal({
   const pelletsCollected = Math.max(0, hud.totalPellets - hud.pelletsLeft);
   const progressPct =
     hud.totalPellets > 0 ? Math.round((pelletsCollected / hud.totalPellets) * 100) : 0;
+  const honorGrade = getPacManHonorGrade(hud.score);
 
   return (
     <div
@@ -2455,19 +2545,19 @@ export function SpookyPacManModal({
     >
       <div className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100">
         {/* Top Arcade Header Bar */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="pacman" size={22} className="!h-8 !w-8 shrink-0" />
-            <h2 className="truncate text-sm font-extrabold tracking-wide text-amber-200 sm:text-base">
+            <h2 className="truncate whitespace-nowrap text-sm font-extrabold tracking-wide text-amber-200 sm:text-base">
               光追吃豆人
             </h2>
-            <span className="px-plate shrink-0 !py-0.5 text-xs text-violet-200">
+            <span className="px-plate hidden shrink-0 whitespace-nowrap !py-0.5 text-xs text-violet-200 sm:inline-flex">
               S{hud.stage} · {hud.stageName}
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate py-0.5 text-xs text-amber-200">
+            <div className="px-plate shrink-0 whitespace-nowrap py-0.5 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={13} />
               <span className="tabular-nums">{honeyCoins}</span>
             </div>
@@ -2476,7 +2566,7 @@ export function SpookyPacManModal({
               type="button"
               onClick={toggleMute}
               title={muted ? '开启音效 (M)' : '静音 (M)'}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
             >
               {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
             </button>
@@ -2485,10 +2575,19 @@ export function SpookyPacManModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              title="暂停 / 继续 (Space)"
-              className="px-btn px-btn-icon disabled:opacity-40"
+              title="暂停 / 继续 (P)"
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
             >
-              {hud.phase === 'paused' ? <Play className="h-4 w-4 text-amber-300" /> : <Pause className="h-4 w-4" />}
+              {hud.phase === 'paused' ? (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+              </span>
             </button>
 
             <button
@@ -2498,7 +2597,7 @@ export function SpookyPacManModal({
                 onClose();
               }}
               title="关闭 (Esc)"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2643,13 +2742,18 @@ export function SpookyPacManModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88">
-                <div className="px-card bg-[#0e0c1d]/95 px-7 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
+                <div className="px-card max-w-md bg-[#0e0c1d]/96 px-6 py-5 text-center">
                   <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-6 w-6 text-amber-200" />
                   </div>
-                  <div className="text-lg font-black text-amber-200">探险已暂停</div>
-                  <p className="mt-1 text-xs text-slate-400">影鬼们正屏息躲在阴影里等你回来……</p>
+                  <div className="text-lg font-black tracking-wide text-amber-200">游戏已暂停</div>
+                  <p className="mt-1 font-mono text-[11px] font-bold text-slate-300">
+                    游戏已暂停 · [P / Space] 继续 · [R] 重开
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Stage {hud.stage} · {hud.stageName} · 得分 {hud.score.toLocaleString()}
+                  </p>
                   <div className="mt-4 flex items-center justify-center gap-2.5">
                     <button
                       type="button"
@@ -2657,7 +2761,7 @@ export function SpookyPacManModal({
                       className="px-btn px-btn-accent px-4 py-2 text-xs"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      继续游戏
+                      <span>继续游戏 [P / Space]</span>
                     </button>
                     <button
                       type="button"
@@ -2668,7 +2772,7 @@ export function SpookyPacManModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      重新开始
+                      <span>重开 [R]</span>
                     </button>
                   </div>
                 </div>
@@ -2713,36 +2817,61 @@ export function SpookyPacManModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-4">
-                <div className="px-card w-full max-w-md bg-[#120b1d]/95 px-6 py-5 text-center">
-                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name="skull" size={28} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-3">
+                <div className="px-card w-full max-w-md bg-[#120b1d]/96 px-5 py-4 text-center">
+                  <div className="flex items-center justify-center gap-2.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <PixelUiIcon name="skull" size={24} />
+                    </div>
+                    <div className="text-left">
+                      <h3 className="text-xl font-black leading-tight text-rose-300">手电筒熄灭了…</h3>
+                      <p className="text-[11px] text-slate-400">
+                        止步于 Stage {hud.stage} · {hud.stageName}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="mt-1 text-2xl font-black text-rose-300">手电筒熄灭了…</h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    你止步于 Stage {hud.stage} · {hud.stageName}
-                  </p>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
+                  {/* Honor Grade Medal + New Record Badge */}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-1 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center border-2 font-mono text-sm font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-xs font-black tracking-wide">
+                        评级 {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewRecord && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2.5 py-1 text-xs font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2">
                       <div className="text-slate-400">本局得分</div>
                       <div className="mt-0.5 font-mono text-lg font-black text-amber-300">
                         {hud.score}
                       </div>
                     </div>
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2">
                       <div className="text-slate-400">历史最高</div>
                       <div className="mt-0.5 font-mono text-lg font-black text-yellow-200">
                         {hud.bestScore}
                       </div>
                     </div>
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2">
                       <div className="text-slate-400">吞噬影鬼</div>
                       <div className="mt-0.5 font-mono text-base font-black text-sky-300">
                         {hud.ghostsEatenTotal} 只
                       </div>
                     </div>
-                    <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2.5">
+                    <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2">
                       <div className="text-amber-200/80">本局蜜罐币</div>
                       <div className="mt-0.5 inline-flex items-center justify-center gap-1 font-mono text-base font-black text-amber-300">
                         <span>+{hud.coinsEarnedRun}</span>
@@ -2751,17 +2880,17 @@ export function SpookyPacManModal({
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-center gap-2.5">
+                  <div className="mt-3.5 flex items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
                         initFreshGame(true);
                       }}
-                      className="px-btn px-btn-accent px-5 py-2.5 text-sm"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
-                      <RotateCcw className="h-4 w-4" />
-                      再来一局 (Space)
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      再来一局 [Space / R]
                     </button>
                     <button
                       type="button"
@@ -2769,7 +2898,7 @@ export function SpookyPacManModal({
                         soundEngine.playClick();
                         onClose();
                       }}
-                      className="px-btn px-4 py-2.5 text-xs"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       返回小镇
                     </button>
@@ -2788,9 +2917,13 @@ export function SpookyPacManModal({
             </span>
             <span>移动</span>
             <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
-              Space
+              P / Space
             </span>
             <span>暂停</span>
+            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
+              R
+            </span>
+            <span>重开</span>
             <span className="hidden text-amber-300/90 sm:inline">· 吃星光球 7 秒内反杀影鬼</span>
             {hud.warpOpen && (
               <span className="font-bold text-violet-300">· 左右隧道已通</span>
