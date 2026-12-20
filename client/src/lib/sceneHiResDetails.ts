@@ -316,16 +316,6 @@ const ONSEN_SWIRL_BLOSSOMS = Array.from({ length: 14 }, (_, i) => ({
   scale: i % 3 === 0 ? 1.15 : 0.92,
 }));
 
-const ONSEN_CAMPFIRE_EMBERS = Array.from({ length: 18 }, (_, i) => ({
-  ox: (hash2d(i, 631) - 0.5) * 34,
-  speed: 0.36 + hash2d(i, 632) * 0.38,
-  riseH: 88 + hash2d(i, 633) * 68,
-  swirlAmp: 8 + hash2d(i, 634) * 16,
-  swirlFreq: 5.5 + hash2d(i, 635) * 4.5,
-  phase: hash2d(i, 636),
-  bright: i % 4 === 0,
-}));
-
 // Market upper garland lanterns (exact 1280x720 sync with drawNightMarketScene: 68 + i * 114) & food stall steam
 const MARKET_UPPER_LANTERN_XS = [68, 182, 296, 410, 524, 638, 752, 866, 980, 1094, 1208] as const;
 const MARKET_STALL_CORNER_LANTERNS = [
@@ -3883,42 +3873,6 @@ function renderHotspringEcology(
         col,
         (0.44 - row * 0.032) * lanternGlowK * flick
       );
-    }
-  }
-
-  // Warm crackling hearth glow & rising orange-gold ember sparks near the marshmallow campfire pit (1092, 520)
-  const campFlick = 0.92 + 0.05 * Math.sin(t * 8.4) + 0.03 * Math.cos(t * 14.2);
-  const campGlowK = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.52;
-  drawRadialGlow(
-    ctx,
-    1092,
-    522,
-    132 * campFlick,
-    `rgba(254, 215, 170, ${(0.28 * campGlowK * campFlick).toFixed(3)})`,
-    `rgba(249, 115, 22, ${(0.12 * campGlowK * campFlick).toFixed(3)})`,
-    'rgba(249, 115, 22, 0)'
-  );
-  // 18 swirling orange-gold campfire ember sparks rising above the marshmallow pit
-  for (let e = 0; e < ONSEN_CAMPFIRE_EMBERS.length; e++) {
-    const em = ONSEN_CAMPFIRE_EMBERS[e];
-    const prog = (t * em.speed + em.phase) % 1;
-    const env = Math.sin(prog * Math.PI);
-    const ex =
-      1092 +
-      em.ox * (1 - prog * 0.35) +
-      Math.sin(prog * em.swirlFreq + e * 2.1 + t * 1.2) * (em.swirlAmp * (0.4 + prog * 0.8));
-    const ey = 516 - prog * em.riseH;
-    const col =
-      prog < 0.25 ? '#fef9c3' : prog < 0.55 ? '#fde047' : prog < 0.8 ? '#fb923c' : '#ef4444';
-    const sz = prog < 0.45 ? 2 : 1;
-    const a = env * (skyMode === 'day' ? 0.72 : 0.96);
-    // Warm tiny 1px glow halo around hotter sparks
-    if (prog < 0.6) {
-      pRect(ctx, ex - 1, ey - 1, sz + 2, sz + 2, '#f97316', a * 0.26);
-    }
-    pRect(ctx, ex, ey, sz, sz, col, a);
-    if (em.bright && prog > 0.16 && prog < 0.48) {
-      drawPixelSparkle(ctx, ex, ey, 2, '#fde047', '#ffffff', env * 0.82 * campGlowK);
     }
   }
 

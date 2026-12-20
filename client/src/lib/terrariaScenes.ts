@@ -113,7 +113,6 @@ const OUTDOOR_ZONE_LANTERN_POOLS: Readonly<Record<OutdoorZone, readonly LanternP
     [70, 188, 16, 0.24],  // West stone path lantern
     [364, 186, 16, 0.24], // Deck edge lantern
     [566, 188, 16, 0.24], // East garden lantern
-    [546, 268, 28, 0.30], // Campfire ground warmth pool
   ],
   market: [
     [124, 198, 28, 0.26], // Ramen stall counter pool

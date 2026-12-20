@@ -467,8 +467,6 @@ export const OUTDOOR_COLLISIONS: Record<
       { x: 344, y: 182, w: 296, h: 54 },
       { x: 96, y: 182, w: 250, h: 24 }, // Bamboo back fence behind pool
       { x: 416, y: 262, w: 56, h: 14 }, // Onsen rest bench (shifted +6px down for 26px top corridor)
-      { x: 500, y: 236, w: 48, h: 20 }, // Campfire rustic log bench
-      { x: 524, y: 248, w: 72, h: 36 }, // Campfire stone ring + merged right tree-stump seat
     ],
     walkableOverrides: [
       // Steaming Sakura Onsen pool interior (walkable — triggers auto-undress / wading ripples!)

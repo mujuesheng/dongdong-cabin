@@ -145,8 +145,8 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   hotspring: {
     badge: '户外景区',
-    tagline: '竹林飘樱露天汤池、山顶观星与篝火夜话',
-    highlights: ['露天温泉泡汤回血', '山顶观星台仰望星河', '篝火烤棉花糖 & 石灯铭文'],
+    tagline: '竹林飘樱露天汤池、山顶观星与樱花茶亭品茗',
+    highlights: ['露天温泉泡汤回血', '山顶观星台仰望星河', '樱花茶亭品抹茶 & 石灯铭文'],
     accentBorder: 'border-rose-700/40',
     accentBg: 'bg-rose-100/80',
     accentText: 'text-rose-900',

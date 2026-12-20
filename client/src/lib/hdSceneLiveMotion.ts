@@ -456,7 +456,6 @@ export function drawHdSceneLiveMotion(
 
   // --- SAKURA HOT SPRING (All 4 Seasons!) ---
   if (sceneId.startsWith('outdoor_hotspring')) {
-    drawDancingPixelFire(ctx, 546, 272, 0.96, timeMs, 'warm');
     drawWaterSparkles(ctx, { x: 114, y: 204, w: 206, h: 66 }, 16, timeMs, '#ccfbf1', 33);
     drawRisingSteamPlumes(
       ctx,

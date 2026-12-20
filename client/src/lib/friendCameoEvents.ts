@@ -706,7 +706,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
     bondXpReward: 18,
     icon: 'spring',
     summary: '东东、拉面与溟溯在樱花温泉一边泡汤一边漂浮传冰牛奶，笑闹间道出守候小镇的温柔心愿。',
-    secretConditionHint: '黄昏或星夜泡温泉时触发篝火棉花糖彩蛋',
+    secretConditionHint: '黄昏或星夜泡温泉时触发樱花茶亭品茶彩蛋',
     defaultLines: [
       {
         speakerId: 'ramian',
@@ -732,7 +732,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
         speakerId: 'ramian',
         speakerName: '拉面',
         expression: 'happy',
-        text: '夜风凉起来了，山顶观星台旁边的篝火正好烤得旺！来，一人一串拉丝蜂蜜棉花糖，甜到心坎里！',
+        text: '夜风凉起来了，山顶观星台旁边的樱花茶亭正好沏好了热茶！来，一人一碗抹茶配蜂蜜团子，暖到心坎里！',
       },
       {
         speakerId: 'mingsu',

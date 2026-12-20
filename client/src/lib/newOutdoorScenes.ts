@@ -367,7 +367,6 @@ const HOT_SPRING_EVENING_POOLS: readonly (readonly [number, number, number, numb
   [276, 602, 46, 10, '#fbbf24', 0.14, 0.5],
   [440, 602, 52, 10, '#fde047', 0.16, 1.7],
   [604, 602, 46, 10, '#fbbf24', 0.14, 3.0],
-  [1092, 594, 64, 14, '#fb923c', 0.2, 0.8],
 ];
 
 const NIGHT_MARKET_STREET_POOLS: readonly (readonly [number, number, number, number, string, number, number])[] = [
@@ -422,7 +421,6 @@ function drawHotSpringGoldenHourAndEveningLighting(
     rect(ctx, 704, 565, 80, 2, '#fed7aa'); // Bathhouse upper step rim
     rect(ctx, 840, 344, 200, 2, '#fde68a'); // Observatory balustrade top rail rim
     rect(ctx, 842, 378, 196, 2, '#fed7aa'); // Observatory deck edge rim
-    rect(ctx, 1006, 478, 86, 2, '#fde68a'); // Campfire rustic log bench top rim
 
     // Subtle warm sunset sky specular bars shimmering across the mineral onsen water
     for (let i = 0; i < 6; i++) {
@@ -2372,7 +2370,7 @@ export function drawHotSpringScene(
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
 
-  const { skyMode, soaking, marshmallowState, timeMs } = opts;
+  const { skyMode, soaking, timeMs } = opts;
   const season: TownSeason = opts.season ?? 'spring';
   const sp = getSnowPalette(skyMode);
 
@@ -3279,174 +3277,6 @@ export function drawHotSpringScene(
       rect(ctx, 792, 438, 38, 3, sp.top);
       drawIcicleRow(ctx, 844, 404, 192, 18, skyMode, 94);
       drawIcicleRow(ctx, 846, 352, 188, 24, skyMode, 95);
-    }
-  }
-
-  // 7. Stone-Ringed Crackling Campfire & Marshmallow Corner (hitbox x: 1000..1188, y: 472..596)
-  {
-    const fireFlicker = Math.sin(timeMs / 125) * 0.045;
-    // Warm elliptical firelight glow pool cast over ground & stones
-    drawPixelGlow(
-      ctx,
-      1092,
-      544,
-      94,
-      50,
-      '#fb923c',
-      (skyMode === 'night' ? 0.36 : skyMode === 'sunset' ? 0.24 : 0.16) + fireFlicker
-    );
-
-    // Weathered Rustic Log Bench behind/left (x: 1004..1094, y: 478..512)
-    bevelRect(ctx, 1012, 498, 12, 14, '#4a2815', '#23140e');
-    bevelRect(ctx, 1072, 498, 12, 14, '#4a2815', '#23140e');
-    bevelRect(ctx, 1004, 478, 90, 22, '#7c4d2b', '#23140e');
-    // Detailed bark ridges & sunlit top edge
-    rect(ctx, 1006, 480, 86, 4, '#b8824b');
-    rect(ctx, 1008, 486, 42, 2, '#593318');
-    rect(ctx, 1040, 491, 38, 2, '#593318');
-    rect(ctx, 1014, 494, 28, 2, '#4a2815');
-    // Cut log end showing pale concentric wood rings
-    fillPixelEllipse(ctx, 1091, 489, 5, 9, '#23140e');
-    fillPixelEllipse(ctx, 1091, 489, 4, 8, '#e3b47f');
-    fillPixelEllipse(ctx, 1091, 489, 2, 4, '#b8824b');
-    // Seasonal accent on left end of rustic log bench
-    if (season === 'winter') {
-      drawSnowCap(ctx, 1004, 474, 88, 6, skyMode, 96);
-    } else if (season === 'autumn') {
-      rect(ctx, 1008, 476, 10, 4, '#dc2626');
-      rect(ctx, 1012, 476, 6, 2, '#f59e0b');
-      rect(ctx, 1046, 476, 7, 3, '#ea580c');
-    } else {
-      rect(ctx, 1008, 477, 12, 4, season === 'summer' ? '#15803d' : '#65a30d');
-      rect(ctx, 1010, 477, 6, 2, season === 'summer' ? '#4ade80' : '#a3e635');
-    }
-
-    // Carved Tree-Stump Seat on the right (x: 1152..1186, y: 518..552)
-    bevelRect(ctx, 1152, 524, 34, 26, '#7c4d2b', '#23140e');
-    rect(ctx, 1158, 530, 3, 18, '#593318');
-    rect(ctx, 1172, 532, 3, 16, '#593318');
-    fillPixelEllipse(ctx, 1169, 524, 17, 7, '#23140e');
-    fillPixelEllipse(ctx, 1169, 524, 15, 6, '#e3b47f');
-    fillPixelEllipse(ctx, 1169, 524, 10, 4, '#c68a52');
-    fillPixelEllipse(ctx, 1169, 524, 5, 2, '#9a6338');
-    if (season === 'winter') {
-      fillPixelEllipse(ctx, 1171, 522, 13, 4, sp.hi);
-      fillPixelEllipse(ctx, 1170, 521, 9, 3, sp.top);
-    }
-
-    // Warm melted-snow hearth earth circle right around the crackling campfire in winter
-    if (season === 'winter') {
-      fillPixelEllipse(ctx, 1092, 544, 54, 26, '#574c45');
-      fillPixelEllipse(ctx, 1092, 544, 46, 22, '#6b5b50');
-    }
-
-    // Dark ash pit beneath logs
-    fillPixelEllipse(ctx, 1092, 544, 34, 16, '#1c1917');
-    fillPixelEllipse(ctx, 1092, 544, 24, 11, '#292524');
-
-    // Back half of stone fire ring
-    const backStones: ReadonlyArray<readonly [number, number, number, number]> = [
-      [1050, 526, 24, 18],
-      [1070, 518, 28, 18],
-      [1094, 519, 28, 18],
-      [1116, 528, 24, 18],
-    ];
-    for (let i = 0; i < backStones.length; i++) {
-      const [rx, ry, rw, rh] = backStones[i];
-      drawGraniteBoulder(ctx, rx, ry, rw, rh, '#78716c', false, false, 200 + i);
-    }
-
-    // Crisscrossed charred split logs with glowing ember cracks
-    for (let k = 0; k < 22; k++) {
-      rect(ctx, 1068 + k * 2, 532 + Math.floor(k * 0.45), 6, 8, '#29150c');
-      rect(ctx, 1114 - k * 2, 532 + Math.floor(k * 0.45), 6, 8, '#3b1d0c');
-    }
-    // Pulsing glowing crimson-orange ember bed
-    const coalPulse = Math.sin(timeMs / 160) > 0;
-    fillPixelEllipse(ctx, 1092, 545, 22, 8, '#991b1b');
-    fillPixelEllipse(ctx, 1092, 544, 16, 6, '#ea580c');
-    rect(ctx, 1082, 542, 8, 3, coalPulse ? '#fde047' : '#fb923c');
-    rect(ctx, 1095, 544, 7, 3, coalPulse ? '#fb923c' : '#fde047');
-
-    // Layered Animated Flickering Pixel Flames
-    const f1 = Math.round(Math.sin(timeMs / 105) * 4);
-    const f2 = Math.round(Math.cos(timeMs / 88) * 3.5);
-    const f3 = Math.round(Math.sin(timeMs / 72 + 1.1) * 3);
-    // Outer deep crimson-orange flame body
-    fillPixelEllipse(ctx, 1092, 532, 20, 17, '#dc2626');
-    rect(ctx, 1076, 514 + f1, 32, 22 - f1, '#ea580c');
-    rect(ctx, 1080, 502 + f2, 24, 20 - f2, '#f97316');
-    rect(ctx, 1085 + Math.round(f3 * 0.5), 492 + f1, 14, 16, '#fb923c');
-    rect(ctx, 1089 + f3, 484 + f2, 6, 10, '#fb923c');
-    // Mid bright golden-yellow flame
-    fillPixelEllipse(ctx, 1092, 534, 14, 13, '#f59e0b');
-    rect(ctx, 1082, 514 + f2, 20, 20 - f2, '#facc15');
-    rect(ctx, 1086, 504 + f1, 12, 16, '#fde047');
-    rect(ctx, 1090 - Math.round(f3 * 0.5), 498 + f2, 5, 9, '#fef08a');
-    // Hot white-cream inner flame core
-    fillPixelEllipse(ctx, 1092, 536, 8, 9, '#fef9c3');
-    rect(ctx, 1088, 524 + f1, 8, 12, '#ffffff');
-
-    // Front half of stone fire ring (warmly lit on top by flames!)
-    const frontStones: ReadonlyArray<readonly [number, number, number, number]> = [
-      [1048, 542, 24, 18],
-      [1066, 550, 28, 18],
-      [1092, 550, 28, 18],
-      [1114, 544, 24, 18],
-    ];
-    for (let i = 0; i < frontStones.length; i++) {
-      const [rx, ry, rw, rh] = frontStones[i];
-      drawGraniteBoulder(ctx, rx, ry, rw, rh, '#78716c', false, false, 210 + i);
-      // Warm flickering firelight rim along inner top edge of front stones
-      rect(ctx, rx + 5, ry + 2, rw - 10, 2, '#fdba74');
-    }
-
-    // Rising Glowing Pixel Sparks & Faint Smoke Wisps
-    for (let e = 0; e < 9; e++) {
-      const prog = ((timeMs / 1450 + e / 9) % 1);
-      const ex = 1092 + Math.round(Math.sin(prog * 7.5 + e * 2.1) * 18);
-      const ey = 500 - Math.round(prog * 78);
-      if (prog < 0.88) {
-        const col = e % 3 === 0 ? '#fef08a' : e % 2 === 0 ? '#fb923c' : '#ef4444';
-        rect(ctx, ex, ey, prog < 0.45 ? 3 : 2, prog < 0.45 ? 3 : 2, col);
-      }
-    }
-
-    // Interactive Roasting Marshmallow Skewer (`roasting` vs `golden`)
-    if (marshmallowState !== 'idle') {
-      const mBob = Math.round(Math.sin(timeMs / 240) * 2.5);
-      // Diagonal peeled-wood skewer extending from right stump over the flames
-      for (let k = 0; k < 46; k++) {
-        const kx = 1102 + k;
-        const ky = 502 + mBob + Math.floor(k * 0.44);
-        rect(ctx, kx, ky, 2, 3, '#451a03');
-        px(ctx, kx, ky, '#b45309');
-        px(ctx, kx, ky + 1, '#d97706');
-      }
-      // Plump cylindrical shaded marshmallow puff at tip
-      const mx = 1086;
-      const my = 492 + mBob;
-      if (marshmallowState === 'roasting') {
-        drawOutlinedEllipse(ctx, mx + 9, my + 8, 10, 8, '#cbd5e1', '#475569');
-        fillPixelEllipse(ctx, mx + 8, my + 7, 9, 7, '#f1f5f9');
-        fillPixelEllipse(ctx, mx + 7, my + 5, 6, 4, '#ffffff');
-        // Warm orange underside reflection from campfire!
-        rect(ctx, mx + 3, my + 13, 12, 2, '#fed7aa');
-      } else {
-        // 'golden' perfectly toasted caramelized marshmallow + twinkling star sparkles!
-        drawPixelGlow(ctx, mx + 9, my + 8, 22, 18, '#fde047', 0.28);
-        drawOutlinedEllipse(ctx, mx + 9, my + 8, 10, 8, '#92400e', '#451a03');
-        fillPixelEllipse(ctx, mx + 8, my + 7, 9, 7, '#d97706');
-        fillPixelEllipse(ctx, mx + 8, my + 6, 7, 5, '#f59e0b');
-        fillPixelEllipse(ctx, mx + 7, my + 5, 5, 3, '#fde68a');
-        rect(ctx, mx + 5, my + 4, 4, 2, '#fef9c3');
-        // Twinkling 4-point pixel sparkles
-        const sp1 = 0.5 + 0.5 * Math.sin(timeMs / 190);
-        const sp2 = 0.5 + 0.5 * Math.cos(timeMs / 210);
-        drawPixelSparkle(ctx, mx - 4, my - 2, 4, '#fde047', '#ffffff', 0.5 + sp1 * 0.5);
-        drawPixelSparkle(ctx, mx + 23, my + 2, 3, '#fef08a', '#ffffff', 0.5 + sp2 * 0.5);
-        drawPixelSparkle(ctx, mx + 10, my - 7, 4, '#f59e0b', '#ffffff', 0.45 + sp1 * 0.55);
-      }
     }
   }
 

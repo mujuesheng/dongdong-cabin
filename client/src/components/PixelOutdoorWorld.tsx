@@ -183,14 +183,14 @@ interface Dialogue {
 }
 
 const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
-const HOTSPRING_GAZEBO_CX = 56;
-const HOTSPRING_GAZEBO_BASE_Y = 278;
+const HOTSPRING_GAZEBO_CX = 550;
+const HOTSPRING_GAZEBO_BASE_Y = 276;
 const HOTSPRING_WITH_GAZEBO_COLLISION: ZoneCollisionMap = {
   ...OUTDOOR_COLLISIONS.hotspring,
   blocked: [
     ...OUTDOOR_COLLISIONS.hotspring.blocked,
-    // Built Sakura Onsen Tea Gazebo raised wooden deck on left grassy bank (cx=56, baseY=278, leaves stone walkway y>=280 clear)
-    { x: 14, y: 234, w: 84, h: 42 },
+    // Built Sakura Onsen Tea Gazebo raised wooden deck on right grassy bank under sakura tree (leaves walkway y>=278 clear)
+    { x: 498, y: 236, w: 104, h: 38 },
   ],
 };
 function getOutdoorZoneCollision(
@@ -979,7 +979,7 @@ function drawOnsenSakuraGazebo(
   // Grounded grassy shadow beneath the raised wooden tea deck
   ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY - 2, 46, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY - 2, 54, 10, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const drawn = drawModularSpriteBottom(
@@ -988,26 +988,26 @@ function drawOnsenSakuraGazebo(
     'prop_landmark_sakura_gazebo',
     cx,
     baseY,
-    96,
-    86
+    114,
+    102
   );
   if (!drawn) {
     ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(cx - 36, baseY - 50, 72, 48);
+    ctx.fillRect(cx - 42, baseY - 60, 84, 58);
   }
 
   // Warm breathing glows over the two hanging paper lanterns & inner shoji screen
-  drawLayeredHalo(ctx, cx - 37, baseY - 40, 13, 11, '#fde047', 0.34 * glowMult * pulse);
-  drawLayeredHalo(ctx, cx + 37, baseY - 40, 13, 11, '#f9a8d4', 0.34 * glowMult * pulse);
+  drawLayeredHalo(ctx, cx - 44, baseY - 47, 15, 13, '#fde047', 0.34 * glowMult * pulse);
+  drawLayeredHalo(ctx, cx + 44, baseY - 47, 15, 13, '#f9a8d4', 0.34 * glowMult * pulse);
   if (skyMode !== 'day') {
-    drawLayeredHalo(ctx, cx, baseY - 29, 29, 15, '#fef08a', 0.16 * glowMult * pulse);
+    drawLayeredHalo(ctx, cx, baseY - 34, 34, 18, '#fef08a', 0.16 * glowMult * pulse);
   }
 
   // Gentle drifting sakura petals floating down from the right roof cherry branch
   for (let i = 0; i < 5; i++) {
     const p = (timeSec * 0.28 + i * 0.21) % 1;
-    const px = Math.round(cx + 6 + i * 7 - p * 15 + Math.sin(timeSec * 2.4 + i * 1.7) * 3.5);
-    const py = Math.round(baseY - 70 + p * 64);
+    const px = Math.round(cx + 8 + i * 9 - p * 18 + Math.sin(timeSec * 2.4 + i * 1.7) * 4);
+    const py = Math.round(baseY - 82 + p * 74);
     ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 207, 232, 0.88)' : 'rgba(244, 114, 182, 0.82)';
     ctx.fillRect(px, py, 2, 1);
   }
@@ -2548,7 +2548,7 @@ export function PixelOutdoorWorld({
         } else if (s.zone === 'hotspring') {
           if (s.builtProjects.includes('sakura_gazebo')) {
             entities.push({
-              y: 276,
+              y: 274,
               draw: () =>
                 drawOnsenSakuraGazebo(
                   ctx,
@@ -3322,7 +3322,7 @@ export function PixelOutdoorWorld({
           kind: 'sip_tea',
           x: HOTSPRING_GAZEBO_CX,
           y: 290,
-          facing: 'right',
+          facing: 'left',
           startedAt: performance.now(),
           durationMs: 2600,
           label: '在樱花温泉茶亭品饮热抹茶',
@@ -3333,7 +3333,7 @@ export function PixelOutdoorWorld({
           setHoneyCoins(reward.coinsTotal);
           interactionVfxRef.current.spawnSparkBurst(
             HOTSPRING_GAZEBO_CX,
-            240,
+            232,
             '#f9a8d4',
             18,
             `樱花树下慢品热抹茶！每日品茶 +${reward.coinsEarned} 蜜罐币（烹饪自动 +1 地牢便当）`
@@ -3341,7 +3341,7 @@ export function PixelOutdoorWorld({
         } else {
           interactionVfxRef.current.spawnSparkBurst(
             HOTSPRING_GAZEBO_CX,
-            240,
+            232,
             '#fbcfe8',
             14,
             '樱瓣随风落入茶盏，暖意绵长（烹饪自动 +1 份地牢行前便当生效中）'
@@ -3628,59 +3628,6 @@ export function PixelOutdoorWorld({
           emoji: '✦',
           text: `${star.desc}（已点亮 ${res.meta.discoveredStars.length}/${STAR_CONSTELLATIONS.length} 个像素星座！${clueRes.newlyFound ? ` 顺便记下了星穹线索①！` : ''}）`,
         });
-      },
-      34
-    );
-  };
-
-  const handleRoastMarshmallow = () => {
-    walkThenTrigger(
-      512,
-      276,
-      () => {
-        soundEngine.playHearthWarm();
-        startPhysicalAction(
-          {
-            kind: 'warm_hands',
-            x: 512,
-            y: 276,
-            facing: 'right',
-            startedAt: performance.now(),
-            label:'围炉暖手烤棉花糖',
-            propId: 'campfire',
-            secondaryLabel:'翻面火候',
-          },
-          handleRoastMarshmallow
-        );
-        interactionVfxRef.current.spawnWarmEmbers(546, 264, 10);
-        if (marshmallowState === 'idle') {
-          setMarshmallowState('roasting');
-          interactionVfxRef.current.spawnFeedbackPill(546, 242,'滋滋烤制中…再点翻面！','#fdba74');
-        } else if (marshmallowState === 'roasting') {
-          soundEngine.playSecretUnlock();
-          setMarshmallowState('golden');
-          const reward = claimDailyActivityReward('campfire_marshmallow', 5, 2);
-          setHoneyCoins(reward.coinsTotal);
-          interactionVfxRef.current.spawnSparkBurst(
-            546,
-            252,
-            '#fde047',
-            12,
-            reward.granted ?`金黄棉花糖！+${reward.coinsEarned} 蜜罐币`:'金黄拉丝好香甜！'
-          );
-          setDialogue({
-            speaker: reward.granted
-              ? `完美金黄烤棉花糖！+${reward.coinsEarned} 蜜罐币`
-              : '完美金黄烤棉花糖！',
-            emoji:'◆',
-            text: reward.granted
-              ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 蜜罐币！`
-              : `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦～（今日前 ${reward.dailyLimit} 次露营赏金已领完，随时可以继续免费烤棉花糖！）`,
-          });
-        } else {
-          setMarshmallowState('idle');
-          interactionVfxRef.current.spawnFeedbackPill(546, 242,'烤盘收好啦，继续暖暖手～','#fdba74');
-        }
       },
       34
     );
@@ -4947,14 +4894,14 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleSitSpringBench}
               />
-              {/* Built Sakura Onsen Tea Gazebo (placed cleanly on left cherry-shaded grassy bank, well clear of campfire at x=500..594) */}
+              {/* Built Sakura Onsen Tea Gazebo (stands proudly on the clean right meadow under the grand sakura tree) */}
               {builtProjects.includes('sakura_gazebo') && (
                 <>
                   <rect
-                    x="8"
-                    y="192"
-                    width="96"
-                    height="86"
+                    x="493"
+                    y="174"
+                    width="114"
+                    height="102"
                     fill="transparent"
                     className="cursor-pointer"
                     onMouseEnter={() => setHovered('sakuraGazebo')}
@@ -4964,7 +4911,7 @@ export function PixelOutdoorWorld({
                   {renderOutdoorTag({
                     id: 'sakuraGazebo',
                     cx: HOTSPRING_GAZEBO_CX,
-                    y: 184,
+                    y: 166,
                     text: '樱花茶亭 · 品抹茶',
                     fill: '#fce7f3',
                     stroke: '#be185d',
@@ -5000,24 +4947,6 @@ export function PixelOutdoorWorld({
                 y: 128,
                 text:'山顶观星',
                 onClick: handleStargaze,
-              })}
-              <rect
-                x="500"
-                y="236"
-                width="94"
-                height="62"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('marshmallow')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={handleRoastMarshmallow}
-              />
-              {renderOutdoorTag({
-                id: 'marshmallow',
-                cx: 547,
-                y: 222,
-                text:'暖手烤棉花糖',
-                onClick: handleRoastMarshmallow,
               })}
             </>
           )}
