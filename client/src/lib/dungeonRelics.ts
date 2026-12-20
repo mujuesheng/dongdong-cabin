@@ -5,7 +5,16 @@
 
 export type RelicRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
+export const RELIC_RARITY_ORDER: readonly RelicRarity[] = [
+  'common',
+  'rare',
+  'epic',
+  'legendary',
+] as const;
+
 export type RelicSynergyId = 'flame' | 'frost' | 'gale' | 'astral';
+
+export type DungeonSynergyIconKey = 'firework' | 'winter' | 'sparkle' | 'wand';
 
 export interface RelicSynergyMeta {
   id: RelicSynergyId;
@@ -17,6 +26,26 @@ export interface RelicSynergyMeta {
   badgeText: string;
   tier2Desc: string;
   tier4Desc: string;
+}
+
+export interface DungeonBuildSynergyDef {
+  id: RelicSynergyId;
+  name: string;
+  shortName: string;
+  tag: string;
+  icon: DungeonSynergyIconKey;
+  accent: string;
+  badgeBg: string;
+  badgeBorder: string;
+  badgeText: string;
+  relicIds: readonly DungeonRelicId[];
+  signaturePair: readonly [DungeonRelicId, DungeonRelicId];
+  signaturePairTitle: string;
+  tier2Desc: string;
+  tier4Desc: string;
+  bonusSummary: string;
+  recommendedClasses: string;
+  combatTip: string;
 }
 
 export const RELIC_SYNERGY_META: Readonly<Record<RelicSynergyId, RelicSynergyMeta>> = {
@@ -374,6 +403,97 @@ export function getRelicDef(id: DungeonRelicId): DungeonRelicDef {
   return RELIC_BY_ID[id];
 }
 
+function getRelicIdsForSynergy(synergy: RelicSynergyId): DungeonRelicId[] {
+  return DUNGEON_RELICS.filter((r) => r.synergy === synergy).map((r) => r.id);
+}
+
+/**
+ * Structured catalog of all 4 real in-game Build Synergy Resonances (2-piece / 4-piece)
+ * with constituent relics, signature pairings, pixel icon keys, accent colors & combat tips.
+ */
+export const DUNGEON_BUILD_SYNERGIES: readonly DungeonBuildSynergyDef[] = [
+  {
+    id: 'flame',
+    name: RELIC_SYNERGY_META.flame.name,
+    shortName: RELIC_SYNERGY_META.flame.shortName,
+    tag: '高危爆发斩杀流',
+    icon: 'firework',
+    accent: RELIC_SYNERGY_META.flame.hex,
+    badgeBg: RELIC_SYNERGY_META.flame.badgeBg,
+    badgeBorder: RELIC_SYNERGY_META.flame.badgeBorder,
+    badgeText: RELIC_SYNERGY_META.flame.badgeText,
+    relicIds: getRelicIdsForSynergy('flame'),
+    signaturePair: ['glass_cannon', 'phoenix_ember'],
+    signaturePairTitle: '玻璃凤凰险招',
+    tier2Desc: RELIC_SYNERGY_META.flame.tier2Desc,
+    tier4Desc: RELIC_SYNERGY_META.flame.tier4Desc,
+    bonusSummary: '全伤最高 +28% · 暴击 +12% · 残血斩杀 +30%',
+    recommendedClasses: '战士 / 射手（高爆发速杀）',
+    combatTip:
+      '「玻璃大炮 + 凤凰余烬」可抵消生命上限扣减带来的容错压力；搭配「处刑者战斧」可在 Boss 切入 P3 狂暴残血阶段瞬间收割，冲刺留弹则能在贴脸换血时持续补伤。',
+  },
+  {
+    id: 'frost',
+    name: RELIC_SYNERGY_META.frost.name,
+    shortName: RELIC_SYNERGY_META.frost.shortName,
+    tag: '冰盾控场续航流',
+    icon: 'winter',
+    accent: RELIC_SYNERGY_META.frost.hex,
+    badgeBg: RELIC_SYNERGY_META.frost.badgeBg,
+    badgeBorder: RELIC_SYNERGY_META.frost.badgeBorder,
+    badgeText: RELIC_SYNERGY_META.frost.badgeText,
+    relicIds: getRelicIdsForSynergy('frost'),
+    signaturePair: ['mirror_buckler', 'vampire_fang'],
+    signaturePairTitle: '霜盾吸血永动',
+    tier2Desc: RELIC_SYNERGY_META.frost.tier2Desc,
+    tier4Desc: RELIC_SYNERGY_META.frost.tier4Desc,
+    bonusSummary: '生命上限 +2 · 无敌帧 +20% · 霜缓 · 击杀吸血 +8%',
+    recommendedClasses: '全职业通用（高束缚/无尽塔首选）',
+    combatTip:
+      '「镜面圆盾」叠加 2 件无敌帧加成能安全穿过多段高频弹幕，配合「霜冻指环」稳定降速拉扯；凑齐 4 件后「吸血獠牙 + 万刃之心」让长线试炼续航几乎无懈可击。',
+  },
+  {
+    id: 'gale',
+    name: RELIC_SYNERGY_META.gale.name,
+    shortName: RELIC_SYNERGY_META.gale.shortName,
+    tag: '疾步暴击落雷流',
+    icon: 'sparkle',
+    accent: RELIC_SYNERGY_META.gale.hex,
+    badgeBg: RELIC_SYNERGY_META.gale.badgeBg,
+    badgeBorder: RELIC_SYNERGY_META.gale.badgeBorder,
+    badgeText: RELIC_SYNERGY_META.gale.badgeText,
+    relicIds: getRelicIdsForSynergy('gale'),
+    signaturePair: ['lucky_clover', 'thunder_charm'],
+    signaturePairTitle: '暴击雷链清场',
+    tier2Desc: RELIC_SYNERGY_META.gale.tier2Desc,
+    tier4Desc: RELIC_SYNERGY_META.gale.tier4Desc,
+    bonusSummary: '移速 +18% · 冲刺冷却 -28% · 暴击 +18% · 连锁落雷',
+    recommendedClasses: '射手 / 学生 / 战士下劈流',
+    combatTip:
+      '拥有 3 件普通品质组件，是前期最容易成型的羁绊！「四叶幸运草 + 雷鸣护符」搭配高攻速连射或「钉刺战靴」空中 Pogo 下劈，可高频触发满屏连锁落雷秒清精英群。',
+  },
+  {
+    id: 'astral',
+    name: RELIC_SYNERGY_META.astral.name,
+    shortName: RELIC_SYNERGY_META.astral.shortName,
+    tag: '星法召唤滚雪球流',
+    icon: 'wand',
+    accent: RELIC_SYNERGY_META.astral.hex,
+    badgeBg: RELIC_SYNERGY_META.astral.badgeBg,
+    badgeBorder: RELIC_SYNERGY_META.astral.badgeBorder,
+    badgeText: RELIC_SYNERGY_META.astral.badgeText,
+    relicIds: getRelicIdsForSynergy('astral'),
+    signaturePair: ['mana_prism', 'summon_crown'],
+    signaturePairTitle: '星冠秘法军团',
+    tier2Desc: RELIC_SYNERGY_META.astral.tier2Desc,
+    tier4Desc: RELIC_SYNERGY_META.astral.tier4Desc,
+    bonusSummary: '技能蓄能 +35% · 金币 +45% · 全伤 +18% · 召唤栏 +1',
+    recommendedClasses: '召唤师 / 法师（经济与技能循环）',
+    combatTip:
+      '前期优先拿「聚宝磁石 + 秘境罗盘」收割隐藏宝箱与双倍金币扫空商店；中后期配合「灵能棱镜 + 唤灵王冠」拉满 4 件共鸣，召唤上限与大招蓄能直接质变。',
+  },
+] as const;
+
 /**
  * Roll `count` distinct unowned relics weighted by rarity.
  * Falls back gracefully if fewer than `count` unowned relics remain.
@@ -658,4 +778,69 @@ export function markRelicDiscovered(id: DungeonRelicId): DungeonRelicId[] {
     }
   }
   return next;
+}
+
+export interface RelicRarityDiscoveryStat {
+  rarity: RelicRarity;
+  discovered: number;
+  total: number;
+  percent: number;
+}
+
+export interface RelicDiscoveryStats {
+  discovered: number;
+  total: number;
+  percent: number;
+  byRarity: Record<RelicRarity, RelicRarityDiscoveryStat>;
+}
+
+/**
+ * Compute live relic discovery completion stats overall and per rarity tier.
+ * Optionally merges in-run owned relics so newly picked relics count immediately.
+ */
+export function getRelicDiscoveryStats(
+  discoveredIds?: Iterable<DungeonRelicId>,
+  ownedIds?: Iterable<DungeonRelicId>
+): RelicDiscoveryStats {
+  const combined = new Set<DungeonRelicId>(
+    discoveredIds ? discoveredIds : loadDiscoveredRelics()
+  );
+  if (ownedIds) {
+    for (const id of ownedIds) {
+      if (VALID_RELIC_IDS.has(id)) combined.add(id);
+    }
+  }
+
+  const byRarity: Record<RelicRarity, RelicRarityDiscoveryStat> = {
+    common: { rarity: 'common', discovered: 0, total: 0, percent: 0 },
+    rare: { rarity: 'rare', discovered: 0, total: 0, percent: 0 },
+    epic: { rarity: 'epic', discovered: 0, total: 0, percent: 0 },
+    legendary: { rarity: 'legendary', discovered: 0, total: 0, percent: 0 },
+  };
+
+  let discovered = 0;
+  for (const relic of DUNGEON_RELICS) {
+    const bucket = byRarity[relic.rarity];
+    bucket.total += 1;
+    if (combined.has(relic.id)) {
+      bucket.discovered += 1;
+      discovered += 1;
+    }
+  }
+
+  for (const rarity of RELIC_RARITY_ORDER) {
+    const bucket = byRarity[rarity];
+    bucket.percent =
+      bucket.total > 0 ? Math.round((bucket.discovered / bucket.total) * 100) : 0;
+  }
+
+  const total = DUNGEON_RELICS.length;
+  const percent = total > 0 ? Math.round((discovered / total) * 100) : 0;
+
+  return {
+    discovered,
+    total,
+    percent,
+    byRarity,
+  };
 }

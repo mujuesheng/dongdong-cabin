@@ -1,6 +1,6 @@
-import { useEffect, type JSX } from 'react';
+import { useEffect, useMemo, useRef, type JSX } from 'react';
 import { X } from 'lucide-react';
-import type { FurryClassId } from '../lib/furryWeapons';
+import { FURRY_CLASSES, type FurryClassId } from '../lib/furryWeapons';
 import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -110,9 +110,9 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
         const curRng = lv * 18;
         const curDmg = lv * 12;
         if (lv >= maxLv) return `斩击范围 +${curRng}% · 剑伤 +${curDmg}% · 最大生命 +${lv}（已满 3 层）`;
-        return `斩击范围 +${curRng}% → +${curRng + 18}% · 剑伤 +${curDmg}% → +${curDmg + 12}% · +1 上限`;
+        return `斩击范围 +${curRng}% → +${curRng + 18}% · 剑伤 +${curDmg}% → +${curDmg + 12}% · 最大生命 +${lv} → +${lv + 1}`;
       },
-      getNextDelta: () => '+18% 斩击范围 · +12% 伤害 · +1',
+      getNextDelta: () => '+18% 斩击范围 · +12% 伤害 · +1 最大生命',
     };
   }
   if (classId === 'student') {
@@ -131,7 +131,7 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
         if (lv >= maxLv) {
           return `全武攻速 +${curSpd}% · 召唤栏 ${curSlots} · 追踪 +${curRange}px（已满 3 层）`;
         }
-        return `全武攻速 +${curSpd}% → +${curSpd + 12}% · 召唤栏 ${curSlots} → ${curSlots + 2} · 追踪 +60px`;
+        return `全武攻速 +${curSpd}% → +${curSpd + 12}% · 召唤栏 ${curSlots} → ${curSlots + 2} · 追踪 +${curRange}px → +${curRange + 60}px`;
       },
       getNextDelta: () => '+12% 全武攻速 · +2 召唤栏 · +60px 追踪 · +12% 斩距',
     };
@@ -149,8 +149,9 @@ export function getClassMasteryMeta(classId: FurryClassId): TalentDisplayMeta {
         const curSpd = lv * 15;
         const curSoul = lv * 35;
         const curCdmg = (lv * 0.2).toFixed(1);
+        const nextCdmg = ((lv + 1) * 0.2).toFixed(1);
         if (lv >= maxLv) return `施法攻速 +${curSpd}% · 吸魂 +${curSoul}% · 暴伤 +${curCdmg}x（已满 3 层）`;
-        return `施法攻速 +${curSpd}% → +${curSpd + 15}% · 吸魂 +${curSoul}% → +${curSoul + 35}% · 暴伤 +0.2x`;
+        return `施法攻速 +${curSpd}% → +${curSpd + 15}% · 吸魂 +${curSoul}% → +${curSoul + 35}% · 暴伤 +${curCdmg}x → +${nextCdmg}x`;
       },
       getNextDelta: () => '+15% 施法攻速 · +35% 吸魂 · +0.2x 暴伤',
     };
@@ -228,11 +229,11 @@ const UNIVERSAL_TALENT_LIST: TalentDisplayMeta[] = [
     pipActiveClass: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.75)]',
     getStatPreview: (lv, maxLv) => {
       if (lv >= maxLv) {
-        return `最大生命 +${lv} （已满）`;
+        return `最大生命 +${lv}（已满）`;
       }
-      return `最大生命 +${lv} → +${lv + 1} · 升级立即回复 2`;
+      return `最大生命 +${lv} → +${lv + 1} · 升级立即回复 2 生命`;
     },
-    getNextDelta: () => '+1 最大生命 · 立即回复 2',
+    getNextDelta: () => '+1 最大生命 · 立即回复 2 生命',
   },
   {
     key: 'agility',
@@ -266,6 +267,45 @@ export function getTalentDisplayMeta(classId: FurryClassId, key: TalentKey): Tal
   return UNIVERSAL_TALENT_LIST.find((t) => t.key === key) ?? UNIVERSAL_TALENT_LIST[0];
 }
 
+function getInvestedGoldForTalent(key: TalentKey, level: number): number {
+  let sum = 0;
+  for (let i = 0; i < level; i += 1) {
+    sum += getTalentCost(key, i);
+  }
+  return sum;
+}
+
+/**
+ * Renders a talent's stat preview string with crisp visual highlighting on every
+ * `current -> next` upgrade delta so players immediately spot the next-rank gain.
+ */
+function renderHighlightedStatPreview(preview: string, isMaxed: boolean): JSX.Element {
+  const segments = preview.split(' · ');
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+      {segments.map((seg, idx) => {
+        const arrowIdx = seg.indexOf(' → ');
+        return (
+          <span key={idx} className="inline-flex flex-wrap items-center gap-1">
+            {idx > 0 && <span className="text-[var(--px-muted)]">·</span>}
+            {arrowIdx >= 0 && !isMaxed ? (
+              <>
+                <span className="text-[var(--px-fg)]">{seg.slice(0, arrowIdx)}</span>
+                <span className="font-mono font-black text-[#b45309]">→</span>
+                <span className="border border-[#15803d]/45 bg-[#dcfce7] px-1 py-0 font-mono text-[10px] font-black text-[#14532d]">
+                  {seg.slice(arrowIdx + 3)}
+                </span>
+              </>
+            ) : (
+              <span className={isMaxed ? 'text-[#14532d]' : 'text-[var(--px-fg)]'}>{seg}</span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export function InstructorUpgradeModal({
   gold,
   classId,
@@ -281,48 +321,376 @@ export function InstructorUpgradeModal({
   onUpgrade: (key: TalentKey, cost: number) => void;
   onClose: () => void;
 }): JSX.Element {
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const bindingRules = resolveBindingRules(activeBindings);
   const vitalitySealed = bindingRules.maxHpCap !== null && bindingRules.noHeal;
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        soundEngine.playClick();
-        onClose();
+
+  const classMastery = useMemo(() => getClassMasteryMeta(classId), [classId]);
+  const allTalents = useMemo(
+    () => [classMastery, ...UNIVERSAL_TALENT_LIST],
+    [classMastery],
+  );
+  const activeClassDef = useMemo(
+    () => FURRY_CLASSES.find((c) => c.id === classId),
+    [classId],
+  );
+
+  const masterySummary = useMemo(() => {
+    let totalLevel = 0;
+    let totalMaxLevel = 0;
+    let totalInvestedGold = 0;
+    let affordableCount = 0;
+    let minAffordableCost = Infinity;
+    let minRemainingCost = Infinity;
+    let remainingOpenCount = 0;
+
+    for (const item of allTalents) {
+      const lv = talents[item.key];
+      const maxLv = getTalentMaxLevel(item.key);
+      totalLevel += lv;
+      totalMaxLevel += maxLv;
+      totalInvestedGold += getInvestedGoldForTalent(item.key, lv);
+
+      const sealed = item.key === 'vitality' && vitalitySealed;
+      if (!sealed && lv < maxLv) {
+        remainingOpenCount += 1;
+        const cost = getTalentCost(item.key, lv);
+        if (cost < minRemainingCost) minRemainingCost = cost;
+        if (gold >= cost) {
+          affordableCount += 1;
+          if (cost < minAffordableCost) minAffordableCost = cost;
+        }
       }
+    }
+
+    const masteryPct =
+      totalMaxLevel > 0 ? Math.round((totalLevel / totalMaxLevel) * 100) : 0;
+    const minShortfall =
+      Number.isFinite(minRemainingCost) && gold < minRemainingCost
+        ? minRemainingCost - gold
+        : 0;
+
+    return {
+      totalLevel,
+      totalMaxLevel,
+      totalInvestedGold,
+      affordableCount,
+      minAffordableCost: Number.isFinite(minAffordableCost) ? minAffordableCost : 0,
+      remainingOpenCount,
+      masteryPct,
+      minShortfall,
+    };
+  }, [allTalents, talents, gold, vitalitySealed]);
+
+  useEffect(() => {
+    modalRef.current?.focus({ preventScroll: true });
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      onCloseRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, []);
 
   const handleClose = () => {
     soundEngine.playClick();
-    onClose();
+    onCloseRef.current();
+  };
+
+  const renderTalentCard = (item: TalentDisplayMeta, featured: boolean) => {
+    const lv = talents[item.key];
+    const maxLv = getTalentMaxLevel(item.key);
+    const isMaxed = lv >= maxLv;
+    const cost = getTalentCost(item.key, lv);
+    const sealed = item.key === 'vitality' && vitalitySealed;
+    const canAfford = !sealed && !isMaxed && gold >= cost;
+    const shortfall = Math.max(0, cost - gold);
+    const previewStr = item.getStatPreview(lv, maxLv);
+
+    return (
+      <div
+        key={item.key}
+        style={
+          featured
+            ? {
+                borderColor: '#7a4511',
+                backgroundColor: '#fff0c7',
+                boxShadow:
+                  'inset 0 0 0 1px rgba(245,158,11,0.45), 3px 3px 0 0 rgba(42,23,11,0.28)',
+              }
+            : canAfford
+              ? {
+                  borderColor: '#7a4511',
+                }
+              : undefined
+        }
+        className={`px-card relative flex flex-col justify-between gap-2 transition ${
+          featured
+            ? 'px-3.5 py-2.5 sm:flex-row sm:items-center sm:gap-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3.5'
+            : 'px-3 py-2.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-3'
+        } ${isMaxed ? 'opacity-95' : ''}`}
+      >
+        {featured ? (
+          <>
+            {/* Featured Class-Exclusive Mastery: Horizontal Layout */}
+            <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+              <div
+                style={{ borderColor: item.accentHex }}
+                className="flex h-11 w-11 shrink-0 items-center justify-center border-2 bg-[var(--px-bg-2)] shadow-[inset_0_2px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(42,23,11,0.22)] [[data-px-fullscreen=true]_&]:h-12 [[data-px-fullscreen=true]_&]:w-12"
+              >
+                <PixelUiIcon name={resolveTalentPixelIcon(item.key, classId)} size={24} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-black text-[var(--px-fg)] [[data-px-fullscreen=true]_&]:text-base">
+                    {item.name}
+                  </span>
+                  <span className="px-badge font-mono text-[10px]">
+                    Lv.{lv}/{maxLv}
+                  </span>
+                  <span className="px-badge border-[#7a4511] bg-[#e5a93c] text-[10px] text-[#2a170b]">
+                    <PixelUiIcon name="star" size={11} />
+                    <span>职业专属</span>
+                  </span>
+                </div>
+
+                <div className="mt-0.5 truncate text-[11px] font-bold text-[var(--px-muted)]">
+                  {item.subtitle}
+                </div>
+
+                {/* Highlighted Current -> Next Stat Delta Strip */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 text-[11px] font-black">
+                  <span className="text-[#8f4d14]">▸</span>
+                  {renderHighlightedStatPreview(previewStr, isMaxed)}
+                </div>
+
+                {/* Level Progress Pips + Next-Rank Delta Chip */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: maxLv }).map((_, idx) => {
+                      const filled = idx < lv;
+                      const isNext = idx === lv && !isMaxed;
+                      return (
+                        <span
+                          key={idx}
+                          style={filled ? { backgroundColor: item.accentHex } : undefined}
+                          className={`h-2.5 w-7 border-2 border-[var(--px-ink)] transition-all ${
+                            filled
+                              ? 'shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
+                              : isNext
+                                ? 'bg-[#f5cd6e]/70'
+                                : 'bg-[#d8bc8b]'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                  {!isMaxed ? (
+                    <span className="inline-flex items-center gap-1 border border-[#9a5718]/40 bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#7c3e0b]">
+                      <span>下级增益:</span>
+                      <span>{item.getNextDelta(lv)}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#166534]">
+                      <PixelUiIcon name="check" size={11} />
+                      <span>职业精通已全部解锁</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Upgrade CTA */}
+            <div className="flex shrink-0 items-center justify-end sm:w-36">
+              {isMaxed ? (
+                <div className="inline-flex w-full items-center justify-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#1f633d] px-3 py-2.5 text-xs font-black text-[#ecfdf5]">
+                  <PixelUiIcon name="check" size={14} />
+                  <span>已满级</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!canAfford}
+                  onClick={() => {
+                    if (!canAfford) return;
+                    soundEngine.playSecretUnlock();
+                    onUpgrade(item.key, cost);
+                  }}
+                  className={`px-btn w-full flex-col py-2 text-xs ${
+                    canAfford ? 'px-btn-accent' : 'cursor-not-allowed opacity-60'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1 font-mono text-sm font-black">
+                    <PixelUiIcon name={canAfford ? 'coin' : 'lock'} size={14} />
+                    <span>{cost} 金币</span>
+                  </span>
+                  <span className="text-[10px] font-bold opacity-90">
+                    {canAfford ? `升至 Lv.${lv + 1}` : `还差 ${shortfall} 金币`}
+                  </span>
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Compact 2x2 Universal Talent Card */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                <div
+                  style={{ borderColor: item.accentHex }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[var(--px-bg-2)] shadow-[inset_0_2px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(42,23,11,0.22)]"
+                >
+                  <PixelUiIcon name={resolveTalentPixelIcon(item.key, classId)} size={20} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-black text-[var(--px-fg)]">{item.name}</span>
+                    <span className="px-badge font-mono text-[10px]">
+                      Lv.{lv}/{maxLv}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[10px] font-bold text-[var(--px-muted)]" title={item.subtitle}>
+                    {item.subtitle}
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact Right CTA */}
+              <div className="w-[108px] shrink-0">
+                {sealed ? (
+                  <div
+                    title="锁血与禁回血契约生效时，铁血体魄被封印"
+                    className="inline-flex w-full flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#5e1b22] px-1.5 py-1 text-center text-[10px] font-black text-[#ffe4e6]"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="lock" size={11} />
+                      <span>契约封印</span>
+                    </span>
+                    <span className="text-[9px] font-bold opacity-85">锁血禁回血</span>
+                  </div>
+                ) : isMaxed ? (
+                  <div className="inline-flex w-full items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[#1f633d] px-2 py-2 text-[11px] font-black text-[#ecfdf5]">
+                    <PixelUiIcon name="check" size={13} />
+                    <span>已满级</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!canAfford}
+                    onClick={() => {
+                      if (!canAfford) return;
+                      soundEngine.playSecretUnlock();
+                      onUpgrade(item.key, cost);
+                    }}
+                    className={`px-btn w-full flex-col !px-2 !py-1.5 text-[11px] leading-tight ${
+                      canAfford ? 'px-btn-accent' : 'cursor-not-allowed opacity-60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1 font-mono text-xs font-black">
+                      <PixelUiIcon name={canAfford ? 'coin' : 'lock'} size={12} />
+                      <span>{cost} 金币</span>
+                    </span>
+                    <span className="text-[9px] font-bold opacity-90">
+                      {canAfford ? `升至 Lv.${lv + 1}` : `差 ${shortfall} 金币`}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Highlighted Current -> Next Stat Delta Strip */}
+            <div className="flex flex-wrap items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2 py-1 text-[11px] font-black">
+              <span className="text-[#8f4d14]">▸</span>
+              {renderHighlightedStatPreview(previewStr, isMaxed)}
+            </div>
+
+            {/* Pips + Next-Rank Delta Chip */}
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1">
+                {Array.from({ length: maxLv }).map((_, idx) => {
+                  const filled = idx < lv;
+                  const isNext = idx === lv && !isMaxed && !sealed;
+                  return (
+                    <span
+                      key={idx}
+                      style={filled ? { backgroundColor: item.accentHex } : undefined}
+                      className={`h-2 w-6 border-2 border-[var(--px-ink)] transition-all ${
+                        filled
+                          ? 'shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
+                          : isNext
+                            ? 'bg-[#f5cd6e]/70'
+                            : 'bg-[#d8bc8b]'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              {sealed ? (
+                <span className="text-[10px] font-black text-[#9f1239]">本局封印</span>
+              ) : !isMaxed ? (
+                <span className="truncate border border-[#9a5718]/35 bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#7c3e0b]">
+                  {item.getNextDelta(lv)}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#166534]">
+                  <PixelUiIcon name="check" size={11} />
+                  <span>满级精通</span>
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    );
   };
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="柯基教官 天赋特训营"
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-3 sm:p-4"
-      onClick={handleClose}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-2 sm:p-3"
+      onClick={() => {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+        handleClose();
+      }}
     >
       <div
-        className="px-modal my-auto max-h-[92dvh] w-full max-w-3xl"
+        ref={modalRef}
+        tabIndex={-1}
+        className="px-modal my-auto max-h-[95dvh] w-full max-w-4xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="px-modal-head flex-wrap gap-2.5 px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <h2 className="flex items-center gap-2 text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-              <PixelUiIcon name="paw" size={19} />
-              <span>柯基教官 · 天赋特训营</span>
+        {/* Strictly Single-Line Header (zero <p> subtitle, auto-injected fullscreen btn sits before .px-close) */}
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_0_0_1px_var(--px-accent)]">
+              <PixelUiIcon name="paw" size={16} />
+            </div>
+            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+              柯基教官 · 天赋特训营
             </h2>
-            <span className="px-plate !py-0.5 text-xs">本局生效 · 最高 3 层</span>
+            <span className="px-plate hidden shrink-0 !py-0.5 text-[10px] sm:inline-flex">
+              本局生效 · 每项满 3 层
+            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Current Gold Balance */}
-            <div className="px-plate gap-1.5 px-2.5 py-1 text-xs">
+            <div
+              title="当前持有金币"
+              className="px-plate gap-1.5 px-2.5 py-0.5 text-xs"
+            >
               <PixelUiIcon name="coin" size={14} />
               <span className="font-mono text-sm font-black text-[#fde59c]">{gold}</span>
             </div>
@@ -332,154 +700,107 @@ export function InstructorUpgradeModal({
               title="关闭特训营 (ESC)"
               aria-label="关闭特训营"
               onClick={handleClose}
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* 5 Talent Upgrade Cards (1 Class-Exclusive Mastery + 4 Universal, Max 3 Stacks Each!) */}
-        <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto bg-[var(--px-bg)] p-4 sm:p-5">
-          {[getClassMasteryMeta(classId), ...UNIVERSAL_TALENT_LIST].map((item) => {
-            const lv = talents[item.key];
-            const maxLv = getTalentMaxLevel(item.key);
-            const isMaxed = lv >= maxLv;
-            const cost = getTalentCost(item.key, lv);
-            const canAfford = !isMaxed && gold >= cost;
-            const isClassExclusive = item.key === 'summonMastery';
+        {/* Total Investment & Mastery Summary Strip */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Active Class Pill */}
+            <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2 py-0.5 text-[11px] font-black text-[var(--px-fg)]">
+              <PixelUiIcon name={resolveTalentPixelIcon('summonMastery', classId)} size={13} />
+              <span>{activeClassDef?.name ?? classId}</span>
+            </span>
 
-            return (
+            {/* Total Talent Mastery Progress */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-black text-[var(--px-fg)]">
+                天赋总等级{' '}
+                <span className="font-mono text-[#9a3412]">
+                  {masterySummary.totalLevel} / {masterySummary.totalMaxLevel}
+                </span>
+              </span>
               <div
-                key={item.key}
-                style={
-                  isClassExclusive
-                    ? {
-                        borderColor: '#7a4511',
-                        backgroundColor: '#fff0c7',
-                      }
-                    : undefined
-                }
-                className={`px-card relative flex flex-col justify-between gap-3 px-4 py-3.5 transition sm:flex-row sm:items-center ${
-                  isMaxed ? 'opacity-90' : ''
-                }`}
+                aria-label={`天赋总进度 ${masterySummary.masteryPct}%`}
+                className="relative h-2.5 w-24 overflow-hidden border-2 border-[var(--px-ink)] bg-[#d8bc8b] sm:w-28"
               >
-                {/* Left: Icon + Info + Level Pips */}
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <div
-                    style={{ borderColor: item.accentHex }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center border-2 bg-[var(--px-bg-2)] shadow-[inset_0_2px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(42,23,11,0.22)]"
-                  >
-                    <PixelUiIcon name={resolveTalentPixelIcon(item.key, classId)} size={24} />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-black text-[var(--px-fg)] sm:text-base">
-                        {item.name}
-                      </span>
-                      <span className="px-badge font-mono text-[10px]">
-                        Lv.{lv}/{maxLv}
-                      </span>
-                      {isClassExclusive && (
-                        <span className="px-badge border-[#7a4511] bg-[#e5a93c] text-[10px] text-[#2a170b]">
-                          <PixelUiIcon name="star" size={11} />
-                          职业专属 · 最多叠3层
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-0.5 text-[11px] font-bold text-[var(--px-muted)]">{item.subtitle}</div>
-
-                    {/* Exact Stat Preview */}
-                    <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] font-black text-[var(--px-fg)]">
-                      <span className="text-[#8f4d14]">▸</span>
-                      <span>{item.getStatPreview(lv, maxLv)}</span>
-                    </div>
-
-                    {/* Level Progress Pips */}
-                    <div className="mt-2 flex items-center gap-1.5">
-                      {Array.from({ length: maxLv }).map((_, idx) => {
-                        const filled = idx < lv;
-                        const isNext = idx === lv && !isMaxed;
-                        return (
-                          <span
-                            key={idx}
-                            style={filled ? { backgroundColor: item.accentHex } : undefined}
-                            className={`h-2.5 flex-1 max-w-[36px] border-2 border-[var(--px-ink)] transition-all ${
-                              filled
-                                ? 'shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]'
-                                : isNext
-                                  ? 'bg-[#f5cd6e]/55'
-                                  : 'bg-[#d8bc8b]'
-                            }`}
-                          />
-                        );
-                      })}
-                      {!isMaxed && (
-                        <span className="ml-1 text-[10px] font-bold text-[var(--px-muted)]">
-                          {item.getNextDelta(lv)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: Upgrade CTA */}
-                <div className="flex shrink-0 items-center justify-end sm:w-36">
-                  {item.key === 'vitality' && vitalitySealed ? (
-                    <div className="inline-flex w-full flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#5e1b22] px-3 py-2 text-center text-[11px] font-black text-[#ffe4e6]">
-                      <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name="lock" size={12} />
-                        契约封印
-                      </span>
-                      <span className="text-[9px] font-bold opacity-85">锁血 + 禁回血生效</span>
-                    </div>
-                  ) : isMaxed ? (
-                    <div className="inline-flex w-full items-center justify-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#1f633d] px-3 py-2.5 text-xs font-black text-[#ecfdf5]">
-                      <PixelUiIcon name="check" size={14} />
-                      已满级
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!canAfford}
-                      onClick={() => {
-                        if (!canAfford) return;
-                        soundEngine.playSecretUnlock();
-                        onUpgrade(item.key, cost);
-                      }}
-                      className={`px-btn w-full flex-col py-2 text-xs ${
-                        canAfford
-                          ? 'px-btn-accent'
-                          : 'cursor-not-allowed opacity-55'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1 font-mono text-sm font-black">
-                        <PixelUiIcon name={canAfford ? 'coin' : 'lock'} size={14} />
-                        {cost} 金币
-                      </span>
-                      <span className="text-[10px] font-bold opacity-90">
-                        {canAfford ? '点击升级' : '金币不足'}
-                      </span>
-                    </button>
-                  )}
-                </div>
+                <div
+                  style={{ width: `${masterySummary.masteryPct}%` }}
+                  className="h-full bg-[#d97706] shadow-[inset_0_2px_0_#fde68a] transition-all"
+                />
               </div>
-            );
-          })}
+              <span className="font-mono text-[10px] font-black text-[var(--px-muted)]">
+                {masterySummary.masteryPct}%
+              </span>
+            </div>
+
+            {/* Total Invested Gold */}
+            <span className="hidden items-center gap-1 border border-[var(--px-ink)]/40 bg-[var(--px-bg)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--px-muted)] md:inline-flex">
+              <PixelUiIcon name="coin" size={11} />
+              <span>已投入 {masterySummary.totalInvestedGold} 金币</span>
+            </span>
+          </div>
+
+          {/* Currency Affordability Status Badge */}
+          <div className="flex items-center gap-1.5">
+            {masterySummary.remainingOpenCount === 0 ? (
+              <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#1f633d] px-2 py-0.5 text-[10px] font-black text-[#ecfdf5]">
+                <PixelUiIcon name="crown" size={12} />
+                <span>
+                  {masterySummary.totalLevel >= masterySummary.totalMaxLevel
+                    ? '全天赋满级精通'
+                    : '可升天赋已全部满级'}
+                </span>
+              </span>
+            ) : masterySummary.affordableCount > 0 ? (
+              <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]">
+                <PixelUiIcon name="coin" size={12} />
+                <span>
+                  可升级 {masterySummary.affordableCount} 项 · 最低{' '}
+                  {masterySummary.minAffordableCost} 金币
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#92400e]">
+                <PixelUiIcon name="lock" size={12} />
+                <span>距下次升级还差 {masterySummary.minShortfall} 金币</span>
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2.5 sm:px-5">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#f7dca8]">
+        {/* Zero-Scroll 1280x610 Body: 1 Featured Class Mastery + 2x2 Universal Grid */}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--px-bg)] px-3.5 py-2.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5">
+          <div className="space-y-2 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:flex [[data-px-fullscreen=true]_&]:min-h-full [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:flex-col [[data-px-fullscreen=true]_&]:justify-center [[data-px-fullscreen=true]_&]:space-y-3.5">
+            {/* Featured Class-Exclusive Mastery */}
+            {renderTalentCard(classMastery, true)}
+
+            {/* 4 Universal Talents in a Crisp 2x2 Grid */}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-3">
+              {UNIVERSAL_TALENT_LIST.map((item) => renderTalentCard(item, false))}
+            </div>
+          </div>
+        </div>
+
+        {/* Compact Footer */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 sm:px-4">
+          <div className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-[#f7dca8]">
             <PixelUiIcon name="sparkle" size={13} />
-            <span>提示：击杀小怪、精英、Boss 与开启宝箱均可获得金币，起点房随时可回来找柯基教官特训！</span>
+            <span className="truncate">
+              击杀小怪、Boss 与开宝箱均可得金币，起点房随时可回来特训
+            </span>
+            <span className="hidden font-mono text-[10px] text-[#e5c070] lg:inline">
+              · Alt+Enter 全屏
+            </span>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="px-btn"
+            className="px-btn shrink-0 !py-1 text-xs"
           >
             返回地牢 (ESC)
           </button>

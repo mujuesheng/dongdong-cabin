@@ -52,16 +52,27 @@ import {
 } from '../lib/biomeEnemyCatalog';
 import type { EnemyKind } from '../lib/dungeonEnemies';
 import {
+  DUNGEON_BUILD_SYNERGIES,
   DUNGEON_RELICS,
   RELIC_RARITY_META,
+  RELIC_RARITY_ORDER,
+  RELIC_SYNERGY_META,
+  computeActiveRelicSynergies,
   computeRelicBonuses,
+  getRelicDef,
+  getRelicDiscoveryStats,
   loadDiscoveredRelics,
+  type DungeonBuildSynergyDef,
+  type DungeonRelicDef,
   type DungeonRelicId,
+  type RelicDiscoveryStats,
   type RelicRarity,
+  type RelicSynergyId,
 } from '../lib/dungeonRelics';
 
-type CodexTab = 'bosses' | 'weapons' | 'enemies' | 'relics';
+type CodexTab = 'bosses' | 'weapons' | 'enemies' | 'relics' | 'synergies';
 type BossFilterMode = 'all' | 'defeated' | 'undefeated' | 'radiant';
+type SynergyFilterMode = 'all' | 'craftable' | 'active';
 type EnemyArchetype = Exclude<EnemyKind, 'boss'>;
 
 const WEAPONS_PAGE_SIZE = 60;
@@ -820,8 +831,12 @@ export function DungeonCodexModal({
   const [selectedBiomeStyle, setSelectedBiomeStyle] = useState<BiomeBackdropStyle>('forest');
   const [enemyQuery, setEnemyQuery] = useState('');
 
-  // --- Relics & live career stats state ---
+  // --- Relics, Synergies & live career stats state ---
   const [relicRarityFilter, setRelicRarityFilter] = useState<'all' | RelicRarity>('all');
+  const [relicSynergyFilter, setRelicSynergyFilter] = useState<'all' | RelicSynergyId>('all');
+  const [relicQuery, setRelicQuery] = useState('');
+  const [synergyFilter, setSynergyFilter] = useState<SynergyFilterMode>('all');
+  const [synergyQuery, setSynergyQuery] = useState('');
   const [discoveredRelics, setDiscoveredRelics] = useState<DungeonRelicId[]>([]);
   const [hallRecords, setHallRecords] = useState<Record<string, HallOfGodsBossRecord>>({});
   const [hallSummary, setHallSummary] = useState<HallOfGodsSummary>({
@@ -1022,17 +1037,115 @@ export function DungeonCodexModal({
     });
   }, [enemyQuery, selectedBiome, biomeByStyle]);
 
-  // Filtered relics
+  // Live relic discovery statistics (overall + per rarity)
+  const discoveryStats = useMemo(
+    () => getRelicDiscoveryStats(discoveredRelics, ownedRelics),
+    [discoveredRelics, ownedRelics]
+  );
+
+  // Active 2-piece / 4-piece build synergies for current run
+  const activeResonances = useMemo(
+    () => computeActiveRelicSynergies(ownedRelics),
+    [ownedRelics]
+  );
+
+  const activeResonanceMap = useMemo(
+    () => new Map(activeResonances.map((s) => [s.id, s])),
+    [activeResonances]
+  );
+
+  const activeResonanceTierCount = useMemo(
+    () => activeResonances.filter((s) => s.activeTier > 0).length,
+    [activeResonances]
+  );
+
+  // Filtered relics (rarity + synergy tag + instant search)
   const filteredRelics = useMemo(() => {
-    return DUNGEON_RELICS.filter(
-      (r) => relicRarityFilter === 'all' || r.rarity === relicRarityFilter
-    ).sort((a, b) => {
+    const q = relicQuery.trim().toLowerCase();
+    return DUNGEON_RELICS.filter((r) => {
+      if (relicRarityFilter !== 'all' && r.rarity !== relicRarityFilter) return false;
+      if (relicSynergyFilter !== 'all' && r.synergy !== relicSynergyFilter) return false;
+      if (!q) return true;
+      const rarityLabel = RELIC_RARITY_META[r.rarity].label.toLowerCase();
+      const synMeta = RELIC_SYNERGY_META[r.synergy];
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.shortStat.toLowerCase().includes(q) ||
+        r.desc.toLowerCase().includes(q) ||
+        rarityLabel.includes(q) ||
+        synMeta.name.toLowerCase().includes(q) ||
+        synMeta.shortName.toLowerCase().includes(q)
+      );
+    }).sort((a, b) => {
       const aOwned = ownedSet.has(a.id) ? 1 : 0;
       const bOwned = ownedSet.has(b.id) ? 1 : 0;
       if (aOwned !== bOwned) return bOwned - aOwned;
+      const aDisc = discoveredSet.has(a.id) ? 1 : 0;
+      const bDisc = discoveredSet.has(b.id) ? 1 : 0;
+      if (aDisc !== bDisc) return bDisc - aDisc;
       return RELIC_RARITY_META[b.rarity].order - RELIC_RARITY_META[a.rarity].order;
     });
-  }, [relicRarityFilter, ownedSet]);
+  }, [relicRarityFilter, relicSynergyFilter, relicQuery, ownedSet, discoveredSet]);
+
+  // Structured build synergy recipes joined with live discovered & owned state
+  const synergyEntries = useMemo(() => {
+    return DUNGEON_BUILD_SYNERGIES.map((synergy) => {
+      const relics = synergy.relicIds.map((id) => getRelicDef(id));
+      let discoveredCount = 0;
+      let ownedCount = 0;
+      for (const id of synergy.relicIds) {
+        if (discoveredSet.has(id)) discoveredCount += 1;
+        if (ownedSet.has(id)) ownedCount += 1;
+      }
+      const activeTier = activeResonanceMap.get(synergy.id)?.activeTier ?? 0;
+      const pairDiscovered =
+        discoveredSet.has(synergy.signaturePair[0]) &&
+        discoveredSet.has(synergy.signaturePair[1]);
+      return {
+        synergy,
+        relics,
+        discoveredCount,
+        ownedCount,
+        activeTier,
+        pairDiscovered,
+      };
+    });
+  }, [discoveredSet, ownedSet, activeResonanceMap]);
+
+  const synergyCounts = useMemo(() => {
+    let craftable = 0;
+    let active = 0;
+    for (const entry of synergyEntries) {
+      if (entry.discoveredCount >= 2) craftable += 1;
+      if (entry.activeTier > 0) active += 1;
+    }
+    return {
+      all: synergyEntries.length,
+      craftable,
+      active,
+    };
+  }, [synergyEntries]);
+
+  const filteredSynergyEntries = useMemo(() => {
+    const q = synergyQuery.trim().toLowerCase();
+    return synergyEntries.filter((entry) => {
+      if (synergyFilter === 'craftable' && entry.discoveredCount < 2) return false;
+      if (synergyFilter === 'active' && entry.activeTier === 0) return false;
+      if (!q) return true;
+      const relicNames = entry.relics.map((r) => `${r.name} ${r.shortStat}`).join(' ').toLowerCase();
+      return (
+        entry.synergy.name.toLowerCase().includes(q) ||
+        entry.synergy.shortName.toLowerCase().includes(q) ||
+        entry.synergy.tag.toLowerCase().includes(q) ||
+        entry.synergy.tier2Desc.toLowerCase().includes(q) ||
+        entry.synergy.tier4Desc.toLowerCase().includes(q) ||
+        entry.synergy.signaturePairTitle.toLowerCase().includes(q) ||
+        entry.synergy.recommendedClasses.toLowerCase().includes(q) ||
+        entry.synergy.combatTip.toLowerCase().includes(q) ||
+        relicNames.includes(q)
+      );
+    });
+  }, [synergyEntries, synergyFilter, synergyQuery]);
 
   const activeSynergy = useMemo(
     () => (ownedRelics.length > 0 ? computeRelicBonuses(ownedRelics) : null),
@@ -1044,19 +1157,22 @@ export function DungeonCodexModal({
   return (
     <div
       data-px-theme="dungeon"
+      role="dialog"
+      aria-modal="true"
+      aria-label="地牢图鉴"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="px-modal flex h-[94vh] max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden">
-        {/* ======================== Header ======================== */}
-        <div className="px-modal-head shrink-0 flex-wrap px-3.5 py-2 sm:px-5 sm:py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)] sm:h-9 sm:w-9">
-              <PixelUiIcon name="book" size={18} />
+        {/* ======================== Header (Strictly Single-Line) ======================== */}
+        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-1.5 sm:px-5 sm:py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)] sm:h-8 sm:w-8">
+              <PixelUiIcon name="book" size={16} />
             </div>
-            <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               地牢图鉴
             </h2>
           </div>
@@ -1072,15 +1188,15 @@ export function DungeonCodexModal({
         </div>
 
         {/* ======================== Career Telemetry Ribbon ======================== */}
-        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#100b1e]/95 px-3.5 py-1.5 sm:px-5">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
+        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#100b1e]/95 px-3.5 py-1 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
             <span className="inline-flex items-center gap-1 font-black tracking-wide text-amber-300">
-              <PixelUiIcon name="passport" size={13} />
+              <PixelUiIcon name="passport" size={12} />
               <span>生涯</span>
             </span>
 
             <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="trophy" size={12} />
+              <PixelUiIcon name="trophy" size={11} />
               <span className="text-[var(--px-muted)]">通关</span>
               <span className="font-mono font-black text-amber-300">{clearRecords.length}</span>
               {fastestClearMs !== null && (
@@ -1091,7 +1207,7 @@ export function DungeonCodexModal({
             </span>
 
             <span className="inline-flex items-center gap-1.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="crown" size={12} />
+              <PixelUiIcon name="crown" size={11} />
               <span className="text-[var(--px-muted)]">众神殿堂</span>
               <span className="font-mono font-black text-amber-300">
                 调谐 {hallSummary.attunedCount}
@@ -1110,21 +1226,21 @@ export function DungeonCodexModal({
             </span>
 
             <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="sparkle" size={12} />
+              <PixelUiIcon name="sparkle" size={11} />
               <span className="text-[var(--px-muted)]">圣物收录</span>
               <span className="font-mono font-black text-fuchsia-300">
-                {discoveredSet.size}/{DUNGEON_RELICS.length}
+                {discoveryStats.discovered}/{discoveryStats.total} · {discoveryStats.percent}%
               </span>
             </span>
 
             <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="sword" size={12} />
+              <PixelUiIcon name="sword" size={11} />
               <span className="text-[var(--px-muted)]">Boss 车轮战</span>
               <span className="font-mono font-black text-rose-300">{bossRushClears} 胜</span>
             </span>
 
             <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="dungeon" size={12} />
+              <PixelUiIcon name="dungeon" size={11} />
               <span className="text-[var(--px-muted)]">无尽试炼塔</span>
               <span className="font-mono font-black text-cyan-300">
                 {endlessBestFloor > 0 ? `第 ${endlessBestFloor} 层` : '未登塔'}
@@ -1133,16 +1249,16 @@ export function DungeonCodexModal({
           </div>
         </div>
 
-        {/* ======================== 4-Tab Switcher ======================== */}
-        <div className="shrink-0 flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 sm:gap-2 sm:px-5">
+        {/* ======================== 5-Tab Switcher ======================== */}
+        <div className="shrink-0 flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:gap-2 sm:px-5">
           <button
             type="button"
             data-active={activeTab === 'bosses' ? 'true' : undefined}
             onClick={() => setActiveTab('bosses')}
-            className={`px-btn text-xs sm:text-sm ${activeTab === 'bosses' ? 'px-btn-accent' : ''}`}
+            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'bosses' ? 'px-btn-accent' : ''}`}
           >
             <PixelUiIcon name="crown" size={14} />
-            <span>24 首领图鉴 &amp; 破解攻略</span>
+            <span>24 首领图鉴</span>
             <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
               {hallSummary.attunedCount}/{DUNGEON_BIOMES.length}
             </span>
@@ -1152,7 +1268,7 @@ export function DungeonCodexModal({
             type="button"
             data-active={activeTab === 'weapons' ? 'true' : undefined}
             onClick={() => setActiveTab('weapons')}
-            className={`px-btn text-xs sm:text-sm ${activeTab === 'weapons' ? 'px-btn-accent' : ''}`}
+            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'weapons' ? 'px-btn-accent' : ''}`}
           >
             <PixelUiIcon name="sword" size={14} />
             <span>武器图鉴</span>
@@ -1165,7 +1281,7 @@ export function DungeonCodexModal({
             type="button"
             data-active={activeTab === 'enemies' ? 'true' : undefined}
             onClick={() => setActiveTab('enemies')}
-            className={`px-btn text-xs sm:text-sm ${activeTab === 'enemies' ? 'px-btn-accent' : ''}`}
+            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'enemies' ? 'px-btn-accent' : ''}`}
           >
             <PixelUiIcon name="skull" size={14} />
             <span>怪物图鉴</span>
@@ -1178,20 +1294,35 @@ export function DungeonCodexModal({
             type="button"
             data-active={activeTab === 'relics' ? 'true' : undefined}
             onClick={() => setActiveTab('relics')}
-            className={`px-btn text-xs sm:text-sm ${activeTab === 'relics' ? 'px-btn-accent' : ''}`}
+            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'relics' ? 'px-btn-accent' : ''}`}
           >
             <PixelUiIcon name="sparkle" size={14} />
             <span>圣物图鉴</span>
             <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
               {ownedRelics.length > 0
-                ? `${ownedRelics.length}/${DUNGEON_RELICS.length}`
-                : `${discoveredSet.size}/${DUNGEON_RELICS.length}`}
+                ? `${ownedRelics.length}/${discoveryStats.total}`
+                : `${discoveryStats.discovered}/${discoveryStats.total}`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-active={activeTab === 'synergies' ? 'true' : undefined}
+            onClick={() => setActiveTab('synergies')}
+            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'synergies' ? 'px-btn-accent' : ''}`}
+          >
+            <PixelUiIcon name="star" size={14} />
+            <span>流派羁绊</span>
+            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
+              {activeResonanceTierCount > 0
+                ? `${activeResonanceTierCount}/${DUNGEON_BUILD_SYNERGIES.length}`
+                : `${DUNGEON_BUILD_SYNERGIES.length} 流派`}
             </span>
           </button>
         </div>
 
         {/* ======================== Tab Body ======================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 sm:px-5 sm:py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-2.5 sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
           {/* ---------------- TAB 0: 24 BOSSES ENCYCLOPEDIA ---------------- */}
           {activeTab === 'bosses' && (
             <div className="space-y-3.5">
@@ -1299,7 +1430,7 @@ export function DungeonCodexModal({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 [[data-px-fullscreen=true]_&]:2xl:grid-cols-3">
                   {filteredBossEntries.map((entry) => (
                     <BossCodexCard
                       key={entry.biome.id}
@@ -1421,7 +1552,7 @@ export function DungeonCodexModal({
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
                     {visibleWeapons.map((weapon) => (
                       <WeaponCodexCard
                         key={weapon.id}
@@ -1589,7 +1720,7 @@ export function DungeonCodexModal({
                   <p className="mt-1 text-xs text-[var(--px-muted)]">可尝试搜索怪物名、技能名或生态名称</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
                   {displayedEnemies.map((enemy) => (
                     <EnemyCodexCard
                       key={enemy.id}
@@ -1603,182 +1734,503 @@ export function DungeonCodexModal({
             </div>
           )}
 
-          {/* ---------------- TAB 3: RELICS & SYNERGIES ---------------- */}
+          {/* ---------------- TAB 3: RELICS & LIVE DISCOVERY TRACKER ---------------- */}
           {activeTab === 'relics' && (
-            <div className="space-y-4">
-              {/* Active Synergy Overview */}
-              <div className="px-card p-4">
+            <div className="space-y-3">
+              {/* Discovery Progress + Active Run Synergy Overview */}
+              <div className="px-card space-y-2.5 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <PixelUiIcon name="crown" size={18} />
-                    <h3 className="text-sm font-black text-[var(--px-head-fg)]">
-                      圣物收集与当前羁绊
+                    <PixelUiIcon name="crown" size={16} />
+                    <h3 className="text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
+                      圣物收集进度与当前构筑
                     </h3>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                    <span className="px-plate text-emerald-200">
-                      持有：{ownedRelics.length} / {DUNGEON_RELICS.length}
-                    </span>
-                    <span className="px-plate text-amber-200">
-                      图鉴：{discoveredSet.size} / {DUNGEON_RELICS.length}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+                    {ownedRelics.length > 0 && (
+                      <span className="px-plate border-emerald-400/80 text-emerald-200">
+                        <PixelUiIcon name="check" size={11} />
+                        <span>
+                          局内持有 {ownedRelics.length}/{discoveryStats.total}
+                        </span>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('synergies')}
+                      className="px-btn text-[11px]"
+                    >
+                      <PixelUiIcon name="star" size={12} />
+                      <span>查看流派羁绊配方</span>
+                    </button>
                   </div>
                 </div>
 
+                {/* Live Discovery Progress Bar */}
+                <RelicDiscoveryProgressBar stats={discoveryStats} />
+
+                {/* Active In-Run Resonances & Stat Pills */}
                 {activeSynergy ? (
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                    <SynergyPill
-                      label="伤害倍率"
-                      value={`×${activeSynergy.dmgMult.toFixed(2)}`}
-                      highlight={activeSynergy.dmgMult > 1}
-                    />
-                    <SynergyPill
-                      label="暴击加成"
-                      value={`+${Math.round(activeSynergy.critBonus * 100)}%`}
-                      highlight={activeSynergy.critBonus > 0}
-                    />
-                    <SynergyPill
-                      label="移速倍率"
-                      value={`×${activeSynergy.speedMult.toFixed(2)}`}
-                      highlight={activeSynergy.speedMult > 1}
-                    />
-                    <SynergyPill
-                      label="冲刺冷却"
-                      value={`×${activeSynergy.dashCdMult.toFixed(2)}`}
-                      highlight={activeSynergy.dashCdMult < 1}
-                    />
-                    <SynergyPill
-                      label="生命上限"
-                      value={`${activeSynergy.extraMaxHp >= 0 ? '+' : ''}${activeSynergy.extraMaxHp}`}
-                      highlight={activeSynergy.extraMaxHp !== 0}
-                    />
-                    <SynergyPill
-                      label="额外召唤栏"
-                      value={`+${activeSynergy.extraSummonSlots}`}
-                      highlight={activeSynergy.extraSummonSlots > 0}
-                    />
-                    <SynergyPill
-                      label="金币倍率"
-                      value={`×${activeSynergy.goldMult.toFixed(2)}`}
-                      highlight={activeSynergy.goldMult > 1}
-                    />
-                    {activeSynergy.hasPhoenix && (
-                      <SynergyPill label="特殊" value="凤凰涅槃" icon="firework" highlight />
+                  <div className="space-y-2 border-t border-[var(--px-card-border)]/45 pt-2">
+                    {activeResonances.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="font-black text-amber-300">✦ 局内流派共鸣：</span>
+                        {activeResonances.map((res) => (
+                          <button
+                            key={res.id}
+                            type="button"
+                            onClick={() => {
+                              setSynergyFilter('all');
+                              setSynergyQuery(res.meta.name);
+                              setActiveTab('synergies');
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 border px-2 py-0.5 font-black transition hover:brightness-115"
+                            style={{
+                              backgroundColor: res.meta.badgeBg,
+                              borderColor: res.activeTier > 0 ? res.meta.badgeBorder : 'rgba(148,163,184,0.45)',
+                              color: res.meta.badgeText,
+                            }}
+                          >
+                            <span>{res.meta.name}</span>
+                            <span className="font-mono text-[10px]">
+                              {res.count}/4
+                              {res.activeTier > 0 ? ` · ${res.activeTier}件激活` : ''}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     )}
-                    {activeSynergy.hasThunderCrit && (
-                      <SynergyPill label="特殊" value="暴击落雷" icon="sparkle" highlight />
-                    )}
-                    {activeSynergy.hasFrostHit && (
-                      <SynergyPill label="特殊" value="霜缓命中" icon="winter" highlight />
-                    )}
-                    {activeSynergy.hasDashBomb && (
-                      <SynergyPill label="特殊" value="疾影爆弹" icon="warning" highlight />
-                    )}
-                    {activeSynergy.hasSecretCompass && (
-                      <SynergyPill label="特殊" value="秘境罗盘" icon="compass" highlight />
-                    )}
+
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      <SynergyPill
+                        label="伤害倍率"
+                        value={`×${activeSynergy.dmgMult.toFixed(2)}`}
+                        highlight={activeSynergy.dmgMult > 1}
+                      />
+                      <SynergyPill
+                        label="暴击加成"
+                        value={`+${Math.round(activeSynergy.critBonus * 100)}%`}
+                        highlight={activeSynergy.critBonus > 0}
+                      />
+                      <SynergyPill
+                        label="移速倍率"
+                        value={`×${activeSynergy.speedMult.toFixed(2)}`}
+                        highlight={activeSynergy.speedMult > 1}
+                      />
+                      <SynergyPill
+                        label="冲刺冷却"
+                        value={`×${activeSynergy.dashCdMult.toFixed(2)}`}
+                        highlight={activeSynergy.dashCdMult < 1}
+                      />
+                      <SynergyPill
+                        label="生命上限"
+                        value={`${activeSynergy.extraMaxHp >= 0 ? '+' : ''}${activeSynergy.extraMaxHp}`}
+                        highlight={activeSynergy.extraMaxHp !== 0}
+                      />
+                      <SynergyPill
+                        label="额外召唤栏"
+                        value={`+${activeSynergy.extraSummonSlots}`}
+                        highlight={activeSynergy.extraSummonSlots > 0}
+                      />
+                      <SynergyPill
+                        label="金币倍率"
+                        value={`×${activeSynergy.goldMult.toFixed(2)}`}
+                        highlight={activeSynergy.goldMult > 1}
+                      />
+                      {activeSynergy.hasPhoenix && (
+                        <SynergyPill label="特殊" value="凤凰涅槃" icon="firework" highlight />
+                      )}
+                      {activeSynergy.hasThunderCrit && (
+                        <SynergyPill label="特殊" value="暴击落雷" icon="sparkle" highlight />
+                      )}
+                      {activeSynergy.hasFrostHit && (
+                        <SynergyPill label="特殊" value="霜缓命中" icon="winter" highlight />
+                      )}
+                      {activeSynergy.hasDashBomb && (
+                        <SynergyPill label="特殊" value="疾影爆弹" icon="warning" highlight />
+                      )}
+                      {activeSynergy.hasSecretCompass && (
+                        <SynergyPill label="特殊" value="秘境罗盘" icon="compass" highlight />
+                      )}
+                    </div>
                   </div>
                 ) : (
-                  <p className="mt-2 text-xs text-[var(--px-muted)]">
-                    当前局内尚未携带圣物——探索宝箱房、击败精英与大层 Boss 可三选一获取！
+                  <p className="text-[11px] font-bold text-[var(--px-muted)]">
+                    ◆ 探索宝箱房、击败精英与大层 Boss 可三选一获取圣物；凑齐同流派 2 件 / 4 件自动激活高阶共鸣。
                   </p>
                 )}
               </div>
 
-              {/* Rarity Filter Chips */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {RELIC_RARITY_FILTERS.map((f) => {
-                  const active = relicRarityFilter === f.id;
-                  const hex = f.id === 'all' ? '#f59e0b' : RELIC_RARITY_META[f.id].hex;
-                  return (
+              {/* Compact Rarity Filter Pills + Synergy Filter + Instant Search */}
+              <div className="px-card space-y-2 p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Rarity Filter Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {RELIC_RARITY_FILTERS.map((f) => {
+                      const active = relicRarityFilter === f.id;
+                      const hex = f.id === 'all' ? '#f59e0b' : RELIC_RARITY_META[f.id].hex;
+                      const bucket = f.id === 'all' ? null : discoveryStats.byRarity[f.id];
+                      const countText = bucket
+                        ? `${bucket.discovered}/${bucket.total}`
+                        : `${discoveryStats.discovered}/${discoveryStats.total}`;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          data-active={active ? 'true' : undefined}
+                          onClick={() => setRelicRarityFilter(f.id)}
+                          className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
+                        >
+                          <span
+                            className="h-2 w-2 border border-black/50"
+                            style={{ backgroundColor: hex }}
+                          />
+                          <span>{f.label}</span>
+                          <span className="font-mono text-[10px] opacity-80">({countText})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Instant Search Input */}
+                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
+                    <input
+                      type="text"
+                      value={relicQuery}
+                      onChange={(e) => setRelicQuery(e.target.value)}
+                      placeholder="搜索遗物名 / 效果 / 流派羁绊..."
+                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
+                    />
+                    {relicQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setRelicQuery('')}
+                        aria-label="清空遗物搜索"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Synergy Filter Row + Matched Counter */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
-                      key={f.id}
                       type="button"
-                      data-active={active ? 'true' : undefined}
-                      onClick={() => setRelicRarityFilter(f.id)}
-                      className={`px-btn ${active ? 'px-btn-accent' : ''}`}
+                      data-active={relicSynergyFilter === 'all' ? 'true' : undefined}
+                      onClick={() => setRelicSynergyFilter('all')}
+                      className={`px-btn text-[11px] ${relicSynergyFilter === 'all' ? 'px-btn-accent' : ''}`}
                     >
-                      <span
-                        className="h-2 w-2 rounded-[1px] border border-black/40"
-                        style={{ backgroundColor: hex }}
-                      />
-                      {f.label}
+                      全流派
                     </button>
-                  );
-                })}
+                    {DUNGEON_BUILD_SYNERGIES.map((syn) => {
+                      const active = relicSynergyFilter === syn.id;
+                      return (
+                        <button
+                          key={syn.id}
+                          type="button"
+                          data-active={active ? 'true' : undefined}
+                          onClick={() => setRelicSynergyFilter(syn.id)}
+                          className={`px-btn text-[11px] ${active ? 'px-btn-accent' : ''}`}
+                        >
+                          <PixelUiIcon name={syn.icon} size={12} />
+                          <span>{syn.shortName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="text-[11px] font-bold text-[var(--px-muted)]">
+                    显示{' '}
+                    <span className="font-mono font-black text-amber-300">
+                      {filteredRelics.length}
+                    </span>{' '}
+                    / {DUNGEON_RELICS.length} 件圣物
+                  </div>
+                </div>
               </div>
 
               {/* Relic Grid */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredRelics.map((relic) => {
-                  const meta = RELIC_RARITY_META[relic.rarity];
-                  const isOwned = ownedSet.has(relic.id);
-                  const isDiscovered = discoveredSet.has(relic.id);
+              {filteredRelics.length === 0 ? (
+                <div className="px-card flex flex-col items-center justify-center border-dashed py-12 text-center">
+                  <div className="mb-2 opacity-80">
+                    <PixelUiIcon name="sparkle" size={26} />
+                  </div>
+                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到符合条件的圣物</p>
+                  <p className="mt-1 text-xs text-[var(--px-muted)]">
+                    试试切换品质、流派筛选或清空搜索关键词
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRelicRarityFilter('all');
+                      setRelicSynergyFilter('all');
+                      setRelicQuery('');
+                    }}
+                    className="px-btn px-btn-accent mt-3 text-xs"
+                  >
+                    重置圣物筛选
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
+                  {filteredRelics.map((relic) => {
+                    const meta = RELIC_RARITY_META[relic.rarity];
+                    const synMeta = RELIC_SYNERGY_META[relic.synergy];
+                    const isOwned = ownedSet.has(relic.id);
+                    const isDiscovered = discoveredSet.has(relic.id);
 
-                  return (
-                    <div
-                      key={relic.id}
-                      className={`px-card relative flex flex-col justify-between p-3.5 transition ${
-                        isOwned ? 'ring-2 ring-emerald-400/90' : ''
-                      }`}
-                      style={{ borderColor: meta.hex }}
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
-                              style={{ borderColor: relic.accent }}
-                            >
-                              <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={22} />
-                            </div>
-                            <div>
-                              <h4 className="text-sm font-black text-[var(--px-head-fg)]">{relic.name}</h4>
-                              <span
-                                className={`mt-0.5 inline-block border px-1.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
+                    return (
+                      <div
+                        key={relic.id}
+                        className={`px-card relative flex flex-col justify-between p-3 transition ${
+                          isOwned
+                            ? 'ring-2 ring-emerald-400/90'
+                            : isDiscovered
+                              ? ''
+                              : 'opacity-85'
+                        }`}
+                        style={{
+                          borderColor: isDiscovered ? meta.hex : 'rgba(100, 116, 139, 0.55)',
+                        }}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <div
+                                className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
+                                style={{
+                                  borderColor: isDiscovered ? relic.accent : '#475569',
+                                }}
                               >
-                                {meta.label}圣物
-                              </span>
+                                <span className={isDiscovered ? '' : 'opacity-45 grayscale'}>
+                                  <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={22} />
+                                </span>
+                                {!isDiscovered && (
+                                  <span className="absolute -bottom-1 -right-1 border border-[var(--px-ink)] bg-[#0f172a] p-0.5">
+                                    <PixelUiIcon name="lock" size={9} />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">
+                                  {relic.name}
+                                </h4>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                  <span
+                                    className={`inline-block border px-1.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
+                                  >
+                                    {meta.label}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSynergyFilter('all');
+                                      setSynergyQuery(synMeta.name);
+                                      setActiveTab('synergies');
+                                    }}
+                                    title={`查看「${synMeta.name}」流派羁绊配方`}
+                                    className="inline-flex cursor-pointer items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black transition hover:brightness-115"
+                                    style={{
+                                      backgroundColor: synMeta.badgeBg,
+                                      borderColor: synMeta.badgeBorder,
+                                      color: synMeta.badgeText,
+                                    }}
+                                  >
+                                    <span>◆ {synMeta.shortName}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              {isOwned ? (
+                                <span className="px-plate border-emerald-400 text-[10px] text-emerald-200">
+                                  <PixelUiIcon name="check" size={11} />
+                                  <span>已持有</span>
+                                </span>
+                              ) : isDiscovered ? (
+                                <span className="px-plate border-amber-400/80 text-[10px] text-amber-200">
+                                  <span>★ 已收录</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 border border-slate-600/70 bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
+                                  <PixelUiIcon name="lock" size={10} />
+                                  <span>未收录</span>
+                                </span>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex flex-col items-end gap-1">
-                            {isOwned && (
-                              <span className="px-plate border-emerald-400 text-[10px] text-emerald-200">
-                                <PixelUiIcon name="check" size={12} />
-                                已持有
-                              </span>
-                            )}
-                            {!isOwned && isDiscovered && (
-                              <span className="px-plate text-[10px] text-amber-200">
-                                已收录
-                              </span>
-                            )}
+                          <div
+                            className="mt-2 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-xs font-extrabold"
+                            style={{ color: relic.accent }}
+                          >
+                            <PixelUiIcon name="sparkle" size={12} className="mr-1" />
+                            {relic.shortStat}
                           </div>
-                        </div>
 
-                        <div
-                          className="mt-2.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-xs font-extrabold"
-                          style={{ color: relic.accent }}
-                        >
-                          <PixelUiIcon name="sparkle" size={13} className="mr-1" />
-                          {relic.shortStat}
+                          <p className="mt-1.5 text-xs leading-relaxed text-[var(--px-fg)]/85">
+                            {relic.desc}
+                          </p>
                         </div>
-
-                        <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">
-                          {relic.desc}
-                        </p>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ---------------- TAB 4: BUILD SYNERGIES CODEX ---------------- */}
+          {activeTab === 'synergies' && (
+            <div className="space-y-3">
+              {/* Top Filter, Live Discovery Bar & Search */}
+              <div className="px-card space-y-2.5 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <PixelUiIcon name="star" size={16} />
+                    <h3 className="text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
+                      流派羁绊配方图鉴（2 件激活 · 4 件满阶质变）
+                    </h3>
+                  </div>
+
+                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
+                    <input
+                      type="text"
+                      value={synergyQuery}
+                      onChange={(e) => setSynergyQuery(e.target.value)}
+                      placeholder="搜索流派羁绊 / 遗物配方 / 职业..."
+                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
+                    />
+                    {synergyQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSynergyQuery('')}
+                        aria-label="清空流派搜索"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live Discovery Progress Bar */}
+                <RelicDiscoveryProgressBar stats={discoveryStats} compact />
+
+                {/* Filter Pills + Legend */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-active={synergyFilter === 'all' ? 'true' : undefined}
+                      onClick={() => setSynergyFilter('all')}
+                      className={`px-btn text-xs ${synergyFilter === 'all' ? 'px-btn-accent' : ''}`}
+                    >
+                      <PixelUiIcon name="star" size={12} />
+                      <span>全部流派</span>
+                      <span className="font-mono text-[10px] opacity-80">({synergyCounts.all})</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-active={synergyFilter === 'craftable' ? 'true' : undefined}
+                      onClick={() => setSynergyFilter('craftable')}
+                      className={`px-btn text-xs ${synergyFilter === 'craftable' ? 'px-btn-accent' : ''}`}
+                    >
+                      <PixelUiIcon name="trophy" size={12} />
+                      <span>已解锁≥2件</span>
+                      <span className="font-mono text-[10px] opacity-80">
+                        ({synergyCounts.craftable})
+                      </span>
+                    </button>
+                    {ownedRelics.length > 0 && (
+                      <button
+                        type="button"
+                        data-active={synergyFilter === 'active' ? 'true' : undefined}
+                        onClick={() => setSynergyFilter('active')}
+                        className={`px-btn text-xs ${synergyFilter === 'active' ? 'px-btn-accent' : ''}`}
+                      >
+                        <PixelUiIcon name="check" size={12} />
+                        <span>局内已激活</span>
+                        <span className="font-mono text-[10px] opacity-80">
+                          ({synergyCounts.active})
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-[var(--px-muted)]">
+                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                      <span>■</span>
+                      <span>绿框：局内持有</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-amber-300">
+                      <span>★</span>
+                      <span>金框：图鉴已收录</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <PixelUiIcon name="lock" size={10} />
+                      <span>暗影：未收录</span>
+                    </span>
+                  </div>
+                </div>
               </div>
+
+              {/* Build Synergy Recipe Cards */}
+              {filteredSynergyEntries.length === 0 ? (
+                <div className="px-card flex flex-col items-center justify-center border-dashed py-12 text-center">
+                  <div className="mb-2 opacity-80">
+                    <PixelUiIcon name="star" size={26} />
+                  </div>
+                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到匹配的流派羁绊</p>
+                  <p className="mt-1 text-xs text-[var(--px-muted)]">
+                    试试切换筛选条件或清空关键词
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSynergyFilter('all');
+                      setSynergyQuery('');
+                    }}
+                    className="px-btn px-btn-accent mt-3 text-xs"
+                  >
+                    显示全部流派
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-4">
+                  {filteredSynergyEntries.map((entry) => (
+                    <SynergyCodexCard
+                      key={entry.synergy.id}
+                      synergy={entry.synergy}
+                      relics={entry.relics}
+                      discoveredSet={discoveredSet}
+                      ownedSet={ownedSet}
+                      discoveredCount={entry.discoveredCount}
+                      ownedCount={entry.ownedCount}
+                      activeTier={entry.activeTier}
+                      pairDiscovered={entry.pairDiscovered}
+                      onInspectRelic={(relicName) => {
+                        setRelicRarityFilter('all');
+                        setRelicSynergyFilter('all');
+                        setRelicQuery(relicName);
+                        setActiveTab('relics');
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {/* ======================== Footer Hint ======================== */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <span>全职业：</span>
             {FURRY_CLASSES.map((c, idx) => (
@@ -2273,6 +2725,301 @@ function EnemyCodexCard({
       <p className="mt-2 text-[11px] italic text-[var(--px-muted)]">
         「栖息于{biome.name}，{auraText}。」
       </p>
+    </div>
+  );
+}
+
+function RelicDiscoveryProgressBar({
+  stats,
+  compact = false,
+}: {
+  stats: RelicDiscoveryStats;
+  compact?: boolean;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-black text-amber-200">
+          <PixelUiIcon name="sparkle" size={13} />
+          <span>
+            已图鉴收录{' '}
+            <span className="font-mono text-amber-300">
+              {stats.discovered} / {stats.total}
+            </span>{' '}
+            · <span className="font-mono text-yellow-200">{stats.percent}%</span>
+          </span>
+        </span>
+
+        {!compact && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            {RELIC_RARITY_ORDER.map((rarity) => {
+              const meta = RELIC_RARITY_META[rarity];
+              const bucket = stats.byRarity[rarity];
+              return (
+                <span
+                  key={rarity}
+                  className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-slate-200"
+                >
+                  <span
+                    className="h-2 w-2 border border-black/50"
+                    style={{ backgroundColor: meta.hex }}
+                  />
+                  <span className="text-[var(--px-muted)]">{meta.label}</span>
+                  <span className="font-mono font-black" style={{ color: meta.hex }}>
+                    {bucket.discovered}/{bucket.total}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Crisp 16-bit Pixel Progress Bar */}
+      <div className="relative h-2.5 w-full overflow-hidden border-2 border-[var(--px-ink)] bg-[#0b0815] shadow-[inset_0_2px_0_rgba(0,0,0,0.65)]">
+        <div
+          className="h-full transition-[width] duration-200"
+          style={{
+            width: `${stats.percent}%`,
+            backgroundImage: 'linear-gradient(90deg, #d97706 0%, #f59e0b 55%, #fde047 100%)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45)',
+          }}
+        />
+        <span className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-black/45" />
+        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black/45" />
+        <span className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-black/45" />
+      </div>
+    </div>
+  );
+}
+
+interface SynergyCodexCardProps {
+  synergy: DungeonBuildSynergyDef;
+  relics: DungeonRelicDef[];
+  discoveredSet: Set<DungeonRelicId>;
+  ownedSet: Set<DungeonRelicId>;
+  discoveredCount: number;
+  ownedCount: number;
+  activeTier: 0 | 2 | 4;
+  pairDiscovered: boolean;
+  onInspectRelic: (relicName: string) => void;
+}
+
+function SynergyCodexCard({
+  synergy,
+  relics,
+  discoveredSet,
+  ownedSet,
+  discoveredCount,
+  ownedCount,
+  activeTier,
+  pairDiscovered,
+  onInspectRelic,
+}: SynergyCodexCardProps) {
+  const pairA = getRelicDef(synergy.signaturePair[0]);
+  const pairB = getRelicDef(synergy.signaturePair[1]);
+
+  return (
+    <div
+      className={`px-card flex flex-col justify-between overflow-hidden p-0 transition ${
+        activeTier === 4
+          ? 'ring-2 ring-yellow-300/90'
+          : activeTier === 2
+            ? 'ring-2 ring-emerald-400/80'
+            : ''
+      }`}
+      style={{ borderColor: synergy.accent }}
+    >
+      <div>
+        {/* Synergy Header Strip */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-3 py-2"
+          style={{
+            backgroundColor: synergy.badgeBg,
+            backgroundImage: `linear-gradient(180deg, ${synergy.badgeBg} 0%, rgba(16, 12, 26, 0.92) 100%)`,
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center border-2 bg-[#140e22]/90 shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.2)]"
+              style={{ borderColor: synergy.accent }}
+            >
+              <PixelUiIcon name={synergy.icon} size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h4 className="truncate text-sm font-black text-white">{synergy.name}</h4>
+                <span
+                  className="border px-1.5 py-0.5 text-[10px] font-black"
+                  style={{
+                    backgroundColor: 'rgba(9, 8, 15, 0.65)',
+                    borderColor: synergy.badgeBorder,
+                    color: synergy.badgeText,
+                  }}
+                >
+                  ◆ {synergy.tag}
+                </span>
+              </div>
+              <div className="mt-0.5 truncate text-[10px] font-bold text-white/80">
+                推荐职业：{synergy.recommendedClasses}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {activeTier > 0 ? (
+              <span className="px-plate border-emerald-400 text-[10px] text-emerald-200">
+                <PixelUiIcon name="check" size={11} />
+                <span>★ 局内 {activeTier} 件激活</span>
+              </span>
+            ) : ownedCount > 0 ? (
+              <span className="px-plate border-sky-400/80 text-[10px] text-sky-200">
+                <span>局内 {ownedCount}/2 待激活</span>
+              </span>
+            ) : null}
+            <span
+              className={`border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                discoveredCount >= 2
+                  ? 'border-amber-300/85 bg-amber-900/75 text-amber-100'
+                  : 'border-slate-500/60 bg-black/55 text-slate-300'
+              }`}
+            >
+              图鉴 {discoveredCount}/{synergy.relicIds.length}
+            </span>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="space-y-2.5 p-3">
+          {/* 2-Piece & 4-Piece Resonance Effects */}
+          <div className="space-y-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2 text-[11px]">
+            <div className="flex items-start gap-2">
+              <span
+                className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                  activeTier >= 2
+                    ? 'border-emerald-300 bg-emerald-900/85 text-emerald-100'
+                    : discoveredCount >= 2
+                      ? 'border-amber-400/80 bg-amber-900/75 text-amber-200'
+                      : 'border-slate-600/70 bg-slate-900/80 text-slate-400'
+                }`}
+              >
+                ★ 2件共鸣
+              </span>
+              <span className="leading-snug font-bold text-[var(--px-fg)]">
+                {synergy.tier2Desc}
+              </span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span
+                className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                  activeTier === 4
+                    ? 'border-yellow-300 bg-yellow-800/90 text-yellow-100'
+                    : discoveredCount >= 4
+                      ? 'border-amber-300/85 bg-amber-900/80 text-amber-100'
+                      : 'border-slate-600/70 bg-slate-900/80 text-slate-400'
+                }`}
+              >
+                ✦ 4件满阶
+              </span>
+              <span className="leading-snug font-bold text-[var(--px-fg)]">
+                {synergy.tier4Desc}
+              </span>
+            </div>
+          </div>
+
+          {/* Constituent Relic Recipe Slots */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-black text-[var(--px-muted)]">
+              <span>构成圣物配方（点击跳转详情）</span>
+              <span className="font-mono text-amber-200">
+                任意 2 / 4 件同系即生效
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {relics.map((relic) => {
+                const isOwned = ownedSet.has(relic.id);
+                const isDiscovered = discoveredSet.has(relic.id);
+                const rarityMeta = RELIC_RARITY_META[relic.rarity];
+
+                return (
+                  <button
+                    key={relic.id}
+                    type="button"
+                    onClick={() => onInspectRelic(relic.name)}
+                    title={`${relic.name}（${rarityMeta.label}）· ${relic.shortStat}`}
+                    className={`flex cursor-pointer items-center gap-1.5 border-2 px-2 py-1.5 text-left transition hover:brightness-115 ${
+                      isOwned
+                        ? 'border-emerald-400 bg-emerald-950/55 text-emerald-100'
+                        : isDiscovered
+                          ? 'border-amber-400/85 bg-amber-950/35 text-amber-100'
+                          : 'border-slate-700/85 bg-[#0b0914]/90 text-slate-400'
+                    }`}
+                  >
+                    <div
+                      className={`relative flex h-6 w-6 shrink-0 items-center justify-center border bg-[#140e22] ${
+                        isOwned
+                          ? 'border-emerald-300'
+                          : isDiscovered
+                            ? 'border-amber-300/80'
+                            : 'border-slate-600/80'
+                      }`}
+                    >
+                      <span className={isDiscovered ? '' : 'opacity-35 grayscale'}>
+                        <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={14} />
+                      </span>
+                      {!isDiscovered && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/45">
+                          <PixelUiIcon name="lock" size={10} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11px] font-black leading-tight">
+                        {relic.name}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1 text-[9px] font-bold">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0"
+                          style={{ backgroundColor: rarityMeta.hex }}
+                        />
+                        <span className="truncate opacity-85">
+                          {isOwned ? '已持有' : isDiscovered ? `★ ${rarityMeta.label}` : '未收录'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Signature Pair Highlight */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border border-[var(--px-ink)] bg-[#140e24]/90 px-2.5 py-1.5 text-[11px]">
+            <span className="font-black text-amber-300">
+              ◆ 黄金双核 · {synergy.signaturePairTitle}
+            </span>
+            <span
+              className={`font-bold ${
+                pairDiscovered ? 'text-yellow-200' : 'text-slate-300'
+              }`}
+            >
+              {pairA.name} + {pairB.name}
+              {pairDiscovered ? ' ★' : ''}
+            </span>
+          </div>
+
+          {/* Practical Combat Tip */}
+          <div className="border-2 border-amber-500/45 bg-amber-950/30 px-2.5 py-1.5">
+            <div className="flex items-center gap-1 text-[10px] font-black text-amber-300">
+              <PixelUiIcon name="guide" size={11} />
+              <span>实战构筑技巧</span>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/90">
+              {synergy.combatTip}
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
