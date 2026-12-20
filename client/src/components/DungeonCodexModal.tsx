@@ -5,13 +5,19 @@ import {
   FURRY_CLASSES,
   FURRY_WEAPONS,
   RARITY_META,
-  RARITY_ORDER,
   TOTAL_WEAPON_COUNT,
   getWarriorRarityRangeMult,
   type FurryClassId,
   type FurryWeaponDef,
   type WeaponRarity,
 } from '../lib/furryWeapons';
+import {
+  WEAPON_SORT_OPTIONS,
+  computeWeaponCodexInsight,
+  sortWeaponsByMetric,
+  type WeaponCodexInsight,
+  type WeaponSortMode,
+} from '../lib/weaponCodexMeta';
 import {
   DUNGEON_BIOMES,
   type BiomeBackdropStyle,
@@ -824,6 +830,7 @@ export function DungeonCodexModal({
   // --- Weapons tab state ---
   const [weaponClass, setWeaponClass] = useState<'all' | FurryClassId>('all');
   const [weaponRarity, setWeaponRarity] = useState<'all' | WeaponRarity>('all');
+  const [weaponSort, setWeaponSort] = useState<WeaponSortMode>('default');
   const [weaponQuery, setWeaponQuery] = useState('');
   const [weaponVisibleCount, setWeaponVisibleCount] = useState(WEAPONS_PAGE_SIZE);
 
@@ -870,10 +877,10 @@ export function DungeonCodexModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  // Reset weapon pagination when filters change
+  // Reset weapon pagination when filters or sort change
   useEffect(() => {
     setWeaponVisibleCount(WEAPONS_PAGE_SIZE);
-  }, [weaponClass, weaponRarity, weaponQuery]);
+  }, [weaponClass, weaponRarity, weaponSort, weaponQuery]);
 
   const ownedSet = useMemo(() => new Set<DungeonRelicId>(ownedRelics), [ownedRelics]);
   const discoveredSet = useMemo(
@@ -996,21 +1003,36 @@ export function DungeonCodexModal({
     });
   }, [bossEntries, bossFilter, bossStageFilter, bossQuery]);
 
-  // Filtered weapons sorted by rarity desc then class order
+  // Precomputed weapon codex insights (DPS, speed/range tiers, quirks, combos)
+  const weaponInsightMap = useMemo(() => {
+    const map = new Map<string, WeaponCodexInsight>();
+    for (const weapon of FURRY_WEAPONS) {
+      map.set(weapon.id, computeWeaponCodexInsight(weapon));
+    }
+    return map;
+  }, []);
+
+  // Filtered weapons sorted by selected metric
   const filteredWeapons = useMemo(() => {
     const q = weaponQuery.trim().toLowerCase();
-    return FURRY_WEAPONS.filter((w) => {
+    const matched = FURRY_WEAPONS.filter((w) => {
       if (weaponClass !== 'all' && w.classId !== weaponClass) return false;
       if (weaponRarity !== 'all' && w.rarity !== weaponRarity) return false;
       if (!q) return true;
+      const insight = weaponInsightMap.get(w.id);
+      const insightText = insight
+        ? `${insight.speedLabel} ${insight.rangeTier} ${insight.archetypeTags.join(' ')} ${insight.quirkSummary ?? ''} ${insight.comboMatches.map((c) => `${c.name} ${c.partnerHint}`).join(' ')}`.toLowerCase()
+        : '';
       return (
         w.name.toLowerCase().includes(q) ||
         w.enName.toLowerCase().includes(q) ||
         w.desc.toLowerCase().includes(q) ||
-        CLASS_NAME_MAP[w.classId].short.includes(q)
+        CLASS_NAME_MAP[w.classId].short.includes(q) ||
+        insightText.includes(q)
       );
-    }).sort((a, b) => RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]);
-  }, [weaponClass, weaponRarity, weaponQuery]);
+    });
+    return sortWeaponsByMetric(matched, weaponSort);
+  }, [weaponClass, weaponRarity, weaponSort, weaponQuery, weaponInsightMap]);
 
   const visibleWeapons = useMemo(
     () => filteredWeapons.slice(0, weaponVisibleCount),
@@ -1452,10 +1474,10 @@ export function DungeonCodexModal({
           )}
           {/* ---------------- TAB 1: WEAPONS ---------------- */}
           {activeTab === 'weapons' && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {/* Filter Bar */}
-              <div className="px-card space-y-3 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="px-card space-y-2.5 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   {/* Class chips */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {CLASS_FILTER_OPTIONS.map((cls) => {
@@ -1470,11 +1492,13 @@ export function DungeonCodexModal({
                           type="button"
                           data-active={active ? 'true' : undefined}
                           onClick={() => setWeaponClass(cls.id)}
-                          className={`px-btn ${active ? 'px-btn-accent' : ''}`}
+                          className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
                         >
-                          <PixelUiIcon name={cls.icon} size={14} />
+                          <PixelUiIcon name={cls.icon} size={13} />
                           <span>{cls.label}</span>
-                          <span className="text-[10px] opacity-75">({count})</span>
+                          <span className="font-mono text-[10px] tabular-nums opacity-75">
+                            ({count})
+                          </span>
                         </button>
                       );
                     })}
@@ -1487,13 +1511,14 @@ export function DungeonCodexModal({
                       type="text"
                       value={weaponQuery}
                       onChange={(e) => setWeaponQuery(e.target.value)}
-                      placeholder="搜索武器名 / 英文名 / 词条..."
+                      placeholder="搜索武器名 / 特质 / 联动 / 词条..."
                       className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
                     />
                     {weaponQuery && (
                       <button
                         type="button"
                         onClick={() => setWeaponQuery('')}
+                        aria-label="清空武器搜索"
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -1502,8 +1527,8 @@ export function DungeonCodexModal({
                   </div>
                 </div>
 
-                {/* Rarity chips + summary */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2.5">
+                {/* Rarity chips + Sort selector + summary */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {RARITY_FILTER_OPTIONS.map((rar) => {
                       const active = weaponRarity === rar.id;
@@ -1514,7 +1539,7 @@ export function DungeonCodexModal({
                           type="button"
                           data-active={active ? 'true' : undefined}
                           onClick={() => setWeaponRarity(rar.id)}
-                          className={`px-btn ${active ? 'px-btn-accent' : ''}`}
+                          className={`px-btn text-[11px] ${active ? 'px-btn-accent' : ''}`}
                         >
                           <span
                             className="h-2 w-2 border border-black/50"
@@ -1526,15 +1551,41 @@ export function DungeonCodexModal({
                     })}
                   </div>
 
-                  <div className="text-xs font-bold text-[var(--px-muted)]">
-                    已匹配{' '}
-                    <span className="font-black text-amber-300">{filteredWeapons.length}</span> /{' '}
-                    {TOTAL_WEAPON_COUNT} 把
-                    {filteredWeapons.length > visibleWeapons.length && (
-                      <span className="ml-1.5 opacity-80">
-                        （显示前 {visibleWeapons.length} 把）
-                      </span>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className="flex flex-wrap items-center gap-1"
+                      role="group"
+                      aria-label="武器排序方式"
+                    >
+                      <span className="text-[11px] font-black text-[var(--px-muted)]">排序</span>
+                      {WEAPON_SORT_OPTIONS.map((opt) => {
+                        const active = weaponSort === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-active={active ? 'true' : undefined}
+                            onClick={() => setWeaponSort(opt.id)}
+                            className={`px-btn text-[11px] ${active ? 'px-btn-accent' : ''}`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="text-[11px] font-bold text-[var(--px-muted)] tabular-nums">
+                      已匹配{' '}
+                      <span className="font-mono font-black text-amber-300">
+                        {filteredWeapons.length}
+                      </span>{' '}
+                      / {TOTAL_WEAPON_COUNT} 把
+                      {filteredWeapons.length > visibleWeapons.length && (
+                        <span className="ml-1 opacity-80">
+                          （前 {visibleWeapons.length} 把）
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1557,6 +1608,7 @@ export function DungeonCodexModal({
                       <WeaponCodexCard
                         key={weapon.id}
                         weapon={weapon}
+                        insight={weaponInsightMap.get(weapon.id)}
                         clearUses={weaponMasteryMap.get(weapon.id) ?? 0}
                       />
                     ))}
@@ -2508,27 +2560,34 @@ function BossPhaseRow({
 
 function WeaponCodexCard({
   weapon,
+  insight: providedInsight,
   clearUses = 0,
 }: {
   weapon: FurryWeaponDef;
+  insight?: WeaponCodexInsight;
   clearUses?: number;
 }) {
   const rarityMeta = RARITY_META[weapon.rarity];
   const classMeta = CLASS_NAME_MAP[weapon.classId];
+  const insight = providedInsight ?? computeWeaponCodexInsight(weapon);
   const effectiveRange =
     weapon.classId === 'warrior' && weapon.attackStyle === 'melee'
       ? Math.round(weapon.range * getWarriorRarityRangeMult(weapon.rarity))
       : weapon.range;
   const cdSec = (weapon.cooldown / 1000).toFixed(2);
+  const dpsText =
+    insight.estimatedDps >= 100
+      ? String(Math.round(insight.estimatedDps))
+      : insight.estimatedDps.toFixed(1);
 
   return (
     <div
-      className="px-card flex flex-col justify-between p-3.5 transition hover:brightness-108"
+      className="px-card flex flex-col justify-between p-3 transition hover:brightness-108"
       style={{ borderColor: rarityMeta.hex }}
     >
       <div>
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
               style={{ borderColor: weapon.colorOuter }}
@@ -2559,10 +2618,10 @@ function WeaponCodexCard({
         </div>
 
         {/* Stats Row */}
-        <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-[11px]">
+        <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[11px]">
           <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">伤害</div>
-            <div className="font-mono font-black text-rose-300">
+            <div className="font-mono font-black tabular-nums text-rose-300">
               {weapon.damage}
               {weapon.projectileCount && weapon.projectileCount > 1
                 ? `×${weapon.projectileCount}`
@@ -2571,21 +2630,59 @@ function WeaponCodexCard({
           </div>
           <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">冷却</div>
-            <div className="font-mono font-black text-sky-300">{cdSec}s</div>
+            <div className="font-mono font-black tabular-nums text-sky-300">{cdSec}s</div>
           </div>
           <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
             <div className="text-[9px] text-[var(--px-muted)]">射程</div>
-            <div className="font-mono font-black text-amber-300">{effectiveRange}px</div>
+            <div className="font-mono font-black tabular-nums text-amber-300">
+              {effectiveRange}px
+            </div>
           </div>
         </div>
+
+        {/* Telemetry Pills: DPS, Range/Speed, Archetype */}
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <span className="inline-flex items-center border border-emerald-400/70 bg-emerald-950/75 px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-emerald-200">
+            DPS {dpsText}
+          </span>
+          <span className="inline-flex items-center border border-sky-400/55 bg-sky-950/65 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+            {insight.rangeTier} · {insight.speedLabel}
+          </span>
+          {insight.archetypeTags.slice(0, 2).map((tag) => (
+            <span
+              key={tag}
+              className="border border-violet-400/45 bg-violet-950/55 px-1.5 py-0.5 text-[10px] font-bold text-violet-200"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+
+        {/* Quirk Summary Strip */}
+        {insight.quirkSummary && (
+          <div className="mt-2 flex items-start gap-1.5 border border-amber-400/55 bg-amber-950/45 px-2 py-1 text-[10px] font-bold leading-snug text-amber-200">
+            <PixelUiIcon name="sparkle" size={11} className="mt-0.5 shrink-0" />
+            <span>特质 · {insight.quirkSummary}</span>
+          </div>
+        )}
 
         <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">{weapon.desc}</p>
       </div>
 
-      {/* Special tags */}
-      <div className="mt-2.5 flex flex-wrap gap-1">
+      {/* Special tags & Combo badges */}
+      <div className="mt-2 flex flex-wrap gap-1">
+        {insight.comboMatches.map((combo) => (
+          <span
+            key={combo.id}
+            title={combo.partnerHint}
+            className="inline-flex items-center gap-1 border border-fuchsia-400/60 bg-fuchsia-950/65 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200"
+          >
+            <PixelUiIcon name="star" size={10} />
+            <span>联动: {combo.name}</span>
+          </span>
+        ))}
         {clearUses > 0 && (
-          <span className="inline-flex items-center gap-1 border border-amber-300/75 bg-amber-900/70 px-1.5 py-0.5 text-[10px] font-black text-amber-100">
+          <span className="inline-flex items-center gap-1 border border-amber-300/75 bg-amber-900/70 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-amber-100">
             <PixelUiIcon name="trophy" size={10} />
             <span>通关使用 ×{clearUses}</span>
           </span>

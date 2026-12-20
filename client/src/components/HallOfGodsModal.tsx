@@ -4,6 +4,11 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { DUNGEON_BIOMES, type BiomeBackdropStyle, type BiomeDef } from '../lib/dungeonBiomes';
 import { BOSS_AI_CATALOG_24 } from '../lib/dungeonBossCatalog24';
 import {
+  getBossTacticalIntel,
+  type BossDangerTier,
+  type BossMobilityLabel,
+} from '../lib/dungeonBossIntel';
+import {
   DUNGEON_BINDINGS,
   DUNGEON_BINDING_PRESETS,
   matchesBindingPreset,
@@ -73,6 +78,19 @@ const BIOME_ICON_MAP: Record<BiomeBackdropStyle, PixelUiIconName> = {
   graveyard: 'skull',
   palace: 'crown',
   matrix: 'gamepad',
+};
+
+const DANGER_TIER_STYLE: Record<BossDangerTier, string> = {
+  I: 'border-emerald-400/75 bg-emerald-950/85 text-emerald-200',
+  II: 'border-sky-400/75 bg-sky-950/85 text-sky-200',
+  III: 'border-orange-400/80 bg-orange-950/85 text-orange-200',
+  IV: 'border-rose-400/90 bg-rose-950/90 text-rose-200',
+};
+
+const MOBILITY_STYLE: Record<BossMobilityLabel, string> = {
+  稳固: 'border-slate-500/75 bg-slate-900/85 text-slate-200',
+  灵动: 'border-teal-400/70 bg-teal-950/80 text-teal-200',
+  狂袭: 'border-fuchsia-400/75 bg-fuchsia-950/80 text-fuchsia-200',
 };
 
 type StageFilter = 'all' | 'stage1' | 'stage2' | 'stage3' | 'secret';
@@ -395,7 +413,7 @@ export function HallOfGodsModal({
           <div className="flex shrink-0 items-center gap-1.5">
             <span
               title={`总勋章进度：${totalMedals}/${totalMaxMedals}（${overallPct}%）`}
-              className={`px-plate hidden items-center gap-1 !py-0.5 font-mono text-[11px] font-black sm:inline-flex ${
+              className={`px-plate hidden items-center gap-1 !py-0.5 font-mono text-[11px] font-black tabular-nums sm:inline-flex ${
                 isAllRadiant ? 'border-yellow-300 text-yellow-200' : 'text-amber-200'
               }`}
             >
@@ -423,7 +441,7 @@ export function HallOfGodsModal({
               <PixelUiIcon name="shield" size={13} />
               <span className="text-[11px] font-black text-amber-200">
                 普通{' '}
-                <span className="font-mono">
+                <span className="font-mono tabular-nums">
                   {summary.attunedCount}/{summary.total}
                 </span>
               </span>
@@ -433,7 +451,7 @@ export function HallOfGodsModal({
                   className="h-full bg-amber-400 shadow-[inset_0_1px_0_#fef08a] transition-all"
                 />
               </div>
-              <span className="font-mono text-[10px] font-bold text-amber-300/85">
+              <span className="font-mono text-[10px] font-bold tabular-nums text-amber-300/85">
                 {attunedPct}%
               </span>
             </div>
@@ -443,7 +461,7 @@ export function HallOfGodsModal({
               <PixelUiIcon name="star" size={13} />
               <span className="text-[11px] font-black text-violet-200">
                 进阶{' '}
-                <span className="font-mono">
+                <span className="font-mono tabular-nums">
                   {summary.ascendedCount}/{summary.total}
                 </span>
               </span>
@@ -453,7 +471,7 @@ export function HallOfGodsModal({
                   className="h-full bg-violet-400 shadow-[inset_0_1px_0_#e9d5ff] transition-all"
                 />
               </div>
-              <span className="font-mono text-[10px] font-bold text-violet-300/85">
+              <span className="font-mono text-[10px] font-bold tabular-nums text-violet-300/85">
                 {ascendedPct}%
               </span>
             </div>
@@ -463,7 +481,7 @@ export function HallOfGodsModal({
               <PixelUiIcon name="sparkle" size={13} />
               <span className="text-[11px] font-black text-yellow-200">
                 辐辉{' '}
-                <span className="font-mono">
+                <span className="font-mono tabular-nums">
                   {summary.radiantCount}/{summary.total}
                 </span>
               </span>
@@ -473,7 +491,7 @@ export function HallOfGodsModal({
                   className="h-full bg-yellow-300 shadow-[inset_0_1px_0_#fef9c3] transition-all"
                 />
               </div>
-              <span className="font-mono text-[10px] font-bold text-yellow-200/90">
+              <span className="font-mono text-[10px] font-bold tabular-nums text-yellow-200/90">
                 {radiantPct}%
               </span>
             </div>
@@ -488,7 +506,7 @@ export function HallOfGodsModal({
                   }
                 : undefined
             }
-            className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-black ${
+            className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] font-black tabular-nums ${
               isAllRadiant
                 ? 'bg-amber-950/90 text-yellow-200'
                 : 'border-[var(--px-ink)] bg-[#110b1c] text-slate-200'
@@ -739,6 +757,7 @@ export function HallOfGodsModal({
               {filteredBiomes.map((biome) => {
                 const repBoss = biome.bossPool[0];
                 const aiScript = BOSS_AI_CATALOG_24[biome.backdropStyle];
+                const intel = getBossTacticalIntel(biome.backdropStyle);
                 const rec = records[biome.id];
                 const highest = getHighestMedal(rec);
                 const isRadiantCleared = highest === 'radiant';
@@ -901,7 +920,7 @@ export function HallOfGodsModal({
                           <span>{aiScript.combatBadge}</span>
                         </span>
 
-                        <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold">
+                        <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tabular-nums">
                           <span
                             className={`flex items-center gap-1 ${
                               rec?.bestTimeMs !== null && rec?.bestTimeMs !== undefined
@@ -925,6 +944,39 @@ export function HallOfGodsModal({
                       <div className="border border-[var(--px-ink)] bg-[#100b18]/90 px-2 py-1.5 text-[11px] leading-snug text-slate-200">
                         <span className="mr-1 font-black text-amber-300">破招提示:</span>
                         <span>{tip}</span>
+                      </div>
+
+                      {/* Compact Boss Tactical Intel Strip */}
+                      <div className="space-y-1 border border-[var(--px-ink)] bg-[#140d20]/95 px-2 py-1.5 text-[10px]">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1 font-black tracking-wide text-slate-200">
+                            <PixelUiIcon name="warning" size={11} />
+                            <span>战术情报</span>
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              className={`border px-1.5 py-0.5 font-mono text-[9px] font-black tabular-nums ${DANGER_TIER_STYLE[intel.dangerTier]}`}
+                            >
+                              危险度 {intel.dangerTier}
+                            </span>
+                            <span className="border border-violet-400/65 bg-violet-950/80 px-1.5 py-0.5 font-mono text-[9px] font-black tabular-nums text-violet-200">
+                              {intel.phaseCount}阶段
+                            </span>
+                            <span
+                              className={`border px-1.5 py-0.5 text-[9px] font-black ${MOBILITY_STYLE[intel.mobilityLabel]}`}
+                            >
+                              {intel.mobilityLabel}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="leading-snug text-rose-200/95">
+                          <span className="mr-1 font-black text-rose-300">预警:</span>
+                          <span>{intel.signatureWarning}</span>
+                        </div>
+                        <div className="flex items-center gap-1 leading-snug text-cyan-200">
+                          <span className="shrink-0 font-black text-cyan-300">克制建议:</span>
+                          <span className="truncate font-bold">{intel.recommendedCounter}</span>
+                        </div>
                       </div>
                     </div>
 
@@ -974,20 +1026,35 @@ export function HallOfGodsModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {selectedBiome && (
-              <button
-                type="button"
-                onClick={() => launchBossDuel(selectedBiome.id)}
-                className={`px-btn !px-2.5 !py-1 text-[11px] font-black ${
-                  bindingRules.isRadiant
-                    ? '!border-yellow-300 !bg-amber-950/90 !text-yellow-200'
-                    : 'px-btn-accent'
-                }`}
-              >
-                <PixelUiIcon name="sword" size={12} />
-                <span>挑战 · {selectedBiome.name}</span>
-              </button>
-            )}
+            {selectedBiome && (() => {
+              const selIntel = getBossTacticalIntel(selectedBiome.backdropStyle);
+              return (
+                <>
+                  <span
+                    title={`克制建议：${selIntel.recommendedCounter}`}
+                    className={`hidden shrink-0 items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums md:inline-flex ${DANGER_TIER_STYLE[selIntel.dangerTier]}`}
+                  >
+                    <span>危险度 {selIntel.dangerTier}</span>
+                    <span className="opacity-65">·</span>
+                    <span>{selIntel.phaseCount}阶段</span>
+                    <span className="opacity-65">·</span>
+                    <span>{selIntel.mobilityLabel}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => launchBossDuel(selectedBiome.id)}
+                    className={`px-btn !px-2.5 !py-1 text-[11px] font-black ${
+                      bindingRules.isRadiant
+                        ? '!border-yellow-300 !bg-amber-950/90 !text-yellow-200'
+                        : 'px-btn-accent'
+                    }`}
+                  >
+                    <PixelUiIcon name="sword" size={12} />
+                    <span>挑战 · {selectedBiome.name}</span>
+                  </button>
+                </>
+              );
+            })()}
             <button
               type="button"
               onClick={handleClose}
