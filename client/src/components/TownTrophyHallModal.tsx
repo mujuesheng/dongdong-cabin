@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   ACHIEVEMENT_CATEGORIES,
+  ACHIEVEMENT_CATEGORY_MAP,
   claimAchievementReward,
   claimAllReadyAchievements,
   getAllAchievementStatuses,
@@ -14,6 +15,7 @@ import { getTownHoneyCoins } from '../lib/townEconomy';
 import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
+import { useApp } from '../context/AppContext';
 
 const CATEGORY_ICON_MAP: Record<AchievementCategory, PixelUiIconName> = {
   life: 'spring',
@@ -168,6 +170,7 @@ export function TownTrophyHallModal({
   onClose,
   onOpenDailyQuests,
 }: TownTrophyHallModalProps) {
+  const { notify } = useApp();
   const [activeTab, setActiveTab] = useState<CategoryFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [statuses, setStatuses] = useState<AchievementStatus[]>(() =>
@@ -180,6 +183,7 @@ export function TownTrophyHallModal({
   const [recentClaimIds, setRecentClaimIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ClaimToastState | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
@@ -194,24 +198,36 @@ export function TownTrophyHallModal({
     if (!open) return;
     refreshLiveData();
 
-    const onStorage = () => {
+    const onSync = () => {
       refreshLiveData();
     };
-    window.addEventListener('storage', onStorage);
+    window.addEventListener('storage', onSync);
+    window.addEventListener('dongdong:coins-changed', onSync);
     return () => {
-      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('storage', onSync);
+      window.removeEventListener('dongdong:coins-changed', onSync);
     };
   }, [open, refreshLiveData]);
 
-  // ESC key dismissal
+  // Fullscreen-first ESC key dismissal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return;
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
-        onClose();
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -356,8 +372,9 @@ export function TownTrophyHallModal({
         `已领取「${res.achievement.title}」成就赏金`,
         res.coinsEarned
       );
+      notify(`已领取「${res.achievement.title}」+${res.coinsEarned} 蜜罐币`, 'success');
     },
-    [flashClaimedCards, showToast]
+    [flashClaimedCards, notify, showToast]
   );
 
   const handleClaimAll = useCallback(() => {
@@ -371,7 +388,11 @@ export function TownTrophyHallModal({
       `一键领取 ${res.claimedCount} 项成就奖励成功！`,
       res.coinsEarned
     );
-  }, [flashClaimedCards, showToast]);
+    notify(
+      `已一键领取 ${res.claimedCount} 项成就奖励，共 +${res.coinsEarned} 蜜罐币！`,
+      'success'
+    );
+  }, [flashClaimedCards, notify, showToast]);
 
   const handleSelectTab = useCallback((tab: CategoryFilter) => {
     soundEngine.playClick();
@@ -400,26 +421,27 @@ export function TownTrophyHallModal({
       }}
     >
       {/* 16-Bit Warm-Oak Commercial RPG Trophy Hall Window */}
-      <div className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-4xl">
-        {/* ==================== Oak Ribbon Header ==================== */}
-        <div className="px-modal-head flex-wrap gap-2 px-3.5 py-2 sm:px-4">
+      <div
+        ref={modalRef}
+        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
+      >
+        {/* ==================== Oak Ribbon Header (Strictly Single-Line flex-nowrap) ==================== */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
           {/* Title Crest */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="trophy" size={16} />
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                成就殿堂
-              </h2>
-              <span className="px-plate !py-0.5 text-xs tabular-nums">
-                {summary.unlocked}/{summary.total} · {summary.pct}%
-              </span>
-            </div>
+            <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+              成就殿堂
+            </h2>
+            <span className="px-plate hidden shrink-0 whitespace-nowrap !py-0.5 text-xs tabular-nums sm:inline-flex">
+              {summary.unlocked}/{summary.total} · {summary.pct}%
+            </span>
           </div>
 
           {/* Wallet + Close */}
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
             {onOpenDailyQuests && (
               <button
                 type="button"
@@ -427,13 +449,13 @@ export function TownTrophyHallModal({
                   soundEngine.playClick();
                   onOpenDailyQuests();
                 }}
-                className="px-btn !min-h-[28px] !px-2.5 !py-1 !text-xs"
+                className="px-btn !min-h-[28px] !px-2.5 !py-1 !text-xs whitespace-nowrap"
               >
                 <PixelUiIcon name="notes" size={14} />
                 <span>每日悬赏</span>
               </button>
             )}
-            <div className="px-plate relative px-2.5 py-1 text-xs">
+            <div className="px-plate relative shrink-0 whitespace-nowrap px-2.5 py-1 text-xs">
               <PixelUiIcon name="honey" size={15} />
               <span className="font-black tabular-nums text-[#fef08a]">
                 {honeyCoins.toLocaleString()}
@@ -463,10 +485,10 @@ export function TownTrophyHallModal({
           </div>
         </div>
 
-        {/* ==================== Compact Single-Row Progress & Claim-All Strip ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[var(--px-ink)] bg-[#4a2612] px-3.5 py-2 text-[#fff3d1] sm:px-4">
+        {/* ==================== Compact Single-Row Progress & Gleaming Claim-All Strip ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[var(--px-ink)] bg-[#4a2612] px-3.5 py-1.5 text-[#fff3d1] sm:flex-nowrap sm:px-4">
           <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
-            <span className="shrink-0 text-xs font-black tabular-nums text-[#fef3c7]">
+            <span className="shrink-0 whitespace-nowrap text-xs font-black tabular-nums text-[#fef3c7]">
               总完成度 {summary.pct}%
             </span>
             <div className="px-bar h-2.5 flex-1">
@@ -478,7 +500,7 @@ export function TownTrophyHallModal({
                 }}
               />
             </div>
-            <span className="hidden shrink-0 text-xs font-bold tabular-nums text-[#e7c79a] sm:inline">
+            <span className="hidden shrink-0 whitespace-nowrap text-xs font-bold tabular-nums text-[#e7c79a] sm:inline">
               已领 {summary.claimed}/{summary.total}
             </span>
           </div>
@@ -487,29 +509,35 @@ export function TownTrophyHallModal({
             <button
               type="button"
               onClick={handleClaimAll}
-              className="px-btn px-btn-accent shrink-0 !min-h-[28px] px-3 py-1 text-xs"
+              className="px-btn px-btn-accent shrink-0 whitespace-nowrap !min-h-[28px] px-3 py-1 text-xs ring-2 ring-[#fde047]/85 shadow-[0_0_12px_rgba(250,204,21,0.45)]"
             >
               <PixelUiIcon name="chest" size={14} />
-              <span>一键领奖 +{summary.unclaimedCoins}</span>
-              <PixelUiIcon name="honey" size={12} />
+              <span>一键领取全部 (+{summary.unclaimedCoins} 蜜罐币)</span>
+              <PixelUiIcon name="sparkle" size={12} />
             </button>
           ) : (
-            <span className="px-plate shrink-0 !py-0.5 text-xs">
+            <span className="px-plate shrink-0 whitespace-nowrap !py-0.5 text-xs">
               <PixelUiIcon name="check" size={13} />
               <span>{summary.claimed === summary.total ? '全部集齐' : '暂无待领'}</span>
             </span>
           )}
         </div>
 
-        {/* ==================== Category Tabs + Status Quick-Filter Strip ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#5a3118] px-3.5 py-1.5 sm:px-4">
-          <div className="flex flex-wrap items-center gap-1.5">
+        {/* ==================== Category Filter Chips + Status Quick-Filter Strip ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#5a3118] px-3.5 py-1.5 lg:flex-nowrap sm:px-4">
+          <div
+            role="tablist"
+            aria-label="按成就分类筛选"
+            className="flex flex-wrap items-center gap-1.5"
+          >
             {/* All Tab */}
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'all'}
               onClick={() => handleSelectTab('all')}
               data-active={activeTab === 'all' ? 'true' : undefined}
-              className="px-tab shrink-0 !py-1 !text-xs"
+              className="px-tab relative shrink-0 whitespace-nowrap !py-1 !text-xs"
             >
               <PixelUiIcon name="trophy" size={13} />
               <span>全部</span>
@@ -523,7 +551,7 @@ export function TownTrophyHallModal({
               )}
             </button>
 
-            {/* 4 Category Tabs */}
+            {/* 4 Category Chips mapped from ACHIEVEMENT_CATEGORIES */}
             {ACHIEVEMENT_CATEGORIES.map((cat) => {
               const st = categoryStats[cat.id];
               const isActive = activeTab === cat.id;
@@ -531,9 +559,11 @@ export function TownTrophyHallModal({
                 <button
                   key={cat.id}
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => handleSelectTab(cat.id)}
                   data-active={isActive ? 'true' : undefined}
-                  className="px-tab shrink-0 !py-1 !text-xs"
+                  className="px-tab relative shrink-0 whitespace-nowrap !py-1 !text-xs"
                 >
                   <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={13} />
                   <span>{cat.label}</span>
@@ -620,7 +650,7 @@ export function TownTrophyHallModal({
           }}
         >
           {/* Collapsible Story Relic Pedestals (Default Closed so Achievements are Instant) */}
-          <details className="px-card overflow-hidden !bg-[#f6e6c4]">
+          <details className="group px-card overflow-hidden !bg-[#f6e6c4]">
             <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-1.5 text-xs font-black text-[#4a2612]">
               <span className="inline-flex items-center gap-1.5">
                 <PixelUiIcon name="crown" size={14} />
@@ -628,7 +658,7 @@ export function TownTrophyHallModal({
                   剧情剧场纪念陈列（{STORY_TROPHY_SHELF.filter((s) => storySave.clearedBooks.includes(s.bookId)).length}/{STORY_TROPHY_SHELF.length}）
                 </span>
               </span>
-              <span>▾</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" />
             </summary>
             <div className="grid grid-cols-1 gap-2 border-t border-[#d4b079] p-2.5 sm:grid-cols-3">
               {STORY_TROPHY_SHELF.map((item) => {
@@ -713,13 +743,27 @@ export function TownTrophyHallModal({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h3
-                        className={`truncate text-sm font-black ${
-                          unlocked ? 'text-[#2a170b]' : 'text-[#5c361a]'
-                        }`}
-                      >
-                        {def.title}
-                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        <h3
+                          className={`truncate text-sm font-black ${
+                            unlocked ? 'text-[#2a170b]' : 'text-[#5c361a]'
+                          }`}
+                        >
+                          {def.title}
+                        </h3>
+                        {activeTab === 'all' && (
+                          <span
+                            className="shrink-0 whitespace-nowrap border px-1 py-0.25 text-[10px] font-black"
+                            style={{
+                              backgroundColor: ACHIEVEMENT_CATEGORY_MAP[def.category].badgeBg,
+                              color: ACHIEVEMENT_CATEGORY_MAP[def.category].badgeText,
+                              borderColor: ACHIEVEMENT_CATEGORY_MAP[def.category].badgeBorder,
+                            }}
+                          >
+                            {ACHIEVEMENT_CATEGORY_MAP[def.category].label}
+                          </span>
+                        )}
+                      </div>
                       <p
                         title={def.desc}
                         className="mt-0.5 line-clamp-1 text-xs text-[#6b4222]"

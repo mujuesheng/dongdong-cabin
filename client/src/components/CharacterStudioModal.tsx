@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
+  ACCESSORY_OPTIONS,
   DEFAULT_CHARACTER_NAMES,
   HAIR_FUR_PALETTE,
   OUTFIT_OPTIONS,
@@ -13,6 +14,7 @@ import {
   isSpeciesNicknameLocked,
   resolveSpeciesNickname,
   updateSpeciesNickname,
+  type AccessoryType,
   type CharacterConfig,
   type CharacterSpecies,
   type OutfitStyle,
@@ -22,7 +24,11 @@ import {
 } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
-import { SPECIES_NB3_ANCHORS, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import {
+  SPECIES_NB3_ANCHORS,
+  preloadNb3AccessorySheets,
+  resolvePlayerNb3SpriteId,
+} from '../lib/nb3Customization';
 import {
   isNb3SpriteReady,
   preloadPetWardrobeNb3,
@@ -70,6 +76,172 @@ const BLIND_BOX_OUTFITS: readonly OutfitStyle[] = [
   'cyber',
   'none',
 ];
+
+const WARDROBE_SLOTS_STORAGE_KEY = 'dongdong_character_wardrobe_slots_v1';
+const WARDROBE_SLOT_COUNT = 3;
+
+interface SavedWardrobeSlot {
+  savedAt: number;
+  speciesLabel: string;
+  displayName: string;
+  outfitName: string;
+  accessoryLabel: string | null;
+  config: CharacterConfig;
+}
+
+const ACCESSORY_LABEL_MAP: Readonly<Record<AccessoryType, string>> = Object.fromEntries(
+  ACCESSORY_OPTIONS.map((a) => [a.id, a.label])
+) as Record<AccessoryType, string>;
+
+const INSPIRATION_OUTFIT_THEMES: Readonly<
+  Record<
+    OutfitStyle,
+    {
+      vibeTag: string;
+      accessories: readonly AccessoryType[];
+      furTones: readonly string[];
+    }
+  >
+> = {
+  hoodie: {
+    vibeTag: '街头潮酷',
+    accessories: ['headphones', 'catphones', 'scarf', 'glasses', 'none'],
+    furTones: ['#ea580c', '#f59e0b', '#f8fafc', '#94a3b8', '#0ea5e9', '#ec4899'],
+  },
+  overalls: {
+    vibeTag: '田园工坊',
+    accessories: ['flower', 'glasses', 'scarf', 'bow', 'none'],
+    furTones: ['#b45309', '#ea580c', '#f59e0b', '#f8fafc', '#10b981'],
+  },
+  cloak: {
+    vibeTag: '星月魔导',
+    accessories: ['wizardHat', 'crown', 'wings', 'bow', 'none'],
+    furTones: ['#f8fafc', '#8b5cf6', '#94a3b8', '#1e293b', '#0ea5e9', '#be123c'],
+  },
+  plaid: {
+    vibeTag: '复古学院',
+    accessories: ['glasses', 'scarf', 'bow', 'headphones', 'none'],
+    furTones: ['#b45309', '#ea580c', '#3b2214', '#f8fafc', '#f59e0b'],
+  },
+  sweater: {
+    vibeTag: '暖冬针织',
+    accessories: ['scarf', 'glasses', 'bow', 'flower', 'none'],
+    furTones: ['#f8fafc', '#f59e0b', '#ec4899', '#94a3b8', '#b45309'],
+  },
+  cyber: {
+    vibeTag: '赛博流光',
+    accessories: ['goggles', 'catphones', 'headphones', 'wings', 'none'],
+    furTones: ['#0ea5e9', '#8b5cf6', '#94a3b8', '#f8fafc', '#1e293b', '#10b981'],
+  },
+  none: {
+    vibeTag: '温泉假日',
+    accessories: ['flower', 'bow', 'crown', 'none'],
+    furTones: ['#f59e0b', '#ea580c', '#f8fafc', '#ec4899', '#0ea5e9'],
+  },
+};
+
+const FUR_TO_SKIN_HARMONY: Readonly<Record<string, string>> = {
+  '#3b2214': '#fed7aa',
+  '#1e293b': '#f1f5f9',
+  '#b45309': '#fde68a',
+  '#ea580c': '#fff7ed',
+  '#f59e0b': '#fff7ed',
+  '#f8fafc': '#fbcfe8',
+  '#94a3b8': '#f1f5f9',
+  '#ec4899': '#fbcfe8',
+  '#8b5cf6': '#f1f5f9',
+  '#0ea5e9': '#f1f5f9',
+  '#10b981': '#fef08a',
+  '#be123c': '#fff7ed',
+};
+
+function isValidOutfitStyle(v: unknown): v is OutfitStyle {
+  return typeof v === 'string' && BLIND_BOX_OUTFITS.includes(v as OutfitStyle);
+}
+
+function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
+  const empty: (SavedWardrobeSlot | null)[] = Array.from({ length: WARDROBE_SLOT_COUNT }, () => null);
+  try {
+    const raw = window.localStorage.getItem(WARDROBE_SLOTS_STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return empty;
+    return empty.map((_, idx) => {
+      const entry = parsed[idx];
+      if (!entry || typeof entry !== 'object' || !entry.config || typeof entry.config !== 'object') {
+        return null;
+      }
+      const cfg = entry.config as Partial<CharacterConfig>;
+      if (
+        typeof cfg.species !== 'string' ||
+        !(cfg.species in SPECIES_NB3_ANCHORS) ||
+        !isValidOutfitStyle(cfg.outfitStyle)
+      ) {
+        return null;
+      }
+      const sp = cfg.species as CharacterSpecies;
+      const native = SPECIES_NB3_ANCHORS[sp];
+      const spMeta = SPECIES_OPTIONS.find((s) => s.id === sp);
+      const speciesLabel =
+        typeof entry.speciesLabel === 'string' && entry.speciesLabel.trim()
+          ? entry.speciesLabel
+          : (spMeta?.label ?? DEFAULT_CHARACTER_NAMES[sp]).replace('(福瑞)', '');
+      const outfitStyle = cfg.outfitStyle;
+      const outfitName =
+        typeof entry.outfitName === 'string' && entry.outfitName.trim()
+          ? entry.outfitName
+          : getSpeciesOutfitMeta(sp, outfitStyle).name;
+      const accessory =
+        typeof cfg.accessory === 'string' && cfg.accessory in ACCESSORY_LABEL_MAP
+          ? (cfg.accessory as AccessoryType)
+          : 'none';
+      const normalizedConfig: CharacterConfig = {
+        nickname:
+          typeof cfg.nickname === 'string' && cfg.nickname.trim()
+            ? cfg.nickname
+            : DEFAULT_CHARACTER_NAMES[sp],
+        speciesNicknames:
+          cfg.speciesNicknames && typeof cfg.speciesNicknames === 'object'
+            ? { ...cfg.speciesNicknames }
+            : undefined,
+        mode: cfg.mode === 'imageSprite' ? 'imageSprite' : 'procedural',
+        species: sp,
+        hairStyle: cfg.hairStyle ?? 'short',
+        hairColor: typeof cfg.hairColor === 'string' ? cfg.hairColor : native.nativeHair,
+        skinColor: typeof cfg.skinColor === 'string' ? cfg.skinColor : native.nativeSkin,
+        outfitStyle,
+        outfitColor: typeof cfg.outfitColor === 'string' ? cfg.outfitColor : 'native',
+        pantsColor: typeof cfg.pantsColor === 'string' ? cfg.pantsColor : 'native',
+        accessory,
+        customSpriteDataUrl: cfg.customSpriteDataUrl ?? null,
+      };
+      const displayName =
+        isSpeciesNicknameLocked(sp)
+          ? resolveSpeciesNickname(sp, normalizedConfig.speciesNicknames)
+          : typeof entry.displayName === 'string' && entry.displayName.trim()
+            ? entry.displayName
+            : normalizedConfig.nickname.trim() || DEFAULT_CHARACTER_NAMES[sp];
+      return {
+        savedAt: typeof entry.savedAt === 'number' ? entry.savedAt : Date.now(),
+        speciesLabel,
+        displayName,
+        outfitName,
+        accessoryLabel: accessory !== 'none' ? ACCESSORY_LABEL_MAP[accessory] : null,
+        config: normalizedConfig,
+      };
+    });
+  } catch {
+    return empty;
+  }
+}
+
+function saveWardrobeSlots(slots: (SavedWardrobeSlot | null)[]) {
+  try {
+    window.localStorage.setItem(WARDROBE_SLOTS_STORAGE_KEY, JSON.stringify(slots));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 const OUTFIT_STYLE_ICON: Readonly<Record<OutfitStyle, PixelUiIconName>> = {
   none: 'sun',
@@ -446,20 +618,27 @@ export function CharacterStudioModal({
   const [avatarBackdrop, setAvatarBackdrop] = useState<AvatarBackdropId>('meadow');
   const [includePetInAvatar, setIncludePetInAvatar] = useState(false);
   const [exportJustDone, setExportJustDone] = useState(false);
-  const [lastBlindBoxNote, setLastBlindBoxNote] = useState<string | null>(null);
+  const [lastInspirationNote, setLastInspirationNote] = useState<string | null>(null);
+  const [wardrobeSlots, setWardrobeSlots] = useState<(SavedWardrobeSlot | null)[]>(() =>
+    loadWardrobeSlots()
+  );
+  const [lastLoadedSlot, setLastLoadedSlot] = useState<number | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const avatarThumbRef = useRef<HTMLCanvasElement | null>(null);
   const exportResetTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (open) {
       setTab(initialTab);
+      setWardrobeSlots(loadWardrobeSlots());
     }
   }, [open, initialTab, character.species]);
 
-  // Clean Escape key dismissal (blurs focused inputs first so typing is never interrupted)
+  // Fullscreen-first Escape key dismissal (blurs focused inputs first so typing is never interrupted)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
       const active = document.activeElement as HTMLElement | null;
       if (
@@ -470,6 +649,15 @@ export function CharacterStudioModal({
           active.isContentEditable)
       ) {
         active.blur();
+        return;
+      }
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
         return;
       }
       e.preventDefault();
@@ -551,30 +739,180 @@ export function CharacterStudioModal({
     };
   }, [open, tab, character, pet, avatarBackdrop, includePetInAvatar]);
 
-  const handleBlindBoxRandomize = useCallback(() => {
-    const spPool = SPECIES_OPTIONS.filter((s) => s.id !== character.species);
-    const pickedSp = spPool[Math.floor(Math.random() * spPool.length)] ?? SPECIES_OPTIONS[0];
+  const handleRandomInspirationLook = useCallback(() => {
+    const trimmedCurrentName = character.nickname.trim();
+    const hasCustomPlayerName =
+      !isSpeciesNicknameLocked(character.species) &&
+      Boolean(trimmedCurrentName) &&
+      trimmedCurrentName !== DEFAULT_CHARACTER_NAMES[character.species];
+
+    // If the player entered a custom name, pick from non-locked species so their custom name stays visibly intact!
+    const eligibleSpecies = hasCustomPlayerName
+      ? SPECIES_OPTIONS.filter((s) => !isSpeciesNicknameLocked(s.id))
+      : SPECIES_OPTIONS;
+    const spPool = eligibleSpecies.filter((s) => s.id !== character.species);
+    const pickedSp =
+      spPool[Math.floor(Math.random() * spPool.length)] ??
+      eligibleSpecies[Math.floor(Math.random() * eligibleSpecies.length)] ??
+      SPECIES_OPTIONS[0];
+
     const pickedOutfit = BLIND_BOX_OUTFITS[Math.floor(Math.random() * BLIND_BOX_OUTFITS.length)];
+    const theme = INSPIRATION_OUTFIT_THEMES[pickedOutfit];
     const native = SPECIES_NB3_ANCHORS[pickedSp.id];
     const meta = getSpeciesOutfitMeta(pickedSp.id, pickedOutfit);
 
+    // 45% canonical species fur + 55% theme-harmonized fur tone
+    const useNativeFur = Math.random() < 0.45;
+    const pickedFur = useNativeFur
+      ? native.nativeHair
+      : theme.furTones[Math.floor(Math.random() * theme.furTones.length)] ?? native.nativeHair;
+    const pickedSkin = useNativeFur
+      ? native.nativeSkin
+      : FUR_TO_SKIN_HARMONY[pickedFur] ?? native.nativeSkin;
+
+    const pickedAccessory =
+      theme.accessories[Math.floor(Math.random() * theme.accessories.length)] ?? 'none';
+
     soundEngine.playSecretUnlock();
     preloadPlayerOutfit(pickedSp.id, pickedOutfit);
-    onChangeCharacter(
-      applySpeciesSwitch(character, pickedSp.id, {
-        mode: 'procedural',
-        hairStyle: 'short',
-        hairColor: native.nativeHair,
-        skinColor: native.nativeSkin,
-        outfitStyle: pickedOutfit,
-        outfitColor: 'native',
-        pantsColor: 'native',
-        accessory: 'none',
-      })
-    );
-    const note = `${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}`;
-    setLastBlindBoxNote(note);
-    notify(`随机换上「${note}」！`);
+    if (pickedAccessory !== 'none') {
+      preloadNb3AccessorySheets();
+    }
+
+    const switched = applySpeciesSwitch(character, pickedSp.id, {
+      mode: 'procedural',
+      hairStyle: 'short',
+      hairColor: pickedFur,
+      skinColor: pickedSkin,
+      outfitStyle: pickedOutfit,
+      outfitColor: 'native',
+      pantsColor: 'native',
+      accessory: pickedAccessory,
+    });
+
+    const nextConfig: CharacterConfig = hasCustomPlayerName
+      ? {
+          ...switched,
+          nickname: trimmedCurrentName,
+          speciesNicknames: {
+            ...(switched.speciesNicknames ?? {}),
+            [pickedSp.id]: trimmedCurrentName,
+          },
+        }
+      : switched;
+
+    onChangeCharacter(nextConfig);
+    setLastLoadedSlot(null);
+
+    const accSuffix =
+      pickedAccessory !== 'none' ? ` · ${ACCESSORY_LABEL_MAP[pickedAccessory]}` : '';
+    const note = `${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}${accSuffix}`;
+    setLastInspirationNote(note);
+    notify(`灵感造型已生成：「${note}」`, 'success');
+  }, [character, notify, onChangeCharacter]);
+
+  const handleSaveWardrobeSlot = useCallback(
+    (slotIdx: number) => {
+      const spMeta =
+        SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0];
+      const speciesLabel = spMeta.label.replace('(福瑞)', '');
+      const displayName = isSpeciesNicknameLocked(character.species)
+        ? resolveSpeciesNickname(character.species, character.speciesNicknames)
+        : character.nickname.trim() || DEFAULT_CHARACTER_NAMES[character.species];
+      const outfitName = getSpeciesOutfitMeta(character.species, character.outfitStyle).name;
+      const accessoryLabel =
+        character.accessory !== 'none' ? ACCESSORY_LABEL_MAP[character.accessory] : null;
+
+      const snapshot: SavedWardrobeSlot = {
+        savedAt: Date.now(),
+        speciesLabel,
+        displayName,
+        outfitName,
+        accessoryLabel,
+        config: {
+          ...character,
+          speciesNicknames: character.speciesNicknames
+            ? { ...character.speciesNicknames }
+            : undefined,
+        },
+      };
+
+      setWardrobeSlots((prev) => {
+        const next = [...prev];
+        next[slotIdx] = snapshot;
+        saveWardrobeSlots(next);
+        return next;
+      });
+      setLastLoadedSlot(slotIdx);
+      soundEngine.playHeal();
+      notify(`已保存当前造型至造型槽 ${slotIdx + 1}（${speciesLabel} · ${outfitName}）`, 'success');
+    },
+    [character, notify]
+  );
+
+  const handleLoadWardrobeSlot = useCallback(
+    (slotIdx: number) => {
+      const slot = wardrobeSlots[slotIdx];
+      if (!slot) return;
+      const cfg = slot.config;
+      preloadPlayerOutfit(cfg.species, cfg.outfitStyle);
+      if (cfg.accessory !== 'none') {
+        preloadNb3AccessorySheets();
+      }
+      const mergedNicknames: Partial<Record<CharacterSpecies, string>> = {
+        ...(character.speciesNicknames ?? {}),
+        ...(cfg.speciesNicknames ?? {}),
+      };
+      const resolvedNickname = isSpeciesNicknameLocked(cfg.species)
+        ? resolveSpeciesNickname(cfg.species, mergedNicknames)
+        : cfg.nickname.trim() || DEFAULT_CHARACTER_NAMES[cfg.species];
+      if (!isSpeciesNicknameLocked(cfg.species) && resolvedNickname !== DEFAULT_CHARACTER_NAMES[cfg.species]) {
+        mergedNicknames[cfg.species] = resolvedNickname;
+      }
+
+      onChangeCharacter({
+        ...cfg,
+        nickname: resolvedNickname,
+        speciesNicknames: mergedNicknames,
+      });
+      setLastLoadedSlot(slotIdx);
+      setLastInspirationNote(null);
+      soundEngine.playSecretUnlock();
+      notify(`已一键换装：造型槽 ${slotIdx + 1}（${slot.displayName} · ${slot.outfitName}）`, 'success');
+    },
+    [character.speciesNicknames, notify, onChangeCharacter, wardrobeSlots]
+  );
+
+  const handleClearWardrobeSlot = useCallback(
+    (slotIdx: number) => {
+      if (!wardrobeSlots[slotIdx]) return;
+      setWardrobeSlots((prev) => {
+        const next = [...prev];
+        next[slotIdx] = null;
+        saveWardrobeSlots(next);
+        return next;
+      });
+      setLastLoadedSlot((prev) => (prev === slotIdx ? null : prev));
+      soundEngine.playClick();
+      notify(`已清空造型槽 ${slotIdx + 1}`, 'info');
+    },
+    [notify, wardrobeSlots]
+  );
+
+  const handleResetNativeStyle = useCallback(() => {
+    const native = SPECIES_NB3_ANCHORS[character.species];
+    soundEngine.playClick();
+    onChangeCharacter({
+      ...character,
+      mode: 'procedural',
+      hairColor: native.nativeHair,
+      skinColor: native.nativeSkin,
+      outfitColor: 'native',
+      pantsColor: 'native',
+      accessory: 'none',
+    });
+    setLastInspirationNote(null);
+    notify('已恢复当前角色原设毛色与无配饰状态', 'info');
   }, [character, notify, onChangeCharacter]);
 
   const handleExportAvatarPng = useCallback(() => {
@@ -604,6 +942,12 @@ export function CharacterStudioModal({
 
   const activeSpeciesProfile = SPECIES_PROFILES[character.species] ?? SPECIES_PROFILES.fox;
   const activeSpeciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0];
+  const activeNativeAnchor = SPECIES_NB3_ANCHORS[character.species];
+  const hasCustomInspirationStyling =
+    character.accessory !== 'none' ||
+    character.hairColor.toLowerCase() !== activeNativeAnchor.nativeHair.toLowerCase() ||
+    character.skinColor.toLowerCase() !== activeNativeAnchor.nativeSkin.toLowerCase();
+  const savedSlotCount = wardrobeSlots.filter(Boolean).length;
 
   return (
     <div
@@ -615,11 +959,12 @@ export function CharacterStudioModal({
       aria-label="魔法穿衣镜"
     >
       <div
+        ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Warm Oak Cabin Header */}
-        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
+        {/* Warm Oak Cabin Header (Strictly Single-Line flex-nowrap) */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="dressup" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
@@ -627,7 +972,7 @@ export function CharacterStudioModal({
             </h2>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               data-active={tab === 'character' ? 'true' : undefined}
@@ -635,7 +980,7 @@ export function CharacterStudioModal({
                 soundEngine.playClick();
                 setTab('character');
               }}
-              className={`px-btn ${tab === 'character' ? 'px-btn-accent' : ''}`}
+              className={`px-btn whitespace-nowrap ${tab === 'character' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="dressup" size={14} />
               <span>像素小人</span>
@@ -647,7 +992,7 @@ export function CharacterStudioModal({
                 soundEngine.playClick();
                 setTab('pet');
               }}
-              className={`px-btn ${tab === 'pet' ? 'px-btn-accent' : ''}`}
+              className={`px-btn whitespace-nowrap ${tab === 'pet' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={14} />
               <span>宠物屋</span>
@@ -686,11 +1031,17 @@ export function CharacterStudioModal({
                       </span>
                       <span className="truncate">{activeSpeciesProfile.traitBadge}</span>
                     </div>
-                    <div className="inline-flex max-w-full items-center gap-1 text-[10px] font-semibold text-[#6b3e1f]">
+                    <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 text-[10px] font-semibold text-[#6b3e1f]">
                       <PixelUiIcon name={OUTFIT_STYLE_ICON[character.outfitStyle]} size={12} />
                       <span className="truncate">
                         {getSpeciesOutfitMeta(character.species, character.outfitStyle).name}
                       </span>
+                      {character.accessory !== 'none' && (
+                        <span className="inline-flex items-center gap-0.5 border border-[var(--px-ink)]/40 bg-[#fef3c7] px-1 py-0.25 text-[9px] font-black text-[#593318]">
+                          <PixelUiIcon name="wand" size={10} />
+                          <span>{ACCESSORY_LABEL_MAP[character.accessory]}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                     {isSpeciesNicknameLocked(character.species) ? (
@@ -730,20 +1081,33 @@ export function CharacterStudioModal({
                     )}
                   </div>
 
-                  {/* Random Species + Bespoke Outfit Button */}
+                  {/* Random Inspiration Look Button */}
                   <div className="space-y-1.5">
                     <button
                       type="button"
-                      onClick={handleBlindBoxRandomize}
-                      className="px-btn px-btn-accent flex w-full py-2.5 text-xs"
+                      onClick={handleRandomInspirationLook}
+                      className="px-btn px-btn-accent flex w-full py-2 text-xs"
                     >
                       <PixelUiIcon name="sparkle" size={14} />
-                      <span>随机切换角色与高定服装</span>
+                      <span>随机灵感造型</span>
                     </button>
-                    {lastBlindBoxNote && (
-                      <div className="px-card flex items-center justify-center gap-1 truncate px-2.5 py-1 text-center text-[11px] font-bold text-[var(--px-muted)]">
-                        <PixelUiIcon name="sparkle" size={12} />
-                        <span className="truncate">已换上：{lastBlindBoxNote}</span>
+                    {(lastInspirationNote || hasCustomInspirationStyling) && (
+                      <div className="px-card flex items-center justify-between gap-1.5 px-2.5 py-1 text-[10px] font-bold text-[var(--px-muted)]">
+                        <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                          <PixelUiIcon name="wand" size={11} />
+                          <span className="truncate">
+                            {lastInspirationNote ? `灵感：${lastInspirationNote}` : '已应用个性毛色/配饰'}
+                          </span>
+                        </span>
+                        {hasCustomInspirationStyling && (
+                          <button
+                            type="button"
+                            onClick={handleResetNativeStyle}
+                            className="shrink-0 whitespace-nowrap border border-[var(--px-ink)]/40 bg-[#fffaf0] px-1.5 py-0.5 text-[10px] font-black text-[#593318] transition-colors hover:bg-[#fde08d]"
+                          >
+                            恢复原设
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -850,10 +1214,123 @@ export function CharacterStudioModal({
                   </div>
                 </div>
 
-                {/* Right: Pure Species Selection + 7 Bespoke Species-Tailored Outfits */}
-                <div className="min-w-0 space-y-2.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3.5">
+                {/* Right: 3 Persistent Wardrobe Slots + Species Selection + 7 Bespoke Outfits */}
+                <div className="min-w-0 space-y-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
+                  {/* 3 Persistent Saved Wardrobe Look Slots */}
+                  <div className="px-card p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
+                        <PixelUiIcon name="save" size={14} />
+                        <span>我的造型槽位</span>
+                      </div>
+                      <span className="px-plate text-[10px] tabular-nums">
+                        已保存 {savedSlotCount}/{WARDROBE_SLOT_COUNT} · 本地持久
+                      </span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2">
+                      {wardrobeSlots.map((slot, idx) => {
+                        const isLastLoaded = lastLoadedSlot === idx && slot !== null;
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex min-w-0 flex-col justify-between gap-1.5 border-2 p-2 transition-colors ${
+                              isLastLoaded
+                                ? 'border-[var(--px-ink)] bg-[#fef3c7] shadow-[0_2px_0_0_var(--px-ink)]'
+                                : 'border-[var(--px-card-border)] bg-[var(--px-bg)]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-black text-[var(--px-fg)]">
+                                <PixelUiIcon
+                                  name={slot ? SPECIES_UI_ICON[slot.config.species] : 'dressup'}
+                                  size={12}
+                                />
+                                <span className="truncate">造型槽 {idx + 1}</span>
+                              </span>
+                              {slot ? (
+                                <span className="inline-flex shrink-0 items-center gap-1">
+                                  <span
+                                    className="h-2.5 w-2.5 border border-[var(--px-ink)]/70"
+                                    style={{ backgroundColor: slot.config.hairColor }}
+                                    title="毛色"
+                                  />
+                                  <span className="bg-[#fde08d] px-1 py-0.25 text-[9px] font-black text-[#451a03]">
+                                    {slot.speciesLabel}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-[var(--px-muted)]">
+                                  空槽位
+                                </span>
+                              )}
+                            </div>
+
+                            {slot ? (
+                              <div className="min-w-0 text-[10px] leading-tight">
+                                <div className="truncate font-black text-[#3d2210]">
+                                  {slot.displayName}
+                                </div>
+                                <div className="mt-0.5 truncate font-semibold text-[var(--px-muted)]">
+                                  {slot.outfitName}
+                                  {slot.accessoryLabel ? ` · ${slot.accessoryLabel}` : ''}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-[10px] font-semibold text-[var(--px-muted)]">
+                                点击保存当前角色穿搭
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-1">
+                              {slot ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleLoadWardrobeSlot(idx)}
+                                    className="px-btn px-btn-accent flex-1 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
+                                  >
+                                    <PixelUiIcon name="dressup" size={11} />
+                                    <span>一键换装</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveWardrobeSlot(idx)}
+                                    title="保存当前造型覆盖此槽位"
+                                    aria-label={`保存当前造型至造型槽 ${idx + 1}`}
+                                    className="px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
+                                  >
+                                    <PixelUiIcon name="save" size={11} />
+                                    <span>覆存</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleClearWardrobeSlot(idx)}
+                                    title="清空此槽位"
+                                    aria-label={`清空造型槽 ${idx + 1}`}
+                                    className="px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px]"
+                                  >
+                                    <PixelUiIcon name="trash" size={11} />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveWardrobeSlot(idx)}
+                                  className="px-btn px-btn-accent w-full !min-h-[24px] !px-2 !py-0.5 !text-[10px] whitespace-nowrap"
+                                >
+                                  <PixelUiIcon name="save" size={11} />
+                                  <span>保存当前造型</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Species (1 Canonical Character per Species) */}
-                  <div className="px-card p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-3.5">
+                  <div className="px-card p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                         <PixelUiIcon name="dressup" size={14} />
@@ -863,7 +1340,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-2 grid max-h-44 grid-cols-3 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
+                    <div className="mt-1.5 grid max-h-36 grid-cols-3 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -873,7 +1350,8 @@ export function CharacterStudioModal({
                             type="button"
                             onClick={() => {
                               soundEngine.playClick();
-                              setLastBlindBoxNote(null);
+                              setLastInspirationNote(null);
+                              setLastLoadedSlot(null);
                               const native = SPECIES_NB3_ANCHORS[sp.id];
                               preloadPlayerOutfit(sp.id, native.nativeOutfitStyle);
                               onChangeCharacter(
@@ -946,14 +1424,14 @@ export function CharacterStudioModal({
                             onFocus={() => preloadPlayerOutfit(character.species, o.id)}
                             onClick={() => {
                               soundEngine.playClick();
-                              setLastBlindBoxNote(null);
+                              setLastInspirationNote(null);
+                              setLastLoadedSlot(null);
                               onChangeCharacter({
                                 ...character,
                                 mode: 'procedural',
                                 outfitStyle: o.id,
                                 outfitColor: 'native',
                                 pantsColor: 'native',
-                                accessory: 'none',
                               });
                             }}
                             className={`flex min-w-0 items-center gap-2.5 border-2 px-3 py-2 text-left transition-all ${

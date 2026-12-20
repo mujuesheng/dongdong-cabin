@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Lock, RotateCcw, User, X } from 'lucide-react';
+import { Lock, Pause, Play, RotateCcw, User, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   SPECIES_OPTIONS,
@@ -9,10 +9,13 @@ import {
 } from '../lib/character';
 import {
   GACHA_ITEMS,
+  GACHA_PITY_EPIC_THRESHOLD,
+  GACHA_PITY_LEGENDARY_THRESHOLD,
   TOWN_RARITY_META,
   loadTownMeta,
   type GachaItemDef,
   type RarityTier,
+  type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 
@@ -27,8 +30,44 @@ export interface GachaViewer3DModalProps {
   onClose: () => void;
 }
 
-type StudioPresetId = 'cozy' | 'cyber' | 'sakura';
-type ShelfFilter = 'all' | 'owned' | 'high';
+type StudioPresetId = 'warmwood' | 'neon' | 'starlight';
+type RarityFilter = 'all' | RarityTier;
+
+const GACHA_LIGHTING_STORAGE_KEY = 'dongdong_gacha_lighting_v1';
+const HERO_CAMERA_YAW = 0.42;
+const HERO_CAMERA_PITCH = 0.36;
+const HERO_CAMERA_DISTANCE = 4.5;
+
+const RARITY_FILTER_OPTIONS: ReadonlyArray<{ readonly id: RarityFilter; readonly label: string }> = [
+  { id: 'all', label: '全部' },
+  { id: 'common', label: '普通' },
+  { id: 'rare', label: '稀有' },
+  { id: 'epic', label: '史诗' },
+  { id: 'legendary', label: '传说' },
+];
+
+function loadSavedLightingPreset(): StudioPresetId {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'warmwood';
+    const raw = window.localStorage.getItem(GACHA_LIGHTING_STORAGE_KEY);
+    if (raw === 'warmwood' || raw === 'neon' || raw === 'starlight') return raw;
+    if (raw === 'cozy') return 'warmwood';
+    if (raw === 'cyber') return 'neon';
+    if (raw === 'sakura') return 'starlight';
+  } catch {
+    // Ignore storage access errors in restricted/private environments
+  }
+  return 'warmwood';
+}
+
+function saveLightingPreset(id: StudioPresetId): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(GACHA_LIGHTING_STORAGE_KEY, id);
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+}
 
 const SPECIES_UI_ICON: Readonly<Record<CharacterSpecies, PixelUiIconName>> = {
   human: 'dressup',
@@ -90,6 +129,8 @@ interface StudioPreset {
   readonly label: string;
   readonly icon: PixelUiIconName;
   readonly bgStyle: string;
+  readonly ambientColor: number;
+  readonly ambientIntensity: number;
   readonly keyColor: number;
   readonly keyIntensity: number;
   readonly fillColor: number;
@@ -100,7 +141,10 @@ interface StudioPreset {
   readonly rimRightIntensity: number;
   readonly hemiSky: number;
   readonly hemiGround: number;
+  readonly hemiIntensity: number;
   readonly spotColor: number;
+  readonly spotIntensity: number;
+  readonly exposure: number;
   readonly pedestalBody: number;
   readonly pedestalTop: number;
   readonly pedestalTrim: number;
@@ -110,12 +154,14 @@ interface StudioPreset {
 }
 
 const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
-  cozy: {
-    id: 'cozy',
-    label: '暖木书房',
+  warmwood: {
+    id: 'warmwood',
+    label: '暖木展柜',
     icon: 'sun',
     bgStyle:
       'radial-gradient(circle at 50% 35%, #5c3317 0%, #2d180c 58%, #160c07 100%)',
+    ambientColor: 0xffe8c2,
+    ambientIntensity: 0.42,
     keyColor: 0xffd194,
     keyIntensity: 2.35,
     fillColor: 0xfff3d6,
@@ -123,10 +169,13 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
     rimLeftColor: 0xf59e0b,
     rimLeftIntensity: 1.35,
     rimRightColor: 0xfdba74,
-    rimRightIntensity: 0.85,
+    rimRightIntensity: 0.9,
     hemiSky: 0xffe4b5,
     hemiGround: 0x3b1f0e,
+    hemiIntensity: 0.85,
     spotColor: 0xffe2a8,
+    spotIntensity: 2.6,
+    exposure: 1.08,
     pedestalBody: 0x3f2314,
     pedestalTop: 0x59331d,
     pedestalTrim: 0xf59e0b,
@@ -134,23 +183,28 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
     sparkleColors: [0xfde047, 0xfbbf24, 0xffedd5, 0xfb923c],
     showCyberGrid: false,
   },
-  cyber: {
-    id: 'cyber',
-    label: '赛博霓虹',
+  neon: {
+    id: 'neon',
+    label: '霓虹剧场',
     icon: 'sparkle',
     bgStyle:
       'radial-gradient(circle at 50% 32%, #1d1448 0%, #0d102b 58%, #060714 100%)',
+    ambientColor: 0x38bdf8,
+    ambientIntensity: 0.32,
     keyColor: 0xe0f2fe,
-    keyIntensity: 1.75,
+    keyIntensity: 1.78,
     fillColor: 0x38bdf8,
-    fillIntensity: 0.95,
+    fillIntensity: 0.98,
     rimLeftColor: 0x22d3ee,
-    rimLeftIntensity: 2.3,
+    rimLeftIntensity: 2.45,
     rimRightColor: 0xe879f9,
-    rimRightIntensity: 2.25,
+    rimRightIntensity: 2.35,
     hemiSky: 0x67e8f9,
     hemiGround: 0x1e1b4b,
+    hemiIntensity: 0.78,
     spotColor: 0xa5f3fc,
+    spotIntensity: 2.9,
+    exposure: 1.12,
     pedestalBody: 0x151933,
     pedestalTop: 0x1e254d,
     pedestalTrim: 0x22d3ee,
@@ -158,33 +212,38 @@ const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
     sparkleColors: [0x22d3ee, 0xe879f9, 0x818cf8, 0xfef08a],
     showCyberGrid: true,
   },
-  sakura: {
-    id: 'sakura',
-    label: '樱花星夜',
-    icon: 'spring',
+  starlight: {
+    id: 'starlight',
+    label: '星穹暗房',
+    icon: 'star',
     bgStyle:
-      'radial-gradient(circle at 50% 30%, #4d2254 0%, #27133a 56%, #120921 100%)',
-    keyColor: 0xffd1e6,
-    keyIntensity: 2.15,
-    fillColor: 0xe9d5ff,
-    fillIntensity: 1.0,
-    rimLeftColor: 0xf472b6,
-    rimLeftIntensity: 1.65,
-    rimRightColor: 0xc4b5fd,
-    rimRightIntensity: 1.65,
-    hemiSky: 0xfbcfe8,
-    hemiGround: 0x2e1065,
-    spotColor: 0xffe4f1,
-    pedestalBody: 0x2d1838,
-    pedestalTop: 0x412152,
-    pedestalTrim: 0xf472b6,
-    trimEmissive: 0xdb2777,
-    sparkleColors: [0xf9a8d4, 0xe9d5ff, 0xfef08a, 0xfbcfe8],
+      'radial-gradient(circle at 50% 28%, #1e1640 0%, #0b091c 56%, #04030c 100%)',
+    ambientColor: 0x818cf8,
+    ambientIntensity: 0.22,
+    keyColor: 0xe0e7ff,
+    keyIntensity: 1.95,
+    fillColor: 0xa5b4fc,
+    fillIntensity: 0.65,
+    rimLeftColor: 0xc084fc,
+    rimLeftIntensity: 2.2,
+    rimRightColor: 0x60a5fa,
+    rimRightIntensity: 2.05,
+    hemiSky: 0xc7d2fe,
+    hemiGround: 0x0f0b24,
+    hemiIntensity: 0.58,
+    spotColor: 0xe9d5ff,
+    spotIntensity: 3.15,
+    exposure: 1.04,
+    pedestalBody: 0x121024,
+    pedestalTop: 0x1c1836,
+    pedestalTrim: 0xc084fc,
+    trimEmissive: 0x7c3aed,
+    sparkleColors: [0xe0e7ff, 0xc084fc, 0x7dd3fc, 0xfef08a],
     showCyberGrid: false,
   },
 };
 
-const STUDIO_ORDER: readonly StudioPresetId[] = ['cozy', 'cyber', 'sakura'];
+const STUDIO_ORDER: readonly StudioPresetId[] = ['warmwood', 'neon', 'starlight'];
 
 interface FigurineBuildResult {
   group: THREE.Group;
@@ -1663,12 +1722,16 @@ export function GachaViewer3DModal({
   onClose,
 }: GachaViewer3DModalProps) {
   const [selectedId, setSelectedId] = useState<string>(initialItemId || 'avatar');
-  const [studioId, setStudioId] = useState<StudioPresetId>('cozy');
+  const [studioId, setStudioId] = useState<StudioPresetId>(() => loadSavedLightingPreset());
   const [autoSpin, setAutoSpin] = useState<boolean>(true);
-  const [filter, setFilter] = useState<ShelfFilter>('all');
-  const [gachaOwned, setGachaOwned] = useState<Record<string, number>>(() => loadTownMeta().gachaOwned);
+  const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
+  const [ownedOnly, setOwnedOnly] = useState<boolean>(false);
+  const [townMeta, setTownMeta] = useState<TownMetaState>(() => loadTownMeta());
   const [webglError, setWebglError] = useState<string | null>(null);
 
+  const gachaOwned = townMeta.gachaOwned;
+
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const autoSpinRef = useRef<boolean>(autoSpin);
   const studioRef = useRef<StudioPresetId>(studioId);
@@ -1677,12 +1740,12 @@ export function GachaViewer3DModal({
 
   // Orbit camera state held in refs for 60fps silky rendering without re-renders
   const orbitRef = useRef({
-    yaw: 0.42,
-    targetYaw: 0.42,
-    pitch: 0.36,
-    targetPitch: 0.36,
-    distance: 4.5,
-    targetDistance: 4.5,
+    yaw: HERO_CAMERA_YAW,
+    targetYaw: HERO_CAMERA_YAW,
+    pitch: HERO_CAMERA_PITCH,
+    targetPitch: HERO_CAMERA_PITCH,
+    distance: HERO_CAMERA_DISTANCE,
+    targetDistance: HERO_CAMERA_DISTANCE,
     dragging: false,
     lastX: 0,
     lastY: 0,
@@ -1702,34 +1765,74 @@ export function GachaViewer3DModal({
 
   useEffect(() => {
     studioRef.current = studioId;
+    saveLightingPreset(studioId);
     if (sceneCtxRef.current) {
       sceneCtxRef.current.applyStudio(STUDIO_PRESETS[studioId]);
     }
   }, [studioId]);
 
-  // Sync initial selection & refresh owned counts whenever modal opens
+  // Smoothly snap figurine back to hero front angle along shortest rotational arc
+  const handleResetView = useCallback(() => {
+    soundEngine.playClick();
+    const orb = orbitRef.current;
+    const twoPi = Math.PI * 2;
+    const delta = ((((orb.yaw - HERO_CAMERA_YAW) % twoPi) + twoPi + Math.PI) % twoPi) - Math.PI;
+    orb.yaw = HERO_CAMERA_YAW + delta;
+    orb.targetYaw = HERO_CAMERA_YAW;
+    orb.targetPitch = HERO_CAMERA_PITCH;
+    orb.targetDistance = HERO_CAMERA_DISTANCE;
+  }, []);
+
+  // Sync initial selection & refresh owned/pity state whenever modal opens
   useEffect(() => {
     if (!open) return;
-    setGachaOwned(loadTownMeta().gachaOwned);
+    setTownMeta(loadTownMeta());
     setSelectedId(initialItemId || 'avatar');
-    orbitRef.current.targetYaw = 0.42;
-    orbitRef.current.targetPitch = 0.36;
-    orbitRef.current.targetDistance = 4.5;
+    orbitRef.current.yaw = HERO_CAMERA_YAW;
+    orbitRef.current.targetYaw = HERO_CAMERA_YAW;
+    orbitRef.current.pitch = HERO_CAMERA_PITCH;
+    orbitRef.current.targetPitch = HERO_CAMERA_PITCH;
+    orbitRef.current.distance = HERO_CAMERA_DISTANCE;
+    orbitRef.current.targetDistance = HERO_CAMERA_DISTANCE;
+
+    const onStorage = () => {
+      setTownMeta(loadTownMeta());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, [open, initialItemId]);
 
-  // ESC key closes modal
+  // Keyboard shortcuts: Fullscreen-first Escape + R to reset camera view
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (e.key === 'Escape') {
+      if (e.defaultPrevented || e.isComposing) return;
+
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        // Fullscreen-first Esc: let GlobalModalFullscreenEnhancer exit fullscreen before closing modal
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+        e.preventDefault();
         soundEngine.playClick();
         onCloseRef.current();
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+      if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if ((e.key === 'r' || e.key === 'R') && !e.repeat) {
+        e.preventDefault();
+        handleResetView();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, handleResetView]);
 
   const activeItem: GachaItemDef | null = useMemo(() => {
     if (selectedId === 'avatar') return null;
@@ -1744,11 +1847,52 @@ export function GachaViewer3DModal({
     [gachaOwned]
   );
 
+  const rarityStats = useMemo(() => {
+    const stats: Record<RarityFilter, { total: number; owned: number }> = {
+      all: { total: GACHA_ITEMS.length, owned: 0 },
+      common: { total: 0, owned: 0 },
+      rare: { total: 0, owned: 0 },
+      epic: { total: 0, owned: 0 },
+      legendary: { total: 0, owned: 0 },
+    };
+    for (const item of GACHA_ITEMS) {
+      stats[item.rarity].total += 1;
+      if ((gachaOwned[item.id] ?? 0) > 0) {
+        stats.all.owned += 1;
+        stats[item.rarity].owned += 1;
+      }
+    }
+    return stats;
+  }, [gachaOwned]);
+
   const filteredItems = useMemo(() => {
-    if (filter === 'owned') return GACHA_ITEMS.filter((g) => (gachaOwned[g.id] ?? 0) > 0);
-    if (filter === 'high') return GACHA_ITEMS.filter((g) => g.rarity === 'epic' || g.rarity === 'legendary');
-    return GACHA_ITEMS;
-  }, [filter, gachaOwned]);
+    return GACHA_ITEMS.filter((g) => {
+      if (rarityFilter !== 'all' && g.rarity !== rarityFilter) return false;
+      if (ownedOnly && (gachaOwned[g.id] ?? 0) <= 0) return false;
+      return true;
+    });
+  }, [rarityFilter, ownedOnly, gachaOwned]);
+
+  const pityStats = useMemo(() => {
+    const epicCount = Math.min(townMeta.gachaPityEpic, GACHA_PITY_EPIC_THRESHOLD);
+    const legendaryCount = Math.min(townMeta.gachaPityLegendary, GACHA_PITY_LEGENDARY_THRESHOLD);
+    const epicRemaining = Math.max(0, GACHA_PITY_EPIC_THRESHOLD - epicCount);
+    const legendaryRemaining = Math.max(0, GACHA_PITY_LEGENDARY_THRESHOLD - legendaryCount);
+    const allEpicPlusOwned =
+      rarityStats.epic.owned >= rarityStats.epic.total &&
+      rarityStats.legendary.owned >= rarityStats.legendary.total;
+    const allLegendaryOwned = rarityStats.legendary.owned >= rarityStats.legendary.total;
+    return {
+      epicCount,
+      legendaryCount,
+      epicRemaining,
+      legendaryRemaining,
+      epicPct: Math.min(100, Math.round((epicCount / GACHA_PITY_EPIC_THRESHOLD) * 100)),
+      legendaryPct: Math.min(100, Math.round((legendaryCount / GACHA_PITY_LEGENDARY_THRESHOLD) * 100)),
+      allEpicPlusOwned,
+      allLegendaryOwned,
+    };
+  }, [townMeta.gachaPityEpic, townMeta.gachaPityLegendary, rarityStats]);
 
   const speciesMeta = useMemo(
     () => SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0],
@@ -1818,7 +1962,10 @@ export function GachaViewer3DModal({
     renderer.domElement.style.display = 'block';
     container.replaceChildren(renderer.domElement);
 
-    // Lights
+    // Lights (mutated in-place by applyStudio so atmosphere switching allocates zero WebGL objects)
+    const ambientLight = new THREE.AmbientLight(0xffe8c2, 0.42);
+    scene.add(ambientLight);
+
     const hemiLight = new THREE.HemisphereLight(0xffe4b5, 0x3b1f0e, 0.85);
     scene.add(hemiLight);
 
@@ -1931,6 +2078,8 @@ export function GachaViewer3DModal({
     turntableGroup.add(figurineMount);
 
     const applyStudio = (preset: StudioPreset) => {
+      ambientLight.color.setHex(preset.ambientColor);
+      ambientLight.intensity = preset.ambientIntensity;
       keyLight.color.setHex(preset.keyColor);
       keyLight.intensity = preset.keyIntensity;
       fillLight.color.setHex(preset.fillColor);
@@ -1941,7 +2090,10 @@ export function GachaViewer3DModal({
       rimRight.intensity = preset.rimRightIntensity;
       hemiLight.color.setHex(preset.hemiSky);
       hemiLight.groundColor.setHex(preset.hemiGround);
+      hemiLight.intensity = preset.hemiIntensity;
       spotLight.color.setHex(preset.spotColor);
+      spotLight.intensity = preset.spotIntensity;
+      renderer.toneMappingExposure = preset.exposure;
       pedestalBodyMat.color.setHex(preset.pedestalBody);
       pedestalTopMat.color.setHex(preset.pedestalTop);
       trimMat.color.setHex(preset.pedestalTrim);
@@ -2106,7 +2258,24 @@ export function GachaViewer3DModal({
     dom.addEventListener('webglcontextlost', onContextLost, false);
     dom.addEventListener('webglcontextrestored', onContextRestored, false);
 
-    // Responsive ResizeObserver + window resize sync (e.g. GlobalModalFullscreenEnhancer toggle)
+    // Responsive ResizeObserver + window resize + fullscreen attribute observer sync
+    let fsResizeRaf1 = 0;
+    let fsResizeRaf2 = 0;
+    const scheduleFullscreenSync = () => {
+      if (destroyed) return;
+      syncViewportSize(container.clientWidth, container.clientHeight);
+      if (fsResizeRaf1) window.cancelAnimationFrame(fsResizeRaf1);
+      if (fsResizeRaf2) window.cancelAnimationFrame(fsResizeRaf2);
+      fsResizeRaf1 = window.requestAnimationFrame(() => {
+        fsResizeRaf1 = 0;
+        syncViewportSize(container.clientWidth, container.clientHeight);
+        fsResizeRaf2 = window.requestAnimationFrame(() => {
+          fsResizeRaf2 = 0;
+          syncViewportSize(container.clientWidth, container.clientHeight);
+        });
+      });
+    };
+
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const cr = entry.contentRect;
@@ -2114,6 +2283,18 @@ export function GachaViewer3DModal({
       }
     });
     resizeObserver.observe(container);
+
+    const modalEl = modalRef.current;
+    let fsMutationObserver: MutationObserver | null = null;
+    if (modalEl) {
+      fsMutationObserver = new MutationObserver(() => {
+        scheduleFullscreenSync();
+      });
+      fsMutationObserver.observe(modalEl, {
+        attributes: true,
+        attributeFilter: ['data-px-fullscreen'],
+      });
+    }
 
     const onWindowResize = () => {
       syncViewportSize(container.clientWidth, container.clientHeight);
@@ -2128,6 +2309,15 @@ export function GachaViewer3DModal({
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      if (fsResizeRaf1) {
+        window.cancelAnimationFrame(fsResizeRaf1);
+        fsResizeRaf1 = 0;
+      }
+      if (fsResizeRaf2) {
+        window.cancelAnimationFrame(fsResizeRaf2);
+        fsResizeRaf2 = 0;
+      }
+      fsMutationObserver?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', onWindowResize);
       dom.removeEventListener('webglcontextlost', onContextLost);
@@ -2160,13 +2350,6 @@ export function GachaViewer3DModal({
     if (!open) return;
     rebuildFigurine();
   }, [open, rebuildFigurine]);
-
-  const handleResetView = () => {
-    soundEngine.playClick();
-    orbitRef.current.targetYaw = 0.42;
-    orbitRef.current.targetPitch = 0.36;
-    orbitRef.current.targetDistance = 4.5;
-  };
 
   if (!open) return null;
 
@@ -2209,20 +2392,23 @@ export function GachaViewer3DModal({
       aria-modal="true"
       aria-label="3D 福瑞手办展示台"
     >
-      <div className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl text-stone-100">
-        {/* Top Header */}
-        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
+      <div
+        ref={modalRef}
+        className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden text-stone-100"
+      >
+        {/* Top Header: strictly single-line flex-nowrap, zero subtitle */}
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
               <PixelUiIcon name="cube3d" size={16} />
             </div>
-            <h2 className="truncate text-base font-black tracking-wide text-amber-100 sm:text-lg">
+            <h2 className="truncate whitespace-nowrap text-base font-black tracking-wide text-amber-100 sm:text-lg">
               3D 手办展示台
             </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <span className="px-plate hidden sm:inline-flex">
+            <span className="px-plate hidden shrink-0 whitespace-nowrap sm:inline-flex">
               <PixelUiIcon name="treasure" size={14} />
               <span>已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}</span>
             </span>
@@ -2241,12 +2427,12 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 bg-[#15121d] md:grid-cols-[minmax(0,1fr)_308px] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
           <div className="flex min-h-0 flex-col border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
             {/* WebGL Viewport */}
             <div
-              className="relative min-h-[260px] flex-1 overflow-hidden select-none md:min-h-0"
+              className="relative min-h-[220px] flex-1 overflow-hidden select-none md:min-h-0"
               style={{ background: activeStudio.bgStyle }}
             >
               {/* Three.js Canvas Mount */}
@@ -2265,8 +2451,12 @@ export function GachaViewer3DModal({
                 </div>
               )}
 
-              {/* Top-left: 3 Studio Lighting Presets */}
-              <div className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+              {/* Top-left: 3 Showroom Lighting Atmosphere Presets */}
+              <div
+                className="pointer-events-auto absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="展柜灯光氛围切换"
+              >
                 {STUDIO_ORDER.map((pid) => {
                   const p = STUDIO_PRESETS[pid];
                   const active = studioId === pid;
@@ -2278,8 +2468,9 @@ export function GachaViewer3DModal({
                         soundEngine.playClick();
                         setStudioId(pid);
                       }}
+                      aria-pressed={active}
                       data-active={active ? 'true' : undefined}
-                      className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
+                      className={`px-btn px-2 py-1 text-[11px] ${active ? 'px-btn-accent' : ''}`}
                     >
                       <PixelUiIcon name={p.icon} size={13} />
                       <span>{p.label}</span>
@@ -2288,35 +2479,45 @@ export function GachaViewer3DModal({
                 })}
               </div>
 
-              {/* Top-right: Auto-Spin & Reset Camera */}
-              <div className="pointer-events-auto absolute top-3 right-3 flex items-center gap-1.5">
+              {/* Top-right: Turntable Controls (Auto-Spin & Reset Hero View) */}
+              <div className="pointer-events-auto absolute top-2.5 right-2.5 flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
                     setAutoSpin((prev) => !prev);
                   }}
+                  aria-pressed={autoSpin}
                   data-active={autoSpin ? 'true' : undefined}
-                  className={`px-btn text-xs ${
+                  title={autoSpin ? '点击暂停展台自动旋转' : '点击开启展台自动旋转'}
+                  className={`px-btn px-2 py-1 text-[11px] ${
                     autoSpin ? '!border-emerald-300 !text-emerald-200' : ''
                   }`}
                 >
+                  {autoSpin ? (
+                    <Pause className="h-3 w-3 shrink-0" />
+                  ) : (
+                    <Play className="h-3 w-3 shrink-0" />
+                  )}
                   <span>自动旋转</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleResetView}
-                  title="重置视角"
-                  className="px-btn text-xs"
+                  title="重置视角至正面展示角 (快捷键 R)"
+                  className="px-btn px-2 py-1 text-[11px]"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">重置</span>
+                  <RotateCcw className="h-3 w-3 shrink-0" />
+                  <span className="hidden sm:inline">重置视角</span>
+                  <kbd className="border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold">
+                    R
+                  </kbd>
                 </button>
               </div>
 
               {/* Unowned Lock Hint Banner */}
               {isLocked && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-4">
+                <div className="pointer-events-none absolute inset-x-0 bottom-9 flex justify-center px-4">
                   <div className="flex items-center gap-2 border-2 border-amber-400/75 bg-[#120d21]/95 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[3px_3px_0_#090714]">
                     <Lock className="h-3.5 w-3.5 text-amber-300" />
                     <span>尚未拥有 · 前往风语酒馆幸运扭蛋机解锁</span>
@@ -2325,13 +2526,13 @@ export function GachaViewer3DModal({
               )}
 
               {/* Bottom-left Interaction Hint */}
-              <div className="pointer-events-none absolute bottom-2.5 left-3 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
-                 拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放
+              <div className="pointer-events-none absolute bottom-2 left-2.5 border-2 border-[var(--px-ink)] bg-[#120d21]/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">
+                拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放 · R 重置视角
               </div>
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
               {selectedId === 'avatar' || !activeItem ? (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -2408,23 +2609,23 @@ export function GachaViewer3DModal({
           </div>
 
           {/* Right Column: Compact Figurine Shelf */}
-          <div className="flex min-h-0 flex-col bg-[#161320]">
-            {/* Pinned Avatar Showcase Entry */}
-            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2.5">
+          <div className="flex min-h-0 flex-col overflow-hidden bg-[#161320]">
+            {/* Top Controls: Pinned Avatar + Pity Gauge + Rarity Filter Pills */}
+            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [[data-px-fullscreen=true]_&]:p-3">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   setSelectedId('avatar');
                 }}
-                className={`flex w-full cursor-pointer items-center gap-2.5 border-2 px-3 py-2 text-left transition ${
+                className={`flex w-full cursor-pointer items-center gap-2 border-2 px-2.5 py-1.5 text-left transition ${
                   selectedId === 'avatar'
                     ? 'border-amber-300 bg-[#2d2147] shadow-[inset_0_2px_0_rgba(253,224,71,0.25),2px_2px_0_#090714]'
                     : 'border-[var(--px-ink)] bg-[#1f1930] hover:border-amber-400/60 hover:bg-[#27203d]'
                 }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70">
-                  <PixelUiIcon name={SPECIES_UI_ICON[character.species] ?? 'paw'} size={20} />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-amber-400/60 bg-amber-950/70">
+                  <PixelUiIcon name={SPECIES_UI_ICON[character.species] ?? 'paw'} size={18} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -2433,7 +2634,7 @@ export function GachaViewer3DModal({
                       我的 3D 角色
                     </span>
                   </div>
-                  <div className="truncate text-[11px] text-stone-300">
+                  <div className="truncate text-[10px] text-stone-300">
                     {character.nickname}
                   </div>
                 </div>
@@ -2442,35 +2643,146 @@ export function GachaViewer3DModal({
                 </span>
               </button>
 
-              {/* Filter Tabs */}
-              <div className="mt-2 grid grid-cols-3 gap-1">
-                {(
-                  [
-                    { id: 'all', label: `全部 ${GACHA_ITEMS.length}` },
-                    { id: 'owned', label: `已有 ${ownedUniqueCount}` },
-                    { id: 'high', label: '史诗/传说' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setFilter(tab.id);
-                    }}
-                    data-active={filter === tab.id ? 'true' : undefined}
-                    className={`px-btn w-full py-1 text-[11px] ${
-                      filter === tab.id ? 'px-btn-accent' : ''
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              {/* Compact Pity Progress Gauge */}
+              <div
+                className="mt-1.5 border-2 border-[var(--px-ink)] bg-[#120e1d] px-2 py-1.5 shadow-[inset_0_1px_0_rgba(139,116,199,0.2)]"
+                aria-label="幸运扭蛋保底进度"
+              >
+                <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
+                  <span className="inline-flex items-center gap-1 text-amber-200">
+                    <PixelUiIcon name="fortune" size={12} />
+                    <span>保底进度</span>
+                  </span>
+                  <span className="text-stone-400">累计 {townMeta.gachaSpins} 抽</span>
+                </div>
+
+                {/* Epic Pity Row */}
+                <div className="mt-1 space-y-1">
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] leading-tight">
+                      <span className="font-bold text-purple-300">
+                        史诗 {pityStats.epicCount}/{GACHA_PITY_EPIC_THRESHOLD}
+                      </span>
+                      <span className="font-bold text-purple-200">
+                        {pityStats.allEpicPlusOwned
+                          ? '史诗+全齐'
+                          : pityStats.epicRemaining === 0
+                            ? '下抽必出'
+                            : `还差 ${pityStats.epicRemaining} 抽`}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 h-1.5 w-full overflow-hidden border border-[var(--px-ink)] bg-[#090714]">
+                      <div
+                        className="h-full bg-purple-400 transition-all duration-300"
+                        style={{
+                          width: `${pityStats.allEpicPlusOwned ? 100 : pityStats.epicPct}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Legendary Pity Row */}
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] leading-tight">
+                      <span className="font-bold text-amber-300">
+                        传说 {pityStats.legendaryCount}/{GACHA_PITY_LEGENDARY_THRESHOLD}
+                      </span>
+                      <span className="font-bold text-amber-200">
+                        {pityStats.allLegendaryOwned
+                          ? '传说全齐'
+                          : pityStats.legendaryRemaining === 0
+                            ? '下抽必出'
+                            : `还差 ${pityStats.legendaryRemaining} 抽`}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 h-1.5 w-full overflow-hidden border border-[var(--px-ink)] bg-[#090714]">
+                      <div
+                        className="h-full bg-amber-400 transition-all duration-300"
+                        style={{
+                          width: `${pityStats.allLegendaryOwned ? 100 : pityStats.legendaryPct}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Rarity Filter Pills: 全部 / 普通 / 稀有 / 史诗 / 传说 */}
+              <div
+                className="mt-1.5 grid grid-cols-5 gap-1"
+                role="tablist"
+                aria-label="手办稀有度筛选"
+              >
+                {RARITY_FILTER_OPTIONS.map((opt) => {
+                  const active = rarityFilter === opt.id;
+                  const rMeta = opt.id === 'all' ? null : TOWN_RARITY_META[opt.id];
+                  const stat = rarityStats[opt.id];
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      title={`${opt.label}（已收集 ${stat.owned}/${stat.total}）`}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setRarityFilter(opt.id);
+                      }}
+                      data-active={active ? 'true' : undefined}
+                      className={`px-btn w-full justify-center gap-1 !px-1 !py-1 text-[11px] ${
+                        active && opt.id === 'all' ? 'px-btn-accent' : ''
+                      }`}
+                      style={
+                        active && rMeta
+                          ? {
+                              borderColor: rMeta.color,
+                              backgroundColor: rMeta.bgColor,
+                              backgroundImage: 'none',
+                              color: rMeta.textColor,
+                              boxShadow:
+                                'inset 0 2px 0 rgba(255,255,255,0.2), inset 0 -3px 0 rgba(0,0,0,0.45), 0 2px 0 #090714',
+                            }
+                          : undefined
+                      }
+                    >
+                      {rMeta && (
+                        <span
+                          className="inline-block h-1.5 w-1.5 shrink-0 border border-black/70"
+                          style={{ backgroundColor: rMeta.color }}
+                        />
+                      )}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Subtle Filter Count + Owned-Only Toggle Strip */}
+              <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10px]">
+                <span className="truncate font-bold text-stone-300">
+                  显示 {filteredItems.length} 件 · 已拥有 {rarityStats[rarityFilter].owned}/
+                  {rarityStats[rarityFilter].total}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setOwnedOnly((prev) => !prev);
+                  }}
+                  aria-pressed={ownedOnly}
+                  className={`shrink-0 cursor-pointer border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                    ownedOnly
+                      ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
+                      : 'border-[#4d3f70] bg-[#1b152b] text-stone-300 hover:border-amber-400/60 hover:text-amber-100'
+                  }`}
+                >
+                  {ownedOnly ? '仅看已有 · 开' : '仅看已有'}
+                </button>
               </div>
             </div>
 
-            {/* Scrollable 16-Item Figurine Shelf */}
-            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
+            {/* Scrollable Figurine Shelf */}
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2 [[data-px-fullscreen=true]_&]:p-3">
               {filteredItems.length === 0 ? (
                 <div className="border-2 border-dashed border-[#4d3f70] bg-[#1c172b] px-3 py-8 text-center text-xs text-stone-300">
                   还没有扭到该分类的手办哦，快去风语酒馆的幸运扭蛋机试试手气吧！
